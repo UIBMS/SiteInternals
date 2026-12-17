@@ -125,7 +125,39 @@ final class AutoloadView
         <div class="cluster"><?php if ($r['next']): self::inspectLink($r['next'],self::t('Inspect next window')); endif; self::inspectLink(0,self::t('Inspect newest options')); ?></div><?php
     }
 
-    public static function render(): void
+    /** Existing retained findings only; no new query, scan or recommendation
+     * derived from an absent/failed observation. */
+    private static function recordedAdvice(array $findings): void
+    {
+        $advice=array();$seen=array();
+        foreach ($findings as $finding) {
+            $id=$finding['check_id']??'';
+            if (!is_string($id)||isset($seen[$id])) continue;
+            $seen[$id]=true;
+            $e=json_decode($finding['evidence']??'{}',true);
+            if (!is_array($e)||!is_string($finding['measured_at']??null)) continue;
+            $code=$finding['code']??'';
+            $text='';
+            if ($code==='database_options_observed'&&isset($e['autoload_bytes'],$e['sampled_rows'])&&is_numeric($e['autoload_bytes'])&&is_int($e['sampled_rows'])) {
+                $text=sprintf(self::t('The recorded %1$d-row option sample contained %2$s of autoloaded payload. Inspect individual options before considering changes.'),$e['sampled_rows'],size_format($e['autoload_bytes'],1));
+            } elseif ($code==='database_transients_observed'&&is_int($e['expired_markers']??null)&&$e['expired_markers']>0) {
+                $text=sprintf(self::t('%d expired timeout markers were recorded. Review expired transient cleanup only for verified local pairs; external cache data remains excluded.'),$e['expired_markers']);
+            } elseif ($code==='database_revisions_observed'&&is_int($e['revisions']??null)&&$e['revisions']>0) {
+                $text=sprintf(self::t('%d recent revision rows were recorded, including autosaves. Review retention requirements; revisions provide recovery and the sample is not a deletion list.'),$e['revisions']);
+            } elseif (in_array($code,array('database_tables_observed','database_tables_partial'),true)) {
+                if ($code==='database_tables_partial') $text=self::t('Table metadata was incomplete. Confirm database visibility and permissions before considering optimization.');
+                elseif (($e['non_innodb_tables']??0)>0||($e['non_utf8mb4_tables']??0)>0||($e['collation_variants']??0)>1)
+                    $text=self::t('The recorded table metadata shows engine or collation differences. Review these with your host; no automatic conversion is recommended.');
+            }
+            if ($text!=='') $advice[]=array($text,$finding['measured_at']);
+        }
+        if (!$advice) return;
+        ?><details><summary><?php self::e(self::t('Advice from recorded database checks')); ?></summary>
+            <?php foreach ($advice as $a): ?><p><?php self::e($a[0]); ?><small class="wpi-muted"> — <?php self::e($a[1].' UTC'); ?></small></p><?php endforeach; ?>
+        </details><?php
+    }
+
+    public static function render(array $findings=array()): void
     {
         ?><section class="panel stack wpi-autoload" id="wpi-autoload">
             <h2><?php self::e(self::t('Autoload Manager & Optimization Advisor')); ?></h2>
@@ -134,6 +166,7 @@ final class AutoloadView
                 $allowed=Work::mutationSupported();
                 if (!$allowed): ?><p><?php self::e(self::t('Inspection only: changing flags requires native single-site configuration, standard autoload selection and no external object cache.')); ?></p><?php endif;
                 self::inspectLink(0,self::t('Inspect options'));
+                self::recordedAdvice($findings);
                 $code=$_GET['wpi_al_result']??null;
                 if (is_string($code)&&in_array($code,array('cancelled','restricted','protected','stale','busy','storage','confirmation','unconfirmed','unavailable'),true)):
                     ?><p role="status"><?php self::e(self::text($code)); ?></p><?php
