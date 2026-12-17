@@ -1,0 +1,77 @@
+name: POL-08 transparent administration v0.0.54 pinned promotion review
+on:
+  push:
+    branches: ['demo/pol-08-transparent-054']
+permissions:
+  contents: read
+concurrency:
+  group: pol-08-transparent-054-promotion
+  cancel-in-progress: true
+jobs:
+  review:
+    if: github.repository == 'UIBMS/WPInternals' && github.ref == 'refs/heads/demo/pol-08-transparent-054'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Review exact product tree and deterministic ZIP
+        run: |
+          set -euo pipefail
+          source_commit=63d209072f4406233d36375539b43692faeec3be
+          validated_commit=63d209072f4406233d36375539b43692faeec3be
+          tree=cfed539a1fca5acbb7d7ccba31c2b423ecb2fb16
+          test "$(git rev-parse "$validated_commit:wp-internals")" = "$tree"
+          test "$(git rev-parse "$source_commit:wp-internals")" = "$tree"
+          test "$(git rev-parse HEAD:wp-internals)" = "$tree"
+          test "$(bash scripts/version.sh)" = "0.0.54"
+          for test_file in tests/admin-bootstrap.php tests/navigation.php tests/review-navigation.py tests/render-dashboard.php tests/review.py tests/database-maintenance.php tests/database-maintenance-wordpress.php tests/review-database-maintenance.py scripts/test-php.sh scripts/test-wordpress.sh tests/bootstrap.php tests/frontend-probe.php; do
+            test "$(git rev-parse "HEAD:$test_file")" = "$(git rev-parse "$validated_commit:$test_file")"
+          done
+          mkdir -p dist
+          git archive --format=zip --output=dist/wp-internals-0.0.54.zip "$source_commit" wp-internals
+          unzip -tq dist/wp-internals-0.0.54.zip
+          python3 ci/consumer/verify-package.py dist/wp-internals-0.0.54.zip
+          python3 ci/demo/verify-preview.py dist/wp-internals-0.0.54.zip
+          test "$(grep -c '^    background: transparent;
+          sha256sum dist/wp-internals-0.0.54.zip
+          for recovery in ci/demo/prepare-recovery-*.py; do python3 "$recovery"; done
+          version="$(python3 -c 'import json; print(json.load(open("ci/demo/preview-release.json"))["target"]["version"])')"
+          if [[ "$version" == 0.0.54 ]]; then
+              python3 -c 'import json,sys; r=json.load(open("ci/demo/preview-release.json")); assert r["target"]["source_commit"]==sys.argv[1] and r["target"]["plugin_tree"]==sys.argv[2] and "0.0.53" in r["recovery"]' "$source_commit" "$tree"
+              python3 ci/demo/verify-release.py dist/wp-internals-0.0.54.zip
+          else
+              echo 'PREFLIGHT ONLY: exact tree and archive digest; no promotion until pinned manifest passes.'
+          fi
+      - name: Isolated product and deployment contracts
+        run: |
+          set -euo pipefail
+          php tests/navigation.php
+          php tests/database-performance.php
+          php tests/database-maintenance.php
+          php tests/core-filesystem.php
+          python3 -m unittest discover -s ci/demo -p 'test_*.py'
+          python3 -m py_compile ci/demo/deploy.py
+ wp-internals/assets/css/admin.css)" -ge 1
+          ! grep -q -- '--wpi-bg' wp-internals/assets/css/admin.css
+          echo "PRODUCT_TREE=$tree"
+          sha256sum dist/wp-internals-0.0.54.zip
+          for recovery in ci/demo/prepare-recovery-*.py; do python3 "$recovery"; done
+          version="$(python3 -c 'import json; print(json.load(open("ci/demo/preview-release.json"))["target"]["version"])')"
+          if [[ "$version" == 0.0.54 ]]; then
+              python3 -c 'import json,sys; r=json.load(open("ci/demo/preview-release.json")); assert r["target"]["source_commit"]==sys.argv[1] and r["target"]["plugin_tree"]==sys.argv[2] and "0.0.53" in r["recovery"]' "$source_commit" "$tree"
+              python3 ci/demo/verify-release.py dist/wp-internals-0.0.54.zip
+          else
+              echo 'PREFLIGHT ONLY: exact tree and archive digest; no promotion until pinned manifest passes.'
+          fi
+      - name: Isolated product and deployment contracts
+        run: |
+          set -euo pipefail
+          php tests/navigation.php
+          php tests/database-performance.php
+          php tests/database-maintenance.php
+          php tests/core-filesystem.php
+          python3 -m unittest discover -s ci/demo -p 'test_*.py'
+          python3 -m py_compile ci/demo/deploy.py
