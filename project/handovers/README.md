@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-17 | POL-08 | [Native transparent administration canvas](POL-08-2026-12-17.md) |
 | 2026-12-12 | POL-06 | [Database Maintenance & Optimization and verified promotion](POL-06-2026-12-12.md) |
 | 2026-12-12 | POL-05 | [Database Task Manager and verified promotion](POL-05-2026-12-12.md) |
 | 2026-12-11 | POL-04 | [Dashboard cleanup and verified promotion](POL-04-2026-12-11.md) |

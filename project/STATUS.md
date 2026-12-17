@@ -1,23 +1,25 @@
 # Current project status
 
-Snapshot: 2026-12-12. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-17. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
 | Product | WP Internals by UIBMS |
-| Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (private) |
+| Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-06 complete (7/12); [roadmap](ROADMAP.md) |
-| Latest software batch | POL-06 — Database Maintenance & Optimization; validated, merged and deployed; owner live visual acceptance pending |
-| Main / demo plugin version | 0.0.52 / 0.0.52; identical product tree `d3eb3580dbc5abaf214a2a46b0d6cacc1dfcc378` |
-| Software PRs | [#145](https://github.com/UIBMS/WPInternals/pull/145) main merged; [#146](https://github.com/UIBMS/WPInternals/pull/146) demo merged |
-| Applicable validation | [Main 9/9](https://github.com/UIBMS/WPInternals/actions/runs/48962748918), [pinned review](https://github.com/UIBMS/WPInternals/actions/runs/48962775978), [demo 8/8](https://github.com/UIBMS/WPInternals/actions/runs/48962780348) passed |
-| Live demo | [btcy.eu](https://btcy.eu) — installed and active 0.0.52, [verified 10:38:42 UTC, 2026-12-12](https://github.com/UIBMS/WPInternals/actions/runs/48963923005) |
-| Latest software handover | [POL-06](handovers/POL-06-2026-12-12.md) — bounded cleanup, table maintenance, validation and verified deployment |
-| Current polish work | POL-06 installed; owner live visual acceptance pending; POL-07 Autoload Manager/optimization advisor remains separate and unimplemented |
+| Latest software batch | POL-08 — transparent administration canvas v0.0.54; validated and merged; deployment blocked at authentication |
+| Main / demo branch plugin version | 0.0.54 / 0.0.54; identical product tree `cfed539a1fca5acbb7d7ccba31c2b423ecb2fb16` |
+| Software PRs | [#150](https://github.com/UIBMS/WPInternals/pull/150) main merged; [#151](https://github.com/UIBMS/WPInternals/pull/151) demo merged |
+| Applicable validation | [Main focused 2/2](https://github.com/UIBMS/WPInternals/actions/runs/50135245401), [pinned review](https://github.com/UIBMS/WPInternals/actions/runs/50135684299), [demo 8/8](https://github.com/UIBMS/WPInternals/actions/runs/50135703521) passed |
+| Live demo | [btcy.eu](https://btcy.eu) — last verified active 0.0.53, [2026-12-12 11:46:45 UTC](https://github.com/UIBMS/WPInternals/actions/runs/48970135530); [0.0.54 deployment](https://github.com/UIBMS/WPInternals/actions/runs/50137034730) stopped at rejected password before installation |
+| Latest software handover | [POL-08](handovers/POL-08-2026-12-17.md) — transparent wrapper; pinned deployment blocked |
+| Current polish work | POL-08 merged, awaiting deployment and visual review; POL-07 Autoload Manager/optimization advisor remains separate and unimplemented |
 | Next proposed original milestone | DIA-07 — Frontend Diagnostics; postponed during product polish |
 
 ## Working state
+
+- POL-08 removes only the outer dashboard background and unused local background token; the native WordPress admin canvas shows through. Panel surfaces, scoped palette, layout and diagnostic code unchanged. POL-06 v0.0.53 refinement deployed before this batch; see its dated handover correction. No new diagnostic or maintenance operation authorized.
 
 - POL-06 Database Maintenance & Optimization: eleven cleanup categories, four native table actions; authorized native single-site only. Five-minute user-bound single-use preview, at most eight targets per explicit execution, mandatory backup and confirmation, eligibility revalidation, advisory lock and bounded operation history. Table operations limited to known site tables up to 32 MiB estimated data/index size; MyISAM repair requires recent matching corruption evidence. No scheduled or automatic maintenance. Live initial GET verified; no maintenance preview or execution requested. See POL-06.
 
@@ -42,7 +44,7 @@ Snapshot: 2026-12-12. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Authenticated v0.0.52 deployment and preservation checks passed. Owner reviews Database Maintenance & Optimization and the retained Database Task Manager. No live maintenance test is authorized by this record. POL-07 remains a separate future implementation batch. No new active scanner execution included in normal deployment. Resume DIA-07 only after owner acceptance of product polish and approval of its detailed scope.
+Owner must correct the existing btcy.eu deployment password secret through the GitHub Actions environment (never commit or transmit credentials). Re-run the exact failed deployment workflow after independent confirmation of the credential update; verify installation, activation, exact assets and preservation before marking POL-08 complete. Owner visual review follows. POL-07 remains separate and unimplemented. No live maintenance/scan/schedule/mail or public release authorized. Resume DIA-07 only after owner acceptance of product polish and approval of detailed scope.
 
 ## Record maintenance
 
