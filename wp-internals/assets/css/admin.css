@@ -1835,3 +1835,24 @@
     #wpi-dashboard .wpi-db-cleanup-status { flex:1 1 8rem; }
     #wpi-dashboard .wpi-db-cleanup-action { flex:1 1 9rem; }
 }
+
+/* POL-07 — scoped option metadata, single-row operations and recovery. */
+#wpi-dashboard .wpi-autoload-list{display:grid;gap:0;min-width:0}
+#wpi-dashboard .wpi-autoload-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:12px 0;border-top:1px solid currentColor;border-color:var(--wpi-line, #dcdcde);min-width:0}
+#wpi-dashboard .wpi-autoload-row>div{min-width:0;display:grid;gap:4px;justify-items:start}
+#wpi-dashboard .wpi-autoload-name{overflow-wrap:anywhere;word-break:normal;max-width:100%}
+#wpi-dashboard .wpi-autoload-row small,#wpi-dashboard .wpi-autoload-summary small{display:block;color:var(--wpi-muted,#646970)}
+#wpi-dashboard .wpi-autoload-summary{gap:20px;align-items:start;flex-wrap:wrap}
+#wpi-dashboard .wpi-autoload-summary strong{display:block;font-size:1.2em}
+#wpi-dashboard .wpi-autoload-form{display:grid;gap:8px;max-width:100%;justify-items:start}
+#wpi-dashboard .wpi-autoload-form label{display:flex;align-items:flex-start;gap:6px;max-width:100%}
+#wpi-dashboard .wpi-autoload-form input[type=checkbox]{flex:none}
+#wpi-dashboard .wpi-autoload-form button{white-space:normal;max-width:100%;word-break:normal}
+#wpi-dashboard .wpi-autoload{container-type:inline-size}
+@container (max-width:600px){
+ #wpi-dashboard .wpi-autoload-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #wpi-dashboard .wpi-autoload-row>div:first-child{grid-column:1/-1}
+}
+@container (max-width:330px){
+ #wpi-dashboard .wpi-autoload-row{grid-template-columns:minmax(0,1fr)}
+}
