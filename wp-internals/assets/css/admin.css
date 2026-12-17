@@ -2,7 +2,6 @@
  * The approved custom palette remains in uibms-custom.css, unchanged.
  */
 #wpi-dashboard {
-    --wpi-bg: #e7e6df;
     --wpi-panel: #fff;
     --wpi-ink: #171717;
     --wpi-muted: #535353;
@@ -21,7 +20,7 @@
     --wpi-target: var(--target-size, max(44px, 2.75rem));
     color-scheme: only light;
     color: var(--wpi-ink);
-    background: var(--wpi-bg);
+    background: transparent;
     font: var(--font-size, 1rem)/var(--line-height, 1.6) var(--font-family, system-ui, sans-serif);
     padding: var(--wpi-space);
     margin-block: var(--wpi-space);
@@ -34,7 +33,6 @@
 }
 @supports (color: light-dark(black, white)) {
     #wpi-dashboard {
-        --wpi-bg: var(--color-background);
         --wpi-panel: var(--color-panel);
         --wpi-ink: var(--color-text);
         --wpi-muted: var(--color-text-muted);
