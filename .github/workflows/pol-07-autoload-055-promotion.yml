@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           source_commit=44874dcff9556812bb2ff9c71939bfd0109964df
-          validated_commit=44874dcff9556812bb2ff9c71939bfd0109964df
+          validated_commit=25aa4ff681fea62d9b684df24990cb8bf971f6e3
           tree=fbd023649907ecb9793cdd4955830826218f33af
           test "$(git rev-parse "$validated_commit:wp-internals")" = "$tree"
           test "$(git rev-parse "$source_commit:wp-internals")" = "$tree"
