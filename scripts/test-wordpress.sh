@@ -186,6 +186,16 @@ curl -fsS --max-time 30 -X POST -b "$work/admin.cookies" -H 'X-WPI-Database-Obse
 php -r '$x=json_decode(file_get_contents($argv[1]),true);$s=$x["data"]["sample"]??[];if(($x["success"]??null)!==true||($s["state"]??null)!=="observed"||!isset($s["latency_ms"],$s["status"]["questions"],$s["limits"]["max_connections"])||isset($s["limits"]["hostname"]))exit(1);' "$work/database-monitor.json"
 wp_test eval-file "$root/tests/database-wordpress.php"
 wp_test eval-file "$root/tests/database-maintenance-wordpress.php"
+wp_test eval-file "$root/tests/autoload-manager-wordpress.php"
+# POL-07 authenticated route remains inert without an explicit valid POST.
+for login in reader admin; do
+    status="$(curl -sS --max-time 30 -b "$work/$login.cookies" --data "action=wpi_autoload&wpi_al_intent=preview&wpi_al_id=1&wpi_al_direction=disable&wpi_nonce=invalid" -o /dev/null -w '%{http_code}' "$post")"
+    [[ "$status" == 403 ]]
+done
+status="$(curl -sS --max-time 30 -b "$work/admin.cookies" -o /dev/null -w '%{http_code}' "$post?action=wpi_autoload")"
+[[ "$status" == 405 ]]
+grep -Fq 'id="wpi-autoload"' "$work/database.html"
+! grep -Fq 'name="wpi_al_intent"' "$work/database.html"
 # POL-06 cleanup forms expose independent preview actions, not radio selection.
 for op in transients spam trash_comments auto_drafts trash_posts revisions autosaves orphan_postmeta orphan_commentmeta orphan_termmeta orphan_relationships; do
     grep -Fq "data-db-cleanup=\"$op\"" "$work/database.html"

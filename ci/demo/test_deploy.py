@@ -2,6 +2,13 @@
 import unittest
 from deploy import Client, Page, Stop, AutomationPreservationStop, state, upload_form, overwrite_link, action_link, multipart, url, PLUGIN
 class Contract(unittest.TestCase):
+    def test_autoload_inert_contract(self):
+        raw=b'<section id="wpi-autoload"><h2>Autoload Manager &amp; Optimization Advisor</h2><a href="/wp-admin/admin.php?page=wp-internals&amp;wpi_view=database&amp;wpi_al_cursor=0&amp;wpi_al_nonce=abcdef1234">Inspect options</a></section>'
+        Client.verify_autoload(raw,Page(raw))
+        for bad in (raw.replace(b'abcdef1234',b'bad'),raw.replace(b'wpi_al_cursor=0',b'wpi_al_cursor=1'),
+                    raw+b'<form><input name="action" value="wpi_autoload"></form>',raw+b'<div class="wpi-autoload-row"></div>'):
+            with self.assertRaises(Stop): Client.verify_autoload(bad,Page(bad))
+
     def test_compact_overview_contract(self):
         keys=["overview","site_info","findings","core","components","infrastructure","runtime","database","health","health-findings","settings"]
         base="/wp-admin/admin.php?page=wp-internals&amp;wpi_view="

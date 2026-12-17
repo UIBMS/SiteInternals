@@ -34,7 +34,7 @@ add_action('send_headers', function () {
         header('X-WPI-Admin-Loaded: ' . (int) (class_exists('UIBMS\\WPInternals\\Admin\\Menu', false) || class_exists('UIBMS\\WPInternals\\Admin\\Dashboard', false)));
         header('X-WPI-Plugin-HTTP: ' . (int) ($GLOBALS['wpi_test_http_calls'] ?? 0));
         header('X-WPI-Storage-Queries: ' . (int) ($GLOBALS['wpi_test_storage_queries'] ?? 0));
-        header('X-WPI-Engine-Loaded: ' . (int) (class_exists('UIBMS\\WPInternals\\Diagnostics\\Service', false) || class_exists('UIBMS\\WPInternals\\Automation\\Scheduler', false) || class_exists('UIBMS\\WPInternals\\History\\Service', false) || class_exists('UIBMS\\WPInternals\\Diagnostics\\Components', false) || class_exists('UIBMS\\WPInternals\\Diagnostics\\DatabaseMaintenance', false) || class_exists('UIBMS\\WPInternals\\Admin\\DatabaseMaintenanceView', false)));
+        header('X-WPI-Engine-Loaded: ' . (int) (class_exists('UIBMS\\WPInternals\\Diagnostics\\Service', false) || class_exists('UIBMS\\WPInternals\\Automation\\Scheduler', false) || class_exists('UIBMS\\WPInternals\\History\\Service', false) || class_exists('UIBMS\\WPInternals\\Diagnostics\\Components', false) || class_exists('UIBMS\\WPInternals\\Diagnostics\\DatabaseMaintenance', false) || class_exists('UIBMS\\WPInternals\\Admin\\DatabaseMaintenanceView', false) || class_exists('UIBMS\\WPInternals\\Diagnostics\\AutoloadManager', false) || class_exists('UIBMS\\WPInternals\\Admin\\AutoloadView', false)));
     }
 });
 
