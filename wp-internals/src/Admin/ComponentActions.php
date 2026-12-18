@@ -126,7 +126,9 @@ final class ComponentActions
     {
         if(!$report){self::e(__('Not checked', 'wp-internals'));return;}
         $fresh=$report['state']==='recorded'&&time()-$report['at']<=ComponentAdvisory::MAX_AGE&&$report['source_at']>0&&time()-$report['source_at']<=CoreIntelligence::FRESH_SECONDS;
-        if($fresh)self::e($report['total']?sprintf(__('%d matching recorded advisories', 'wp-internals'),$report['total']):__('No matching advisories returned by this source', 'wp-internals'));
+        if($fresh)self::e($report['total']?sprintf(
+            /* translators: %d: number of matching recorded advisories. */
+            __('%d matching recorded advisories', 'wp-internals'),$report['total']):__('No matching advisories returned by this source', 'wp-internals'));
         else self::e(self::status($report['state']==='recorded'?'stale':$report['state']));
         ?><small class="wpi-component-id"><?php self::e(__('Checked', 'wp-internals').' '.gmdate('Y-m-d',$report['at']).' UTC'); ?></small>
         <details class="wpi-component-identity"><summary><?php self::e(__('Source and timestamps', 'wp-internals')); ?></summary>
@@ -140,7 +142,9 @@ final class ComponentActions
                 <?php foreach($a['cves'] as $cve): ?> · <a href="<?php echo esc_url('https://nvd.nist.gov/vuln/detail/'.$cve); ?>" target="_blank" rel="noopener noreferrer"><?php self::e($cve); ?></a><?php endforeach; ?>
                 <?php if($a['link']!==null): ?> · <a href="<?php echo esc_url($a['link']); ?>" target="_blank" rel="noopener noreferrer"><?php self::e(__('Advisory source', 'wp-internals')); ?></a><?php endif; ?>
             </li><?php endforeach; ?>
-            <?php if($report['omitted']): ?><li><?php self::e(sprintf(__('%d additional parsed matches omitted from retained details.', 'wp-internals'),$report['omitted'])); ?></li><?php endif; ?>
+            <?php if($report['omitted']): ?><li><?php self::e(sprintf(
+                /* translators: %d: number of matches omitted from retained details. */
+                __('%d additional parsed matches omitted from retained details.', 'wp-internals'),$report['omitted'])); ?></li><?php endif; ?>
         </ul></details><?php endif;
     }
     public static function advisoryWorkspace(bool $allowed,?array $items=null,?array $reports=null): void
@@ -179,7 +183,9 @@ final class ComponentActions
                 <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(__('I authorize public advisory lookup for the selected components.', 'wp-internals')); ?></span></label>
                 <div class="cluster"><?php self::button('Scan selected',true,'selected');self::button('Scan all eligible',false,'all'); ?></div>
                 <noscript><p><?php self::e(__('For multiple components enable JavaScript. Individual Check buttons also work without JavaScript.', 'wp-internals')); ?></p></noscript>
-                <p class="wpi-component-work-status wpi-muted" role="status" aria-live="polite" data-wpi-progress><?php self::e(sprintf(__('%d eligible public identities. One request at a time; stops when the page is hidden or the provider is unavailable.', 'wp-internals'),$eligible)); ?></p>
+                <p class="wpi-component-work-status wpi-muted" role="status" aria-live="polite" data-wpi-progress><?php self::e(sprintf(
+                    /* translators: %d: number of eligible public component identities. */
+                    __('%d eligible public identities. One request at a time; stops when the page is hidden or the provider is unavailable.', 'wp-internals'),$eligible)); ?></p>
                 <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Component', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Recorded version', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Advisory status', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Action', 'wp-internals')); ?></th></tr></thead><tbody role="rowgroup">
                 <?php foreach($items as $token=>$item): $row=$item['row'];$key=ComponentAdvisory::key($row);$latest=$reports['latest'][$key]??null;$good=$reports['usable'][$key]??null; ?>
                     <tr role="row"><th role="rowheader" scope="row">
