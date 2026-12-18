@@ -235,7 +235,7 @@ class Client:
                         cache[name] = value if value in ("hit", "miss", "bypass", "dynamic", "expired", "revalidated", "stale") else ("other" if value else "absent")
                     print("Login GET metadata: " + json.dumps({"status": response.status,
                         "route": route, "media": media, "encoding": encoding or "absent",
-                        "bytes": len(body), "gzip_signature": body.startswith(b"\\x1f\\x8b"),
+                        "bytes": len(body), "gzip_signature": body.startswith(bytes((31, 139))),
                         "cache": cache}, sort_keys=True), flush=True)
                 return body
         except urllib.error.HTTPError as error:
