@@ -120,15 +120,21 @@ final class Infrastructure
         $facts=array_values(array_filter($facts,static function($f){return self::reported($f[1]);}));
         if (!$reported) {
             $scopes=array_values(array_unique(array_column($rows,3)));
-            $facts=array(array('Available readings',sprintf(__('%s of %s', 'wp-internals'),0,count($rows))),array('Scope',count($scopes)===1?TextCatalog::get($scopes[0]):__('Host-dependent', 'wp-internals')));
+            $facts=array(array('Available readings',sprintf(
+                /* translators: %1$s: number of available readings; %2$s: total readings. */
+                __('%1$s of %2$s', 'wp-internals'),0,count($rows))),array('Scope',count($scopes)===1?TextCatalog::get($scopes[0]):__('Host-dependent', 'wp-internals')));
         } else {
-            if (!$facts) $facts=array(array('Available readings',sprintf(__('%s of %s', 'wp-internals'),count($reported),count($rows))));
+            if (!$facts) $facts=array(array('Available readings',sprintf(
+                /* translators: %1$s: number of available readings; %2$s: total readings. */
+                __('%1$s of %2$s', 'wp-internals'),count($reported),count($rows))));
             if (count($facts)<2) $facts[]=array('Scope',count(array_unique(array_column($reported,3)))===1?TextCatalog::get($reported[0][3]):__('See measurements', 'wp-internals'));
         }
         ?><details class="panel wpi-infra-detail" data-infra-detail="<?php self::e($id); ?>"<?php if($open) echo ' open'; ?>><summary><span class="wpi-infra-detail-title"><?php self::icon($icon); ?><span><?php self::e(TextCatalog::get($title)); ?></span></span><span class="wpi-infra-summary-facts"><?php foreach(array_slice($facts,0,2) as $f) self::fact($f[0],$f[1]); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary>
         <div class="wpi-infra-detail-body">
             <?php if($reported): self::technicalTable($reported,'Available measurements'); else: ?><p class="wpi-infra-no-readings"><?php self::e(__('No verified measurements in this section.', 'wp-internals')); ?></p><?php endif; ?>
-            <?php if($missing): ?><details class="wpi-infra-missing" data-infra-detail="<?php self::e($id.'-unavailable'); ?>"<?php if(self::$missingOpen)echo ' open'; ?>><summary><span><?php self::e(sprintf(__('Unavailable readings (%s)', 'wp-internals'),count($missing))); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary><?php self::technicalTable($missing,'Unavailable readings'); ?></details><?php endif; ?>
+            <?php if($missing): ?><details class="wpi-infra-missing" data-infra-detail="<?php self::e($id.'-unavailable'); ?>"<?php if(self::$missingOpen)echo ' open'; ?>><summary><span><?php self::e(sprintf(
+                /* translators: %s: number of unavailable readings. */
+                __('Unavailable readings (%s)', 'wp-internals'),count($missing))); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary><?php self::technicalTable($missing,'Unavailable readings'); ?></details><?php endif; ?>
         </div></details><?php
     }
 
@@ -218,7 +224,9 @@ final class Infrastructure
                 if(in_array($state,array('reported','partial'),true))++$success;
                 $checks[]=array('INFO '.$section,TextCatalog::get(CacheServices::reason($state)),TextCatalog::get($label).' · '.__('Read-only section response; only approved aggregate fields retained.', 'wp-internals'),'Cache instance',true);
             }
-            array_unshift($checks,array('Statistics sections',sprintf(__('%s of 5 returned metrics', 'wp-internals'),$success),'Sections may be restricted or return only some fields. Available values are retained.','Cache instance',true));
+            array_unshift($checks,array('Statistics sections',sprintf(
+                /* translators: %s: number of returned metrics out of five. */
+                __('%s of 5 returned metrics', 'wp-internals'),$success),'Sections may be restricted or return only some fields. Available values are retained.','Cache instance',true));
             if(!empty($result['fallback']))$checks[]=array('Collection method',__('Legacy INFO fallback', 'wp-internals'),'The service rejected section syntax; one bounded compatibility request was used.','Diagnostic connection',true);
         }
         // Keep measured statistics ahead of diagnostic explanations.
@@ -234,7 +242,9 @@ final class Infrastructure
         ?><div class="wpi-cache-test-details">
         <p class="wpi-infra-note"><?php self::e(__('Connection test snapshot only. No settings or readings were saved. Instance totals are not website-specific.', 'wp-internals')); ?></p>
         <?php if($available)self::technicalTable($available,'Connection test measurements and diagnostics'); ?>
-        <?php if($missing): ?><details class="wpi-infra-missing"><summary><span><?php self::e(sprintf(__('Unavailable readings (%s)', 'wp-internals'),count($missing))); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary><?php self::technicalTable($missing,'Unavailable readings'); ?></details><?php endif; ?>
+        <?php if($missing): ?><details class="wpi-infra-missing"><summary><span><?php self::e(sprintf(
+            /* translators: %s: number of unavailable readings. */
+            __('Unavailable readings (%s)', 'wp-internals'),count($missing))); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary><?php self::technicalTable($missing,'Unavailable readings'); ?></details><?php endif; ?>
         </div><?php
     }
 
@@ -444,7 +454,9 @@ final class Infrastructure
                     foreach($labels as $key=>$name): $r=$survey['categories'][$key]??null;
                         $valid=$r&&$r['state']!=='not_measured'; $v=$valid?$r['bytes']:0; ?>
                         <div class="wpi-infra-bar-row"><div><span><?php self::e(TextCatalog::get($name)); ?></span><strong><?php self::e($valid?self::bytes($v).($r['state']==='partial'?' · '.__('Partial', 'wp-internals'):''):$na); ?></strong></div><svg viewBox="0 0 1000 8" preserveAspectRatio="none" aria-hidden="true"><rect width="1000" height="8" class="wpi-infra-bar-track"/><?php if($valid&&$v>0): ?><rect width="<?php self::e(number_format(1000*$v/$max,2,'.','')); ?>" height="8" class="wpi-infra-bar-fill"/><?php endif; ?></svg></div>
-                    <?php endforeach; ?><p class="wpi-infra-note"><?php self::e(sprintf(__('%s regular files observed; %s entries examined.', 'wp-internals'),self::num($survey['files']),self::num($survey['entries']))); ?> <?php self::e(TextCatalog::get($survey['partial']?'Partial survey. Additional files may exist.':'Only the listed readable roots are included.')); ?></p>
+                    <?php endforeach; ?><p class="wpi-infra-note"><?php self::e(sprintf(
+                        /* translators: %1$s: formatted number of regular files; %2$s: formatted number of examined entries. */
+                        __('%1$s regular files observed; %2$s entries examined.', 'wp-internals'),self::num($survey['files']),self::num($survey['entries']))); ?> <?php self::e(TextCatalog::get($survey['partial']?'Partial survey. Additional files may exist.':'Only the listed readable roots are included.')); ?></p>
                 <?php else: ?><div class="wpi-infra-empty"><?php self::e(TextCatalog::get($survey&&!empty($survey['restricted'])?'Shared multisite directories are excluded.':'No storage survey collected. Measure selected WordPress directories on demand.')); ?></div><?php endif; ?>
                 <p class="wpi-infra-note"><?php self::e(__('Logical file sizes only, not allocated disk blocks. No symlink traversal, file contents, or account-wide inode claims. Database storage is available separately in Database diagnostics. The survey is not repeated by live refresh.', 'wp-internals')); ?></p>
                 <?php if($s): ?><button type="submit" class="wpi-infra-secondary" form="wpi-infra-refresh" name="wpi_infra_action" value="storage"><?php self::e(__('Measure storage', 'wp-internals')); ?></button><?php endif; ?>

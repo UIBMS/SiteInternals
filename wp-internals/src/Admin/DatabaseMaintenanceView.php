@@ -95,14 +95,22 @@ final class DatabaseMaintenanceView
     {
         if($plan){
             $count=count($plan['items']);
-            return array('state'=>'preview','text'=>sprintf(__('%d eligible in this window', 'wp-internals'),$count),'at'=>$plan['at']);
+            return array('state'=>'preview','text'=>sprintf(
+                /* translators: %d: number of eligible targets. */
+                __('%d eligible in this window', 'wp-internals'),$count),'at'=>$plan['at']);
         }
         if(!$last)return array('state'=>'unknown','text'=>__('No recorded result', 'wp-internals'),'at'=>null);
         $done=$last['done'];$requested=$last['requested'];
         $state=$last['state'];
-        $label=$state==='completed'?sprintf(__('%d removed in last operation', 'wp-internals'),$done):
-            ($state==='partial'?sprintf(__('%d of %d confirmed removed — partial', 'wp-internals'),$done,$requested):
-            sprintf(__('%d of %d confirmed removed — completion not confirmed', 'wp-internals'),$done,$requested));
+        $label=$state==='completed'?sprintf(
+            /* translators: %d: number of removed targets. */
+            __('%d removed in last operation', 'wp-internals'),$done):
+            ($state==='partial'?sprintf(
+                /* translators: %1$d: confirmed removals; %2$d: requested removals. */
+                __('%1$d of %2$d confirmed removed — partial', 'wp-internals'),$done,$requested):
+            sprintf(
+                /* translators: %1$d: confirmed removals; %2$d: requested removals. */
+                __('%1$d of %2$d confirmed removed — completion not confirmed', 'wp-internals'),$done,$requested));
         return array('state'=>$state,'text'=>$label,'at'=>$last['at']);
     }
     private static function nextWindow(array $r): void
@@ -197,8 +205,12 @@ final class DatabaseMaintenanceView
                 <p><?php self::e($sel['table'].' · '.($r['engine']??'').' · '.number_format($bytes/1048576,2).' MiB'); ?></p>
                 <p><?php self::e(__('Reported free bytes (may be shared or reusable, not guaranteed reclaimable)', 'wp-internals').': '.(isset($r['free'])?number_format((float)$r['free']):'—')); ?></p>
             <?php else: ?>
-                <p><?php self::e(sprintf(__('%d previewed targets; %d rows examined in this window; %.2f KiB of selected payload (estimate).', 'wp-internals'),count($items),$p['scanned'],$bytes/1024)); ?></p>
-                <?php if($op==='revisions'): ?><p><?php self::e(sprintf(__('Retention: at least %d newer regular revisions per parent.', 'wp-internals'),$sel['keep'])); ?></p><?php endif; ?>
+                <p><?php self::e(sprintf(
+                    /* translators: %1$d: number of previewed targets; %2$d: examined rows; %3$.2f: estimated payload in KiB. */
+                    __('%1$d previewed targets; %2$d rows examined in this window; %3$.2f KiB of selected payload (estimate).', 'wp-internals'),count($items),$p['scanned'],$bytes/1024)); ?></p>
+                <?php if($op==='revisions'): ?><p><?php self::e(sprintf(
+                    /* translators: %d: minimum number of newer regular revisions to retain per parent. */
+                    __('Retention: at least %d newer regular revisions per parent.', 'wp-internals'),$sel['keep'])); ?></p><?php endif; ?>
                 <?php if($items): ?><details><summary><?php self::e(__('Exact target IDs', 'wp-internals')); ?></summary><ul><?php foreach($items as $r): ?><li><?php self::e((string)($r['id']??'').(!empty($r['second'])?' / '.(string)$r['second']:'')); ?></li><?php endforeach; ?></ul></details><?php endif; ?>
                 <?php if(!$items): ?><p><?php self::e(__('No eligible target in this window. This does not certify the entire database.', 'wp-internals')); ?></p><?php endif; ?>
             <?php endif; ?>

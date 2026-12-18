@@ -104,7 +104,9 @@ final class AutoloadView
             <div><small><?php self::e(__('Autoloaded payload in window', 'wp-internals')); ?></small><strong><?php self::e(size_format($r['bytes'],1)); ?></strong></div>
         </div>
         <p class="wpi-muted"><?php self::e(__('Stored database bytes, not measured PHP memory. Newest option IDs first, sorted by size inside each window. Other options may exist; these are not site-wide totals.', 'wp-internals')); ?> <?php self::e(gmdate('Y-m-d H:i:s',$r['at']).' UTC'); ?></p>
-        <?php if ($r['unknown']): ?><p><?php self::e(sprintf(__('%d options have unrecognized autoload flags.', 'wp-internals'),$r['unknown'])); ?></p><?php endif; ?>
+        <?php if ($r['unknown']): ?><p><?php self::e(sprintf(
+            /* translators: %d: number of options with unrecognized autoload flags. */
+            __('%d options have unrecognized autoload flags.', 'wp-internals'),$r['unknown'])); ?></p><?php endif; ?>
         <h3><?php self::e(__('Optimization advice', 'wp-internals')); ?></h3>
         <p><?php self::e($r['bytes']>=800000
             ?__('This window alone contains at least 800 KB of autoloaded payload. Review the largest rarely used options with their owning component. This is a review threshold, not a diagnosis of site speed.', 'wp-internals')
@@ -115,7 +117,9 @@ final class AutoloadView
         <?php foreach ($r['items'] as $item): ?>
             <section class="wpi-autoload-row" aria-label="<?php self::e($item['name']!==''?$item['name']:__('Protected option', 'wp-internals')); ?>">
                 <div><strong class="wpi-autoload-name"><?php self::e($item['name']!==''?$item['name']:__('Protected option (name hidden)', 'wp-internals')); ?></strong>
-                    <small><?php self::e(sprintf(__('Option ID %d', 'wp-internals'),$item['id'])); ?></small></div>
+                    <small><?php self::e(sprintf(
+                        /* translators: %d: numeric option ID. */
+                        __('Option ID %d', 'wp-internals'),$item['id'])); ?></small></div>
                 <div><small><?php self::e(__('Stored payload', 'wp-internals')); ?></small><strong><?php self::e(size_format($item['bytes'],1)); ?></strong></div>
                 <div><small><?php self::e(__('Autoload', 'wp-internals')); ?></small><strong><?php self::e(TextCatalog::get(array('enabled'=>'Enabled','disabled'=>'Disabled','unknown'=>'Unknown')[$item['status']])); ?></strong>
                     <?php if ($item['flag']!==''): ?><small><?php self::e($item['flag']); ?></small><?php endif; ?></div>
@@ -142,11 +146,17 @@ final class AutoloadView
             $code=$finding['code']??'';
             $text='';
             if ($code==='database_options_observed'&&isset($e['autoload_bytes'],$e['sampled_rows'])&&is_numeric($e['autoload_bytes'])&&is_int($e['sampled_rows'])) {
-                $text=sprintf(__('The recorded %1$d-row option sample contained %2$s of autoloaded payload. Inspect individual options before considering changes.', 'wp-internals'),$e['sampled_rows'],size_format($e['autoload_bytes'],1));
+                $text=sprintf(
+                    /* translators: %1$d: number of sampled option rows; %2$s: formatted autoloaded payload size. */
+                    __('The recorded %1$d-row option sample contained %2$s of autoloaded payload. Inspect individual options before considering changes.', 'wp-internals'),$e['sampled_rows'],size_format($e['autoload_bytes'],1));
             } elseif ($code==='database_transients_observed'&&is_int($e['expired_markers']??null)&&$e['expired_markers']>0) {
-                $text=sprintf(__('%d expired timeout markers were recorded. Review expired transient cleanup only for verified local pairs; external cache data remains excluded.', 'wp-internals'),$e['expired_markers']);
+                $text=sprintf(
+                    /* translators: %d: number of expired timeout markers. */
+                    __('%d expired timeout markers were recorded. Review expired transient cleanup only for verified local pairs; external cache data remains excluded.', 'wp-internals'),$e['expired_markers']);
             } elseif ($code==='database_revisions_observed'&&is_int($e['revisions']??null)&&$e['revisions']>0) {
-                $text=sprintf(__('%d recent revision rows were recorded, including autosaves. Review retention requirements; revisions provide recovery and the sample is not a deletion list.', 'wp-internals'),$e['revisions']);
+                $text=sprintf(
+                    /* translators: %d: number of recent revision rows. */
+                    __('%d recent revision rows were recorded, including autosaves. Review retention requirements; revisions provide recovery and the sample is not a deletion list.', 'wp-internals'),$e['revisions']);
             } elseif (in_array($code,array('database_tables_observed','database_tables_partial'),true)) {
                 if ($code==='database_tables_partial') $text=__('Table metadata was incomplete. Confirm database visibility and permissions before considering optimization.', 'wp-internals');
                 elseif (($e['non_innodb_tables']??0)>0||($e['non_utf8mb4_tables']??0)>0||($e['collation_variants']??0)>1)

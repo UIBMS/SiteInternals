@@ -96,9 +96,15 @@ final class MonitoringPreferences
     {
         $h=intdiv($seconds,3600);$m=intdiv($seconds%3600,60);$s=$seconds%60;
         $parts=array();
-        if ($h) $parts[]=sprintf(__('%s h', 'wp-internals'),$h);
-        if ($m) $parts[]=sprintf(__('%s min', 'wp-internals'),$m);
-        if ($s||!$parts) $parts[]=sprintf(__('%s s', 'wp-internals'),$s);
+        if ($h) $parts[]=sprintf(
+            /* translators: %s: number of hours. */
+            __('%s h', 'wp-internals'),$h);
+        if ($m) $parts[]=sprintf(
+            /* translators: %s: number of minutes. */
+            __('%s min', 'wp-internals'),$m);
+        if ($s||!$parts) $parts[]=sprintf(
+            /* translators: %s: number of seconds. */
+            __('%s s', 'wp-internals'),$s);
         return implode(' ',$parts);
     }
 
