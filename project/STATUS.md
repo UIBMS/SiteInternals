@@ -8,18 +8,18 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-11 — identity rebrand v0.0.65; source and demo promotion merged; live migration pending owner decision |
+| Latest software batch | PC-11 — identity rebrand v0.0.65; source and demo promotion merged; live migration verified |
 | Main / demo branch plugin version | 0.0.65 / 0.0.65; identical pinned product tree `1baac7175bf7b958e4c7546f93b12273a9336466` under site-internals |
-| Software PRs | [#187](https://github.com/UIBMS/WPInternals/pull/187) main merged; [#188](https://github.com/UIBMS/WPInternals/pull/188) demo merged |
-| Applicable validation | No routine CI; exact 89-file package tree reviewed, PHP packaging syntax and pinned ZIP/recovery integrity passed. Authenticated prior active version verified; live identity migration stopped before upload because existing passive PHP collection consent would be revoked. |
-| Live demo | btcy.eu WP Internals v0.0.64 remains active; prior version and GET screens confirmed at 18:55:37 UTC via [run 50365330112](https://github.com/UIBMS/WPInternals/actions/runs/50365330112), attempt 2. v0.0.65 not installed or activated; no settings changed. Awaiting owner decision. |
-| Latest software handover | [PC-11](handovers/PC-11-2026-12-18.md) — rebrand and guarded migration status |
+| Software PRs | [#187](https://github.com/UIBMS/WPInternals/pull/187) main merged; [#188](https://github.com/UIBMS/WPInternals/pull/188) demo merged; [#190](https://github.com/UIBMS/WPInternals/pull/190) owner-approved consent restoration and migration merged |
+| Applicable validation | No routine CI; exact 89-file package tree reviewed, PHP packaging syntax and pinned ZIP/recovery integrity passed. Authenticated before/after preservation and exclusive activation verified; exact prior PHP collection preference restored through native settings action. Fresh manual Plugin Check and active diagnostic paths pending. |
+| Live demo | btcy.eu Site Internals v0.0.65 active and verified at 21:30:26 UTC via [run 50391788163](https://github.com/UIBMS/WPInternals/actions/runs/50391788163); previous WP Internals v0.0.64 inactive for recovery; prior PHP collection rate restored, scanner and visible preferences preserved; schedules/email disabled |
+| Latest software handover | [PC-11](handovers/PC-11-2026-12-18.md) — rebrand and verified migration completion |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — WordPress Optimizer; complete PC-11 demo migration and fresh manual Plugin Check first; scope approval required |
+| Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and owner functional review first; scope approval required |
 
 ## Working state
 
-- PC-11: owner approved Site Internals by UIBMS, package slug and text domain `site-internals`, v0.0.65. Public directory search found no exact listing; slug reservation or trademark clearance unconfirmed. Keep existing admin URL, namespaces, persisted option/table/action/nonce keys and repository URL. Source and demo product trees identical; archive and PHP package syntax passed. Prior active v0.0.64 verified over authenticated native GET; migration stopped before upload because passive PHP sampling was enabled and native activation/deactivation revokes that grant. Await owner decision before changing sampling preference. No CI, active diagnostics, maintenance, new schedules or email.
+- PC-11: owner approved Site Internals by UIBMS, package slug and text domain `site-internals`, v0.0.65. Public directory search found no exact listing; slug reservation or trademark clearance unconfirmed. Keep existing admin URL, namespaces, persisted option/table/action/nonce keys and repository URL. Source and demo product trees identical; archive and PHP package syntax passed. Initial migration paused before upload because passive PHP sampling was enabled and activation/deactivation revokes consent. Owner confirmed proceeding; exclusive new activation and exact prior rate restored via native settings action; saved scanner session, visible inbox controls, monitoring preferences and report screens verified before/after. Prior plugin retained inactive, not deleted. No CI, active diagnostics, maintenance, new schedules or email.
 
 - PC-10: latest owner-provided Plugin Check report for v0.0.63 records 0 errors and 4 warnings (one SQL replacement-count flag and three branding flags). Replaced the array argument with 29 explicit positional arguments to the same fixed read-only allowlisted query; existing count guard and security protections unchanged. No additional suppression or rename. Target after recheck: 0 errors, 3 retained branding warnings; not a fresh verified count. Live v0.0.64 Site Information AJAX refresh populated cards including database settings; no CI, maintenance, new scan, schedule or email initiated.
 
@@ -68,7 +68,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Complete PC-11 guarded native identity migration after the owner decides how to handle the existing passive PHP collection consent. Require exclusive new activation, preserved visible controls and record history; do not activate both packages. Then fresh manual Plugin Check on v0.0.65 and owner functional review. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
+Run fresh manual Plugin Check on active Site Internals v0.0.65 and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Before the next deployment adapt the one-time migration script for normal same-identity promotion. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
 
 ## Record maintenance
 
