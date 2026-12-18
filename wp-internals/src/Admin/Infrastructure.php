@@ -525,7 +525,7 @@ final class Infrastructure
         $selected=RequestInput::post('wpi_infra_section','overview');
         if (!is_string($selected)||!isset(self::SECTIONS[$selected])) $selected='overview';
         if ($allowed && (RequestInput::server('REQUEST_METHOD',''))==='POST' && in_array($action,array('refresh','storage'),true)) {
-            check_admin_referer('wpi_infra_snapshot','wpi_infra_nonce');
+            if (!RequestInput::checkPostNonce('wpi_infra_snapshot','wpi_infra_nonce')) return;
             try { $data=Collector::collect($action==='storage'); } catch (\Throwable $error) { $data=array(); }
             if ($action==='storage') $selected='storage';
         }
@@ -595,7 +595,7 @@ final class Infrastructure
     {
         if (!Collector::permitted()) { wp_send_json_error(array('code'=>'restricted'),403);return; }
         if ((RequestInput::server('REQUEST_METHOD',''))!=='POST') { wp_send_json_error(array('code'=>'method'),405);return; }
-        check_admin_referer('wpi_infra_snapshot','wpi_infra_nonce');
+        if (!RequestInput::checkPostNonce('wpi_infra_snapshot','wpi_infra_nonce')) return;
         $mode=RequestInput::post('wpi_infra_sample','');
         if (!in_array($mode,array('fast','full','storage'),true)) { wp_send_json_error(array('code'=>'mode'),400);return; }
         try {

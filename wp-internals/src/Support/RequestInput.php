@@ -43,6 +43,20 @@ final class RequestInput
         return self::scalar($_POST,$key,$default);
     }
 
+    /** Require the nonce in the POST body, not a query-string fallback.
+     * Keep native check_admin_referer and its failure/hook behavior. The caller
+     * must separately check capability, method, and the exact operation. */
+    public static function checkPostNonce(string $action,string $field): bool
+    {
+        $nonce=self::post($field);
+        if (self::server('REQUEST_METHOD','')!=='POST'||!is_string($nonce)||$nonce===''||
+            self::scalar($_REQUEST,$field)!==$nonce) {
+            wp_die(esc_html__('Request verification failed. Refresh the page and try again.','wp-internals'),'',array('response'=>403));
+            return false;
+        }
+        return check_admin_referer($action,$field)!==false;
+    }
+
     public static function server(string $key,$default=null)
     {
         return self::scalar($_SERVER,$key,$default);

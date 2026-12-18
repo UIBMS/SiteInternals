@@ -200,7 +200,7 @@ final class ComponentActions
         if($op==='advisory'?!self::advisoryAllowed():!Work::allowed($id)){
             wp_die(esc_html__('Component action restricted.','wp-internals'),'',array('response'=>403));return;
         }
-        check_admin_referer('wpi_component_work_'.$op.'_'.$id,'wpi_nonce');
+        if (!RequestInput::checkPostNonce('wpi_component_work_'.$op.'_'.$id,'wpi_nonce')) return;
         $one=RequestInput::post('wpi_one');$tokens=$one!==null?array($one):(RequestInput::postList('wpi_targets',Work::MAX_BATCH));
         $async=(RequestInput::post('wpi_async',''))==='1';$state='restricted';
         if(is_array($tokens)&&count($tokens)<=Work::MAX_BATCH&&count(array_filter($tokens,array(Work::class,'validToken')))===count($tokens)&&

@@ -134,9 +134,16 @@ final class SiteInformation
         global $wpdb;
         if (!self::hostAccess() || !is_object($wpdb) || !is_callable(array($wpdb,'get_results')) || !is_callable(array($wpdb,'suppress_errors'))) { return array(); }
         $defs=InformationReference::DATABASE;
-        $sql="SHOW GLOBAL VARIABLES WHERE Variable_name IN ('".implode("','",array_keys($defs))."')";
+        $names=array_keys($defs);
+        if (!$names||!is_callable(array($wpdb,'prepare'))) return array();
+        $placeholders=implode(',',array_fill(0,count($names),'%s'));
         $old=$wpdb->suppress_errors(true);
-        try { $results=$wpdb->get_results($sql,'ARRAY_A'); }
+        try {
+            // Fixed allowlist, prepared values; this explicitly refreshed server snapshot must not be cached.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No native API exposes these fresh server variables.
+            $results=$wpdb->get_results($wpdb->prepare('SHOW GLOBAL VARIABLES WHERE Variable_name IN ('.$placeholders.')',$names),'ARRAY_A');
+            if ($wpdb->last_error!=='') return array();
+        }
         catch (\Throwable $error) { return array(); }
         finally { $wpdb->suppress_errors($old); }
         if (!is_array($results)) { return array(); }
@@ -526,7 +533,7 @@ final class SiteInformation
         $allowed=current_user_can('manage_options') && current_user_can('view_site_health_checks');
         $requested=(RequestInput::server('REQUEST_METHOD',''))==='POST' && (RequestInput::post('wpi_info_action',''))==='refresh';
         $sections=array();
-        if ($requested&&$allowed) { check_admin_referer('wpi_refresh_site_info','wpi_info_nonce'); $sections=self::collect(); }
+        if ($requested&&$allowed) { if (!RequestInput::checkPostNonce('wpi_refresh_site_info','wpi_info_nonce')) return; $sections=self::collect(); }
         $groups=self::groups($sections);
         ?>
         <section class="panel wpi-info-header" aria-labelledby="wpi-info-heading">

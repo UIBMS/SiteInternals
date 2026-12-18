@@ -28,11 +28,11 @@ final class PhpPerformance
         nocache_headers();
         if (!self::permitted()) { wp_send_json_error(array('code'=>'restricted'),403);return; }
         if ((RequestInput::server('REQUEST_METHOD',''))!=='POST') { wp_send_json_error(array('code'=>'method'),405);return; }
+        $nonce=RequestInput::server('HTTP_X_WPI_PHP_NONCE');
+        if (!is_string($nonce)||!wp_verify_nonce($nonce,self::NONCE)) { wp_send_json_error(array('code'=>'nonce'),403);return; }
         if (count($_GET)!==2 || (RequestInput::get('page'))!=='wp-internals' || (RequestInput::get('wpi_view'))!=='runtime' || !empty($_POST)) {
             wp_send_json_error(array('code'=>'route'),400);return;
         }
-        $nonce=RequestInput::server('HTTP_X_WPI_PHP_NONCE');
-        if (!is_string($nonce)||!wp_verify_nonce($nonce,self::NONCE)) { wp_send_json_error(array('code'=>'nonce'),403);return; }
         require_once dirname(__DIR__).'/Monitoring/PhpStats.php';
         \UIBMS\WPInternals\Monitoring\PhpStats::excludeCurrent();
         require_once dirname(__DIR__).'/Diagnostics/PhpPerformance.php';
@@ -47,11 +47,11 @@ final class PhpPerformance
         nocache_headers();
         if(!self::permitted()){wp_send_json_error(array('code'=>'restricted'),403);return;}
         if((RequestInput::server('REQUEST_METHOD',''))!=='GET'){wp_send_json_error(array('code'=>'method'),405);return;}
+        $nonce=RequestInput::server('HTTP_X_WPI_PHP_NONCE');
+        if(!is_string($nonce)||!wp_verify_nonce($nonce,self::NONCE)){wp_send_json_error(array('code'=>'nonce'),403);return;}
         if(count($_GET)!==2||(RequestInput::get('page'))!=='wp-internals'||(RequestInput::get('wpi_view'))!=='runtime'||!empty($_POST)){
             wp_send_json_error(array('code'=>'route'),400);return;
         }
-        $nonce=RequestInput::server('HTTP_X_WPI_PHP_NONCE');
-        if(!is_string($nonce)||!wp_verify_nonce($nonce,self::NONCE)){wp_send_json_error(array('code'=>'nonce'),403);return;}
         require_once dirname(__DIR__).'/Monitoring/PhpStats.php';
         require_once dirname(__DIR__).'/Diagnostics/PhpPerformance.php';
         \UIBMS\WPInternals\Monitoring\PhpStats::excludeCurrent();

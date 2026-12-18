@@ -45,7 +45,8 @@ final class PhpStats
     private static function lane(): int
     {
         $admin=is_admin();
-        // Inspect only the fixed admin route/action identifiers, never retain them.
+        // Classify a sampled request only: these untrusted markers never grant
+        // access, invoke an action, or persist the original request data.
         $own=$admin&&((RequestInput::get('page'))==='wp-internals'||
             in_array(RequestInput::post('action',RequestInput::get('action')),
                 array('wpi_run_diagnostics','wpi_infra_sample','wpi_automation','wpi_component_work'),true));
@@ -91,10 +92,11 @@ final class PhpStats
     }
     private static function table($db): ?string
     {
-        if(!is_object($db)||!is_string($db->prefix??null))return null;
+        if(!is_object($db)||!is_string($db->prefix??null)||
+            !is_callable(array($db,'has_cap'))||!$db->has_cap('identifier_placeholders'))return null;
         $name=$db->prefix.'uibms_wpi_php_stats';
         return strlen($name)<=64&&preg_match('/\A[A-Za-z0-9_]+\z/D',$name)
-            ?"\x60".$name."\x60":null;
+            ?$name:null;
     }
     private static function allowed(): bool
     {
@@ -122,17 +124,28 @@ final class PhpStats
         $old=$wpdb->suppress_errors(true);
         try{
             if((string)get_option(self::SCHEMA,'')!=='1'){
-                $fields=array('lane TINYINT UNSIGNED NOT NULL','slot TINYINT UNSIGNED NOT NULL',
-                    'bucket BIGINT UNSIGNED NOT NULL','n INT UNSIGNED NOT NULL','last_at BIGINT UNSIGNED NOT NULL','limit_last BIGINT NOT NULL');
-                foreach(array_slice(self::fields(),6) as $f)$fields[]=$f.' BIGINT UNSIGNED NOT NULL';
-                $fields[]='PRIMARY KEY (lane,slot)';
-                if($wpdb->query('CREATE TABLE IF NOT EXISTS '.$table.' ('.implode(',',$fields).') ENGINE=InnoDB')===false)return false;
-                $columns=$wpdb->get_results('SHOW COLUMNS FROM '.$table,ARRAY_A);
+                // Explicit opt-in schema initialization only. Never migrate or alter an existing table.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned bounded statistics table; explicit authorized opt-in.
+                if($wpdb->query($wpdb->prepare('CREATE TABLE IF NOT EXISTS %i (
+                    lane TINYINT UNSIGNED NOT NULL, slot TINYINT UNSIGNED NOT NULL,
+                    bucket BIGINT UNSIGNED NOT NULL, n INT UNSIGNED NOT NULL,
+                    last_at BIGINT UNSIGNED NOT NULL, limit_last BIGINT NOT NULL,
+                    duration_sum BIGINT UNSIGNED NOT NULL, duration_min BIGINT UNSIGNED NOT NULL,
+                    duration_max BIGINT UNSIGNED NOT NULL, duration_last BIGINT UNSIGNED NOT NULL,
+                    memory_sum BIGINT UNSIGNED NOT NULL, memory_min BIGINT UNSIGNED NOT NULL,
+                    memory_max BIGINT UNSIGNED NOT NULL, memory_last BIGINT UNSIGNED NOT NULL,
+                    peak_sum BIGINT UNSIGNED NOT NULL, peak_min BIGINT UNSIGNED NOT NULL,
+                    peak_max BIGINT UNSIGNED NOT NULL, peak_last BIGINT UNSIGNED NOT NULL,
+                    PRIMARY KEY (lane,slot)) ENGINE=InnoDB',$table))===false)return false;
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
+                $columns=$wpdb->get_results($wpdb->prepare('SHOW COLUMNS FROM %i',$table),ARRAY_A);
                 if($wpdb->last_error!==''||!is_array($columns)||array_column($columns,'Field')!==self::fields())return false;
-                $physical=trim($table,"\x60");
-                $meta=$wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s',$wpdb->esc_like($physical)),ARRAY_A);
-                if(!is_array($meta)||($meta['Name']??null)!==$physical||strtolower((string)($meta['Engine']??''))!=='innodb')return false;
-                $indexes=$wpdb->get_results('SHOW INDEX FROM '.$table,ARRAY_A);
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
+                $meta=$wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s',$wpdb->esc_like($table)),ARRAY_A);
+                if($wpdb->last_error!==''||!is_array($meta)||($meta['Name']??null)!==$table||strtolower((string)($meta['Engine']??''))!=='innodb')return false;
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
+                $indexes=$wpdb->get_results($wpdb->prepare('SHOW INDEX FROM %i',$table),ARRAY_A);
+                if($wpdb->last_error!==''||!is_array($indexes))return false;
                 $primary=array_values(array_filter($indexes?:array(),static function($r){return ($r['Key_name']??null)==='PRIMARY';}));
                 if(array_column($primary,'Column_name')!==array('lane','slot'))return false;
                 update_option(self::SCHEMA,'1',false);
@@ -199,8 +212,8 @@ final class PhpStats
         $assign[]='last_at=IF(slot='.self::SLOTS.',last_at,'.$recent('last_at','GREATEST(last_at,VALUES(last_at))').')';
         $assign[]='n=IF(slot='.self::SLOTS.',n,'.$recent('n','n+1').')';
         $assign[]='bucket=IF(slot='.self::SLOTS.',bucket,GREATEST(bucket,VALUES(bucket)))';
-        return $db->prepare('INSERT INTO '.$table.' ('.implode(',',$fields).') VALUES '.$tuple.','.$tuple.
-            ' ON DUPLICATE KEY UPDATE '.implode(',',$assign),array_merge($row,$life));
+        return $db->prepare('INSERT INTO %i ('.implode(',',$fields).') VALUES '.$tuple.','.$tuple.
+            ' ON DUPLICATE KEY UPDATE '.implode(',',$assign),array_merge(array($table),$row,$life));
     }
     /** Native WordPress DB only: never bypass a custom routing/DB drop-in. */
     public static function writerSupported($db): bool
@@ -257,7 +270,10 @@ final class PhpStats
         if($table===null){$result['state']='unavailable';return $result;}
         $old=$wpdb->suppress_errors(true);
         try{
-            $rows=$wpdb->get_results('SELECT '.implode(',',self::fields()).' FROM '.$table.' ORDER BY lane,slot LIMIT 92',ARRAY_A);
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh snapshot of bounded plugin-owned counters written by independent connections.
+            $rows=$wpdb->get_results($wpdb->prepare('SELECT lane,slot,bucket,n,last_at,limit_last,
+                duration_sum,duration_min,duration_max,duration_last,memory_sum,memory_min,memory_max,memory_last,
+                peak_sum,peak_min,peak_max,peak_last FROM %i ORDER BY lane,slot LIMIT 92',$table),ARRAY_A);
             if($wpdb->last_error!==''||!is_array($rows)||count($rows)>91)throw new \RuntimeException('Unavailable');
             // Establish the report boundary after reading the snapshot.
             $now=time();$result['now']=$now;

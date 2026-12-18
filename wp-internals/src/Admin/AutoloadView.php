@@ -46,10 +46,10 @@ final class AutoloadView
             ||($intent==='preview'?$token!=='':!preg_match('/\A[a-f0-9]{48}\z/D',$token))) {
             wp_die(esc_html(self::text('invalid')),'',array('response'=>400));return;
         }
+        if (!RequestInput::checkPostNonce('wpi_autoload_'.$intent.($token!==''?'_'.$token:''),'wpi_nonce')) return;
         $keys=array('action','wpi_al_intent','wpi_nonce');
         $keys=array_merge($keys,$intent==='preview'?array('wpi_al_id','wpi_al_direction','wpi_al_restore'):($intent==='execute'?array('wpi_al_token','wpi_al_confirm','wpi_al_backup'):array('wpi_al_token')));
         foreach (RequestInput::postFields() as $k=>$v) if (!in_array($k,$keys,true)||!is_string($v)) {wp_die(esc_html(self::text('invalid')),'',array('response'=>400));return;}
-        check_admin_referer('wpi_autoload_'.$intent.($token!==''?'_'.$token:''),'wpi_nonce');
         $id=Work::id(RequestInput::post('wpi_al_id'));$direction=RequestInput::post('wpi_al_direction','');$restore=RequestInput::post('wpi_al_restore','');
         if ($intent==='preview'&&(!$id||!in_array($direction,array('enable','disable','restore'),true)
             ||($direction==='restore'?!preg_match('/\A[a-f0-9]{48}\z/D',$restore):$restore!==''))) {
