@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Internals by UIBMS
  * Description: WordPress diagnostics, optimization and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.60
+ * Version: 0.0.61
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -18,20 +18,20 @@ if (!defined('ABSPATH')) {
 // Optional passive PHP collection. Core already loaded its autoloaded options
 // to resolve active plugins; never load the collector for an absent consent.
 if (PHP_INT_SIZE>=8&&function_exists('wp_load_alloptions')) {
-    $wpiPhpOptions=wp_load_alloptions();
-    $wpiPhpRate=is_array($wpiPhpOptions)?($wpiPhpOptions['uibms_wpi_php_passive_rate']??null):null;
-    unset($wpiPhpOptions);
-    if(in_array($wpiPhpRate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
+    $uibms_wpi_php_options=wp_load_alloptions();
+    $uibms_wpi_php_rate=is_array($uibms_wpi_php_options)?($uibms_wpi_php_options['uibms_wpi_php_passive_rate']??null):null;
+    unset($uibms_wpi_php_options);
+    if(in_array($uibms_wpi_php_rate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
         // Select before including the collector: unsampled requests do not load it.
-        $wpiPhpSelected=false;
-        try{$wpiPhpSelected=(int)$wpiPhpRate===100||random_int(1,100)<=(int)$wpiPhpRate;}catch(\Throwable $e){}
-        if($wpiPhpSelected){
+        $uibms_wpi_php_selected=false;
+        try{$uibms_wpi_php_selected=(int)$uibms_wpi_php_rate===100||random_int(1,100)<=(int)$uibms_wpi_php_rate;}catch(\Throwable $e){}
+        if($uibms_wpi_php_selected){
             require_once __DIR__.'/src/Monitoring/PhpStats.php';
-            Monitoring\PhpStats::register((int)$wpiPhpRate);
+            Monitoring\PhpStats::register((int)$uibms_wpi_php_rate);
         }
-        unset($wpiPhpSelected);
+        unset($uibms_wpi_php_selected);
     }
-    unset($wpiPhpRate);
+    unset($uibms_wpi_php_rate);
 }
 
 // A deliberately scheduled, one-shot diagnostic callback is registered only
@@ -56,10 +56,10 @@ if ((defined('DOING_CRON') && DOING_CRON) || (defined('WP_CLI') && WP_CLI)) {
 
 // Ordinary public requests load nothing else. AJAX, network and user admin
 // are intentionally excluded; this batch exposes a site-level dashboard only.
-$wpiAdmin=is_admin();
+$uibms_wpi_admin=is_admin();
 // Native lifecycle registration only in administration/CLI, no frontend I/O.
 // Activation/deactivation callbacks load automation only on the exact native hook.
-if (($wpiAdmin || (defined('WP_CLI') && WP_CLI)) && function_exists('register_activation_hook') && function_exists('register_deactivation_hook')) {
+if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('register_activation_hook') && function_exists('register_deactivation_hook')) {
     register_activation_hook(__FILE__,static function($networkWide=false){
         require_once __DIR__.'/src/Automation/Scheduler.php';
         Automation\Scheduler::lifecycle((bool)$networkWide,true);
@@ -73,9 +73,11 @@ if (($wpiAdmin || (defined('WP_CLI') && WP_CLI)) && function_exists('register_ac
         Monitoring\PhpStats::lifecycle();
     });
 }
-if (!$wpiAdmin || wp_doing_ajax() || is_network_admin() || is_user_admin()) {
+if (!$uibms_wpi_admin || wp_doing_ajax() || is_network_admin() || is_user_admin()) {
+    unset($uibms_wpi_admin);
     return;
 }
+unset($uibms_wpi_admin);
 
 require_once __DIR__.'/src/Admin/TextCatalog.php';
 
