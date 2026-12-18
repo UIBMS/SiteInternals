@@ -7,15 +7,15 @@ if (!defined('ABSPATH')) exit;
  * execution, host sampling, external requests, or new storage. */
 final class Overview
 {
-    private static function t(string $s): string {return __($s,'wp-internals');}
+    private static function t(string $s): string {return TextCatalog::get($s);}
     private static function e($v): void {echo esc_html((string)$v);}
     private static function number($v): ?float
     {return (is_int($v)||is_float($v))&&is_finite((float)$v)&&$v>=0?(float)$v:null;}
     private static function format(?float $v,int $places=0): string
-    {return $v===null?self::t('Not measured'):number_format_i18n($v,$places);}
+    {return $v===null?__('Not measured', 'wp-internals'):number_format_i18n($v,$places);}
     private static function bytes(?float $v): string
     {
-        if($v===null)return self::t('Not measured');
+        if($v===null)return __('Not measured', 'wp-internals');
         $units=array('B','KiB','MiB','GiB','TiB','PiB');$i=0;
         while($v>=1024&&$i<count($units)-1){$v/=1024;++$i;}
         return self::format($v,$i?1:0).' '.$units[$i];
@@ -33,16 +33,16 @@ final class Overview
     {
         $last='';
         foreach($records as $r)if(is_string($r['measured_at']??null)&&$r['measured_at']>$last)$last=$r['measured_at'];
-        return $last!==''?self::t('Latest group record:').' '.$last.' UTC':self::t('No recorded observations');
+        return $last!==''?__('Latest group record:', 'wp-internals').' '.$last.' UTC':__('No recorded observations', 'wp-internals');
     }
     private static function meta(string $text): void
     { ?><p class="wpi-overview-note"><?php self::e($text); ?></p><?php }
     private static function fact(string $label,string $value,string $note=''): void
-    { ?><div><dt><?php self::e(self::t($label)); ?></dt><dd><?php self::e($value); ?></dd><?php if($note!==''): ?><small><?php self::e($note); ?></small><?php endif; ?></div><?php }
+    { ?><div><dt><?php self::e(TextCatalog::get($label)); ?></dt><dd><?php self::e($value); ?></dd><?php if($note!==''): ?><small><?php self::e($note); ?></small><?php endif; ?></div><?php }
     private static function bar(string $label,?float $value,?float $total,string $tone='neutral',?string $display=null): void
     {
         $pct=$value!==null&&$total!==null&&$total>0?min(100,max(0,100*$value/$total)):null;
-        ?><div class="wpi-overview-bar" data-tone="<?php self::e($tone); ?>"><div class="wpi-overview-bar-label"><span><?php self::e(self::t($label)); ?></span><strong><?php self::e($display??self::format($value)); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><?php if($pct!==null): ?><i style="inline-size:<?php self::e(number_format($pct,3,'.','')); ?>%"></i><?php endif; ?></div></div><?php
+        ?><div class="wpi-overview-bar" data-tone="<?php self::e($tone); ?>"><div class="wpi-overview-bar-label"><span><?php self::e(TextCatalog::get($label)); ?></span><strong><?php self::e($display??self::format($value)); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><?php if($pct!==null): ?><i style="inline-size:<?php self::e(number_format($pct,3,'.','')); ?>%"></i><?php endif; ?></div></div><?php
     }
     /** Information is distinct from healthy; unavailable is never counted as a pass. */
     public static function counts(array $records): array
@@ -66,11 +66,11 @@ final class Overview
                 <?php $offset=0;foreach($c as $key=>$v): if(!$v||!$n)continue; $length=100*$v/$n; ?>
                     <circle class="wpi-overview-ring-segment" data-tone="<?php self::e($key); ?>" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="<?php self::e(number_format($length,5,'.','').' '.number_format(100-$length,5,'.','')); ?>" stroke-dashoffset="<?php self::e(number_format(-$offset,5,'.','')); ?>" transform="rotate(-90 60 60)" />
                 <?php $offset+=$length;endforeach; ?>
-                <text x="60" y="58" text-anchor="middle" class="wpi-overview-ring-number"><?php self::e($n?:'—'); ?></text><text x="60" y="74" text-anchor="middle" class="wpi-overview-ring-caption"><?php self::e(self::t('Recorded')); ?></text>
+                <text x="60" y="58" text-anchor="middle" class="wpi-overview-ring-number"><?php self::e($n?:'—'); ?></text><text x="60" y="74" text-anchor="middle" class="wpi-overview-ring-caption"><?php self::e(__('Recorded', 'wp-internals')); ?></text>
             </svg>
-            <dl class="wpi-overview-legend"><?php foreach($labels as $key=>$label): ?><div data-tone="<?php self::e($key); ?>"><dt><i aria-hidden="true"></i><?php self::e(self::t($label)); ?></dt><dd><?php self::e($n?$c[$key]:'—'); ?></dd></div><?php endforeach; ?></dl>
+            <dl class="wpi-overview-legend"><?php foreach($labels as $key=>$label): ?><div data-tone="<?php self::e($key); ?>"><dt><i aria-hidden="true"></i><?php self::e(TextCatalog::get($label)); ?></dt><dd><?php self::e($n?$c[$key]:'—'); ?></dd></div><?php endforeach; ?></dl>
         </div><?php
-        if(!$n)self::meta(self::t('Run checks in this section to collect evidence.'));
+        if(!$n)self::meta(__('Run checks in this section to collect evidence.', 'wp-internals'));
     }
     /** Exactly the existing fixed-size report read, not the native runtime collector. */
     public static function phpReport(): array
@@ -112,7 +112,7 @@ final class Overview
                 <?php if($h>0): ?><rect x="<?php self::e($x); ?>" y="<?php self::e(number_format(59-$h,3,'.','')); ?>" width="18" height="<?php self::e(number_format($h,3,'.','')); ?>" /><?php else: ?><circle cx="<?php self::e($x+9); ?>" cy="59" r="2" /><?php endif; ?>
             <?php endforeach; ?>
         </svg><div class="wpi-overview-trend-times"><span><?php self::e(gmdate('H:i',$s['first']*300)); ?></span><span><?php self::e(gmdate('H:i',($s['first']+11)*300).' UTC'); ?></span></div>
-        <span class="wpi-overview-sr"><?php foreach($s['points'] as $i=>$value){self::e(gmdate('H:i',($s['first']+$i)*300).' UTC: '.($value===null?self::t('Not measured'):self::format($value,1).' ms').'; ');} ?></span><?php
+        <span class="wpi-overview-sr"><?php foreach($s['points'] as $i=>$value){self::e(gmdate('H:i',($s['first']+$i)*300).' UTC: '.($value===null?__('Not measured', 'wp-internals'):self::format($value,1).' ms').'; ');} ?></span><?php
     }
     /** Reuse the same retained-identity and freshness contract as advisory view. */
     private static function advisories(array $latest): ?array
@@ -137,7 +137,7 @@ final class Overview
     private static function cardStart(string $id,string $label,callable $icon,callable $link,bool $native=false): void
     {
         // Native attributes are emitted explicitly; no raw attribute fragment.
-        ?><a class="panel wpi-overview-card" data-overview-card="<?php self::e($id); ?>" href="<?php echo esc_url($link($id)); ?>"<?php if($native): ?> data-overview-native="1"<?php if($id==='runtime'): ?> data-overview-unavailable="<?php echo esc_attr(self::t('Not available')); ?>" data-overview-cache-scope="<?php echo esc_attr(self::t('Shared cache instance')); ?>"<?php endif; ?><?php endif; ?> aria-labelledby="wpi-overview-title-<?php self::e($id); ?>"><header><span class="wpi-module-icon"><?php $icon($id); ?></span><h3 id="wpi-overview-title-<?php self::e($id); ?>"><?php self::e(self::t($label)); ?></h3><?php $icon('arrow'); ?></header><?php
+        ?><a class="panel wpi-overview-card" data-overview-card="<?php self::e($id); ?>" href="<?php echo esc_url($link($id)); ?>"<?php if($native): ?> data-overview-native="1"<?php if($id==='runtime'): ?> data-overview-unavailable="<?php echo esc_attr(__('Not available', 'wp-internals')); ?>" data-overview-cache-scope="<?php echo esc_attr(__('Shared cache instance', 'wp-internals')); ?>"<?php endif; ?><?php endif; ?> aria-labelledby="wpi-overview-title-<?php self::e($id); ?>"><header><span class="wpi-module-icon"><?php $icon($id); ?></span><h3 id="wpi-overview-title-<?php self::e($id); ?>"><?php self::e(TextCatalog::get($label)); ?></h3><?php $icon('arrow'); ?></header><?php
     }
     public static function render(array $latest,array $groups,string $last,array $php,callable $icon,callable $link): void
     {
@@ -145,11 +145,11 @@ final class Overview
         $core=array_values(array_filter($groups['core'],static function($r){return strpos($r['check_id'],'core.audit_')===0;}));
         $legacy=!$core&&$groups['core'];if($legacy)$core=$groups['core'];
         ?>
-        <section class="wpi-overview-grid" aria-label="<?php self::e(self::t('Website metrics')); ?>">
+        <section class="wpi-overview-grid" aria-label="<?php self::e(__('Website metrics', 'wp-internals')); ?>">
         <?php self::cardStart('core','WordPress',$icon,$link);self::donut($core);
         $updates=self::evidence($latest,'core.audit_version');
-        ?><dl class="wpi-overview-facts"><?php self::fact('Reported core updates',($updates['fresh_version_response']??false)===true?self::format(self::value($updates,'available_core_updates')):self::t('Not verified')); ?></dl>
-        <?php self::meta(($legacy?self::t('Legacy checks · '):'').self::stamp($core)); ?></a>
+        ?><dl class="wpi-overview-facts"><?php self::fact('Reported core updates',($updates['fresh_version_response']??false)===true?self::format(self::value($updates,'available_core_updates')):__('Not verified', 'wp-internals')); ?></dl>
+        <?php self::meta(($legacy?__('Legacy checks · ', 'wp-internals'):'').self::stamp($core)); ?></a>
         <?php self::cardStart('components','Plugins & Themes',$icon,$link);
         $p=self::evidence($latest,'components.plugins');$t=self::evidence($latest,'components.themes');$u=self::evidence($latest,'components.updates');
         $pt=self::value($p,'observed_components');$active=self::value($p,'active_components');$network=self::value($p,'network_active_components');
@@ -160,33 +160,33 @@ final class Overview
         self::bar('Reported updates',self::value($u,'updates_reported'),self::value($u,'observed_components'),'attention');
         ?><dl class="wpi-overview-facts"><?php self::fact('Observed themes',self::format(self::value($t,'observed_components')));
         $advisories=self::advisories($latest);
-        self::fact('Components with matching advisories',$advisories&&$advisories['checked']?self::format((float)$advisories['matches']):self::t('Not verified'),$advisories?sprintf(self::t('%1$d of %2$d retained identities verified by current recorded source results'),$advisories['checked'],$advisories['total']):self::t('No current recorded advisory coverage'));
+        self::fact('Components with matching advisories',$advisories&&$advisories['checked']?self::format((float)$advisories['matches']):__('Not verified', 'wp-internals'),$advisories?sprintf(__('%1$d of %2$d retained identities verified by current recorded source results', 'wp-internals'),$advisories['checked'],$advisories['total']):__('No current recorded advisory coverage', 'wp-internals'));
         ?></dl><?php
-        self::meta(self::t('Recorded inventories and cached update results; coverage may be partial.'));
+        self::meta(__('Recorded inventories and cached update results; coverage may be partial.', 'wp-internals'));
         self::meta(self::stamp($groups['components'])); ?></a>
         <?php self::cardStart('database','Database',$icon,$link);
         $tables=self::evidence($latest,'database.tables');$options=self::evidence($latest,'database.options');
-        ?><div class="wpi-overview-primary"><span><?php self::e(self::t('Estimated observed core-table size')); ?></span><strong><?php self::e(self::bytes(self::value($tables,'estimated_data_index_bytes'))); ?></strong></div><?php
+        ?><div class="wpi-overview-primary"><span><?php self::e(__('Estimated observed core-table size', 'wp-internals')); ?></span><strong><?php self::e(self::bytes(self::value($tables,'estimated_data_index_bytes'))); ?></strong></div><?php
         $expected=self::value($tables,'expected_tables');$sized=self::value($tables,'tables_with_size');
-        self::bar('Core tables with reported size',$sized,$expected,'information',$sized!==null&&$expected!==null?self::format($sized).' / '.self::format($expected):self::t('Not measured'));
+        self::bar('Core tables with reported size',$sized,$expected,'information',$sized!==null&&$expected!==null?self::format($sized).' / '.self::format($expected):__('Not measured', 'wp-internals'));
         ?><dl class="wpi-overview-facts"><?php self::fact('Sampled autoload payload',self::bytes(self::value($options,'autoload_bytes')));self::fact('Sampled option rows',self::format(self::value($options,'sampled_rows'))); ?></dl>
-        <?php self::meta(self::t('Core-table data + indexes only; not total database size or hosting quota.'));self::meta(self::stamp($groups['database'])); ?></a>
+        <?php self::meta(__('Core-table data + indexes only; not total database size or hosting quota.', 'wp-internals'));self::meta(self::stamp($groups['database'])); ?></a>
         <?php self::cardStart('runtime','PHP',$icon,$link,$hostAllowed);
         $s=self::series($php);
-        ?><div class="wpi-overview-primary"><span><?php self::e(self::t('Average observed request execution')); ?></span><strong><?php self::e($s['duration']===null?self::t('Not measured'):self::format($s['duration'],1).' ms'); ?></strong></div>
+        ?><div class="wpi-overview-primary"><span><?php self::e(__('Average observed request execution', 'wp-internals')); ?></span><strong><?php self::e($s['duration']===null?__('Not measured', 'wp-internals'):self::format($s['duration'],1).' ms'); ?></strong></div>
         <?php self::trend($s); ?>
         <dl class="wpi-overview-facts"><?php self::fact('Average observed request memory',self::bytes($s['memory']));
         $limit=self::evidence($latest,'runtime.memory')['php_memory_bytes']??null;
-        self::fact('Recorded PHP memory limit',$limit===-1?self::t('Unlimited'):self::bytes(self::number($limit)));
-        ?><div><dt><?php self::e(self::t('OPcache hit ratio')); ?></dt><dd data-overview-opcache><?php self::e(self::t('Not measured')); ?></dd><small data-overview-opcache-scope><?php self::e(self::t('Shared cache · requires an observed PHP snapshot')); ?></small></div></dl>
-        <?php self::meta($s['count']?sprintf(self::t('%d observed requests · last 60 minutes · gaps are unmeasured'),$s['count']):self::t(($php['state']??'')==='disabled'?'Passive collection disabled; no recent recorded samples.':'No recent recorded request samples.')); ?></a>
+        self::fact('Recorded PHP memory limit',$limit===-1?__('Unlimited', 'wp-internals'):self::bytes(self::number($limit)));
+        ?><div><dt><?php self::e(__('OPcache hit ratio', 'wp-internals')); ?></dt><dd data-overview-opcache><?php self::e(__('Not measured', 'wp-internals')); ?></dd><small data-overview-opcache-scope><?php self::e(__('Shared cache · requires an observed PHP snapshot', 'wp-internals')); ?></small></div></dl>
+        <?php self::meta($s['count']?sprintf(__('%d observed requests · last 60 minutes · gaps are unmeasured', 'wp-internals'),$s['count']):TextCatalog::get(($php['state']??'')==='disabled'?'Passive collection disabled; no recent recorded samples.':'No recent recorded request samples.')); ?></a>
         <?php self::cardStart('infrastructure','Infrastructure',$icon,$link,$hostAllowed);
         foreach(array('cpu'=>'CPU','memory'=>'Memory','swap'=>'Swap','filesystem-capacity'=>'Filesystem capacity') as $key=>$label): ?>
-            <div class="wpi-overview-bar" data-overview-resource="<?php self::e($key); ?>"><div class="wpi-overview-bar-label"><span><?php self::e(self::t($label)); ?></span><strong data-overview-value><?php self::e($hostAllowed?self::t('Not measured'):self::t('Restricted')); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
-        <?php endforeach;self::meta(self::t('Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.'));self::meta(self::t('Host / container / filesystem scope, not a hosting-account quota.')); ?></a>
-        <?php self::cardStart('health','Site Health',$icon,$link);self::donut($groups['health']);self::meta(self::t('Selected native tests only; not a complete site assessment.'));self::meta(self::stamp($groups['health'])); ?></a>
+            <div class="wpi-overview-bar" data-overview-resource="<?php self::e($key); ?>"><div class="wpi-overview-bar-label"><span><?php self::e(TextCatalog::get($label)); ?></span><strong data-overview-value><?php self::e($hostAllowed?__('Not measured', 'wp-internals'):__('Restricted', 'wp-internals')); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
+        <?php endforeach;self::meta(__('Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.', 'wp-internals'));self::meta(__('Host / container / filesystem scope, not a hosting-account quota.', 'wp-internals')); ?></a>
+        <?php self::cardStart('health','Site Health',$icon,$link);self::donut($groups['health']);self::meta(__('Selected native tests only; not a complete site assessment.', 'wp-internals'));self::meta(self::stamp($groups['health'])); ?></a>
         </section>
-        <section class="panel wpi-overview-versions" aria-label="<?php self::e(self::t('Reported software versions')); ?>"><dl><?php self::fact('WordPress',get_bloginfo('version'));self::fact('PHP',PHP_VERSION);self::fact('Latest finding',$last); ?></dl><a href="<?php echo esc_url($link('site_info')); ?>"><?php self::e(self::t('Site information')); ?> <?php $icon('arrow'); ?></a></section>
+        <section class="panel wpi-overview-versions" aria-label="<?php self::e(__('Reported software versions', 'wp-internals')); ?>"><dl><?php self::fact('WordPress',get_bloginfo('version'));self::fact('PHP',PHP_VERSION);self::fact('Latest finding',$last); ?></dl><a href="<?php echo esc_url($link('site_info')); ?>"><?php self::e(__('Site information', 'wp-internals')); ?> <?php $icon('arrow'); ?></a></section>
         <?php
     }
 }

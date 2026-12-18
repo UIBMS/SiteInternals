@@ -12,7 +12,7 @@ final class MonitoringPreferences
     const MAX_HOURS=99;
     const MAX_INTERVAL=359999;
 
-    private static function t(string $s): string {return __($s,'wp-internals');}
+    private static function t(string $s): string {return TextCatalog::get($s);}
     private static function e($s): void {echo esc_html((string)$s);}
 
     public static function defaults(): array
@@ -96,9 +96,9 @@ final class MonitoringPreferences
     {
         $h=intdiv($seconds,3600);$m=intdiv($seconds%3600,60);$s=$seconds%60;
         $parts=array();
-        if ($h) $parts[]=sprintf(self::t('%s h'),$h);
-        if ($m) $parts[]=sprintf(self::t('%s min'),$m);
-        if ($s||!$parts) $parts[]=sprintf(self::t('%s s'),$s);
+        if ($h) $parts[]=sprintf(__('%s h', 'wp-internals'),$h);
+        if ($m) $parts[]=sprintf(__('%s min', 'wp-internals'),$m);
+        if ($s||!$parts) $parts[]=sprintf(__('%s s', 'wp-internals'),$s);
         return implode(' ',$parts);
     }
 
@@ -107,9 +107,9 @@ final class MonitoringPreferences
         $units=array('hours'=>array(intdiv($seconds,3600),self::MAX_HOURS,'Hours','hr'),
             'minutes'=>array(intdiv($seconds%3600,60),59,'Minutes','min'),
             'seconds'=>array($seconds%60,59,'Seconds','sec'));
-        ?><div class="wpi-infra-duration" role="group" aria-label="<?php self::e(self::t('Refresh interval duration')); ?>">
+        ?><div class="wpi-infra-duration" role="group" aria-label="<?php self::e(__('Refresh interval duration', 'wp-internals')); ?>">
         <?php $first=true;foreach($units as $key=>$unit):if(!$first): ?><span class="wpi-infra-duration-colon" aria-hidden="true">:</span><?php endif;$first=false; ?>
-            <label class="wpi-infra-duration-unit"><input id="<?php self::e($prefix.'-'.$key); ?>" type="number" inputmode="numeric" min="0" max="<?php self::e($unit[1]); ?>" step="1" value="<?php self::e(str_pad((string)$unit[0],2,'0',STR_PAD_LEFT)); ?>" aria-label="<?php self::e(self::t($unit[2])); ?>"<?php if($named): ?> name="<?php self::e($fieldPrefix.$key); ?>" required<?php endif; ?>><small><?php self::e(self::t($unit[3])); ?></small></label>
+            <label class="wpi-infra-duration-unit"><input id="<?php self::e($prefix.'-'.$key); ?>" type="number" inputmode="numeric" min="0" max="<?php self::e($unit[1]); ?>" step="1" value="<?php self::e(str_pad((string)$unit[0],2,'0',STR_PAD_LEFT)); ?>" aria-label="<?php self::e(TextCatalog::get($unit[2])); ?>"<?php if($named): ?> name="<?php self::e($fieldPrefix.$key); ?>" required<?php endif; ?>><small><?php self::e(TextCatalog::get($unit[3])); ?></small></label>
         <?php endforeach; ?></div><?php
     }
 

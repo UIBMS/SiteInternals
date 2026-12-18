@@ -114,11 +114,11 @@ final class CoreCheck implements Check
 
             case 'core.filesystem':
                 // Fixed paths, no recursion, no writes, no permission changes.
-                $evidence = array('core_root_writable' => is_writable(ABSPATH),
-                    'content_writable' => is_writable(WP_CONTENT_DIR),
-                    'plugins_writable' => is_writable(WP_PLUGIN_DIR),
-                    'admin_writable' => is_writable(ABSPATH . 'wp-admin'),
-                    'includes_writable' => is_writable(ABSPATH . WPINC),
+                $evidence = array('core_root_writable' => wp_is_writable(ABSPATH),
+                    'content_writable' => wp_is_writable(WP_CONTENT_DIR),
+                    'plugins_writable' => wp_is_writable(WP_PLUGIN_DIR),
+                    'admin_writable' => wp_is_writable(ABSPATH . 'wp-admin'),
+                    'includes_writable' => wp_is_writable(ABSPATH . WPINC),
                     'file_modifications_allowed' => wp_is_file_mod_allowed('wp_internals_diagnostic'));
                 return $this->result('information', 'core_filesystem_observed', $evidence, 'limited');
 
@@ -208,6 +208,7 @@ final class CoreIntegrityCheck implements Check
                 ++$unavailable;
                 continue;
             }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The integrity check needs a bounded stream and metadata from the opened descriptor; WP_Filesystem::get_contents() would buffer the whole file.
             $handle = @fopen($resolved, 'rb');
             if (!$handle) {
                 ++$unavailable;
@@ -234,6 +235,7 @@ final class CoreIntegrityCheck implements Check
                     ++$mismatch;
                 }
             } finally {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
                 fclose($handle);
             }
         }

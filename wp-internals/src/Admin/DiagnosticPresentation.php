@@ -90,7 +90,7 @@ final class DiagnosticPresentation
     public static function nav(string $id,string $fallback): array
     {
         $item=self::NAV[$id]??array('',$fallback);
-        return array($item[0]===''?'':__($item[0],'wp-internals'),$item[1]);
+        return array($item[0]===''?'':TextCatalog::get($item[0]),$item[1]);
     }
 
     /** Contextual text is selected by evidence key and actual value, never by label guessing. */
@@ -109,7 +109,7 @@ final class DiagnosticPresentation
         foreach ($rows as &$row) {
             $key=$row[4];$value=$raw[$key]??null;
             $row[5]='neutral';
-            if (isset(self::LABELS[$key])&&($id!=='core.connectivity'||$key!=='rest_url_available')) $row[0]=__(self::LABELS[$key],'wp-internals');
+            if (isset(self::LABELS[$key])&&($id!=='core.connectivity'||$key!=='rest_url_available')) $row[0]=TextCatalog::get(self::LABELS[$key]);
             if (!$row[3]) { $row[5]='unavailable';continue; }
             if (is_bool($value)) {
                 $pair=null;
@@ -142,7 +142,7 @@ final class DiagnosticPresentation
                 elseif ($key==='advisory_data_fresh') $pair=array('Recent / usable','Incomplete or stale');
                 elseif ($key==='inventory_complete'||$key==='survey_complete'||$key==='cron_sample_complete'||$key==='roles_sample_complete'||$key==='security_members_complete'||$key==='security_roles_complete'||$key==='security_policy_complete') $pair=array('Completed','Partial');
                 elseif ($key==='successful') $pair=array('Completed','Failed');
-                if ($pair!==null) $row[1]=__($pair[$value?0:1],'wp-internals');
+                if ($pair!==null) $row[1]=TextCatalog::get($pair[$value?0:1]);
                 if ($value&&$attention&&in_array($key,array('security_config_other_read','security_config_other_write','security_debug_display','security_default_role_elevated','config_world_readable'),true)) $row[5]='attention';
                 elseif ($value&&in_array($key,array_merge($required,array('home_url_valid','site_url_valid','successful','front_page_public','posts_page_public')),true)) $row[5]='positive';
                 elseif (!$value&&$attention&&in_array($key,array_merge($required,array('home_url_valid','site_url_valid','successful','front_page_public','posts_page_public','both_urls_https')),true)) $row[5]='attention';
@@ -163,9 +163,9 @@ final class DiagnosticPresentation
         foreach ($groups as $title=>$keys) {
             $items=array();
             foreach ($keys as $key) if (isset($remaining[$key])) { $items[]=$remaining[$key];unset($remaining[$key]); }
-            if ($items) $out[]=array('title'=>__($title,'wp-internals'),'rows'=>$items);
+            if ($items) $out[]=array('title'=>TextCatalog::get($title),'rows'=>$items);
         }
-        if ($remaining) $out[]=array('title'=>__($out?'Other observations':'Measurements','wp-internals'),'rows'=>array_values($remaining));
+        if ($remaining) $out[]=array('title'=>TextCatalog::get($out?'Other observations':'Measurements'),'rows'=>array_values($remaining));
         return $out;
     }
 }

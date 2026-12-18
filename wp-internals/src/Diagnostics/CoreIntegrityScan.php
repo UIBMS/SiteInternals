@@ -96,6 +96,7 @@ final class CoreIntegrityScan
         if (!$before||($before['mode']&0170000)!==0100000||$before['size']>self::MAX_FILE_BYTES) return array('unverified',0,false);
         $writable=(bool)($before['mode']&0002);
         if ($before['size']>$remaining) return array('defer',0,$writable);
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- This bounded stream read hashes one opened core file and verifies that the same file stayed within the byte limit; WP_Filesystem::get_contents() reads the complete file into memory.
         $h=@fopen($path,'rb');
         if (!$h) return array('unverified',0,$writable);
         try {
@@ -106,7 +107,10 @@ final class CoreIntegrityScan
             $actual=hash_final($ctx);$after=fstat($h);clearstatcache(true,$path);$named=@lstat($path);
             if (!$after||!$named||$bytes!==$before['size']||$after['size']!==$before['size']||$after['mtime']!==$before['mtime']||$named['dev']!==$before['dev']||$named['ino']!==$before['ino']||is_link($path)) return array('unverified',max(0,(int)$bytes),$writable);
             return array(hash_equals($expected,$actual)?'matching':'modified',(int)$bytes,$writable);
-        } finally { fclose($h); }
+        } finally {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
+            fclose($h);
+        }
     }
     public static function start(string $scanId,string $version,string $locale,array $manifest): array
     {

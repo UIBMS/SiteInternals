@@ -27,7 +27,7 @@ final class DatabaseMaintenanceView
         'repair'=>array('Repair selected table','MyISAM only, after a recent check reports corruption. InnoDB repair is not supported.')
     );
     private static function e($s): void {echo esc_html((string)$s);}
-    private static function t(string $s): string{return __($s,'wp-internals');}
+    private static function t(string $s): string{return TextCatalog::get($s);}
     private static function hidden(string $k,string $v): void
     {echo '<input type="hidden" name="'.esc_attr($k).'" value="'.esc_attr($v).'">';}
     private static function begin(string $intent,string $token=''): void
@@ -37,10 +37,10 @@ final class DatabaseMaintenanceView
         self::hidden('wpi_nonce',wp_create_nonce('wpi_db_maintenance_'.$intent.($token!==''?'_'.$token:'')));
     }
     private static function url(): string{return admin_url('admin.php?page=wp-internals&wpi_view=database');}
-    private static function label(string $op): string{return self::t(self::LABELS[$op][0]??'Unknown operation');}
+    private static function label(string $op): string{return TextCatalog::get(self::LABELS[$op][0]??'Unknown operation');}
     private static function message(string $code): string
     {
-        return self::t(array('preview'=>'Preview prepared. No cleanup or table maintenance has run.',
+        return TextCatalog::get(array('preview'=>'Preview prepared. No cleanup or table maintenance has run.',
             'completed'=>'The selected operation was verified. Review the retained result below.',
             'cancelled'=>'Preview cancelled. No maintenance operation executed.',
             'partial'=>'Operation stopped after partial progress. Review the result and make a fresh preview.',
@@ -87,7 +87,7 @@ final class DatabaseMaintenanceView
     }
     private static function choices(array $keys): void
     {
-        foreach($keys as $op){?><div class="wpi-db-maint-choice"><label><input type="radio" name="operation" value="<?php self::e($op); ?>" required><strong><?php self::e(self::label($op)); ?></strong></label><small><?php self::e(self::t(self::LABELS[$op][1])); ?></small></div><?php }
+        foreach($keys as $op){?><div class="wpi-db-maint-choice"><label><input type="radio" name="operation" value="<?php self::e($op); ?>" required><strong><?php self::e(self::label($op)); ?></strong></label><small><?php self::e(TextCatalog::get(self::LABELS[$op][1])); ?></small></div><?php }
     }
     /** Display only the current bounded preview or retained, verified operation.
      * A missing record is unknown, never a zero count or a clean database. */
@@ -95,21 +95,21 @@ final class DatabaseMaintenanceView
     {
         if($plan){
             $count=count($plan['items']);
-            return array('state'=>'preview','text'=>sprintf(self::t('%d eligible in this window'),$count),'at'=>$plan['at']);
+            return array('state'=>'preview','text'=>sprintf(__('%d eligible in this window', 'wp-internals'),$count),'at'=>$plan['at']);
         }
-        if(!$last)return array('state'=>'unknown','text'=>self::t('No recorded result'),'at'=>null);
+        if(!$last)return array('state'=>'unknown','text'=>__('No recorded result', 'wp-internals'),'at'=>null);
         $done=$last['done'];$requested=$last['requested'];
         $state=$last['state'];
-        $label=$state==='completed'?sprintf(self::t('%d removed in last operation'),$done):
-            ($state==='partial'?sprintf(self::t('%d of %d confirmed removed — partial'),$done,$requested):
-            sprintf(self::t('%d of %d confirmed removed — completion not confirmed'),$done,$requested));
+        $label=$state==='completed'?sprintf(__('%d removed in last operation', 'wp-internals'),$done):
+            ($state==='partial'?sprintf(__('%d of %d confirmed removed — partial', 'wp-internals'),$done,$requested):
+            sprintf(__('%d of %d confirmed removed — completion not confirmed', 'wp-internals'),$done,$requested));
         return array('state'=>$state,'text'=>$label,'at'=>$last['at']);
     }
     private static function nextWindow(array $r): void
     {
         self::begin('preview');
         foreach(array('operation'=>$r['operation'],'keep'=>(string)$r['keep'],'cursor'=>$r['next']) as $k=>$v)self::hidden($k,$v);
-        ?><button type="submit"><?php self::e(self::t('Preview next window')); ?></button></form><?php
+        ?><button type="submit"><?php self::e(__('Preview next window', 'wp-internals')); ?></button></form><?php
     }
     private static function cleanupRows(?array $plan,array $history,?array $record): void
     {
@@ -128,7 +128,7 @@ final class DatabaseMaintenanceView
                 <div class="wpi-db-cleanup-line">
                     <div class="wpi-db-cleanup-description">
                         <h3 id="<?php self::e($id.'-title'); ?>"><?php self::e(self::label($op)); ?></h3>
-                        <small><?php self::e(self::t(self::LABELS[$op][1])); ?></small>
+                        <small><?php self::e(TextCatalog::get(self::LABELS[$op][1])); ?></small>
                     </div>
                     <div class="wpi-db-cleanup-status" data-db-cleanup-status="<?php self::e($status['state']); ?>" tabindex="-1">
                         <strong><?php self::e($status['text']); ?></strong>
@@ -136,14 +136,14 @@ final class DatabaseMaintenanceView
                     </div>
                     <div class="wpi-db-cleanup-action">
                         <?php self::begin('preview');self::hidden('operation',$op); ?>
-                        <?php if($op==='revisions'): ?><label class="wpi-db-cleanup-retention" for="<?php self::e($id.'-keep'); ?>"><?php self::e(self::t('Keep revisions')); ?> <input id="<?php self::e($id.'-keep'); ?>" name="keep" type="number" min="1" max="50" value="<?php self::e($keep); ?>" required></label><?php endif; ?>
-                        <button id="<?php self::e($id.'-button'); ?>" type="submit" class="primary" data-db-cleanup-button="<?php self::e($op); ?>" aria-label="<?php self::e(self::t('Preview cleanup').' — '.self::label($op)); ?>"><?php self::e(self::t('Review & clean')); ?></button>
+                        <?php if($op==='revisions'): ?><label class="wpi-db-cleanup-retention" for="<?php self::e($id.'-keep'); ?>"><?php self::e(__('Keep revisions', 'wp-internals')); ?> <input id="<?php self::e($id.'-keep'); ?>" name="keep" type="number" min="1" max="50" value="<?php self::e($keep); ?>" required></label><?php endif; ?>
+                        <button id="<?php self::e($id.'-button'); ?>" type="submit" class="primary" data-db-cleanup-button="<?php self::e($op); ?>" aria-label="<?php self::e(__('Preview cleanup', 'wp-internals').' — '.self::label($op)); ?>"><?php self::e(__('Review & clean', 'wp-internals')); ?></button>
                         </form>
                     </div>
                 </div>
                 <?php if($active)self::preview($active); ?>
                 <?php if(!$plan&&$record&&$last&&$last['token']===$record['token']&&$record['operation']===$op&&$record['state']==='completed'&&$record['next']!==''&&$record['user']===get_current_user_id()): ?>
-                    <div class="wpi-db-cleanup-next"><small><?php self::e(self::t('Continue through the next bounded window, or start a fresh review above.')); ?></small><?php self::nextWindow($record); ?></div>
+                    <div class="wpi-db-cleanup-next"><small><?php self::e(__('Continue through the next bounded window, or start a fresh review above.', 'wp-internals')); ?></small><?php self::nextWindow($record); ?></div>
                 <?php endif; ?>
             </section>
         <?php } ?></div><?php
@@ -152,9 +152,9 @@ final class DatabaseMaintenanceView
     {
         ?>
         <section class="panel stack wpi-db-maintenance" id="wpi-db-maintenance">
-            <h2><?php self::e(self::t('Database Maintenance & Optimization')); ?></h2>
-            <p class="wpi-muted"><?php self::e(self::t('Preview specific cleanup or table actions before authorizing a bounded operation. Nothing runs automatically.')); ?></p>
-            <?php if(!Work::permitted()): ?><p><?php self::e(self::t('Maintenance is restricted to authorized single-site administrators on supported native databases.')); ?></p></section><?php return; endif; ?>
+            <h2><?php self::e(__('Database Maintenance & Optimization', 'wp-internals')); ?></h2>
+            <p class="wpi-muted"><?php self::e(__('Preview specific cleanup or table actions before authorizing a bounded operation. Nothing runs automatically.', 'wp-internals')); ?></p>
+            <?php if(!Work::permitted()): ?><p><?php self::e(__('Maintenance is restricted to authorized single-site administrators on supported native databases.', 'wp-internals')); ?></p></section><?php return; endif; ?>
             <?php $result=RequestInput::get('wpi_db_result','');$plan=Work::viewPlan();$history=Work::history();$record=null;
                 $recordToken=RequestInput::get('wpi_db_record');
                 foreach($history as $r)if($r['token']===$recordToken)$record=$r;
@@ -163,23 +163,23 @@ final class DatabaseMaintenanceView
                 if(is_string($result)&&$result!==''): ?>
                 <p class="wpi-notice" role="status"<?php if($result==='completed')echo ' data-wpi-success'; ?>><?php self::e(self::message($result)); ?></p>
             <?php endif; ?>
-            <details class="wpi-db-maint-group" id="wpi-db-cleanup-manager" open><summary><?php self::e(self::t('Cleanup manager')); ?></summary>
-                <p><?php self::e(self::t('Choose a cleanup action. Each button prepares its own preview; confirm the exact targets before deleting. Results refresh after your action, not through background scans. Counts refer to the current bounded window or last operation, not the whole database.')); ?></p>
+            <details class="wpi-db-maint-group" id="wpi-db-cleanup-manager" open><summary><?php self::e(__('Cleanup manager', 'wp-internals')); ?></summary>
+                <p><?php self::e(__('Choose a cleanup action. Each button prepares its own preview; confirm the exact targets before deleting. Results refresh after your action, not through background scans. Counts refer to the current bounded window or last operation, not the whole database.', 'wp-internals')); ?></p>
                 <?php self::cleanupRows($plan,$history,$record); ?>
-                <p class="wpi-muted"><?php self::e(self::t('Published content, attachments, custom post types and network data are excluded from post deletion. Parents with children or comments and larger dependent sets require native WordPress review.')); ?></p>
+                <p class="wpi-muted"><?php self::e(__('Published content, attachments, custom post types and network data are excluded from post deletion. Parents with children or comments and larger dependent sets require native WordPress review.', 'wp-internals')); ?></p>
             </details>
-            <details class="wpi-db-maint-group"<?php if($plan&&in_array($plan['selection']['operation']??'',Work::MAINT,true))echo ' open'; ?>><summary><?php self::e(self::t('Table maintenance')); ?></summary>
-                <p><?php self::e(self::t('Choose one of ten known site tables, up to 32 MiB of estimated data and indexes, on InnoDB or MyISAM. Commands may block traffic or run longer than the browser request. No arbitrary SQL, plugin tables, table conversion or automatic index changes.')); ?></p>
+            <details class="wpi-db-maint-group"<?php if($plan&&in_array($plan['selection']['operation']??'',Work::MAINT,true))echo ' open'; ?>><summary><?php self::e(__('Table maintenance', 'wp-internals')); ?></summary>
+                <p><?php self::e(__('Choose one of ten known site tables, up to 32 MiB of estimated data and indexes, on InnoDB or MyISAM. Commands may block traffic or run longer than the browser request. No arbitrary SQL, plugin tables, table conversion or automatic index changes.', 'wp-internals')); ?></p>
                 <?php self::begin('preview'); ?>
                 <div class="wpi-db-maint-choices"><?php self::choices(Work::MAINT); ?></div>
-                <div class="cluster"><label><?php self::e(self::t('Site table')); ?> <select name="table"><?php foreach(Work::TABLES as $table): ?><option value="<?php self::e($table); ?>"><?php self::e($table); ?></option><?php endforeach; ?></select></label><button type="submit"><?php self::e(self::t('Preview table action')); ?></button></div>
+                <div class="cluster"><label><?php self::e(__('Site table', 'wp-internals')); ?> <select name="table"><?php foreach(Work::TABLES as $table): ?><option value="<?php self::e($table); ?>"><?php self::e($table); ?></option><?php endforeach; ?></select></label><button type="submit"><?php self::e(__('Preview table action', 'wp-internals')); ?></button></div>
                 </form>
             </details>
             <?php if($plan&&in_array($plan['selection']['operation']??null,Work::MAINT,true))self::preview($plan); ?>
             <?php self::history($history,$record!==null); ?>
-            <details><summary><?php self::e(self::t('Safety and coverage')); ?></summary>
-                <p><?php self::e(self::t('Keep a current, independently restorable full-site/database backup before confirming. This tool does not create or verify backups. Use a quiet maintenance window; native deletion hooks and table operations may have effects beyond a selected row. Row payload estimates exclude indexes, related rows and filesystem space. Physical disk recovery is not guaranteed. A consumed preview cannot be replayed. Interrupted or partial operations require inspection and a fresh preview.')); ?></p>
-                <p><?php self::e(self::t('Unknown/custom taxonomies and plugin tables are not deleted. Autoload changes, index changes, engine conversion and collation changes require separate review.')); ?></p>
+            <details><summary><?php self::e(__('Safety and coverage', 'wp-internals')); ?></summary>
+                <p><?php self::e(__('Keep a current, independently restorable full-site/database backup before confirming. This tool does not create or verify backups. Use a quiet maintenance window; native deletion hooks and table operations may have effects beyond a selected row. Row payload estimates exclude indexes, related rows and filesystem space. Physical disk recovery is not guaranteed. A consumed preview cannot be replayed. Interrupted or partial operations require inspection and a fresh preview.', 'wp-internals')); ?></p>
+                <p><?php self::e(__('Unknown/custom taxonomies and plugin tables are not deleted. Autoload changes, index changes, engine conversion and collation changes require separate review.', 'wp-internals')); ?></p>
             </details>
         </section>
         <?php
@@ -191,43 +191,43 @@ final class DatabaseMaintenanceView
         foreach($items as $r){$n=Work::id($r['bytes']??null);if($n===null)return;$bytes+=$n;}
         ?>
         <section class="wpi-db-maint-preview stack" data-db-maint-preview>
-            <h3 data-db-maint-review-heading tabindex="-1"><?php self::e(self::t('Review').' — '.self::label($op)); ?></h3>
-            <p class="wpi-muted"><?php self::e(self::t('Preview created').' '.gmdate('Y-m-d H:i:s',$p['at']).' UTC · '.self::t('Valid for five minutes.')); ?></p>
+            <h3 data-db-maint-review-heading tabindex="-1"><?php self::e(__('Review', 'wp-internals').' — '.self::label($op)); ?></h3>
+            <p class="wpi-muted"><?php self::e(__('Preview created', 'wp-internals').' '.gmdate('Y-m-d H:i:s',$p['at']).' UTC · '.__('Valid for five minutes.', 'wp-internals')); ?></p>
             <?php if($table&&count($items)===1): $r=$items[0]; ?>
                 <p><?php self::e($sel['table'].' · '.($r['engine']??'').' · '.number_format($bytes/1048576,2).' MiB'); ?></p>
-                <p><?php self::e(self::t('Reported free bytes (may be shared or reusable, not guaranteed reclaimable)').': '.(isset($r['free'])?number_format((float)$r['free']):'—')); ?></p>
+                <p><?php self::e(__('Reported free bytes (may be shared or reusable, not guaranteed reclaimable)', 'wp-internals').': '.(isset($r['free'])?number_format((float)$r['free']):'—')); ?></p>
             <?php else: ?>
-                <p><?php self::e(sprintf(self::t('%d previewed targets; %d rows examined in this window; %.2f KiB of selected payload (estimate).'),count($items),$p['scanned'],$bytes/1024)); ?></p>
-                <?php if($op==='revisions'): ?><p><?php self::e(sprintf(self::t('Retention: at least %d newer regular revisions per parent.'),$sel['keep'])); ?></p><?php endif; ?>
-                <?php if($items): ?><details><summary><?php self::e(self::t('Exact target IDs')); ?></summary><ul><?php foreach($items as $r): ?><li><?php self::e((string)($r['id']??'').(!empty($r['second'])?' / '.(string)$r['second']:'')); ?></li><?php endforeach; ?></ul></details><?php endif; ?>
-                <?php if(!$items): ?><p><?php self::e(self::t('No eligible target in this window. This does not certify the entire database.')); ?></p><?php endif; ?>
+                <p><?php self::e(sprintf(__('%d previewed targets; %d rows examined in this window; %.2f KiB of selected payload (estimate).', 'wp-internals'),count($items),$p['scanned'],$bytes/1024)); ?></p>
+                <?php if($op==='revisions'): ?><p><?php self::e(sprintf(__('Retention: at least %d newer regular revisions per parent.', 'wp-internals'),$sel['keep'])); ?></p><?php endif; ?>
+                <?php if($items): ?><details><summary><?php self::e(__('Exact target IDs', 'wp-internals')); ?></summary><ul><?php foreach($items as $r): ?><li><?php self::e((string)($r['id']??'').(!empty($r['second'])?' / '.(string)$r['second']:'')); ?></li><?php endforeach; ?></ul></details><?php endif; ?>
+                <?php if(!$items): ?><p><?php self::e(__('No eligible target in this window. This does not certify the entire database.', 'wp-internals')); ?></p><?php endif; ?>
             <?php endif; ?>
             <?php if($items): self::begin('execute',$p['token']);self::hidden('wpi_db_token',$p['token']); ?>
-                <p><strong><?php self::e(self::t('Review the impact before proceeding.')); ?></strong> <?php self::e(self::t(self::LABELS[$op][1])); ?></p>
-                <label><input type="checkbox" name="wpi_db_backup" value="1" required> <?php self::e(self::t('I have a current restorable backup, a quiet maintenance window and sufficient disk space.')); ?></label>
-                <label><input type="checkbox" name="wpi_db_confirm" value="1" required> <?php self::e(self::t('I authorize this exact previewed operation and understand it may be irreversible.')); ?></label>
-                <button type="submit" class="primary" data-db-maint-execute><?php self::e(self::t('Confirm and execute')); ?></button>
+                <p><strong><?php self::e(__('Review the impact before proceeding.', 'wp-internals')); ?></strong> <?php self::e(TextCatalog::get(self::LABELS[$op][1])); ?></p>
+                <label><input type="checkbox" name="wpi_db_backup" value="1" required> <?php self::e(__('I have a current restorable backup, a quiet maintenance window and sufficient disk space.', 'wp-internals')); ?></label>
+                <label><input type="checkbox" name="wpi_db_confirm" value="1" required> <?php self::e(__('I authorize this exact previewed operation and understand it may be irreversible.', 'wp-internals')); ?></label>
+                <button type="submit" class="primary" data-db-maint-execute><?php self::e(__('Confirm and execute', 'wp-internals')); ?></button>
                 </form>
             <?php endif; ?>
             <?php if($p['next']!==''): self::begin('preview');foreach(array('operation'=>$op,'table'=>$sel['table'],'keep'=>(string)$sel['keep'],'cursor'=>$p['next']) as $k=>$v)self::hidden($k,$v); ?>
-                <button type="submit"><?php self::e(self::t('Preview next window instead')); ?></button></form>
+                <button type="submit"><?php self::e(__('Preview next window instead', 'wp-internals')); ?></button></form>
             <?php endif; ?>
-            <?php self::begin('cancel',$p['token']);self::hidden('wpi_db_token',$p['token']); ?><button type="submit"><?php self::e(self::t('Cancel preview')); ?></button></form>
-            <p class="wpi-muted"><?php self::e(self::t('A new preview replaces the previous one. Each next window requires explicit preview and confirmation.')); ?></p>
+            <?php self::begin('cancel',$p['token']);self::hidden('wpi_db_token',$p['token']); ?><button type="submit"><?php self::e(__('Cancel preview', 'wp-internals')); ?></button></form>
+            <p class="wpi-muted"><?php self::e(__('A new preview replaces the previous one. Each next window requires explicit preview and confirmation.', 'wp-internals')); ?></p>
         </section>
         <?php
     }
     private static function history(array $rows,bool $open=false): void
     {
-        ?><details class="wpi-db-maint-history"<?php if($open)echo ' open'; ?>><summary><?php self::e(self::t('Recent maintenance operations')); ?></summary>
-        <?php if(!$rows): ?><p><?php self::e(self::t('No retained operation records.')); ?></p><?php else: ?>
+        ?><details class="wpi-db-maint-history"<?php if($open)echo ' open'; ?>><summary><?php self::e(__('Recent maintenance operations', 'wp-internals')); ?></summary>
+        <?php if(!$rows): ?><p><?php self::e(__('No retained operation records.', 'wp-internals')); ?></p><?php else: ?>
             <div class="wpi-db-maint-results"><?php foreach(array_reverse($rows) as $r): ?>
                 <div class="wpi-db-maint-result"><strong><?php self::e(self::label($r['operation']).($r['table']!==''?' · '.$r['table']:'')); ?></strong><small><?php self::e(gmdate('Y-m-d H:i:s',$r['at']).' UTC'); ?></small>
-                    <span><?php self::e($r['done'].' / '.$r['requested'].' · '.self::t($r['state']==='started'?'Started; completion not confirmed':ucfirst($r['state']))); ?></span>
-                    <progress max="<?php self::e($r['requested']); ?>" value="<?php self::e($r['done']); ?>" aria-label="<?php self::e(self::t('Confirmed targets')); ?>"></progress>
-                    <?php if($r['targets']): ?><details><summary><?php self::e(self::t('Previewed target IDs')); ?></summary><p><?php self::e(implode(', ',$r['targets'])); ?></p><small><?php self::e(self::t('Confirmed targets are the first reported number in this order; an interrupted target may require independent verification.')); ?></small></details><?php endif; ?>
-                    <?php if($r['before']!==null): ?><small><?php self::e(self::t('Reported data + index size before/after').': '.number_format($r['before']/1048576,2).' / '.($r['after']===null?'—':number_format($r['after']/1048576,2)).' MiB'); ?></small><?php endif; ?>
-                    <?php if($r['corruption']): ?><small><?php self::e(self::t('Engine reported possible corruption. Review host guidance before repair.')); ?></small><?php endif; ?>
+                    <span><?php self::e($r['done'].' / '.$r['requested'].' · '.TextCatalog::get($r['state']==='started'?'Started; completion not confirmed':ucfirst($r['state']))); ?></span>
+                    <progress max="<?php self::e($r['requested']); ?>" value="<?php self::e($r['done']); ?>" aria-label="<?php self::e(__('Confirmed targets', 'wp-internals')); ?>"></progress>
+                    <?php if($r['targets']): ?><details><summary><?php self::e(__('Previewed target IDs', 'wp-internals')); ?></summary><p><?php self::e(implode(', ',$r['targets'])); ?></p><small><?php self::e(__('Confirmed targets are the first reported number in this order; an interrupted target may require independent verification.', 'wp-internals')); ?></small></details><?php endif; ?>
+                    <?php if($r['before']!==null): ?><small><?php self::e(__('Reported data + index size before/after', 'wp-internals').': '.number_format($r['before']/1048576,2).' / '.($r['after']===null?'—':number_format($r['after']/1048576,2)).' MiB'); ?></small><?php endif; ?>
+                    <?php if($r['corruption']): ?><small><?php self::e(__('Engine reported possible corruption. Review host guidance before repair.', 'wp-internals')); ?></small><?php endif; ?>
                 </div>
             <?php endforeach; ?></div>
         <?php endif; ?></details><?php

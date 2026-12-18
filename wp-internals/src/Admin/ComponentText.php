@@ -7,7 +7,7 @@ final class ComponentText
     const TITLES=array('components.plugins'=>'Plugins','components.special'=>'Must-use & drop-ins','components.themes'=>'Themes',
         'components.requirements'=>'Compatibility','components.dependencies'=>'Dependencies','components.vulnerabilities'=>'Vulnerabilities','components.updates'=>'Updates',
         'components.files'=>'File inventory','components.ownership'=>'Ownership');
-    public static function title(string $id): string {return __(self::TITLES[$id]??'Component diagnostics','wp-internals');}
+    public static function title(string $id): string {return TextCatalog::get(self::TITLES[$id]??'Component diagnostics');}
     public static function description(array $f): string
     {
         $messages=array('components_observed'=>'Recorded within the bounded component observation. This is not a security or performance assessment.',
@@ -16,7 +16,7 @@ final class ComponentText
             'budget_exhausted'=>'The diagnostic budget was reached before this check could be verified.',
             'prerequisite_unavailable'=>'Required authority or an observation prerequisite is unavailable.',
             'check_failed'=>'The component check could not be verified.');
-        return __($messages[$f['code']]??'No verified conclusion is available for this component check.','wp-internals');
+        return TextCatalog::get($messages[$f['code']]??'No verified conclusion is available for this component check.');
     }
     public static function explanation(string $id): string
     {
@@ -30,22 +30,22 @@ final class ComponentText
             'components.files'=>'One selected component, metadata only, up to 2,000 visited entries, 256 directories and depth 12. Logical bytes are not disk allocation, quota or performance cost. Links are not followed.',
             'components.ownership'=>'Verify an unambiguous supported local root for one retained component identity. This is not attribution of runtime behavior or frontend performance.'
         );
-        return __($map[$id]??'Recorded component evidence only.','wp-internals');
+        return TextCatalog::get($map[$id]??'Recorded component evidence only.');
     }
     public static function state(string $v): string
     {
-        return __(array('active'=>'Active on current site','network'=>'Network-active','inactive'=>'Inactive','parent'=>'Active parent',
-            'missing_reference'=>'Activation reference not verified','mu'=>'Must-use loader present','dropin'=>'Drop-in present','unknown'=>'Not verified')[$v]??'Not verified','wp-internals');
+        return TextCatalog::get(array('active'=>'Active on current site','network'=>'Network-active','inactive'=>'Inactive','parent'=>'Active parent',
+            'missing_reference'=>'Activation reference not verified','mu'=>'Must-use loader present','dropin'=>'Drop-in present','unknown'=>'Not verified')[$v]??'Not verified');
     }
     public static function issue(string $v): string
     {
-        return __(array('none'=>'No additional issue recorded','unknown_parent'=>'Declared parent unverified','missing_parent'=>'Declared parent missing or unverified',
+        return TextCatalog::get(array('none'=>'No additional issue recorded','unknown_parent'=>'Declared parent unverified','missing_parent'=>'Declared parent missing or unverified',
             'cache_active'=>'Native external object cache flag active','requires_wp'=>'Below declared WordPress minimum','requires_php'=>'Below declared PHP minimum',
             'requires_both'=>'Below declared WordPress and PHP minima','requirements_unknown'=>'Some declared requirements unavailable',
             'tested_older'=>'Tested-up-to declaration is older','dependency_missing'=>'Declared dependency not found in complete observed inventory',
             'dependency_inactive'=>'Declared dependency not configured active in required scope','dependency_ambiguous'=>'Dependency identity ambiguous',
-            'dependency_cycle'=>'Observed declared dependency cycle','dependency_unknown'=>'Dependency not verified','ownership_unknown'=>'Root ownership unverified')[$v]??'Not verified','wp-internals');
+            'dependency_cycle'=>'Observed declared dependency cycle','dependency_unknown'=>'Dependency not verified','ownership_unknown'=>'Root ownership unverified')[$v]??'Not verified');
     }
     public static function update(string $v): string
-    {return __(array('reported'=>'Update reported','none_reported'=>'No update reported by fresh cache','stale'=>'Cached metadata stale','version_unverified'=>'Cache/version not verified','unknown'=>'Not verified')[$v]??'Not verified','wp-internals');}
+    {return TextCatalog::get(array('reported'=>'Update reported','none_reported'=>'No update reported by fresh cache','stale'=>'Cached metadata stale','version_unverified'=>'Cache/version not verified','unknown'=>'Not verified')[$v]??'Not verified');}
 }
