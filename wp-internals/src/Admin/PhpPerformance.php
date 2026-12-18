@@ -165,7 +165,7 @@ final class PhpPerformance
             'memory'=>array('PHP memory','Sampled admin request'),'opcache'=>array('OPcache memory','Occupied cache capacity'));
         $item=$labels[$key]; ?>
         <div class="meter" data-meter="<?php echo esc_html($key); ?>"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="ring-tick" transform="rotate(<?php echo $i*15; ?> 60 60)"/><?php endfor; ?>
+        <?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="ring-tick" transform="rotate(<?php echo esc_attr((string)($i*15)); ?> 60 60)"/><?php endfor; ?>
         <circle cx="60" cy="60" r="44" class="ring-track"/><circle cx="60" cy="60" r="44" class="ring-value" stroke-dasharray="0 276.460" transform="rotate(-90 60 60)" visibility="hidden"/>
         <text x="60" y="66" text-anchor="middle" class="ring-text">—</text></svg><strong><?php echo esc_html(__($item[0],'wp-internals')); ?></strong><span class="meter-value"><?php esc_html_e('Not measured','wp-internals'); ?></span><small><?php echo esc_html(__($item[1],'wp-internals')); ?></small><span class="wpi-php-sr" data-meter-description></span></div>
         <?php

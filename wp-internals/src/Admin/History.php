@@ -20,7 +20,6 @@ final class History
 {
     private static function t(string $s): string {return __($s,'wp-internals');}
     private static function e($s): void {echo esc_html((string)$s);}
-    private static function esc($s): string {return esc_attr((string)$s);}
     private const AREAS=array('core'=>'WordPress','database'=>'Database','runtime'=>'PHP','components'=>'Themes & Plugins','health'=>'Site Health');
     private const LANES=array('manual_web'=>'Manual web','manual_cli'=>'Manual WP-CLI','scheduled_cron'=>'Scheduled WP-Cron',
         'scheduled_cli'=>'Scheduled WP-CLI','legacy'=>'Legacy / unclassified');
@@ -92,12 +91,12 @@ final class History
     }
     private static function fields(array $fields): void
     {
-        foreach($fields as $name=>$value)echo '<input type="hidden" name="'.self::esc($name).'" value="'.self::esc($value).'">';
+        foreach($fields as $name=>$value)echo '<input type="hidden" name="'.esc_attr((string)$name).'" value="'.esc_attr((string)$value).'">';
     }
     private static function select(string $name,string $label,array $values,string $value): void
     {
-        echo '<label class="wpi-history-select">'.esc_html(self::t($label)).'<select name="'.self::esc($name).'">';
-        foreach($values as $key=>$text)echo '<option value="'.self::esc($key).'"'.($key===$value?' selected':'').'>'.esc_html($text).'</option>';
+        echo '<label class="wpi-history-select">'.esc_html(self::t($label)).'<select name="'.esc_attr((string)$name).'">';
+        foreach($values as $key=>$text)echo '<option value="'.esc_attr((string)$key).'"'.($key===$value?' selected':'').'>'.esc_html($text).'</option>';
         echo '</select></label>';
     }
     private static function labels(array $map): array {return array_map(array(self::class,'t'),$map);}
