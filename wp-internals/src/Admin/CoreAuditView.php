@@ -95,7 +95,7 @@ final class CoreAuditView
                 <p id="wpi-core-quick-result" class="wpi-muted" role="status"><?php
                     $qstate=$quick['state']??'incomplete';
                     $qlabels=array('complete'=>__('Finished','wp-internals'),'partial'=>__('Finished with unavailable checks','wp-internals'),'incomplete'=>__('Incomplete; retry if needed','wp-internals'),'running'=>__('Started; completion not confirmed','wp-internals'));
-                    echo esc_html(sprintf(__('Last Quick check: %s · %d / %d recorded · %d unavailable · %s UTC','wp-internals'),$qlabels[$qstate]??$qlabels['incomplete'],(int)($quick['recorded']??0),(int)($quick['intended']??11),(int)($quick['unavailable']??0),$quick['updated_at']??''));
+                    echo esc_html(sprintf(TextCatalog::get('Last Quick check: %s · %d / %d recorded · %d unavailable · %s UTC'),$qlabels[$qstate]??$qlabels['incomplete'],(int)($quick['recorded']??0),(int)($quick['intended']??11),(int)($quick['unavailable']??0),$quick['updated_at']??''));
                 ?></p>
             <?php endif; ?>
         </section>
@@ -216,7 +216,7 @@ final class CoreAuditView
                     <div class="wpi-core-provider" id="wpi-provider-<?php echo esc_html($provider); ?>" data-state="<?php echo esc_html($status); ?>" data-reason="<?php echo esc_html(is_array($attempt)&&self::providerReason($attempt)!==''?($attempt['reason']??''):''); ?>" data-attempt="<?php echo esc_html($attempt['attempt_id']??''); ?>">
                         <div><strong><?php echo esc_html($name); ?></strong><p><?php echo esc_html($labels[$status]); ?><?php if(isset($attempt['http_status']))echo ' · HTTP '.esc_html((int)$attempt['http_status']); ?></p>
                         <?php if(is_array($attempt)&&self::providerReason($attempt)!==''): ?><p><?php echo esc_html(self::providerReason($attempt)); ?></p><?php endif; ?>
-                        <?php if(isset($attempt['received'],$attempt['total'])): ?><p class="wpi-muted"><?php echo esc_html(sprintf(__('%d / %d records observed · %d page(s)','wp-internals'),$attempt['received'],$attempt['total'],$attempt['pages']??1)); ?></p><?php endif; ?>
+                        <?php if(isset($attempt['received'],$attempt['total'])): ?><p class="wpi-muted"><?php echo esc_html(sprintf(TextCatalog::get('%d / %d records observed · %d page(s)'),$attempt['received'],$attempt['total'],$attempt['pages']??1)); ?></p><?php endif; ?>
                         <?php if(isset($attempt['checked_at'])): ?><p class="wpi-muted"><?php echo esc_html($attempt['checked_at'].' UTC · '.($attempt['version']??__('Unknown version','wp-internals'))); ?></p><?php endif; ?></div>
                         <?php self::startForm(); ?><input type="hidden" name="wpi_choice" value="<?php echo esc_html($provider); ?>"><?php self::button('core_audit_provider_probe',__('Verify','wp-internals'));echo '</form>'; ?>
                     </div>
@@ -257,7 +257,7 @@ final class CoreAuditView
         $page=is_string($requested)&&preg_match('/\A[1-9]\d{0,3}\z/D',$requested)?(int)$requested:1;
         $pages=max(1,(int)ceil(count($rows)/50));$page=min($page,$pages);
         $links=array('wpi_detail'=>$detail,'wpi_category'=>$category,'wpi_filter'=>$filter);
-        echo '<div class="wpi-core-pagination"><span>'.esc_html(sprintf(__('%d records · Page %d of %d','wp-internals'),count($rows),$page,$pages)).'</span>';
+        echo '<div class="wpi-core-pagination"><span>'.esc_html(sprintf(TextCatalog::get('%d records · Page %d of %d'),count($rows),$page,$pages)).'</span>';
         if ($page>1) echo '<a href="'.esc_url(self::url($links+array('wpi_page'=>$page-1),'#wpi-core-report')).'">'.esc_html(__('Previous','wp-internals')).'</a>';
         if ($page<$pages) echo '<a href="'.esc_url(self::url($links+array('wpi_page'=>$page+1),'#wpi-core-report')).'">'.esc_html(__('Next','wp-internals')).'</a>';
         echo '</div>';
@@ -268,7 +268,7 @@ final class CoreAuditView
         $category='core.audit_integrity';
         $filter=RequestInput::get('wpi_filter','issues');
         if (!is_string($filter)||!in_array($filter,array('issues','all','matching','unexpected'),true)) $filter='issues';
-        echo '<p>'.esc_html(sprintf(__('Expected files: %d; matching: %d; modified: %d; missing: %d; unverified: %d; unexpected observations: %d.','wp-internals'),$report['expected_count']??0,$report['counts']['matching']??0,$report['counts']['modified']??0,$report['counts']['missing']??0,$report['counts']['unverified']??0,$report['unexpected_total']??0)).'</p>';
+        echo '<p>'.esc_html(sprintf(TextCatalog::get('Expected files: %d; matching: %d; modified: %d; missing: %d; unverified: %d; unexpected observations: %d.'),$report['expected_count']??0,$report['counts']['matching']??0,$report['counts']['modified']??0,$report['counts']['missing']??0,$report['counts']['unverified']??0,$report['unexpected_total']??0)).'</p>';
         $complete=\UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::complete($report);
         echo '<p class="wpi-muted" data-integrity-coverage="'.($complete?'complete':'partial').'">'.esc_html($complete?__('Checksum and inventory coverage complete within the bounded scope.','wp-internals'):__('Incomplete coverage: an observed warning can coexist with unverified files or inventory. Do not treat omitted observations as clean results.','wp-internals')).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Root and WordPress core directories only. Content, plugins, themes, configuration file contents and arbitrary external paths are excluded. Results are an incremental snapshot, not independent malware detection.','wp-internals')).'</p>';
@@ -288,19 +288,19 @@ final class CoreAuditView
     private static function vulnerabilities(array $report,string $key): void
     {
         $rows=is_array($report['advisories']??null)?$report['advisories']:array();
-        echo '<p>'.esc_html(sprintf(__('%d advisory records reported for the stored core version.','wp-internals'),count($rows))).' ';
+        echo '<p>'.esc_html(sprintf(TextCatalog::get('%d advisory records reported for the stored core version.'),count($rows))).' ';
         echo esc_html(!empty($report['fresh'])&&empty($report['partial'])?__('Recorded response complete within its scope.','wp-internals'):__('Provider data is stale or incomplete.','wp-internals')).'</p>';
         if(isset($report['provider_attempts'])&&is_array($report['provider_attempts'])){
             echo '<div class="wpi-core-provider-summary">';
             foreach($report['provider_attempts'] as $attempt)if(is_array($attempt)){
                 echo '<p>'.esc_html(($attempt['provider']==='nvd'?'NVD':'WPVulnerability').' · '.(self::providerLabels()[$attempt['state']??'']??__('Unknown response','wp-internals')).' · '.($attempt['checked_at']??'').' UTC');
-                if(isset($attempt['received'],$attempt['total']))echo ' · '.esc_html(sprintf(__('%d / %d records, %d pages','wp-internals'),$attempt['received'],$attempt['total'],$attempt['pages']??1));
+                if(isset($attempt['received'],$attempt['total']))echo ' · '.esc_html(sprintf(TextCatalog::get('%d / %d records, %d pages'),$attempt['received'],$attempt['total'],$attempt['pages']??1));
                 $reason=self::providerReason($attempt);if($reason!=='')echo ' · '.esc_html($reason);
                 echo '</p>';
             }
             echo '</div>';
         }
-        if (isset($report['source_updated'])&&is_int($report['source_updated'])) echo '<p class="wpi-muted">'.esc_html(sprintf((($report['timestamp_kind']??'')==='response_generated'?__('NVD response generated: %s UTC','wp-internals'):__('Provider data timestamp: %s UTC','wp-internals')),gmdate('Y-m-d H:i:s',$report['source_updated']))).'</p>';
+        if (isset($report['source_updated'])&&is_int($report['source_updated'])) echo '<p class="wpi-muted">'.esc_html(sprintf((($report['timestamp_kind']??'')==='response_generated'?TextCatalog::get('NVD response generated: %s UTC'):TextCatalog::get('Provider data timestamp: %s UTC')),gmdate('Y-m-d H:i:s',$report['source_updated']))).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Known version-level advisory candidates, not proof of exploitability or compromise. Product/configuration prerequisites may apply. CVSS and CISA KEV indicators reflect reported data; review vendor patches. NVD response generation time does not certify database freshness. No report is a security guarantee.','wp-internals')).'</p>';
         $page=self::paginate($rows,$key,'core.audit_vulnerabilities','all');
         self::tableStart(array(__('Advisory','wp-internals'),__('CVSS','wp-internals'),__('Affected range','wp-internals'),__('References','wp-internals')));
@@ -311,10 +311,10 @@ final class CoreAuditView
             echo '<tr><td><strong>'.esc_html($entry['name']??'').'</strong>';
             if (is_array($entry['cves']??null)&&$entry['cves']) echo '<div>'.esc_html(implode(', ',$entry['cves'])).'</div>';
             if(!empty($entry['providers'])&&is_array($entry['providers']))echo '<div class="wpi-muted">'.esc_html(implode(', ',$entry['providers'])).'</div>';
-            if(!empty($entry['origins'])&&is_array($entry['origins']))echo '<div class="wpi-muted">'.esc_html(sprintf(__('Referenced sources: %s','wp-internals'),implode(', ',$entry['origins']))).'</div>';
+            if(!empty($entry['origins'])&&is_array($entry['origins']))echo '<div class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Referenced sources: %s'),implode(', ',$entry['origins']))).'</div>';
             if(!empty($entry['kev']))echo '<div class="wpi-core-kev">'.esc_html(__('CISA known exploited','wp-internals')).'</div>';
             echo '</td><td>'.esc_html($entry['score']??__('Not scored','wp-internals'));
-            if(isset($entry['epss'])&&(is_float($entry['epss'])||is_int($entry['epss'])))echo '<div class="wpi-muted">'.esc_html(sprintf(__('EPSS %s%%','wp-internals'),number_format_i18n($entry['epss']*100,1))).'</div>';
+            if(isset($entry['epss'])&&(is_float($entry['epss'])||is_int($entry['epss'])))echo '<div class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('EPSS %s%%'),number_format_i18n($entry['epss']*100,1))).'</div>';
             echo '</td><td>'.esc_html($range);
             if (($entry['unfixed']??null)===true) echo '<div>'.esc_html(__('No known fix reported','wp-internals')).'</div>';
             echo '</td><td>';
@@ -333,7 +333,7 @@ final class CoreAuditView
         echo '<div class="wpi-core-links"><a href="'.esc_url(self::url(array('wpi_detail'=>'file_latest','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Latest survey','wp-internals')).'</a><a href="'.esc_url(self::url(array('wpi_detail'=>'file_usable','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Last complete survey','wp-internals')).'</a></div>';
         echo '<p>'.esc_html(!empty($r['complete'])?__('Core filesystem survey complete within its scope.','wp-internals'):__('Core filesystem survey incomplete; unavailable evidence remains unknown.','wp-internals')).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Scope: standard root core files and recursive wp-admin/wp-includes. No uploads, plugin/theme files, configuration contents, unrelated root files or followed symbolic links. SHA-256 based fingerprints compare local contents (files over 8 MiB use fixed-size chunk fingerprints); official checksum verification remains a separate report. Mode bits and process access do not establish ACLs or hosting-account isolation.','wp-internals')).'</p>';
-        echo '<p>'.esc_html(sprintf(__('%d paths observed · %d files hashed · %d hashes unavailable · %d permission/access observations','wp-internals'),$counts['survey_paths']??0,$counts['survey_hashed']??0,$counts['survey_hash_unverified']??0,$r['issue_total']??0)).'</p>';
+        echo '<p>'.esc_html(sprintf(TextCatalog::get('%d paths observed · %d files hashed · %d hashes unavailable · %d permission/access observations'),$counts['survey_paths']??0,$counts['survey_hashed']??0,$counts['survey_hash_unverified']??0,$r['issue_total']??0)).'</p>';
         $reasons=array('root_changed'=>__('Installation root changed or unavailable','wp-internals'),'entry_unavailable'=>__('A path was unavailable','wp-internals'),'entry_changed'=>__('An entry changed during observation','wp-internals'),'directory_changed'=>__('Directory changed during inventory','wp-internals'),'directory_unavailable'=>__('Directory unavailable','wp-internals'),'directory_listing_limit'=>__('Directory listing limit reached','wp-internals'),'directory_limit'=>__('Directory count limit reached','wp-internals'),'entry_limit'=>__('Entry limit reached','wp-internals'),'snapshot_limit'=>__('Snapshot size limit reached','wp-internals'),'unsupported_path'=>__('Unsupported relative path','wp-internals'),'unfollowed_entry'=>__('Symbolic link or special file not followed','wp-internals'));
         if(isset($reasons[$r['reason']??'']))echo '<p class="wpi-muted">'.esc_html($reasons[$r['reason']]).'</p>';
         $comparison=$r['comparison']??'no_baseline';
@@ -341,7 +341,7 @@ final class CoreAuditView
         echo '<p>'.esc_html($labels[$comparison]??$labels['no_baseline']).'</p>';
         if(in_array($comparison,array('complete','partial'),true)){
             $c=$r['change_counts']??array();
-            echo '<p>'.esc_html(sprintf(__('Baseline: %s UTC · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.','wp-internals'),$r['baseline_at']??'',$r['change_total']??0,$c['added']??0,$c['removed']??0,$c['content']??0,$c['mode']??0,$c['type']??0,$c['access']??0)).'</p>';
+            echo '<p>'.esc_html(sprintf(TextCatalog::get('Baseline: %s UTC · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.'),$r['baseline_at']??'',$r['change_total']??0,$c['added']??0,$c['removed']??0,$c['content']??0,$c['mode']??0,$c['type']??0,$c['access']??0)).'</p>';
         }
         if(!empty($r['details_limited']))echo '<p class="wpi-muted">'.esc_html(__('Detail retention limited to 1,000 entries per list; aggregate counts include all observed entries.','wp-internals')).'</p>';
         $filter=RequestInput::get('wpi_filter','permissions');if(!is_string($filter)||!in_array($filter,array('permissions','changes'),true))$filter='permissions';
@@ -402,14 +402,14 @@ final class CoreAuditView
         $scheduler=array('external_required'=>'Page-triggered Cron disabled; an external scheduler is required but not verified','alternate'=>'Alternate WP-Cron configured; execution not established','page_triggered'=>'Page-triggered WP-Cron not disabled; execution not established');
         $lock=array('unavailable'=>'Not verified','not_observed'=>'No lock observed','observed'=>'Lock observed; timeout not verified','recent'=>'Recent lock observed','possibly_stale'=>'Potentially stale lock; not proof of failure','future_timestamp'=>'Future timestamp; clock or lock anomaly');
         self::tableStart(array(__('Observation','wp-internals'),__('Recorded value','wp-internals')));
-        self::row(array(__('Scheduler configuration','wp-internals'),__($scheduler[$c['scheduler']??'']??'Not verified','wp-internals')));
-        self::row(array(__('Cron lock','wp-internals'),__($lock[$c['lock_state']??'']??'Not verified','wp-internals')));
+        self::row(array(__('Scheduler configuration','wp-internals'),TextCatalog::get($scheduler[$c['scheduler']??'']??'Not verified')));
+        self::row(array(__('Cron lock','wp-internals'),TextCatalog::get($lock[$c['lock_state']??'']??'Not verified')));
         $sources=array('option'=>'Native option snapshot','object_cache'=>'External object-cache snapshot','unavailable'=>'Not verified');
-        self::row(array(__('Lock observation source','wp-internals'),__($sources[$c['lock_source']??'']??'Not verified','wp-internals')));
+        self::row(array(__('Lock observation source','wp-internals'),TextCatalog::get($sources[$c['lock_source']??'']??'Not verified')));
         foreach(array('lock_age_seconds'=>'Lock age (seconds)','lock_timeout_seconds'=>'Lock timeout (seconds)','due_events'=>'Due sampled events','overdue_recurring'=>'Overdue recurring sampled events','oldest_overdue_seconds'=>'Oldest sampled overdue delay (seconds)','invalid_intervals'=>'Invalid or missing recurring intervals') as $k=>$label)
-            self::row(array(__($label,'wp-internals'),$c[$k]??__('Not available','wp-internals')));
+            self::row(array(TextCatalog::get($label),$c[$k]??__('Not available','wp-internals')));
         foreach(array('unregistered_schedules'=>'Recurring schedules not visible in admin','interval_mismatches'=>'Differences from current registered interval') as $k=>$label)
-            self::row(array(__($label,'wp-internals'),!empty($c['schedule_reference_available'])?($c[$k]??__('Not available','wp-internals')):__('Not verified','wp-internals')));
+            self::row(array(TextCatalog::get($label),!empty($c['schedule_reference_available'])?($c[$k]??__('Not available','wp-internals')):__('Not verified','wp-internals')));
         self::tableEnd();
         echo '<p class="wpi-muted">'.esc_html(__('Snapshot only. Counts describe the visited sample, not execution history. A lock may belong to a legitimate running task. Schedule definitions and callback visibility may differ in Cron context. Do not infer a broken scheduler or clear a lock from these observations.','wp-internals')).'</p>';
     }
@@ -419,11 +419,11 @@ final class CoreAuditView
         $status=$r['status']??'not_verified';
         $labels=array('not_verified'=>'No readable test record','pending'=>'Awaiting execution','not_observed'=>'Execution not observed within the test window','observed'=>'Test callback observed','observed_late'=>'Test callback observed after the test window','cancelled'=>'Test cancelled','schedule_failed'=>'Test scheduling not verified');
         echo '<section id="wpi-cron-test"><h3>'.esc_html(__('Isolated Cron execution test','wp-internals')).'</h3><p class="wpi-muted">'.esc_html(__('Explicitly schedules one WP Internals callback, due in 15 seconds. The normal WordPress or external scheduler must execute it; WP Internals does not trigger other jobs or run Cron itself. The test window is ten minutes after the due time. One record is retained, and this is not continuous monitoring.','wp-internals')).'</p>';
-        echo '<p id="wpi-cron-test-status" role="status" data-state="'.esc_html($status).'">'.esc_html(__($labels[$status]??'Not verified','wp-internals')).'</p>';
+        echo '<p id="wpi-cron-test-status" role="status" data-state="'.esc_html($status).'">'.esc_html(TextCatalog::get($labels[$status]??'Not verified')).'</p>';
         if(is_array($r)){
             self::tableStart(array(__('Test observation','wp-internals'),__('Value','wp-internals')));
             foreach(array('requested_at'=>'Requested (UTC)','scheduled_at'=>'Due (UTC)','deadline'=>'Observation deadline (UTC)','executed_at'=>'Callback observed (UTC)') as $k=>$label)
-                self::row(array(__($label,'wp-internals'),isset($r[$k])&&is_int($r[$k])?gmdate('Y-m-d H:i:s',$r[$k]):__('Not observed','wp-internals')));
+                self::row(array(TextCatalog::get($label),isset($r[$k])&&is_int($r[$k])?gmdate('Y-m-d H:i:s',$r[$k]):__('Not observed','wp-internals')));
             if(isset($r['executed_at'],$r['scheduled_at']))self::row(array(__('Execution delay (seconds)','wp-internals'),max(0,$r['executed_at']-$r['scheduled_at'])));
             self::tableEnd();
         }
@@ -447,30 +447,30 @@ final class CoreAuditView
                       'function_cache'=>array('Isolated object cache test','core_audit_cache_test','Test object cache','Adds one synthetic key with a requested 60-second expiry, reads and removes only that key. Same-request evidence does not establish cross-request persistence.'),
                       'function_media'=>array('Isolated media processing test','core_audit_media_test','Test media processing','Decodes and resizes one bundled 16 × 16 PNG in memory. No upload, attachment, output file or user media access.')) as $slot=>$group){
             $r=$reports[$slot]??null;
-            echo '<section class="wpi-core-history-row" id="wpi-'.esc_attr($slot).'" data-state="'.(is_array($r)?(!empty($r['complete'])?'complete':'partial'):'not_tested').'"><h3>'.esc_html(__($group[0],'wp-internals')).'</h3><p class="wpi-muted">'.esc_html(__($group[3],'wp-internals')).'</p>';
+            echo '<section class="wpi-core-history-row" id="wpi-'.esc_attr($slot).'" data-state="'.(is_array($r)?(!empty($r['complete'])?'complete':'partial'):'not_tested').'"><h3>'.esc_html(TextCatalog::get($group[0])).'</h3><p class="wpi-muted">'.esc_html(TextCatalog::get($group[3])).'</p>';
             if(is_array($r)){
-                echo '<p class="wpi-muted">'.esc_html(sprintf(__('Recorded %s UTC · current site','wp-internals'),$r['checked_at']??'')).' · '.esc_html(!empty($r['complete'])?__('All test outcomes recorded','wp-internals'):__('Incomplete evidence','wp-internals')).'</p>';
+                echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded %s UTC · current site'),$r['checked_at']??'')).' · '.esc_html(!empty($r['complete'])?__('All test outcomes recorded','wp-internals'):__('Incomplete evidence','wp-internals')).'</p>';
                 self::tableStart(array(__('Test','wp-internals'),__('Result','wp-internals'),__('Explanation','wp-internals'),__('Duration (ms)','wp-internals')));
                 $rows=$r['results']??array();
                 usort($rows,static function($a,$b){$rank=static function($r){return in_array($r['status']??'',array('restricted','not_verified'),true)?1:0;};return $rank($a)<=>$rank($b);});
                 foreach($rows as $row){
                     $id=$row['check_id']??'';if(!isset($labels[$id]))continue;
                     $e=json_decode($row['evidence']??'{}',true);
-                    $note=__($explain[$row['code']??'']??'Not verified','wp-internals');
-                    if($id==='function.cache'&&isset($e['cleanup_verified']))$note.=' '.__($e['cleanup_verified']?'Owned key cleanup verified.':'Owned key cleanup not verified.','wp-internals');
-                    if($id==='function.cache'&&isset($e['external_cache']))$note.=' '.__($e['external_cache']?'External object cache active.':'Native request cache context.','wp-internals');
-                    self::row(array(__($labels[$id],'wp-internals'),__($status[$row['status']??'']??'Not verified','wp-internals'),$note,$e['duration_ms']??__('Not available','wp-internals')));
+                    $note=TextCatalog::get($explain[$row['code']??'']??'Not verified');
+                    if($id==='function.cache'&&isset($e['cleanup_verified']))$note.=' '.TextCatalog::get($e['cleanup_verified']?'Owned key cleanup verified.':'Owned key cleanup not verified.');
+                    if($id==='function.cache'&&isset($e['external_cache']))$note.=' '.TextCatalog::get($e['external_cache']?'External object cache active.':'Native request cache context.');
+                    self::row(array(TextCatalog::get($labels[$id]),TextCatalog::get($status[$row['status']??'']??'Not verified'),$note,$e['duration_ms']??__('Not available','wp-internals')));
                 }
                 self::tableEnd();
             }else echo '<p>'.esc_html(__('Not tested — no readable saved result.','wp-internals')).'</p>';
-            if($group[1]!==''){self::startForm();self::button($group[1],__($group[2],'wp-internals'),$slot==='function_latest');echo '</form>';}
+            if($group[1]!==''){self::startForm();self::button($group[1],TextCatalog::get($group[2]),$slot==='function_latest');echo '</form>';}
             echo '</section>';
         }
         echo '<h3>'.esc_html(__('Related existing diagnostics','wp-internals')).'</h3><p class="wpi-muted">'.esc_html(__('These are previously saved results from their original modules, not new functional tests.','wp-internals')).'</p>';
         self::tableStart(array(__('Check','wp-internals'),__('Saved status','wp-internals'),__('Recorded (UTC)','wp-internals'),__('Scope','wp-internals')));
         foreach(array('database.connection'=>'Database connection','health.rest_availability'=>'REST API','health.loopback_requests'=>'Loopback','health.dotorg_communication'=>'WordPress.org connection') as $id=>$label){
             $r=$state['function_related'][$id]??null;
-            self::row(array(__($label,'wp-internals'),$r['status']??__('Not tested','wp-internals'),$r['measured_at']??__('Not available','wp-internals'),$r['scope']??__('Not available','wp-internals')));
+            self::row(array(TextCatalog::get($label),$r['status']??__('Not tested','wp-internals'),$r['measured_at']??__('Not available','wp-internals'),$r['scope']??__('Not available','wp-internals')));
         }
         self::tableEnd();
         echo '<div class="wpi-core-links"><a href="'.esc_url(admin_url('admin.php?page=wp-internals&wpi_view=database')).'">'.esc_html(__('Open Database diagnostics','wp-internals')).'</a><a href="'.esc_url(admin_url('admin.php?page=wp-internals&wpi_view=health')).'">'.esc_html(__('Open native Site Health tests','wp-internals')).'</a></div></section>';
@@ -486,14 +486,14 @@ final class CoreAuditView
             if (strpos($key,'integrity')===0||strpos($key,'vulnerabilities')===0) {
                 $base=strpos($key,'integrity')===0?'integrity':'vulnerabilities';$category='core.audit_'.$base;
                 echo '<div class="wpi-core-links"><a href="'.esc_url(self::url(array('wpi_detail'=>$base,'wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Latest report','wp-internals')).'</a><a href="'.esc_url(self::url(array('wpi_detail'=>$base.'_previous','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Previous usable report','wp-internals')).'</a>';
-                if($base==='vulnerabilities')foreach(array('vulnerabilities_wpv'=>'WPVulnerability last usable','vulnerabilities_nvd'=>'NVD last usable') as $slot=>$label)echo '<a href="'.esc_url(self::url(array('wpi_detail'=>$slot,'wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__($label,'wp-internals')).'</a>';
+                if($base==='vulnerabilities')foreach(array('vulnerabilities_wpv'=>'WPVulnerability last usable','vulnerabilities_nvd'=>'NVD last usable') as $slot=>$label)echo '<a href="'.esc_url(self::url(array('wpi_detail'=>$slot,'wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(TextCatalog::get($label)).'</a>';
                 echo '</div>';
             }
             if (!is_array($r)) echo '<p>'.esc_html(__('No readable report in this slot. Run the corresponding check explicitly.','wp-internals')).'</p>';
             else {
-                if (isset($r['version'])) echo '<p class="wpi-muted">'.esc_html(sprintf(__('Recorded WordPress version: %s. Verify that it still matches your installation.','wp-internals'),$r['version'])).'</p>';
+                if (isset($r['version'])) echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded WordPress version: %s. Verify that it still matches your installation.'),$r['version'])).'</p>';
                 $time=$r['completed_at']??$r['checked_at']??'';
-                echo '<p class="wpi-muted">'.esc_html(sprintf(__('Recorded %s UTC','wp-internals'),$time)).'</p>';
+                echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded %s UTC'),$time)).'</p>';
                 if (strpos($key,'integrity')===0) self::integrity($r,$key);
                 elseif (strpos($key,'vulnerabilities')===0) self::vulnerabilities($r,$key);
                 elseif (in_array($key,array('file_latest','file_usable'),true)) self::fileSurvey($r,$key);
@@ -515,7 +515,7 @@ final class CoreAuditView
             echo '</section>';
         }
         if (isset($state['history_key'])&&in_array($state['history_key'],CoreAudit::CATEGORIES,true)) {
-            echo '<section id="wpi-core-history" class="panel wpi-core-report"><h2>'.esc_html(sprintf(__('Saved history — %s','wp-internals'),CoreText::title($state['history_key']))).'</h2><p class="wpi-muted">'.esc_html(__('Up to twenty stored results for this check, including the latest attempt and previous usable evidence. Dates are retained; old records are not fresh assessments.','wp-internals')).'</p>';
+            echo '<section id="wpi-core-history" class="panel wpi-core-report"><h2>'.esc_html(sprintf(TextCatalog::get('Saved history — %s'),CoreText::title($state['history_key']))).'</h2><p class="wpi-muted">'.esc_html(__('Up to twenty stored results for this check, including the latest attempt and previous usable evidence. Dates are retained; old records are not fresh assessments.','wp-internals')).'</p>';
             foreach ($state['history']??array() as $record) {
                 echo '<details class="wpi-core-history-row"><summary>'.esc_html($record['measured_at'].' UTC · '.$record['status']).'</summary><p>'.esc_html(CoreText::description($record['code'])).'</p>';
                 self::tableStart(array(__('Measurement','wp-internals'),__('Value','wp-internals'),__('Explanation','wp-internals')));

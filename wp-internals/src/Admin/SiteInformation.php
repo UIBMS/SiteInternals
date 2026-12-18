@@ -67,7 +67,7 @@ final class SiteInformation
                 if ($value!==null && in_array($fieldKey,array('memory_limit','admin_memory_limit','upload_max_filesize','php_post_max_size','post_max_size','WP_MEMORY_LIMIT','WP_MAX_MEMORY_LIMIT'),true)) { $value=self::memory($value); }
                 if ($label!==null && $value!==null) { $rows[]=array($label,$value,$spec[1]!==null?$fieldKey:null); }
             }
-            if ($rows) { $out[]=array('key'=>$key,'title'=>__($spec[0],'wp-internals'),'rows'=>$rows,'limited'=>$limited); }
+            if ($rows) { $out[]=array('key'=>$key,'title'=>TextCatalog::get($spec[0]),'rows'=>$rows,'limited'=>$limited); }
         }
         return $out;
     }
@@ -80,7 +80,7 @@ final class SiteInformation
     {
         if ($kind==='url') {
             if (!is_string($value)) { return; }
-            $p=parse_url($value);
+            $p=wp_parse_url($value);
             if (!is_array($p)||!in_array($p['scheme']??'',array('http','https'),true)||empty($p['host'])||isset($p['user'])||isset($p['pass'])||isset($p['fragment'])) { return; }
             // Plain-permalink REST roots may contain exactly this public routing query.
             if (isset($p['query']) && ($key!=='rest_url' || !in_array($p['query'],array('rest_route=/','rest_route=%2F','rest_route=%2f'),true))) { return; }
@@ -90,11 +90,11 @@ final class SiteInformation
             if (!is_string($value)||!preg_match('~\A(?:/|[A-Za-z]:[\\\\/])~D',$value)||strpos($value,'://')!==false||self::clean($value)!==$value) { return; }
         }
         $value=self::clean($value);
-        if ($value!==null) { $rows[]=array(__($label,'wp-internals'),$value,$key,$kind); }
+        if ($value!==null) { $rows[]=array(TextCatalog::get($label),$value,$key,$kind); }
     }
     private static function section(array &$out,string $key,string $title,array $rows,bool $limited=false): void
     {
-        if ($rows) { $out[]=array('key'=>$key,'title'=>__($title,'wp-internals'),'rows'=>$rows,'limited'=>$limited); }
+        if ($rows) { $out[]=array('key'=>$key,'title'=>TextCatalog::get($title),'rows'=>$rows,'limited'=>$limited); }
     }
     /** Read only an explicit allowlist of effective settings, not all INI data. */
     private static function iniRows(array $defs): array
@@ -118,7 +118,7 @@ final class SiteInformation
                 if (!preg_match('/\A-?[0-9]+\z/D',$value)) { continue; }
                 if ($key==='max_execution_time' && $value==='0') { $value=__('No time limit','wp-internals'); }
                 elseif ($key==='max_input_time' && $value==='-1') { $value=__('Uses maximum execution time','wp-internals'); }
-                elseif (isset($spec[2])) { $value.=' '. __($spec[2],'wp-internals'); }
+                elseif (isset($spec[2])) { $value.=' '. TextCatalog::get($spec[2]); }
             } elseif ($kind==='presence') {
                 $value=$value===''?__('Not configured','wp-internals'):__('Configured','wp-internals');
             } elseif ($kind==='enum') {
@@ -184,7 +184,7 @@ final class SiteInformation
     private static function productUrl($value): ?string
     {
         if (!is_string($value)||strlen($value)>1024||preg_match('~[\x00-\x20\x7f\\\\]~',$value)) { return null; }
-        $p=parse_url($value);
+        $p=wp_parse_url($value);
         if (!is_array($p)||!in_array(strtolower($p['scheme']??''),array('http','https'),true)||!preg_match('/\A[A-Za-z0-9.-]+\.[A-Za-z]{2,63}\z/D',$p['host']??'')||isset($p['user'])||isset($p['pass'])||isset($p['query'])||isset($p['fragment'])||isset($p['port'])) { return null; }
         return $value;
     }
@@ -430,17 +430,17 @@ final class SiteInformation
                     if ($row[2]===$wanted[$id][1]) { $fact=$row; break; }
                 }
             }
-            $summary=$fact?$fact[1]:($count?sprintf(__('%d fields shown','wp-internals'),$count):__('Not reported','wp-internals'));
-            if ($id==='plugins' && $count) { $summary=sprintf(__($count===1?'%d entry shown':'%d entries shown','wp-internals'),$count); }
+            $summary=$fact?$fact[1]:($count?sprintf(TextCatalog::get('%d fields shown'),$count):__('Not reported','wp-internals'));
+            if ($id==='plugins' && $count) { $summary=sprintf(TextCatalog::get($count===1?'%d entry shown':'%d entries shown'),$count); }
             // Reuse only the selected, permitted snapshot values. Counts refer to displayed rows.
             if ($fact && isset($headingLabels[$id]) && is_string($fact[1]??null) && $fact[1]!=='' && strlen($fact[1])<=80 && !in_array($fact[3]??'',array('url','path'),true)) {
-                $headingFact=array(__($headingLabels[$id],'wp-internals'),$fact[1]);
+                $headingFact=array(TextCatalog::get($headingLabels[$id]),$fact[1]);
             } elseif ($count) {
-                $headingFact=array(__($id==='plugins'?'Entries shown':'Fields shown','wp-internals'),number_format_i18n($count,0));
+                $headingFact=array(TextCatalog::get($id==='plugins'?'Entries shown':'Fields shown'),number_format_i18n($count,0));
             } else {
                 $headingFact=array(__('Information','wp-internals'),__('Not reported','wp-internals'));
             }
-            $out[]=array('id'=>$id,'title'=>__($def[0],'wp-internals'),'description'=>__($def[1],'wp-internals'),'sections'=>$members,'count'=>$count,'summary'=>$summary,'heading_fact'=>$headingFact);
+            $out[]=array('id'=>$id,'title'=>TextCatalog::get($def[0]),'description'=>TextCatalog::get($def[1]),'sections'=>$members,'count'=>$count,'summary'=>$summary,'heading_fact'=>$headingFact);
         }
         return $out;
     }
@@ -474,7 +474,7 @@ final class SiteInformation
         foreach ($keys[$section['key']] ?? array() as $key=>$label) {
             foreach ($section['rows'] as $row) {
                 if (($row[2]??null)!==$key || !is_string($row[1]??null) || $row[1]==='' || strlen($row[1])>80 || in_array($row[3]??'',array('url','path'),true)) { continue; }
-                $facts[]=array(__($label,'wp-internals'),$row[1]);
+                $facts[]=array(TextCatalog::get($label),$row[1]);
                 break;
             }
         }
@@ -549,7 +549,7 @@ final class SiteInformation
                                 <?php foreach ($group['sections'] as $section): ?><details class="panel wpi-info-card" data-info-section="<?php echo esc_html($section['key']); ?>"><?php self::cardHeader($section,$group['id']); ?><div class="wpi-info-subsection wpi-info-card-content">
                                     <?php if ($section['key']==='wp-db-global'): ?><p class="wpi-muted"><?php esc_html_e('Read-only server-wide defaults. The current connection and account can have different limits.','wp-internals'); ?> <a href="<?php echo esc_url(InformationReference::MYSQL_DOC); ?>" target="_blank" rel="noopener noreferrer">MySQL</a> · <a href="<?php echo esc_url(InformationReference::MARIA_DOC); ?>" target="_blank" rel="noopener noreferrer">MariaDB</a></p><?php elseif ($section['key']==='wp-php-extensions'): ?><p class="wpi-muted"><?php esc_html_e('Loaded in this PHP runtime; this does not establish that WordPress uses an extension or that a security or caching feature is active.','wp-internals'); ?></p><?php endif; ?>
                                     <dl class="wpi-info-rows">
-                                    <?php foreach ($section['rows'] as $row): $reference=InformationReference::describe($section['key'],$row); ?><div><dt><span class="wpi-info-label"><?php echo esc_html($row[0]); ?></span><?php if (in_array($section['key'],array('wp-php-limits','wp-php-opcache','wp-php-errors','wp-php-security','wp-php-session','wp-db-global'),true)): ?><small class="wpi-info-directive"><?php echo esc_html($row[2]); ?></small><?php endif; ?><small class="wpi-info-explanation"><?php echo esc_html($reference[0]); ?></small><?php if ($reference[1]): ?><a class="wpi-info-reference" href="<?php echo esc_url($reference[1]); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_html(sprintf(__('%1$s: %2$s','wp-internals'),$reference[2],$row[0])); ?>"><?php echo esc_html($reference[2]); ?> <span aria-hidden="true">&#8599;</span></a><?php endif; ?></dt><dd<?php if (($row[3]??'')==='path') echo ' class="wpi-info-path"'; ?>><?php if (($row[3]??'')==='url'): ?><a href="<?php echo esc_url($row[1]); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($row[1]); ?></a><?php else: echo esc_html($row[1]); endif; ?></dd></div><?php endforeach; ?>
+                                    <?php foreach ($section['rows'] as $row): $reference=InformationReference::describe($section['key'],$row); ?><div><dt><span class="wpi-info-label"><?php echo esc_html($row[0]); ?></span><?php if (in_array($section['key'],array('wp-php-limits','wp-php-opcache','wp-php-errors','wp-php-security','wp-php-session','wp-db-global'),true)): ?><small class="wpi-info-directive"><?php echo esc_html($row[2]); ?></small><?php endif; ?><small class="wpi-info-explanation"><?php echo esc_html($reference[0]); ?></small><?php if ($reference[1]): ?><a class="wpi-info-reference" href="<?php echo esc_url($reference[1]); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_html(sprintf(TextCatalog::get('%1$s: %2$s'),$reference[2],$row[0])); ?>"><?php echo esc_html($reference[2]); ?> <span aria-hidden="true">&#8599;</span></a><?php endif; ?></dt><dd<?php if (($row[3]??'')==='path') echo ' class="wpi-info-path"'; ?>><?php if (($row[3]??'')==='url'): ?><a href="<?php echo esc_url($row[1]); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($row[1]); ?></a><?php else: echo esc_html($row[1]); endif; ?></dd></div><?php endforeach; ?>
                                 </dl><?php if ($section['limited']): ?><p class="wpi-muted"><?php esc_html_e('This list is capped; additional entries may exist.','wp-internals'); ?></p><?php endif; ?></div></details><?php endforeach; ?>
                             </section>
                         <?php endforeach; ?>

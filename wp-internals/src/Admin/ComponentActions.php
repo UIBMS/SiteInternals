@@ -13,7 +13,7 @@ use UIBMS\WPInternals\Diagnostics\CoreIntelligence;
 /** Explicit native maintenance and manual advisory actions; separate from diagnostic POSTs. */
 final class ComponentActions
 {
-    private static function t(string $s): string{return __($s,'wp-internals');}
+    private static function t(string $s): string{return TextCatalog::get($s);}
     private static function e($v): void{echo esc_html((string)$v);}
     private static function hidden(string $key,string $value): void
     {echo '<input type="hidden" name="'.esc_attr($key).'" value="'.esc_attr($value).'">';}
@@ -28,11 +28,11 @@ final class ComponentActions
         if($primary) echo ' class="primary"';
         if(in_array($batch,array('selected','all'),true))
             echo ' name="wpi_batch" value="'.esc_attr($batch).'" data-wpi-batch';
-        echo '>'.esc_html(self::t($label)).'</button>';
+        echo '>'.esc_html(TextCatalog::get($label)).'</button>';
     }
     private static function status(string $s): string
     {
-        return self::t(array('saved'=>'Verified operation completed','requested'=>'Native update check requested; inspect the resulting cache',
+        return TextCatalog::get(array('saved'=>'Verified operation completed','requested'=>'Native update check requested; inspect the resulting cache',
             'restricted'=>'Action not authorized or current identity/offer not confirmed','failed'=>'Operation not confirmed; review native WordPress updates and retained operation history',
             'busy'=>'Another component operation is active','cached'=>'Recently checked; retained result reused','unreachable'=>'Provider unavailable; previous usable results retained',
             'rate_limited'=>'Provider rate limit reached; previous usable results retained','started'=>'Operation started; completion not confirmed',
@@ -54,7 +54,7 @@ final class ComponentActions
         ?><form id="wpi-component-bulk" class="wpi-component-work-controls" method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
             <?php self::hidden('page','wp-internals');self::hidden('wpi_view','components');self::hidden('wpi_category',$id);self::hidden('wpi_preview','1'); ?>
             <?php self::button('Review selected updates'); ?>
-            <span class="wpi-muted"><?php self::e(self::t('Select up to three available updates on this page. You will review exact versions before applying.')); ?></span>
+            <span class="wpi-muted"><?php self::e(__('Select up to three available updates on this page. You will review exact versions before applying.', 'wp-internals')); ?></span>
         </form><?php
     }
     public static function rowControls(string $id,array $row,array $controls): void
@@ -64,14 +64,14 @@ final class ComponentActions
             <?php if($v&&is_string($v['auto_token'])): ?>
             <form class="wpi-component-inline-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <?php self::start('auto',$id);self::hidden('wpi_targets[]',$v['auto_token']); ?>
-                <button type="submit" class="wpi-component-switch" role="switch" aria-checked="<?php echo $v['enabled']?'true':'false'; ?>" aria-label="<?php self::e(self::t('Stored auto-update preference for').' '.$row['name']); ?>"><span><?php self::e(self::t($v['enabled']?'On':'Off')); ?></span><span class="wpi-component-switch-track" aria-hidden="true"></span></button>
+                <button type="submit" class="wpi-component-switch" role="switch" aria-checked="<?php echo $v['enabled']?'true':'false'; ?>" aria-label="<?php self::e(__('Stored auto-update preference for', 'wp-internals').' '.$row['name']); ?>"><span><?php self::e(TextCatalog::get($v['enabled']?'On':'Off')); ?></span><span class="wpi-component-switch-track" aria-hidden="true"></span></button>
             </form>
-            <?php else: self::e(self::t('Not verified')); endif; ?>
+            <?php else: self::e(__('Not verified', 'wp-internals')); endif; ?>
         </td><td role="cell" class="wpi-component-offer"><?php Components::cellLabel('Update'); ?>
             <?php if($v&&is_string($v['update_token'])): ?>
-            <label class="wpi-component-work-choice"><input type="checkbox" form="wpi-component-bulk" name="wpi_select[]" value="<?php echo esc_attr($v['update_token']); ?>"><span><span class="wpi-component-version"><?php self::e($v['target']); ?></span><small class="wpi-component-id"><?php self::e(self::t('Select for update')); ?> · <?php self::e($row['name']); ?></small></span></label>
-            <button type="submit" form="wpi-component-bulk" name="wpi_one" value="<?php echo esc_attr($v['update_token']); ?>" aria-label="<?php self::e(self::t('Review update for').' '.$row['name']); ?>"><?php self::e(self::t('Update')); ?></button>
-            <?php else: self::e(self::t($row['kind']==='plugin'&&$row['id']===Work::SELF?'Use native plugin administration':'No actionable offer confirmed')); endif; ?>
+            <label class="wpi-component-work-choice"><input type="checkbox" form="wpi-component-bulk" name="wpi_select[]" value="<?php echo esc_attr($v['update_token']); ?>"><span><span class="wpi-component-version"><?php self::e($v['target']); ?></span><small class="wpi-component-id"><?php self::e(__('Select for update', 'wp-internals')); ?> · <?php self::e($row['name']); ?></small></span></label>
+            <button type="submit" form="wpi-component-bulk" name="wpi_one" value="<?php echo esc_attr($v['update_token']); ?>" aria-label="<?php self::e(__('Review update for', 'wp-internals').' '.$row['name']); ?>"><?php self::e(__('Update', 'wp-internals')); ?></button>
+            <?php else: self::e(TextCatalog::get($row['kind']==='plugin'&&$row['id']===Work::SELF?'Use native plugin administration':'No actionable offer confirmed')); endif; ?>
         </td><?php
     }
     private static function preview(string $id,array $controls): void
@@ -79,16 +79,16 @@ final class ComponentActions
         if((RequestInput::get('wpi_preview',''))!=='1')return;
         $one=RequestInput::get('wpi_one');$tokens=$one!==null?array($one):(RequestInput::getList('wpi_select',Work::MAX_BATCH));
         $items=is_array($tokens)?Work::selected($controls,$tokens,'update_token'):null;
-        ?><section class="panel stack" aria-label="<?php self::e(self::t('Confirm component updates')); ?>"><h4><?php self::e(self::t('Review selected updates')); ?></h4>
-        <?php if(!$items): ?><p role="status"><?php self::e(self::t('Select one to three current offers. A changed or unavailable offer must be selected again.')); ?></p>
+        ?><section class="panel stack" aria-label="<?php self::e(__('Confirm component updates', 'wp-internals')); ?>"><h4><?php self::e(__('Review selected updates', 'wp-internals')); ?></h4>
+        <?php if(!$items): ?><p role="status"><?php self::e(__('Select one to three current offers. A changed or unavailable offer must be selected again.', 'wp-internals')); ?></p>
         <?php else: ?><ul>
             <?php foreach($items as $item): ?><li><?php self::e($item['row']['name'].' · '.$item['row']['version'].' → '.$item['target']); ?></li><?php endforeach; ?>
         </ul>
-        <p><?php self::e(self::t('WordPress will download the selected native packages. Back up your site first. Updates run one at a time and stop on failure. Native recovery depends on WordPress and hosting; a backup is not created by this screen.')); ?></p>
+        <p><?php self::e(__('WordPress will download the selected native packages. Back up your site first. Updates run one at a time and stop on failure. Native recovery depends on WordPress and hosting; a backup is not created by this screen.', 'wp-internals')); ?></p>
         <form class="stack" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <?php self::start('update',$id);foreach($items as $item)self::hidden('wpi_targets[]',$item['update_token']); ?>
-            <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(self::t('I authorize these exact component updates.')); ?></span></label>
-            <div class="cluster"><?php self::button('Confirm updates',true); ?><a href="<?php echo esc_url(Components::url($id)); ?>"><?php self::e(self::t('Cancel')); ?></a></div>
+            <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(__('I authorize these exact component updates.', 'wp-internals')); ?></span></label>
+            <div class="cluster"><?php self::button('Confirm updates',true); ?><a href="<?php echo esc_url(Components::url($id)); ?>"><?php self::e(__('Cancel', 'wp-internals')); ?></a></div>
         </form><?php endif; ?></section><?php
     }
     public static function maintenanceControls(string $id): void
@@ -97,26 +97,26 @@ final class ComponentActions
         ?><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <?php self::start('refresh',$id);self::button('Check for updates'); ?>
         </form>
-        <a href="<?php echo esc_url(is_multisite()?network_admin_url('update-core.php'):admin_url('update-core.php')); ?>"><?php self::e(self::t('Open WordPress Updates')); ?></a><?php
+        <a href="<?php echo esc_url(is_multisite()?network_admin_url('update-core.php'):admin_url('update-core.php')); ?>"><?php self::e(__('Open WordPress Updates', 'wp-internals')); ?></a><?php
     }
     public static function maintenanceExplanation(): void
     {
-        ?><p><?php self::e(self::t('Saved auto-update preferences may be overridden by hosting, WordPress or plugin policy. Recorded inventory versions do not change until you run a new inventory check.')); ?></p>
-        <p><?php self::e(self::t('The explicit native check can send installed component metadata and site context to WordPress.org or configured update providers. An unavailable response is not proof that all components are current.')); ?></p><?php
+        ?><p><?php self::e(__('Saved auto-update preferences may be overridden by hosting, WordPress or plugin policy. Recorded inventory versions do not change until you run a new inventory check.', 'wp-internals')); ?></p>
+        <p><?php self::e(__('The explicit native check can send installed component metadata and site context to WordPress.org or configured update providers. An unavailable response is not proof that all components are current.', 'wp-internals')); ?></p><?php
     }
     public static function maintenance(string $id,array $controls,?array $history=null,bool $embedded=false): void
     {
-        if(!$embedded): ?><section class="panel stack wpi-component-toolbar"><h4><?php self::e(self::t('Native maintenance')); ?></h4>
+        if(!$embedded): ?><section class="panel stack wpi-component-toolbar"><h4><?php self::e(__('Native maintenance', 'wp-internals')); ?></h4>
             <div class="wpi-component-work-controls"><?php self::maintenanceControls($id); ?></div>
-            <details class="wpi-component-disclosure"><summary><?php self::e(self::t('About native maintenance')); ?></summary><?php self::maintenanceExplanation(); ?></details>
+            <details class="wpi-component-disclosure"><summary><?php self::e(__('About native maintenance', 'wp-internals')); ?></summary><?php self::maintenanceExplanation(); ?></details>
         </section><?php endif;
         self::preview($id,$controls);
         if($id==='components.updates'){
             $rows=$history??Work::audit();
-            ?><details class="panel wpi-component-work-details"><summary><?php self::e(self::t('Recent maintenance operations')); ?></summary>
-            <?php if(!$rows): ?><p><?php self::e(self::t('No retained operation record.')); ?></p><?php else: ?>
-                <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(self::t('Time (UTC)')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Operation')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Component')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Requested change')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Outcome')); ?></th></tr></thead><tbody role="rowgroup">
-                <?php foreach(array_reverse($rows) as $r): ?><tr role="row"><td role="cell"><?php Components::cellLabel('Time (UTC)'); ?><?php self::e(gmdate('Y-m-d H:i:s',$r['at'])); ?></td><td role="cell"><?php Components::cellLabel('Operation'); ?><?php self::e(self::t(array('auto'=>'Auto-update','update'=>'Update','refresh'=>'Check for updates')[$r['op']])); ?></td><th role="rowheader" scope="row"><span class="wpi-component-name"><?php self::e($r['name']); ?></span></th><td role="cell"><?php Components::cellLabel('Requested change'); ?><?php self::e($r['before'].' → '.$r['after']); ?></td><td role="cell"><?php Components::cellLabel('Outcome'); ?><?php self::e(self::status($r['state'])); ?></td></tr><?php endforeach; ?></tbody></table></div>
+            ?><details class="panel wpi-component-work-details"><summary><?php self::e(__('Recent maintenance operations', 'wp-internals')); ?></summary>
+            <?php if(!$rows): ?><p><?php self::e(__('No retained operation record.', 'wp-internals')); ?></p><?php else: ?>
+                <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Time (UTC)', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Operation', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Component', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Requested change', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Outcome', 'wp-internals')); ?></th></tr></thead><tbody role="rowgroup">
+                <?php foreach(array_reverse($rows) as $r): ?><tr role="row"><td role="cell"><?php Components::cellLabel('Time (UTC)'); ?><?php self::e(gmdate('Y-m-d H:i:s',$r['at'])); ?></td><td role="cell"><?php Components::cellLabel('Operation'); ?><?php self::e(TextCatalog::get(array('auto'=>'Auto-update','update'=>'Update','refresh'=>'Check for updates')[$r['op']])); ?></td><th role="rowheader" scope="row"><span class="wpi-component-name"><?php self::e($r['name']); ?></span></th><td role="cell"><?php Components::cellLabel('Requested change'); ?><?php self::e($r['before'].' → '.$r['after']); ?></td><td role="cell"><?php Components::cellLabel('Outcome'); ?><?php self::e(self::status($r['state'])); ?></td></tr><?php endforeach; ?></tbody></table></div>
             <?php endif; ?></details><?php
         }
     }
@@ -124,35 +124,35 @@ final class ComponentActions
     {require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';return ComponentAdvisory::allowed();}
     private static function advisoryResult(?array $report): void
     {
-        if(!$report){self::e(self::t('Not checked'));return;}
+        if(!$report){self::e(__('Not checked', 'wp-internals'));return;}
         $fresh=$report['state']==='recorded'&&time()-$report['at']<=ComponentAdvisory::MAX_AGE&&$report['source_at']>0&&time()-$report['source_at']<=CoreIntelligence::FRESH_SECONDS;
-        if($fresh)self::e($report['total']?sprintf(self::t('%d matching recorded advisories'),$report['total']):self::t('No matching advisories returned by this source'));
+        if($fresh)self::e($report['total']?sprintf(__('%d matching recorded advisories', 'wp-internals'),$report['total']):__('No matching advisories returned by this source', 'wp-internals'));
         else self::e(self::status($report['state']==='recorded'?'stale':$report['state']));
-        ?><small class="wpi-component-id"><?php self::e(self::t('Checked').' '.gmdate('Y-m-d',$report['at']).' UTC'); ?></small>
-        <details class="wpi-component-identity"><summary><?php self::e(self::t('Source and timestamps')); ?></summary>
-            <small class="wpi-component-id"><?php self::e(self::t('Checked').' '.gmdate('Y-m-d H:i:s',$report['at']).' UTC'); ?></small>
-            <?php if($report['source_at']>0): ?><small class="wpi-component-id"><?php self::e(self::t('Source updated').' '.gmdate('Y-m-d H:i:s',$report['source_at']).' UTC'); ?></small><?php endif; ?>
+        ?><small class="wpi-component-id"><?php self::e(__('Checked', 'wp-internals').' '.gmdate('Y-m-d',$report['at']).' UTC'); ?></small>
+        <details class="wpi-component-identity"><summary><?php self::e(__('Source and timestamps', 'wp-internals')); ?></summary>
+            <small class="wpi-component-id"><?php self::e(__('Checked', 'wp-internals').' '.gmdate('Y-m-d H:i:s',$report['at']).' UTC'); ?></small>
+            <?php if($report['source_at']>0): ?><small class="wpi-component-id"><?php self::e(__('Source updated', 'wp-internals').' '.gmdate('Y-m-d H:i:s',$report['source_at']).' UTC'); ?></small><?php endif; ?>
         </details>
-        <?php if($report['advisories']): ?><details class="wpi-component-work-details"><summary><?php self::e(self::t('Recorded advisory details')); ?></summary><ul>
+        <?php if($report['advisories']): ?><details class="wpi-component-work-details"><summary><?php self::e(__('Recorded advisory details', 'wp-internals')); ?></summary><ul>
             <?php foreach($report['advisories'] as $a): ?><li><strong><?php self::e($a['name']); ?></strong><br>
-                <?php self::e($a['score']===null?self::t('CVSS not provided'):'CVSS '.number_format($a['score'],1)); ?> · <?php self::e(trim($a['min'].' '.$a['max'])); ?>
-                <?php if($a['unfixed']===true): ?> · <?php self::e(self::t('Provider reports no known fix')); ?><?php endif; ?>
+                <?php self::e($a['score']===null?__('CVSS not provided', 'wp-internals'):'CVSS '.number_format($a['score'],1)); ?> · <?php self::e(trim($a['min'].' '.$a['max'])); ?>
+                <?php if($a['unfixed']===true): ?> · <?php self::e(__('Provider reports no known fix', 'wp-internals')); ?><?php endif; ?>
                 <?php foreach($a['cves'] as $cve): ?> · <a href="<?php echo esc_url('https://nvd.nist.gov/vuln/detail/'.$cve); ?>" target="_blank" rel="noopener noreferrer"><?php self::e($cve); ?></a><?php endforeach; ?>
-                <?php if($a['link']!==null): ?> · <a href="<?php echo esc_url($a['link']); ?>" target="_blank" rel="noopener noreferrer"><?php self::e(self::t('Advisory source')); ?></a><?php endif; ?>
+                <?php if($a['link']!==null): ?> · <a href="<?php echo esc_url($a['link']); ?>" target="_blank" rel="noopener noreferrer"><?php self::e(__('Advisory source', 'wp-internals')); ?></a><?php endif; ?>
             </li><?php endforeach; ?>
-            <?php if($report['omitted']): ?><li><?php self::e(sprintf(self::t('%d additional parsed matches omitted from retained details.'),$report['omitted'])); ?></li><?php endif; ?>
+            <?php if($report['omitted']): ?><li><?php self::e(sprintf(__('%d additional parsed matches omitted from retained details.', 'wp-internals'),$report['omitted'])); ?></li><?php endif; ?>
         </ul></details><?php endif;
     }
     public static function advisoryWorkspace(bool $allowed,?array $items=null,?array $reports=null): void
     {
         require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';
-        ?><section class="panel stack wpi-component-toolbar"><h3><?php self::e(self::t('Vulnerabilities')); ?></h3>
-            <p><?php self::e(self::t('Public advisory lookup only; not a malware scan or proof of security.')); ?></p>
-            <?php if(!$allowed): ?><p role="status"><?php self::e(self::t('Component advisory checks restricted by installation-wide permissions.')); ?></p></section><?php return; endif;
+        ?><section class="panel stack wpi-component-toolbar"><h3><?php self::e(__('Vulnerabilities', 'wp-internals')); ?></h3>
+            <p><?php self::e(__('Public advisory lookup only; not a malware scan or proof of security.', 'wp-internals')); ?></p>
+            <?php if(!$allowed): ?><p role="status"><?php self::e(__('Component advisory checks restricted by installation-wide permissions.', 'wp-internals')); ?></p></section><?php return; endif;
             self::notice(); ?>
-            <details class="wpi-component-disclosure"><summary><?php self::e(self::t('About advisory checks')); ?></summary><p><?php self::e(self::t('Compare recorded plugin and theme versions with public WPVulnerability advisory ranges. Only an explicitly selected, verified public directory slug is sent to WPVulnerability. Custom or ambiguous products are not queried. No site URL, credentials or file contents are sent by this lookup.')); ?></p></details>
-            <div class="cluster"><a href="<?php echo esc_url(Components::url('components.plugins')); ?>"><?php self::e(self::t('Plugin inventory')); ?></a>
-                <a href="<?php echo esc_url(Components::url('components.themes')); ?>"><?php self::e(self::t('Theme inventory')); ?></a>
+            <details class="wpi-component-disclosure"><summary><?php self::e(__('About advisory checks', 'wp-internals')); ?></summary><p><?php self::e(__('Compare recorded plugin and theme versions with public WPVulnerability advisory ranges. Only an explicitly selected, verified public directory slug is sent to WPVulnerability. Custom or ambiguous products are not queried. No site URL, credentials or file contents are sent by this lookup.', 'wp-internals')); ?></p></details>
+            <div class="cluster"><a href="<?php echo esc_url(Components::url('components.plugins')); ?>"><?php self::e(__('Plugin inventory', 'wp-internals')); ?></a>
+                <a href="<?php echo esc_url(Components::url('components.themes')); ?>"><?php self::e(__('Theme inventory', 'wp-internals')); ?></a>
                 <a href="https://www.wpvulnerability.com/license/" target="_blank" rel="noopener noreferrer">WPVulnerability</a>
                 <a href="https://www.wordfence.com/threat-intel/vulnerabilities" target="_blank" rel="noopener noreferrer">Wordfence</a>
                 <a href="https://patchstack.com/database/" target="_blank" rel="noopener noreferrer">Patchstack</a>
@@ -166,30 +166,30 @@ final class ComponentActions
             if($item['slug']!==null&&$r&&$r['state']==='recorded'&&time()-$r['at']<=ComponentAdvisory::MAX_AGE&&$r['source_at']>0&&time()-$r['source_at']<=CoreIntelligence::FRESH_SECONDS){++$checked;if($r['total'])++$matches;}
             else ++$unknown;
         }
-        ?><section class="panel stack"><h4><?php self::e(self::t('Recorded component coverage')); ?></h4>
-        <?php if(!$items): ?><p><?php self::e(self::t('Run the Plugins and Themes inventory checks first. No component discovery occurs on this screen.')); ?></p>
+        ?><section class="panel stack"><h4><?php self::e(__('Recorded component coverage', 'wp-internals')); ?></h4>
+        <?php if(!$items): ?><p><?php self::e(__('Run the Plugins and Themes inventory checks first. No component discovery occurs on this screen.', 'wp-internals')); ?></p>
         <?php else: ?>
             <div class="wpi-component-advisory-facts">
                 <?php foreach(array('Retained components'=>count($items),'Current recorded source results'=>$checked,'With matching advisories'=>$matches,'Unverified or not checked'=>$unknown) as $label=>$n): ?>
-                    <div><strong><?php self::e($n); ?></strong><?php self::e(self::t($label)); ?></div>
+                    <div><strong><?php self::e($n); ?></strong><?php self::e(TextCatalog::get($label)); ?></div>
                 <?php endforeach; ?>
             </div>
             <form class="stack" data-wpi-advisory-batch method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <?php self::start('advisory',ComponentAdvisory::CATEGORY); ?>
-                <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(self::t('I authorize public advisory lookup for the selected components.')); ?></span></label>
+                <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(__('I authorize public advisory lookup for the selected components.', 'wp-internals')); ?></span></label>
                 <div class="cluster"><?php self::button('Scan selected',true,'selected');self::button('Scan all eligible',false,'all'); ?></div>
-                <noscript><p><?php self::e(self::t('For multiple components enable JavaScript. Individual Check buttons also work without JavaScript.')); ?></p></noscript>
-                <p class="wpi-component-work-status wpi-muted" role="status" aria-live="polite" data-wpi-progress><?php self::e(sprintf(self::t('%d eligible public identities. One request at a time; stops when the page is hidden or the provider is unavailable.'),$eligible)); ?></p>
-                <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(self::t('Component')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Recorded version')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Advisory status')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Action')); ?></th></tr></thead><tbody role="rowgroup">
+                <noscript><p><?php self::e(__('For multiple components enable JavaScript. Individual Check buttons also work without JavaScript.', 'wp-internals')); ?></p></noscript>
+                <p class="wpi-component-work-status wpi-muted" role="status" aria-live="polite" data-wpi-progress><?php self::e(sprintf(__('%d eligible public identities. One request at a time; stops when the page is hidden or the provider is unavailable.', 'wp-internals'),$eligible)); ?></p>
+                <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Component', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Recorded version', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Advisory status', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Action', 'wp-internals')); ?></th></tr></thead><tbody role="rowgroup">
                 <?php foreach($items as $token=>$item): $row=$item['row'];$key=ComponentAdvisory::key($row);$latest=$reports['latest'][$key]??null;$good=$reports['usable'][$key]??null; ?>
                     <tr role="row"><th role="rowheader" scope="row">
                         <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_targets[]" value="<?php echo esc_attr($token); ?>"<?php if($item['slug']===null)echo ' disabled'; ?>><span><?php Components::componentName($row); ?><small class="wpi-component-id"><?php self::e($row['kind']); ?></small></span></label>
                         <?php Components::identityDetails($row); ?>
                     </th><td role="cell" class="wpi-component-state"><?php Components::cellLabel('Recorded version'); ?><span class="wpi-component-version"><?php self::e($row['version']); ?></span></td><td role="cell" class="wpi-component-advisory-result"><?php Components::cellLabel('Advisory status'); ?>
-                        <?php if($item['slug']===null): self::e(self::status('identity_unverified')); ?><small class="wpi-component-id"><?php self::e(self::t('Check native updates and refresh inventory; private/custom coverage may remain unavailable.')); ?></small>
+                        <?php if($item['slug']===null): self::e(self::status('identity_unverified')); ?><small class="wpi-component-id"><?php self::e(__('Check native updates and refresh inventory; private/custom coverage may remain unavailable.', 'wp-internals')); ?></small>
                         <?php else: self::advisoryResult($latest); endif; ?>
-                        <?php if($good&&(!$latest||$latest['at']!==$good['at'])): ?><details><summary><?php self::e(self::t('Earlier usable result, not a new scan')); ?></summary><?php self::advisoryResult($good); ?></details><?php endif; ?>
-                    </td><td role="cell" class="wpi-component-offer"><?php Components::cellLabel('Action'); ?><?php if($item['slug']!==null): ?><button type="submit" name="wpi_one" value="<?php echo esc_attr($token); ?>" aria-label="<?php self::e(self::t('Check advisories for').' '.$row['name']); ?>"><?php self::e(self::t('Check')); ?></button><?php else:self::e(self::t('Not eligible'));endif; ?></td></tr>
+                        <?php if($good&&(!$latest||$latest['at']!==$good['at'])): ?><details><summary><?php self::e(__('Earlier usable result, not a new scan', 'wp-internals')); ?></summary><?php self::advisoryResult($good); ?></details><?php endif; ?>
+                    </td><td role="cell" class="wpi-component-offer"><?php Components::cellLabel('Action'); ?><?php if($item['slug']!==null): ?><button type="submit" name="wpi_one" value="<?php echo esc_attr($token); ?>" aria-label="<?php self::e(__('Check advisories for', 'wp-internals').' '.$row['name']); ?>"><?php self::e(__('Check', 'wp-internals')); ?></button><?php else:self::e(__('Not eligible', 'wp-internals'));endif; ?></td></tr>
                 <?php endforeach; ?></tbody></table></div>
             </form>
         <?php endif; ?></section><?php

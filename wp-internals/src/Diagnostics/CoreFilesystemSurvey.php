@@ -101,6 +101,7 @@ final class CoreFilesystemSurvey
         if($before['size']<0||$before['size']>CoreIntegrityScan::MAX_FILE_BYTES)return array(null,0);
         if($before['size']>$remaining)return array('defer',0);
         if(realpath($path)!==$path||!is_readable($path)||self::location($root,$relative)!==$path||!self::same($before,self::stat($path)))return array(null,0);
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget.
         $h=@fopen($path,'rb');if(!$h)return array(null,0);
         try{
             $opened=fstat($h);
@@ -109,7 +110,10 @@ final class CoreFilesystemSurvey
             $hash=hash_final($ctx);$after=fstat($h);$named=self::stat($path);
             if(!is_int($bytes)||$bytes!==$before['size']||!is_array($after)||!self::same($before,$after)||!self::same($before,$named)||self::location($root,$relative)!==$path||realpath($path)!==$path)return array(null,max(0,(int)$bytes));
             return array($hash,$bytes);
-        }finally{fclose($h);}
+        }finally{
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
+            fclose($h);
+        }
     }
     /** Larger files use a domain-separated SHA-256 fingerprint of fixed-size
      * chunk hashes, not the ordinary SHA-256 of the entire file. Persist only
@@ -126,6 +130,7 @@ final class CoreFilesystemSurvey
         if($length<1){$w['large']=null;return null;}
         if($length>CoreIntegrityScan::MAX_SLICE_BYTES-$sliceBytes){$w['large']=$pending;return 'defer';}
         if(realpath($path)!==$path||!is_readable($path)||self::location($root,$relative)!==$path||!self::same($before,self::stat($path))){$w['large']=null;return null;}
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget.
         $h=@fopen($path,'rb');if(!$h){$w['large']=null;return null;}
         try{
             $opened=fstat($h);
@@ -138,7 +143,10 @@ final class CoreFilesystemSurvey
             if($pending['offset']<$size){$w['large']=$pending;return 'defer';}
             $w['large']=null;
             return 'seg1:'.hash('sha256','WPDI02:SEG1:'.$size.':'.implode('',$pending['hashes']));
-        }finally{fclose($h);}
+        }finally{
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
+            fclose($h);
+        }
     }
     /** Observe a single safe relative entry. No owner/group IDs or absolute paths retained. */
     private static function observe(array &$w,string $root,array $rootStat,string $relative,int &$sliceBytes): string
@@ -148,7 +156,7 @@ final class CoreFilesystemSurvey
         $kind=self::kind($s);$mode=$s['mode']&07777;$flags=0;$hash=null;
         if($kind!=='symlink'&&$kind!=='special'){
             if(is_readable($path))$flags|=self::FLAG_READABLE;
-            if(is_writable($path))$flags|=self::FLAG_WRITABLE;
+            if(wp_is_writable($path))$flags|=self::FLAG_WRITABLE;
             if(!isset($s['uid'],$rootStat['uid'],$s['gid'],$rootStat['gid']))$flags|=self::FLAG_OWNER_UNKNOWN;
             else{
                 if($s['uid']!==$rootStat['uid'])$flags|=self::FLAG_OWNER_DIFF;

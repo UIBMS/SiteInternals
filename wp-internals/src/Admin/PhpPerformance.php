@@ -87,8 +87,8 @@ final class PhpPerformance
                     elseif (($e[$ext]??null)===false) ++$missing;
                 }
                 $unknown=count(\UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics::EXTENSIONS)-$loaded-$missing;
-                if ($loaded+$missing>0) $parts[]=sprintf(__('%1$d loaded / %2$d not loaded','wp-internals'),$loaded,$missing);
-                if ($unknown>0) $parts[]=sprintf(__('%d unverified','wp-internals'),$unknown);
+                if ($loaded+$missing>0) $parts[]=sprintf(TextCatalog::get('%1$d loaded / %2$d not loaded'),$loaded,$missing);
+                if ($unknown>0) $parts[]=sprintf(TextCatalog::get('%d unverified'),$unknown);
             } else {
                 foreach ($rows as $row) if ($row[4]===$key && $row[3]) { $parts[]=$row[1];break; }
             }
@@ -114,7 +114,7 @@ final class PhpPerformance
         ?>
         <article class="wpi-result php-record" data-php-check="<?php echo esc_html($id); ?>">
             <div class="record-head"><h3><?php echo esc_html(RuntimeText::title($id)); ?></h3><?php $status($r); ?></div>
-            <p class="muted"><?php echo esc_html(sprintf(__('Recorded %s UTC · PHP runtime','wp-internals'),$r['measured_at'])); ?></p>
+            <p class="muted"><?php echo esc_html(sprintf(TextCatalog::get('Recorded %s UTC · PHP runtime'),$r['measured_at'])); ?></p>
             <?php if ($rows): ?><table class="evidence"><thead><tr><th scope="col"><?php esc_html_e('Measurement','wp-internals'); ?></th><th scope="col"><?php esc_html_e('Value','wp-internals'); ?></th><th scope="col" class="explanation"><?php esc_html_e('Explanation','wp-internals'); ?></th></tr></thead><tbody>
             <?php foreach ($rows as $row): ?><tr data-evidence-key="<?php echo esc_html($row[4]); ?>"><th scope="row"><?php echo esc_html($row[0]); ?></th><td><?php echo esc_html($row[1]); ?></td><td class="explanation"><?php echo esc_html($row[2]); ?></td></tr><?php endforeach; ?>
             </tbody></table><?php else: ?><p class="muted"><?php esc_html_e('No interpretable measurements are recorded for this result.','wp-internals'); ?></p><?php endif; ?>
@@ -138,9 +138,9 @@ final class PhpPerformance
         ?>
         <div class="wpi-php-shell"><section class="wpi-php layout design-c" id="wpi-php-performance" data-interval="<?php echo esc_html($prefs['interval']); ?>" data-live-default="<?php echo esc_html($prefs['live']?'1':'0'); ?>" data-php-nonce="<?php echo esc_html($nonce); ?>" data-report-url="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=runtime')); ?>">
         <?php PhpTaskManager::render($allowed,$form); ?>
-        <div class="diagnostics"><div class="section-heading"><h2><?php esc_html_e('Recorded PHP diagnostics','wp-internals'); ?></h2><small><?php echo esc_html(sprintf(__('%d / 7 recorded checks','wp-internals'),count($records))); ?></small></div>
+        <div class="diagnostics"><div class="section-heading"><h2><?php esc_html_e('Recorded PHP diagnostics','wp-internals'); ?></h2><small><?php echo esc_html(sprintf(TextCatalog::get('%d / 7 recorded checks'),count($records))); ?></small></div>
         <?php foreach(self::GROUPS as $key=>$group): ?><details class="panel disclosure" id="<?php echo esc_html('wpi-php-'.$key); ?>"<?php if($key==='runtime')echo ' open'; ?>><summary>
-        <?php self::groupIcon($key); ?><span class="disclosure-title"><?php echo esc_html(__($group[0],'wp-internals')); ?></span><span class="disclosure-summary"><?php echo esc_html(self::summary($group[1],$records)); ?></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body"><?php foreach($group[1] as $id)self::record($id,$records,$status,$explain); ?>
+        <?php self::groupIcon($key); ?><span class="disclosure-title"><?php echo esc_html(TextCatalog::get($group[0])); ?></span><span class="disclosure-summary"><?php echo esc_html(self::summary($group[1],$records)); ?></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body"><?php foreach($group[1] as $id)self::record($id,$records,$status,$explain); ?>
         <?php if($key==='advisor'): ?>
         <ol class="wpi-upgrade-steps">
                                 <li><?php esc_html_e('Confirm supported PHP and database versions with your host, including any vendor security backports.', 'wp-internals'); ?></li>
@@ -167,7 +167,7 @@ final class PhpPerformance
         <div class="meter" data-meter="<?php echo esc_html($key); ?>"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
         <?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="ring-tick" transform="rotate(<?php echo esc_attr((string)($i*15)); ?> 60 60)"/><?php endfor; ?>
         <circle cx="60" cy="60" r="44" class="ring-track"/><circle cx="60" cy="60" r="44" class="ring-value" stroke-dasharray="0 276.460" transform="rotate(-90 60 60)" visibility="hidden"/>
-        <text x="60" y="66" text-anchor="middle" class="ring-text">—</text></svg><strong><?php echo esc_html(__($item[0],'wp-internals')); ?></strong><span class="meter-value"><?php esc_html_e('Not measured','wp-internals'); ?></span><small><?php echo esc_html(__($item[1],'wp-internals')); ?></small><span class="wpi-php-sr" data-meter-description></span></div>
+        <text x="60" y="66" text-anchor="middle" class="ring-text">—</text></svg><strong><?php echo esc_html(TextCatalog::get($item[0])); ?></strong><span class="meter-value"><?php esc_html_e('Not measured','wp-internals'); ?></span><small><?php echo esc_html(TextCatalog::get($item[1])); ?></small><span class="wpi-php-sr" data-meter-description></span></div>
         <?php
     }
 

@@ -161,7 +161,7 @@ final class CoreAudit implements Check
                     ++$e['paths_examined'];
                     if (is_link($path)) { ++$e['symlink_paths']; continue; }
                     if (!is_readable($path)) ++$e['paths_unreadable'];
-                    if (is_writable($path)) ++$e['paths_writable'];
+                    if (wp_is_writable($path)) ++$e['paths_writable'];
                     $mode=@fileperms($path); $owner=@fileowner($path);
                     if ($mode===false) ++$e['permission_unknown'];
                     else { if ($mode&0002) ++$e['world_writable_paths']; if ($mode&0020) ++$e['group_writable_paths']; }
