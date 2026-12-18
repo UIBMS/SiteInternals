@@ -219,6 +219,7 @@ final class CacheServices
     {
         for($offset=0,$size=strlen($wire);$offset<$size;){
             self::remaining($stream,$deadline);
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes a bounded protocol frame to a network socket; WP_Filesystem is not a socket API.
             $n=@fwrite($stream,substr($wire,$offset));
             if(!is_int($n)||$n<=0)throw new \RuntimeException('write');
             $offset+=$n;
@@ -239,6 +240,7 @@ final class CacheServices
         $buf='';
         while(strlen($buf)<$size){
             self::remaining($stream,$deadline);
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads at most 4 KiB from a network socket; WP_Filesystem is not a socket API.
             $part=@fread($stream,min(4096,$size-strlen($buf)));
             if(!is_string($part)||$part===''){
                 $meta=stream_get_meta_data($stream);
@@ -335,6 +337,7 @@ final class CacheServices
         $result=array('status'=>'unreachable','connection'=>'not_verified','authentication'=>$ep['password']===null?'not_requested':'not_verified','time'=>gmdate('Y-m-d H:i:s').' UTC');
         $stream=null;$deadline=microtime(true)+($id==='redis'?self::REDIS_SECONDS:self::SECONDS);
         // Suppress transport warnings containing addresses/credentials; never emit error strings.
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Suppress transport warnings that can expose configured endpoint details; the handler is always restored in finally.
         set_error_handler(static function(){return true;});
         try{
             $opts=array();
@@ -381,7 +384,10 @@ final class CacheServices
             $code=$e instanceof \RuntimeException?$e->getMessage():'reply';
             $result['reason']=in_array($code,array('denied','unsupported','rejected','timeout','oversized'),true)?$code:'reply';
         }finally{
-            if(is_resource($stream))@fclose($stream);
+            if(is_resource($stream)){
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes a network socket; WP_Filesystem is not a socket API.
+                @fclose($stream);
+            }
             restore_error_handler();
         }
         return $result;

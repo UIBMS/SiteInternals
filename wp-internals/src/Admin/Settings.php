@@ -15,7 +15,7 @@ final class Settings
         'integrations'=>array('Integrations','Cache service connectivity'),
     );
     const AUTOMATION=array('Automation','Schedules and notifications');
-    private static function t(string $s): string {return __($s,'wp-internals');}
+    private static function t(string $s): string {return TextCatalog::get($s);}
     private static function e($s): void {echo esc_html((string)$s);}
     public static function isAutomation(array $query): bool
     {
@@ -51,19 +51,19 @@ final class Settings
 
     public static function header(bool $back=false): void
     {
-        ?><section class="panel wpi-infra-header" aria-labelledby="wpi-settings-heading"><div class="wpi-infra-head-copy"><?php self::icon('settings'); ?><div><h2 id="wpi-settings-heading"><?php self::e(self::t('Settings')); ?></h2><p class="wpi-muted"><?php self::e(self::t('Manage monitoring, display, integrations and automation.')); ?></p></div></div><?php if($back): ?><a class="wpi-infra-back" href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=infrastructure')); ?>"><?php self::e(self::t('Back to Infrastructure')); ?> &rarr;</a><?php endif; ?></section><?php
+        ?><section class="panel wpi-infra-header" aria-labelledby="wpi-settings-heading"><div class="wpi-infra-head-copy"><?php self::icon('settings'); ?><div><h2 id="wpi-settings-heading"><?php self::e(__('Settings', 'wp-internals')); ?></h2><p class="wpi-muted"><?php self::e(__('Manage monitoring, display, integrations and automation.', 'wp-internals')); ?></p></div></div><?php if($back): ?><a class="wpi-infra-back" href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=infrastructure')); ?>"><?php self::e(__('Back to Infrastructure', 'wp-internals')); ?> &rarr;</a><?php endif; ?></section><?php
     }
     public static function categoryLink(string $section,bool $active=false): void
     {
         $row=$section==='automation'?self::AUTOMATION:(self::INFRA_SECTIONS[$section]??null);
         if($row===null)return;
-        ?><a class="wpi-infra-category wpi-settings-category-link" href="<?php echo esc_url(self::url($section)); ?>"<?php if($active)echo ' aria-current="page"'; ?>><?php self::icon($section); ?><span><strong><?php self::e(self::t($row[0])); ?></strong><small><?php self::e(self::t($row[1])); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></a><?php
+        ?><a class="wpi-infra-category wpi-settings-category-link" href="<?php echo esc_url(self::url($section)); ?>"<?php if($active)echo ' aria-current="page"'; ?>><?php self::icon($section); ?><span><strong><?php self::e(TextCatalog::get($row[0])); ?></strong><small><?php self::e(TextCatalog::get($row[1])); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></a><?php
     }
     public static function automationWorkspace(callable $render,bool $infrastructureAllowed): void
     {
         self::header(false);
         ?><div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
-            <nav class="wpi-infra-categories" aria-label="<?php self::e(self::t('Settings categories')); ?>">
+            <nav class="wpi-infra-categories" aria-label="<?php self::e(__('Settings categories', 'wp-internals')); ?>">
                 <?php if($infrastructureAllowed)foreach(self::INFRA_SECTIONS as $section=>$row)self::categoryLink($section); ?>
                 <?php self::categoryLink('automation',true); ?>
             </nav>

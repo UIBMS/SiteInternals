@@ -291,7 +291,7 @@ final class EvidenceText
         $rows=array();
         $id=$finding['check_id']??'';
         if (isset($e['major'],$e['minor'],$e['patch']) && is_int($e['major']) && is_int($e['minor']) && is_int($e['patch'])) {
-            $rows[]=array(__(strpos($id,'core.')===0?'WordPress version':'Database version','wp-internals'),sprintf('%d.%d.%d',$e['major'],$e['minor'],$e['patch']),'',true,'version');
+            $rows[]=array(TextCatalog::get(strpos($id,'core.')===0?'WordPress version':'Database version'),sprintf('%d.%d.%d',$e['major'],$e['minor'],$e['patch']),'',true,'version');
             unset($e['major'],$e['minor'],$e['patch']);
         }
         if (isset($e['wp_major'],$e['wp_minor'],$e['wp_patch']) && is_int($e['wp_major']) && is_int($e['wp_minor']) && is_int($e['wp_patch'])) {
@@ -302,8 +302,8 @@ final class EvidenceText
             if (!(is_bool($value)||is_int($value)||(is_float($value)&&is_finite($value)))) { continue; }
             $extension=$id==='runtime.extensions' && in_array($key,self::EXTENSIONS,true);
             if (!isset(self::LABELS[$key]) && !$extension) { continue; }
-            $label=$extension?$key:__(self::LABELS[$key],'wp-internals');
-            $help=$extension?__('Loaded in this PHP request. Some extensions are optional or have alternatives.','wp-internals'):__(self::HELP[$key]??'','wp-internals');
+            $label=$extension?$key:TextCatalog::get(self::LABELS[$key]);
+            $help=$extension?__('Loaded in this PHP request. Some extensions are optional or have alternatives.','wp-internals'):TextCatalog::get(self::HELP[$key]??'');
             if (is_bool($value)) {
                 if ($extension) { $display=$value?__('Loaded','wp-internals'):__('Not loaded','wp-internals'); }
                 elseif (in_array($key,array('rest_url_available','site_health_available'),true)) { $display=$value?__('Available','wp-internals'):__('Unavailable','wp-internals'); }
