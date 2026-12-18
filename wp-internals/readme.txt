@@ -3,6 +3,8 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Requires PHP: 7.4
 Stable tag: 0.0.61
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Understand WordPress internals with on-demand diagnostics, site health, database and PHP information, and controlled maintenance tools.
 
@@ -20,6 +22,8 @@ The development build is intended for evaluation. Feature availability depends o
 
 Source and development documentation: https://github.com/UIBMS/WPInternals
 
+WP Internals is licensed under the GNU General Public License, version 2 or later; see LICENSE.txt. The bundled UIBMS CSS distribution retains its MIT license and copyright notice in assets/css/UIBMS-LICENSE.txt, with source provenance in assets/css/uibms-source.json.
+
 == Installation ==
 
 1. Install the plugin ZIP through Plugins > Add New > Upload Plugin, or install the plugin directory through your usual WordPress deployment method.
@@ -34,7 +38,7 @@ The following services are used only by the relevant authorized diagnostic or co
 
 * WordPress.org: core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
 * WPVulnerability: authorized core and identified public plugin/theme advisory checks request the relevant core version or public component slug at https://www.wpvulnerability.net/. See https://www.wpvulnerability.com/license/ and https://www.wpvulnerability.com/privacy/.
-* NIST National Vulnerability Database (NVD): authorized core advisory checks query https://services.nvd.nist.gov/rest/json/cves/2.0 using the WordPress version and bounded result pagination. See https://nvd.nist.gov/developers/vulnerabilities and https://www.nist.gov/privacy-policy. This product uses NVD data but is not endorsed or certified by NIST.
+* NIST National Vulnerability Database (NVD): authorized core advisory checks query https://services.nvd.nist.gov/rest/json/cves/2.0 using the WordPress version and bounded result pagination. See https://nvd.nist.gov/developers/vulnerabilities and https://www.nist.gov/privacy. This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
 The frontend inspection requests a selected public URL on the same site, and optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
 
@@ -51,7 +55,7 @@ Maintenance controls require explicit approval. Optional scheduled diagnostics a
 == Changelog ==
 
 = 0.0.61 =
-* Add plugin distribution metadata and document the existing external services.
+* Add GPL-2.0-or-later license, distribution metadata and disclosure of existing external services.
 * Prefix bootstrap variables to avoid global naming conflicts.
 * Review remaining original Plugin Check categories.
 
