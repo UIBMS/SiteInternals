@@ -759,6 +759,35 @@ class Client:
                 "PHP Task Manager controller does not match verified package.")
         print("PASS: Option C PHP Task Manager, seven metric selectors and retained checks, exact controller, inert GET; no PHP report or sampling requested.",flush=True)
 
+    def restore_migration_passive_rate(self, version):
+        # Owner approved restoring only the exact, pre-switch PHP collection consent.
+        # The independent native save action touches no personal or Automation setting.
+        expected=self.monitoring_baseline[3]
+        require(expected in ("0","1","5","10","100"),"Original PHP collection consent unavailable.")
+        route="/wp-admin/admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=monitoring"
+        raw=self.request(route)
+        page=Page(raw)
+        forms=[f for f in page.forms if "wpi_settings_nonce" in f["fields"]]
+        require(len(forms)==1 and forms[0]["attrs"].get("method","").lower()=="post","PHP collection form unavailable.")
+        action,q=endpoint(forms[0]["attrs"].get("action",""),"/wp-admin/admin.php",{"page":"wp-internals","wpi_view":"settings"})
+        require(set(q)=={"page","wpi_view"},"Unexpected PHP collection action URL.")
+        nonce=forms[0]["fields"]["wpi_settings_nonce"]
+        require(nonce.get("type")=="hidden" and re.fullmatch(r"[a-zA-Z0-9]{10}",nonce.get("value","")) is not None,"PHP collection form nonce unavailable.")
+        passive=page.selects.get("wpi-php-passive-rate",{})
+        options=passive.get("options",[])
+        require(passive.get("attrs",{}).get("name")=="wpi_php_passive_rate" and [o.get("value") for o in options]==["0","1","5","10","100"] and b'name="wpi_settings_action" value="save_php_passive"' in raw,"Native PHP collection control unavailable.")
+        selected=[o.get("value") for o in options if "selected" in o]
+        require(len(selected)==1 and selected[0] in ("0","1","5","10","100"),"Unexpected PHP collection preference shape.")
+        if selected[0]==expected:
+            print("PASS: prior PHP collection rate already matches; no preference submitted.",flush=True)
+            return
+        require(selected[0]=="0" and expected!="0","Unexpected concurrent sampling preference; no overwrite.")
+        # One exact allowlisted POST; no automatic replay if response is uncertain.
+        payload=urllib.parse.urlencode({"wpi_settings_nonce":nonce["value"],"wpi_settings_action":"save_php_passive","wpi_php_passive_rate":expected,"wpi_settings_category":"monitoring"}).encode("ascii")
+        self.request(action,payload,"application/x-www-form-urlencoded",referer=route,stage="Restore prior owner-authorized PHP collection consent")
+        self.verify_monitoring_preferences(version)
+        print("PASS: restored and confirmed exact prior PHP collection rate via native settings action.",flush=True)
+
     def verify_monitoring_preferences(self, version, capture_existing=False):
         # GET-only verification of the administrator's personal defaults.
         route="/wp-admin/admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=monitoring"
@@ -829,7 +858,7 @@ class Client:
         if php is not None:
             print("PASS: independent Infrastructure/PHP saved monitoring profiles, dashboard propagation, PHP duration and Settings link; GET only. Retained personal PHP live preference "+("enabled" if php[1] else "disabled")+".",flush=True)
         if baseline is not None:
-            print("PASS: previously visible personal monitoring and display preferences unchanged; no settings form submitted.",flush=True)
+            print("PASS: previously visible personal monitoring and display preferences match the captured baseline.",flush=True)
 
     def verify_history_view(self):
         # Read already recorded evidence only. No scan, save or native event action.
@@ -1119,23 +1148,24 @@ def main():
     current=get(NEW_PLUGIN)
     if current and current["active"] and old and not old["active"]:
         require(current["version"]==TARGET and old["version"]=="0.0.64","Unexpected installed identities; no mutation.")
-        c.verify(assets,TARGET)
-        print("DEPLOYMENT VERIFIED: btcy.eu Site Internals "+TARGET+"; previous identity inactive.",flush=True)
+        c.verify(assets,TARGET,capture_existing=True)
+        print("DEPLOYMENT VERIFIED: btcy.eu Site Internals "+TARGET+"; previous identity inactive. Existing current preference observed; pre-switch comparison unavailable.",flush=True)
         return
     require(old and old["active"] and old["version"]=="0.0.64" and current is None,
             "Expected only the active prior identity and absent target; no mutation. Inspect interrupted migration manually.")
     PLUGIN=LEGACY_PLUGIN
     c.preflight()
     c.verify(old_assets,"0.0.64",capture_existing=True)
-    def consent_off():
+    def consent_safe():
         preferences,mail,_,_,_=c.automation_baseline
-        require(not any(enabled for _,_,enabled in preferences) and not mail and c.monitoring_baseline[3]=="0",
-                "Existing automation or passive sampling enabled; migration refused rather than revoking consent.")
-    consent_off()
+        require(not any(enabled for _,_,enabled in preferences) and not mail,
+                "Existing automation or email enabled; migration refused rather than revoking consent.")
+        require(c.monitoring_baseline[3] in ("0","1","5","10","100"),"Existing PHP collection consent unavailable.")
+    consent_safe()
     if args.preflight:
         print("PASS: read-only identity migration preflight.",flush=True)
         return
-    print("PASS: prior active identity and disabled automation, email and passive collection; recovery pinned.",flush=True)
+    print("PASS: prior active identity, disabled automation and email, and captured PHP collection preference; recovery pinned.",flush=True)
     PLUGIN=NEW_PLUGIN
     after=c.install(TARGET,new,None)
     require(not after["active"],"New identity unexpectedly active; stop.")
@@ -1143,7 +1173,7 @@ def main():
     require(old and old["active"] and old["version"]=="0.0.64","Prior identity changed during upload; stop.")
     c.verify_automation_defaults("0.0.64")
     c.verify_monitoring_preferences("0.0.64")
-    consent_off()
+    consent_safe()
     # Obtain fresh, exact nonce-bearing actions from the native list. No delete or uninstall.
     switched=False
     try:
@@ -1159,6 +1189,8 @@ def main():
         old=get(LEGACY_PLUGIN)
         require(old and not old["active"],"Previous identity not inactive.")
         PLUGIN=NEW_PLUGIN
+        c.verify_automation_defaults(TARGET)
+        c.restore_migration_passive_rate(TARGET)
         c.verify(assets,TARGET)
         require(not get(LEGACY_PLUGIN)["active"] and get(NEW_PLUGIN)["active"],"Final exclusive activation unconfirmed.")
         print("DEPLOYMENT VERIFIED: btcy.eu Site Internals "+TARGET+"; previous identity retained inactive for recovery.",flush=True)
@@ -1172,6 +1204,8 @@ def main():
                 PLUGIN=LEGACY_PLUGIN
                 c.request(action_link(old["links"],"activate"),stage="Recover previous identity activation")
                 require(get(LEGACY_PLUGIN)["active"],"Previous activation not confirmed.")
+                c.verify_automation_defaults("0.0.64")
+                c.restore_migration_passive_rate("0.0.64")
                 c.verify(old_assets,"0.0.64")
                 print("PASS: recovered prior active identity; new identity remains inactive.",flush=True)
             else:
