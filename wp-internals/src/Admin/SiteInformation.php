@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__.'/InformationReference.php';
 
 /** An on-demand, read-only view of reviewed fields, not a phpinfo/debug dump. */
@@ -371,7 +374,8 @@ final class SiteInformation
         }
         $rows=array();
         self::field($rows,'os_family','Operating system family',PHP_OS_FAMILY);
-        if (isset($_SERVER['SERVER_PROTOCOL'])&&is_string($_SERVER['SERVER_PROTOCOL'])&&preg_match('~\AHTTP/[0-9.]+\z~D',$_SERVER['SERVER_PROTOCOL'])) { self::field($rows,'http_protocol','Request protocol',$_SERVER['SERVER_PROTOCOL']); }
+        $protocol=RequestInput::server('SERVER_PROTOCOL');
+        if (is_string($protocol)&&preg_match('~\AHTTP/[0-9.]+\z~D',$protocol)) { self::field($rows,'http_protocol','Request protocol',$protocol); }
         self::section($out,'wp-server-protocol','Runtime environment',$rows);
         $rows=array();
         foreach (array('DISALLOW_FILE_EDIT','DISALLOW_FILE_MODS','AUTOMATIC_UPDATER_DISABLED','WP_AUTO_UPDATE_CORE','DISABLE_WP_CRON','ALTERNATE_WP_CRON','WP_POST_REVISIONS','AUTOSAVE_INTERVAL','EMPTY_TRASH_DAYS','WP_HTTP_BLOCK_EXTERNAL','FORCE_SSL_ADMIN','WP_DEBUG_LOG') as $key) {
@@ -520,7 +524,7 @@ final class SiteInformation
     public static function render(): void
     {
         $allowed=current_user_can('manage_options') && current_user_can('view_site_health_checks');
-        $requested=($_SERVER['REQUEST_METHOD']??'')==='POST' && ($_POST['wpi_info_action']??'')==='refresh';
+        $requested=(RequestInput::server('REQUEST_METHOD',''))==='POST' && (RequestInput::post('wpi_info_action',''))==='refresh';
         $sections=array();
         if ($requested&&$allowed) { check_admin_referer('wpi_refresh_site_info','wpi_info_nonce'); $sections=self::collect(); }
         $groups=self::groups($sections);

@@ -2,6 +2,9 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once dirname(__DIR__).'/Diagnostics/CoreAudit.php';
 require_once dirname(__DIR__).'/Diagnostics/CoreIntegrityScan.php';
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
@@ -35,7 +38,7 @@ final class CoreAuditView
         wp_nonce_field('wpi_run_diagnostics','wpi_nonce',false);
         if ($id!=='') {
             echo '<input type="hidden" name="wpi_scan_id" value="'.esc_html($id).'">';
-            $choice=$_GET['wpi_category']??'';
+            $choice=RequestInput::get('wpi_category','');
             if(is_string($choice)&&in_array($choice,CoreAudit::CATEGORIES,true))echo '<input type="hidden" name="wpi_choice" value="'.esc_html($choice).'">';
         }
     }
@@ -250,7 +253,7 @@ final class CoreAuditView
     private static function tableEnd(): void { echo '</tbody></table></div>'; }
     private static function paginate(array $rows,string $detail,string $category,string $filter): array
     {
-        $requested=$_GET['wpi_page']??'1';
+        $requested=RequestInput::get('wpi_page','1');
         $page=is_string($requested)&&preg_match('/\A[1-9]\d{0,3}\z/D',$requested)?(int)$requested:1;
         $pages=max(1,(int)ceil(count($rows)/50));$page=min($page,$pages);
         $links=array('wpi_detail'=>$detail,'wpi_category'=>$category,'wpi_filter'=>$filter);
@@ -263,7 +266,7 @@ final class CoreAuditView
     private static function integrity(array $report,string $key): void
     {
         $category='core.audit_integrity';
-        $filter=$_GET['wpi_filter']??'issues';
+        $filter=RequestInput::get('wpi_filter','issues');
         if (!is_string($filter)||!in_array($filter,array('issues','all','matching','unexpected'),true)) $filter='issues';
         echo '<p>'.esc_html(sprintf(__('Expected files: %d; matching: %d; modified: %d; missing: %d; unverified: %d; unexpected observations: %d.','wp-internals'),$report['expected_count']??0,$report['counts']['matching']??0,$report['counts']['modified']??0,$report['counts']['missing']??0,$report['counts']['unverified']??0,$report['unexpected_total']??0)).'</p>';
         $complete=\UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::complete($report);
@@ -341,7 +344,7 @@ final class CoreAuditView
             echo '<p>'.esc_html(sprintf(__('Baseline: %s UTC · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.','wp-internals'),$r['baseline_at']??'',$r['change_total']??0,$c['added']??0,$c['removed']??0,$c['content']??0,$c['mode']??0,$c['type']??0,$c['access']??0)).'</p>';
         }
         if(!empty($r['details_limited']))echo '<p class="wpi-muted">'.esc_html(__('Detail retention limited to 1,000 entries per list; aggregate counts include all observed entries.','wp-internals')).'</p>';
-        $filter=$_GET['wpi_filter']??'permissions';if(!is_string($filter)||!in_array($filter,array('permissions','changes'),true))$filter='permissions';
+        $filter=RequestInput::get('wpi_filter','permissions');if(!is_string($filter)||!in_array($filter,array('permissions','changes'),true))$filter='permissions';
         echo '<div class="wpi-core-links">';
         foreach(array('permissions'=>__('Permission observations','wp-internals'),'changes'=>__('File changes','wp-internals')) as $f=>$label)echo '<a href="'.self::url(array('wpi_detail'=>$key,'wpi_category'=>$category,'wpi_filter'=>$f),'#wpi-core-report').'"'.($filter===$f?' aria-current="true"':'').'>'.esc_html($label).'</a>';
         echo '</div>';

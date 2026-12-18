@@ -2,6 +2,9 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 
 require_once __DIR__.'/Settings.php';
 require_once __DIR__.'/MonitoringPreferences.php';
@@ -50,15 +53,15 @@ final class InfrastructureSettings
     public static function render(): void
     {
         $allowed=Settings::infrastructureAllowed();$prefs=MonitoringPreferences::defaults();$notice='';
-        $section=$_POST['wpi_settings_category']??($_GET['wpi_settings_category']??'monitoring');
+        $section=RequestInput::post('wpi_settings_category',RequestInput::get('wpi_settings_category','monitoring'));
         $cachePrefs=CacheServices::defaults();$test=array();
         if (!is_string($section)||!isset(self::SECTIONS[$section])) $section='monitoring';
         if ($allowed) {
             $prefs=MonitoringPreferences::read();$cachePrefs=CacheServices::preferences();
-            $action=$_POST['wpi_settings_action']??'';
-            if (($_SERVER['REQUEST_METHOD']??'')==='POST'&&in_array($action,array('save','restore'),true)) {
+            $action=RequestInput::post('wpi_settings_action','');
+            if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&in_array($action,array('save','restore'),true)) {
                 check_admin_referer('wpi_infrastructure_settings','wpi_settings_nonce');
-                $new=$action==='restore'?MonitoringPreferences::defaults():MonitoringPreferences::parse($_POST,$prefs);
+                $new=$action==='restore'?MonitoringPreferences::defaults():MonitoringPreferences::parse(RequestInput::postFields(),$prefs);
                 if ($new===null) { $section='monitoring'; $notice='Enter a valid duration from 1 second to 99 hours, 59 minutes, 59 seconds. Preferences were not changed.'; }
                 else {
                     if ($new!==$prefs) update_user_option(get_current_user_id(),self::KEY,$new,false);
@@ -66,17 +69,17 @@ final class InfrastructureSettings
                     $notice=$prefs===$new?($action==='restore'?'Default preferences restored.':'Preferences saved.'):'Preferences could not be saved.';
                 }
             }
-            if (($_SERVER['REQUEST_METHOD']??'')==='POST'&&$action==='save_php_passive') {
+            if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&$action==='save_php_passive') {
                 check_admin_referer('wpi_infrastructure_settings','wpi_settings_nonce');
                 require_once dirname(__DIR__).'/Monitoring/PhpStats.php';
                 $section='monitoring';
-                $ok=\UIBMS\WPInternals\Monitoring\PhpStats::configure($_POST['wpi_php_passive_rate']??null);
+                $ok=\UIBMS\WPInternals\Monitoring\PhpStats::configure(RequestInput::post('wpi_php_passive_rate'));
                 $notice=$ok?'PHP collection preference saved.':'PHP collection preference could not be saved.';
             }
-            if (($_SERVER['REQUEST_METHOD']??'')==='POST'&&in_array($action,array('save_cache','test_redis','test_memcached'),true)) {
+            if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&in_array($action,array('save_cache','test_redis','test_memcached'),true)) {
                 check_admin_referer('wpi_infrastructure_settings','wpi_settings_nonce');
                 $section='integrations';
-                $new=CacheServices::parse($_POST);
+                $new=CacheServices::parse(RequestInput::postFields());
                 if($new===null) {$notice='Invalid service preferences. Nothing was changed.';}
                 elseif($action==='save_cache'){
                     if(function_exists('update_option'))update_option(CacheServices::OPTION,$new,false);
