@@ -8,16 +8,18 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-09 — Final Plugin Check residual cleanup v0.0.62; merged and deployed; fresh Plugin Check and owner functional review pending |
-| Main / demo branch plugin version | 0.0.62 / 0.0.62; identical pinned product tree `51ea28fc16f8ad06ff7ddc25602e8038b1ff091b` |
-| Software PRs | [#178](https://github.com/UIBMS/WPInternals/pull/178) main merged; [#179](https://github.com/UIBMS/WPInternals/pull/179) demo merged |
-| Applicable validation | Routine CI suspended; exact source and blob review, essential package PHP syntax and pinned recovery passed; live verification passed; fresh manual Plugin Check and active operation-path validation pending |
-| Live demo | btcy.eu v0.0.62 active and verified at 15:22:35 UTC via [run 50325147412](https://github.com/UIBMS/WPInternals/actions/runs/50325147412); saved scanner and settings preserved |
-| Latest software handover | [PC-09](handovers/PC-09-2026-12-18.md) — 64-finding reconciliation, corrections and promotion evidence |
+| Latest software batch | PC-F01 — Site Information regression repair and whole-source static review v0.0.63; merged, deployed and confirmed by owner |
+| Main / demo branch plugin version | 0.0.63 / 0.0.63; identical pinned product tree `4fe1566baa4c0db1bcfba361d4a74eeff90dcaa3` |
+| Software PRs | [#181](https://github.com/UIBMS/WPInternals/pull/181) main merged; [#182](https://github.com/UIBMS/WPInternals/pull/182) demo merged |
+| Applicable validation | No routine CI; 75 PHP source blob matches, method/arity/includes/format review, six JS syntax checks; PHP package syntax, pinned recovery, live verification and explicit Site Information load passed; remaining active paths and fresh manual Plugin Check pending |
+| Live demo | btcy.eu v0.0.63 active and verified at 15:33:45 UTC via [run 50327213976](https://github.com/UIBMS/WPInternals/actions/runs/50327213976) retry; owner-authorized populated Site Information AJAX refresh passed 15:33:47 UTC; owner confirmed manually; preserved scanner and settings |
+| Latest software handover | [PC-F01](handovers/PC-F01-2026-12-18.md) — regression cause, broader source audit and live acceptance |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — WordPress Optimizer; PC-09 implemented against fresh report; final manual Plugin Check and detailed scope approval required |
+| Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and broader runtime acceptance still pending; scope approval required |
 
 ## Working state
+
+- PC-F01: owner reported Site Information Load information failure on v0.0.61 and reproduced on v0.0.62. PC-04 transform accidentally removed icon and cardHeader helpers and overwrote cardIcon. Restored exact mappings and escaped header; retained literal SVG switch. Broader source static review found no other unresolved method removals/calls, argument-count/format or missing include flags, no JS syntax errors. Exact live AJAX refresh returned populated snapshot and owner manually confirmed. No new maintenance, settings changes, schedule enablement, email or CI. Other operation paths require controlled verification.
 
 - PC-09: user supplied v0.0.61 Plugin Check reports (46 errors, 18 warnings; down from 220/319). Corrected 44 i18n observations, reviewed 13 request-boundary flags with narrow explanations, 3 SQL/cache findings and added owner-confirmed WordPress 7.2 Tested up to. Three branding warnings retained, no rename or suppression; actual final count requires fresh scan. No security guard, permission or behavior removed. No routine CI, public release, or new live diagnostic actions.
 
@@ -62,7 +64,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Run fresh manual Plugin Check on verified v0.0.62 and owner functional review. Confirm actual remaining findings after PC-09; confirm WordPress.org contributor account and resolve name/slug review before public submission. Propose DIA-08 — WordPress Optimizer scope after residual review. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
+Run fresh manual Plugin Check on verified v0.0.63 and owner functional review. Confirm actual remaining findings after PC-09; confirm WordPress.org contributor account and resolve name/slug review before public submission. Propose DIA-08 — WordPress Optimizer scope after residual review. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
 
 ## Record maintenance
 
