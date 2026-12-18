@@ -8,18 +8,20 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-07/08 — Metadata, GPL-2.0-or-later and original residual review v0.0.61; merged and deployed; fresh Plugin Check verification and owner functional review pending |
-| Main / demo branch plugin version | 0.0.61 / 0.0.61; identical product tree `c26b208eb5478012f26520fd5ca34e0948267cad` |
-| Software PRs | [#175](https://github.com/UIBMS/WPInternals/pull/175) main merged; [#176](https://github.com/UIBMS/WPInternals/pull/176) demo merged |
-| Applicable validation | Routine CI suspended at owner request; exact source review; essential PHP package syntax and pinned recovery passed; live verification passed; fresh manual Plugin Check and active operation-path validation pending |
-| Live demo | btcy.eu v0.0.61 active and verified at 15:07:14 UTC via [deployment run 50321948377](https://github.com/UIBMS/WPInternals/actions/runs/50321948377) retry; settings and saved scanner preserved; intermittent pre-login response root cause unconfirmed |
-| Latest software handover | [PC-07/08](handovers/PC-07-08-2026-12-18.md) — licensing, original category reconciliation and promotion evidence |
+| Latest software batch | PC-09 — Final Plugin Check residual cleanup v0.0.62; merged and deployed; fresh Plugin Check and owner functional review pending |
+| Main / demo branch plugin version | 0.0.62 / 0.0.62; identical pinned product tree `51ea28fc16f8ad06ff7ddc25602e8038b1ff091b` |
+| Software PRs | [#178](https://github.com/UIBMS/WPInternals/pull/178) main merged; [#179](https://github.com/UIBMS/WPInternals/pull/179) demo merged |
+| Applicable validation | Routine CI suspended; exact source and blob review, essential package PHP syntax and pinned recovery passed; live verification passed; fresh manual Plugin Check and active operation-path validation pending |
+| Live demo | btcy.eu v0.0.62 active and verified at 15:22:35 UTC via [run 50325147412](https://github.com/UIBMS/WPInternals/actions/runs/50325147412); saved scanner and settings preserved |
+| Latest software handover | [PC-09](handovers/PC-09-2026-12-18.md) — 64-finding reconciliation, corrections and promotion evidence |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — WordPress Optimizer; remediation implementation PC-01–08 done against original report; fresh residual review and detailed scope approval required |
+| Next proposed original milestone | DIA-08 — WordPress Optimizer; PC-09 implemented against fresh report; final manual Plugin Check and detailed scope approval required |
 
 ## Working state
 
-- PC-07/08: owner-approved GPL-2.0-or-later in plugin header/readme and full license files; MIT CSS notice retained; WordPress-format readme and external service disclosure, prefix bootstrap global variables. All 539 original observations mapped across batches. Two WP name/slug flags reviewed against published guidance; no rename/suppression, directory acceptance pending. Fresh Plugin Check needed to reconcile actual residuals; Contributors and Tested up to await verified data.
+- PC-09: user supplied v0.0.61 Plugin Check reports (46 errors, 18 warnings; down from 220/319). Corrected 44 i18n observations, reviewed 13 request-boundary flags with narrow explanations, 3 SQL/cache findings and added owner-confirmed WordPress 7.2 Tested up to. Three branding warnings retained, no rename or suppression; actual final count requires fresh scan. No security guard, permission or behavior removed. No routine CI, public release, or new live diagnostic actions.
+
+- PC-07/08: owner-approved GPL-2.0-or-later in plugin header/readme and full license files; MIT CSS notice retained; WordPress-format readme and external service disclosure, prefix bootstrap global variables. All 539 original observations mapped across batches. Two WP name/slug flags reviewed against published guidance; no rename/suppression, directory acceptance pending. Fresh report reconciled in PC-09; Contributors still awaits verified account.
 
 - PC-05/06: combined owner-approved remediation for the original i18n and filesystem/native API findings. Static gettext catalogue and translator comments, positional placeholders, native URL parsing/writability checks, bounded stream/socket exceptions with call-specific justifications. 33 changed product files. Fresh Plugin Check needed to verify residuals. PC-07/08 subsequently implemented; fresh residual verification pending.
 
@@ -60,7 +62,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Run fresh manual Plugin Check on verified v0.0.61 and owner functional review. Reconcile remaining findings across PC-01–08, confirm WordPress.org contributor account and tested-up-to evidence before public submission, and resolve name/slug review. Propose DIA-08 — WordPress Optimizer scope after residual review. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
+Run fresh manual Plugin Check on verified v0.0.62 and owner functional review. Confirm actual remaining findings after PC-09; confirm WordPress.org contributor account and resolve name/slug review before public submission. Propose DIA-08 — WordPress Optimizer scope after residual review. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
 
 ## Record maintenance
 

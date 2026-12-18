@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-18 | PC-09 | [Final residual Plugin Check cleanup](PC-09-2026-12-18.md) |
 | 2026-12-18 | PC-07/08 | [Licensing, metadata and residual review](PC-07-08-2026-12-18.md) |
 | 2026-12-18 | PC-05/06 | [Internationalization, filesystem and native APIs](PC-05-06-2026-12-18.md) |
 | 2026-12-18 | PC-04 | [Output escaping and literal markup](PC-04-2026-12-18.md) |
