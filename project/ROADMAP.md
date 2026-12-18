@@ -41,7 +41,7 @@ The owner directed review and polishing of existing functionality before adding 
 
 ## Plugin Check remediation before DIA-08
 
-Owner directed that the 2026-12-18 Plugin Check findings be addressed in several batches. Baseline: 539 findings (220 errors, 319 warnings). PC-01–08 are corrective work, not new DIA milestones. PC-01 input normalization targets 244 findings; actual counts require fresh Plugin Check. See [PC-01 scope](../docs/PC-01-scope.md) and [handover](handovers/PC-01-2026-12-18.md). Next PC-02 nonce/capabilities; PC-03 SQL/connection safety; PC-04 escaping; PC-05 internationalization; PC-06 filesystem/native APIs; PC-07 metadata/licensing (owner choice); PC-08 residual scanner review and verification. Routine CI remains manual-only; no active live diagnostic or mutation authorized.
+Owner directed that the 2026-12-18 Plugin Check findings be addressed in several batches. Baseline: 539 findings (220 errors, 319 warnings). PC-01–08 are corrective work, not new DIA milestones. PC-01 input normalization targets 244 findings; actual counts require fresh Plugin Check. See [PC-01 scope](../docs/PC-01-scope.md) and [handover](handovers/PC-01-2026-12-18.md). PC-02 nonce/capabilities and PC-03 SQL/connection safety combined at owner request, implemented in v0.0.58; see [handover](handovers/PC-02-03-2026-12-18.md). Fresh manual Plugin Check needed; next PC-04 escaping; PC-05 internationalization; PC-06 filesystem/native APIs; PC-07 metadata/licensing (owner choice); PC-08 residual scanner review and verification. Routine CI remains manual-only; no active live diagnostic or mutation authorized.
 
 ## Scope discipline
 

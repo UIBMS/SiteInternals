@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-18 | PC-02/03 | [Nonce, capability and SQL safety remediation](PC-02-03-2026-12-18.md) |
 | 2026-12-18 | PC-01 | [Request input boundary and demo promotion](PC-01-2026-12-18.md) |
 | 2026-12-18 | DIA-07 | [Frontend Diagnostics and revised development convention](DIA-07-2026-12-18.md) |
 | 2026-12-17–18 | POL-07 | [Autoload Manager & Optimization Advisor](POL-07-2026-12-17.md) |
