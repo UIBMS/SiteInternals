@@ -492,6 +492,30 @@ final class SiteInformation
 
     private static function cardIcon(string $section, string $category): string
     {
+        $icons=array(
+            'wp-php-runtime'=>'php','wp-php-limits'=>'gauge','wp-php-opcache'=>'bolt',
+            'wp-php-errors'=>'log','wp-php-security'=>'shield','wp-php-session'=>'session',
+            'wp-php-files'=>'filesystem','wp-php-native'=>'configuration','wp-php-extensions'=>'plugins',
+            'wp-core'=>'wordpress','wp-site-links'=>'link','wp-installation'=>'filesystem',
+            'wp-db-global'=>'configuration','wp-db-encoding'=>'database','wp-server-protocol'=>'server',
+            'wp-constants'=>'configuration','wp-config-extra'=>'shield',
+        );
+        return $icons[$section]??$category;
+    }
+
+    private static function cardHeader(array $section, string $category): void
+    {
+        ?>
+        <summary class="wpi-info-card-summary">
+            <span class="wpi-info-card-title"><?php self::icon(self::cardIcon($section['key'],$category)); ?><span><?php echo esc_html($section['title']); ?></span></span>
+            <span class="wpi-info-card-facts"><?php foreach (self::cardFacts($section) as $fact): ?><span class="wpi-info-card-fact"><span class="wpi-info-card-label"><?php echo esc_html($fact[0]); ?></span><strong><?php echo esc_html($fact[1]); ?></strong></span><?php endforeach; ?></span>
+            <span class="wpi-info-card-chevron" aria-hidden="true"></span>
+        </summary>
+        <?php
+    }
+
+    private static function icon(string $id): void
+    {
         echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
         switch (is_string($id)?$id:'') {
             case 'wordpress': echo '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'; break;
