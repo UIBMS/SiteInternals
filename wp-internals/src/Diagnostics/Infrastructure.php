@@ -2,6 +2,9 @@
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 
 /** INF-001: explicitly requested, read-only infrastructure observations.
  * No shell, external network, provider credentials, scans by default or persistence.
@@ -241,7 +244,7 @@ final class Infrastructure
         $out=array('time'=>gmdate('Y-m-d H:i:s') . ' UTC', 'cpu'=>null, 'memory'=>null,'swap'=>null,'disk'=>null,
             'cg_cpu'=>null,'cg_memory'=>null,'cg_processes'=>null,'throttles'=>null,'uptime'=>null,'load'=>null,
             'cores'=>null,'os'=>PHP_OS_FAMILY,'php'=>PHP_VERSION,'sapi'=>PHP_SAPI,
-            'web'=>self::text($_SERVER['SERVER_SOFTWARE']??null),'php_limit'=>function_exists('ini_get')?self::text(ini_get('memory_limit')):null,
+            'web'=>self::text(RequestInput::server('SERVER_SOFTWARE')),'php_limit'=>function_exists('ini_get')?self::text(ini_get('memory_limit')):null,
             'php_peak'=>memory_get_peak_usage(true),'cache'=>$fast?array():self::cache(),'survey'=>null,'cg_visible'=>false,'network'=>null,'io'=>null);
         if (PHP_OS_FAMILY === 'Linux') {
             $dir=self::cgroup(); $out['cg_visible']=$dir!==null;

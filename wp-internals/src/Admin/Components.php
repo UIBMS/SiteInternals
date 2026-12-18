@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__.'/ComponentText.php';
 require_once __DIR__.'/EvidenceText.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentReport.php';
@@ -23,7 +26,7 @@ final class Components
     private static function value(string $v): string{return $v===''?self::t('Not verified'):$v;}
     public static function render(): void
     {
-        $id=$_GET['wpi_category']??'components.plugins';
+        $id=RequestInput::get('wpi_category','components.plugins');
         if(!is_string($id)||!isset(ComponentText::TITLES[$id]))$id='components.plugins';
         require_once __DIR__.'/ComponentActions.php';
         if($id==='components.vulnerabilities'){
@@ -38,7 +41,7 @@ final class Components
                 if(in_array($id,array('components.files','components.ownership'),true))$choices=ComponentReport::selections();
             }catch(\Throwable $error){}
         }
-        $filter=$_GET['wpi_filter']??'all';$search=$_GET['wpi_search']??'';$page=$_GET['wpi_page']??'1';
+        $filter=RequestInput::get('wpi_filter','all');$search=RequestInput::search('wpi_search');$page=RequestInput::get('wpi_page','1');
         if(!is_string($filter)||!in_array($filter,array('all','active','network','inactive','parent','mu','dropin','missing_reference','unknown'),true))$filter='all';
         if(!is_string($search)||strlen($search)>96||!preg_match('/\A[\p{L}\p{N} .,_()+&!:/-]*\z/uD',$search))$search='';
         if(!is_string($page)||!preg_match('/\A[1-9][0-9]?\z/D',$page))$page='1';

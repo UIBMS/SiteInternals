@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Monitoring;
 if (!defined('ABSPATH')) exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 
 /** POL-03 candidate. Numeric-only, bounded PHP observations; no per-request log. */
 final class PhpStats
@@ -43,8 +46,8 @@ final class PhpStats
     {
         $admin=is_admin();
         // Inspect only the fixed admin route/action identifiers, never retain them.
-        $own=$admin&&(($_GET['page']??null)==='wp-internals'||
-            in_array($_POST['action']??($_GET['action']??null),
+        $own=$admin&&((RequestInput::get('page'))==='wp-internals'||
+            in_array(RequestInput::post('action',RequestInput::get('action')),
                 array('wpi_run_diagnostics','wpi_infra_sample','wpi_automation','wpi_component_work'),true));
         return self::category(defined('WP_CLI')&&WP_CLI,defined('DOING_CRON')&&DOING_CRON,
             $own,wp_doing_ajax(),defined('REST_REQUEST')&&REST_REQUEST,$admin);
@@ -81,7 +84,7 @@ final class PhpStats
             if(self::$excluded||is_multisite()||(int)get_current_blog_id()!==$site)return;
             global $wpdb;
             if(!is_object($wpdb)||$wpdb->prefix!==$prefix||self::configured()!==$rate)return;
-            $o=self::observation($_SERVER['REQUEST_TIME_FLOAT']??null,microtime(true),memory_get_usage(true),memory_get_peak_usage(true),self::memoryLimit(ini_get('memory_limit')));
+            $o=self::observation(RequestInput::number('REQUEST_TIME_FLOAT'),microtime(true),memory_get_usage(true),memory_get_peak_usage(true),self::memoryLimit(ini_get('memory_limit')));
             if($o===null)return;
             try{self::recordIsolated($wpdb,self::lane(),$o);}catch(\Throwable $e){}
         },PHP_INT_MAX);

@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once dirname(__DIR__).'/Diagnostics/Frontend.php';
 use UIBMS\WPInternals\Diagnostics\Frontend;
 
@@ -14,10 +17,10 @@ final class FrontendView
     {
         $result=null;$choice='home';
         if (!Frontend::permitted()) {echo '<section class="panel"><p>'.esc_html(self::t('Frontend diagnostics are restricted.')).'</p></section>';return;}
-        if (($_SERVER['REQUEST_METHOD']??'')==='POST' && ($_POST['wpi_frontend_action']??'')==='inspect') {
-            $candidate=$_POST['wpi_frontend_page']??null;$nonce=$_POST['wpi_frontend_nonce']??null;
+        if ((RequestInput::server('REQUEST_METHOD',''))==='POST' && (RequestInput::post('wpi_frontend_action',''))==='inspect') {
+            $candidate=RequestInput::post('wpi_frontend_page');$nonce=RequestInput::post('wpi_frontend_nonce');
             $valid=is_string($candidate)&&is_string($nonce)&&wp_verify_nonce($nonce,'wpi_frontend_inspect');
-            foreach ($_POST as $key=>$value) if (!in_array($key,array('wpi_frontend_action','wpi_frontend_page','wpi_frontend_nonce'),true)||!is_string($value)) $valid=false;
+            foreach (RequestInput::postFields() as $key=>$value) if (!in_array($key,array('wpi_frontend_action','wpi_frontend_page','wpi_frontend_nonce'),true)||!is_string($value)) $valid=false;
             if ($valid) {
                 $choice=$candidate;
                 try {$result=Frontend::inspect($choice);} catch (\Throwable $error) {$result=array('error'=>'http');}

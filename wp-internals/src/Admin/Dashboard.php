@@ -4,6 +4,9 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) {
     exit;
 }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 
 /** UI-001 review: presentation only, using the existing bounded findings. */
 final class Dashboard
@@ -233,7 +236,8 @@ final class Dashboard
         if (!$records || count($records) > 16) { self::findings($records,$heading,$empty); return; }
         $records = array_values($records);
         $selected=0;
-        if ($coreAudit && is_string($_GET['wpi_category']??null)) foreach ($records as $i=>$record) if ($record['check_id']===$_GET['wpi_category']) $selected=$i;
+        $category=$coreAudit?RequestInput::get('wpi_category'):null;
+        if (is_string($category)) foreach ($records as $i=>$record) if ($record['check_id']===$category) $selected=$i;
         ?>
         <section id="wpi-diagnostic-workspace" class="wpi-diagnostic-workspace" aria-labelledby="wpi-results-heading">
             <?php foreach ($records as $i=>$finding): ?>
@@ -317,7 +321,7 @@ final class Dashboard
             'health'=>array('findings'),
             'settings'=>array()
         );
-        $requested = $_GET['wpi_view'] ?? 'overview';
+        $requested = RequestInput::get('wpi_view','overview');
         // Compatibility alias for existing bookmarks and earlier mail links.
         if($requested==='automation')$requested='settings';
         $active = is_string($requested) && isset($navigation[$requested]) ? $requested : 'overview';
@@ -362,11 +366,11 @@ final class Dashboard
                     </details>
                 </header>
                 <?php if ($storage === 'restricted') : ?><div class="wpi-notice" role="status"><?php self::icon('warning'); ?><p><?php esc_html_e('Diagnostic storage is unavailable or restricted. Missing data is not a healthy result.', 'wp-internals'); ?></p></div><?php endif; ?>
-                <?php $outcome = $_GET['wpi_run'] ?? ''; if ($outcome === 'saved') : ?><div class="wpi-notice" role="status" data-wpi-success><?php self::icon('check'); ?><p><?php esc_html_e('Diagnostic results saved. Review the session progress and latest available records below.', 'wp-internals'); ?></p></div>
+                <?php $outcome = RequestInput::get('wpi_run',''); if ($outcome === 'saved') : ?><div class="wpi-notice" role="status" data-wpi-success><?php self::icon('check'); ?><p><?php esc_html_e('Diagnostic results saved. Review the session progress and latest available records below.', 'wp-internals'); ?></p></div>
                 <?php elseif ($outcome === 'busy') : ?><div class="wpi-notice" role="status"><?php self::icon('clock'); ?><p><?php esc_html_e('A diagnostic request or saved scan is already active. Resume the saved scan or retry after the request finishes.', 'wp-internals'); ?></p></div>
                 <?php elseif ($outcome === 'restricted') : ?><div class="wpi-notice" role="status"><?php self::icon('warning'); ?><p><?php
                     $reasons=array('session_changed'=>__('The saved scan changed. Refresh before continuing.','wp-internals'),'no_progress'=>__('The scanner made no progress in this step. Saved evidence is retained; retry once or review host limits.','wp-internals'),'working_state_missing'=>__('Required working data is missing. Earlier reports remain intact.','wp-internals'),'capability'=>__('Required diagnostic permissions are unavailable.','wp-internals'));
-                    $reason=$_GET['wpi_reason']??'';
+                    $reason=RequestInput::get('wpi_reason','');
                     echo esc_html(is_string($reason)&&isset($reasons[$reason])?$reasons[$reason]:__('Results could not be saved. Check storage availability or permissions.','wp-internals')); ?></p></div><?php endif; ?>
                 <?php if ($active === 'overview') : ?>
                     <section class="panel wpi-hero" aria-labelledby="wpi-overview-heading">
@@ -424,7 +428,7 @@ final class Dashboard
                     <?php if($active==='database'){require_once __DIR__.'/DatabaseTaskManager.php';DatabaseTaskManager::render();require_once __DIR__.'/DatabaseMaintenanceView.php';DatabaseMaintenanceView::render();require_once __DIR__.'/AutoloadView.php';AutoloadView::render($groups['database']);} ?>
                     <?php self::diagnosticSummary($groups[$active]); self::diagnosticWorkspace($groups[$active], __('Latest findings', 'wp-internals'), __('Run the check above to start reviewing this area.', 'wp-internals')); ?>
 
-                <?php elseif ($active==='findings' && ($_GET['wpi_tab']??'')==='history') : require_once __DIR__.'/History.php'; History::render(); ?>
+                <?php elseif ($active==='findings' && (RequestInput::get('wpi_tab',''))==='history') : require_once __DIR__.'/History.php'; History::render(); ?>
                 <?php else : ?>
                     <div class="cluster" role="group" aria-label="<?php esc_html_e('Findings sections','wp-internals'); ?>"><span aria-current="page"><?php esc_html_e('Latest findings','wp-internals'); ?></span><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history')); ?>"><?php esc_html_e('History & changes','wp-internals'); ?></a></div>
                     <section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon('findings'); ?></span><div><h2><?php esc_html_e('Recorded findings', 'wp-internals'); ?></h2><p><?php esc_html_e('Review evidence from recent diagnostics, with technical details when you need them.', 'wp-internals'); ?></p></div></div><a class="wpi-text-action" href="<?php echo self::link('overview'); ?>"><?php esc_html_e('Explore diagnostics', 'wp-internals'); ?><?php self::icon('arrow'); ?></a></section>
