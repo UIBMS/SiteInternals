@@ -22,8 +22,14 @@ final class ComponentActions
         self::hidden('action','wpi_component_work');self::hidden('wpi_operation',$op);self::hidden('wpi_category',$category);
         wp_nonce_field('wpi_component_work_'.$op.'_'.$category,'wpi_nonce',false);
     }
-    private static function button(string $label,string $extra=''): void
-    {echo '<button type="submit"'.$extra.'>'.esc_html(self::t($label)).'</button>';}
+    private static function button(string $label,bool $primary=false,string $batch=''): void
+    {
+        echo '<button type="submit"';
+        if($primary) echo ' class="primary"';
+        if(in_array($batch,array('selected','all'),true))
+            echo ' name="wpi_batch" value="'.esc_attr($batch).'" data-wpi-batch';
+        echo '>'.esc_html(self::t($label)).'</button>';
+    }
     private static function status(string $s): string
     {
         return self::t(array('saved'=>'Verified operation completed','requested'=>'Native update check requested; inspect the resulting cache',
@@ -82,7 +88,7 @@ final class ComponentActions
         <form class="stack" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <?php self::start('update',$id);foreach($items as $item)self::hidden('wpi_targets[]',$item['update_token']); ?>
             <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(self::t('I authorize these exact component updates.')); ?></span></label>
-            <div class="cluster"><?php self::button('Confirm updates',' class="primary"'); ?><a href="<?php echo esc_url(Components::url($id)); ?>"><?php self::e(self::t('Cancel')); ?></a></div>
+            <div class="cluster"><?php self::button('Confirm updates',true); ?><a href="<?php echo esc_url(Components::url($id)); ?>"><?php self::e(self::t('Cancel')); ?></a></div>
         </form><?php endif; ?></section><?php
     }
     public static function maintenanceControls(string $id): void
@@ -171,7 +177,7 @@ final class ComponentActions
             <form class="stack" data-wpi-advisory-batch method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <?php self::start('advisory',ComponentAdvisory::CATEGORY); ?>
                 <label class="wpi-component-work-choice"><input type="checkbox" name="wpi_confirm" value="1" required><span><?php self::e(self::t('I authorize public advisory lookup for the selected components.')); ?></span></label>
-                <div class="cluster"><?php self::button('Scan selected',' class="primary" name="wpi_batch" value="selected" data-wpi-batch');self::button('Scan all eligible',' name="wpi_batch" value="all" data-wpi-batch'); ?></div>
+                <div class="cluster"><?php self::button('Scan selected',true,'selected');self::button('Scan all eligible',false,'all'); ?></div>
                 <noscript><p><?php self::e(self::t('For multiple components enable JavaScript. Individual Check buttons also work without JavaScript.')); ?></p></noscript>
                 <p class="wpi-component-work-status wpi-muted" role="status" aria-live="polite" data-wpi-progress><?php self::e(sprintf(self::t('%d eligible public identities. One request at a time; stops when the page is hidden or the provider is unavailable.'),$eligible)); ?></p>
                 <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(self::t('Component')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Recorded version')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Advisory status')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Action')); ?></th></tr></thead><tbody role="rowgroup">

@@ -25,7 +25,7 @@ final class CoreAuditView
         return array('actual'=>array_values($current),'ordered'=>$ordered,'legacy'=>$legacy);
     }
     private static function url(array $query,string $anchor=''): string
-    { return esc_url(admin_url('admin.php?'.http_build_query(array_merge(array('page'=>'wp-internals','wpi_view'=>'core'),$query),'','&',PHP_QUERY_RFC3986)).$anchor); }
+    { return admin_url('admin.php?'.http_build_query(array_merge(array('page'=>'wp-internals','wpi_view'=>'core'),$query),'','&',PHP_QUERY_RFC3986)).$anchor; }
     public static function phase(string $phase): string
     {
         $phases=array('quick_a'=>__('Configuration and installation','wp-internals'),'quick_b'=>__('Scheduled tasks, URLs, functionality and roles','wp-internals'),'security_audit'=>__('Security policies and stored account privileges','wp-internals'),'updates'=>__('WordPress update intelligence','wp-internals'),'manifest'=>__('Fetch official checksums','wp-internals'),'hash'=>__('Compare expected core files','wp-internals'),'inventory'=>__('Inventory unexpected core files','wp-internals'),'finalize'=>__('Save integrity report','wp-internals'),'file_survey'=>__('Core file and permission survey','wp-internals'),'file_finalize'=>__('Save file changes and permissions','wp-internals'),'vulnerabilities'=>__('WPVulnerability core advisories','wp-internals'),'vulnerability_nvd'=>__('NVD core advisory lookup','wp-internals'),'complete'=>__('Finished','wp-internals'),'cancelled'=>__('Cancelled','wp-internals'),'invalidated'=>__('Installation version or locale changed','wp-internals'));
@@ -234,14 +234,14 @@ final class CoreAuditView
         if (!in_array($id,CoreAudit::CATEGORIES,true)) return;
         ?>
         <div class="wpi-core-links">
-            <?php if (CoreAudit::networkAccess() || !in_array($id,\UIBMS\WPInternals\Diagnostics\CoreAccess::NETWORK_CHECKS,true)): ?><a href="<?php echo self::url(array('wpi_history'=>$id,'wpi_category'=>$id),'#wpi-core-history'); ?>"><?php esc_html_e('Saved check history','wp-internals'); ?></a><?php endif; ?>
+            <?php if (CoreAudit::networkAccess() || !in_array($id,\UIBMS\WPInternals\Diagnostics\CoreAccess::NETWORK_CHECKS,true)): ?><a href="<?php echo esc_url(self::url(array('wpi_history'=>$id,'wpi_category'=>$id),'#wpi-core-history')); ?>"><?php esc_html_e('Saved check history','wp-internals'); ?></a><?php endif; ?>
             <?php if (isset(self::REPORTS[$id])&&($id==='core.audit_cron'||CoreAudit::networkAccess())): $key=self::REPORTS[$id]; ?>
-                <a href="<?php echo self::url(array('wpi_detail'=>$key,'wpi_category'=>$id),'#wpi-core-report'); ?>"><?php esc_html_e('Open saved detailed report','wp-internals'); ?></a>
+                <a href="<?php echo esc_url(self::url(array('wpi_detail'=>$key,'wpi_category'=>$id),'#wpi-core-report')); ?>"><?php esc_html_e('Open saved detailed report','wp-internals'); ?></a>
             <?php endif; ?>
-            <?php if(in_array($id,array('core.audit_integrity','core.audit_permissions'),true)&&CoreAudit::networkAccess()): ?><a href="<?php echo self::url(array('wpi_detail'=>'file_latest','wpi_category'=>$id),'#wpi-core-report'); ?>"><?php esc_html_e('File changes and recursive permissions','wp-internals'); ?></a><?php endif; ?>
-            <?php if(in_array($id,array('core.audit_security','core.audit_roles'),true)&&CoreAudit::networkAccess()&&current_user_can('list_users')): ?><a href="<?php echo self::url(array('wpi_detail'=>'security_latest','wpi_category'=>$id),'#wpi-core-report'); ?>"><?php esc_html_e('Advanced security and account privileges','wp-internals'); ?></a><?php endif; ?>
+            <?php if(in_array($id,array('core.audit_integrity','core.audit_permissions'),true)&&CoreAudit::networkAccess()): ?><a href="<?php echo esc_url(self::url(array('wpi_detail'=>'file_latest','wpi_category'=>$id),'#wpi-core-report')); ?>"><?php esc_html_e('File changes and recursive permissions','wp-internals'); ?></a><?php endif; ?>
+            <?php if(in_array($id,array('core.audit_security','core.audit_roles'),true)&&CoreAudit::networkAccess()&&current_user_can('list_users')): ?><a href="<?php echo esc_url(self::url(array('wpi_detail'=>'security_latest','wpi_category'=>$id),'#wpi-core-report')); ?>"><?php esc_html_e('Advanced security and account privileges','wp-internals'); ?></a><?php endif; ?>
             <?php if ($id==='core.audit_vulnerabilities'): ?><a href="https://www.wpvulnerability.com/" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Advisory source: WPVulnerability','wp-internals'); ?></a><?php endif; ?>
-            <?php if($id==='core.audit_functionality'&&CoreAudit::networkAccess()): ?><a href="<?php echo self::url(array('wpi_detail'=>'functions','wpi_category'=>$id),'#wpi-core-report'); ?>"><?php esc_html_e('Open internal function tests','wp-internals'); ?></a><?php endif; ?>
+            <?php if($id==='core.audit_functionality'&&CoreAudit::networkAccess()): ?><a href="<?php echo esc_url(self::url(array('wpi_detail'=>'functions','wpi_category'=>$id),'#wpi-core-report')); ?>"><?php esc_html_e('Open internal function tests','wp-internals'); ?></a><?php endif; ?>
             <?php if (in_array($id,array('core.audit_cron','core.audit_functionality','core.audit_urls'),true)&&current_user_can('view_site_health_checks')): ?><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=health')); ?>"><?php esc_html_e('Related native Site Health tests','wp-internals'); ?></a><?php endif; ?>
         </div>
         <?php
@@ -258,8 +258,8 @@ final class CoreAuditView
         $pages=max(1,(int)ceil(count($rows)/50));$page=min($page,$pages);
         $links=array('wpi_detail'=>$detail,'wpi_category'=>$category,'wpi_filter'=>$filter);
         echo '<div class="wpi-core-pagination"><span>'.esc_html(sprintf(__('%d records · Page %d of %d','wp-internals'),count($rows),$page,$pages)).'</span>';
-        if ($page>1) echo '<a href="'.self::url($links+array('wpi_page'=>$page-1),'#wpi-core-report').'">'.esc_html(__('Previous','wp-internals')).'</a>';
-        if ($page<$pages) echo '<a href="'.self::url($links+array('wpi_page'=>$page+1),'#wpi-core-report').'">'.esc_html(__('Next','wp-internals')).'</a>';
+        if ($page>1) echo '<a href="'.esc_url(self::url($links+array('wpi_page'=>$page-1),'#wpi-core-report')).'">'.esc_html(__('Previous','wp-internals')).'</a>';
+        if ($page<$pages) echo '<a href="'.esc_url(self::url($links+array('wpi_page'=>$page+1),'#wpi-core-report')).'">'.esc_html(__('Next','wp-internals')).'</a>';
         echo '</div>';
         return array_slice($rows,($page-1)*50,50,true);
     }
@@ -273,7 +273,7 @@ final class CoreAuditView
         echo '<p class="wpi-muted" data-integrity-coverage="'.($complete?'complete':'partial').'">'.esc_html($complete?__('Checksum and inventory coverage complete within the bounded scope.','wp-internals'):__('Incomplete coverage: an observed warning can coexist with unverified files or inventory. Do not treat omitted observations as clean results.','wp-internals')).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Root and WordPress core directories only. Content, plugins, themes, configuration file contents and arbitrary external paths are excluded. Results are an incremental snapshot, not independent malware detection.','wp-internals')).'</p>';
         echo '<div class="wpi-core-links">';
-        foreach (array('issues'=>__('Nonmatching / unverified / permissions','wp-internals'),'all'=>__('All expected results','wp-internals'),'matching'=>__('Matching','wp-internals'),'unexpected'=>__('Unexpected entries','wp-internals')) as $f=>$label) echo '<a href="'.self::url(array('wpi_detail'=>$key,'wpi_category'=>$category,'wpi_filter'=>$f),'#wpi-core-report').'"'.($filter===$f?' aria-current="true"':'').'>'.esc_html($label).'</a>';
+        foreach (array('issues'=>__('Nonmatching / unverified / permissions','wp-internals'),'all'=>__('All expected results','wp-internals'),'matching'=>__('Matching','wp-internals'),'unexpected'=>__('Unexpected entries','wp-internals')) as $f=>$label) echo '<a href="'.esc_url(self::url(array('wpi_detail'=>$key,'wpi_category'=>$category,'wpi_filter'=>$f),'#wpi-core-report')).'"'.($filter===$f?' aria-current="true"':'').'>'.esc_html($label).'</a>';
         echo '</div>';
         $rows=array();
         if ($filter==='unexpected') $rows=is_array($report['unexpected']??null)?$report['unexpected']:array();
@@ -330,7 +330,7 @@ final class CoreAuditView
     private static function fileSurvey(array $r,string $key): void
     {
         $category='core.audit_permissions';$counts=$r['counts']??array();
-        echo '<div class="wpi-core-links"><a href="'.self::url(array('wpi_detail'=>'file_latest','wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__('Latest survey','wp-internals')).'</a><a href="'.self::url(array('wpi_detail'=>'file_usable','wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__('Last complete survey','wp-internals')).'</a></div>';
+        echo '<div class="wpi-core-links"><a href="'.esc_url(self::url(array('wpi_detail'=>'file_latest','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Latest survey','wp-internals')).'</a><a href="'.esc_url(self::url(array('wpi_detail'=>'file_usable','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Last complete survey','wp-internals')).'</a></div>';
         echo '<p>'.esc_html(!empty($r['complete'])?__('Core filesystem survey complete within its scope.','wp-internals'):__('Core filesystem survey incomplete; unavailable evidence remains unknown.','wp-internals')).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Scope: standard root core files and recursive wp-admin/wp-includes. No uploads, plugin/theme files, configuration contents, unrelated root files or followed symbolic links. SHA-256 based fingerprints compare local contents (files over 8 MiB use fixed-size chunk fingerprints); official checksum verification remains a separate report. Mode bits and process access do not establish ACLs or hosting-account isolation.','wp-internals')).'</p>';
         echo '<p>'.esc_html(sprintf(__('%d paths observed · %d files hashed · %d hashes unavailable · %d permission/access observations','wp-internals'),$counts['survey_paths']??0,$counts['survey_hashed']??0,$counts['survey_hash_unverified']??0,$r['issue_total']??0)).'</p>';
@@ -346,7 +346,7 @@ final class CoreAuditView
         if(!empty($r['details_limited']))echo '<p class="wpi-muted">'.esc_html(__('Detail retention limited to 1,000 entries per list; aggregate counts include all observed entries.','wp-internals')).'</p>';
         $filter=RequestInput::get('wpi_filter','permissions');if(!is_string($filter)||!in_array($filter,array('permissions','changes'),true))$filter='permissions';
         echo '<div class="wpi-core-links">';
-        foreach(array('permissions'=>__('Permission observations','wp-internals'),'changes'=>__('File changes','wp-internals')) as $f=>$label)echo '<a href="'.self::url(array('wpi_detail'=>$key,'wpi_category'=>$category,'wpi_filter'=>$f),'#wpi-core-report').'"'.($filter===$f?' aria-current="true"':'').'>'.esc_html($label).'</a>';
+        foreach(array('permissions'=>__('Permission observations','wp-internals'),'changes'=>__('File changes','wp-internals')) as $f=>$label)echo '<a href="'.esc_url(self::url(array('wpi_detail'=>$key,'wpi_category'=>$category,'wpi_filter'=>$f),'#wpi-core-report')).'"'.($filter===$f?' aria-current="true"':'').'>'.esc_html($label).'</a>';
         echo '</div>';
         $rows=$r[$filter==='changes'?'changes':'issues']??array();
         $names=array('added'=>__('Added','wp-internals'),'removed'=>__('Removed','wp-internals'),'content'=>__('Content fingerprint changed','wp-internals'),'mode'=>__('Mode changed','wp-internals'),'type'=>__('Entry type changed','wp-internals'),'access'=>__('Access/ownership observations changed','wp-internals'),'world_write'=>__('Other-write mode','wp-internals'),'group_write'=>__('Group-write mode','wp-internals'),'owner_difference'=>__('Owner differs from root','wp-internals'),'group_difference'=>__('Group differs from root','wp-internals'),'unreadable'=>__('Unreadable to PHP','wp-internals'),'owner_unknown'=>__('Ownership unavailable','wp-internals'),'hash_unverified'=>__('Fingerprint unavailable','wp-internals'),'symlink'=>__('Symbolic link not followed','wp-internals'),'special'=>__('Special entry not opened','wp-internals'),'unknown'=>__('Entry not verified','wp-internals'));
@@ -372,7 +372,7 @@ final class CoreAuditView
     private static function securityReport(array $r,string $key): void
     {
         $category='core.audit_security';
-        echo '<div class="wpi-core-links"><a href="'.self::url(array('wpi_detail'=>'security_latest','wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__('Latest security survey','wp-internals')).'</a><a href="'.self::url(array('wpi_detail'=>'security_usable','wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__('Last complete security survey','wp-internals')).'</a></div>';
+        echo '<div class="wpi-core-links"><a href="'.esc_url(self::url(array('wpi_detail'=>'security_latest','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Latest security survey','wp-internals')).'</a><a href="'.esc_url(self::url(array('wpi_detail'=>'security_usable','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Last complete security survey','wp-internals')).'</a></div>';
         echo '<p>'.esc_html(!empty($r['complete'])?__('Security survey complete within its bounded scope.','wp-internals'):__('Security survey partial; unavailable observations are not clean results.','wp-internals')).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Stored grants merge roles and individual overrides before runtime authorization. Up to 128 current-site membership records; no network-wide enumeration. Session and application-password metadata row presence does not establish active sessions or valid credentials. No identifiers, credential values, passwords, session payloads or account names are retained.','wp-internals')).'</p>';
         foreach(array('policies'=>__('Authentication and hardening policies','wp-internals'),'roles'=>__('Role definitions','wp-internals'),'members'=>__('Membership and direct grants','wp-internals')) as $section=>$title){
@@ -447,7 +447,7 @@ final class CoreAuditView
                       'function_cache'=>array('Isolated object cache test','core_audit_cache_test','Test object cache','Adds one synthetic key with a requested 60-second expiry, reads and removes only that key. Same-request evidence does not establish cross-request persistence.'),
                       'function_media'=>array('Isolated media processing test','core_audit_media_test','Test media processing','Decodes and resizes one bundled 16 × 16 PNG in memory. No upload, attachment, output file or user media access.')) as $slot=>$group){
             $r=$reports[$slot]??null;
-            echo '<section class="wpi-core-history-row" id="wpi-'.$slot.'" data-state="'.(is_array($r)?(!empty($r['complete'])?'complete':'partial'):'not_tested').'"><h3>'.esc_html(__($group[0],'wp-internals')).'</h3><p class="wpi-muted">'.esc_html(__($group[3],'wp-internals')).'</p>';
+            echo '<section class="wpi-core-history-row" id="wpi-'.esc_attr($slot).'" data-state="'.(is_array($r)?(!empty($r['complete'])?'complete':'partial'):'not_tested').'"><h3>'.esc_html(__($group[0],'wp-internals')).'</h3><p class="wpi-muted">'.esc_html(__($group[3],'wp-internals')).'</p>';
             if(is_array($r)){
                 echo '<p class="wpi-muted">'.esc_html(sprintf(__('Recorded %s UTC · current site','wp-internals'),$r['checked_at']??'')).' · '.esc_html(!empty($r['complete'])?__('All test outcomes recorded','wp-internals'):__('Incomplete evidence','wp-internals')).'</p>';
                 self::tableStart(array(__('Test','wp-internals'),__('Result','wp-internals'),__('Explanation','wp-internals'),__('Duration (ms)','wp-internals')));
@@ -485,8 +485,8 @@ final class CoreAuditView
             else {
             if (strpos($key,'integrity')===0||strpos($key,'vulnerabilities')===0) {
                 $base=strpos($key,'integrity')===0?'integrity':'vulnerabilities';$category='core.audit_'.$base;
-                echo '<div class="wpi-core-links"><a href="'.self::url(array('wpi_detail'=>$base,'wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__('Latest report','wp-internals')).'</a><a href="'.self::url(array('wpi_detail'=>$base.'_previous','wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__('Previous usable report','wp-internals')).'</a>';
-                if($base==='vulnerabilities')foreach(array('vulnerabilities_wpv'=>'WPVulnerability last usable','vulnerabilities_nvd'=>'NVD last usable') as $slot=>$label)echo '<a href="'.self::url(array('wpi_detail'=>$slot,'wpi_category'=>$category),'#wpi-core-report').'">'.esc_html(__($label,'wp-internals')).'</a>';
+                echo '<div class="wpi-core-links"><a href="'.esc_url(self::url(array('wpi_detail'=>$base,'wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Latest report','wp-internals')).'</a><a href="'.esc_url(self::url(array('wpi_detail'=>$base.'_previous','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Previous usable report','wp-internals')).'</a>';
+                if($base==='vulnerabilities')foreach(array('vulnerabilities_wpv'=>'WPVulnerability last usable','vulnerabilities_nvd'=>'NVD last usable') as $slot=>$label)echo '<a href="'.esc_url(self::url(array('wpi_detail'=>$slot,'wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__($label,'wp-internals')).'</a>';
                 echo '</div>';
             }
             if (!is_array($r)) echo '<p>'.esc_html(__('No readable report in this slot. Run the corresponding check explicitly.','wp-internals')).'</p>';

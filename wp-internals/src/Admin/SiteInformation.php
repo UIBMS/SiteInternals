@@ -493,40 +493,26 @@ final class SiteInformation
 
     private static function cardIcon(string $section, string $category): string
     {
-        $icons=array(
-            'wp-php-runtime'=>'php','wp-php-limits'=>'gauge','wp-php-opcache'=>'bolt',
-            'wp-php-errors'=>'log','wp-php-security'=>'shield','wp-php-session'=>'session',
-            'wp-php-files'=>'filesystem','wp-php-native'=>'configuration','wp-php-extensions'=>'plugins',
-            'wp-core'=>'wordpress','wp-site-links'=>'link','wp-installation'=>'filesystem',
-            'wp-db-global'=>'configuration','wp-db-encoding'=>'database','wp-server-protocol'=>'server',
-            'wp-constants'=>'configuration','wp-config-extra'=>'shield',
-        );
-        return $icons[$section]??$category;
-    }
-
-    private static function cardHeader(array $section, string $category): void
-    {
-        ?>
-        <summary class="wpi-info-card-summary">
-            <span class="wpi-info-card-title"><?php self::icon(self::cardIcon($section['key'],$category)); ?><span><?php echo esc_html($section['title']); ?></span></span>
-            <span class="wpi-info-card-facts"><?php foreach (self::cardFacts($section) as $fact): ?><span class="wpi-info-card-fact"><span class="wpi-info-card-label"><?php echo esc_html($fact[0]); ?></span><strong><?php echo esc_html($fact[1]); ?></strong></span><?php endforeach; ?></span>
-            <span class="wpi-info-card-chevron" aria-hidden="true"></span>
-        </summary>
-        <?php
-    }
-
-    private static function icon(string $id): void
-    {
-        $icons=array('wordpress'=>'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>','themes'=>'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/>','plugins'=>'<path d="M9 3v6m6-6v6M7 9h10v3a5 5 0 0 1-10 0V9m5 8v4"/>','php'=>'<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>','database'=>'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>','server'=>'<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M6 7.5h2m4 0h6M6 16.5h2m4 0h6"/>','media'=>'<rect x="3" y="4" width="18" height="16"/><circle cx="8" cy="9" r="2"/><path d="m3 17 6-5 4 4 4-6 4 4"/>','configuration'=>'<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>','filesystem'=>'<path d="M3 5h7l2 3h9v12H3z"/>');
-        $icons+=array(
-            'gauge'=>'<path d="M4 17a8 8 0 1 1 16 0M12 14l4-4"/><circle cx="12" cy="14" r="1"/>',
-            'bolt'=>'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
-            'log'=>'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>',
-            'shield'=>'<path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z"/>',
-            'session'=>'<circle cx="9" cy="9" r="4"/><path d="m12 12 7 7m-2-2 3-3m-5 1 2-2"/>',
-            'link'=>'<path d="m10 13 4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m5 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(0 1)"/>',
-        );
-        echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.($icons[$id]??'').'</svg>';
+        echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+        switch (is_string($id)?$id:'') {
+            case 'wordpress': echo '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'; break;
+            case 'themes': echo '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/>'; break;
+            case 'plugins': echo '<path d="M9 3v6m6-6v6M7 9h10v3a5 5 0 0 1-10 0V9m5 8v4"/>'; break;
+            case 'php': echo '<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>'; break;
+            case 'database': echo '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>'; break;
+            case 'server': echo '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M6 7.5h2m4 0h6M6 16.5h2m4 0h6"/>'; break;
+            case 'media': echo '<rect x="3" y="4" width="18" height="16"/><circle cx="8" cy="9" r="2"/><path d="m3 17 6-5 4 4 4-6 4 4"/>'; break;
+            case 'configuration': echo '<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>'; break;
+            case 'filesystem': echo '<path d="M3 5h7l2 3h9v12H3z"/>'; break;
+            case 'gauge': echo '<path d="M4 17a8 8 0 1 1 16 0M12 14l4-4"/><circle cx="12" cy="14" r="1"/>'; break;
+            case 'bolt': echo '<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>'; break;
+            case 'log': echo '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>'; break;
+            case 'shield': echo '<path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z"/>'; break;
+            case 'session': echo '<circle cx="9" cy="9" r="4"/><path d="m12 12 7 7m-2-2 3-3m-5 1 2-2"/>'; break;
+            case 'link': echo '<path d="m10 13 4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m5 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(0 1)"/>'; break;
+            default: break;
+        }
+        echo '</svg>';
     }
     public static function render(): void
     {

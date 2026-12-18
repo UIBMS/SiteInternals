@@ -13,45 +13,46 @@ final class Dashboard
 {
     private static function icon($name)
     {
-        $paths = array(
-            'brand' => '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
-            'overview' => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
-            'core' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
-            'database' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>',
-            'runtime' => '<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>',
-            'frontend' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M8 12l-2 2 2 2m8-4 2 2-2 2"/>',
-            'components' => '<path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5m-4 0h8"/>',
-            'health' => '<path d="M3 12h4l3-7 4 14 3-7h4"/><rect x="2" y="2" width="20" height="20" rx="2"/>',
-            'site_info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
-            'infrastructure' => '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
-            'automation' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v4l3 2"/>',
-            'settings' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/>',
-            'findings' => '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h8"/>',
-            'arrow' => '<path d="M4 12h15m-6-6 6 6-6 6"/>',
-            'shield' => '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM9 12l2 2 4-4"/>',
-            'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-            'empty' => '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/>',
-            'check' => '<path d="m5 12 4 4L19 6"/>',
-            'warning' => '<path d="m12 3 10 18H2zM12 9v4m0 4h.01"/>',
-            'refresh' => '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M19 16a8 8 0 0 1-13 3l-2-3"/>',
-            'folder' => '<path d="M3 5h6l2 3h10v12H3zM7 12h10M7 16h6"/>',
-            'lock' => '<rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
-            'shield-alert' => '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM12 8v5m0 3h.01"/>',
-            'wrench' => '<path d="M14 6a5 5 0 0 0-6 6l-5 5 4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4z"/>',
-            'link' => '<path d="m9 15 6-6M7 17l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M17 7l1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 2) scale(.83)"/>',
-            'layers' => '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
-            'users' => '<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/>',
-            'network' => '<rect x="9" y="2" width="6" height="5"/><rect x="2" y="17" width="6" height="5"/><rect x="16" y="17" width="6" height="5"/><path d="M12 7v5H5v5M12 12h7v5"/>',
-            'table' => '<rect x="3" y="4" width="18" height="16"/><path d="M3 9h18M3 14h18M10 9v11"/>',
-            'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
-        );
-        // Static, allowlisted artwork only; no request-controlled SVG markup.
-        echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ($paths[$name] ?? $paths['info']) . '</svg>';
+        echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+        switch (is_string($name)?$name:'') {
+            case 'brand': echo '<path d="M3 12h4l3-7 4 14 3-7h4"/>'; break;
+            case 'overview': echo '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'; break;
+            case 'core': echo '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'; break;
+            case 'database': echo '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>'; break;
+            case 'runtime': echo '<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>'; break;
+            case 'frontend': echo '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M8 12l-2 2 2 2m8-4 2 2-2 2"/>'; break;
+            case 'components': echo '<path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5m-4 0h8"/>'; break;
+            case 'health': echo '<path d="M3 12h4l3-7 4 14 3-7h4"/><rect x="2" y="2" width="20" height="20" rx="2"/>'; break;
+            case 'site_info': echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'; break;
+            case 'infrastructure': echo '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'; break;
+            case 'automation': echo '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v4l3 2"/>'; break;
+            case 'settings': echo '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/>'; break;
+            case 'findings': echo '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h8"/>'; break;
+            case 'arrow': echo '<path d="M4 12h15m-6-6 6 6-6 6"/>'; break;
+            case 'shield': echo '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM9 12l2 2 4-4"/>'; break;
+            case 'clock': echo '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'; break;
+            case 'empty': echo '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/>'; break;
+            case 'check': echo '<path d="m5 12 4 4L19 6"/>'; break;
+            case 'warning': echo '<path d="m12 3 10 18H2zM12 9v4m0 4h.01"/>'; break;
+            case 'refresh': echo '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M19 16a8 8 0 0 1-13 3l-2-3"/>'; break;
+            case 'folder': echo '<path d="M3 5h6l2 3h10v12H3zM7 12h10M7 16h6"/>'; break;
+            case 'lock': echo '<rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>'; break;
+            case 'shield-alert': echo '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM12 8v5m0 3h.01"/>'; break;
+            case 'wrench': echo '<path d="M14 6a5 5 0 0 0-6 6l-5 5 4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4z"/>'; break;
+            case 'link': echo '<path d="m9 15 6-6M7 17l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M17 7l1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 2) scale(.83)"/>'; break;
+            case 'layers': echo '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>'; break;
+            case 'users': echo '<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/>'; break;
+            case 'network': echo '<rect x="9" y="2" width="6" height="5"/><rect x="2" y="17" width="6" height="5"/><rect x="16" y="17" width="6" height="5"/><path d="M12 7v5H5v5M12 12h7v5"/>'; break;
+            case 'table': echo '<rect x="3" y="4" width="18" height="16"/><path d="M3 9h18M3 14h18M10 9v11"/>'; break;
+            case 'info': echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'; break;
+            default: echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'; break;
+        }
+        echo '</svg>';
     }
 
     private static function link($view)
     {
-        return esc_url(admin_url('admin.php?page=wp-internals&wpi_view=' . $view));
+        return admin_url('admin.php?page=wp-internals&wpi_view=' . $view);
     }
 
     private static function group($id)
@@ -267,7 +268,7 @@ final class Dashboard
                                 <div class="wpi-diagnostic-heading-copy"><div class="wpi-diagnostic-heading-line"><?php self::icon(DiagnosticPresentation::nav($finding['check_id'],self::group($finding['check_id']))[1]); ?><h3 id="wpi-diagnostic-title-<?php echo esc_html($i); ?>"><?php echo esc_html(self::title($finding)); ?></h3><?php self::status($finding['status'],false,$finding['measured_at']===''); ?></div>
                                     <p class="wpi-muted wpi-diagnostic-recorded"><?php echo esc_html(self::diagnosticScope($finding)); ?> · <?php echo esc_html($finding['measured_at']!==''?sprintf(__('Recorded %s UTC','wp-internals'),$finding['measured_at']):__('Not run yet','wp-internals')); ?><?php if ($finding['source']==='wordpress_site_health') echo ' · '.esc_html(__('WordPress Site Health','wp-internals')); $observed=self::coreObservationSource($finding);if($observed!=='')echo ' · '.esc_html($observed); ?></p>
                                     <div class="wpi-diagnostic-context"><p><?php echo esc_html(self::explanation($finding)); ?></p>
-                                    <?php if ($finding['check_id']==='core.connectivity' && current_user_can('view_site_health_checks')): ?><a class="wpi-text-action" href="<?php echo self::link('health'); ?>"><?php esc_html_e('Open Site Health','wp-internals'); ?><?php self::icon('arrow'); ?></a><?php endif; ?>
+                                    <?php if ($finding['check_id']==='core.connectivity' && current_user_can('view_site_health_checks')): ?><a class="wpi-text-action" href="<?php echo esc_url(self::link('health')); ?>"><?php esc_html_e('Open Site Health','wp-internals'); ?><?php self::icon('arrow'); ?></a><?php endif; ?>
                                     </div>
                                 </div>
 
@@ -351,12 +352,12 @@ final class Dashboard
                         <nav class="wpi-nav" aria-label="<?php esc_html_e('WP Internals sections', 'wp-internals'); ?>">
                             <?php foreach ($navigationGroups as $parent=>$children) : ?>
                                 <div class="wpi-nav-group" data-wpi-nav-group="<?php echo esc_html($parent); ?>">
-                                    <a class="wpi-nav-parent" tabindex="0" data-wpi-nav-key="<?php echo esc_html($parent); ?>" href="<?php echo self::link($parent); ?>"<?php if($parent===$active)echo ' aria-current="page"'; ?>><?php self::icon($parent); ?><span><?php echo esc_html($navigation[$parent]); ?></span></a>
+                                    <a class="wpi-nav-parent" tabindex="0" data-wpi-nav-key="<?php echo esc_html($parent); ?>" href="<?php echo esc_url(self::link($parent)); ?>"<?php if($parent===$active)echo ' aria-current="page"'; ?>><?php self::icon($parent); ?><span><?php echo esc_html($navigation[$parent]); ?></span></a>
                                     <?php if($children): ?><details class="wpi-nav-dropdown">
                                         <summary aria-label="<?php echo esc_html(sprintf(__('Sections under %s','wp-internals'),$navigation[$parent])); ?>"><svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
                                         <div class="wpi-nav-group-links">
                                             <?php foreach($children as $key): $alias=$parent==='health'&&$key==='findings'; ?>
-                                                <a tabindex="0" data-wpi-nav-key="<?php echo esc_html($alias?'health-findings':$key); ?>" href="<?php echo self::link($key); ?>"<?php if(!$alias&&$key===$active)echo ' aria-current="page"'; ?>><?php self::icon($key); ?><span><?php echo esc_html($navigation[$key]); ?></span></a>
+                                                <a tabindex="0" data-wpi-nav-key="<?php echo esc_html($alias?'health-findings':$key); ?>" href="<?php echo esc_url(self::link($key)); ?>"<?php if(!$alias&&$key===$active)echo ' aria-current="page"'; ?>><?php self::icon($key); ?><span><?php echo esc_html($navigation[$key]); ?></span></a>
                                             <?php endforeach; ?>
                                         </div>
                                     </details><?php endif; ?>
@@ -385,7 +386,7 @@ final class Dashboard
                                 <span class="wpi-state-icon"><?php self::icon('empty'); ?></span><h3><?php echo esc_html($storage === 'uninitialized' ? __('Not yet analyzed', 'wp-internals') : ($storage === 'restricted' ? __('Records unavailable', 'wp-internals') : __('No recent records', 'wp-internals'))); ?></h3><p><?php echo esc_html($storage === 'uninitialized' ? __('Run your first check to start collecting evidence.', 'wp-internals') : ($storage === 'restricted' ? __('Check storage availability before interpreting diagnostic results.', 'wp-internals') : __('Run a check to collect or refresh your findings.', 'wp-internals'))); ?></p>
                             <?php else : ?>
                                 <div class="wpi-metrics"><div><strong><?php echo esc_html(count($records)); ?></strong><span><?php esc_html_e('Recent checks', 'wp-internals'); ?></span></div><div><strong><?php echo esc_html($attention); ?></strong><span><?php esc_html_e('Needs review', 'wp-internals'); ?></span></div></div>
-                                <p><?php esc_html_e('Counts reflect the latest available records only.', 'wp-internals'); ?></p><a class="wpi-text-action" href="<?php echo self::link('findings'); ?>"><?php esc_html_e('Review findings', 'wp-internals'); ?><?php self::icon('arrow'); ?></a>
+                                <p><?php esc_html_e('Counts reflect the latest available records only.', 'wp-internals'); ?></p><a class="wpi-text-action" href="<?php echo esc_url(self::link('findings')); ?>"><?php esc_html_e('Review findings', 'wp-internals'); ?><?php self::icon('arrow'); ?></a>
                             <?php endif; ?>
                         </aside>
                     </section>
@@ -418,7 +419,7 @@ final class Dashboard
                     <?php self::diagnosticWorkspace($groups['health'],__('Native Site Health findings','wp-internals'),__('Choose a native check above to start.','wp-internals')); ?>
                 <?php elseif ($active === 'core') : require_once __DIR__.'/CoreAuditView.php'; $prepared=CoreAuditView::prepare($groups['core']); $auditState=$view['core_audit']??array(); ?>
                     <?php CoreAuditView::controls($auditState); ?><div class="wpi-core-split"><?php CoreAuditView::session($auditState); self::diagnosticSummary($prepared['actual'],count($prepared['ordered'])); ?></div><?php self::diagnosticWorkspace($prepared['ordered'],__('Diagnostics','wp-internals'),__('Run a check to collect evidence.','wp-internals'),true,$auditState); CoreAuditView::details($auditState); CoreAuditView::legacy($prepared['legacy']); ?>
-                    <?php if (current_user_can('view_site_health_checks')) : ?><a class="wpi-text-action" href="<?php echo self::link('health'); ?>"><?php esc_html_e('Run native connectivity checks in WP Internals', 'wp-internals'); ?><?php self::icon('arrow'); ?></a><?php endif; ?>
+                    <?php if (current_user_can('view_site_health_checks')) : ?><a class="wpi-text-action" href="<?php echo esc_url(self::link('health')); ?>"><?php esc_html_e('Run native connectivity checks in WP Internals', 'wp-internals'); ?><?php self::icon('arrow'); ?></a><?php endif; ?>
                 <?php elseif ($active==='runtime'): require_once __DIR__.'/PhpPerformance.php';
                     PhpPerformance::render($groups['runtime'],static function(){self::form('php',__('Run PHP diagnostics','wp-internals'));},
                         static function($record){self::status($record['status']);},static function($record){return self::explanation($record);});
@@ -431,7 +432,7 @@ final class Dashboard
                 <?php elseif ($active==='findings' && (RequestInput::get('wpi_tab',''))==='history') : require_once __DIR__.'/History.php'; History::render(); ?>
                 <?php else : ?>
                     <div class="cluster" role="group" aria-label="<?php esc_html_e('Findings sections','wp-internals'); ?>"><span aria-current="page"><?php esc_html_e('Latest findings','wp-internals'); ?></span><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history')); ?>"><?php esc_html_e('History & changes','wp-internals'); ?></a></div>
-                    <section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon('findings'); ?></span><div><h2><?php esc_html_e('Recorded findings', 'wp-internals'); ?></h2><p><?php esc_html_e('Review evidence from recent diagnostics, with technical details when you need them.', 'wp-internals'); ?></p></div></div><a class="wpi-text-action" href="<?php echo self::link('overview'); ?>"><?php esc_html_e('Explore diagnostics', 'wp-internals'); ?><?php self::icon('arrow'); ?></a></section>
+                    <section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon('findings'); ?></span><div><h2><?php esc_html_e('Recorded findings', 'wp-internals'); ?></h2><p><?php esc_html_e('Review evidence from recent diagnostics, with technical details when you need them.', 'wp-internals'); ?></p></div></div><a class="wpi-text-action" href="<?php echo esc_url(self::link('overview')); ?>"><?php esc_html_e('Explore diagnostics', 'wp-internals'); ?><?php self::icon('arrow'); ?></a></section>
                     <?php self::findings($records, __('Recent findings', 'wp-internals'), __('Choose a diagnostic area to collect your first findings.', 'wp-internals')); ?>
                 <?php endif; ?>
                 <?php if(in_array($active,array('core','database','health'),true)): ?><a class="wpi-text-action" href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area='.$active)); ?>"><?php esc_html_e('Review recorded history','wp-internals'); ?></a><?php endif; ?>
