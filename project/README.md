@@ -9,7 +9,7 @@
 3. [ROADMAP.md](ROADMAP.md) — original milestones, approved additions, deferred work and acceptance.
 4. Read the relevant consolidated batch record linked by STATUS. Use the [handover index](handovers/README.md) only to retrieve historical evidence needed for the task.
 5. [CI-POLICY.md](CI-POLICY.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [PERFORMANCE.md](../docs/PERFORMANCE.md) and the approved batch scope before implementation. [CI environment](CI-ENVIRONMENT.md) is a technical reference.
-6. Verify real GitHub branch heads, open PRs, exact-head CI results, product-tree equality and deployment evidence. A status snapshot is not independent proof of current state.
+6. Verify real GitHub branch heads, open PRs, applicable local validation evidence and CI results if manually run, product-tree equality and deployment evidence. A status snapshot is not independent proof of current state.
 
 ## Ownership and update rules (DOC-001)
 
@@ -25,7 +25,7 @@
 
 Use a single reviewed documentation PR to update the necessary canonical main files. Prefer updating the same in-progress batch record over creating another session file. Mark intermediate checkpoints explicitly; retain important failures/corrections and original approvals. Once completed, preserve the record; append a dated correction only if needed. No routine mirrored documentation-only PR on demo. Product promotion still follows the exact package/recovery and live verification requirements. Approved principles and explicit owner decisions take precedence over suggestions; no new feature scope, diagnostic execution, repair or public release without the relevant approval.
 
-Record source/PR head and run/job/artifact links, actual outcomes, installed version/time and limitations in the batch record, not four separate histories. Keep STATUS short; link rather than repeat evidence. Do not commit credentials, private logs, tokens or customer data. Follow [CI policy](CI-POLICY.md); documentation-only PRs require content/link review but no software CI. Never weaken or bypass software gates.
+Record source/PR head and run/job/artifact links, actual outcomes, installed version/time and limitations in the batch record, not four separate histories. Keep STATUS short; link rather than repeat evidence. Do not commit credentials, private logs, tokens or customer data. Follow [CI policy](CI-POLICY.md); documentation-only PRs require content/link review but no software CI. Routine CI is suspended from DIA-07 (owner approval 2026-12-18); retain the manual release gate and essential local/package/deployment verification.
 
 ## Live deployment references
 

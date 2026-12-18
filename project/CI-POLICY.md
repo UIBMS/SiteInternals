@@ -1,4 +1,14 @@
-# CI policy — approved 2026-12-02
+# CI policy — approved 2026-12-02, revised 2026-12-18
+
+## Owner-approved development convention — 2026-12-18 (current, supersedes earlier mandatory CI rules)
+
+Routine GitHub CI is suspended for all development batches starting DIA-07. Foundation CI and CI-image workflows are manual-dispatch only; retain existing tests and historical evidence, do not automatically run matrices, browser suites, pinned promotion review test suites or repeat failed CI jobs. Historical provisions below are retained for context, not mandatory development gates. Comprehensive release validation must be explicitly initiated before public release; no public release authorized.
+
+Development acceptance: focused branch and reviewed PR, native-first implementation, essential local syntax/static/safety checks where tooling is available, exact source review, installable ZIP, demo deployment and read-only activation/settings preservation verification. Disclose unavailable checks and do not claim CI or untested compatibility. The deployment workflow is not a CI test suite: verify exact pinned source and product tree, archive integrity and SHA-256, prior recovery digest, essential syntax preflight if local PHP unavailable, and live installation/activation/preservation; no new diagnostic execution, repair, schedule or email. Target archive digest may be computed during packaging from the pinned immutable commit and recorded with deployment evidence; compare every archive entry against that commit. Never bypass known defects, permissions, backup/recovery, security safeguards or performance requirements. Existing tests remain available for the manual release gate. Main remains canonical; record evidence and limitations in one handover.
+
+---
+
+## Historical policy (superseded where inconsistent)
 
 The owner approved documentation-only merges without CI and avoiding unnecessary use of GitHub Actions minutes. This refines QA-001 and QA-014 without relaxing software validation.
 

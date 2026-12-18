@@ -9,7 +9,7 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation']);
+    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend']);
     const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js'};
     const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload']);
     const registry=new Map(),loads=new Map();
@@ -287,7 +287,8 @@
         const direct=route(url);
         if(direct){
             const view=direct.searchParams.get('wpi_view');
-            const valid=(view==='site_info'&&data.get('wpi_info_action')==='refresh')||
+            const valid=(view==='frontend'&&data.get('wpi_frontend_action')==='inspect')||
+                (view==='site_info'&&data.get('wpi_info_action')==='refresh')||
                 (view==='infrastructure'&&['refresh','storage'].includes(data.get('wpi_infra_action')))||
                 (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached'].includes(data.get('wpi_settings_action')));
             if(!valid)return;

@@ -8,7 +8,7 @@ require_once __DIR__.'/Menu.php';
 final class Navigation
 {
     const MAX_HTML=8388608;
-    const VIEWS=array('overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation');
+    const VIEWS=array('overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend');
     public static function requested(): bool
     {return ($_SERVER['HTTP_X_WPI_NAVIGATION']??'')==='1';}
     public static function view(array $query): ?string
@@ -24,6 +24,7 @@ final class Navigation
     {
         // Only existing same-screen native forms. Their own capability and
         // operation-specific nonce checks remain inside the original renderer.
+        if($view==='frontend')return ($post['wpi_frontend_action']??null)==='inspect';
         if($view==='site_info')return ($post['wpi_info_action']??null)==='refresh';
         if($view==='infrastructure')return in_array($post['wpi_infra_action']??null,array('refresh','storage'),true);
         if($view==='settings')return in_array($post['wpi_settings_action']??null,array('save','restore','save_cache','test_redis','test_memcached','save_php_passive'),true);
