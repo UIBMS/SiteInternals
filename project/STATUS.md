@@ -8,11 +8,11 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-04 — Output escaping v0.0.59; implemented and merged; demo installation blocked before login; fresh Plugin Check and owner functional review pending |
+| Latest software batch | PC-04 — Output escaping v0.0.59; implemented, merged and deployed; fresh Plugin Check and owner functional review pending |
 | Main / demo branch plugin version | 0.0.59 / 0.0.59; identical product tree `41a68eb57ea98793ce1b004d58f50a7388ad2d1c` |
 | Software PRs | [#166](https://github.com/UIBMS/WPInternals/pull/166) main merged; [#167](https://github.com/UIBMS/WPInternals/pull/167) demo merged |
-| Applicable validation | Routine CI suspended at owner request; exact source and literal artwork review; Python syntax, essential PHP package syntax and pinned recovery passed; live verification blocked; fresh manual Plugin Check and active operation-path validation pending |
-| Live demo | Last verified btcy.eu v0.0.58 active; v0.0.59 [deployment stopped before login](https://github.com/UIBMS/WPInternals/actions/runs/50250692855), three attempts; installed version not re-observed |
+| Applicable validation | Routine CI suspended at owner request; exact source and literal artwork review; Python syntax, essential PHP package syntax and pinned recovery passed; read-only live verification passed; fresh manual Plugin Check and active operation-path validation pending |
+| Live demo | btcy.eu v0.0.59 active and verified at 07:57:18 UTC via [deployment run 50252068117](https://github.com/UIBMS/WPInternals/actions/runs/50252068117); prior pre-login failure did not recur; root cause unconfirmed |
 | Latest software handover | [PC-04](handovers/PC-04-2026-12-18.md) — output escaping and promotion evidence |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — WordPress Optimizer; paused for Plugin Check remediation PC-01–08; detailed scope approval required |
@@ -56,7 +56,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Restore authorized demo runner access and complete v0.0.59 installation/verification before fresh Plugin Check and owner functional review. Reconcile residual input, nonce, SQL and escaping findings; next PC-05 — internationalization. Original DIA-08 remains paused during remediation. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
+Run fresh manual Plugin Check on verified v0.0.59 and owner functional review. Reconcile residual input, nonce, SQL and escaping findings; next PC-05 — internationalization. Original DIA-08 remains paused during remediation. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
 
 ## Record maintenance
 
