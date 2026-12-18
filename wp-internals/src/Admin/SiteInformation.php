@@ -140,7 +140,12 @@ final class SiteInformation
         try {
             // Fixed allowlist, prepared values; this explicitly refreshed server snapshot must not be cached.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No native API exposes these fresh server variables.
-            $results=$wpdb->get_results($wpdb->prepare('SHOW GLOBAL VARIABLES WHERE Variable_name IN (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',$names),'ARRAY_A');
+            $results=$wpdb->get_results($wpdb->prepare('SHOW GLOBAL VARIABLES WHERE Variable_name IN (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+                $names[0],$names[1],$names[2],$names[3],$names[4],$names[5],
+                $names[6],$names[7],$names[8],$names[9],$names[10],$names[11],
+                $names[12],$names[13],$names[14],$names[15],$names[16],$names[17],
+                $names[18],$names[19],$names[20],$names[21],$names[22],$names[23],
+                $names[24],$names[25],$names[26],$names[27],$names[28]),'ARRAY_A');
             if ($wpdb->last_error!=='') return array();
         }
         catch (\Throwable $error) { return array(); }
