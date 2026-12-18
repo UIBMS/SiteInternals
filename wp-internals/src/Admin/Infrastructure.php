@@ -42,22 +42,24 @@ final class Infrastructure
 
     private static function icon(string $name): void
     {
-        $paths=array(
-            'server'=>'<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
-            'activity'=>'<path d="M2 12h5l3-8 4 16 3-8h5"/>',
-            'cpu'=>'<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>',
-            'disk'=>'<path d="M6 4h12l4 11v5H2v-5zM2 15h20M6 17.5h2m4 0h6"/>',
-            'gauge'=>'<path d="M4 17a8 8 0 1 1 16 0M12 14l4-4"/><circle cx="12" cy="14" r="1"/>',
-            'database'=>'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>',
-            'network'=>'<rect x="9" y="2" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><rect x="16" y="16" width="6" height="6"/><path d="M12 8v4H5v4m7-4h7v4"/>',
-            'history'=>'<path d="M3 3v18h18M6 16l5-6 4 3 6-8"/>',
-            'info'=>'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
-            'alert'=>'<path d="m12 3 10 18H2zM12 9v4m0 4h.01"/>',
-            'shield'=>'<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM9 12l2 2 4-4"/>',
-            'refresh'=>'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/>',
-            'settings'=>'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/>',
-        );
-        echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.($paths[$name]??$paths['info']).'</svg>';
+        echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+        switch (is_string($name)?$name:'') {
+            case 'server': echo '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'; break;
+            case 'activity': echo '<path d="M2 12h5l3-8 4 16 3-8h5"/>'; break;
+            case 'cpu': echo '<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>'; break;
+            case 'disk': echo '<path d="M6 4h12l4 11v5H2v-5zM2 15h20M6 17.5h2m4 0h6"/>'; break;
+            case 'gauge': echo '<path d="M4 17a8 8 0 1 1 16 0M12 14l4-4"/><circle cx="12" cy="14" r="1"/>'; break;
+            case 'database': echo '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>'; break;
+            case 'network': echo '<rect x="9" y="2" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><rect x="16" y="16" width="6" height="6"/><path d="M12 8v4H5v4m7-4h7v4"/>'; break;
+            case 'history': echo '<path d="M3 3v18h18M6 16l5-6 4 3 6-8"/>'; break;
+            case 'info': echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'; break;
+            case 'alert': echo '<path d="m12 3 10 18H2zM12 9v4m0 4h.01"/>'; break;
+            case 'shield': echo '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM9 12l2 2 4-4"/>'; break;
+            case 'refresh': echo '<path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/>'; break;
+            case 'settings': echo '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/>'; break;
+            default: echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'; break;
+        }
+        echo '</svg>';
     }
 
     private static function metric(array $s,?array $m,string $kind='bytes'): string
@@ -137,7 +139,7 @@ final class Infrastructure
         $label=$valid?self::num($p).'%':($m&&$m['state']==='not_configured'?self::t('Not configured'):self::missing($s));
         $circ=2*M_PI*44; $arc=$valid?min(100,max(0,$p))*$circ/100:0;
         $warn=$valid&&$p>=80;
-        ?><div data-infra-gauge="<?php self::e(strtolower(str_replace(' ','-',$title))); ?>" data-wpi-overview-time="<?php self::e($s['time']??''); ?>" data-wpi-overview-percent="<?php self::e($valid?$p:''); ?>" data-wpi-overview-label="<?php self::e($label); ?>" data-wpi-overview-scope="<?php self::e(self::scope($m,$fallback)); ?>" class="wpi-infra-metric<?php if($warn) echo ' is-warning'; ?>"><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="wpi-infra-ring-tick" transform="rotate(<?php echo $i*15; ?> 60 60)"/><?php endfor; ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/><?php if($valid&&$arc>0): ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-value" stroke-dasharray="<?php self::e(number_format($arc,4,'.','').' '.number_format($circ,4,'.','')); ?>" transform="rotate(-90 60 60)"/><?php endif; ?><text x="60" y="66" text-anchor="middle" class="wpi-infra-ring-text"><?php if($valid){self::e(self::num($p)); ?><tspan class="wpi-infra-ring-percent">%</tspan><?php }else{echo '&#8212;';} ?></text></svg><strong><?php self::e(self::t($title)); ?></strong><span class="wpi-infra-sr"><?php self::e($label); ?></span><span class="wpi-infra-metric-value"><?php self::e(self::metric($s,$m,$kind)); ?></span><small><?php self::e(self::scope($m,$fallback)); ?></small><?php if($context!==''): ?><small class="wpi-infra-gauge-context"><?php self::e(self::t($context)); ?></small><?php endif; ?></div><?php
+        ?><div data-infra-gauge="<?php self::e(strtolower(str_replace(' ','-',$title))); ?>" data-wpi-overview-time="<?php self::e($s['time']??''); ?>" data-wpi-overview-percent="<?php self::e($valid?$p:''); ?>" data-wpi-overview-label="<?php self::e($label); ?>" data-wpi-overview-scope="<?php self::e(self::scope($m,$fallback)); ?>" class="wpi-infra-metric<?php if($warn) echo ' is-warning'; ?>"><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="wpi-infra-ring-tick" transform="rotate(<?php echo esc_attr((string)($i*15)); ?> 60 60)"/><?php endfor; ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/><?php if($valid&&$arc>0): ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-value" stroke-dasharray="<?php self::e(number_format($arc,4,'.','').' '.number_format($circ,4,'.','')); ?>" transform="rotate(-90 60 60)"/><?php endif; ?><text x="60" y="66" text-anchor="middle" class="wpi-infra-ring-text"><?php if($valid){self::e(self::num($p)); ?><tspan class="wpi-infra-ring-percent">%</tspan><?php }else{echo '&#8212;';} ?></text></svg><strong><?php self::e(self::t($title)); ?></strong><span class="wpi-infra-sr"><?php self::e($label); ?></span><span class="wpi-infra-metric-value"><?php self::e(self::metric($s,$m,$kind)); ?></span><small><?php self::e(self::scope($m,$fallback)); ?></small><?php if($context!==''): ?><small class="wpi-infra-gauge-context"><?php self::e(self::t($context)); ?></small><?php endif; ?></div><?php
     }
 
     private static function gauges(array $s,string $title,string $subtitle,array $items,bool $attention=false): void
