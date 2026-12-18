@@ -35,3 +35,5 @@ php "$root/tests/php-passive.php"
 php "$root/tests/database-performance.php"
 
 php "$root/tests/database-maintenance.php"
+
+php "$root/tests/autoload-manager.php"
