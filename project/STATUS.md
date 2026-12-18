@@ -8,16 +8,18 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-07 — Frontend Diagnostics v0.0.56; implemented, merged, installed and verified; owner functional review pending |
-| Main / demo branch plugin version | 0.0.56 / 0.0.56; identical product tree `bdf7fdc9eac9b259c2a798f36177a1b9d1aace56` |
-| Software PRs | [#157](https://github.com/UIBMS/WPInternals/pull/157) main merged; [#158](https://github.com/UIBMS/WPInternals/pull/158) demo merged |
-| Applicable validation | Owner-approved CI suspension; local JS/Python/YAML/shell syntax checks, source review; PHP syntax, exact archive/recovery and read-only demo deployment verified; no routine CI |
-| Live demo | btcy.eu v0.0.56 installed and active; [verified deployment](https://github.com/UIBMS/WPInternals/actions/runs/50234091068) 2026-12-18 05:43:27 UTC |
-| Latest software handover | [DIA-07](handovers/DIA-07-2026-12-18.md) — scope, revised convention, promotion and evidence |
+| Latest software batch | PC-01 — Request input boundary v0.0.57; implemented, merged, installed and verified; fresh Plugin Check and owner functional review pending |
+| Main / demo branch plugin version | 0.0.57 / 0.0.57; identical product tree `1366d717f7d0ba657df8f71038195ec70012c657` |
+| Software PRs | [#160](https://github.com/UIBMS/WPInternals/pull/160) main merged; [#161](https://github.com/UIBMS/WPInternals/pull/161) demo merged |
+| Applicable validation | Owner-approved routine CI suspension; source review, Python parsing, PHP syntax and exact archive/recovery preflight passed. Passive demo deployment verification passed; fresh manual Plugin Check and operation-path validation pending |
+| Live demo | btcy.eu v0.0.57 installed and active; [verified deployment](https://github.com/UIBMS/WPInternals/actions/runs/50245708777) 2026-12-18 07:12:18 UTC |
+| Latest software handover | [PC-01](handovers/PC-01-2026-12-18.md) — request boundary, promotion and evidence |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — WordPress Optimizer; detailed scope approval required |
+| Next proposed original milestone | DIA-08 — WordPress Optimizer; paused for Plugin Check remediation PC-01–08; detailed scope approval required |
 
 ## Working state
+
+- PC-01: 122 missing unslashing and 122 unsanitized-input findings targeted across 19 existing source files with a shared native request-normalization boundary. Baseline 539 findings (220 errors / 319 warnings). No blanket suppression or change to existing nonce/capability checks. Fresh manual Plugin Check required to confirm actual counts; do not infer a 244-finding reduction. PC-02 nonce and capability review is next, then remaining batches per [scope](../docs/PC-01-scope.md).
 
 - DIA-07: explicit same-origin anonymous homepage/published-page HTML inspection, 512 KiB body and 160 CSS/JS declaration bounds, markup ID/loading attributes, duplicate URLs and safe local file-size metadata; no external asset fetching, persistent report or dependency graph claim. No new public runtime path. Routine CI manual-only from DIA-07; exact source review, essential local checks, packaging and deployment verification retained.
 
@@ -31,7 +33,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 - Native WordPress, scoped UIBMS/GEO-002 and authorized on-demand diagnostics; infrastructure monitoring remains scoped to its approved visible workspace. Existing database/PHP/Core, component, Infrastructure, Site Health and Findings capabilities retained.
 - WPDI-11 Core/multisite acceptance, WPDI-07 opt-in scheduling/notifications, WPDI-08 historical diagnostics and Settings > Automation complete. UI-021 through UI-025 and POL-01–03 deployed; POL-04 validated/merged/deployed. Five clickable parents and four dropdowns with native fallback and two Findings entry points; success notices expire after five seconds, warnings remain. Six clickable Overview cards and compact versions bar use retained evidence and existing bounded PHP report; last permitted native observations retained only in current AJAX document, no extra background monitor. Owner screenshot after v0.0.49 installation showed Deep scan finished 8/8 stages, 56 saved steps, two unavailable stages; not a new assistant-initiated test.
-- PHP Task Manager reads stored bounded aggregate observations and permitted native runtime status, automatically refreshing its visible display. Persistent PHP collection is separately site-opt-in; disabled at v0.0.48 initial deployment, saved rate verified unchanged during v0.0.49 through v0.0.56 replacements. Personal display interval and legacy preference preserved; seven PHP diagnostic checks retained. No raw request history, synthetic collection, scheduled collection or frontend assets. Selected observations use an isolated native database connection. See POL-03 for measurements and restrictions.
+- PHP Task Manager reads stored bounded aggregate observations and permitted native runtime status, automatically refreshing its visible display. Persistent PHP collection is separately site-opt-in; disabled at v0.0.48 initial deployment, saved rate verified unchanged during v0.0.49 through v0.0.57 replacements. Personal display interval and legacy preference preserved; seven PHP diagnostic checks retained. No raw request history, synthetic collection, scheduled collection or frontend assets. Selected observations use an isolated native database connection. See POL-03 for measurements and restrictions.
 - Latest authenticated live verification: all three Automation profiles disabled, default intervals, email digest disabled; existing preferences/inbox controls unchanged. These are observed values, not required deployment defaults; preserve any existing owner-authorized settings.
 - No new live database monitoring, PHP sampling, scans, maintenance actions, schedule enablement, email, public release or production changes authorized by this record.
 
@@ -50,7 +52,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Owner reviews DIA-07 Frontend workspace. No active live analysis was requested during deployment. Propose detailed DIA-08 optimizer scope after owner review; no automatic or unapproved optimization. Before public release, align the retained legacy version/navigation test fixtures and execute comprehensive manual release validation.
+Owner runs fresh Plugin Check on v0.0.57 and reviews existing functionality. Reconcile any residual input findings, then proceed with PC-02 — nonce and capability review. Original DIA-08 remains paused during remediation. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
 
 ## Record maintenance
 
