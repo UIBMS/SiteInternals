@@ -134,10 +134,10 @@ final class Overview
             return array('checked'=>$checked,'total'=>count($items),'matches'=>$matches,'at'=>$last);
         }catch(\Throwable $e){return null;}
     }
-    private static function cardStart(string $id,string $label,callable $icon,callable $link,string $attributes=''): void
+    private static function cardStart(string $id,string $label,callable $icon,callable $link,bool $native=false): void
     {
-        // Attributes are fixed by the renderer, never derived from a request.
-        ?><a class="panel wpi-overview-card" data-overview-card="<?php self::e($id); ?>" href="<?php echo $link($id); ?>"<?php echo $attributes; ?> aria-labelledby="wpi-overview-title-<?php self::e($id); ?>"><header><span class="wpi-module-icon"><?php $icon($id); ?></span><h3 id="wpi-overview-title-<?php self::e($id); ?>"><?php self::e(self::t($label)); ?></h3><?php $icon('arrow'); ?></header><?php
+        // Native attributes are emitted explicitly; no raw attribute fragment.
+        ?><a class="panel wpi-overview-card" data-overview-card="<?php self::e($id); ?>" href="<?php echo esc_url($link($id)); ?>"<?php if($native): ?> data-overview-native="1"<?php if($id==='runtime'): ?> data-overview-unavailable="<?php echo esc_attr(self::t('Not available')); ?>" data-overview-cache-scope="<?php echo esc_attr(self::t('Shared cache instance')); ?>"<?php endif; ?><?php endif; ?> aria-labelledby="wpi-overview-title-<?php self::e($id); ?>"><header><span class="wpi-module-icon"><?php $icon($id); ?></span><h3 id="wpi-overview-title-<?php self::e($id); ?>"><?php self::e(self::t($label)); ?></h3><?php $icon('arrow'); ?></header><?php
     }
     public static function render(array $latest,array $groups,string $last,array $php,callable $icon,callable $link): void
     {
@@ -171,7 +171,7 @@ final class Overview
         self::bar('Core tables with reported size',$sized,$expected,'information',$sized!==null&&$expected!==null?self::format($sized).' / '.self::format($expected):self::t('Not measured'));
         ?><dl class="wpi-overview-facts"><?php self::fact('Sampled autoload payload',self::bytes(self::value($options,'autoload_bytes')));self::fact('Sampled option rows',self::format(self::value($options,'sampled_rows'))); ?></dl>
         <?php self::meta(self::t('Core-table data + indexes only; not total database size or hosting quota.'));self::meta(self::stamp($groups['database'])); ?></a>
-        <?php self::cardStart('runtime','PHP',$icon,$link,$hostAllowed?' data-overview-native="1" data-overview-unavailable="'.esc_html(self::t('Not available')).'" data-overview-cache-scope="'.esc_html(self::t('Shared cache instance')).'"':'');
+        <?php self::cardStart('runtime','PHP',$icon,$link,$hostAllowed);
         $s=self::series($php);
         ?><div class="wpi-overview-primary"><span><?php self::e(self::t('Average observed request execution')); ?></span><strong><?php self::e($s['duration']===null?self::t('Not measured'):self::format($s['duration'],1).' ms'); ?></strong></div>
         <?php self::trend($s); ?>
@@ -180,13 +180,13 @@ final class Overview
         self::fact('Recorded PHP memory limit',$limit===-1?self::t('Unlimited'):self::bytes(self::number($limit)));
         ?><div><dt><?php self::e(self::t('OPcache hit ratio')); ?></dt><dd data-overview-opcache><?php self::e(self::t('Not measured')); ?></dd><small data-overview-opcache-scope><?php self::e(self::t('Shared cache · requires an observed PHP snapshot')); ?></small></div></dl>
         <?php self::meta($s['count']?sprintf(self::t('%d observed requests · last 60 minutes · gaps are unmeasured'),$s['count']):self::t(($php['state']??'')==='disabled'?'Passive collection disabled; no recent recorded samples.':'No recent recorded request samples.')); ?></a>
-        <?php self::cardStart('infrastructure','Infrastructure',$icon,$link,$hostAllowed?' data-overview-native="1"':'');
+        <?php self::cardStart('infrastructure','Infrastructure',$icon,$link,$hostAllowed);
         foreach(array('cpu'=>'CPU','memory'=>'Memory','swap'=>'Swap','filesystem-capacity'=>'Filesystem capacity') as $key=>$label): ?>
             <div class="wpi-overview-bar" data-overview-resource="<?php self::e($key); ?>"><div class="wpi-overview-bar-label"><span><?php self::e(self::t($label)); ?></span><strong data-overview-value><?php self::e($hostAllowed?self::t('Not measured'):self::t('Restricted')); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
         <?php endforeach;self::meta(self::t('Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.'));self::meta(self::t('Host / container / filesystem scope, not a hosting-account quota.')); ?></a>
         <?php self::cardStart('health','Site Health',$icon,$link);self::donut($groups['health']);self::meta(self::t('Selected native tests only; not a complete site assessment.'));self::meta(self::stamp($groups['health'])); ?></a>
         </section>
-        <section class="panel wpi-overview-versions" aria-label="<?php self::e(self::t('Reported software versions')); ?>"><dl><?php self::fact('WordPress',get_bloginfo('version'));self::fact('PHP',PHP_VERSION);self::fact('Latest finding',$last); ?></dl><a href="<?php echo $link('site_info'); ?>"><?php self::e(self::t('Site information')); ?> <?php $icon('arrow'); ?></a></section>
+        <section class="panel wpi-overview-versions" aria-label="<?php self::e(self::t('Reported software versions')); ?>"><dl><?php self::fact('WordPress',get_bloginfo('version'));self::fact('PHP',PHP_VERSION);self::fact('Latest finding',$last); ?></dl><a href="<?php echo esc_url($link('site_info')); ?>"><?php self::e(self::t('Site information')); ?> <?php $icon('arrow'); ?></a></section>
         <?php
     }
 }
