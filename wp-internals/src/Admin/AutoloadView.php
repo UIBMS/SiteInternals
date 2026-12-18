@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once dirname(__DIR__).'/Diagnostics/AutoloadManager.php';
 use UIBMS\WPInternals\Diagnostics\AutoloadManager as Work;
 
@@ -37,17 +40,17 @@ final class AutoloadView
     public static function handle(): void
     {
         if (!Work::permitted()) {wp_die(esc_html(self::text('restricted')),'',array('response'=>403));return;}
-        if (($_SERVER['REQUEST_METHOD']??'')!=='POST') {wp_die(esc_html(self::text('invalid')),'',array('response'=>405));return;}
-        $intent=$_POST['wpi_al_intent']??null;$token=$_POST['wpi_al_token']??'';
+        if ((RequestInput::server('REQUEST_METHOD',''))!=='POST') {wp_die(esc_html(self::text('invalid')),'',array('response'=>405));return;}
+        $intent=RequestInput::post('wpi_al_intent');$token=RequestInput::post('wpi_al_token','');
         if (!is_string($intent)||!in_array($intent,array('preview','execute','cancel'),true)||!is_string($token)
             ||($intent==='preview'?$token!=='':!preg_match('/\A[a-f0-9]{48}\z/D',$token))) {
             wp_die(esc_html(self::text('invalid')),'',array('response'=>400));return;
         }
         $keys=array('action','wpi_al_intent','wpi_nonce');
         $keys=array_merge($keys,$intent==='preview'?array('wpi_al_id','wpi_al_direction','wpi_al_restore'):($intent==='execute'?array('wpi_al_token','wpi_al_confirm','wpi_al_backup'):array('wpi_al_token')));
-        foreach ($_POST as $k=>$v) if (!in_array($k,$keys,true)||!is_string($v)) {wp_die(esc_html(self::text('invalid')),'',array('response'=>400));return;}
+        foreach (RequestInput::postFields() as $k=>$v) if (!in_array($k,$keys,true)||!is_string($v)) {wp_die(esc_html(self::text('invalid')),'',array('response'=>400));return;}
         check_admin_referer('wpi_autoload_'.$intent.($token!==''?'_'.$token:''),'wpi_nonce');
-        $id=Work::id($_POST['wpi_al_id']??null);$direction=$_POST['wpi_al_direction']??'';$restore=$_POST['wpi_al_restore']??'';
+        $id=Work::id(RequestInput::post('wpi_al_id'));$direction=RequestInput::post('wpi_al_direction','');$restore=RequestInput::post('wpi_al_restore','');
         if ($intent==='preview'&&(!$id||!in_array($direction,array('enable','disable','restore'),true)
             ||($direction==='restore'?!preg_match('/\A[a-f0-9]{48}\z/D',$restore):$restore!==''))) {
             wp_die(esc_html(self::text('invalid')),'',array('response'=>400));return;
@@ -58,7 +61,7 @@ final class AutoloadView
             $work=new Work($wpdb);
             if ($intent==='preview') {$work->preview($id,$direction,$restore);$result='preview';}
             elseif ($intent==='cancel') {$work->cancel($token);$result='cancelled';}
-            else {$r=$work->execute($token,($_POST['wpi_al_confirm']??'')==='1',($_POST['wpi_al_backup']??'')==='1');$result=$r['status'];}
+            else {$r=$work->execute($token,(RequestInput::post('wpi_al_confirm',''))==='1',(RequestInput::post('wpi_al_backup',''))==='1');$result=$r['status'];}
         } catch (\Throwable $e) {
             if ($e instanceof \RuntimeException&&in_array($e->getMessage(),array('restricted','protected','stale','busy','storage','confirmation','unavailable'),true)) $result=$e->getMessage();
         }
@@ -167,14 +170,14 @@ final class AutoloadView
                 if (!$allowed): ?><p><?php self::e(self::t('Inspection only: changing flags requires native single-site configuration, standard autoload selection and no external object cache.')); ?></p><?php endif;
                 self::inspectLink(0,self::t('Inspect options'));
                 self::recordedAdvice($findings);
-                $code=$_GET['wpi_al_result']??null;
+                $code=RequestInput::get('wpi_al_result');
                 if (is_string($code)&&in_array($code,array('cancelled','restricted','protected','stale','busy','storage','confirmation','unconfirmed','unavailable'),true)):
                     ?><p role="status"><?php self::e(self::text($code)); ?></p><?php
                 endif;
                 try {
                     $s=Work::view();
                     if ($s['plan']&&$allowed) self::renderPlan($s['plan']);
-                    $recordToken=$_GET['wpi_al_record']??null;
+                    $recordToken=RequestInput::get('wpi_al_record');
                     if (is_string($recordToken)&&preg_match('/\A[a-f0-9]{48}\z/D',$recordToken)) foreach ($s['history'] as $entry) {
                         if ($entry['token']===$recordToken&&$entry['status']==='completed') { ?><p role="status"><?php self::e(self::text('completed')); ?></p><?php break; }
                     }
@@ -191,7 +194,7 @@ final class AutoloadView
                         </details><?php
                     endif;
                 } catch (\Throwable $e) { ?><p><?php self::e(self::text('storage')); ?></p><?php }
-                $cursor=Work::id($_GET['wpi_al_cursor']??null);$nonce=$_GET['wpi_al_nonce']??null;
+                $cursor=Work::id(RequestInput::get('wpi_al_cursor'));$nonce=RequestInput::get('wpi_al_nonce');
                 if ($cursor!==null&&is_string($nonce)&&wp_verify_nonce($nonce,'wpi_autoload_inspect_'.$cursor)) {
                     try {
                         global $wpdb;

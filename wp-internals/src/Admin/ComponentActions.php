@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__.'/Components.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentWork.php';
 use UIBMS\WPInternals\Diagnostics\ComponentWork as Work;
@@ -33,9 +36,9 @@ final class ComponentActions
     }
     private static function notice(): void
     {
-        $state=$_GET['wpi_work_result']??'';
+        $state=RequestInput::get('wpi_work_result','');
         if(is_string($state)&&in_array($state,array('saved','requested','restricted','failed','busy','cached','unreachable','rate_limited'),true)){
-            ?><p role="status" class="wpi-notice"<?php if($state==='saved'&&($_GET['wpi_category']??'')!=='components.vulnerabilities')echo ' data-wpi-success'; ?>><?php self::e(self::status($state)); ?>.</p><?php
+            ?><p role="status" class="wpi-notice"<?php if($state==='saved'&&(RequestInput::get('wpi_category',''))!=='components.vulnerabilities')echo ' data-wpi-success'; ?>><?php self::e(self::status($state)); ?>.</p><?php
         }
     }
     public static function context(string $id,?array $report): ?array
@@ -67,8 +70,8 @@ final class ComponentActions
     }
     private static function preview(string $id,array $controls): void
     {
-        if(($_GET['wpi_preview']??'')!=='1')return;
-        $one=$_GET['wpi_one']??null;$tokens=$one!==null?array($one):($_GET['wpi_select']??array());
+        if((RequestInput::get('wpi_preview',''))!=='1')return;
+        $one=RequestInput::get('wpi_one');$tokens=$one!==null?array($one):(RequestInput::getList('wpi_select',Work::MAX_BATCH));
         $items=is_array($tokens)?Work::selected($controls,$tokens,'update_token'):null;
         ?><section class="panel stack" aria-label="<?php self::e(self::t('Confirm component updates')); ?>"><h4><?php self::e(self::t('Review selected updates')); ?></h4>
         <?php if(!$items): ?><p role="status"><?php self::e(self::t('Select one to three current offers. A changed or unavailable offer must be selected again.')); ?></p>
@@ -188,8 +191,8 @@ final class ComponentActions
     public static function handle(): void
     {
         if(!current_user_can('manage_options')){wp_die(esc_html__('You are not allowed to manage components.','wp-internals'),'',array('response'=>403));return;}
-        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){wp_die(esc_html__('A POST request is required.','wp-internals'),'',array('response'=>405));return;}
-        $id=$_POST['wpi_category']??'';$op=$_POST['wpi_operation']??'';
+        if((RequestInput::server('REQUEST_METHOD',''))!=='POST'){wp_die(esc_html__('A POST request is required.','wp-internals'),'',array('response'=>405));return;}
+        $id=RequestInput::post('wpi_category','');$op=RequestInput::post('wpi_operation','');
         if(!is_string($id)||!is_string($op)||!in_array($op,array('auto','update','refresh','advisory'),true)||
             ($op==='advisory'?$id!=='components.vulnerabilities':!in_array($id,Work::CATEGORIES,true))){
             wp_die(esc_html__('Unknown component action.','wp-internals'),'',array('response'=>400));return;
@@ -198,10 +201,10 @@ final class ComponentActions
             wp_die(esc_html__('Component action restricted.','wp-internals'),'',array('response'=>403));return;
         }
         check_admin_referer('wpi_component_work_'.$op.'_'.$id,'wpi_nonce');
-        $one=$_POST['wpi_one']??null;$tokens=$one!==null?array($one):($_POST['wpi_targets']??array());
-        $async=($_POST['wpi_async']??'')==='1';$state='restricted';
+        $one=RequestInput::post('wpi_one');$tokens=$one!==null?array($one):(RequestInput::postList('wpi_targets',Work::MAX_BATCH));
+        $async=(RequestInput::post('wpi_async',''))==='1';$state='restricted';
         if(is_array($tokens)&&count($tokens)<=Work::MAX_BATCH&&count(array_filter($tokens,array(Work::class,'validToken')))===count($tokens)&&
-            (!$async||$op==='advisory')&&(!in_array($op,array('update','advisory'),true)||($_POST['wpi_confirm']??'')==='1')){
+            (!$async||$op==='advisory')&&(!in_array($op,array('update','advisory'),true)||(RequestInput::post('wpi_confirm',''))==='1')){
             try{
                 if($op==='advisory'){if(count($tokens)===1)$state=ComponentAdvisory::scan(reset($tokens));}
                 else $state=Work::perform($id,$op,$tokens);

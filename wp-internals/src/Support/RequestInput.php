@@ -1,0 +1,91 @@
+<?php
+namespace UIBMS\WPInternals\Support;
+if (!defined('ABSPATH')) exit;
+
+/** Request-boundary normalization only. Callers still enforce their exact
+ * allowlists, permission checks, nonces and operation-specific bounds. */
+final class RequestInput
+{
+    const MAX_TEXT = 4096;
+
+    /** Missing fields retain the caller's default; malformed present fields
+     * return false, never the default. Do not repair a malformed command. */
+    public static function scalar(array $source, string $key, $default = null)
+    {
+        if (!isset($source[$key])) return $default;
+        return self::text($source[$key]);
+    }
+
+    private static function text($raw)
+    {
+        if (!is_string($raw)||strlen($raw)>self::MAX_TEXT) return false;
+        $value=wp_unslash($raw);
+        $clean=sanitize_text_field($value);
+        return is_string($clean)&&$clean===$value?$clean:false;
+    }
+
+    public static function get(string $key,$default=null)
+    {
+        return self::scalar($_GET,$key,$default);
+    }
+
+    /** Free-text search may be normalized. It is not a command, identifier,
+     * nonce or token; callers still apply their length and character policy. */
+    public static function search(string $key): string
+    {
+        $raw=$_GET[$key]??null;
+        if (!is_string($raw)||strlen($raw)>self::MAX_TEXT) return '';
+        return sanitize_text_field(wp_unslash($_GET[$key]));
+    }
+
+    public static function post(string $key,$default=null)
+    {
+        return self::scalar($_POST,$key,$default);
+    }
+
+    public static function server(string $key,$default=null)
+    {
+        return self::scalar($_SERVER,$key,$default);
+    }
+
+    /** PHP SAPI numeric metadata is not a string or a form field.
+     * Preserve the existing strict numeric type contract. */
+    public static function number(string $key): ?float
+    {
+        $raw=$_SERVER[$key]??null;
+        return (is_float($raw)||is_int($raw))&&is_finite((float)$raw)?(float)$raw:null;
+    }
+
+    private static function listField(array $source,string $key,int $max)
+    {
+        if (!isset($source[$key])) return array();
+        $raw=$source[$key];
+        if (!is_array($raw)||count($raw)>$max) return false;
+        $clean=array();
+        foreach ($raw as $index=>$value) {
+            $value=self::text($value);
+            if ($value===false) return false;
+            $clean[$index]=$value;
+        }
+        return $clean;
+    }
+    public static function getList(string $key,int $max)
+    {
+        return self::listField($_GET,$key,$max);
+    }
+    public static function postList(string $key,int $max)
+    {
+        return self::listField($_POST,$key,$max);
+    }
+
+    /** Preserve all keys for existing allowlists; invalid scalar fields remain
+     * false. Never recursively traverse arrays or accept them as scalars. */
+    private static function fields(array $source): array
+    {
+        $result=array();
+        foreach ($source as $key=>$value) $result[$key]=self::text($value);
+        return $result;
+    }
+    public static function getFields(): array {return self::fields($_GET);}
+    public static function postFields(): array {return self::fields($_POST);}
+}
