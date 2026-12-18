@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-18 | PC-10 | [Explicit prepared SQL replacements](PC-10-2026-12-18.md) |
 | 2026-12-18 | PC-F01 | [Site Information regression repair and whole-source audit](PC-F01-2026-12-18.md) |
 | 2026-12-18 | PC-09 | [Final residual Plugin Check cleanup](PC-09-2026-12-18.md) |
 | 2026-12-18 | PC-07/08 | [Licensing, metadata and residual review](PC-07-08-2026-12-18.md) |
