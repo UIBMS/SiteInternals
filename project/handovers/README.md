@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-18 | PC-07/08 | [Licensing, metadata and residual review](PC-07-08-2026-12-18.md) |
 | 2026-12-18 | PC-05/06 | [Internationalization, filesystem and native APIs](PC-05-06-2026-12-18.md) |
 | 2026-12-18 | PC-04 | [Output escaping and literal markup](PC-04-2026-12-18.md) |
 | 2026-12-18 | PC-02/03 | [Nonce, capability and SQL safety remediation](PC-02-03-2026-12-18.md) |

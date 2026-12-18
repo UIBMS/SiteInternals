@@ -19,4 +19,4 @@ WP Internals helps website owners understand and improve WordPress without requi
 
 See the [canonical current project status](https://github.com/UIBMS/WPInternals/blob/main/project/STATUS.md) for the verified build, deployment, current batch and next action. The intended first public alpha is 0.1.0, after DIA-11 acceptance. No public release or paid service is implied by these project documents.
 
-Repository: UIBMS/WPInternals. Plugin slug and text domain: wp-internals. Intended PHP namespace: UIBMS\\WPInternals. Public distribution, license terms, naming clearance and directory acceptance have not been finalized.
+Repository: UIBMS/WPInternals. Plugin slug and text domain: wp-internals. Intended PHP namespace: UIBMS\\WPInternals. The project's plugin code is licensed under [GPL-2.0-or-later](https://github.com/UIBMS/WPInternals/blob/main/LICENSE); bundled UIBMS CSS retains its MIT notice. Public release, naming clearance and directory acceptance have not been finalized.
