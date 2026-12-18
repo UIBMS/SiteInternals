@@ -4,20 +4,22 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 | Item | Last verified state |
 |---|---|
-| Product | WP Internals by UIBMS |
+| Product | Site Internals by UIBMS (previously WP Internals) |
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-10 — explicit prepared SQL replacements v0.0.64; merged, deployed and live snapshot verified |
-| Main / demo branch plugin version | 0.0.64 / 0.0.64; identical pinned product tree `ec7c2612fdbc4f90e4b6308fbaa28d138360ff58` |
-| Software PRs | [#184](https://github.com/UIBMS/WPInternals/pull/184) main merged; [#185](https://github.com/UIBMS/WPInternals/pull/185) demo merged |
-| Applicable validation | No routine CI; exact 29 placeholders and allowlisted positional arguments reviewed; pinned package/recovery and PHP syntax checks passed; live verification and explicit Site Information load passed; fresh manual Plugin Check and remaining active paths pending |
-| Live demo | btcy.eu v0.0.64 active and verified at 17:20:27 UTC via [run 50347658818](https://github.com/UIBMS/WPInternals/actions/runs/50347658818); owner-authorized populated Site Information AJAX refresh passed 17:20:29 UTC, database settings card present; scanner and preferences preserved |
-| Latest software handover | [PC-10](handovers/PC-10-2026-12-18.md) — final reported SQL warning correction and live snapshot verification |
+| Latest software batch | PC-11 — identity rebrand v0.0.65; source and demo promotion merged; live migration pending owner decision |
+| Main / demo branch plugin version | 0.0.65 / 0.0.65; identical pinned product tree `1baac7175bf7b958e4c7546f93b12273a9336466` under site-internals |
+| Software PRs | [#187](https://github.com/UIBMS/WPInternals/pull/187) main merged; [#188](https://github.com/UIBMS/WPInternals/pull/188) demo merged |
+| Applicable validation | No routine CI; exact 89-file package tree reviewed, PHP packaging syntax and pinned ZIP/recovery integrity passed. Authenticated prior active version verified; live identity migration stopped before upload because existing passive PHP collection consent would be revoked. |
+| Live demo | btcy.eu WP Internals v0.0.64 remains active; prior version and GET screens confirmed at 18:55:37 UTC via [run 50365330112](https://github.com/UIBMS/WPInternals/actions/runs/50365330112), attempt 2. v0.0.65 not installed or activated; no settings changed. Awaiting owner decision. |
+| Latest software handover | [PC-11](handovers/PC-11-2026-12-18.md) — rebrand and guarded migration status |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and broader runtime acceptance still pending; scope approval required |
+| Next proposed original milestone | DIA-08 — WordPress Optimizer; complete PC-11 demo migration and fresh manual Plugin Check first; scope approval required |
 
 ## Working state
+
+- PC-11: owner approved Site Internals by UIBMS, package slug and text domain `site-internals`, v0.0.65. Public directory search found no exact listing; slug reservation or trademark clearance unconfirmed. Keep existing admin URL, namespaces, persisted option/table/action/nonce keys and repository URL. Source and demo product trees identical; archive and PHP package syntax passed. Prior active v0.0.64 verified over authenticated native GET; migration stopped before upload because passive PHP sampling was enabled and native activation/deactivation revokes that grant. Await owner decision before changing sampling preference. No CI, active diagnostics, maintenance, new schedules or email.
 
 - PC-10: latest owner-provided Plugin Check report for v0.0.63 records 0 errors and 4 warnings (one SQL replacement-count flag and three branding flags). Replaced the array argument with 29 explicit positional arguments to the same fixed read-only allowlisted query; existing count guard and security protections unchanged. No additional suppression or rename. Target after recheck: 0 errors, 3 retained branding warnings; not a fresh verified count. Live v0.0.64 Site Information AJAX refresh populated cards including database settings; no CI, maintenance, new scan, schedule or email initiated.
 
@@ -66,7 +68,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Run fresh manual Plugin Check on verified v0.0.64 and owner functional review. Confirm actual residual findings after PC-10 (expected 0 errors and 3 branding warnings); confirm WordPress.org contributor account and resolve name/slug review before public submission. Propose DIA-08 — WordPress Optimizer scope after residual review. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
+Complete PC-11 guarded native identity migration after the owner decides how to handle the existing passive PHP collection consent. Require exclusive new activation, preserved visible controls and record history; do not activate both packages. Then fresh manual Plugin Check on v0.0.65 and owner functional review. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
 
 ## Record maintenance
 
