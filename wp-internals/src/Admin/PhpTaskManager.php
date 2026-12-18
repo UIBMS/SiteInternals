@@ -15,7 +15,7 @@ final class PhpTaskManager
         'opcache'=>array('OPcache','Cache occupancy')
     );
     const LANES=array('all'=>'All workloads','frontend'=>'Frontend','admin'=>'Administration','ajax'=>'AJAX','rest'=>'REST API','cron'=>'Cron','cli'=>'CLI','internals'=>'WP Internals');
-    private static function e(string $s): void {echo esc_html(__($s,'wp-internals'));}
+    private static function e(string $s): void {echo esc_html(TextCatalog::get($s));}
     public static function render(bool $allowed,callable $form): void
     {
         ?><section class="panel hero"><div class="head-copy"><?php Settings::icon('monitoring'); ?><div><h2><?php self::e('PHP'); ?></h2><p><?php self::e('Runtime status and performance of actual PHP activity.'); ?></p></div></div>

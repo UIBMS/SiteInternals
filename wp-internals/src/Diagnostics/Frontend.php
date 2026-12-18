@@ -18,7 +18,7 @@ final class Frontend
     public static function pages(): array
     {
         return get_posts(array('post_type'=>'page','post_status'=>'publish','has_password'=>false,
-            'numberposts'=>self::PAGE_LIMIT,'orderby'=>'ID','order'=>'DESC','suppress_filters'=>true,
+            'numberposts'=>self::PAGE_LIMIT,'orderby'=>'ID','order'=>'DESC',
             'no_found_rows'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false));
     }
 

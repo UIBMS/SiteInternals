@@ -29,7 +29,7 @@ final class DatabaseTaskManager
         return current_user_can('manage_options')&&current_user_can('view_site_health_checks')
             &&(!is_multisite()||(function_exists('is_super_admin')&&is_super_admin()));
     }
-    private static function e(string $s): void {echo esc_html(__($s,'wp-internals'));}
+    private static function e(string $s): void {echo esc_html(TextCatalog::get($s));}
     public static function handle(): void
     {
         nocache_headers();

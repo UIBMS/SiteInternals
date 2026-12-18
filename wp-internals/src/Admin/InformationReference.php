@@ -33,7 +33,6 @@ final class InformationReference
         'imagick'=>array('Connects PHP to ImageMagick for image resizing, conversion, metadata and other image operations.','book.imagick.php'),
         'imap'=>array('Connects to mail servers using IMAP and supported related mail protocols.','book.imap.php'),
         'intl'=>array('Uses ICU to support locale-aware formatting, Unicode operations and internationalized text.','book.intl.php'),
-        'ioncube loader'=>array('Runs PHP files protected with the ionCube Encoder, as required by some commercial applications.','https://www.ioncube.com/loaders.php'),
         'json'=>array('Encodes and decodes JSON data used in APIs, editor data and application settings.','book.json.php'),
         'ldap'=>array('Connects to LDAP directory services, often used for organizational authentication and lookup.','book.ldap.php'),
         'libxml'=>array('Provides shared XML parsing facilities used by several PHP XML extensions.','book.libxml.php'),
@@ -319,10 +318,14 @@ final class InformationReference
     );
     public static function extension(string $name): array
     {
-        $entry=self::EXTENSIONS[strtolower(trim($name))]??null;
+        $normalized=strtolower(trim($name));
+        $entry=self::EXTENSIONS[$normalized]??null;
+        if (!$entry && strpos($normalized,'loader')!==false) {
+            $entry=array(__('Provides runtime support for applications protected by a compatible commercial PHP encoder.','wp-internals'),null);
+        }
         if (!$entry) { return array(__('Loaded in this PHP runtime; its purpose is not covered by the bundled reference. Consult your hosting provider or the extension developer.','wp-internals'),null,null); }
-        $url=strpos($entry[1],'https://')===0?$entry[1]:self::PHP_DOC.$entry[1];
-        return array(__($entry[0],'wp-internals'),$url,__('Documentation','wp-internals'));
+        $url=empty($entry[1])?null:(strpos($entry[1],'https://')===0?$entry[1]:self::PHP_DOC.$entry[1]);
+        return array(TextCatalog::get($entry[0]),$url,$url?__('Documentation','wp-internals'):null);
     }
     public static function describe(string $section,array $row): array
     {
@@ -330,7 +333,7 @@ final class InformationReference
         if ($section==='wp-php-extensions') { return self::extension((string)$row[0]); }
         if (isset($row[4])&&is_array($row[4])) { return $row[4]; }
         if ($section==='wp-db-global' && isset(self::DATABASE[$key])) {
-            return array(__(self::DATABASE[$key][2],'wp-internals'),null,null);
+            return array(TextCatalog::get(self::DATABASE[$key][2]),null,null);
         }
         if ($section==='wp-php-files' && preg_match('/\Aini_[0-9]+\z/D',(string)$key)) {
             return array(__('Additional INI file reported as loaded by the current runtime. Its contents are not read.','wp-internals'),self::PHP_DOC.'configuration.file.php',__('Documentation','wp-internals'));
@@ -347,6 +350,6 @@ final class InformationReference
             $fallback=array('wp-plugins-active'=>'Plugin reported active by WordPress. No matched local description is available.','wp-plugins-inactive'=>'Plugin reported installed but inactive. No matched local description is available.','wp-mu-plugins'=>'Must-use plugin loaded automatically by WordPress. No matched local description is available.','wp-dropins'=>'Special-purpose WordPress drop-in. No matched local description is available.','wp-themes-inactive'=>'Installed theme that is not selected for this site. No matched local description is available.');
             $description=$fallback[$section]??'Value reported by the information collector. No more specific explanation is available in this build.';
         }
-        return array(__($description,'wp-internals'),$url,$url?__('Documentation','wp-internals'):null);
+        return array(TextCatalog::get($description),$url,$url?__('Documentation','wp-internals'):null);
     }
 }

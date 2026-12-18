@@ -16,14 +16,14 @@ use UIBMS\WPInternals\Diagnostics\Storage;
 /** Native GET navigation and separately authorized POST collection. */
 final class Components
 {
-    private static function t(string $s): string{return __($s,'wp-internals');}
+    private static function t(string $s): string{return TextCatalog::get($s);}
     private static function e($s): void{echo esc_html((string)$s);}
     public static function url(string $id,array $extra=array()): string
     {
         if(!isset(ComponentText::TITLES[$id]))$id='components.plugins';
         return admin_url('admin.php?'.http_build_query(array('page'=>'wp-internals','wpi_view'=>'components','wpi_category'=>$id)+$extra,'','&',PHP_QUERY_RFC3986));
     }
-    private static function value(string $v): string{return $v===''?self::t('Not verified'):$v;}
+    private static function value(string $v): string{return $v===''?__('Not verified', 'wp-internals'):$v;}
     public static function render(): void
     {
         if (!current_user_can('manage_options')) return;
@@ -52,7 +52,7 @@ final class Components
     }
     /** Visible narrow-layout labels; native table headers remain the accessible labels. */
     public static function cellLabel(string $label): void
-    {echo '<span class="wpi-component-cell-label" aria-hidden="true">'.esc_html(self::t($label)).'</span>';}
+    {echo '<span class="wpi-component-cell-label" aria-hidden="true">'.esc_html(TextCatalog::get($label)).'</span>';}
     public static function displayName(array $row): string
     {
         if($row['name']!==substr($row['id'],0,96))return $row['name'];
@@ -63,22 +63,22 @@ final class Components
     public static function componentName(array $row): void
     {
         ?><span class="wpi-component-name"><?php self::e(self::displayName($row)); ?></span><?php
-        if(self::displayName($row)!==$row['name']): ?><small class="wpi-component-id"><?php self::e(self::t('Recorded identifier; name unavailable')); ?></small><?php endif;
+        if(self::displayName($row)!==$row['name']): ?><small class="wpi-component-id"><?php self::e(__('Recorded identifier; name unavailable', 'wp-internals')); ?></small><?php endif;
     }
     public static function identityDetails(array $row,bool $metadataOnly=false): void
     {
-        ?><details class="wpi-component-identity"><summary aria-label="<?php echo esc_attr(self::t('Technical details').' — '.$row['name']); ?>"><?php self::e(self::t('Technical details')); ?></summary><small class="wpi-component-id"><?php self::e($row['id']); ?></small><?php if($metadataOnly): ?><small><?php self::e(self::t('Recorded metadata only')); ?></small><?php endif; ?></details><?php
+        ?><details class="wpi-component-identity"><summary aria-label="<?php echo esc_attr(__('Technical details', 'wp-internals').' — '.$row['name']); ?>"><?php self::e(__('Technical details', 'wp-internals')); ?></summary><small class="wpi-component-id"><?php self::e($row['id']); ?></small><?php if($metadataOnly): ?><small><?php self::e(__('Recorded metadata only', 'wp-internals')); ?></small><?php endif; ?></details><?php
     }
     /** UI-025 native inventory disclosure; title and technical identity from the same retained row. */
     private static function inventoryIdentity(array $row): void
     {
         ?><details class="wpi-component-record-identity">
-            <summary aria-label="<?php echo esc_attr(self::t('Technical details').' — '.$row['name']); ?>"><span class="wpi-component-record-title"><?php self::componentName($row); ?><small class="wpi-component-id"><?php self::e($row['kind']); ?></small></span></summary>
-            <div class="wpi-component-record-technical"><span class="wpi-component-cell-label"><?php self::e(self::t('Recorded identifier')); ?></span><small class="wpi-component-id"><?php self::e($row['id']); ?></small>
-                <small class="wpi-muted"><?php self::e(self::t('Recorded declarations, not a compatibility assessment.')); ?></small>
+            <summary aria-label="<?php echo esc_attr(__('Technical details', 'wp-internals').' — '.$row['name']); ?>"><span class="wpi-component-record-title"><?php self::componentName($row); ?><small class="wpi-component-id"><?php self::e($row['kind']); ?></small></span></summary>
+            <div class="wpi-component-record-technical"><span class="wpi-component-cell-label"><?php self::e(__('Recorded identifier', 'wp-internals')); ?></span><small class="wpi-component-id"><?php self::e($row['id']); ?></small>
+                <small class="wpi-muted"><?php self::e(__('Recorded declarations, not a compatibility assessment.', 'wp-internals')); ?></small>
                 <dl class="wpi-component-record-declarations">
                     <?php foreach(array('wp_min'=>'Declared WordPress minimum','php_min'=>'Declared PHP minimum','tested'=>'Declared tested up to') as $field=>$label): ?>
-                    <div><dt><?php self::e(self::t($label)); ?></dt><dd><?php self::e(self::value($row[$field])); ?></dd></div>
+                    <div><dt><?php self::e(TextCatalog::get($label)); ?></dt><dd><?php self::e(self::value($row[$field])); ?></dd></div>
                     <?php endforeach; ?>
                 </dl>
             </div>
@@ -99,11 +99,11 @@ final class Components
         )[$id]??array();
         $facts=EvidenceText::rows($finding,true);$visible=array();$technical=array();
         foreach($facts as $fact){
-            if(isset($primary[$fact[4]]))$visible[]=array(self::t($primary[$fact[4]]),$fact[1]);
+            if(isset($primary[$fact[4]]))$visible[]=array(TextCatalog::get($primary[$fact[4]]),$fact[1]);
             else $technical[]=$fact;
         }
         if($visible): ?><dl class="wpi-component-metrics"><?php foreach($visible as $fact): ?><div><dt><?php self::e($fact[0]); ?></dt><dd><?php self::e($fact[1]); ?></dd></div><?php endforeach; ?></dl><?php endif;
-        if($technical): ?><details class="wpi-component-disclosure"><summary><?php self::e(self::t('Technical summary')); ?></summary><dl class="wpi-component-facts"><?php foreach($technical as $fact): ?><dt><?php self::e($fact[0]); ?></dt><dd><?php self::e($fact[1]); ?></dd><?php endforeach; ?></dl></details><?php endif;
+        if($technical): ?><details class="wpi-component-disclosure"><summary><?php self::e(__('Technical summary', 'wp-internals')); ?></summary><dl class="wpi-component-facts"><?php foreach($technical as $fact): ?><dt><?php self::e($fact[0]); ?></dt><dd><?php self::e($fact[1]); ?></dd><?php endforeach; ?></dl></details><?php endif;
     }
     private static function record(array $r,string $id,string $filter,string $search,int $page,bool $older=false,?array $work=null): void
     {
@@ -117,42 +117,42 @@ final class Components
         });
         $pages=max(1,(int)ceil(count($rows)/20));$page=min(max(1,$page),$pages);
         $inventory=in_array($id,array('components.plugins','components.themes'),true);
-        ?><section class="panel stack wpi-component-report" aria-label="<?php self::e(self::t($older?'Last retained usable detail':'Recorded component detail')); ?>">
-            <h4><?php self::e(self::t($older?'Last retained usable detail (not a new result)':'Recorded component detail')); ?></h4>
-            <p class="wpi-muted"><?php self::e($r['at'].' UTC · '.($r['context']==='manual_cli'?self::t('Manual WP-CLI'):self::t('Manual web'))); ?></p>
-            <?php if(!$r['complete']||!$r['detail_complete']): ?><p><?php self::e(self::t('Incomplete or limited detail. The recorded rows are not a complete installation inventory.')); ?></p><?php endif; ?>
+        ?><section class="panel stack wpi-component-report" aria-label="<?php self::e(TextCatalog::get($older?'Last retained usable detail':'Recorded component detail')); ?>">
+            <h4><?php self::e(TextCatalog::get($older?'Last retained usable detail (not a new result)':'Recorded component detail')); ?></h4>
+            <p class="wpi-muted"><?php self::e($r['at'].' UTC · '.($r['context']==='manual_cli'?__('Manual WP-CLI', 'wp-internals'):__('Manual web', 'wp-internals'))); ?></p>
+            <?php if(!$r['complete']||!$r['detail_complete']): ?><p><?php self::e(__('Incomplete or limited detail. The recorded rows are not a complete installation inventory.', 'wp-internals')); ?></p><?php endif; ?>
             <?php if(!$older&&!in_array($id,array('components.files','components.ownership'),true)): ?>
-            <details class="wpi-component-disclosure"<?php if($filter!=='all'||$search!=='')echo ' open'; ?>><summary><?php self::e(self::t('Search and filter')); ?> · <?php self::e(count($rows)); ?></summary><form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" class="wpi-component-filter">
+            <details class="wpi-component-disclosure"<?php if($filter!=='all'||$search!=='')echo ' open'; ?>><summary><?php self::e(__('Search and filter', 'wp-internals')); ?> · <?php self::e(count($rows)); ?></summary><form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" class="wpi-component-filter">
                 <input type="hidden" name="page" value="wp-internals"><input type="hidden" name="wpi_view" value="components">
                 <input type="hidden" name="wpi_category" value="<?php echo esc_attr($id); ?>">
-                <label><?php self::e(self::t('Search retained names')); ?><input name="wpi_search" type="search" maxlength="96" value="<?php echo esc_attr($search); ?>"></label>
-                <label><?php self::e(self::t('Activation state')); ?><select name="wpi_filter">
+                <label><?php self::e(__('Search retained names', 'wp-internals')); ?><input name="wpi_search" type="search" maxlength="96" value="<?php echo esc_attr($search); ?>"></label>
+                <label><?php self::e(__('Activation state', 'wp-internals')); ?><select name="wpi_filter">
                     <?php foreach(array('all','active','network','inactive','parent','mu','dropin','missing_reference','unknown') as $v): ?>
-                        <option value="<?php echo esc_attr($v); ?>"<?php if($v===$filter)echo ' selected'; ?>><?php self::e($v==='all'?self::t('All states'):ComponentText::state($v)); ?></option>
+                        <option value="<?php echo esc_attr($v); ?>"<?php if($v===$filter)echo ' selected'; ?>><?php self::e($v==='all'?__('All states', 'wp-internals'):ComponentText::state($v)); ?></option>
                     <?php endforeach; ?>
-                </select></label><button type="submit"><?php self::e(self::t('Filter recorded detail')); ?></button>
+                </select></label><button type="submit"><?php self::e(__('Filter recorded detail', 'wp-internals')); ?></button>
             </form></details><?php endif; ?>
-            <p class="wpi-muted"><?php self::e(sprintf(self::t('%d retained rows match this selection.'),count($rows))); ?></p>
-            <?php if(!$rows): ?><p><?php self::e(self::t('No matching retained component detail. This is not proof that no issue exists.')); ?></p><?php else: ?>
+            <p class="wpi-muted"><?php self::e(sprintf(__('%d retained rows match this selection.', 'wp-internals'),count($rows))); ?></p>
+            <?php if(!$rows): ?><p><?php self::e(__('No matching retained component detail. This is not proof that no issue exists.', 'wp-internals')); ?></p><?php else: ?>
             <?php if($work!==null&&!$older)ComponentActions::bulkForm($id); ?>
-            <div class="wpi-component-table<?php if($inventory)echo ' wpi-component-inventory'; ?>"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(self::t('Component')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Recorded state')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Observed detail')); ?></th><?php if($work!==null&&!$older): ?><th role="columnheader" scope="col"><?php self::e(self::t('Auto-update')); ?></th><th role="columnheader" scope="col"><?php self::e(self::t('Update')); ?></th><?php endif; ?></tr></thead><tbody role="rowgroup">
+            <div class="wpi-component-table<?php if($inventory)echo ' wpi-component-inventory'; ?>"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Component', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Recorded state', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Observed detail', 'wp-internals')); ?></th><?php if($work!==null&&!$older): ?><th role="columnheader" scope="col"><?php self::e(__('Auto-update', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Update', 'wp-internals')); ?></th><?php endif; ?></tr></thead><tbody role="rowgroup">
             <?php foreach(array_slice($rows,($page-1)*20,20) as $row): ?>
                 <tr role="row"><th role="rowheader" scope="row"><?php if($inventory): self::inventoryIdentity($row); else: self::componentName($row); ?><small class="wpi-component-id"><?php self::e($row['kind']); ?></small><?php endif; ?></th>
-                    <td role="cell" class="wpi-component-state"><?php self::cellLabel('Recorded state'); ?><span><?php self::e(ComponentText::state($row['state'])); ?></span><span class="wpi-component-version"><?php self::e(self::t('Version').': '.self::value($row['version'])); ?></span></td>
+                    <td role="cell" class="wpi-component-state"><?php self::cellLabel('Recorded state'); ?><span><?php self::e(ComponentText::state($row['state'])); ?></span><span class="wpi-component-version"><?php self::e(__('Version', 'wp-internals').': '.self::value($row['version'])); ?></span></td>
                     <td role="cell" class="wpi-component-observed"><?php self::cellLabel('Observed detail'); ?><?php if($row['issue']!=='none'): ?><p><?php self::e(ComponentText::issue($row['issue'])); ?></p><?php endif; ?>
-                        <?php if($id==='components.updates'): ?><p><?php self::e(ComponentText::update($row['update'])); ?><?php if($row['new_version']!==''): ?> · <span class="wpi-component-version"><?php self::e($row['new_version']); ?></span><?php endif; ?></p><small><?php self::e(self::t('Stored auto-update selection').': '.self::t(array('enabled'=>'Enabled','disabled'=>'Disabled','unknown'=>'Not verified')[$row['preference']])); ?></small>
-                        <?php elseif($id==='components.requirements'): ?><small><?php self::e(self::t('Requires WordPress').': '.self::value($row['wp_min'])); ?><br><?php self::e(self::t('Requires PHP').': '.self::value($row['php_min'])); ?><br><?php self::e(self::t('Tested up to').': '.self::value($row['tested'])); ?></small>
-                        <?php elseif($id==='components.dependencies'): ?><small><?php self::e(self::t('Declared slugs').': '.($row['deps']?implode(', ',$row['deps']):self::t('None recorded'))); ?></small>
-                        <?php elseif($row['kind']==='theme'): ?><small><?php self::e(self::t(array('block'=>'Block template observed','classic'=>'Classic metadata','unknown'=>'Theme type unverified')[$row['format']])); ?><?php if($row['parent']!==''){self::e(' · '.self::t('Declared parent').': '.$row['parent']);} ?></small>
+                        <?php if($id==='components.updates'): ?><p><?php self::e(ComponentText::update($row['update'])); ?><?php if($row['new_version']!==''): ?> · <span class="wpi-component-version"><?php self::e($row['new_version']); ?></span><?php endif; ?></p><small><?php self::e(__('Stored auto-update selection', 'wp-internals').': '.TextCatalog::get(array('enabled'=>'Enabled','disabled'=>'Disabled','unknown'=>'Not verified')[$row['preference']])); ?></small>
+                        <?php elseif($id==='components.requirements'): ?><small><?php self::e(__('Requires WordPress', 'wp-internals').': '.self::value($row['wp_min'])); ?><br><?php self::e(__('Requires PHP', 'wp-internals').': '.self::value($row['php_min'])); ?><br><?php self::e(__('Tested up to', 'wp-internals').': '.self::value($row['tested'])); ?></small>
+                        <?php elseif($id==='components.dependencies'): ?><small><?php self::e(__('Declared slugs', 'wp-internals').': '.($row['deps']?implode(', ',$row['deps']):__('None recorded', 'wp-internals'))); ?></small>
+                        <?php elseif($row['kind']==='theme'): ?><small><?php self::e(TextCatalog::get(array('block'=>'Block template observed','classic'=>'Classic metadata','unknown'=>'Theme type unverified')[$row['format']])); ?><?php if($row['parent']!==''){self::e(' · '.__('Declared parent', 'wp-internals').': '.$row['parent']);} ?></small>
                         <?php endif; ?>
                         <?php if(!$inventory): self::identityDetails($row,$row['issue']==='none'&&$row['kind']!=='theme'&&!in_array($id,array('components.updates','components.requirements','components.dependencies'),true));
-                        elseif($row['issue']==='none'&&$row['kind']!=='theme'): ?><small><?php self::e(self::t('Recorded metadata only')); ?></small><?php endif; ?>
+                        elseif($row['issue']==='none'&&$row['kind']!=='theme'): ?><small><?php self::e(__('Recorded metadata only', 'wp-internals')); ?></small><?php endif; ?>
                     </td><?php if($work!==null&&!$older)ComponentActions::rowControls($id,$row,$work); ?></tr>
             <?php endforeach; ?></tbody></table></div><?php endif; ?>
             <?php if(!$older&&$pages>1): ?><div class="cluster">
-                <?php if($page>1): ?><a href="<?php echo esc_url(self::url($id,array('wpi_filter'=>$filter,'wpi_search'=>$search,'wpi_page'=>$page-1))); ?>"><?php self::e(self::t('Previous page')); ?></a><?php endif; ?>
-                <span><?php self::e(sprintf(self::t('Page %d of %d'),$page,$pages)); ?></span>
-                <?php if($page<$pages): ?><a href="<?php echo esc_url(self::url($id,array('wpi_filter'=>$filter,'wpi_search'=>$search,'wpi_page'=>$page+1))); ?>"><?php self::e(self::t('Next page')); ?></a><?php endif; ?>
+                <?php if($page>1): ?><a href="<?php echo esc_url(self::url($id,array('wpi_filter'=>$filter,'wpi_search'=>$search,'wpi_page'=>$page-1))); ?>"><?php self::e(__('Previous page', 'wp-internals')); ?></a><?php endif; ?>
+                <span><?php self::e(sprintf(__('Page %d of %d', 'wp-internals'),$page,$pages)); ?></span>
+                <?php if($page<$pages): ?><a href="<?php echo esc_url(self::url($id,array('wpi_filter'=>$filter,'wpi_search'=>$search,'wpi_page'=>$page+1))); ?>"><?php self::e(__('Next page', 'wp-internals')); ?></a><?php endif; ?>
             </div><?php endif; ?>
         </section><?php
     }
@@ -174,10 +174,10 @@ final class Components
     public static function workspace(string $id,bool $allowed,?array $summary,?array $latest,?array $usable,array $choices=array(),string $filter='all',string $search='',int $page=1,?array $work=null): void
     {
         ?><section id="wpi-components" class="stack<?php if(in_array($id,array('components.plugins','components.themes'),true))echo ' wpi-component-inventory-view'; ?>" aria-labelledby="wpi-components-heading">
-            <header class="panel wpi-section-head"><div><h2 id="wpi-components-heading"><?php self::e(self::t('Themes & Plugins')); ?></h2>
-                <p class="wpi-muted"><?php self::e(self::t('On-demand native component diagnostics. Opening this page never scans files, refreshes updates or changes components.')); ?></p></div></header>
+            <header class="panel wpi-section-head"><div><h2 id="wpi-components-heading"><?php self::e(__('Themes & Plugins', 'wp-internals')); ?></h2>
+                <p class="wpi-muted"><?php self::e(__('On-demand native component diagnostics. Opening this page never scans files, refreshes updates or changes components.', 'wp-internals')); ?></p></div></header>
             <div class="wpi-component-layout">
-                <nav class="wpi-component-navigation" aria-label="<?php self::e(self::t('Component diagnostic categories')); ?>">
+                <nav class="wpi-component-navigation" aria-label="<?php self::e(__('Component diagnostic categories', 'wp-internals')); ?>">
                     <?php foreach(array(
                         'Inventory'=>array('components.plugins','components.themes','components.special'),
                         'Assessment'=>array('components.requirements','components.dependencies','components.vulnerabilities'),
@@ -185,7 +185,7 @@ final class Components
                         'Inspection'=>array('components.files','components.ownership')
                     ) as $label=>$categories): ?>
                     <div class="wpi-component-nav-group">
-                        <p class="wpi-component-nav-label"><?php self::e(self::t($label)); ?></p>
+                        <p class="wpi-component-nav-label"><?php self::e(TextCatalog::get($label)); ?></p>
                         <?php foreach($categories as $category): ?>
                         <a class="wpi-component-nav-link" href="<?php echo esc_url(self::url($category)); ?>"<?php if($category===$id)echo ' aria-current="page"'; ?>>
                             <?php self::navIcon($category); ?><span class="wpi-component-nav-title"><?php self::e(ComponentText::title($category)); ?></span>
@@ -201,8 +201,8 @@ final class Components
                         ComponentActions::advisoryWorkspace($allowed,$work['items']??null,$work['reports']??null);
                     else: ?>
                     <section class="panel stack wpi-component-toolbar"><h3><?php if(in_array($id,array('components.plugins','components.themes'),true))self::navIcon($id); self::e(ComponentText::title($id)); ?></h3>
-                    <?php if(!$allowed): ?><p role="status"><?php self::e(self::t('Component diagnostics restricted. Installation-wide inventory requires native component capabilities and network authority on multisite.')); ?></p>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=site_info')); ?>"><?php self::e(self::t('Open Site information')); ?></a>
+                    <?php if(!$allowed): ?><p role="status"><?php self::e(__('Component diagnostics restricted. Installation-wide inventory requires native component capabilities and network authority on multisite.', 'wp-internals')); ?></p>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=site_info')); ?>"><?php self::e(__('Open Site information', 'wp-internals')); ?></a>
                     <?php else:
                         $selected=in_array($id,array('components.files','components.ownership'),true); ?>
                         <div class="wpi-component-work-controls">
@@ -210,19 +210,19 @@ final class Components
                         <form class="wpi-action wpi-component-run" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                             <input type="hidden" name="action" value="wpi_run_diagnostics">
                             <?php wp_nonce_field('wpi_run_components_'.$id,'wpi_nonce',false); ?>
-                            <?php if($selected): ?><label><?php self::e(self::t('Component from retained inventory')); ?><select name="wpi_choice" required>
-                                <option value=""><?php self::e(self::t('Select component')); ?></option>
+                            <?php if($selected): ?><label><?php self::e(__('Component from retained inventory', 'wp-internals')); ?><select name="wpi_choice" required>
+                                <option value=""><?php self::e(__('Select component', 'wp-internals')); ?></option>
                                 <?php foreach($choices as $token=>$row): ?><option value="<?php echo esc_attr($token); ?>"><?php self::e($row['name'].' · '.$row['kind'].' · '.$row['id']); ?></option><?php endforeach; ?>
                             </select></label><?php endif; ?>
-                            <button type="submit" class="primary" name="wpi_group" value="<?php echo esc_attr($id); ?>"><?php self::e(self::t('Run selected check')); ?></button>
+                            <button type="submit" class="primary" name="wpi_group" value="<?php echo esc_attr($id); ?>"><?php self::e(__('Run selected check', 'wp-internals')); ?></button>
                         </form>
-                        <?php else: ?><p><?php self::e(self::t('Run an authorized inventory check first. Only complete retained component identities can be selected.')); ?></p><?php endif; ?>
+                        <?php else: ?><p><?php self::e(__('Run an authorized inventory check first. Only complete retained component identities can be selected.', 'wp-internals')); ?></p><?php endif; ?>
                         <?php if($work!==null)ComponentActions::maintenanceControls($id); ?>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area=components&wpi_check='.$id.'&wpi_lane=manual_web')); ?>"><?php self::e(self::t('Review recorded history')); ?></a>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area=components&wpi_check='.$id.'&wpi_lane=manual_web')); ?>"><?php self::e(__('Review recorded history', 'wp-internals')); ?></a>
                         </div>
-                        <?php if($work!==null): ?><small class="wpi-muted"><?php self::e(self::t('Native update checks may send component metadata and site context to configured providers.')); ?></small><?php endif; ?>
+                        <?php if($work!==null): ?><small class="wpi-muted"><?php self::e(__('Native update checks may send component metadata and site context to configured providers.', 'wp-internals')); ?></small><?php endif; ?>
                     <?php endif; ?>
-                    <details class="wpi-component-disclosure"><summary><?php self::e(self::t('About diagnostics'.($work!==null?' and native maintenance':''))); ?></summary>
+                    <details class="wpi-component-disclosure"><summary><?php self::e(TextCatalog::get('About diagnostics'.($work!==null?' and native maintenance':''))); ?></summary>
                         <p><?php self::e(ComponentText::explanation($id)); ?></p>
                         <?php if($work!==null&&$allowed)ComponentActions::maintenanceExplanation(); ?>
                     </details>
@@ -230,14 +230,14 @@ final class Components
                     <?php if($work!==null&&$allowed)ComponentActions::maintenance($id,$work,null,true); ?>
                     <?php if($allowed): ?>
                         <?php if($summary!==null): $f=$summary['finding']; ?>
-                        <section class="panel stack"><h4><?php self::e(self::t('Latest recorded summary')); ?></h4>
-                            <p class="wpi-muted"><?php self::e($f['measured_at'].' UTC · '.self::t($f['status']==='warning'?'Needs attention':($f['status']==='information'?'Information':($f['status']==='restricted'?'Restricted':'Not verified')))); ?></p>
+                        <section class="panel stack"><h4><?php self::e(__('Latest recorded summary', 'wp-internals')); ?></h4>
+                            <p class="wpi-muted"><?php self::e($f['measured_at'].' UTC · '.TextCatalog::get($f['status']==='warning'?'Needs attention':($f['status']==='information'?'Information':($f['status']==='restricted'?'Restricted':'Not verified')))); ?></p>
                             <p><?php self::e(ComponentText::description($f)); ?></p>
                             <?php self::summaryFacts($f,$id); ?>
                         </section>
-                        <?php else: ?><section class="panel"><h4><?php self::e(self::t('No recorded component observation')); ?></h4><p><?php self::e(self::t('Run the selected check to collect local evidence. No discovery occurs on this page.')); ?></p></section><?php endif; ?>
+                        <?php else: ?><section class="panel"><h4><?php self::e(__('No recorded component observation', 'wp-internals')); ?></h4><p><?php self::e(__('Run the selected check to collect local evidence. No discovery occurs on this page.', 'wp-internals')); ?></p></section><?php endif; ?>
                         <?php if($latest!==null&&$summary!==null&&$latest['run']===$summary['run']): self::record($latest,$id,$filter,$search,$page,false,$work);
-                        elseif($summary!==null): ?><p class="panel" role="status"><?php self::e(self::t('Matching detailed report is unavailable for the latest summary. Earlier detail must not be interpreted as the latest result.')); ?></p><?php endif; ?>
+                        elseif($summary!==null): ?><p class="panel" role="status"><?php self::e(__('Matching detailed report is unavailable for the latest summary. Earlier detail must not be interpreted as the latest result.', 'wp-internals')); ?></p><?php endif; ?>
                         <?php if($usable!==null&&($latest===null||$summary===null||$latest['run']!==$summary['run']||$latest['run']!==$usable['run'])):
                             self::record($usable,$id,'all','',1,true);
                         endif; ?>

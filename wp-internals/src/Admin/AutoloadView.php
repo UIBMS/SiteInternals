@@ -9,7 +9,7 @@ use UIBMS\WPInternals\Diagnostics\AutoloadManager as Work;
 
 final class AutoloadView
 {
-    private static function t(string $s): string {return __($s,'wp-internals');}
+    private static function t(string $s): string {return TextCatalog::get($s);}
     private static function e($s): void {echo esc_html((string)$s);}
     private static function url(): string {return admin_url('admin.php?page=wp-internals&wpi_view=database');}
     private static function hidden(string $k,string $v): void
@@ -23,7 +23,7 @@ final class AutoloadView
     }
     private static function text(string $code): string
     {
-        return self::t(array('preview'=>'Review the proposed change below. Nothing has changed.',
+        return TextCatalog::get(array('preview'=>'Review the proposed change below. Nothing has changed.',
             'completed'=>'The autoload flag was changed and the unchanged payload verified.',
             'cancelled'=>'Preview cancelled. Nothing has changed.',
             'restricted'=>'Autoload changes are unavailable for this configuration.',
@@ -84,48 +84,48 @@ final class AutoloadView
 
     private static function renderPlan(array $p): void
     {
-        ?><section class="panel stack wpi-autoload-review" aria-label="<?php self::e(self::t('Autoload change preview')); ?>">
-            <h3><?php self::e(self::t('Review autoload change')); ?></h3>
+        ?><section class="panel stack wpi-autoload-review" aria-label="<?php self::e(__('Autoload change preview', 'wp-internals')); ?>">
+            <h3><?php self::e(__('Review autoload change', 'wp-internals')); ?></h3>
             <p><strong class="wpi-autoload-name"><?php self::e($p['name']); ?></strong> — <?php self::e($p['from'].' → '.$p['to']); ?> (<?php self::e(size_format($p['bytes'],1)); ?>)</p>
-            <p class="wpi-muted"><?php self::e(self::t('Only the autoload flag will change. Disabling may create extra option reads; enabling may add memory and database payload. Confirm the owning component supports this change. A preview is valid for five minutes and one use only.')); ?></p>
+            <p class="wpi-muted"><?php self::e(__('Only the autoload flag will change. Disabling may create extra option reads; enabling may add memory and database payload. Confirm the owning component supports this change. A preview is valid for five minutes and one use only.', 'wp-internals')); ?></p>
             <?php self::begin('execute',$p['token']); ?>
-            <label><input type="checkbox" name="wpi_al_backup" value="1" required> <?php self::e(self::t('I have a verified recovery backup.')); ?></label>
-            <label><input type="checkbox" name="wpi_al_confirm" value="1" required> <?php self::e(self::t('I authorize this individual flag change and accept the compatibility risk.')); ?></label>
-            <button type="submit" class="primary"><?php self::e(self::t('Apply autoload change')); ?></button></form>
-            <?php self::begin('cancel',$p['token']); ?><button type="submit"><?php self::e(self::t('Cancel preview')); ?></button></form>
+            <label><input type="checkbox" name="wpi_al_backup" value="1" required> <?php self::e(__('I have a verified recovery backup.', 'wp-internals')); ?></label>
+            <label><input type="checkbox" name="wpi_al_confirm" value="1" required> <?php self::e(__('I authorize this individual flag change and accept the compatibility risk.', 'wp-internals')); ?></label>
+            <button type="submit" class="primary"><?php self::e(__('Apply autoload change', 'wp-internals')); ?></button></form>
+            <?php self::begin('cancel',$p['token']); ?><button type="submit"><?php self::e(__('Cancel preview', 'wp-internals')); ?></button></form>
         </section><?php
     }
 
     private static function renderInventory(array $r): void
     {
         ?><div class="wpi-autoload-summary cluster">
-            <div><small><?php self::e(self::t('Inspected options')); ?></small><strong><?php self::e(count($r['items'])); ?></strong></div>
-            <div><small><?php self::e(self::t('Autoloaded in window')); ?></small><strong><?php self::e($r['enabled']); ?></strong></div>
-            <div><small><?php self::e(self::t('Autoloaded payload in window')); ?></small><strong><?php self::e(size_format($r['bytes'],1)); ?></strong></div>
+            <div><small><?php self::e(__('Inspected options', 'wp-internals')); ?></small><strong><?php self::e(count($r['items'])); ?></strong></div>
+            <div><small><?php self::e(__('Autoloaded in window', 'wp-internals')); ?></small><strong><?php self::e($r['enabled']); ?></strong></div>
+            <div><small><?php self::e(__('Autoloaded payload in window', 'wp-internals')); ?></small><strong><?php self::e(size_format($r['bytes'],1)); ?></strong></div>
         </div>
-        <p class="wpi-muted"><?php self::e(self::t('Stored database bytes, not measured PHP memory. Newest option IDs first, sorted by size inside each window. Other options may exist; these are not site-wide totals.')); ?> <?php self::e(gmdate('Y-m-d H:i:s',$r['at']).' UTC'); ?></p>
-        <?php if ($r['unknown']): ?><p><?php self::e(sprintf(self::t('%d options have unrecognized autoload flags.'),$r['unknown'])); ?></p><?php endif; ?>
-        <h3><?php self::e(self::t('Optimization advice')); ?></h3>
+        <p class="wpi-muted"><?php self::e(__('Stored database bytes, not measured PHP memory. Newest option IDs first, sorted by size inside each window. Other options may exist; these are not site-wide totals.', 'wp-internals')); ?> <?php self::e(gmdate('Y-m-d H:i:s',$r['at']).' UTC'); ?></p>
+        <?php if ($r['unknown']): ?><p><?php self::e(sprintf(__('%d options have unrecognized autoload flags.', 'wp-internals'),$r['unknown'])); ?></p><?php endif; ?>
+        <h3><?php self::e(__('Optimization advice', 'wp-internals')); ?></h3>
         <p><?php self::e($r['bytes']>=800000
-            ?self::t('This window alone contains at least 800 KB of autoloaded payload. Review the largest rarely used options with their owning component. This is a review threshold, not a diagnosis of site speed.')
-            :self::t('Review larger autoloaded options only if they are rarely needed. Size does not establish that an option is unused or safe to disable.')); ?></p>
-        <p class="wpi-muted"><?php self::e(self::t('When comparing changes, repeat the same inspection and check the affected site functionality. Use the existing database checks for transient, revision and table observations; maintenance remains separately authorized.')); ?></p>
-        <?php if (!$r['items']): ?><p><?php self::e(self::t('No option rows were found in this window.')); ?></p><?php endif; ?>
+            ?__('This window alone contains at least 800 KB of autoloaded payload. Review the largest rarely used options with their owning component. This is a review threshold, not a diagnosis of site speed.', 'wp-internals')
+            :__('Review larger autoloaded options only if they are rarely needed. Size does not establish that an option is unused or safe to disable.', 'wp-internals')); ?></p>
+        <p class="wpi-muted"><?php self::e(__('When comparing changes, repeat the same inspection and check the affected site functionality. Use the existing database checks for transient, revision and table observations; maintenance remains separately authorized.', 'wp-internals')); ?></p>
+        <?php if (!$r['items']): ?><p><?php self::e(__('No option rows were found in this window.', 'wp-internals')); ?></p><?php endif; ?>
         <div class="wpi-autoload-list">
         <?php foreach ($r['items'] as $item): ?>
-            <section class="wpi-autoload-row" aria-label="<?php self::e($item['name']!==''?$item['name']:self::t('Protected option')); ?>">
-                <div><strong class="wpi-autoload-name"><?php self::e($item['name']!==''?$item['name']:self::t('Protected option (name hidden)')); ?></strong>
-                    <small><?php self::e(sprintf(self::t('Option ID %d'),$item['id'])); ?></small></div>
-                <div><small><?php self::e(self::t('Stored payload')); ?></small><strong><?php self::e(size_format($item['bytes'],1)); ?></strong></div>
-                <div><small><?php self::e(self::t('Autoload')); ?></small><strong><?php self::e(self::t(array('enabled'=>'Enabled','disabled'=>'Disabled','unknown'=>'Unknown')[$item['status']])); ?></strong>
+            <section class="wpi-autoload-row" aria-label="<?php self::e($item['name']!==''?$item['name']:__('Protected option', 'wp-internals')); ?>">
+                <div><strong class="wpi-autoload-name"><?php self::e($item['name']!==''?$item['name']:__('Protected option (name hidden)', 'wp-internals')); ?></strong>
+                    <small><?php self::e(sprintf(__('Option ID %d', 'wp-internals'),$item['id'])); ?></small></div>
+                <div><small><?php self::e(__('Stored payload', 'wp-internals')); ?></small><strong><?php self::e(size_format($item['bytes'],1)); ?></strong></div>
+                <div><small><?php self::e(__('Autoload', 'wp-internals')); ?></small><strong><?php self::e(TextCatalog::get(array('enabled'=>'Enabled','disabled'=>'Disabled','unknown'=>'Unknown')[$item['status']])); ?></strong>
                     <?php if ($item['flag']!==''): ?><small><?php self::e($item['flag']); ?></small><?php endif; ?></div>
                 <div><?php if ($item['eligible']): self::previewButton($item['id'],$item['status']==='enabled'?'disable':'enable',
-                    $item['status']==='enabled'?self::t('Review disable'):self::t('Review enable'));
-                    else: ?><small><?php self::e(self::t('Inspection only')); ?></small><?php endif; ?></div>
+                    $item['status']==='enabled'?__('Review disable', 'wp-internals'):__('Review enable', 'wp-internals'));
+                    else: ?><small><?php self::e(__('Inspection only', 'wp-internals')); ?></small><?php endif; ?></div>
             </section>
         <?php endforeach; ?>
         </div>
-        <div class="cluster"><?php if ($r['next']): self::inspectLink($r['next'],self::t('Inspect next window')); endif; self::inspectLink(0,self::t('Inspect newest options')); ?></div><?php
+        <div class="cluster"><?php if ($r['next']): self::inspectLink($r['next'],__('Inspect next window', 'wp-internals')); endif; self::inspectLink(0,__('Inspect newest options', 'wp-internals')); ?></div><?php
     }
 
     /** Existing retained findings only; no new query, scan or recommendation
@@ -142,20 +142,20 @@ final class AutoloadView
             $code=$finding['code']??'';
             $text='';
             if ($code==='database_options_observed'&&isset($e['autoload_bytes'],$e['sampled_rows'])&&is_numeric($e['autoload_bytes'])&&is_int($e['sampled_rows'])) {
-                $text=sprintf(self::t('The recorded %1$d-row option sample contained %2$s of autoloaded payload. Inspect individual options before considering changes.'),$e['sampled_rows'],size_format($e['autoload_bytes'],1));
+                $text=sprintf(__('The recorded %1$d-row option sample contained %2$s of autoloaded payload. Inspect individual options before considering changes.', 'wp-internals'),$e['sampled_rows'],size_format($e['autoload_bytes'],1));
             } elseif ($code==='database_transients_observed'&&is_int($e['expired_markers']??null)&&$e['expired_markers']>0) {
-                $text=sprintf(self::t('%d expired timeout markers were recorded. Review expired transient cleanup only for verified local pairs; external cache data remains excluded.'),$e['expired_markers']);
+                $text=sprintf(__('%d expired timeout markers were recorded. Review expired transient cleanup only for verified local pairs; external cache data remains excluded.', 'wp-internals'),$e['expired_markers']);
             } elseif ($code==='database_revisions_observed'&&is_int($e['revisions']??null)&&$e['revisions']>0) {
-                $text=sprintf(self::t('%d recent revision rows were recorded, including autosaves. Review retention requirements; revisions provide recovery and the sample is not a deletion list.'),$e['revisions']);
+                $text=sprintf(__('%d recent revision rows were recorded, including autosaves. Review retention requirements; revisions provide recovery and the sample is not a deletion list.', 'wp-internals'),$e['revisions']);
             } elseif (in_array($code,array('database_tables_observed','database_tables_partial'),true)) {
-                if ($code==='database_tables_partial') $text=self::t('Table metadata was incomplete. Confirm database visibility and permissions before considering optimization.');
+                if ($code==='database_tables_partial') $text=__('Table metadata was incomplete. Confirm database visibility and permissions before considering optimization.', 'wp-internals');
                 elseif (($e['non_innodb_tables']??0)>0||($e['non_utf8mb4_tables']??0)>0||($e['collation_variants']??0)>1)
-                    $text=self::t('The recorded table metadata shows engine or collation differences. Review these with your host; no automatic conversion is recommended.');
+                    $text=__('The recorded table metadata shows engine or collation differences. Review these with your host; no automatic conversion is recommended.', 'wp-internals');
             }
             if ($text!=='') $advice[]=array($text,$finding['measured_at']);
         }
         if (!$advice) return;
-        ?><details><summary><?php self::e(self::t('Advice from recorded database checks')); ?></summary>
+        ?><details><summary><?php self::e(__('Advice from recorded database checks', 'wp-internals')); ?></summary>
             <?php foreach ($advice as $a): ?><p><?php self::e($a[0]); ?><small class="wpi-muted"> — <?php self::e($a[1].' UTC'); ?></small></p><?php endforeach; ?>
         </details><?php
     }
@@ -163,12 +163,12 @@ final class AutoloadView
     public static function render(array $findings=array()): void
     {
         ?><section class="panel stack wpi-autoload" id="wpi-autoload">
-            <h2><?php self::e(self::t('Autoload Manager & Optimization Advisor')); ?></h2>
-            <p class="wpi-muted"><?php self::e(self::t('Inspect individual stored options and review their autoload flags. WordPress normally loads autoloaded settings together on startup. No option values are displayed or deleted.')); ?></p>
+            <h2><?php self::e(__('Autoload Manager & Optimization Advisor', 'wp-internals')); ?></h2>
+            <p class="wpi-muted"><?php self::e(__('Inspect individual stored options and review their autoload flags. WordPress normally loads autoloaded settings together on startup. No option values are displayed or deleted.', 'wp-internals')); ?></p>
             <?php if (!Work::permitted()): ?><p><?php self::e(self::text('restricted')); ?></p><?php else:
                 $allowed=Work::mutationSupported();
-                if (!$allowed): ?><p><?php self::e(self::t('Inspection only: changing flags requires native single-site configuration, standard autoload selection and no external object cache.')); ?></p><?php endif;
-                self::inspectLink(0,self::t('Inspect options'));
+                if (!$allowed): ?><p><?php self::e(__('Inspection only: changing flags requires native single-site configuration, standard autoload selection and no external object cache.', 'wp-internals')); ?></p><?php endif;
+                self::inspectLink(0,__('Inspect options', 'wp-internals'));
                 self::recordedAdvice($findings);
                 $code=RequestInput::get('wpi_al_result');
                 if (is_string($code)&&in_array($code,array('cancelled','restricted','protected','stale','busy','storage','confirmation','unconfirmed','unavailable'),true)):
@@ -182,14 +182,14 @@ final class AutoloadView
                         if ($entry['token']===$recordToken&&$entry['status']==='completed') { ?><p role="status"><?php self::e(self::text('completed')); ?></p><?php break; }
                     }
                     if ($s['history']): ?>
-                        <details><summary><?php self::e(self::t('Recent autoload changes & recovery')); ?></summary>
-                        <p class="wpi-muted"><?php self::e(self::t('Up to 20 retained site operations. A restore requires a fresh preview and unchanged option identity, payload and flag. Keep your independent backup.')); ?></p>
+                        <details><summary><?php self::e(__('Recent autoload changes & recovery', 'wp-internals')); ?></summary>
+                        <p class="wpi-muted"><?php self::e(__('Up to 20 retained site operations. A restore requires a fresh preview and unchanged option identity, payload and flag. Keep your independent backup.', 'wp-internals')); ?></p>
                         <?php $seen=array();foreach (array_reverse($s['history']) as $record):
                             ?><div class="wpi-autoload-row"><div><strong class="wpi-autoload-name"><?php self::e($record['name']); ?></strong>
                             <small><?php self::e(gmdate('Y-m-d H:i:s',$record['at']).' UTC'); ?></small></div>
                             <div><?php self::e($record['from'].' → '.$record['to']); ?></div>
                             <div><?php self::e(self::text($record['status'])); ?></div>
-                            <div><?php if ($allowed&&!isset($seen[$record['id']])&&$record['status']==='completed') self::previewButton($record['id'],'restore',self::t('Review restore'),$record['token']); ?></div></div>
+                            <div><?php if ($allowed&&!isset($seen[$record['id']])&&$record['status']==='completed') self::previewButton($record['id'],'restore',__('Review restore', 'wp-internals'),$record['token']); ?></div></div>
                             <?php $seen[$record['id']]=true;endforeach; ?>
                         </details><?php
                     endif;
