@@ -3,7 +3,7 @@ on:
   push:
     branches: ['demo/btcy-eu']
     paths:
-      - 'wp-internals/**'
+      - 'site-internals/**'
       - 'ci/demo/**'
       - '.github/workflows/demo-preview.yml'
   workflow_dispatch:
@@ -32,21 +32,21 @@ jobs:
           expected="$(python3 -c 'import json;print(json.load(open("ci/demo/preview-release.json"))["target"]["plugin_tree"])')"
           source_commit="$(python3 -c 'import json;print(json.load(open("ci/demo/preview-release.json"))["target"]["source_commit"])')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$source_commit" =~ ^[0-9a-f]{40}$ && "$expected" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git rev-parse HEAD:wp-internals)" = "$expected"
-          test "$(git rev-parse "$source_commit:wp-internals")" = "$expected"
+          test "$(git rev-parse HEAD:site-internals)" = "$expected"
+          test "$(git rev-parse "$source_commit:site-internals")" = "$expected"
           test "$(bash scripts/version.sh)" = "$version"
           # Local PHP unavailable: essential packaging syntax preflight, not automated test suite.
-          find wp-internals -name '*.php' -print0 | xargs -0 -n1 php -l
+          find site-internals -name '*.php' -print0 | xargs -0 -n1 php -l
           mkdir -p dist
-          archive="dist/wp-internals-$version.zip"
-          git archive --format=zip --output="$archive" "$source_commit" wp-internals
+          archive="dist/site-internals-$version.zip"
+          git archive --format=zip --output="$archive" "$source_commit" site-internals
           unzip -tq "$archive"
           python3 - "$archive" "$source_commit" <<'PY'
           import json,hashlib,subprocess,sys,zipfile
           path,source=sys.argv[1:]
           with zipfile.ZipFile(path) as z:
               names=[entry.filename for entry in z.infolist() if not entry.is_dir()]
-              expected=set(subprocess.check_output(["git","ls-tree","-r","--name-only",source,"wp-internals"],text=True).splitlines())
+              expected=set(subprocess.check_output(["git","ls-tree","-r","--name-only",source,"site-internals"],text=True).splitlines())
               assert len(names)==len(set(names)) and set(names)==expected
               assert all(z.read(name)==subprocess.check_output(["git","show",source+":"+name]) for name in names)
           digest=hashlib.sha256(open(path,"rb").read()).hexdigest()
@@ -60,7 +60,7 @@ jobs:
           python3 ci/demo/verify-release.py "$archive"
           echo "path=$archive" >> "$GITHUB_OUTPUT"
           echo "sha=$(sha256sum "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - name: Authenticate, deploy and verify only WP Internals
+      - name: Authenticate, deploy and verify only Site Internals
         env:
           WP_LOGIN_USER: ${{ secrets.USER_NAME }}
           WP_LOGIN_PASSWORD: ${{ secrets.USER_PASSWORD }}
