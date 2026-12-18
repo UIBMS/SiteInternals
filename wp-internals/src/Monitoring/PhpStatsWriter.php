@@ -20,23 +20,23 @@ final class PhpStatsWriter extends \wpdb
             if(!is_array($parsed)||strpos($this->dbhost,'p:')===0)return false;
             list($host,$port,$socket,$ipv6)=$parsed;
             if($ipv6&&extension_loaded('mysqlnd'))$host='['.$host.']';
-            $handle=mysqli_init();
+            $handle=mysqli_init(); // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_init -- Isolated writer lifecycle; never touch the application transaction.
             if(!$handle)return false;
             // Requested timeouts, not a hard end-to-end DNS/SQL guarantee.
-            if(!mysqli_options($handle,MYSQLI_OPT_CONNECT_TIMEOUT,1)||
-                !mysqli_options($handle,MYSQLI_OPT_READ_TIMEOUT,1))return false;
+            if(!mysqli_options($handle,MYSQLI_OPT_CONNECT_TIMEOUT,1)|| // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_options -- Isolated writer lifecycle; never touch the application transaction.
+                !mysqli_options($handle,MYSQLI_OPT_READ_TIMEOUT,1))return false; // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_options -- Isolated writer lifecycle; never touch the application transaction.
             $flags=defined('MYSQL_CLIENT_FLAGS')?MYSQL_CLIENT_FLAGS:0;
-            if(!@mysqli_real_connect($handle,$host,$this->dbuser,$this->dbpassword,$this->dbname,$port,$socket,$flags))return false;
+            if(!@mysqli_real_connect($handle,$host,$this->dbuser,$this->dbpassword,$this->dbname,$port,$socket,$flags))return false; // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_real_connect -- Isolated writer lifecycle; never touch the application transaction.
             // Fresh sessions can have a server-configured autocommit default.
             // Set it on this private connection only; never on global wpdb.
-            if(!@mysqli_autocommit($handle,true))return false;
+            if(!@mysqli_autocommit($handle,true))return false; // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_autocommit -- Isolated writer lifecycle; never touch the application transaction.
             $this->dbh=$handle;
             $this->ready=true;
             $this->has_connected=true;
             $handle=null;
             return true;
         }catch(\Throwable $e){return false;}
-        finally{if($handle!==null){try{@mysqli_close($handle);}catch(\Throwable $e){}}}
+        finally{if($handle!==null){try{@mysqli_close($handle);}catch(\Throwable $e){}}} // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_close -- Isolated writer lifecycle; never touch the application transaction.
     }
     public function check_connection($allow_bail=true){return false;}
     public function bail($message,$error_code='500'){return false;}
