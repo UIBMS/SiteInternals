@@ -1,4 +1,4 @@
-# WP Internals — repository instructions
+# Site Internals — repository instructions
 
 ## Resume any session
 

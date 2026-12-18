@@ -1,4 +1,4 @@
-# WP Internals — project knowledge
+# Site Internals — project knowledge
 
 **Canonical documentation: `UIBMS/WPInternals`, branch `main`.** Start here for every session. Historical files are evidence, not current instructions. Demo source and deployment manifests live on `demo/btcy-eu`.
 
@@ -33,4 +33,4 @@ Record source/PR head and run/job/artifact links, actual outcomes, installed ver
 
 ## Quick resume prompt
 
-> Continue WP Internals in UIBMS/WPInternals. Read the canonical project/README.md, STATUS.md, PRINCIPLES.md, ROADMAP.md and the current batch record on main. Verify real GitHub branch, PR, CI and deployment evidence. Follow the approved scope, CI policy and engineering principles; finish the next incomplete step before starting another batch.
+> Continue Site Internals in UIBMS/WPInternals. Read the canonical project/README.md, STATUS.md, PRINCIPLES.md, ROADMAP.md and the current batch record on main. Verify real GitHub branch, PR, CI and deployment evidence. Follow the approved scope, CI policy and engineering principles; finish the next incomplete step before starting another batch.
