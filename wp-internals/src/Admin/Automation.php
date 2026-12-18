@@ -186,7 +186,7 @@ final class Automation
         $action=RequestInput::post('wpi_action','');
         $actions=array('save_profile','disable_profile','reconcile','severity','enable_mail','disable_mail','read','dismiss');
         if(!is_string($action)||!in_array($action,$actions,true)){wp_die(esc_html__('Unknown automation action.','wp-internals'),'',array('response'=>400));return;}
-        check_admin_referer('wpi_automation_'.$action,'wpi_nonce');
+        if (!RequestInput::checkPostNonce('wpi_automation_'.$action,'wpi_nonce')) return;
         require_once dirname(__DIR__).'/Automation/Scheduler.php';
         $out='restricted';$tab='schedules';
         if(in_array($action,array('save_profile','disable_profile'),true)){

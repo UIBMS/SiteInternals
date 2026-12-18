@@ -2,6 +2,9 @@
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
 
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 /** Shared Settings navigation; independent forms and permissions per section. */
 final class Settings
 {
@@ -68,7 +71,7 @@ final class Settings
     public static function render(): void
     {
         if(!current_user_can('manage_options'))return;
-        if(self::isAutomation($_GET)){
+        if(self::isAutomation(RequestInput::getFields())){
             require_once __DIR__.'/Automation.php';
             self::automationWorkspace(static function(){Automation::render();},self::infrastructureAllowed());
             return;

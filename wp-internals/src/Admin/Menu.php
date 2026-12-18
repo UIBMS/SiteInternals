@@ -13,7 +13,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.57';
+    const VERSION = '0.0.58';
 
     public static function register($pluginFile)
     {
@@ -135,7 +135,7 @@ final class Menu
             wp_die(esc_html__('Unknown diagnostic group.', 'wp-internals'), '', array('response' => 400));
             return;
         }
-        check_admin_referer(strpos($group,'components.')===0?'wpi_run_components_'.$group:'wpi_run_diagnostics','wpi_nonce');
+        if (!RequestInput::checkPostNonce(strpos($group,'components.')===0?'wpi_run_components_'.$group:'wpi_run_diagnostics','wpi_nonce')) return;
         require_once dirname(__DIR__) . '/Diagnostics/Service.php';
         $choice=RequestInput::post('wpi_choice','');$scanId=RequestInput::post('wpi_scan_id','');
         if (!is_string($choice)||!is_string($scanId)) { wp_die(esc_html__('Invalid diagnostic selection.','wp-internals'),'',array('response'=>400));return; }
