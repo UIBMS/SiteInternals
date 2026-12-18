@@ -82,8 +82,8 @@ final class TextCatalog
                 /* translators: %1$d is a numeric count or measurement; %2$d is a numeric count or measurement; %3$d is a numeric count or measurement; %4$d is a numeric count or measurement. */
                 return __('%1$d paths observed · %2$d files hashed · %3$d hashes unavailable · %4$d permission/access observations', 'wp-internals');
             case '%d previewed targets; %d rows examined in this window; %.2f KiB of selected payload (estimate).':
-                /* translators: %d is a numeric count or measurement; %d is a numeric count or measurement; %.2f is a decimal measurement. */
-                return __('%d previewed targets; %d rows examined in this window; %.2f KiB of selected payload (estimate).', 'wp-internals');
+                /* translators: %1$d: number of previewed targets; %2$d: examined rows; %3$.2f: estimated payload in KiB. */
+                return __('%1$d previewed targets; %2$d rows examined in this window; %3$.2f KiB of selected payload (estimate).', 'wp-internals');
             case '%d records · Page %d of %d':
                 /* translators: %1$d is a numeric count or measurement; %2$d is a numeric count or measurement; %3$d is a numeric count or measurement. */
                 return __('%1$d records · Page %2$d of %3$d', 'wp-internals');
@@ -100,17 +100,17 @@ final class TextCatalog
                 /* translators: %d is a numeric count or measurement. */
                 return __('%d unverified', 'wp-internals');
             case '%d.%d.%d':
-                /* translators: %d is a numeric count or measurement; %d is a numeric count or measurement; %d is a numeric count or measurement. */
-                return __('%d.%d.%d', 'wp-internals');
+                /* translators: %1$d: major version; %2$d: minor version; %3$d: patch version. */
+                return __('%1$d.%2$d.%3$d', 'wp-internals');
             case '%s of %s':
-                /* translators: %s is formatted text; %s is formatted text. */
-                return __('%s of %s', 'wp-internals');
+                /* translators: %1$s: number of available readings; %2$s: total readings. */
+                return __('%1$s of %2$s', 'wp-internals');
             case '%s of 5 returned metrics':
                 /* translators: %s is formatted text. */
                 return __('%s of 5 returned metrics', 'wp-internals');
             case '%s regular files observed; %s entries examined.':
-                /* translators: %s is formatted text; %s is formatted text. */
-                return __('%s regular files observed; %s entries examined.', 'wp-internals');
+                /* translators: %1$s: formatted number of regular files; %2$s: formatted number of examined entries. */
+                return __('%1$s regular files observed; %2$s entries examined.', 'wp-internals');
             case '.htaccess present':
                 return __('.htaccess present', 'wp-internals');
             case '0 B':
@@ -2864,8 +2864,8 @@ final class TextCatalog
             case 'PING command response time, excluding connect/authentication.':
                 return __('PING command response time, excluding connect/authentication.', 'wp-internals');
             case 'Page %d of %d':
-                /* translators: %d is a numeric count or measurement; %d is a numeric count or measurement. */
-                return __('Page %d of %d', 'wp-internals');
+                /* translators: %1$d: current page; %2$d: total pages. */
+                return __('Page %1$d of %2$d', 'wp-internals');
             case 'Page cache':
                 return __('Page cache', 'wp-internals');
             case 'Page cache flag':

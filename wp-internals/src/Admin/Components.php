@@ -132,7 +132,9 @@ final class Components
                     <?php endforeach; ?>
                 </select></label><button type="submit"><?php self::e(__('Filter recorded detail', 'wp-internals')); ?></button>
             </form></details><?php endif; ?>
-            <p class="wpi-muted"><?php self::e(sprintf(__('%d retained rows match this selection.', 'wp-internals'),count($rows))); ?></p>
+            <p class="wpi-muted"><?php self::e(sprintf(
+                /* translators: %d: number of matching retained component rows. */
+                __('%d retained rows match this selection.', 'wp-internals'),count($rows))); ?></p>
             <?php if(!$rows): ?><p><?php self::e(__('No matching retained component detail. This is not proof that no issue exists.', 'wp-internals')); ?></p><?php else: ?>
             <?php if($work!==null&&!$older)ComponentActions::bulkForm($id); ?>
             <div class="wpi-component-table<?php if($inventory)echo ' wpi-component-inventory'; ?>"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Component', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Recorded state', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Observed detail', 'wp-internals')); ?></th><?php if($work!==null&&!$older): ?><th role="columnheader" scope="col"><?php self::e(__('Auto-update', 'wp-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Update', 'wp-internals')); ?></th><?php endif; ?></tr></thead><tbody role="rowgroup">
@@ -151,7 +153,9 @@ final class Components
             <?php endforeach; ?></tbody></table></div><?php endif; ?>
             <?php if(!$older&&$pages>1): ?><div class="cluster">
                 <?php if($page>1): ?><a href="<?php echo esc_url(self::url($id,array('wpi_filter'=>$filter,'wpi_search'=>$search,'wpi_page'=>$page-1))); ?>"><?php self::e(__('Previous page', 'wp-internals')); ?></a><?php endif; ?>
-                <span><?php self::e(sprintf(__('Page %d of %d', 'wp-internals'),$page,$pages)); ?></span>
+                <span><?php self::e(sprintf(
+                    /* translators: %1$d: current page; %2$d: total pages. */
+                    __('Page %1$d of %2$d', 'wp-internals'),$page,$pages)); ?></span>
                 <?php if($page<$pages): ?><a href="<?php echo esc_url(self::url($id,array('wpi_filter'=>$filter,'wpi_search'=>$search,'wpi_page'=>$page+1))); ?>"><?php self::e(__('Next page', 'wp-internals')); ?></a><?php endif; ?>
             </div><?php endif; ?>
         </section><?php

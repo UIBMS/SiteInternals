@@ -135,13 +135,12 @@ final class SiteInformation
         if (!self::hostAccess() || !is_object($wpdb) || !is_callable(array($wpdb,'get_results')) || !is_callable(array($wpdb,'suppress_errors'))) { return array(); }
         $defs=InformationReference::DATABASE;
         $names=array_keys($defs);
-        if (!$names||!is_callable(array($wpdb,'prepare'))) return array();
-        $placeholders=implode(',',array_fill(0,count($names),'%s'));
+        if (count($names)!==29||!is_callable(array($wpdb,'prepare'))) return array();
         $old=$wpdb->suppress_errors(true);
         try {
             // Fixed allowlist, prepared values; this explicitly refreshed server snapshot must not be cached.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No native API exposes these fresh server variables.
-            $results=$wpdb->get_results($wpdb->prepare('SHOW GLOBAL VARIABLES WHERE Variable_name IN ('.$placeholders.')',$names),'ARRAY_A');
+            $results=$wpdb->get_results($wpdb->prepare('SHOW GLOBAL VARIABLES WHERE Variable_name IN (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',$names),'ARRAY_A');
             if ($wpdb->last_error!=='') return array();
         }
         catch (\Throwable $error) { return array(); }
@@ -526,7 +525,7 @@ final class SiteInformation
             <div><h2 id="wpi-info-heading"><?php esc_html_e('Site information','wp-internals'); ?></h2><p class="wpi-muted"><?php esc_html_e('A detailed snapshot of your website and hosting environment.','wp-internals'); ?></p></div>
             <?php if ($allowed): ?><form method="post" class="wpi-action" action="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=site_info')); ?>">
                 <?php wp_nonce_field('wpi_refresh_site_info','wpi_info_nonce',false); ?><input type="hidden" name="wpi_info_action" value="refresh">
-                <button class="primary" type="submit"><?php esc_html_e($sections?'Refresh information':($requested?'Try again':'Load information'),'wp-internals'); ?></button>
+                <button class="primary" type="submit"><?php if ($sections) { esc_html_e('Refresh information','wp-internals'); } elseif ($requested) { esc_html_e('Try again','wp-internals'); } else { esc_html_e('Load information','wp-internals'); } ?></button>
             </form><?php endif; ?>
         </section>
         <p><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=components')); ?>"><?php esc_html_e('Open Themes & Plugins diagnostics','wp-internals'); ?></a></p>
@@ -556,7 +555,7 @@ final class SiteInformation
                     </div>
                 </div>
             </fieldset>
-        <?php else: ?><section class="panel wpi-info-empty"><h3><?php esc_html_e(!$allowed?'Site information access is restricted':($requested?'Information unavailable':'No snapshot loaded'),'wp-internals'); ?></h3><p><?php esc_html_e(!$allowed?'The WordPress Site Health capability is required.':($requested?'WordPress did not return usable information. Try again or consult your host.':'Load a snapshot to explore your website and server configuration.'),'wp-internals'); ?></p></section><?php endif; ?>
+        <?php else: ?><section class="panel wpi-info-empty"><h3><?php if (!$allowed) { esc_html_e('Site information access is restricted','wp-internals'); } elseif ($requested) { esc_html_e('Information unavailable','wp-internals'); } else { esc_html_e('No snapshot loaded','wp-internals'); } ?></h3><p><?php if (!$allowed) { esc_html_e('The WordPress Site Health capability is required.','wp-internals'); } elseif ($requested) { esc_html_e('WordPress did not return usable information. Try again or consult your host.','wp-internals'); } else { esc_html_e('Load a snapshot to explore your website and server configuration.','wp-internals'); } ?></p></section><?php endif; ?>
         <?php if ($allowed): ?><footer class="wpi-info-footer"><span><?php esc_html_e('On-demand snapshot · WordPress and PHP runtime · Not stored','wp-internals'); ?></span><details class="wpi-info-about"><summary><?php esc_html_e('About this snapshot','wp-internals'); ?></summary><p><?php esc_html_e('Only reviewed fields are displayed. Site URLs and permitted installation paths are visible to authorized administrators; passwords, salts, tokens, database identities and arbitrary environment or INI values are excluded. Shared host paths require super-admin access on multisite. The native collector can invoke installed-extension callbacks. Database defaults are read-only and may be restricted by your host. Component descriptions and links use local metadata and cached directory information, not live verification. WP Internals does not persist or export this snapshot or request directory-size scans.','wp-internals'); ?></p></details></footer><?php endif; ?>
         <?php
     }

@@ -160,7 +160,9 @@ final class Overview
         self::bar('Reported updates',self::value($u,'updates_reported'),self::value($u,'observed_components'),'attention');
         ?><dl class="wpi-overview-facts"><?php self::fact('Observed themes',self::format(self::value($t,'observed_components')));
         $advisories=self::advisories($latest);
-        self::fact('Components with matching advisories',$advisories&&$advisories['checked']?self::format((float)$advisories['matches']):__('Not verified', 'wp-internals'),$advisories?sprintf(__('%1$d of %2$d retained identities verified by current recorded source results', 'wp-internals'),$advisories['checked'],$advisories['total']):__('No current recorded advisory coverage', 'wp-internals'));
+        self::fact('Components with matching advisories',$advisories&&$advisories['checked']?self::format((float)$advisories['matches']):
+            /* translators: %1$d: verified component identities; %2$d: total retained identities. */
+            __('Not verified', 'wp-internals'),$advisories?sprintf(__('%1$d of %2$d retained identities verified by current recorded source results', 'wp-internals'),$advisories['checked'],$advisories['total']):__('No current recorded advisory coverage', 'wp-internals'));
         ?></dl><?php
         self::meta(__('Recorded inventories and cached update results; coverage may be partial.', 'wp-internals'));
         self::meta(self::stamp($groups['components'])); ?></a>
@@ -179,7 +181,9 @@ final class Overview
         $limit=self::evidence($latest,'runtime.memory')['php_memory_bytes']??null;
         self::fact('Recorded PHP memory limit',$limit===-1?__('Unlimited', 'wp-internals'):self::bytes(self::number($limit)));
         ?><div><dt><?php self::e(__('OPcache hit ratio', 'wp-internals')); ?></dt><dd data-overview-opcache><?php self::e(__('Not measured', 'wp-internals')); ?></dd><small data-overview-opcache-scope><?php self::e(__('Shared cache · requires an observed PHP snapshot', 'wp-internals')); ?></small></div></dl>
-        <?php self::meta($s['count']?sprintf(__('%d observed requests · last 60 minutes · gaps are unmeasured', 'wp-internals'),$s['count']):TextCatalog::get(($php['state']??'')==='disabled'?'Passive collection disabled; no recent recorded samples.':'No recent recorded request samples.')); ?></a>
+        <?php self::meta($s['count']?sprintf(
+            /* translators: %d: observed request count in the last hour. */
+            __('%d observed requests · last 60 minutes · gaps are unmeasured', 'wp-internals'),$s['count']):TextCatalog::get(($php['state']??'')==='disabled'?'Passive collection disabled; no recent recorded samples.':'No recent recorded request samples.')); ?></a>
         <?php self::cardStart('infrastructure','Infrastructure',$icon,$link,$hostAllowed);
         foreach(array('cpu'=>'CPU','memory'=>'Memory','swap'=>'Swap','filesystem-capacity'=>'Filesystem capacity') as $key=>$label): ?>
             <div class="wpi-overview-bar" data-overview-resource="<?php self::e($key); ?>"><div class="wpi-overview-bar-label"><span><?php self::e(TextCatalog::get($label)); ?></span><strong data-overview-value><?php self::e($hostAllowed?__('Not measured', 'wp-internals'):__('Restricted', 'wp-internals')); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
