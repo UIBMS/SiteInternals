@@ -219,6 +219,24 @@ class Client:
                 require(response.status == 200, "Unexpected HTTP response status.")
                 body = response.read(LIMIT + 1)
                 require(len(body) <= LIMIT, "Response exceeded safety limit.")
+                if stage == "WordPress login page" and data is None:
+                    # Only allowlisted response metadata; never log HTML, URLs,
+                    # headers with arbitrary values, form values, cookies or credentials.
+                    final_path = urllib.parse.urlsplit(response.geturl()).path
+                    route = {"/": "root", "/wp-login.php": "login",
+                             "/wp-admin/": "admin"}.get(final_path, "other")
+                    mime = response.headers.get_content_type()
+                    media = mime if mime in ("text/html", "application/xhtml+xml", "text/plain", "application/json") else "other"
+                    encoding = response.headers.get("Content-Encoding", "").strip().lower()
+                    encoding = encoding if encoding in ("", "identity", "gzip", "deflate", "br", "zstd") else "other"
+                    cache = {}
+                    for name in ("X-Cache", "CF-Cache-Status", "X-LiteSpeed-Cache"):
+                        value = response.headers.get(name, "").strip().lower()
+                        cache[name] = value if value in ("hit", "miss", "bypass", "dynamic", "expired", "revalidated", "stale") else ("other" if value else "absent")
+                    print("Login GET metadata: " + json.dumps({"status": response.status,
+                        "route": route, "media": media, "encoding": encoding or "absent",
+                        "bytes": len(body), "gzip_signature": body.startswith(b"\\x1f\\x8b"),
+                        "cache": cache}, sort_keys=True), flush=True)
                 return body
         except urllib.error.HTTPError as error:
             detail = "request rejected"
@@ -268,8 +286,28 @@ class Client:
         require(username and password, "GitHub environment credentials are unavailable.")
 
         def attempt(account):
-            page = Page(self.request("/wp-login.php"))
+            raw = self.request("/wp-login.php", stage="WordPress login page")
+            page = Page(raw)
             forms = [f for f in page.forms if f["attrs"].get("id") == "loginform"]
+            if not (len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"])):
+                source = raw.decode("utf-8", errors="replace").lower()
+                # Fixed-name presence indicators only, not response excerpts.
+                markers = {
+                    "loginform_literal": "loginform" in source,
+                    "wordpress_login": "wp-login.php" in source,
+                    "wordpress_login_assets": "login.min.css" in source or "login.css" in source,
+                    "wordpress_content": "wp-content" in source,
+                    "cloudflare_challenge": "/cdn-cgi/challenge-platform/" in source or "cf-chl-" in source,
+                    "captcha": "captcha" in source,
+                    "wordfence_block": "wordfence" in source and ("blocked" in source or "forbidden" in source),
+                    "maintenance": "maintenance" in source,
+                    "javascript_required": "enable javascript" in source,
+                    "html_document": "<html" in source,
+                }
+                print("Login form diagnostics: " + json.dumps({
+                    "forms": len(page.forms), "loginform_count": len(forms),
+                    "native_fields_in_any_form": sum({"log", "pwd"} <= set(f["fields"]) for f in page.forms),
+                    "markers": markers}, sort_keys=True), flush=True)
             require(len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"]),
                     "Standard WordPress login unavailable; custom login or additional challenge may be required.")
             form = forms[0]
