@@ -8,18 +8,20 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-02/03 — Nonces, capabilities and prepared SQL v0.0.58; implemented, merged, installed and verified; fresh Plugin Check and owner functional review pending |
-| Main / demo branch plugin version | 0.0.58 / 0.0.58; identical product tree `6e224f60c49e49f6072055b4dba38f3102addfe7` |
-| Software PRs | [#163](https://github.com/UIBMS/WPInternals/pull/163) main merged; [#164](https://github.com/UIBMS/WPInternals/pull/164) demo merged |
-| Applicable validation | Routine CI suspended at owner request; exact source review, Python syntax, essential PHP package syntax and pinned recovery passed, passive demo verification passed; fresh manual Plugin Check and active operation-path validation pending |
-| Live demo | btcy.eu v0.0.58 installed and active; [verified deployment](https://github.com/UIBMS/WPInternals/actions/runs/50247097532) 2026-12-18 07:21:40 UTC |
-| Latest software handover | [PC-02/03](handovers/PC-02-03-2026-12-18.md) — authorization, prepared SQL, necessary exceptions and promotion evidence |
+| Latest software batch | PC-04 — Output escaping v0.0.59; implemented and merged; demo installation blocked before login; fresh Plugin Check and owner functional review pending |
+| Main / demo branch plugin version | 0.0.59 / 0.0.59; identical product tree `41a68eb57ea98793ce1b004d58f50a7388ad2d1c` |
+| Software PRs | [#166](https://github.com/UIBMS/WPInternals/pull/166) main merged; [#167](https://github.com/UIBMS/WPInternals/pull/167) demo merged |
+| Applicable validation | Routine CI suspended at owner request; exact source and literal artwork review; Python syntax, essential PHP package syntax and pinned recovery passed; live verification blocked; fresh manual Plugin Check and active operation-path validation pending |
+| Live demo | Last verified btcy.eu v0.0.58 active; v0.0.59 [deployment stopped before login](https://github.com/UIBMS/WPInternals/actions/runs/50250692855), twice; installed version not re-observed |
+| Latest software handover | [PC-04](handovers/PC-04-2026-12-18.md) — output escaping and promotion evidence |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — WordPress Optimizer; paused for Plugin Check remediation PC-01–08; detailed scope approval required |
 
 ## Working state
 
-- PC-02/03: combined owner-approved security/SQL remediation, 51 nonce warnings and 32 database findings reviewed against the original v0.0.56 report. Native POST-body nonce guard, earlier header checks, explicit view capabilities, prepared values/identifiers, fixed schema and report columns. Necessary statement-specific exceptions for direct fresh reads, explicit plugin-owned schema and isolated writer lifecycle. No blanket suppressions, schema migration, enabled collection or live actions. Fresh Plugin Check needed to reconcile residuals and validate counts. Next PC-04 escaping.
+- PC-04: 63 original EscapeOutput findings targeted across 10 admin source files with late native URL/attribute escaping, explicit fixed button/card attributes, and static literal icon markup with the same original shapes. No CSS, JS, permissions, routing or database changes; only additional version metadata. No new suppressions. Fresh Plugin Check needed to confirm residuals. Next PC-05 internationalization.
+
+- PC-02/03: combined owner-approved security/SQL remediation, 51 nonce warnings and 32 database findings reviewed against the original v0.0.56 report. Native POST-body nonce guard, earlier header checks, explicit view capabilities, prepared values/identifiers, fixed schema and report columns. Necessary statement-specific exceptions for direct fresh reads, explicit plugin-owned schema and isolated writer lifecycle. No blanket suppressions, schema migration, enabled collection or live actions. Fresh Plugin Check needed to reconcile residuals and validate counts. PC-04 subsequently implemented; next PC-05 internationalization.
 
 - PC-01: 122 missing unslashing and 122 unsanitized-input findings targeted across 19 existing source files with a shared native request-normalization boundary. Baseline 539 findings (220 errors / 319 warnings). No blanket suppression or change to existing nonce/capability checks. Fresh manual Plugin Check required to confirm actual counts; do not infer a 244-finding reduction. PC-02/03 followed in the combined batch; remaining batches per [scope](../docs/PC-01-scope.md).
 
@@ -54,7 +56,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Owner runs fresh Plugin Check on v0.0.58 and reviews existing functionality. Reconcile residual input, nonce and SQL findings; next PC-04 — output escaping. Original DIA-08 remains paused during remediation. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
+Restore authorized demo runner access and complete v0.0.59 installation/verification before fresh Plugin Check and owner functional review. Reconcile residual input, nonce, SQL and escaping findings; next PC-05 — internationalization. Original DIA-08 remains paused during remediation. Before public release, align retained legacy test fixtures and execute comprehensive manual release validation.
 
 ## Record maintenance
 
