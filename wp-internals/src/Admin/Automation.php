@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__.'/Settings.php';
 use UIBMS\WPInternals\Automation\Scheduler;
 use UIBMS\WPInternals\Automation\State;
@@ -63,10 +66,10 @@ final class Automation
     {
         if(!current_user_can('manage_options'))return;
         require_once dirname(__DIR__).'/Automation/Scheduler.php';
-        $tab=($_GET['wpi_tab']??'')==='notifications'?'notifications':'schedules';
+        $tab=(RequestInput::get('wpi_tab',''))==='notifications'?'notifications':'schedules';
         $u=wp_get_current_user();
         $email=$u->exists()?(string)$u->user_email:'';
-        self::workspace(Scheduler::read(),$tab,$email,Grant::fingerprint($email),$_GET['wpi_auto_result']??'');
+        self::workspace(Scheduler::read(),$tab,$email,Grant::fingerprint($email),RequestInput::get('wpi_auto_result',''));
     }
     /** Presentation contract: use only recorded, already validated data. */
     public static function workspace(array $view,string $tab,string $email='',?string $confirmation=null,$outcome=''): void
@@ -179,26 +182,27 @@ final class Automation
     public static function handle(): void
     {
         if(!current_user_can('manage_options')){wp_die(esc_html__('You are not allowed to manage automation.','wp-internals'),'',array('response'=>403));return;}
-        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){wp_die(esc_html__('A POST request is required.','wp-internals'),'',array('response'=>405));return;}
-        $action=$_POST['wpi_action']??'';
+        if((RequestInput::server('REQUEST_METHOD',''))!=='POST'){wp_die(esc_html__('A POST request is required.','wp-internals'),'',array('response'=>405));return;}
+        $action=RequestInput::post('wpi_action','');
         $actions=array('save_profile','disable_profile','reconcile','severity','enable_mail','disable_mail','read','dismiss');
         if(!is_string($action)||!in_array($action,$actions,true)){wp_die(esc_html__('Unknown automation action.','wp-internals'),'',array('response'=>400));return;}
         check_admin_referer('wpi_automation_'.$action,'wpi_nonce');
         require_once dirname(__DIR__).'/Automation/Scheduler.php';
         $out='restricted';$tab='schedules';
         if(in_array($action,array('save_profile','disable_profile'),true)){
-            $profile=$_POST['wpi_profile']??'';$hours=State::hours($_POST['wpi_hours']??null);
-            $enabled=$action==='save_profile'&&($_POST['wpi_enabled']??'')==='1';
-            $raw=$_POST['wpi_first']??'';$first=$raw===''?null:State::firstTime($raw,time(),wp_timezone());
-            if(is_string($profile)&&$hours!==null&&($raw===''||$first!==null)&&in_array($_POST['wpi_enabled']??'',array('','1'),true))
+            $profile=RequestInput::post('wpi_profile','');$hours=State::hours(RequestInput::post('wpi_hours'));
+            $enabled=$action==='save_profile'&&(RequestInput::post('wpi_enabled',''))==='1';
+            $raw=RequestInput::post('wpi_first','');$first=$raw===''?null:State::firstTime($raw,time(),wp_timezone());
+            if(is_string($profile)&&$hours!==null&&($raw===''||$first!==null)&&in_array(RequestInput::post('wpi_enabled',''),array('','1'),true))
                 $out=Scheduler::configure($profile,$enabled,$hours,$first);
         }elseif($action==='reconcile')$out=Scheduler::reconcile();
         else{
             $tab='notifications';
-            if($action==='severity'&&is_string($_POST['wpi_severity']??null))$out=Scheduler::severity($_POST['wpi_severity']);
-            elseif($action==='enable_mail'&&($_POST['wpi_consent']??'')==='1'&&is_string($_POST['wpi_confirmation']??null))$out=Scheduler::configureMail(true,$_POST['wpi_confirmation']);
+            $severity=RequestInput::post('wpi_severity');$confirmation=RequestInput::post('wpi_confirmation');$alert=RequestInput::post('wpi_alert');
+            if($action==='severity'&&is_string($severity))$out=Scheduler::severity($severity);
+            elseif($action==='enable_mail'&&(RequestInput::post('wpi_consent',''))==='1'&&is_string($confirmation))$out=Scheduler::configureMail(true,$confirmation);
             elseif($action==='disable_mail')$out=Scheduler::configureMail(false);
-            elseif(in_array($action,array('read','dismiss'),true)&&is_string($_POST['wpi_alert']??null))$out=Scheduler::mark($_POST['wpi_alert'],$action==='read'?'read':'dismissed');
+            elseif(in_array($action,array('read','dismiss'),true)&&is_string($alert))$out=Scheduler::mark($alert,$action==='read'?'read':'dismissed');
         }
         if(!in_array($out,array('saved','busy','restricted'),true))$out='restricted';
         require_once __DIR__.'/Navigation.php';

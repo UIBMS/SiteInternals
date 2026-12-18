@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once dirname(__DIR__).'/Diagnostics/DatabaseMaintenance.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseMaintenance as Work;
 
@@ -59,22 +62,22 @@ final class DatabaseMaintenanceView
     public static function handle(): void
     {
         if(!Work::permitted()){wp_die(esc_html(self::message('restricted')),'',array('response'=>403));return;}
-        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){wp_die(esc_html(self::message('invalid')),'',array('response'=>405));return;}
-        $intent=$_POST['wpi_db_intent']??null;$token=$_POST['wpi_db_token']??'';
+        if((RequestInput::server('REQUEST_METHOD',''))!=='POST'){wp_die(esc_html(self::message('invalid')),'',array('response'=>405));return;}
+        $intent=RequestInput::post('wpi_db_intent');$token=RequestInput::post('wpi_db_token','');
         if(!is_string($intent)||!in_array($intent,array('preview','execute','cancel'),true)||!is_string($token)
             ||($intent!=='preview'&&!preg_match('/\A[a-f0-9]{48}\z/D',$token))||($intent==='preview'&&$token!=='')){
             wp_die(esc_html(self::message('invalid')),'',array('response'=>400));return;
         }
         $allowed=$intent==='preview'?array('action','wpi_db_intent','wpi_nonce','operation','table','keep','cursor'):($intent==='cancel'?array('action','wpi_db_intent','wpi_nonce','wpi_db_token'):array('action','wpi_db_intent','wpi_nonce','wpi_db_token','wpi_db_confirm','wpi_db_backup'));
-        foreach($_POST as $k=>$v)if(!in_array($k,$allowed,true)||!is_string($v)){wp_die(esc_html(self::message('invalid')),'',array('response'=>400));return;}
+        foreach(RequestInput::postFields() as $k=>$v)if(!in_array($k,$allowed,true)||!is_string($v)){wp_die(esc_html(self::message('invalid')),'',array('response'=>400));return;}
         check_admin_referer('wpi_db_maintenance_'.$intent.($token!==''?'_'.$token:''),'wpi_nonce');
         require_once dirname(__DIR__).'/Monitoring/PhpStats.php';\UIBMS\WPInternals\Monitoring\PhpStats::excludeCurrent();
         global $wpdb;$result='unavailable';
         try{
             $work=new Work($wpdb);
-            if($intent==='preview'){$work->preview($_POST);$result='preview';}
+            if($intent==='preview'){$work->preview(RequestInput::postFields());$result='preview';}
             elseif($intent==='cancel'){$work->cancel($token);$result='cancelled';}
-            else{$r=$work->execute($token,($_POST['wpi_db_confirm']??'')==='1',($_POST['wpi_db_backup']??'')==='1');$result=$r['state'];}
+            else{$r=$work->execute($token,(RequestInput::post('wpi_db_confirm',''))==='1',(RequestInput::post('wpi_db_backup',''))==='1');$result=$r['state'];}
         }catch(\Throwable $e){
             // Only our fixed status identifiers, never raw native/plugin errors.
             $code=$e->getMessage();
@@ -152,8 +155,9 @@ final class DatabaseMaintenanceView
             <h2><?php self::e(self::t('Database Maintenance & Optimization')); ?></h2>
             <p class="wpi-muted"><?php self::e(self::t('Preview specific cleanup or table actions before authorizing a bounded operation. Nothing runs automatically.')); ?></p>
             <?php if(!Work::permitted()): ?><p><?php self::e(self::t('Maintenance is restricted to authorized single-site administrators on supported native databases.')); ?></p></section><?php return; endif; ?>
-            <?php $result=$_GET['wpi_db_result']??'';$plan=Work::viewPlan();$history=Work::history();$record=null;
-                foreach($history as $r)if($r['token']===($_GET['wpi_db_record']??null))$record=$r;
+            <?php $result=RequestInput::get('wpi_db_result','');$plan=Work::viewPlan();$history=Work::history();$record=null;
+                $recordToken=RequestInput::get('wpi_db_record');
+                foreach($history as $r)if($r['token']===$recordToken)$record=$r;
                 if(in_array($result,array('completed','partial','unconfirmed','attention'),true)&&(!$record||$record['state']!==$result))$result='';
                 if($result==='preview'&&!$plan)$result='';
                 if(is_string($result)&&$result!==''): ?>

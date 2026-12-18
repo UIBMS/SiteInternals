@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__.'/Menu.php';
 
 /** Native authenticated screen fragments and existing action completion.
@@ -10,7 +13,7 @@ final class Navigation
     const MAX_HTML=8388608;
     const VIEWS=array('overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend');
     public static function requested(): bool
-    {return ($_SERVER['HTTP_X_WPI_NAVIGATION']??'')==='1';}
+    {return (RequestInput::server('HTTP_X_WPI_NAVIGATION',''))==='1';}
     public static function view(array $query): ?string
     {
         if(($query['page']??null)!=='wp-internals')return null;
@@ -35,10 +38,10 @@ final class Navigation
         if(!self::requested())return;
         nocache_headers();
         if(!current_user_can('manage_options')){wp_send_json_error(array('code'=>'restricted'),403);return;}
-        $nonce=$_SERVER['HTTP_X_WPI_NAV_NONCE']??'';
+        $nonce=RequestInput::server('HTTP_X_WPI_NAV_NONCE','');
         if(!is_string($nonce)||!wp_verify_nonce($nonce,'wpi_navigation')){wp_send_json_error(array('code'=>'nonce'),403);return;}
-        $method=$_SERVER['REQUEST_METHOD']??'';$view=self::view($_GET);
-        if($view===null||($method!=='GET'&&($method!=='POST'||!self::directPost($view,$_POST)))){
+        $method=RequestInput::server('REQUEST_METHOD','');$view=self::view(RequestInput::getFields());
+        if($view===null||($method!=='GET'&&($method!=='POST'||!self::directPost($view,RequestInput::postFields())))){
             wp_send_json_error(array('code'=>'route'),400);return;
         }
         // Render the same scoped dashboard, without loading wp-admin header,

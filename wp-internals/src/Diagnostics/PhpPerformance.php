@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Diagnostics;
 if (!defined('ABSPATH')) exit;
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__.'/Engine.php';
 require_once __DIR__.'/Runtime.php';
 require_once __DIR__.'/Infrastructure.php';
@@ -71,7 +74,7 @@ final class PhpPerformance
         if (!$includeRequest) return $out;
         if (function_exists('memory_get_usage')) $out['memory']=memory_get_usage(true);
         if (function_exists('memory_get_peak_usage')) $out['peak']=memory_get_peak_usage(true);
-        $now=microtime(true);$start=$_SERVER['REQUEST_TIME_FLOAT']??null;
+        $now=microtime(true);$start=RequestInput::number('REQUEST_TIME_FLOAT');
         if (is_float($start)||is_int($start)) {
             $elapsed=($now-$start)*1000;
             if (is_finite($elapsed)&&$elapsed>=0) $out['elapsed']=$elapsed;

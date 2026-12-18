@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once dirname(__DIR__).'/History/Service.php';
 require_once __DIR__.'/CoreText.php';
 require_once __DIR__.'/DatabaseText.php';
@@ -106,16 +109,16 @@ final class History
             if(!empty($checksByArea[$area]))$areas[$area]=self::t(self::AREAS[$area]);
         }
         if(!$areas)return;
-        $area=self::selected($_GET['wpi_area']??null,array_keys($areas),array_keys($areas)[0]);
+        $area=self::selected(RequestInput::get('wpi_area'),array_keys($areas),array_keys($areas)[0]);
         $checks=$checksByArea[$area];
-        $id=self::selected($_GET['wpi_check']??null,array_keys($checks),array_keys($checks)[0]);
+        $id=self::selected(RequestInput::get('wpi_check'),array_keys($checks),array_keys($checks)[0]);
         $lanes=self::LANES;
         if(!Contract::eligible($id)){unset($lanes['scheduled_cron'],$lanes['scheduled_cli']);}
-        $lane=self::selected($_GET['wpi_lane']??null,array_keys($lanes),'legacy');
-        $range=self::selected($_GET['wpi_range']??null,array_keys(self::RANGES),'7d');
-        $before=$_GET['wpi_before']??'';$after=$_GET['wpi_after']??'';
+        $lane=self::selected(RequestInput::get('wpi_lane'),array_keys($lanes),'legacy');
+        $range=self::selected(RequestInput::get('wpi_range'),array_keys(self::RANGES),'7d');
+        $before=RequestInput::get('wpi_before','');$after=RequestInput::get('wpi_after','');
         $before=is_string($before)?$before:'invalid';$after=is_string($after)?$after:'invalid';
-        $metric=self::selected($_GET['wpi_metric']??null,Contract::trendMetrics($id),'');
+        $metric=self::selected(RequestInput::get('wpi_metric'),Contract::trendMetrics($id),'');
         $v=Service::read($id,$lane,$range,$before,$after);
         self::workspace($v,$area,$id,$lane,$range,$areas,$checks,$lanes,$metric);
     }

@@ -2,6 +2,9 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 
 require_once dirname(__DIR__).'/Diagnostics/Infrastructure.php';
 use UIBMS\WPInternals\Diagnostics\Infrastructure as Collector;
@@ -518,10 +521,10 @@ final class Infrastructure
     public static function render(): void
     {
         $allowed=Collector::permitted(); $data=array();
-        $action=$_POST['wpi_infra_action']??'';
-        $selected=$_POST['wpi_infra_section']??'overview';
+        $action=RequestInput::post('wpi_infra_action','');
+        $selected=RequestInput::post('wpi_infra_section','overview');
         if (!is_string($selected)||!isset(self::SECTIONS[$selected])) $selected='overview';
-        if ($allowed && ($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array($action,array('refresh','storage'),true)) {
+        if ($allowed && (RequestInput::server('REQUEST_METHOD',''))==='POST' && in_array($action,array('refresh','storage'),true)) {
             check_admin_referer('wpi_infra_snapshot','wpi_infra_nonce');
             try { $data=Collector::collect($action==='storage'); } catch (\Throwable $error) { $data=array(); }
             if ($action==='storage') $selected='storage';
@@ -591,9 +594,9 @@ final class Infrastructure
     public static function handleSample(): void
     {
         if (!Collector::permitted()) { wp_send_json_error(array('code'=>'restricted'),403);return; }
-        if (($_SERVER['REQUEST_METHOD']??'')!=='POST') { wp_send_json_error(array('code'=>'method'),405);return; }
+        if ((RequestInput::server('REQUEST_METHOD',''))!=='POST') { wp_send_json_error(array('code'=>'method'),405);return; }
         check_admin_referer('wpi_infra_snapshot','wpi_infra_nonce');
-        $mode=$_POST['wpi_infra_sample']??'';
+        $mode=RequestInput::post('wpi_infra_sample','');
         if (!in_array($mode,array('fast','full','storage'),true)) { wp_send_json_error(array('code'=>'mode'),400);return; }
         try {
             // No settings read, disk survey, cache inspection or network/I/O sampling for fast compute-only requests.

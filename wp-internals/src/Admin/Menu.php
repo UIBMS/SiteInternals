@@ -5,12 +5,15 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) {
     exit;
 }
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
 
 final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.56';
+    const VERSION = '0.0.57';
 
     public static function register($pluginFile)
     {
@@ -33,22 +36,22 @@ final class Menu
 
         // Use the native screen lifecycle, never a global admin-ajax bootstrap.
         add_action('load-'.$screen, static function () {
-            if (($_SERVER['HTTP_X_WPI_DATABASE_OBSERVATION']??'')==='1') {
+            if ((RequestInput::server('HTTP_X_WPI_DATABASE_OBSERVATION',''))==='1') {
                 require_once __DIR__.'/DatabaseTaskManager.php';
                 DatabaseTaskManager::handle();
                 return;
             }
-            if (($_SERVER['HTTP_X_WPI_PHP_REPORT']??'')==='1') {
+            if ((RequestInput::server('HTTP_X_WPI_PHP_REPORT',''))==='1') {
                 require_once __DIR__.'/PhpPerformance.php';
                 PhpPerformance::handleReport();
                 return;
             }
-            if (($_SERVER['HTTP_X_WPI_PHP_SAMPLE']??'')==='1') {
+            if ((RequestInput::server('HTTP_X_WPI_PHP_SAMPLE',''))==='1') {
                 require_once __DIR__.'/PhpPerformance.php';
                 PhpPerformance::handleSample();
                 return;
             }
-            if (($_SERVER['HTTP_X_WPI_NAVIGATION']??'')!=='1') return;
+            if ((RequestInput::server('HTTP_X_WPI_NAVIGATION',''))!=='1') return;
             require_once __DIR__.'/Navigation.php';
             Navigation::serve(array(self::class,'render'));
         });
@@ -77,19 +80,19 @@ final class Menu
                 self::VERSION
             );
             wp_enqueue_script('wp-internals-navigation',plugins_url('assets/js/navigation.js',$pluginFile),array(),self::VERSION,true);
-            if (($_GET['wpi_view']??'')==='core') {
+            if ((RequestInput::get('wpi_view',''))==='core') {
                 wp_enqueue_script('wp-internals-core-scan',plugins_url('assets/js/core-scan.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
             }
-            if (($_GET['wpi_view']??'')==='components'&&($_GET['wpi_category']??'')==='components.vulnerabilities') {
+            if ((RequestInput::get('wpi_view',''))==='components'&&(RequestInput::get('wpi_category',''))==='components.vulnerabilities') {
                 wp_enqueue_script('wp-internals-component-advisory',plugins_url('assets/js/component-advisory.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
             }
-            if (($_GET['wpi_view']??'')==='database' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
+            if ((RequestInput::get('wpi_view',''))==='database' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
                 wp_enqueue_script('wp-internals-database-performance',plugins_url('assets/js/database-performance.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
             }
-            if (($_GET['wpi_view']??'')==='runtime' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
+            if ((RequestInput::get('wpi_view',''))==='runtime' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
                 wp_enqueue_script('wp-internals-php-performance', plugins_url('assets/js/php-performance.js',$pluginFile), array('wp-internals-navigation'),self::VERSION,true);
             }
-            if (($_GET['wpi_view']??'')==='infrastructure' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
+            if ((RequestInput::get('wpi_view',''))==='infrastructure' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
                 wp_enqueue_script('wp-internals-infrastructure', plugins_url('assets/js/infrastructure.js',$pluginFile), array('wp-internals-navigation'),self::VERSION,true);
             }
         });
@@ -103,15 +106,15 @@ final class Menu
         }
 
         require_once __DIR__ . '/Dashboard.php';
-        if (in_array($_GET['wpi_view']??'',array('infrastructure','settings','automation','components','frontend'),true) || (($_GET['wpi_view']??'')==='findings' && ($_GET['wpi_tab']??'')==='history')) {
+        if (in_array(RequestInput::get('wpi_view',''),array('infrastructure','settings','automation','components','frontend'),true) || ((RequestInput::get('wpi_view',''))==='findings' && (RequestInput::get('wpi_tab',''))==='history')) {
             Dashboard::render();
             return;
         }
         require_once dirname(__DIR__) . '/Diagnostics/Service.php';
         $view=\UIBMS\WPInternals\Diagnostics\Service::read();
-        if (($_GET['wpi_view']??'')==='core') {
+        if ((RequestInput::get('wpi_view',''))==='core') {
             require_once dirname(__DIR__).'/Diagnostics/CoreWorkflow.php';
-            $detail=$_GET['wpi_detail']??''; $history=$_GET['wpi_history']??'';
+            $detail=RequestInput::get('wpi_detail',''); $history=RequestInput::get('wpi_history','');
             $view['core_audit']=\UIBMS\WPInternals\Diagnostics\CoreWorkflow::read(is_string($detail)?$detail:'',is_string($history)?$history:'');
         }
         Dashboard::render($view);
@@ -123,20 +126,20 @@ final class Menu
             wp_die(esc_html__('You are not allowed to run diagnostics.', 'wp-internals'), '', array('response' => 403));
             return;
         }
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        if ((RequestInput::server('REQUEST_METHOD','')) !== 'POST') {
             wp_die(esc_html__('A POST request is required.', 'wp-internals'), '', array('response' => 405));
             return;
         }
-        $group = $_POST['wpi_group'] ?? 'runtime';
+        $group = RequestInput::post('wpi_group','runtime');
         if (!is_string($group) || !in_array($group, array('runtime', 'core', 'integrity', 'database', 'php', 'health_local', 'health_rest', 'health_loopback', 'health_dotorg','core_audit_quick','core_audit_custom','core_audit_deep','core_audit_continue','core_audit_cancel','core_audit_refresh','core_audit_provider_probe','core_audit_cron_test_start','core_audit_cron_test_cancel','core_audit_function_tests','core_audit_cache_test','core_audit_media_test','components.plugins','components.special','components.themes','components.requirements','components.dependencies','components.updates','components.files','components.ownership'), true)) {
             wp_die(esc_html__('Unknown diagnostic group.', 'wp-internals'), '', array('response' => 400));
             return;
         }
         check_admin_referer(strpos($group,'components.')===0?'wpi_run_components_'.$group:'wpi_run_diagnostics','wpi_nonce');
         require_once dirname(__DIR__) . '/Diagnostics/Service.php';
-        $choice=$_POST['wpi_choice']??'';$scanId=$_POST['wpi_scan_id']??'';
+        $choice=RequestInput::post('wpi_choice','');$scanId=RequestInput::post('wpi_scan_id','');
         if (!is_string($choice)||!is_string($scanId)) { wp_die(esc_html__('Invalid diagnostic selection.','wp-internals'),'',array('response'=>400));return; }
-        $async=($_POST['wpi_async']??'')==='1';
+        $async=(RequestInput::post('wpi_async',''))==='1';
         if ($async&&$group!=='core_audit_continue') { wp_die(esc_html__('Unsupported asynchronous action.','wp-internals'),'',array('response'=>400));return; }
         $outcome = \UIBMS\WPInternals\Diagnostics\Service::run($group,$choice,$scanId);
         if ($async) {
@@ -162,7 +165,7 @@ final class Menu
         if(strpos($group,'core_audit_')===0){
             if($outcome==='restricted')$extra.='&wpi_reason='.\UIBMS\WPInternals\Diagnostics\CoreWorkflow::reason();
             if($outcome==='saved'&&$group==='core_audit_quick')$extra.='&wpi_quick=1';
-            $token=$_POST['wpi_auto_token']??'';
+            $token=RequestInput::post('wpi_auto_token','');
             if($outcome==='saved'&&in_array($group,array('core_audit_deep','core_audit_custom'),true)&&is_string($token)&&preg_match('/\A[a-f0-9]{32}\z/D',$token)){
                 $state=\UIBMS\WPInternals\Diagnostics\CoreWorkflow::read();
                 $session=$state['session']??null;
