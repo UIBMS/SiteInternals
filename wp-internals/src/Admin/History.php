@@ -241,7 +241,9 @@ final class History
                 <?php self::trend($points,$metric); ?>
                 <section class="panel stack"><h3><?php self::e(__('Timeline', 'wp-internals')); ?></h3>
                     <?php $dates=array_column(array_column($points,'finding'),'measured_at'); ?>
-                    <p><?php self::e(sprintf(__('%d retained observations in this selection.', 'wp-internals'),count($points))); ?> <?php self::e(self::date(min($dates))); ?> — <?php self::e(self::date(max($dates))); ?></p>
+                    <p><?php self::e(sprintf(
+                        /* translators: %d: number of retained observations. */
+                        __('%d retained observations in this selection.', 'wp-internals'),count($points))); ?> <?php self::e(self::date(min($dates))); ?> — <?php self::e(self::date(max($dates))); ?></p>
                     <p class="wpi-muted"><?php self::e(__('Retention and collection limits can shorten this period. Coverage before the first retained point and uncaptured attempts is unknown. No missing observations have been fabricated.', 'wp-internals')); ?></p>
                     <?php foreach($points as $p)self::evidence($p,'Recorded observation'); ?>
                 </section>

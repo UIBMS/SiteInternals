@@ -153,7 +153,9 @@ final class Automation
                     <p class="wpi-muted"><?php self::e(__('Off by default. At most one daily submission to the confirmed current administrator account, only when new alerts exist. Mail acceptance is not proof of receipt.', 'wp-internals')); ?></p>
                     <p><?php self::e(__('Last submission attempt', 'wp-internals')); ?>: <?php self::e(self::date($s['mail']['last_attempt'])); ?></p>
                     <?php if($confirmation!==null): self::begin('enable_mail');self::hidden('wpi_confirmation',$confirmation); ?>
-                        <label><input type="checkbox" name="wpi_consent" value="1" required> <?php self::e(sprintf(__('I authorize daily digests to my current account: %s', 'wp-internals'),$email)); ?></label>
+                        <label><input type="checkbox" name="wpi_consent" value="1" required> <?php self::e(sprintf(
+                            /* translators: %s: current account email address. */
+                            __('I authorize daily digests to my current account: %s', 'wp-internals'),$email)); ?></label>
                         <?php self::button('Enable email digest'); ?></form><?php endif; ?>
                     <?php if($s['mail']['enabled']): self::begin('disable_mail');self::button('Disable email digest'); ?></form><?php endif; ?>
                 </article>

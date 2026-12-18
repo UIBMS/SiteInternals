@@ -125,7 +125,7 @@ final class PhpStats
         try{
             if((string)get_option(self::SCHEMA,'')!=='1'){
                 // Explicit opt-in schema initialization only. Never migrate or alter an existing table.
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned bounded statistics table; explicit authorized opt-in.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned bounded schema initialization on explicit opt-in; DDL cannot be cached.
                 if($wpdb->query($wpdb->prepare('CREATE TABLE IF NOT EXISTS %i (
                     lane TINYINT UNSIGNED NOT NULL, slot TINYINT UNSIGNED NOT NULL,
                     bucket BIGINT UNSIGNED NOT NULL, n INT UNSIGNED NOT NULL,
