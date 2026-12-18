@@ -23,7 +23,7 @@ Status: ten foundational decisions approved, product renamed from UIBMS Diagnost
 | DEC-07 | B | Initial core, database, PHP, themes/plugins, frontend, optimizer, safe repairs, upgrade guidance and reports. |
 | DEC-08 | B | User-controlled repairs and optimizations; explicit approval, verification and recovery safeguards. |
 | DEC-09 | A (revised) | Dedicated MySQL/MariaDB tables using existing `$wpdb`; no SQLite/JSON engine initially. |
-| DEC-10 | B | Structured batches; mandatory CI, review, packaging and acceptance before merge/release. |
+| DEC-10 | B | Structured batches; review, essential local checks, packaging and demo acceptance; routine CI suspended, manual comprehensive validation before public release (2026-12-18). |
 
 ## Permanent engineering principles
 
@@ -100,8 +100,8 @@ Owner-approved UI-019 clarification (2026-12-03): WordPress, Database, PHP and S
 
 ### QA — release gates
 
-- QA-001–014: mandatory CI, installable artifact each completed batch, PHP/WP and database compatibility, shared-hosting validation, accessible/responsive admin, permanent performance tests, no frontend assets/diagnostic queries in default mode, repair safety tests, settings/data preservation, synchronized docs, no unresolved critical security issues, correct failures rather than bypassing them.
-- All modifications via scoped branches and reviewed pull requests. Required software checks must pass for the exact head commit before merge. Owner-approved documentation-only PRs require content review but no CI; mixed changes remain software PRs. See [CI policy](CI-POLICY.md). Tests cannot be skipped or weakened merely to obtain a green result. Batch completion includes verified artifact and documented handover; actual host testing and any unverified combinations must be disclosed.
+- QA-001–014: manual comprehensive release validation, installable artifact each completed batch, PHP/WP and database compatibility, shared-hosting validation, accessible/responsive admin, permanent performance tests, no frontend assets/diagnostic queries in default mode, repair safety tests, settings/data preservation, synchronized docs, no unresolved critical security issues, correct failures rather than bypassing them.
+- All modifications via scoped branches and reviewed pull requests. Routine CI suspended by owner 2026-12-18; essential local safety checks and exact source review required. Documentation-only PRs require content review; mixed changes remain software PRs. See [CI policy](CI-POLICY.md). Retain test infrastructure, disclose checks not run and do not bypass known failures. Batch completion includes verified artifact and documented handover; actual host testing and any unverified combinations must be disclosed.
 - First release through GitHub/UIBMS distribution subject to approval; WordPress.org listing requires separate review and compliance. Foundation CI is a smoke-test framework, not full coverage or production certification.
 
 ## Initial scope (public alpha 0.1.0)

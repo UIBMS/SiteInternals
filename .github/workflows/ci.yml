@@ -1,13 +1,5 @@
 name: Foundation CI
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - 'README.md'
-      - 'AGENTS.md'
-      - 'CONTRIBUTING.md'
-      - 'docs/**/*.md'
-      - 'project/**/*.md'
   workflow_dispatch:
 permissions:
   contents: read

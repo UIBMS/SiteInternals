@@ -16,6 +16,7 @@ final class Dashboard
             'core' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
             'database' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>',
             'runtime' => '<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>',
+            'frontend' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M8 12l-2 2 2 2m8-4 2 2-2 2"/>',
             'components' => '<path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5m-4 0h8"/>',
             'health' => '<path d="M3 12h4l3-7 4 14 3-7h4"/><rect x="2" y="2" width="20" height="20" rx="2"/>',
             'site_info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
@@ -308,10 +309,10 @@ final class Dashboard
             'runtime' => array('title' => __('PHP', 'wp-internals'), 'description' => __('Runtime settings, extensions and upgrade guidance.', 'wp-internals'), 'action' => __('Run PHP diagnostics', 'wp-internals'), 'intro' => __('Understand your PHP environment and plan safer software upgrades. No configuration is changed.', 'wp-internals')),
         );
         // UI-024: presentation order only; existing route keys remain unchanged.
-        $navigation = array('overview' => __('Overview', 'wp-internals'), 'site_info' => __('Site Information', 'wp-internals'), 'core' => $modules['core']['title'], 'components' => __('Plugins & Themes','wp-internals'), 'database' => $modules['database']['title'], 'runtime' => $modules['runtime']['title'], 'infrastructure' => __('Infrastructure', 'wp-internals'), 'health' => __('Site Health', 'wp-internals'), 'findings' => __('Findings', 'wp-internals'), 'settings' => __('Settings', 'wp-internals'));
+        $navigation = array('overview' => __('Overview', 'wp-internals'), 'site_info' => __('Site Information', 'wp-internals'), 'core' => $modules['core']['title'], 'components' => __('Plugins & Themes','wp-internals'), 'frontend' => __('Frontend','wp-internals'), 'database' => $modules['database']['title'], 'runtime' => $modules['runtime']['title'], 'infrastructure' => __('Infrastructure', 'wp-internals'), 'health' => __('Site Health', 'wp-internals'), 'findings' => __('Findings', 'wp-internals'), 'settings' => __('Settings', 'wp-internals'));
         $navigationGroups = array(
             'overview'=>array('site_info','findings'),
-            'core'=>array('components'),
+            'core'=>array('components','frontend'),
             'infrastructure'=>array('runtime','database'),
             'health'=>array('findings'),
             'settings'=>array()
@@ -387,6 +388,7 @@ final class Dashboard
                     <?php require_once __DIR__.'/Overview.php';
                     Overview::render($latest,$groups,$last,Overview::phpReport(),
                         static function($key){self::icon($key);},static function($key){return self::link($key);}); ?>
+                <?php elseif ($active === 'frontend') : require_once __DIR__ . '/FrontendView.php'; FrontendView::render(); ?>
                 <?php elseif ($active === 'components') : require_once __DIR__ . '/Components.php'; Components::render(); ?>
                 <?php elseif ($active === 'site_info') : require_once __DIR__ . '/SiteInformation.php'; SiteInformation::render(); ?>
                 <?php elseif ($active === 'infrastructure') : require_once __DIR__ . '/Infrastructure.php'; Infrastructure::render(); ?>

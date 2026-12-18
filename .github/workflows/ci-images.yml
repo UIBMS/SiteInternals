@@ -1,15 +1,5 @@
 name: UIBMS CI images
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'ci/images/**'
-      - '.github/workflows/ci-images.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'ci/images/**'
-      - '.github/workflows/ci-images.yml'
   workflow_dispatch:
 permissions:
   contents: read
