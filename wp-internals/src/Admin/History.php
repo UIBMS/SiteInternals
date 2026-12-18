@@ -103,6 +103,7 @@ final class History
     private static function labels(array $map): array {return array_map(array(self::class,'t'),$map);}
     public static function render(): void
     {
+        if (!current_user_can('manage_options')) return;
         $areas=array();$checksByArea=array();
         foreach(Contract::GROUPS as $area=>$ids){
             foreach($ids as $id)if(Store::allowed($id))$checksByArea[$area][$id]=self::title($id);

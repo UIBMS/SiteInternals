@@ -26,6 +26,7 @@ final class Components
     private static function value(string $v): string{return $v===''?self::t('Not verified'):$v;}
     public static function render(): void
     {
+        if (!current_user_can('manage_options')) return;
         $id=RequestInput::get('wpi_category','components.plugins');
         if(!is_string($id)||!isset(ComponentText::TITLES[$id]))$id='components.plugins';
         require_once __DIR__.'/ComponentActions.php';

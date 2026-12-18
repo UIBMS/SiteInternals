@@ -68,9 +68,9 @@ final class DatabaseMaintenanceView
             ||($intent!=='preview'&&!preg_match('/\A[a-f0-9]{48}\z/D',$token))||($intent==='preview'&&$token!=='')){
             wp_die(esc_html(self::message('invalid')),'',array('response'=>400));return;
         }
+        if (!RequestInput::checkPostNonce('wpi_db_maintenance_'.$intent.($token!==''?'_'.$token:''),'wpi_nonce')) return;
         $allowed=$intent==='preview'?array('action','wpi_db_intent','wpi_nonce','operation','table','keep','cursor'):($intent==='cancel'?array('action','wpi_db_intent','wpi_nonce','wpi_db_token'):array('action','wpi_db_intent','wpi_nonce','wpi_db_token','wpi_db_confirm','wpi_db_backup'));
         foreach(RequestInput::postFields() as $k=>$v)if(!in_array($k,$allowed,true)||!is_string($v)){wp_die(esc_html(self::message('invalid')),'',array('response'=>400));return;}
-        check_admin_referer('wpi_db_maintenance_'.$intent.($token!==''?'_'.$token:''),'wpi_nonce');
         require_once dirname(__DIR__).'/Monitoring/PhpStats.php';\UIBMS\WPInternals\Monitoring\PhpStats::excludeCurrent();
         global $wpdb;$result='unavailable';
         try{

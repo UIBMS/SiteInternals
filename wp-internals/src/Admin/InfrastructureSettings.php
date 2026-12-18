@@ -60,7 +60,7 @@ final class InfrastructureSettings
             $prefs=MonitoringPreferences::read();$cachePrefs=CacheServices::preferences();
             $action=RequestInput::post('wpi_settings_action','');
             if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&in_array($action,array('save','restore'),true)) {
-                check_admin_referer('wpi_infrastructure_settings','wpi_settings_nonce');
+                if (!RequestInput::checkPostNonce('wpi_infrastructure_settings','wpi_settings_nonce')) return;
                 $new=$action==='restore'?MonitoringPreferences::defaults():MonitoringPreferences::parse(RequestInput::postFields(),$prefs);
                 if ($new===null) { $section='monitoring'; $notice='Enter a valid duration from 1 second to 99 hours, 59 minutes, 59 seconds. Preferences were not changed.'; }
                 else {
@@ -70,14 +70,14 @@ final class InfrastructureSettings
                 }
             }
             if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&$action==='save_php_passive') {
-                check_admin_referer('wpi_infrastructure_settings','wpi_settings_nonce');
+                if (!RequestInput::checkPostNonce('wpi_infrastructure_settings','wpi_settings_nonce')) return;
                 require_once dirname(__DIR__).'/Monitoring/PhpStats.php';
                 $section='monitoring';
                 $ok=\UIBMS\WPInternals\Monitoring\PhpStats::configure(RequestInput::post('wpi_php_passive_rate'));
                 $notice=$ok?'PHP collection preference saved.':'PHP collection preference could not be saved.';
             }
             if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&in_array($action,array('save_cache','test_redis','test_memcached'),true)) {
-                check_admin_referer('wpi_infrastructure_settings','wpi_settings_nonce');
+                if (!RequestInput::checkPostNonce('wpi_infrastructure_settings','wpi_settings_nonce')) return;
                 $section='integrations';
                 $new=CacheServices::parse(RequestInput::postFields());
                 if($new===null) {$notice='Invalid service preferences. Nothing was changed.';}
