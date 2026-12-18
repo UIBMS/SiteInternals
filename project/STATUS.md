@@ -12,7 +12,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Main / demo branch plugin version | 0.0.59 / 0.0.59; identical product tree `41a68eb57ea98793ce1b004d58f50a7388ad2d1c` |
 | Software PRs | [#166](https://github.com/UIBMS/WPInternals/pull/166) main merged; [#167](https://github.com/UIBMS/WPInternals/pull/167) demo merged |
 | Applicable validation | Routine CI suspended at owner request; exact source and literal artwork review; Python syntax, essential PHP package syntax and pinned recovery passed; live verification blocked; fresh manual Plugin Check and active operation-path validation pending |
-| Live demo | Last verified btcy.eu v0.0.58 active; v0.0.59 [deployment stopped before login](https://github.com/UIBMS/WPInternals/actions/runs/50250692855), twice; installed version not re-observed |
+| Live demo | Last verified btcy.eu v0.0.58 active; v0.0.59 [deployment stopped before login](https://github.com/UIBMS/WPInternals/actions/runs/50250692855), three attempts; installed version not re-observed |
 | Latest software handover | [PC-04](handovers/PC-04-2026-12-18.md) — output escaping and promotion evidence |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — WordPress Optimizer; paused for Plugin Check remediation PC-01–08; detailed scope approval required |
