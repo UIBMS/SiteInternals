@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -8,16 +8,18 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/WPInternals](https://github.com/UIBMS/WPInternals) (public, verified repository metadata) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-11 — identity rebrand v0.0.65; source and demo promotion merged; live migration verified |
-| Main / demo branch plugin version | 0.0.65 / 0.0.65; identical pinned product tree `1baac7175bf7b958e4c7546f93b12273a9336466` under site-internals |
-| Software PRs | [#187](https://github.com/UIBMS/WPInternals/pull/187) main merged; [#188](https://github.com/UIBMS/WPInternals/pull/188) demo merged; [#190](https://github.com/UIBMS/WPInternals/pull/190) owner-approved consent restoration and migration merged |
-| Applicable validation | No routine CI; exact 89-file package tree reviewed, PHP packaging syntax and pinned ZIP/recovery integrity passed. Authenticated before/after preservation and exclusive activation verified; exact prior PHP collection preference restored through native settings action. Fresh manual Plugin Check and active diagnostic paths pending. |
-| Live demo | btcy.eu Site Internals v0.0.65 active and verified at 21:30:26 UTC via [run 50391788163](https://github.com/UIBMS/WPInternals/actions/runs/50391788163); previous WP Internals v0.0.64 inactive for recovery; prior PHP collection rate restored, scanner and visible preferences preserved; schedules/email disabled |
-| Latest software handover | [PC-11](handovers/PC-11-2026-12-18.md) — rebrand and verified migration completion |
+| Latest software batch | UI-026 — WordPress Diagnostics Option C v0.0.66; source and demo promotion merged; live replacement verified |
+| Main / demo branch plugin version | 0.0.66 / 0.0.66; identical pinned product tree `bd3bcea97a670ee02c29ebf2659aae11ebdbde4e` under site-internals |
+| Software PRs | [#192](https://github.com/UIBMS/WPInternals/pull/192) main merged; [#193](https://github.com/UIBMS/WPInternals/pull/193) demo merged |
+| Applicable validation | No routine CI; exact five-file product diff reviewed; deployment Python syntax, PHP packaging syntax, pinned archive/recovery verified. Authenticated read-only Core session, exact assets, other view isolation, exclusive activation and preference preservation verified. Browser visual review and active checks not run. |
+| Live demo | btcy.eu Site Internals v0.0.66 active, verified 12:48:09 UTC via [run 50489103056](https://github.com/UIBMS/WPInternals/actions/runs/50489103056); previous WP Internals v0.0.64 inactive; no activation or settings action; saved scanner and visible preferences preserved. |
+| Latest software handover | [UI-026](handovers/UI-026-2026-12-19.md) — Core Diagnostics Option C |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and owner functional review first; scope approval required |
 
 ## Working state
+
+- UI-026: owner approved Option C only for WordPress Diagnostics; global theme, header/navigation and other pages protected. Consolidated command and recorded/session summary surface; status-oriented category navigation, unified evidence surface and native disclosures. New CSS scoped to the Core view; unchanged framework, custom theme, JS, engines and data. Deployment used same-identity native ZIP replacement through existing GitHub Actions credentials; no activation, settings action, active probes or CI. Owner visual review pending.
 
 - PC-11: owner approved Site Internals by UIBMS, package slug and text domain `site-internals`, v0.0.65. Public directory search found no exact listing; slug reservation or trademark clearance unconfirmed. Keep existing admin URL, namespaces, persisted option/table/action/nonce keys and repository URL. Source and demo product trees identical; archive and PHP package syntax passed. Initial migration paused before upload because passive PHP sampling was enabled and activation/deactivation revokes consent. Owner confirmed proceeding; exclusive new activation and exact prior rate restored via native settings action; saved scanner session, visible inbox controls, monitoring preferences and report screens verified before/after. Prior plugin retained inactive, not deleted. No CI, active diagnostics, maintenance, new schedules or email.
 
@@ -68,7 +70,7 @@ Snapshot: 2026-12-18. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Run fresh manual Plugin Check on active Site Internals v0.0.65 and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Before the next deployment adapt the one-time migration script for normal same-identity promotion. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
+Owner visual review of WordPress Diagnostics v0.0.66; fresh manual Plugin Check and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Normal same-identity promotion restored on demo for v0.0.66; pin next reviewed source and recovery before further deployment. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
 
 ## Record maintenance
 
