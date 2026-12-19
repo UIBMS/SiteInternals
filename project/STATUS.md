@@ -8,16 +8,18 @@ Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | UI-030 — Core diagnostic dashboards v0.0.70; source and demo promotion merged; live replacement verified |
-| Main / demo branch plugin version | 0.0.70 / 0.0.70; identical pinned product tree `4309f411f1c5fdedc86d20483864cbae4503ecac` under site-internals |
-| Software PRs | [#204](https://github.com/UIBMS/SiteInternals/pull/204) main merged; [#205](https://github.com/UIBMS/SiteInternals/pull/205) demo merged |
-| Applicable validation | No routine CI; exact source review, local Node/Python syntax, PHP packaging syntax, pinned archive/recovery verified. Authenticated read-only Core session, exact assets, other view isolation, exclusive activation and preference preservation verified. Browser interaction and active checks not run. |
-| Live demo | btcy.eu Site Internals v0.0.70 active, verified 18:37:54 UTC via [run 50524465106](https://github.com/UIBMS/SiteInternals/actions/runs/50524465106); legacy WP Internals v0.0.64 inactive; no activation or settings action; saved scanner and visible preferences preserved. |
-| Latest software handover | [UI-030](handovers/UI-030-2026-12-19.md) — Core diagnostic dashboards |
+| Latest software batch | UI-031 — Five Core evidence layouts v0.0.71; source and demo promotion merged; live replacement verified |
+| Main / demo branch plugin version | 0.0.71 / 0.0.71; identical pinned product tree `b15afa75ea3f9fe2591199eff357860fdb4526d1` under site-internals |
+| Software PRs | [#207](https://github.com/UIBMS/SiteInternals/pull/207) main merged; [#208](https://github.com/UIBMS/SiteInternals/pull/208) demo merged |
+| Applicable validation | No routine CI; exact source review, local Python syntax, PHP packaging syntax, pinned archive/recovery verified. Authenticated read-only Core session, exact assets, other view isolation, exclusive activation and preference preservation verified. Browser interaction and active checks not run. |
+| Live demo | btcy.eu Site Internals v0.0.71 active, verified 18:59:05 UTC via [run 50526616472](https://github.com/UIBMS/SiteInternals/actions/runs/50526616472), attempt 2; legacy WP Internals v0.0.64 inactive; no activation or settings action; saved scanner and visible preferences preserved. |
+| Latest software handover | [UI-031](handovers/UI-031-2026-12-19.md) — Five Core evidence layouts |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and owner functional review first; scope approval required |
 
 ## Working state
+
+- UI-031: Owner approved five Core diagnostic mockups. Integrity and configuration receive dedicated metric and property panels; advisory, scheduling and maintenance layouts refined. Only stored evidence, existing detailed reports and UIBMS tokens used; no CI tests or new scans. Demo v0.0.71 verified, visual review pending.
 
 - UI-030: Known vulnerabilities, Scheduled tasks, and Updates and maintenance use scoped UIBMS-token panels with saved evidence and native date formatting. Other views and scanner behavior remain unchanged. Demo deployment verified without CI tests; visual review pending.
 
@@ -78,7 +80,7 @@ Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Owner visual/interaction review of the three Core diagnostic panels in v0.0.70, including advisory details, filters and responsive layout; fresh manual Plugin Check and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Normal same-identity promotion restored on demo for v0.0.66; pin next reviewed source and recovery before further deployment. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
+Owner visual/interaction review of the five Core diagnostic panels in v0.0.71, including advisory details, filters and responsive layout; fresh manual Plugin Check and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Normal same-identity promotion restored on demo for v0.0.66; pin next reviewed source and recovery before further deployment. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
 
 ## Record maintenance
 
