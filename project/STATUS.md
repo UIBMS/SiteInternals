@@ -8,16 +8,18 @@ Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | UI-028 — Core Baseline Diagnostics Option A v0.0.68; source and demo promotion merged; live replacement verified |
-| Main / demo branch plugin version | 0.0.68 / 0.0.68; identical pinned product tree `84106e29d13615e4fa044b784f9447fc8f32cb95` under site-internals |
-| Software PRs | [#198](https://github.com/UIBMS/SiteInternals/pull/198) main merged; [#199](https://github.com/UIBMS/SiteInternals/pull/199) demo merged |
+| Latest software batch | UI-029 — Core overview Option B v0.0.69; source and demo promotion merged; live replacement verified |
+| Main / demo branch plugin version | 0.0.69 / 0.0.69; identical pinned product tree `9f4c16b559f351a237f2cdc50e0e340f80f363ae` under site-internals |
+| Software PRs | [#201](https://github.com/UIBMS/SiteInternals/pull/201) main merged; [#202](https://github.com/UIBMS/SiteInternals/pull/202) demo merged |
 | Applicable validation | No routine CI; exact source review, local Node/Python syntax, PHP packaging syntax, pinned archive/recovery verified. Authenticated read-only Core session, exact assets, other view isolation, exclusive activation and preference preservation verified. Browser interaction and active checks not run. |
-| Live demo | btcy.eu Site Internals v0.0.68 active, verified 17:52:42 UTC via [run 50519721498](https://github.com/UIBMS/SiteInternals/actions/runs/50519721498); legacy WP Internals v0.0.64 inactive; no activation or settings action; saved scanner and visible preferences preserved. |
-| Latest software handover | [UI-028](handovers/UI-028-2026-12-19.md) — Baseline Diagnostics Option A |
+| Live demo | btcy.eu Site Internals v0.0.69 active, verified 18:07:00 UTC via [run 50521223282](https://github.com/UIBMS/SiteInternals/actions/runs/50521223282); legacy WP Internals v0.0.64 inactive; no activation or settings action; saved scanner and visible preferences preserved. |
+| Latest software handover | [UI-029](handovers/UI-029-2026-12-19.md) — Core overview Option B |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and owner functional review first; scope approval required |
 
 ## Working state
+
+- UI-029: Owner selected Option B for the upper WordPress Diagnostics panel. Full-width summary, neutral scan status bar with native session details, compact Quick check and privacy disclosure. Existing scan controls and UIBMS tokens preserved; results, baseline and other views unchanged. Demo deployment verified without CI tests. Visual review pending.
 
 - UI-028: owner selected Option A for the lower baseline section only. Full-width compact catalogue, paired original action forms, actual recorded-check/measurement counts and latest native date, collapsed rows with semantic statuses, preserved measurements and technical identifiers, optional local expand/collapse/filter. UIBMS tokens and all other page layouts unchanged. Repository renamed to UIBMS/SiteInternals; demo workflow guard updated to exact new name, unchanged branch/environment/credentials. Existing GitHub Actions replacement and read-only preservation verified; no CI tests. Visual/interaction acceptance pending.
 
@@ -74,7 +76,7 @@ Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Owner visual/interaction review of WordPress Diagnostics v0.0.68 (including baseline catalogue, anchor and date review); fresh manual Plugin Check and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Normal same-identity promotion restored on demo for v0.0.66; pin next reviewed source and recovery before further deployment. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
+Owner visual/interaction review of WordPress Diagnostics v0.0.69, including scan controls and responsive layout; fresh manual Plugin Check and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Normal same-identity promotion restored on demo for v0.0.66; pin next reviewed source and recovery before further deployment. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
 
 ## Record maintenance
 
