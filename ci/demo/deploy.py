@@ -369,9 +369,9 @@ class Client:
             require(again and again["version"] == current["version"] and again["active"] == current["active"],
                     "Plugin changed during deployment; replacement refused.")
             if current["active"] and getattr(self,"automation_baseline",None) is not None:
-                self.verify_automation_defaults(current["version"])
-            if current["active"] and getattr(self,"monitoring_baseline",None) is not None and current["version"] in ("0.0.46","0.0.47","0.0.48","0.0.49","0.0.50","0.0.51","0.0.52","0.0.53","0.0.54","0.0.55","0.0.56","0.0.57","0.0.58","0.0.59","0.0.60","0.0.61","0.0.62","0.0.63","0.0.64","0.0.65"):
-                self.verify_monitoring_preferences(current["version"])
+                self.verify_automation_defaults("0.0.65" if current["version"]=="0.0.66" else current["version"])
+            if current["active"] and getattr(self,"monitoring_baseline",None) is not None and current["version"] in ("0.0.46","0.0.47","0.0.48","0.0.49","0.0.50","0.0.51","0.0.52","0.0.53","0.0.54","0.0.55","0.0.56","0.0.57","0.0.58","0.0.59","0.0.60","0.0.61","0.0.62","0.0.63","0.0.64","0.0.65","0.0.66"):
+                self.verify_monitoring_preferences("0.0.65" if current["version"]=="0.0.66" else current["version"])
             print("Confirming replacement of exact plugin.", flush=True)
             self.request(link, referer=form, stage="Native replacement confirmation")
         after = self.plugin_state()
@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.66", "Expected reviewed Core UI promotion.")
-    prior = "0.0.65"
+    require(TARGET == "0.0.67", "Expected reviewed Core UI and native date promotion.")
+    prior = "0.0.66"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1170,7 +1170,7 @@ def main():
                 "Core workspace unavailable.")
         require("wpi-core-mode" in page.ids or page.ids.get("wpi-core-session", {}).get("data-active") == "1",
                 "Scan controls unavailable.")
-        require((b'class="panel wpi-core-overview"' in raw) == (version == TARGET),
+        require(b'class="panel wpi-core-overview"' in raw,
                 "Expected Core presentation not confirmed.")
         saved = page.ids.get("wpi-core-session", {})
         fingerprint = tuple(saved.get(k) for k in ("data-scan-id", "data-phase", "data-saved", "data-active"))
@@ -1182,7 +1182,8 @@ def main():
             ("uibms.scoped.min.css", "wp-internals-uibms-css", "href", "css"),
             ("uibms-custom.css", "wp-internals-custom-css", "href", "css"),
             ("admin.css", "wp-internals-admin-css", "href", "css"),
-            ("core-scan.js", "wp-internals-core-scan-js", "src", "js")):
+            ("core-scan.js", "wp-internals-core-scan-js", "src", "js"),
+            ("navigation.js", "wp-internals-navigation-js", "src", "js")):
             link = url(page.ids.get(ident, {}).get(attr, ""))
             require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/" + folder + "/" + filename,
                     "Unexpected asset path.")
@@ -1193,9 +1194,13 @@ def main():
             require(other.ids.get("wpi-dashboard", {}).get("data-wpi-view") == view
                     and other.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
                     and b'class="panel wpi-core-overview"' not in other_raw, "Unexpected other view or Core layout leak.")
-        # 0.0.66 does not change these native controls; use the v0.0.65 shape verifier.
-        c.verify_automation_defaults(prior, capture_existing=capture)
-        c.verify_monitoring_preferences(prior, capture_existing=capture)
+        # Verify all existing live presentation scripts without executing them.
+        for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
+            target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version
+            require(hashlib.sha256(c.request(target)).hexdigest() == expected_assets[filename], "Deployed live presentation script differs from reviewed archive.")
+        # 0.0.67 does not change these native controls; use the v0.0.65 shape verifier.
+        c.verify_automation_defaults('0.0.65', capture_existing=capture)
+        c.verify_monitoring_preferences('0.0.65', capture_existing=capture)
         print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
 
     current = identities()

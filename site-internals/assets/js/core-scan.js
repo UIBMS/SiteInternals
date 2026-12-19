@@ -57,6 +57,16 @@ function wpiInitDiagnosticSearch() {
         }
         empty.hidden=matches.length!==0;
     };
+    // Native radio focus can scroll to the hidden input. Anchor only explicit category selection.
+    let pendingAnchor=0;
+    const anchor=()=>{
+        cancelAnimationFrame(pendingAnchor);
+        pendingAnchor=requestAnimationFrame(()=>{
+            if(workspace.isConnected)workspace.scrollIntoView({block:'start',behavior:'instant'});
+        });
+    };
+    workspace.addEventListener('change',event=>{if(event.target.matches('.wpi-diagnostic-choice')&&event.target.checked)anchor();});
+    workspace.addEventListener('click',event=>{if(event.target.closest('label.wpi-diagnostic-item'))anchor();});
     search.hidden=false;
     input.addEventListener('input',filter);
     input.addEventListener('keydown',event=>{if(event.key==='Escape'){input.value='';filter();}});
@@ -99,13 +109,14 @@ function wpiInitCoreSession() {
         if(!disposed&&!running&&remaining()>0)cooldownTimer=setTimeout(()=>{controls();if(!running&&!inFlight)status.textContent=status.dataset.step;},remaining()+20);
     };
     const stop=()=>{running=false;generation++;controls();status.textContent=status.dataset.paused;};
-    const update=(s,label)=>{
+    const update=(s,label,dateLabels)=>{
         const title=panel.querySelector('.wpi-core-phase strong');
         if(title)title.textContent=label;
         panel.dataset.phase=s.phase;
         panel.dataset.saved=s.updated_at||'';
         panel.querySelectorAll('[data-core-field]').forEach(el=>{
-            const v=s[el.dataset.coreField];if(typeof v==='number'||typeof v==='string')el.textContent=String(v);
+            const key=el.dataset.coreField;
+            const v=key==='started_at'||key==='updated_at'?dateLabels?.[key]:s[key];if(typeof v==='number'||typeof v==='string')el.textContent=String(v);
         });
         const progress=panel.querySelector('#wpi-core-progress-bar'),caption=panel.querySelector('#wpi-core-progress-label');
         if(progress&&caption&&Number.isFinite(s.expected)&&Number.isFinite(s.processed)){
@@ -168,7 +179,7 @@ function wpiInitCoreSession() {
             }
             const s=body.data.session;
             if(s.scan_id!==panel.dataset.scanId){running=false;status.textContent=status.dataset.sessionChanged;return false;}
-            update(s,body.data.phase_label||'');
+            update(s,body.data.phase_label||'',body.data.date_labels);
             nextAt=Date.now()+Math.max(0,Math.min(6,Number(body.data.wait_seconds)||0))*1000;
             if(body.data.active!==true){
                 running=false;if(window.wpiNavigation)window.wpiNavigation.refresh();else location.reload();return false;

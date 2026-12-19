@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 
 /** UX-013: numeric/boolean evidence is unchanged in storage; display is contextual. */
 final class EvidenceText
@@ -181,7 +182,7 @@ final class EvidenceText
         'advisory_malformed'=>'Malformed advisory records',
         'advisory_not_applicable'=>'Non-applicable range records',
         'advisory_data_fresh'=>'Recent provider response / source timestamp',
-        'advisory_updated_at'=>'Provider data timestamp (UTC)',
+        'advisory_updated_at'=>'Provider data timestamp',
         'fresh_version_response'=>'Fresh official version response available',
         'available_core_updates'=>'Newer core upgrade offers',
         'rest_url_available'=>'REST API URL functionality','site_health_available'=>'Site Health access',
@@ -310,13 +311,13 @@ final class EvidenceText
                 elseif ($key==='mariadb_reported') { $display=$value?__('MariaDB reported','site-internals'):__('MySQL-compatible; vendor unconfirmed','site-internals'); }
                 else { $display=$value?__('Yes','site-internals'):__('No','site-internals'); }
             } elseif ($key==='php_version_id' && is_int($value) && $value>=10000) { $display=sprintf('%d.%d.%d',intdiv($value,10000),intdiv($value%10000,100),$value%100); }
-            elseif (in_array($key,array('reference_date','security_end','community_end'),true) && is_int($value)) { $display=sprintf('%04d-%02d-%02d',intdiv($value,10000),intdiv($value%10000,100),$value%100); }
+            elseif (in_array($key,array('reference_date','security_end','community_end'),true) && is_int($value)) { $display=DateDisplay::calendar($value); }
             elseif (substr($key,-6)==='_bytes') { $display=$value===-1?__('Unlimited by this setting','site-internals'):($value===0||$value===0.0?'0 B':size_format($value,1)); }
             elseif (substr($key,-3)==='_ms') { $display=number_format_i18n($value,3).' ms'; }
             elseif (substr($key,-8)==='_seconds') { $display=$key==='execution_seconds' && $value===0?__('No PHP time limit','site-internals'):number_format_i18n($value,0).' s'; }
             elseif ($key==='environment_code') { $names=array(1=>__('Local','site-internals'),2=>__('Development','site-internals'),3=>__('Staging','site-internals'),4=>__('Production','site-internals')); $display=$names[$value]??__('Unknown','site-internals'); }
             elseif ($key==='core_update_policy') { $names=array(0=>__('Native default / other','site-internals'),1=>__('Disabled','site-internals'),2=>__('Enabled','site-internals'),3=>__('Minor only','site-internals'),4=>__('Development channel','site-internals')); $display=$names[$value]??__('Unknown','site-internals'); }
-            elseif ($key==='advisory_updated_at') { $display=gmdate('Y-m-d H:i:s',(int)$value).' UTC'; }
+            elseif ($key==='advisory_updated_at') { $display=DateDisplay::format((int)$value); }
             elseif ($key==='revision_limit'&&$value===-1) { $display=__('Unlimited by this setting','site-internals'); }
             elseif ($key==='native_status') { $names=array(1=>__('Good','site-internals'),2=>__('Recommended improvement','site-internals'),3=>__('Critical issue','site-internals')); $display=$names[$value]??__('Unknown','site-internals'); }
             else { $display=number_format_i18n($value,is_float($value)?3:0); }

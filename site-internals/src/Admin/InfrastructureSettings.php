@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -195,7 +196,7 @@ final class InfrastructureSettings
             </div></div>
             <div class="wpi-infra-setting-row"><div><strong><?php self::e(__('Authentication and transport', 'site-internals')); ?></strong><p><?php self::e(__('Use credentials and transport from the approved configuration. Passwords are never displayed or saved here. TLS certificates must be verified.', 'site-internals')); ?></p></div><div class="wpi-infra-setting-control"><span><?php self::e(TextCatalog::get($sources['manual']?'Server-approved profile available':'Server-approved profile not configured')); ?></span><small><?php self::e(__('Manual endpoints are defined by the site operator, not browser-submitted addresses.', 'site-internals')); ?></small></div></div>
             <div class="wpi-infra-setting-row"><div><strong><?php self::e(__('Enable service monitoring', 'site-internals')); ?></strong><p><?php self::e(__('After saving, collect a short read-only sample during detailed Infrastructure refreshes. Never during one-second compute-only sampling.', 'site-internals')); ?></p></div><div class="wpi-infra-setting-control"><label class="wpi-infra-check"><input type="checkbox" name="<?php self::e('wpi_cache_'.$id.'_monitor'); ?>" value="1"<?php if($monitor)echo ' checked'; ?>><?php self::e(__('Monitor this service', 'site-internals')); ?></label><small><?php self::e(__('Disabled mode always takes precedence.', 'site-internals')); ?></small></div></div>
-            <?php if($result): ?><div class="wpi-cache-result" role="status"><strong><?php self::e(TextCatalog::get(CacheServices::label($result))); ?></strong><small><?php self::e($result['time']??''); ?><?php if(isset($result['latency'])): ?> · <?php self::e(number_format_i18n($result['latency'],2).' ms'); ?><?php endif; ?><?php if(isset($result['stats']['version'])): ?> · <?php self::e(TextCatalog::get($result['stats']['engine']).' '.$result['stats']['version']); ?><?php endif; ?></small></div><?php endif; ?>
+            <?php if($result): ?><div class="wpi-cache-result" role="status"><strong><?php self::e(TextCatalog::get(CacheServices::label($result))); ?></strong><small><?php self::e(DateDisplay::format($result['time']??null)); ?><?php if(isset($result['latency'])): ?> · <?php self::e(number_format_i18n($result['latency'],2).' ms'); ?><?php endif; ?><?php if(isset($result['stats']['version'])): ?> · <?php self::e(TextCatalog::get($result['stats']['engine']).' '.$result['stats']['version']); ?><?php endif; ?></small></div><?php endif; ?>
             <?php if($result):
                 require_once __DIR__.'/Infrastructure.php';
                 Infrastructure::connectionTestDetails($id,$result);

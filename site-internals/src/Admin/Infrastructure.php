@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -145,7 +146,7 @@ final class Infrastructure
         $label=$valid?self::num($p).'%':($m&&$m['state']==='not_configured'?__('Not configured', 'site-internals'):self::missing($s));
         $circ=2*M_PI*44; $arc=$valid?min(100,max(0,$p))*$circ/100:0;
         $warn=$valid&&$p>=80;
-        ?><div data-infra-gauge="<?php self::e(strtolower(str_replace(' ','-',$title))); ?>" data-wpi-overview-time="<?php self::e($s['time']??''); ?>" data-wpi-overview-percent="<?php self::e($valid?$p:''); ?>" data-wpi-overview-label="<?php self::e($label); ?>" data-wpi-overview-scope="<?php self::e(self::scope($m,$fallback)); ?>" class="wpi-infra-metric<?php if($warn) echo ' is-warning'; ?>"><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="wpi-infra-ring-tick" transform="rotate(<?php echo esc_attr((string)($i*15)); ?> 60 60)"/><?php endfor; ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/><?php if($valid&&$arc>0): ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-value" stroke-dasharray="<?php self::e(number_format($arc,4,'.','').' '.number_format($circ,4,'.','')); ?>" transform="rotate(-90 60 60)"/><?php endif; ?><text x="60" y="66" text-anchor="middle" class="wpi-infra-ring-text"><?php if($valid){self::e(self::num($p)); ?><tspan class="wpi-infra-ring-percent">%</tspan><?php }else{echo '&#8212;';} ?></text></svg><strong><?php self::e(TextCatalog::get($title)); ?></strong><span class="wpi-infra-sr"><?php self::e($label); ?></span><span class="wpi-infra-metric-value"><?php self::e(self::metric($s,$m,$kind)); ?></span><small><?php self::e(self::scope($m,$fallback)); ?></small><?php if($context!==''): ?><small class="wpi-infra-gauge-context"><?php self::e(TextCatalog::get($context)); ?></small><?php endif; ?></div><?php
+        ?><div data-infra-gauge="<?php self::e(strtolower(str_replace(' ','-',$title))); ?>" data-wpi-overview-time="<?php self::e($s['time']??''); ?>" data-wpi-overview-time-label="<?php self::e(DateDisplay::format($s['time']??null)); ?>" data-wpi-overview-percent="<?php self::e($valid?$p:''); ?>" data-wpi-overview-label="<?php self::e($label); ?>" data-wpi-overview-scope="<?php self::e(self::scope($m,$fallback)); ?>" class="wpi-infra-metric<?php if($warn) echo ' is-warning'; ?>"><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><?php for($i=0;$i<24;++$i): ?><line x1="60" y1="4" x2="60" y2="9" class="wpi-infra-ring-tick" transform="rotate(<?php echo esc_attr((string)($i*15)); ?> 60 60)"/><?php endfor; ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/><?php if($valid&&$arc>0): ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-value" stroke-dasharray="<?php self::e(number_format($arc,4,'.','').' '.number_format($circ,4,'.','')); ?>" transform="rotate(-90 60 60)"/><?php endif; ?><text x="60" y="66" text-anchor="middle" class="wpi-infra-ring-text"><?php if($valid){self::e(self::num($p)); ?><tspan class="wpi-infra-ring-percent">%</tspan><?php }else{echo '&#8212;';} ?></text></svg><strong><?php self::e(TextCatalog::get($title)); ?></strong><span class="wpi-infra-sr"><?php self::e($label); ?></span><span class="wpi-infra-metric-value"><?php self::e(self::metric($s,$m,$kind)); ?></span><small><?php self::e(self::scope($m,$fallback)); ?></small><?php if($context!==''): ?><small class="wpi-infra-gauge-context"><?php self::e(TextCatalog::get($context)); ?></small><?php endif; ?></div><?php
     }
 
     private static function gauges(array $s,string $title,string $subtitle,array $items,bool $attention=false): void
@@ -193,7 +194,7 @@ final class Infrastructure
             array('Evictions',$count('evictions'),'Cumulative reported eviction count.',$scope),
             array('Connected clients',$count('clients'),'Instance connections, including other workloads and possibly this monitor.',$scope),
             array('Uptime',isset($d['uptime'])?self::num($d['uptime']/3600,1).' h':$na,'Reported service uptime.',$scope),
-            array('Sample time',self::text($s,$result['time']??null),'Time of the latest connection attempt, not a stored history.','Diagnostic sample')
+            array('Sample time',isset($result['time'])?DateDisplay::format($result['time']):self::missing($s),'Time of the latest connection attempt, not a stored history.','Diagnostic sample')
         );
         if($id==='redis'){
             $rows[]=array('Peak allocated memory',$bytes('peak'),'Reported historical memory peak since service start.',$scope);
@@ -304,7 +305,7 @@ final class Infrastructure
         if($id==='memcached')$facts[]=array('Current items',$values['Items']);
         $rings=array(array('Memory utilization',$memory,$used.' / '.$limit),array('Cache hit ratio',$hit,__('Cumulative hit ratio', 'site-internals')));
         if($id==='redis')$rings[]=array('Expiry coverage',$expiry,__('Current keys with expiry', 'site-internals'));
-        self::cacheVisual($title,self::cacheStatus($result),$rings,$facts,self::text($s,$result['time']??null),'Independent diagnostic connection · Cache instance');
+        self::cacheVisual($title,self::cacheStatus($result),$rings,$facts,isset($result['time'])?DateDisplay::format($result['time']):self::missing($s),'Independent diagnostic connection · Cache instance');
         $memoryKeys=array('Memory used','Memory limit','Nominal headroom','Peak allocated memory','Memory fragmentation ratio','Memory utilization');
         $efficiencyKeys=array('Cache hits','Cache misses','Hit ratio','Evictions','Expired keys','Reclaimed items');
         $activityKeys=array('Connected clients','Round-trip time','Uptime','Blocked clients','Operations per second','Network input','Network output','Get commands','Set commands','Bytes received','Bytes sent');
@@ -335,7 +336,7 @@ final class Infrastructure
             array('Wasted memory',$wasted,__('Wasted bytes / total capacity', 'site-internals')),
             array('Cache hit ratio',$hit,__('Cumulative hit ratio', 'site-internals'))
         ),array(array('Cached scripts',$scripts),array('Cached keys',$n('keys')),array('Restart pending',$flag('restart_pending'))),
-            self::text($s,$reported?($s['time']??null):null),'Native PHP runtime · In-memory OPcache instance');
+            $reported&&isset($s['time'])?DateDisplay::format($s['time']):self::missing($s),'Native PHP runtime · In-memory OPcache instance');
         self::detail('opcache-memory','Memory','cpu',array(array('Occupied memory',$memory),array('Total capacity',$bytes('total'))),array(
             array('Used memory',$bytes('used'),'Reported used memory, excluding wasted bytes.',$scope),
             array('Wasted memory',$bytes('wasted'),'Reported unusable allocated memory.',$scope),
@@ -363,7 +364,7 @@ final class Infrastructure
             array('Configured / reported enable state',self::bool($s,$cache['opcache']??null),'Native configuration or runtime flag.','PHP runtime'),
             array('JIT enabled',$flag('jit_enabled'),'Only reported when native status supplies a JIT flag.','PHP runtime'),
             array('JIT active',$flag('jit_on'),'Runtime JIT state when reported.','PHP runtime'),
-            array('Sample time',self::text($s,$reported?($s['time']??null):null),'Detailed snapshot timestamp.','Diagnostic sample')));
+            array('Sample time',$reported&&isset($s['time'])?DateDisplay::format($s['time']):self::missing($s),'Detailed snapshot timestamp.','Diagnostic sample')));
     }
 
     private static function cacheWorkspace(array $s,array $cache,array $redis,array $memcached): void
@@ -448,7 +449,7 @@ final class Infrastructure
             ?></div><?php
             $survey=$s['survey']??null;
             $labels=array('uploads'=>'Media uploads','backups'=>'Recognized backups (Updraft)','plugins'=>'Plugins','cache'=>'File caches','themes'=>'Themes','logs'=>'Recognized debug log','core_admin'=>'WordPress admin files','core_includes'=>'WordPress includes');
-            ?><section class="panel wpi-infra-list" id="wpi-infra-storage-survey" data-survey-time="<?php self::e($survey?($s['time']??''):''); ?>"><div class="wpi-infra-section-head"><h3><?php self::e(__('WordPress storage breakdown', 'site-internals')); ?></h3><p><?php self::e($survey?__('Last manual survey:', 'site-internals').' '.($s['time']??''):__('Bounded inventory · separate from host quota', 'site-internals')); ?></p></div>
+            ?><section class="panel wpi-infra-list" id="wpi-infra-storage-survey" data-survey-time="<?php self::e($survey?($s['time']??''):''); ?>"><div class="wpi-infra-section-head"><h3><?php self::e(__('WordPress storage breakdown', 'site-internals')); ?></h3><p><?php self::e($survey?__('Last manual survey:', 'site-internals').' '.DateDisplay::format($s['time']??null):__('Bounded inventory · separate from host quota', 'site-internals')); ?></p></div>
                 <?php if($survey && !empty($survey['categories'])):
                     $max=1; foreach($survey['categories'] as $r) $max=max($max,$r['bytes']);
                     foreach($labels as $key=>$name): $r=$survey['categories'][$key]??null;
@@ -570,7 +571,7 @@ final class Infrastructure
         <div class="wpi-infra-layout"><div class="wpi-infra-categories"><?php foreach(self::SECTIONS as $id=>$d): ?><label class="wpi-infra-category" for="wpi-infra-select-<?php self::e($id); ?>"><?php self::icon($d[2]); ?><span><strong><?php self::e(TextCatalog::get($d[0])); ?></strong><small><?php self::e(TextCatalog::get($d[1])); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></label><?php endforeach; ?></div>
         <?php self::panes($data,$prefs); ?></div></fieldset>
         <?php self::snapshot($data); ?>
-        <div class="wpi-infra-bottom"><span id="wpi-infra-fast-time"><?php self::e(__('Live compute sample:', 'site-internals').' '.($data['time']??__('Not measured', 'site-internals'))); ?></span><span><?php self::e(__('Read-only · No shell access · No stored measurements', 'site-internals')); ?></span></div>
+        <div class="wpi-infra-bottom"><span id="wpi-infra-fast-time"><?php self::e(__('Live compute sample:', 'site-internals').' '.(isset($data['time'])?DateDisplay::format($data['time']):__('Not measured', 'site-internals'))); ?></span><span><?php self::e(__('Read-only · No shell access · No stored measurements', 'site-internals')); ?></span></div>
         <?php
     }
 
@@ -583,16 +584,16 @@ final class Infrastructure
     private static function snapshot(array $data): void
     {
         $cpu=self::cpu($data);$mem=self::mem($data);
-        ?><span class="wpi-infra-snapshot" id="wpi-infra-snapshot" data-time="<?php self::e($data['time']??''); ?>" data-cpu="<?php self::e($cpu['percent']??''); ?>" data-cpu-scope="<?php self::e($cpu['scope']??''); ?>" data-memory="<?php self::e($mem['percent']??''); ?>" data-memory-scope="<?php self::e($mem['scope']??''); ?>"><?php self::e($data?__('Detailed snapshot:', 'site-internals').' '.$data['time']:__('No snapshot loaded', 'site-internals')); ?></span><?php
+        ?><span class="wpi-infra-snapshot" id="wpi-infra-snapshot" data-time="<?php self::e($data['time']??''); ?>" data-time-label="<?php self::e(DateDisplay::format($data['time']??null)); ?>" data-clock-label="<?php self::e(DateDisplay::clock($data['time']??null)); ?>" data-cpu="<?php self::e($cpu['percent']??''); ?>" data-cpu-scope="<?php self::e($cpu['scope']??''); ?>" data-memory="<?php self::e($mem['percent']??''); ?>" data-memory-scope="<?php self::e($mem['scope']??''); ?>"><?php self::e($data?__('Detailed snapshot:', 'site-internals').' '.DateDisplay::format($data['time']):__('No snapshot loaded', 'site-internals')); ?></span><?php
     }
 
     /** The dedicated admin POST returns only the approved fragments, not a full admin page. */
     public static function payload(array $data,string $mode,array $prefs): array
     {
         if (!$data||empty($data['time'])) return array();
-        $result=array('mode'=>$mode,'time'=>$data['time']);
+        $result=array('mode'=>$mode,'time'=>$data['time'],'time_label'=>DateDisplay::format($data['time']));
         $cpu=self::cpu($data);$mem=self::mem($data);
-        $result['sample']=array('time'=>$data['time'],'cpu'=>$cpu['percent']??null,'memory'=>$mem['percent']??null,
+        $result['sample']=array('time'=>$data['time'],'time_label'=>DateDisplay::format($data['time']),'clock_label'=>DateDisplay::clock($data['time']),'cpu'=>$cpu['percent']??null,'memory'=>$mem['percent']??null,
             'cpuScope'=>$cpu['scope']??'','memoryScope'=>$mem['scope']??'');
         if($mode==='fast') {
             $result['gauges']=array();
