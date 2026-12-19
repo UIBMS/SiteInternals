@@ -83,14 +83,6 @@ final class CoreAuditView
                 <?php endif; ?>
             </header>
             <p class="wpi-muted wpi-core-command-note" id="wpi-core-external-note"><?php esc_html_e('External scans use WordPress.org, WPVulnerability and NVD; see privacy below.','site-internals'); ?></p>
-            <details class="wpi-core-mode-help"><summary><?php esc_html_e('Scan modes and privacy','site-internals'); ?></summary>
-                <div class="wpi-core-detailbody wpi-core-help-grid">
-                    <div><strong><?php esc_html_e('Quick check','site-internals'); ?></strong><p><?php esc_html_e('Eleven local categories in two bounded groups. No explicit external requests or recursive file scan.','site-internals'); ?></p></div>
-                    <div><strong><?php esc_html_e('Deep scan','site-internals'); ?></strong><p><?php esc_html_e('Local checks, advanced security policies and account privileges, updates, scoped core checksums, recursive core permissions, file-change comparison and core advisories. Runs bounded steps automatically after an explicit start, or choose manual Next step. Leaving or hiding this page pauses continuation.','site-internals'); ?></p></div>
-                    <div><strong><?php esc_html_e('Custom check','site-internals'); ?></strong><p><?php esc_html_e('Select a category. Integrity and vulnerability checks contact external services; the filesystem permissions and advanced security surveys are local.','site-internals'); ?></p></div>
-                    <div><strong><?php esc_html_e('Privacy','site-internals'); ?></strong><p><?php esc_html_e('WordPress.org receives core version and locale (PHP version for updates). WPVulnerability and NVD receive only the core version/product identifier. Destinations see network metadata. No site content or credentials are sent. Opening the page runs no checks.','site-internals'); ?></p></div>
-                </div>
-            </details>
             <?php if (!$network): ?><p class="wpi-muted"><?php esc_html_e('Installation-wide scans require a multisite super administrator. Site-level checks remain available.','site-internals'); ?></p><?php endif; ?>
             <?php $quick=$state['quick']??null;if(is_array($quick)): ?>
                 <p id="wpi-core-quick-result" class="wpi-muted" role="status"><?php
@@ -100,6 +92,19 @@ final class CoreAuditView
                 ?></p>
             <?php endif; ?>
         </section>
+        <?php
+    }
+    public static function help(): void
+    {
+        ?>
+            <details class="wpi-core-mode-help"><summary><?php esc_html_e('Scan modes and privacy','site-internals'); ?></summary>
+                <div class="wpi-core-detailbody wpi-core-help-grid">
+                    <div><strong><?php esc_html_e('Quick check','site-internals'); ?></strong><p><?php esc_html_e('Eleven local categories in two bounded groups. No explicit external requests or recursive file scan.','site-internals'); ?></p></div>
+                    <div><strong><?php esc_html_e('Deep scan','site-internals'); ?></strong><p><?php esc_html_e('Local checks, advanced security policies and account privileges, updates, scoped core checksums, recursive core permissions, file-change comparison and core advisories. Runs bounded steps automatically after an explicit start, or choose manual Next step. Leaving or hiding this page pauses continuation.','site-internals'); ?></p></div>
+                    <div><strong><?php esc_html_e('Custom check','site-internals'); ?></strong><p><?php esc_html_e('Select a category. Integrity and vulnerability checks contact external services; the filesystem permissions and advanced security surveys are local.','site-internals'); ?></p></div>
+                    <div><strong><?php esc_html_e('Privacy','site-internals'); ?></strong><p><?php esc_html_e('WordPress.org receives core version and locale (PHP version for updates). WPVulnerability and NVD receive only the core version/product identifier. Destinations see network metadata. No site content or credentials are sent. Opening the page runs no checks.','site-internals'); ?></p></div>
+                </div>
+            </details>
         <?php
     }
     public static function session(array $state): void
