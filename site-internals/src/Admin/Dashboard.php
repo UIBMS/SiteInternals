@@ -4,6 +4,7 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) {
     exit;
 }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -125,7 +126,7 @@ final class Dashboard
                         <article class="wpi-result">
                             <div class="wpi-result-heading"><h3><?php echo esc_html(self::title($finding)); ?></h3><?php self::status($finding['status']); ?></div>
                             <p><?php echo esc_html(self::explanation($finding)); ?></p>
-                            <p class="wpi-muted"><?php echo esc_html(sprintf(TextCatalog::get('Recorded %s UTC'), $finding['measured_at'])); ?><?php if ($finding['source'] === 'wordpress_site_health') echo ' · ' . esc_html(__('WordPress Site Health','site-internals')); ?></p>
+                            <p class="wpi-muted"><?php echo esc_html(sprintf(TextCatalog::get('Recorded %s'), DateDisplay::format($finding['measured_at']))); ?><?php if ($finding['source'] === 'wordpress_site_health') echo ' · ' . esc_html(__('WordPress Site Health','site-internals')); ?></p>
                             <details class="wpi-measurements"><summary><?php esc_html_e('Measurements', 'site-internals'); ?></summary>
                                 <?php $measurements=EvidenceText::rows($finding); if ($measurements): ?>
                                     <dl class="wpi-evidence-list"><?php foreach ($measurements as $row): ?><div><dt><?php echo esc_html($row[0]); ?><?php if ($row[2]!==''): ?><span class="wpi-measurement-help"><?php echo esc_html($row[2]); ?></span><?php endif; ?></dt><dd><?php echo esc_html($row[1]); ?></dd></div><?php endforeach; ?></dl>
@@ -160,7 +161,7 @@ final class Dashboard
                 <div><dt><?php esc_html_e('Recorded checks','site-internals'); ?></dt><dd><?php echo esc_html($expected===null?(string)count($records):count($records).' / '.$expected); ?></dd><dd class="wpi-diagnostic-stat-note"><?php echo esc_html($expected!==null&&$expected>count($records)?sprintf(TextCatalog::get('%d not checked yet'),$expected-count($records)):__('Latest available records','site-internals')); ?></dd></div>
                 <div><dt><?php esc_html_e('Attention','site-internals'); ?></dt><dd><?php echo esc_html($attention); ?></dd><dd class="wpi-diagnostic-stat-note"><?php esc_html_e('Issues and opportunities','site-internals'); ?></dd></div>
                 <div><dt><?php esc_html_e('Not verified / restricted','site-internals'); ?></dt><dd><?php echo esc_html($unverified); ?></dd><dd class="wpi-diagnostic-stat-note"><?php esc_html_e('Unavailable evidence','site-internals'); ?></dd></div>
-                <div><dt><?php esc_html_e('Latest recorded','site-internals'); ?></dt><dd class="wpi-diagnostic-date"><?php echo esc_html($last !== '' ? $last . ' UTC' : __('No recorded findings','site-internals')); ?></dd><dd class="wpi-diagnostic-stat-note"><?php esc_html_e('Not a complete site assessment','site-internals'); ?></dd></div>
+                <div><dt><?php esc_html_e('Latest recorded','site-internals'); ?></dt><dd class="wpi-diagnostic-date"><?php echo esc_html($last !== '' ? DateDisplay::format($last) : __('No recorded findings','site-internals')); ?></dd><dd class="wpi-diagnostic-stat-note"><?php esc_html_e('Not a complete site assessment','site-internals'); ?></dd></div>
             </dl>
         </section>
         <?php
@@ -266,7 +267,7 @@ final class Dashboard
                         <article class="wpi-result wpi-diagnostic-pane" id="wpi-diagnostic-pane-<?php echo esc_html($i); ?>" aria-labelledby="wpi-diagnostic-title-<?php echo esc_html($i); ?>">
                             <header class="panel wpi-diagnostic-selected">
                                 <div class="wpi-diagnostic-heading-copy"><div class="wpi-diagnostic-heading-line"><?php self::icon(DiagnosticPresentation::nav($finding['check_id'],self::group($finding['check_id']))[1]); ?><h3 id="wpi-diagnostic-title-<?php echo esc_html($i); ?>"><?php echo esc_html(self::title($finding)); ?></h3><?php self::status($finding['status'],false,$finding['measured_at']===''); ?></div>
-                                    <p class="wpi-muted wpi-diagnostic-recorded"><?php echo esc_html(self::diagnosticScope($finding)); ?> · <?php echo esc_html($finding['measured_at']!==''?sprintf(TextCatalog::get('Recorded %s UTC'),$finding['measured_at']):__('Not run yet','site-internals')); ?><?php if ($finding['source']==='wordpress_site_health') echo ' · '.esc_html(__('WordPress Site Health','site-internals')); $observed=self::coreObservationSource($finding);if($observed!=='')echo ' · '.esc_html($observed); ?></p>
+                                    <p class="wpi-muted wpi-diagnostic-recorded"><?php echo esc_html(self::diagnosticScope($finding)); ?> · <?php echo esc_html($finding['measured_at']!==''?sprintf(TextCatalog::get('Recorded %s'),DateDisplay::format($finding['measured_at'])):__('Not run yet','site-internals')); ?><?php if ($finding['source']==='wordpress_site_health') echo ' · '.esc_html(__('WordPress Site Health','site-internals')); $observed=self::coreObservationSource($finding);if($observed!=='')echo ' · '.esc_html($observed); ?></p>
                                     <div class="wpi-diagnostic-context"><p><?php echo esc_html(self::explanation($finding)); ?></p>
                                     <?php if ($finding['check_id']==='core.connectivity' && current_user_can('view_site_health_checks')): ?><a class="wpi-text-action" href="<?php echo esc_url(self::link('health')); ?>"><?php esc_html_e('Open Site Health','site-internals'); ?><?php self::icon('arrow'); ?></a><?php endif; ?>
                                     </div>
@@ -340,7 +341,7 @@ final class Dashboard
             $groups[self::group($record['check_id'])][] = $record;
             if (in_array($record['status'], array('critical', 'warning', 'optimization'), true)) { ++$attention; }
         }
-        $last = $records ? $records[0]['measured_at'] . ' UTC' : __('No recorded findings', 'site-internals');
+        $last = $records ? DateDisplay::format($records[0]['measured_at']) : __('No recorded findings', 'site-internals');
         ?>
         <div class="wrap wpi-wrap">
             <div id="wpi-dashboard" class="stack" data-wpi-view="<?php echo esc_html($active); ?>" data-wpi-version="<?php echo esc_html(Menu::VERSION); ?>" data-wpi-nav-nonce="<?php echo esc_html(function_exists('wp_create_nonce')?wp_create_nonce('wpi_navigation'):''); ?>" data-uibms data-theme="light" data-palette="custom" data-density="compact" data-shape="sharp" data-border="subtle" data-shadow="default" data-typography="default" data-effects="minimal" data-material="default">

@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -44,9 +45,7 @@ final class History
     }
     private static function date(string $at): string
     {
-        $ts=strtotime($at.' UTC');
-        if($ts===false)return __('Unknown time', 'site-internals');
-        return wp_date('Y-m-d H:i:s T',$ts).' / '.$at.' UTC';
+        return DateDisplay::format($at);
     }
     public static function url(string $area='core',string $id='',string $lane='legacy'): string
     {
@@ -134,7 +133,7 @@ final class History
             <details><summary><?php self::e(__('Source and recorded evidence', 'site-internals')); ?></summary>
             <dl class="wpi-history-facts">
                 <?php foreach(array('Source'=>$row['source'],'Scope'=>$row['scope'],'Confidence'=>$row['confidence'],'Execution SAPI'=>$p['sapi'],'Method'=>$p['method'],
-                    'Contract revision'=>$p['revision']?:__('Unknown', 'site-internals'),'Captured UTC'=>$p['captured_at']??__('Not recorded', 'site-internals'),'Result code'=>$row['code']) as $key=>$val): ?>
+                    'Contract revision'=>$p['revision']?:__('Unknown', 'site-internals'),'Captured'=>DateDisplay::format($p['captured_at']??null),'Result code'=>$row['code']) as $key=>$val): ?>
                 <dt><?php self::e(TextCatalog::get($key)); ?></dt><dd><?php self::e($val); ?></dd>
                 <?php endforeach; ?>
                 <?php $facts=EvidenceText::rows($row,true);usort($facts,static function($a,$b){return (int)$b[3]<=>(int)$a[3];});
@@ -178,8 +177,8 @@ final class History
                 <?php endforeach;endforeach; ?>
             </svg>
             <p class="wpi-muted"><?php self::e(__('Actual UTC spacing; disconnected points are not interpolated. No continuous monitoring or performance claim.', 'site-internals')); ?></p>
-            <div class="wpi-history-table"><table><thead><tr><th scope="col"><?php self::e(__('Measurement UTC', 'site-internals')); ?></th><th scope="col"><?php self::e(__('Recorded value', 'site-internals')); ?></th></tr></thead><tbody>
-            <?php foreach($valid as $p): ?><tr><td><?php self::e(gmdate('Y-m-d H:i:s',$p['at'])); ?></td><td><?php self::e(number_format_i18n($p['value'],substr($metric,-3)==='_ms'?3:0).(substr($metric,-6)==='_bytes'?' B':(substr($metric,-3)==='_ms'?' ms':''))); ?></td></tr><?php endforeach; ?>
+            <div class="wpi-history-table"><table><thead><tr><th scope="col"><?php self::e(__('Measurement time', 'site-internals')); ?></th><th scope="col"><?php self::e(__('Recorded value', 'site-internals')); ?></th></tr></thead><tbody>
+            <?php foreach($valid as $p): ?><tr><td><?php self::e(DateDisplay::format($p['at'])); ?></td><td><?php self::e(number_format_i18n($p['value'],substr($metric,-3)==='_ms'?3:0).(substr($metric,-6)==='_bytes'?' B':(substr($metric,-3)==='_ms'?' ms':''))); ?></td></tr><?php endforeach; ?>
             </tbody></table></div>
         </figure>
         <?php

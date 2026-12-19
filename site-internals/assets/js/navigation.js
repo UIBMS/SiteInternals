@@ -115,14 +115,14 @@
             if(!node||!validTime(node.dataset.wpiOverviewTime))continue;
             const raw=node.dataset.wpiOverviewPercent,percent=raw!==''?Number(raw):null;
             next[key]={percent:percent!==null&&Number.isFinite(percent)&&percent>=0?percent:null,
-                label:node.dataset.wpiOverviewLabel||'',scope:node.dataset.wpiOverviewScope||'',time:node.dataset.wpiOverviewTime};
+                label:node.dataset.wpiOverviewLabel||'',scope:node.dataset.wpiOverviewScope||'',time:node.dataset.wpiOverviewTime,timeLabel:node.dataset.wpiOverviewTimeLabel||'—'};
         }
         if(Object.keys(next).length)infrastructureSnapshot=next;
     }
     function rememberRuntime(value){
         if(root.dataset.wpiView!=='runtime'||!root.querySelector('#wpi-php-performance[data-php-nonce]')||
             !value||!Number.isFinite(value.time)||value.time<=0||value.time>253402300799)return;
-        runtimeSnapshot={time:value.time,hits:Number.isFinite(value.op_hits)&&value.op_hits>=0&&value.op_hits<=100?value.op_hits:null};
+        runtimeSnapshot={time:value.time,timeLabel:value.timeLabel||'—',hits:Number.isFinite(value.op_hits)&&value.op_hits>=0&&value.op_hits<=100?value.op_hits:null};
     }
     function paintOverview(){
         if(root.dataset.wpiView!=='overview')return;
@@ -133,7 +133,7 @@
                 const value=infrastructureSnapshot[bar.dataset.overviewResource];
                 if(!value)continue;
                 bar.querySelector('[data-overview-value]').textContent=value.label;
-                bar.querySelector('[data-overview-scope]').textContent=value.scope+' · '+value.time;
+                bar.querySelector('[data-overview-scope]').textContent=value.scope+' · '+value.timeLabel;
                 bar.querySelector('.wpi-overview-track i').style.inlineSize=(value.percent===null?0:Math.min(100,value.percent))+'%';
                 bar.dataset.tone=value.percent===null?'neutral':value.percent>=80?'attention':'information';
             }
@@ -143,7 +143,7 @@
         if(php&&runtimeSnapshot){
             if(runtimeSnapshot.hits!==null)php.querySelector('[data-overview-opcache]').textContent=new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(runtimeSnapshot.hits)+'%';
             else php.querySelector('[data-overview-opcache]').textContent=php.dataset.overviewUnavailable||'Not available';
-            php.querySelector('[data-overview-opcache-scope]').textContent=(php.dataset.overviewCacheScope||'Shared cache instance')+' · '+new Date(runtimeSnapshot.time*1000).toISOString().slice(0,19).replace('T',' ')+' UTC';
+            php.querySelector('[data-overview-opcache-scope]').textContent=(php.dataset.overviewCacheScope||'Shared cache instance')+' · '+runtimeSnapshot.timeLabel;
         }
     }
     function commit(doc,url,mode){

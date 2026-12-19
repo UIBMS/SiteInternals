@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -115,8 +116,8 @@ final class ComponentActions
             $rows=$history??Work::audit();
             ?><details class="panel wpi-component-work-details"><summary><?php self::e(__('Recent maintenance operations', 'site-internals')); ?></summary>
             <?php if(!$rows): ?><p><?php self::e(__('No retained operation record.', 'site-internals')); ?></p><?php else: ?>
-                <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Time (UTC)', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Operation', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Component', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Requested change', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Outcome', 'site-internals')); ?></th></tr></thead><tbody role="rowgroup">
-                <?php foreach(array_reverse($rows) as $r): ?><tr role="row"><td role="cell"><?php Components::cellLabel('Time (UTC)'); ?><?php self::e(gmdate('Y-m-d H:i:s',$r['at'])); ?></td><td role="cell"><?php Components::cellLabel('Operation'); ?><?php self::e(TextCatalog::get(array('auto'=>'Auto-update','update'=>'Update','refresh'=>'Check for updates')[$r['op']])); ?></td><th role="rowheader" scope="row"><span class="wpi-component-name"><?php self::e($r['name']); ?></span></th><td role="cell"><?php Components::cellLabel('Requested change'); ?><?php self::e($r['before'].' → '.$r['after']); ?></td><td role="cell"><?php Components::cellLabel('Outcome'); ?><?php self::e(self::status($r['state'])); ?></td></tr><?php endforeach; ?></tbody></table></div>
+                <div class="wpi-component-table"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><?php self::e(__('Time', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Operation', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Component', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Requested change', 'site-internals')); ?></th><th role="columnheader" scope="col"><?php self::e(__('Outcome', 'site-internals')); ?></th></tr></thead><tbody role="rowgroup">
+                <?php foreach(array_reverse($rows) as $r): ?><tr role="row"><td role="cell"><?php Components::cellLabel('Time'); ?><?php self::e(DateDisplay::format($r['at'])); ?></td><td role="cell"><?php Components::cellLabel('Operation'); ?><?php self::e(TextCatalog::get(array('auto'=>'Auto-update','update'=>'Update','refresh'=>'Check for updates')[$r['op']])); ?></td><th role="rowheader" scope="row"><span class="wpi-component-name"><?php self::e($r['name']); ?></span></th><td role="cell"><?php Components::cellLabel('Requested change'); ?><?php self::e($r['before'].' → '.$r['after']); ?></td><td role="cell"><?php Components::cellLabel('Outcome'); ?><?php self::e(self::status($r['state'])); ?></td></tr><?php endforeach; ?></tbody></table></div>
             <?php endif; ?></details><?php
         }
     }
@@ -130,10 +131,10 @@ final class ComponentActions
             /* translators: %d: number of matching recorded advisories. */
             __('%d matching recorded advisories', 'site-internals'),$report['total']):__('No matching advisories returned by this source', 'site-internals'));
         else self::e(self::status($report['state']==='recorded'?'stale':$report['state']));
-        ?><small class="wpi-component-id"><?php self::e(__('Checked', 'site-internals').' '.gmdate('Y-m-d',$report['at']).' UTC'); ?></small>
+        ?><small class="wpi-component-id"><?php self::e(__('Checked', 'site-internals').' '.DateDisplay::format($report['at'])); ?></small>
         <details class="wpi-component-identity"><summary><?php self::e(__('Source and timestamps', 'site-internals')); ?></summary>
-            <small class="wpi-component-id"><?php self::e(__('Checked', 'site-internals').' '.gmdate('Y-m-d H:i:s',$report['at']).' UTC'); ?></small>
-            <?php if($report['source_at']>0): ?><small class="wpi-component-id"><?php self::e(__('Source updated', 'site-internals').' '.gmdate('Y-m-d H:i:s',$report['source_at']).' UTC'); ?></small><?php endif; ?>
+            <small class="wpi-component-id"><?php self::e(__('Checked', 'site-internals').' '.DateDisplay::format($report['at'])); ?></small>
+            <?php if($report['source_at']>0): ?><small class="wpi-component-id"><?php self::e(__('Source updated', 'site-internals').' '.DateDisplay::format($report['source_at'])); ?></small><?php endif; ?>
         </details>
         <?php if($report['advisories']): ?><details class="wpi-component-work-details"><summary><?php self::e(__('Recorded advisory details', 'site-internals')); ?></summary><ul>
             <?php foreach($report['advisories'] as $a): ?><li><strong><?php self::e($a['name']); ?></strong><br>

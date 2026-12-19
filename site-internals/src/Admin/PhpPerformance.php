@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -58,6 +59,13 @@ final class PhpPerformance
         try{
             $report=\UIBMS\WPInternals\Monitoring\PhpStats::report();
             $runtime=\UIBMS\WPInternals\Diagnostics\PhpPerformance::collect(false);
+            $runtime['time_label']=DateDisplay::format($runtime['time']);
+            $runtime['clock_label']=DateDisplay::clock($runtime['time']);
+            $report['last_label']=DateDisplay::format($report['last_at']??null);
+            $report['clock_labels']=array();
+            $report['date_labels']=array();
+            $bucket=intdiv($report['now'],300);
+            for($i=0;$i<12;++$i){$at=($bucket-$i)*300;$report['clock_labels'][$at]=DateDisplay::clock($at);$report['date_labels'][$at]=DateDisplay::format($at);}
             wp_send_json_success(array('version'=>Menu::VERSION,'report'=>$report,'runtime'=>$runtime));
         }catch(\Throwable $e){wp_send_json_error(array('code'=>'unavailable'),503);}
     }
@@ -114,7 +122,7 @@ final class PhpPerformance
         ?>
         <article class="wpi-result php-record" data-php-check="<?php echo esc_html($id); ?>">
             <div class="record-head"><h3><?php echo esc_html(RuntimeText::title($id)); ?></h3><?php $status($r); ?></div>
-            <p class="muted"><?php echo esc_html(sprintf(TextCatalog::get('Recorded %s UTC · PHP runtime'),$r['measured_at'])); ?></p>
+            <p class="muted"><?php echo esc_html(sprintf(TextCatalog::get('Recorded %s · PHP runtime'),DateDisplay::format($r['measured_at']))); ?></p>
             <?php if ($rows): ?><table class="evidence"><thead><tr><th scope="col"><?php esc_html_e('Measurement','site-internals'); ?></th><th scope="col"><?php esc_html_e('Value','site-internals'); ?></th><th scope="col" class="explanation"><?php esc_html_e('Explanation','site-internals'); ?></th></tr></thead><tbody>
             <?php foreach ($rows as $row): ?><tr data-evidence-key="<?php echo esc_html($row[4]); ?>"><th scope="row"><?php echo esc_html($row[0]); ?></th><td><?php echo esc_html($row[1]); ?></td><td class="explanation"><?php echo esc_html($row[2]); ?></td></tr><?php endforeach; ?>
             </tbody></table><?php else: ?><p class="muted"><?php esc_html_e('No interpretable measurements are recorded for this result.','site-internals'); ?></p><?php endif; ?>

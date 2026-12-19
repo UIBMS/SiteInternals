@@ -17,7 +17,7 @@
         let timer=null,request=null,enabled=false,disposed=false,generation=0,previous=null,history=[],limits={},selected='latency',nextAt=0;
         function checked(s){
             if(!s||!['observed','partial','unsupported','unavailable'].includes(s.state)||!num(s.time)||s.time<=0||s.time>253402300799)throw Error('sample');
-            const out={state:s.state,time:s.time,status:{},limits:{}};
+            const out={state:s.state,time:s.time,timeLabel:typeof s.time_label==='string'?s.time_label:'—',clockLabel:typeof s.clock_label==='string'?s.clock_label:'—',status:{},limits:{}};
             if(num(s.latency_ms))out.latency_ms=s.latency_ms;
             for(const k of integerKeys)if(int(s.status?.[k]))out.status[k]=s.status[k];
             for(const k of ['max_connections','innodb_buffer_pool_size','long_query_time'])if(num(s.limits?.[k]))out.limits[k]=s.limits[k];
@@ -56,7 +56,7 @@
             for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
             if(text!==undefined)n.textContent=text;return n;
         }
-        function clock(t){return new Date(t*1000).toISOString().slice(11,19);}
+        function clock(t){return history.find(row=>row.time===t)?.clockLabel||'—';}
         function render(){
             const btn=buttons.find(b=>b.dataset.dbMetric===selected),unit=btn.dataset.unit;
             const last=history[history.length-1],v=last?.values[selected]??null;
@@ -94,16 +94,16 @@
                     segment.push([x,y]);svg.append(el('circle',{cx:x,cy:y,r:3,class:'wpi-db-dot'}));lastTime=row.time;
                 }
                 flush();
-                svg.append(el('text',{x:80,y:218,class:'wpi-db-axis-text'},clock(first)),el('text',{x:628,y:218,'text-anchor':'end',class:'wpi-db-axis-text'},clock(last.time)+' UTC'));
+                svg.append(el('text',{x:80,y:218,class:'wpi-db-axis-text'},clock(first)),el('text',{x:628,y:218,'text-anchor':'end',class:'wpi-db-axis-text'},clock(last.time)));
             }
             const rows=$('[data-db-rows]');rows.replaceChildren();
             for(const row of [...history].reverse()){
                 const tr=document.createElement('tr');
-                for(const value of [clock(row.time),fmt(row.values[selected],unit)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+                for(const value of [row.timeLabel,fmt(row.values[selected],unit)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
                 rows.append(tr);
             }
         }
-        function status(key,time){time=time||history[history.length-1]?.time;state.textContent=state.dataset[key]+(time?' · '+new Date(time*1000).toISOString().slice(0,19).replace('T',' ')+' UTC':'');}
+        function status(key,time){time=time||history[history.length-1]?.time;state.textContent=state.dataset[key]+(time?' · '+(history.find(row=>row.time===time)?.timeLabel||'—'):'');}
         function controls(){start.disabled=enabled||!!request;stop.disabled=!enabled;}
         function active(){return enabled&&!disposed&&!document.hidden&&!window.wpiNavigation?.leaving()&&root.isConnected;}
         function halt(key){
@@ -136,7 +136,7 @@
                 if(own!==generation||!active())return;
                 if(s.state==='unsupported'||s.state==='unavailable'){halt(s.state);return;}
                 if(previous&&s.time<=previous.time){history=[];previous=null;}
-                history.push({time:s.time,values:values(s)});
+                history.push({time:s.time,timeLabel:s.timeLabel,clockLabel:s.clockLabel,values:values(s)});
                 history=history.filter(x=>x.time>=s.time-600).slice(-60);
                 limits=s.limits;previous=s;render();status(s.state,s.time);
             }catch(_){if(own===generation&&active())halt('unavailable');}
