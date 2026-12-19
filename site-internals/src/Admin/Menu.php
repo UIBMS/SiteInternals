@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.71';
+    const VERSION = '0.0.72';
 
     public static function register($pluginFile)
     {
@@ -81,6 +81,9 @@ final class Menu
                 self::VERSION
             );
             wp_enqueue_script('wp-internals-navigation',plugins_url('assets/js/navigation.js',$pluginFile),array(),self::VERSION,true);
+            if ((RequestInput::get('wpi_view',''))==='frontend' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
+                wp_enqueue_script('wp-internals-frontend-inventory',plugins_url('assets/js/frontend-inventory.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
+            }
             if ((RequestInput::get('wpi_view',''))==='core') {
                 wp_enqueue_script('wp-internals-core-scan',plugins_url('assets/js/core-scan.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
             }
