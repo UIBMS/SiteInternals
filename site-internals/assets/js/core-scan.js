@@ -229,6 +229,23 @@ function wpiInitCoreSession() {
     }catch(_){}
     return ()=>{disposed=true;running=false;generation++;clearTimeout(cooldownTimer);if(refreshAbort)refreshAbort.abort();document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',onHide);};
 }
-function wpiInitCorePage(){wpiInitCoreControls();wpiInitDiagnosticSearch();return wpiInitCoreSession();}
+function wpiInitCoreBaseline(){
+    const panel=document.querySelector('#wpi-core-baseline');
+    const toolbar=panel?.querySelector('[data-baseline-toolbar]');
+    if(!toolbar||toolbar.dataset.ready)return;
+    const rows=[...panel.querySelectorAll('[data-baseline-status]')];
+    const filter=panel.querySelector('#wpi-baseline-status'),empty=panel.querySelector('[data-baseline-empty]');
+    const expand=toolbar.querySelector('[data-baseline-expand]'),collapse=toolbar.querySelector('[data-baseline-collapse]');
+    filter.addEventListener('change',()=>{
+        let visible=0;
+        rows.forEach(row=>{row.hidden=Boolean(filter.value&&row.dataset.baselineStatus!==filter.value);if(!row.hidden)visible++;});
+        empty.hidden=visible!==0;
+        expand.disabled=visible===0;collapse.disabled=visible===0;
+    });
+    expand.addEventListener('click',()=>rows.forEach(row=>{if(!row.hidden)row.open=true;}));
+    collapse.addEventListener('click',()=>rows.forEach(row=>{row.open=false;}));
+    toolbar.dataset.ready='1';toolbar.hidden=false;
+}
+function wpiInitCorePage(){wpiInitCoreBaseline();wpiInitCoreControls();wpiInitDiagnosticSearch();return wpiInitCoreSession();}
 if(window.wpiNavigation)window.wpiNavigation.register('core',wpiInitCorePage);
 else wpiInitCorePage();

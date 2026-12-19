@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
-    if: github.ref == 'refs/heads/demo/btcy-eu' && github.event.repository.full_name == 'UIBMS/WPInternals'
+    if: github.ref == 'refs/heads/demo/btcy-eu' && github.event.repository.full_name == 'UIBMS/SiteInternals'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     environment: btcy.eu
