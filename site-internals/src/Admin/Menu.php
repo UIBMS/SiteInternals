@@ -5,6 +5,7 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) {
     exit;
 }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -13,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.66';
+    const VERSION = '0.0.67';
 
     public static function register($pluginFile)
     {
@@ -147,7 +148,7 @@ final class Menu
             $state=\UIBMS\WPInternals\Diagnostics\CoreWorkflow::read();
             $session=$state['session']??null;
             if ($outcome!=='saved'||!is_array($session)||($session['scan_id']??null)!==$scanId) { wp_send_json_error(array('outcome'=>$outcome,'reason'=>\UIBMS\WPInternals\Diagnostics\CoreWorkflow::reason()),409);return; }
-            wp_send_json_success(array('session'=>$session,'phase_label'=>CoreAuditView::phase($session['phase']),'active'=>\UIBMS\WPInternals\Diagnostics\CoreWorkflow::active($session),'wait_seconds'=>\UIBMS\WPInternals\Diagnostics\CoreWorkflow::continuationDelay($session)));return;
+            wp_send_json_success(array('session'=>$session,'date_labels'=>array('started_at'=>DateDisplay::format($session['started_at']??null),'updated_at'=>DateDisplay::format($session['updated_at']??null)),'phase_label'=>CoreAuditView::phase($session['phase']),'active'=>\UIBMS\WPInternals\Diagnostics\CoreWorkflow::active($session),'wait_seconds'=>\UIBMS\WPInternals\Diagnostics\CoreWorkflow::continuationDelay($session)));return;
         }
         // Internal allowlisted codes only, not request-controlled redirect destinations.
         if (!in_array($outcome, array('saved', 'busy', 'restricted'), true)) {

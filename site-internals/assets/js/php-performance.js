@@ -24,7 +24,8 @@
         const ms=n=>finite(n)?fmt(n/1000,1)+' ms':'—';
         const mib=n=>finite(n)?fmt(n/1048576,1)+' MiB':'—';
         const pct=n=>finite(n)?fmt(n,1)+'%':'—';
-        const hhmm=t=>finite(t)?new Date(t*1000).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):'—';
+        const hhmm=t=>report?.clockLabels?.[t]||runtimeHistory.find(v=>v.time===t)?.clockLabel||'—';
+        const fullTime=t=>report?.dateLabels?.[t]||runtimeHistory.find(v=>v.time===t)?.timeLabel||'—';
         const ratio=(n,d)=>finite(n)&&finite(d)&&d>0?n/d*100:null;
         let report=null,runtime=null,runtimeHistory=[],selected='execution',timer=null,request=null,generation=0,disposed=false,stale=false;
         function checkedReport(raw){
@@ -46,11 +47,11 @@
                 if(!historical&&r.memory.last>r.peak.last)throw Error('peak');
                 return r;
             }
-            return {state:raw.state,rate:raw.rate,now:raw.now,last_at:raw.last_at,recent:raw.recent.map(r=>row(r,false)),records:raw.records.map(r=>row(r,true))};
+            return {state:raw.state,rate:raw.rate,now:raw.now,last_at:raw.last_at,lastLabel:typeof raw.last_label==='string'?raw.last_label:'—',clockLabels:raw.clock_labels||{},dateLabels:raw.date_labels||{},recent:raw.recent.map(r=>row(r,false)),records:raw.records.map(r=>row(r,true))};
         }
         function checkedRuntime(raw,prev){
             if(!raw||!finite(raw.time)||raw.time<1)throw Error('runtime');
-            const r={time:raw.time,fpm_supported:raw.fpm_supported===true,opcache_supported:raw.opcache_supported===true,rate:null};
+            const r={time:raw.time,timeLabel:typeof raw.time_label==='string'?raw.time_label:'—',clockLabel:typeof raw.clock_label==='string'?raw.clock_label:'—',fpm_supported:raw.fpm_supported===true,opcache_supported:raw.opcache_supported===true,rate:null};
             for(const k of ['active','idle','total','queue','accepted'])r[k]=whole(raw[k])?raw[k]:null;
             for(const k of ['op_used','op_free','op_wasted','op_total','op_hits'])r[k]=finite(raw[k])?raw[k]:null;
             if(!(whole(r.active)&&whole(r.idle)&&whole(r.total)&&r.total>0&&r.active+r.idle===r.total))r.active=r.idle=r.total=null;
@@ -121,7 +122,7 @@
             svg.replaceChildren();
             legend(spec.labels);
             const rows=spec.points.filter(p=>p.values.some(finite));
-            table(['Time',...spec.labels],rows.map(p=>[hhmm(p.time),...p.values.map(v=>fmt(v,2))]));
+            table(['Time',...spec.labels],rows.map(p=>[fullTime(p.time),...p.values.map(v=>fmt(v,2))]));
             if(!rows.length){draw('text',{x:360,y:132,'text-anchor':'middle',class:'axis'},'Awaiting observations');return;}
             const left=64,right=702,top=18,bottom=228,w=right-left,h=bottom-top;
             const values=rows.flatMap(p=>p.values.filter(finite));
@@ -198,7 +199,7 @@
             ring('opcache',ratio(r.op_used+r.op_wasted,r.op_total),op?mib(r.op_used+r.op_wasted)+' / '+mib(r.op_total):'—','Occupied cache capacity',op);
             fact('idle',fmt(r.idle),worker);fact('queue',fmt(r.queue),queue);fact('rate',values.connections,rate);fact('hits',pct(r.op_hits),finite(r.op_hits));fact('limit',s.limit===-1?'Unlimited':mib(s.limit),memoryVisible&&s.limit>=-1);
             const runtimePanel=$('#wpi-php-native-runtime');runtimePanel.hidden=!(worker||op||queue||rate||finite(r.op_hits)||memoryVisible);
-            set('#wpi-php-runtime-at',runtime?hhmm(runtime.time)+(stale?' · stale':''):'—');
+            set('#wpi-php-runtime-at',runtime?runtime.timeLabel+(stale?' · stale':''):'—');
             const records=(report?.records||[]).filter(x=>v.filter==='all'||x.lane===v.filter);
             const body=$('#wpi-php-records');body.replaceChildren();
             for(const [k,label,format] of [['duration','Execution time',ms],['memory','Memory allocation',mib],['peak','Peak memory',mib]]){
@@ -219,7 +220,7 @@
                 const active=report.state==='ready'&&report.last_at!==null&&report.now-report.last_at<=300;
                 set('#wpi-php-state',report.state==='ready'?(active?'Monitoring active':'Awaiting activity'):report.state==='disabled'?'Passive collection disabled':report.state==='unsupported'?'Limited coverage':'Collection unavailable');
             }
-            set('#wpi-php-age',report?.last_at!=null?'Last observed request: '+hhmm(report.last_at)+(stale?' · stale':''):'No recorded request observation');
+            set('#wpi-php-age',report?.last_at!=null?'Last observed request: '+report.lastLabel+(stale?' · stale':''):'No recorded request observation');
         }
         async function bounded(response){
             if(!response.ok||!/^application\/json\b/i.test(response.headers.get('content-type')||''))throw Error('response');

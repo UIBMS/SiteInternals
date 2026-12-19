@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -140,7 +141,7 @@ final class DatabaseMaintenanceView
                     </div>
                     <div class="wpi-db-cleanup-status" data-db-cleanup-status="<?php self::e($status['state']); ?>" tabindex="-1">
                         <strong><?php self::e($status['text']); ?></strong>
-                        <?php if($status['at']!==null): ?><small><?php self::e(gmdate('Y-m-d H:i:s',$status['at']).' UTC'); ?></small><?php endif; ?>
+                        <?php if($status['at']!==null): ?><small><?php self::e(DateDisplay::format($status['at'])); ?></small><?php endif; ?>
                     </div>
                     <div class="wpi-db-cleanup-action">
                         <?php self::begin('preview');self::hidden('operation',$op); ?>
@@ -200,7 +201,7 @@ final class DatabaseMaintenanceView
         ?>
         <section class="wpi-db-maint-preview stack" data-db-maint-preview>
             <h3 data-db-maint-review-heading tabindex="-1"><?php self::e(__('Review', 'site-internals').' — '.self::label($op)); ?></h3>
-            <p class="wpi-muted"><?php self::e(__('Preview created', 'site-internals').' '.gmdate('Y-m-d H:i:s',$p['at']).' UTC · '.__('Valid for five minutes.', 'site-internals')); ?></p>
+            <p class="wpi-muted"><?php self::e(__('Preview created', 'site-internals').' '.DateDisplay::format($p['at']).' · '.__('Valid for five minutes.', 'site-internals')); ?></p>
             <?php if($table&&count($items)===1): $r=$items[0]; ?>
                 <p><?php self::e($sel['table'].' · '.($r['engine']??'').' · '.number_format($bytes/1048576,2).' MiB'); ?></p>
                 <p><?php self::e(__('Reported free bytes (may be shared or reusable, not guaranteed reclaimable)', 'site-internals').': '.(isset($r['free'])?number_format((float)$r['free']):'—')); ?></p>
@@ -234,7 +235,7 @@ final class DatabaseMaintenanceView
         ?><details class="wpi-db-maint-history"<?php if($open)echo ' open'; ?>><summary><?php self::e(__('Recent maintenance operations', 'site-internals')); ?></summary>
         <?php if(!$rows): ?><p><?php self::e(__('No retained operation records.', 'site-internals')); ?></p><?php else: ?>
             <div class="wpi-db-maint-results"><?php foreach(array_reverse($rows) as $r): ?>
-                <div class="wpi-db-maint-result"><strong><?php self::e(self::label($r['operation']).($r['table']!==''?' · '.$r['table']:'')); ?></strong><small><?php self::e(gmdate('Y-m-d H:i:s',$r['at']).' UTC'); ?></small>
+                <div class="wpi-db-maint-result"><strong><?php self::e(self::label($r['operation']).($r['table']!==''?' · '.$r['table']:'')); ?></strong><small><?php self::e(DateDisplay::format($r['at'])); ?></small>
                     <span><?php self::e($r['done'].' / '.$r['requested'].' · '.TextCatalog::get($r['state']==='started'?'Started; completion not confirmed':ucfirst($r['state']))); ?></span>
                     <progress max="<?php self::e($r['requested']); ?>" value="<?php self::e($r['done']); ?>" aria-label="<?php self::e(__('Confirmed targets', 'site-internals')); ?>"></progress>
                     <?php if($r['targets']): ?><details><summary><?php self::e(__('Previewed target IDs', 'site-internals')); ?></summary><p><?php self::e(implode(', ',$r['targets'])); ?></p><small><?php self::e(__('Confirmed targets are the first reported number in this order; an interrupted target may require independent verification.', 'site-internals')); ?></small></details><?php endif; ?>

@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -46,6 +47,8 @@ final class DatabaseTaskManager
         global $wpdb;
         try{$sample=\UIBMS\WPInternals\Diagnostics\DatabasePerformance::collect($wpdb);}
         catch(\Throwable $e){wp_send_json_error(array('code'=>'unavailable'),503);return;}
+        $sample['time_label']=DateDisplay::format($sample['time']);
+        $sample['clock_label']=DateDisplay::clock($sample['time']);
         wp_send_json_success(array('version'=>Menu::VERSION,'sample'=>$sample));
     }
     public static function render(): void
@@ -69,7 +72,7 @@ final class DatabaseTaskManager
                     <svg class="wpi-db-chart" viewBox="0 0 640 224" role="img" aria-label="<?php self::e('Selected metric observations'); ?>" data-db-chart><text x="320" y="112" text-anchor="middle" data-db-empty><?php self::e('No observations yet'); ?></text></svg>
                     <dl class="wpi-db-facts"><div><dt><?php self::e('Lowest observed'); ?></dt><dd data-db-min>—</dd></div><div><dt><?php self::e('Highest observed'); ?></dt><dd data-db-max>—</dd></div><div><dt><?php self::e('Samples in view'); ?></dt><dd data-db-count>0</dd></div></dl>
                     <p data-db-explanation><?php self::e(self::METRICS['latency'][2]); ?></p>
-                    <details><summary><?php self::e('Observed values'); ?></summary><table class="wpi-db-values"><thead><tr><th scope="col"><?php self::e('Time (UTC)'); ?></th><th scope="col"><?php self::e('Value'); ?></th></tr></thead><tbody data-db-rows></tbody></table></details>
+                    <details><summary><?php self::e('Observed values'); ?></summary><table class="wpi-db-values"><thead><tr><th scope="col"><?php self::e('Time'); ?></th><th scope="col"><?php self::e('Value'); ?></th></tr></thead><tbody data-db-rows></tbody></table></details>
                     <details><summary><?php self::e('Database configuration and measurement coverage'); ?></summary>
                         <dl class="wpi-db-facts"><div><dt><?php self::e('Maximum server connections'); ?></dt><dd data-db-limit="max_connections">—</dd></div><div><dt><?php self::e('InnoDB buffer pool size'); ?></dt><dd data-db-limit="innodb_buffer_pool_size">—</dd></div><div><dt><?php self::e('Global slow-query threshold (seconds)'); ?></dt><dd data-db-limit="long_query_time">—</dd></div></dl>
                         <p><?php self::e('Server-wide counters include other sites, users and monitoring. Rates require comparable successive observations from the same identifiable server without a counter reset. Missing or restricted data and gaps are not zero. Host permissions, proxies and engine differences may limit coverage.'); ?></p>

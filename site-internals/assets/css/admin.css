@@ -1930,3 +1930,18 @@
 
 #wpi-dashboard[data-wpi-view="core"] .wpi-diagnostic-pane:has(.wpi-diagnostic-heading-line > [data-status="information"]) .wpi-diagnostic-context { border-inline-start-color:var(--color-info,var(--wpi-line)); }
 #wpi-dashboard[data-wpi-view="core"] .wpi-evidence-groups[data-layout="installation"] > .wpi-evidence-card { grid-row:auto; border-inline-start:0; }
+
+/* UI-027: Core-only hierarchy and section anchoring; no new theme tokens. */
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-diagnostic-stats dd.wpi-diagnostic-stat-note {
+    font-size:.75rem; line-height:1.45; font-weight:400;
+}
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-diagnostic-stats dt { font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-diagnostic-stats dd.wpi-diagnostic-date { font-size:.875rem; line-height:1.4; }
+#wpi-dashboard[data-wpi-view="core"] #wpi-diagnostic-workspace {
+    scroll-margin-block-start:calc(var(--wp-admin--admin-bar--height,32px) + var(--wpi-space));
+}
+@media (min-width:60rem) and (min-height:60rem) {
+    #wpi-dashboard[data-wpi-view="core"] .wpi-diagnostic-index {
+        position:sticky; inset-block-start:calc(var(--wp-admin--admin-bar--height,32px) + var(--wpi-space));
+    }
+}

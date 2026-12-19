@@ -472,9 +472,9 @@ final class TextCatalog
                 return __('Base web address WordPress uses for uploaded media.', 'site-internals');
             case 'Base web address of the WordPress content directory.':
                 return __('Base web address of the WordPress content directory.', 'site-internals');
-            case 'Baseline: %s UTC · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.':
+            case 'Baseline: %s · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.':
                 /* translators: %1$s is formatted text; %2$d is a numeric count or measurement; %3$d is a numeric count or measurement; %4$d is a numeric count or measurement; %5$d is a numeric count or measurement; %6$d is a numeric count or measurement; %7$d is a numeric count or measurement; %8$d is a numeric count or measurement. */
-                return __('Baseline: %1$s UTC · %2$d changed paths (%3$d added, %4$d removed, %5$d content, %6$d mode, %7$d type, %8$d access/ownership observations). Categories can overlap.', 'site-internals');
+                return __('Baseline: %1$s · %2$d changed paths (%3$d added, %4$d removed, %5$d content, %6$d mode, %7$d type, %8$d access/ownership observations). Categories can overlap.', 'site-internals');
             case 'Before':
                 return __('Before', 'site-internals');
             case 'Below PHP advisory baseline':
@@ -589,8 +589,8 @@ final class TextCatalog
                 return __('Caching services', 'site-internals');
             case 'Calculates message digests and keyed hashes for integrity checks and other security-related operations.':
                 return __('Calculates message digests and keyed hashes for integrity checks and other security-related operations.', 'site-internals');
-            case 'Callback observed (UTC)':
-                return __('Callback observed (UTC)', 'site-internals');
+            case 'Callback observed':
+                return __('Callback observed', 'site-internals');
             case 'Callback presence does not establish effective policy.':
                 return __('Callback presence does not establish effective policy.', 'site-internals');
             case 'Callback presence does not establish enforcement of an authentication policy.':
@@ -609,8 +609,8 @@ final class TextCatalog
                 return __('Capacity sources', 'site-internals');
             case 'Capped':
                 return __('Capped', 'site-internals');
-            case 'Captured UTC':
-                return __('Captured UTC', 'site-internals');
+            case 'Captured':
+                return __('Captured', 'site-internals');
             case 'Cgroup memory':
                 return __('Cgroup memory', 'site-internals');
             case 'Cgroup tasks':
@@ -1241,8 +1241,8 @@ final class TextCatalog
                 return __('Drop-in present', 'site-internals');
             case 'Drop-ins':
                 return __('Drop-ins', 'site-internals');
-            case 'Due (UTC)':
-                return __('Due (UTC)', 'site-internals');
+            case 'Due':
+                return __('Due', 'site-internals');
             case 'Due sampled events':
                 return __('Due sampled events', 'site-internals');
             case 'Duplicate constants':
@@ -1848,9 +1848,9 @@ final class TextCatalog
                 return __('Last 30 days', 'site-internals');
             case 'Last 7 days':
                 return __('Last 7 days', 'site-internals');
-            case 'Last Quick check: %s · %d / %d recorded · %d unavailable · %s UTC':
+            case 'Last Quick check: %s · %d / %d recorded · %d unavailable · %s':
                 /* translators: %1$s is formatted text; %2$d is a numeric count or measurement; %3$d is a numeric count or measurement; %4$d is a numeric count or measurement; %5$s is formatted text. */
-                return __('Last Quick check: %1$s · %2$d / %3$d recorded · %4$d unavailable · %5$s UTC', 'site-internals');
+                return __('Last Quick check: %1$s · %2$d / %3$d recorded · %4$d unavailable · %5$s', 'site-internals');
             case 'Last finished':
                 return __('Last finished', 'site-internals');
             case 'Last manual survey:':
@@ -2267,9 +2267,9 @@ final class TextCatalog
                 return __('MySQL-compatible; vendor unconfirmed', 'site-internals');
             case 'NVD last usable':
                 return __('NVD last usable', 'site-internals');
-            case 'NVD response generated: %s UTC':
+            case 'NVD response generated: %s':
                 /* translators: %s is formatted text. */
-                return __('NVD response generated: %s UTC', 'site-internals');
+                return __('NVD response generated: %s', 'site-internals');
             case 'Native':
                 return __('Native', 'site-internals');
             case 'Native CPU and memory':
@@ -2601,8 +2601,8 @@ final class TextCatalog
                 return __('Observable environment', 'site-internals');
             case 'Observation':
                 return __('Observation', 'site-internals');
-            case 'Observation deadline (UTC)':
-                return __('Observation deadline (UTC)', 'site-internals');
+            case 'Observation deadline':
+                return __('Observation deadline', 'site-internals');
             case 'Observed':
                 return __('Observed', 'site-internals');
             case 'Observed average':
@@ -3050,11 +3050,11 @@ final class TextCatalog
                 return __('Protocol', 'site-internals');
             case 'Protocols match':
                 return __('Protocols match', 'site-internals');
-            case 'Provider data timestamp (UTC)':
-                return __('Provider data timestamp (UTC)', 'site-internals');
-            case 'Provider data timestamp: %s UTC':
+            case 'Provider data timestamp':
+                return __('Provider data timestamp', 'site-internals');
+            case 'Provider data timestamp: %s':
                 /* translators: %s is formatted text. */
-                return __('Provider data timestamp: %s UTC', 'site-internals');
+                return __('Provider data timestamp: %s', 'site-internals');
             case 'Provider quotas and inodes':
                 return __('Provider quotas and inodes', 'site-internals');
             case 'Provider rate limit reached; previous usable results retained':
@@ -3219,17 +3219,17 @@ final class TextCatalog
                 return __('Reconcile existing schedules', 'site-internals');
             case 'Recorded':
                 return __('Recorded', 'site-internals');
-            case 'Recorded %s UTC':
+            case 'Recorded %s':
                 /* translators: %s is formatted text. */
-                return __('Recorded %s UTC', 'site-internals');
-            case 'Recorded %s UTC · PHP runtime':
+                return __('Recorded %s', 'site-internals');
+            case 'Recorded %s · PHP runtime':
                 /* translators: %s is formatted text. */
-                return __('Recorded %s UTC · PHP runtime', 'site-internals');
-            case 'Recorded %s UTC · current site':
+                return __('Recorded %s · PHP runtime', 'site-internals');
+            case 'Recorded %s · current site':
                 /* translators: %s is formatted text. */
-                return __('Recorded %s UTC · current site', 'site-internals');
-            case 'Recorded (UTC)':
-                return __('Recorded (UTC)', 'site-internals');
+                return __('Recorded %s · current site', 'site-internals');
+            case 'Recorded':
+                return __('Recorded', 'site-internals');
             case 'Recorded PHP diagnostics':
                 return __('Recorded PHP diagnostics', 'site-internals');
             case 'Recorded PHP memory limit':
@@ -3409,8 +3409,8 @@ final class TextCatalog
                 return __('Request volume', 'site-internals');
             case 'Request-driven':
                 return __('Request-driven', 'site-internals');
-            case 'Requested (UTC)':
-                return __('Requested (UTC)', 'site-internals');
+            case 'Requested':
+                return __('Requested', 'site-internals');
             case 'Requested HTTP timeout':
                 return __('Requested HTTP timeout', 'site-internals');
             case 'Requested WordPress limit; the host can impose a different effective limit.':
@@ -3625,8 +3625,8 @@ final class TextCatalog
                 return __('Scan selected', 'site-internals');
             case 'Schedule isolated test':
                 return __('Schedule isolated test', 'site-internals');
-            case 'Scheduled (UTC)':
-                return __('Scheduled (UTC)', 'site-internals');
+            case 'Scheduled':
+                return __('Scheduled', 'site-internals');
             case 'Scheduled / pending':
                 return __('Scheduled / pending', 'site-internals');
             case 'Scheduled WP-CLI':
@@ -4085,8 +4085,8 @@ final class TextCatalog
                 return __('Thread cache', 'site-internals');
             case 'Throttled periods':
                 return __('Throttled periods', 'site-internals');
-            case 'Time (UTC)':
-                return __('Time (UTC)', 'site-internals');
+            case 'Time':
+                return __('Time', 'site-internals');
             case 'Time allowed to parse input data before script execution. A special value can inherit the execution-time limit.':
                 return __('Time allowed to parse input data before script execution. A special value can inherit the execution-time limit.', 'site-internals');
             case 'Time of the latest connection attempt, not a stored history.':
