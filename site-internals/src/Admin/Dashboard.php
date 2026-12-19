@@ -276,7 +276,7 @@ final class Dashboard
                             </header>
                             <section class="wpi-diagnostic-technical" aria-label="<?php esc_html_e('Measurements','site-internals'); ?>">
                                 <header class="wpi-evidence-heading"><h3><?php esc_html_e('Measurements','site-internals'); ?></h3><span class="wpi-muted"><?php echo esc_html(sprintf(TextCatalog::get('%d available'),count($available))); ?><?php if ($unavailable) echo ' · '.esc_html(sprintf(TextCatalog::get('%d unavailable'),count($unavailable))); ?></span></header>
-                                <?php if ($coreAudit&&in_array($finding['check_id'],array('core.audit_vulnerabilities','core.audit_cron','core.audit_maintenance'),true)):
+                                <?php if ($coreAudit&&in_array($finding['check_id'],array('core.audit_integrity','core.audit_configuration','core.audit_vulnerabilities','core.audit_cron','core.audit_maintenance'),true)):
                                     require_once __DIR__.'/CoreDiagnosticPanels.php';
                                     CoreDiagnosticPanels::render($finding,$available,$auditState,static function($name){self::icon($name);});
                                 elseif ($available): self::diagnosticCards($available,$finding); else: ?><div class="panel"><p class="wpi-muted"><?php esc_html_e('No measurements available for this result.','site-internals'); ?></p></div><?php endif; ?>
