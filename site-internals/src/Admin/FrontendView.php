@@ -12,6 +12,7 @@ final class FrontendView
     private static function t(string $value): string {return TextCatalog::get($value);}
     private static function e($value): void {echo esc_html((string)$value);}
     private static function size($bytes): string {return is_int($bytes)?number_format_i18n($bytes).' B':__('Not verified', 'site-internals');}
+    private static function summarySize(int $bytes): string {return self::size($bytes).($bytes>=1024?' ('.number_format_i18n($bytes/1024,1).' KiB)':'');}
 
     public static function render(): void
     {
@@ -30,7 +31,7 @@ final class FrontendView
         <section class="panel stack" id="wpi-frontend">
             <h2><?php self::e(__('Frontend Diagnostics', 'site-internals')); ?></h2>
             <p class="wpi-muted"><?php self::e(__('Inspect one public page as an anonymous visitor. No scripts execute in this analysis and no settings change.', 'site-internals')); ?></p>
-            <form method="post" class="cluster" action="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>">
+            <form method="post" class="wpi-frontend-toolbar" action="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>">
                 <input type="hidden" name="wpi_frontend_action" value="inspect">
                 <input type="hidden" name="wpi_frontend_nonce" value="<?php echo esc_attr(wp_create_nonce('wpi_frontend_inspect')); ?>">
                 <label for="wpi-frontend-page"><?php self::e(__('Public page', 'site-internals')); ?></label>
@@ -42,8 +43,12 @@ final class FrontendView
                 </select>
                 <button type="submit" class="button button-primary"><?php self::e(__('Analyze page', 'site-internals')); ?></button>
             </form>
-            <p class="wpi-muted"><?php self::e(__('Homepage and up to 50 recent published pages. One request, 5-second requested timeout, 512 KiB HTML limit, no asset downloads. Results are not stored.', 'site-internals')); ?></p>
             <?php if ($result!==null) self::report($result); ?>
+            <details class="wpi-frontend-method">
+                <summary><?php esc_html_e('Analysis methodology and limitations','site-internals'); ?></summary>
+                <p><?php esc_html_e('Homepage and up to 50 recent published pages. One request, 5-second requested timeout, 512 KiB HTML limit, no asset downloads. Results are not stored.','site-internals'); ?></p>
+                <p><?php esc_html_e('File sizes are on disk, not compressed transfer sizes. Inline sizes are parsed text. Request time is not browser load time. WordPress dependency graphs, dynamic imports, runtime execution and unused code cannot be verified from HTML.','site-internals'); ?></p>
+            </details>
         </section>
         <?php
     }
@@ -57,33 +62,141 @@ final class FrontendView
                 'limit'=>'The document exceeded the 512 KiB analysis limit. No partial result is presented.');
             echo '<p role="status">'.esc_html(TextCatalog::get($messages[$r['error']]??'Analysis unavailable.')).'</p>';return;
         }
+        $count=count($r['rows']);$script=0;$inline=0;
+        foreach ($r['rows'] as $row) {
+            if ($row['kind']==='script') ++$script;
+            if ($row['source']==='inline') ++$inline;
+        }
         ?>
-        <h3><?php self::e(__('Document and assets', 'site-internals')); ?></h3>
-        <dl class="wpi-diagnostic-stats">
-            <?php foreach (array('HTML response size'=>self::size($r['html_bytes']),'Request and analysis time'=>number_format_i18n($r['request_ms']).' ms',
-                'Asset declarations'=>number_format_i18n($r['total']),'Inspected declarations'=>number_format_i18n(count($r['rows'])),
-                'Inline content in inspected declarations'=>self::size($r['inline_bytes']),'Unique known local file sizes'=>self::size($r['known_bytes']),
-                'Declarations with unverified file size'=>number_format_i18n($r['unknown']),'Repeated asset declarations'=>number_format_i18n($r['duplicates'])) as $label=>$value): ?>
-                <div><dt><?php self::e(TextCatalog::get($label)); ?></dt><dd><?php self::e($value); ?></dd></div>
-            <?php endforeach; ?>
-        </dl>
-        <p class="wpi-muted"><?php self::e(__('File sizes are on disk, not compressed transfer sizes. Inline sizes are parsed text. Request time is not browser load time. WordPress dependency graphs, dynamic imports, runtime execution and unused code cannot be verified from HTML.', 'site-internals')); ?></p>
-        <?php if ($r['total']>count($r['rows'])): ?><p role="status"><?php self::e(__('Partial inventory: only the first 160 declarations were inspected.', 'site-internals')); ?></p><?php endif; ?>
-        <?php if ($r['base']): ?><p role="status"><?php self::e(__('A base element is present; relative asset resolution was withheld.', 'site-internals')); ?></p><?php endif; ?>
-        <h3><?php self::e(__('Optimization advisor', 'site-internals')); ?></h3>
-        <ul class="ul-disc">
-            <?php if ($r['duplicates']): ?><li><?php self::e(__('Review repeated identical resource URLs and verify whether the owning component enqueues them more than once.', 'site-internals')); ?></li><?php endif; ?>
-            <?php if ($r['html_bytes']>262144): ?><li><?php self::e(__('Review the large HTML response and unnecessary inline content. This is a review threshold, not a speed score.', 'site-internals')); ?></li><?php endif; ?>
-            <?php if ($r['unknown']): ?><li><?php self::e(__('Inspect unverified or external resources in browser developer tools before drawing size or performance conclusions.', 'site-internals')); ?></li><?php endif; ?>
-            <li><?php self::e(__('Review script ordering, module and async/defer attributes; do not change loading strategy without verifying dependencies. No asset can be proven unused by this scan.', 'site-internals')); ?></li>
-        </ul>
-        <h3><?php self::e(__('Asset inventory', 'site-internals')); ?></h3>
-        <?php foreach ($r['rows'] as $i=>$row): ?>
-        <details class="wpi-frontend-resource">
-            <summary><strong><?php self::e(($i+1).'. '.TextCatalog::get($row['kind'])); ?></strong> — <?php self::e($row['label']!==''?$row['label']:TextCatalog::get($row['source'])); ?> · <?php self::e(self::size($row['bytes'])); ?><?php if ($row['duplicate']) self::e(' · '.__('Repeated URL', 'site-internals')); ?></summary>
-            <p><?php self::e(__('Source', 'site-internals').': '.TextCatalog::get($row['source'])); ?> · <?php self::e(__('Markup ID', 'site-internals').': '.($row['handle']!==''?$row['handle']:__('Not provided', 'site-internals'))); ?> · <?php self::e(__('Loading attributes', 'site-internals').': '.($row['mode']!==''?$row['mode']:__('None observed', 'site-internals'))); ?></p>
+        <div class="wpi-frontend-result">
+            <section aria-labelledby="wpi-frontend-summary">
+                <div class="wpi-frontend-heading"><h3 id="wpi-frontend-summary"><?php esc_html_e('Document and assets','site-internals'); ?></h3><span class="wpi-muted"><?php esc_html_e('Current analysis · results are not stored','site-internals'); ?></span></div>
+                <div class="wpi-frontend-metrics">
+                    <?php
+                    self::metric(__('Document','site-internals'),array(__('HTML response size','site-internals')=>self::summarySize($r['html_bytes']),__('Request and analysis time','site-internals')=>number_format_i18n($r['request_ms']).' ms'));
+                    self::metric(__('Declarations','site-internals'),array(__('Asset declarations','site-internals')=>number_format_i18n($r['total']),__('Inspected declarations','site-internals')=>number_format_i18n($count)));
+                    self::metric(__('Content','site-internals'),array(__('Parsed inline content','site-internals')=>self::summarySize($r['inline_bytes']),__('Unique known local file sizes','site-internals')=>self::summarySize($r['known_bytes'])));
+                    self::metric(__('Validation','site-internals'),array(__('Unverified file sizes','site-internals')=>number_format_i18n($r['unknown']),__('Repeated declarations','site-internals')=>number_format_i18n($r['duplicates'])),($r['unknown']||$r['duplicates'])?'attention':'neutral');
+                    ?>
+                </div>
+            </section>
+            <?php if ($r['total']>$count): ?><p class="wpi-frontend-notice" role="status"><?php esc_html_e('Partial inventory: only the first 160 declarations were inspected. Distributions and inventory describe only inspected declarations.','site-internals'); ?></p><?php endif; ?>
+            <?php if ($r['base']): ?><p class="wpi-frontend-notice" role="status"><?php esc_html_e('A base element is present; relative asset resolution was withheld.','site-internals'); ?></p><?php endif; ?>
+            <div class="wpi-frontend-analysis">
+                <section class="wpi-frontend-card">
+                    <h3><?php esc_html_e('Document composition','site-internals'); ?></h3>
+                    <div class="wpi-frontend-card-body">
+                        <?php $maximum=max(1,$r['html_bytes'],$r['inline_bytes']); ?>
+                        <?php self::bar(__('HTML response','site-internals'),self::summarySize($r['html_bytes']),$r['html_bytes'],$maximum,'first');
+                        self::bar(__('Parsed inline content','site-internals'),self::summarySize($r['inline_bytes']),$r['inline_bytes'],$maximum,'second'); ?>
+                        <p class="wpi-muted"><?php esc_html_e('Independent byte measurements on a common scale. Parsed text can differ from raw HTML bytes.','site-internals'); ?></p>
+                    </div>
+                </section>
+                <?php self::distribution(__('Assets by type','site-internals'),__('Script declarations','site-internals'),$script,__('CSS declarations','site-internals'),$count-$script);
+                self::distribution(__('Assets by source','site-internals'),__('Inline','site-internals'),$inline,__('Referenced','site-internals'),$count-$inline); ?>
+            </div>
+            <section class="wpi-frontend-card wpi-frontend-advisor">
+                <h3><?php esc_html_e('Optimization advisor','site-internals'); ?></h3>
+                <?php if ($r['unknown']): self::advice(__('Unverified asset sizes','site-internals'),__('Review','site-internals'),sprintf(__('%s declarations have no verified file size.','site-internals'),number_format_i18n($r['unknown'])),__('Inspect unverified or external resources in browser developer tools before drawing size or performance conclusions.','site-internals'),'attention'); endif; ?>
+                <?php if ($r['duplicates']): self::advice(__('Repeated declarations','site-internals'),__('Review','site-internals'),sprintf(__('%s repeated resource declarations observed.','site-internals'),number_format_i18n($r['duplicates'])),__('Review repeated identical resource URLs and verify whether the owning component enqueues them more than once.','site-internals'),'attention');
+                else: self::advice(__('Repeated declarations','site-internals'),__('Observation','site-internals'),__('No repeated resource URLs observed in the inspected declarations.','site-internals'),__('A declaration inventory does not establish whether requests are deduplicated by the browser.','site-internals'),'neutral'); endif; ?>
+                <?php if ($r['html_bytes']>262144): self::advice(__('HTML response size','site-internals'),__('Review','site-internals'),self::summarySize($r['html_bytes']),__('Review the large HTML response and unnecessary inline content. This is a review threshold, not a speed score.','site-internals'),'attention'); endif; ?>
+                <?php self::advice(__('Inline asset composition','site-internals'),__('Information','site-internals'),self::summarySize($r['inline_bytes']),__('Inspect the largest inline declarations where relevant. Inline content alone is not evidence of a performance issue.','site-internals'),'information');
+                self::advice(__('Script loading strategy','site-internals'),__('Information','site-internals'),__('Review declared loading attributes.','site-internals'),__('Review script ordering, module and async/defer attributes; do not change loading strategy without verifying dependencies. No asset can be proven unused by this scan.','site-internals'),'information'); ?>
+            </section>
+            <?php self::inventory($r['rows']); ?>
+        </div>
+        <?php
+    }
+
+    private static function metric(string $title,array $values,string $tone='neutral'): void
+    {
+        ?>
+        <section class="wpi-frontend-metric" data-tone="<?php echo esc_attr($tone); ?>">
+            <h4><?php self::e($title); ?></h4>
+            <dl><?php foreach ($values as $label=>$value): ?><div><dt><?php self::e($label); ?></dt><dd><?php self::e($value); ?></dd></div><?php endforeach; ?></dl>
+        </section>
+        <?php
+    }
+
+    private static function bar(string $label,string $value,int $amount,int $maximum,string $tone): void
+    {
+        $percent=$maximum>0?min(100,max(0,100*$amount/$maximum)):0;
+        ?>
+        <div class="wpi-frontend-bar-item"><div><span><?php self::e($label); ?></span><strong><?php self::e($value); ?></strong></div>
+            <div class="wpi-frontend-bar" aria-hidden="true"><span data-tone="<?php echo esc_attr($tone); ?>" style="inline-size:<?php echo esc_attr((string)round($percent,2)); ?>%"></span></div>
+        </div>
+        <?php
+    }
+
+    private static function distribution(string $title,string $first,int $a,string $second,int $b): void
+    {
+        $total=$a+$b;
+        ?>
+        <section class="wpi-frontend-card">
+            <h3><?php self::e($title); ?></h3>
+            <div class="wpi-frontend-card-body">
+                <div class="wpi-frontend-distribution-total"><strong><?php self::e(number_format_i18n($total)); ?></strong> <span class="wpi-muted"><?php esc_html_e('inspected declarations','site-internals'); ?></span></div>
+                <?php self::bar($first,number_format_i18n($a).($total?' ('.number_format_i18n(100*$a/$total,1).'%)':''),$a,$total,'first');
+                self::bar($second,number_format_i18n($b).($total?' ('.number_format_i18n(100*$b/$total,1).'%)':''),$b,$total,'second'); ?>
+            </div>
+        </section>
+        <?php
+    }
+
+    private static function advice(string $title,string $label,string $observed,string $explanation,string $tone): void
+    {
+        ?>
+        <details class="wpi-frontend-advice">
+            <summary><span class="wpi-frontend-advice-summary"><strong><?php self::e($title); ?></strong><span class="wpi-frontend-chip" data-tone="<?php echo esc_attr($tone); ?>"><?php self::e($label); ?></span><span><?php self::e($observed); ?></span></span></summary>
+            <p><?php self::e($explanation); ?></p>
         </details>
-        <?php endforeach; ?>
+        <?php
+    }
+
+    private static function inventory(array $rows): void
+    {
+        ?>
+        <section class="wpi-frontend-card wpi-frontend-inventory" data-frontend-inventory aria-labelledby="wpi-frontend-inventory-heading">
+            <div class="wpi-frontend-inventory-head"><h3 id="wpi-frontend-inventory-heading"><?php esc_html_e('Asset inventory','site-internals'); ?> <span class="wpi-frontend-count"><?php self::e(number_format_i18n(count($rows))); ?></span></h3></div>
+            <?php if (!$rows): ?><p class="wpi-frontend-card-body"><?php esc_html_e('No script or stylesheet declarations were observed.','site-internals'); ?></p></section><?php return; endif; ?>
+            <div class="wpi-frontend-filters" data-frontend-filters hidden>
+                <label><?php esc_html_e('Search assets','site-internals'); ?><input type="search" data-frontend-search placeholder="<?php esc_attr_e('Asset, markup ID or source…','site-internals'); ?>"></label>
+                <label><?php esc_html_e('Type','site-internals'); ?><select data-frontend-type>
+                    <option value=""><?php esc_html_e('All types','site-internals'); ?></option><option value="script"><?php esc_html_e('Script','site-internals'); ?></option><option value="stylesheet"><?php esc_html_e('CSS','site-internals'); ?></option>
+                </select></label>
+                <label><?php esc_html_e('Source','site-internals'); ?><select data-frontend-source>
+                    <option value=""><?php esc_html_e('All sources','site-internals'); ?></option><option value="inline"><?php esc_html_e('Inline','site-internals'); ?></option><option value="referenced"><?php esc_html_e('Referenced','site-internals'); ?></option><option value="unverified"><?php esc_html_e('Unverified size','site-internals'); ?></option><option value="duplicate"><?php esc_html_e('Repeated URLs','site-internals'); ?></option>
+                </select></label>
+                <label><?php esc_html_e('Sort by','site-internals'); ?><select data-frontend-sort>
+                    <option value="order"><?php esc_html_e('Declaration order','site-internals'); ?></option><option value="size-desc"><?php esc_html_e('Size: largest first','site-internals'); ?></option><option value="size-asc"><?php esc_html_e('Size: smallest first','site-internals'); ?></option><option value="type"><?php esc_html_e('Type','site-internals'); ?></option>
+                </select></label>
+                <div class="wpi-frontend-filter-actions"><button type="button" class="button" data-frontend-expand><?php esc_html_e('Expand all','site-internals'); ?></button><button type="button" class="button" data-frontend-collapse><?php esc_html_e('Collapse all','site-internals'); ?></button></div>
+            </div>
+            <div class="wpi-frontend-table-scroll" tabindex="0" role="region" aria-labelledby="wpi-frontend-inventory-heading">
+                <table class="wpi-frontend-table">
+                    <thead><tr><th scope="col"><?php esc_html_e('Order','site-internals'); ?></th><th scope="col"><?php esc_html_e('Type','site-internals'); ?></th><th scope="col"><?php esc_html_e('Asset / markup ID','site-internals'); ?></th><th scope="col"><?php esc_html_e('Source','site-internals'); ?></th><th scope="col"><?php esc_html_e('Size','site-internals'); ?></th><th scope="col"><?php esc_html_e('Loading attributes','site-internals'); ?></th></tr></thead>
+                    <tbody>
+                    <?php foreach ($rows as $i=>$row): $name=$row['label']!==''?$row['label']:($row['handle']!==''?$row['handle']:__('Not provided','site-internals')); ?>
+                        <tr data-frontend-row data-order="<?php echo esc_attr((string)($i+1)); ?>" data-kind="<?php echo esc_attr($row['kind']); ?>" data-source="<?php echo esc_attr($row['source']); ?>" data-bytes="<?php echo esc_attr(is_int($row['bytes'])?(string)$row['bytes']:''); ?>" data-duplicate="<?php echo $row['duplicate']?'1':'0'; ?>">
+                            <td><?php self::e(number_format_i18n($i+1)); ?></td>
+                            <td><span class="wpi-frontend-chip" data-kind="<?php echo esc_attr($row['kind']); ?>"><?php self::e($row['kind']==='script'?__('Script','site-internals'):__('CSS','site-internals')); ?></span></td>
+                            <td class="wpi-frontend-asset"><details class="wpi-frontend-resource"><summary><?php self::e($name); ?></summary>
+                                <dl><div><dt><?php esc_html_e('Asset label','site-internals'); ?></dt><dd><?php self::e($row['label']!==''?$row['label']:__('Not provided','site-internals')); ?></dd></div>
+                                <div><dt><?php esc_html_e('Markup ID','site-internals'); ?></dt><dd><?php self::e($row['handle']!==''?$row['handle']:__('Not provided','site-internals')); ?></dd></div>
+                                <div><dt><?php esc_html_e('Size basis','site-internals'); ?></dt><dd><?php self::e($row['source']==='inline'?__('Parsed text','site-internals'):(is_int($row['bytes'])?__('Local file on disk','site-internals'):__('Not verified','site-internals'))); ?></dd></div></dl>
+                            </details><?php if ($row['duplicate']): ?><span class="wpi-frontend-chip" data-tone="attention"><?php esc_html_e('Repeated URL','site-internals'); ?></span><?php endif; ?></td>
+                            <td><?php self::e(TextCatalog::get($row['source'])); ?></td>
+                            <td class="wpi-frontend-size" <?php if (!is_int($row['bytes'])): ?>data-tone="attention"<?php endif; ?>><?php self::e(self::size($row['bytes'])); ?></td>
+                            <td><?php self::e($row['mode']!==''?$row['mode']:__('None observed','site-internals')); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <p class="wpi-frontend-empty" data-frontend-empty hidden><?php esc_html_e('No declarations match these filters.','site-internals'); ?></p>
+            <p class="wpi-frontend-inventory-status wpi-muted" role="status" data-frontend-count hidden><span data-frontend-visible></span> / <?php self::e(number_format_i18n(count($rows))); ?> <?php esc_html_e('inspected declarations shown','site-internals'); ?></p>
+        </section>
         <?php
     }
 }

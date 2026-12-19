@@ -182,7 +182,7 @@ def checked_zip(path, version, digest):
         require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", z.read(plugin)),
                 "Unexpected plugin version in ZIP.")
         require(z.testzip() is None, "ZIP integrity failed.")
-        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js")}
+        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js")}
     return raw, assets
 
 def multipart(fields, filename, data):
@@ -369,9 +369,9 @@ class Client:
             require(again and again["version"] == current["version"] and again["active"] == current["active"],
                     "Plugin changed during deployment; replacement refused.")
             if current["active"] and getattr(self,"automation_baseline",None) is not None:
-                self.verify_automation_defaults("0.0.65" if current["version"] in ("0.0.66","0.0.67","0.0.68","0.0.69","0.0.70") else current["version"])
-            if current["active"] and getattr(self,"monitoring_baseline",None) is not None and current["version"] in ("0.0.46","0.0.47","0.0.48","0.0.49","0.0.50","0.0.51","0.0.52","0.0.53","0.0.54","0.0.55","0.0.56","0.0.57","0.0.58","0.0.59","0.0.60","0.0.61","0.0.62","0.0.63","0.0.64","0.0.65","0.0.66","0.0.67","0.0.68","0.0.69","0.0.70"):
-                self.verify_monitoring_preferences("0.0.65" if current["version"] in ("0.0.66","0.0.67","0.0.68","0.0.69","0.0.70") else current["version"])
+                self.verify_automation_defaults("0.0.65" if current["version"] in ("0.0.66","0.0.67","0.0.68","0.0.69","0.0.70","0.0.71") else current["version"])
+            if current["active"] and getattr(self,"monitoring_baseline",None) is not None and current["version"] in ("0.0.46","0.0.47","0.0.48","0.0.49","0.0.50","0.0.51","0.0.52","0.0.53","0.0.54","0.0.55","0.0.56","0.0.57","0.0.58","0.0.59","0.0.60","0.0.61","0.0.62","0.0.63","0.0.64","0.0.65","0.0.66","0.0.67","0.0.68","0.0.69","0.0.70","0.0.71"):
+                self.verify_monitoring_preferences("0.0.65" if current["version"] in ("0.0.66","0.0.67","0.0.68","0.0.69","0.0.70","0.0.71") else current["version"])
             print("Confirming replacement of exact plugin.", flush=True)
             self.request(link, referer=form, stage="Native replacement confirmation")
         after = self.plugin_state()
@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.71", "Expected reviewed Core evidence layout promotion.")
-    prior = "0.0.70"
+    require(TARGET == "0.0.72", "Expected reviewed Frontend dashboard promotion.")
+    prior = "0.0.71"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1203,11 +1203,22 @@ def main():
             require(other.ids.get("wpi-dashboard", {}).get("data-wpi-view") == view
                     and other.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
                     and b'class="panel wpi-core-overview"' not in other_raw and "wpi-core-baseline" not in other.ids, "Unexpected other view or Core layout leak.")
+            if version == TARGET:
+                if view == "frontend":
+                    require("wpi-frontend" in other.ids and "wpi-frontend-page" in other.ids and b"wpi-frontend-toolbar" in other_raw and b"data-frontend-inventory" not in other_raw,
+                            "Frontend GET presentation or explicit analysis boundary not confirmed.")
+                    link = url(other.ids.get("wp-internals-frontend-inventory-js", {}).get("src", ""))
+                    require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/frontend-inventory.js"
+                            and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["frontend-inventory.js"],
+                            "Frontend inventory module differs from pinned archive.")
+                else:
+                    require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
+                            "Frontend presentation leaked into another view.")
         # Verify all existing live presentation scripts without executing them.
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version
             require(hashlib.sha256(c.request(target)).hexdigest() == expected_assets[filename], "Deployed live presentation script differs from reviewed archive.")
-        # 0.0.71 does not change these native controls; use the v0.0.65 shape verifier.
+        # 0.0.72 does not change these native controls; use the v0.0.65 shape verifier.
         c.verify_automation_defaults('0.0.65', capture_existing=capture)
         c.verify_monitoring_preferences('0.0.65', capture_existing=capture)
         print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
