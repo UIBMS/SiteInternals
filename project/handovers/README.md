@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-19 | UI-032 | [Dedicated Frontend diagnostics](UI-032-2026-12-19.md) |
 | 2026-12-19 | UI-031 | [Five Core evidence layouts](UI-031-2026-12-19.md) |
 | 2026-12-19 | UI-030 | [Core diagnostic dashboards](UI-030-2026-12-19.md) |
 | 2026-12-19 | UI-029 | [Core overview Option B](UI-029-2026-12-19.md) |
