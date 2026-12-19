@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-19 | UI-030 | [Core diagnostic dashboards](UI-030-2026-12-19.md) |
 | 2026-12-19 | UI-029 | [Core overview Option B](UI-029-2026-12-19.md) |
 | 2026-12-19 | UI-028 | [Baseline Diagnostics Option A](UI-028-2026-12-19.md) |
 | 2026-12-19 | UI-027 | [Core anchoring, typography and native date display](UI-027-2026-12-19.md) |
