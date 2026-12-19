@@ -25,10 +25,56 @@ function wpiInitCoreControls() {
 }
 
 /* UI-020: optional local category search; no network or stored preferences. */
+/* Load the retained advisory report only when its category is selected. */
+function wpiInitCorePanels(workspace){
+    if(!workspace)return;
+    const initFilter=scope=>{
+        for(const list of scope.querySelectorAll('[data-core-advisory-list]')){
+            const label=list.querySelector('.wpi-core-advisory-filter'),select=label?.querySelector('select');
+            if(!select||select.dataset.ready)continue;
+            select.dataset.ready='1';label.hidden=false;
+            select.addEventListener('change',()=>{
+                let shown=0;
+                for(const row of list.querySelectorAll('[data-severity]')){
+                    row.hidden=Boolean(select.value&&row.dataset.severity!==select.value);
+                    if(!row.hidden)shown++;
+                }
+                const empty=list.querySelector('[data-severity-empty]');if(empty)empty.hidden=shown!==0;
+            });
+        }
+    };
+    initFilter(workspace);
+    const panel=workspace.querySelector('[data-core-preview-url]');
+    if(!panel||panel.dataset.ready)return;
+    panel.dataset.ready='1';
+    const pane=panel.closest('.wpi-diagnostic-pane'),radio=workspace.querySelector('[aria-controls="'+pane.id+'"]');
+    const retry=panel.querySelector('[data-core-preview-retry]'),message=panel.querySelector('[data-core-preview-message]');
+    let pending=false,loaded=false;
+    const load=async()=>{
+        if(pending||loaded||!radio?.checked||!window.wpiNavigation)return;
+        pending=true;if(retry)retry.hidden=true;
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+        try{
+            const doc=await window.wpiNavigation.read(panel.dataset.corePreviewUrl,controller.signal);
+            const next=doc.querySelector('[data-core-special="vulnerabilities"] .wpi-core-advisories');
+            if(!panel.isConnected)return;
+            if(!next||next.hasAttribute('data-core-preview-url'))throw Error('report unavailable');
+            const incoming=document.importNode(next,true);
+            panel.replaceWith(incoming);loaded=true;initFilter(incoming.parentElement);
+        }catch(_){
+            if(panel.isConnected){if(message)message.textContent=message.dataset.failed||message.textContent;if(retry)retry.hidden=false;}
+        }finally{clearTimeout(timeout);pending=false;}
+    };
+    radio?.addEventListener('change',load);
+    workspace.addEventListener('click',event=>{const label=event.target.closest('label.wpi-diagnostic-item');if(label&&label.htmlFor===radio?.id)requestAnimationFrame(load);});
+    retry?.addEventListener('click',load);load();
+}
+
 function wpiInitDiagnosticSearch() {
     'use strict';
     const workspace=document.querySelector('#wpi-diagnostic-workspace');
     if(!workspace)return;
+    wpiInitCorePanels(workspace);
     const search=workspace.querySelector('.wpi-diagnostic-search'),input=workspace.querySelector('#wpi-diagnostic-filter'),empty=workspace.querySelector('#wpi-diagnostic-no-match');
     if(!search||!input||!empty)return;
     const labels=[...workspace.querySelectorAll('.wpi-diagnostic-item')];
