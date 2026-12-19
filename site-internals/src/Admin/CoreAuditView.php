@@ -528,18 +528,80 @@ final class CoreAuditView
     }
     public static function legacy(array $records): void
     {
+        $labels=array(
+            'healthy'=>__('Healthy','site-internals'), 'information'=>__('Information','site-internals'),
+            'optimization'=>__('Opportunity','site-internals'), 'warning'=>__('Needs attention','site-internals'),
+            'critical'=>__('Critical','site-internals'), 'restricted'=>__('Restricted','site-internals'),
+            'not_verified'=>__('Not verified','site-internals'),
+        );
+        $latest='';$measurements=0;$entries=array();$present=array();
+        foreach ($records as $record) {
+            $rows=DiagnosticPresentation::rows($record);
+            $status=isset($labels[$record['status']])?$record['status']:'not_verified';
+            $present[$status]=true;
+            $entries[]=array($record,$rows,$status);
+            $measurements+=count($rows);
+            if (strcmp($record['measured_at'],$latest)>0) $latest=$record['measured_at'];
+        }
         ?>
-        <details class="panel wpi-core-legacy"><summary><?php esc_html_e('Earlier baseline checks and sampled verification','site-internals'); ?></summary>
-            <p class="wpi-muted"><?php esc_html_e('Existing records are retained; the original eight-check operation and six-file sample are available for comparison.','site-internals'); ?></p>
-            <?php self::startForm();self::button('core',__('Run original baseline','site-internals'));echo '</form>';self::startForm();self::button('integrity',__('Verify six-file sample','site-internals'));echo '</form>'; ?>
-            <?php foreach ($records as $record): ?>
-                <details class="wpi-core-history-row"><summary><?php echo esc_html(CoreText::title($record['check_id']).' · '.$record['status'].' · '.DateDisplay::format($record['measured_at'])); ?></summary>
-                    <p><?php echo esc_html(CoreText::description($record['code'])); ?></p>
-                    <?php self::tableStart(array(__('Measurement','site-internals'),__('Value','site-internals'),__('Explanation','site-internals')));foreach (DiagnosticPresentation::rows($record) as $row) self::row(array_slice($row,0,3));self::tableEnd(); ?>
-                    <p class="wpi-muted"><?php echo esc_html($record['check_id'].' · '.$record['code']); ?></p>
-                </details>
-            <?php endforeach; ?>
-        </details>
+        <section id="wpi-core-baseline" class="panel wpi-core-legacy wpi-core-baseline" aria-labelledby="wpi-core-baseline-heading">
+            <header class="wpi-baseline-heading">
+                <div>
+                    <h2 id="wpi-core-baseline-heading"><?php esc_html_e('Baseline Diagnostics','site-internals'); ?></h2>
+                    <p class="wpi-muted"><?php esc_html_e('Earlier baseline checks and sampled verification','site-internals'); ?></p>
+                </div>
+                <p class="wpi-muted"><?php esc_html_e('Run the original eight diagnostic checks or verify a six-file sample for a limited integrity comparison. Existing records are retained.','site-internals'); ?></p>
+            </header>
+            <div class="wpi-baseline-command">
+                <div class="wpi-baseline-actions">
+                    <?php self::startForm();self::button('core',__('Run baseline diagnostics','site-internals'),true);echo '</form>'; ?>
+                    <?php self::startForm();self::button('integrity',__('Verify sample files','site-internals'));echo '</form>'; ?>
+                </div>
+                <dl class="wpi-baseline-metrics">
+                    <div><dt><?php esc_html_e('Latest recorded','site-internals'); ?></dt><dd><?php echo esc_html($latest!==''?DateDisplay::format($latest):__('Not recorded','site-internals')); ?></dd></div>
+                    <div><dt><?php esc_html_e('Recorded checks','site-internals'); ?></dt><dd><?php echo esc_html(number_format_i18n(count($entries))); ?></dd></div>
+                    <div><dt><?php esc_html_e('Measurements','site-internals'); ?></dt><dd><?php echo esc_html(number_format_i18n($measurements)); ?></dd></div>
+                </dl>
+            </div>
+            <?php if ($entries): ?>
+                <div class="wpi-baseline-toolbar" data-baseline-toolbar hidden>
+                    <div class="wpi-baseline-actions">
+                        <button type="button" data-baseline-expand><?php esc_html_e('Expand all','site-internals'); ?></button>
+                        <button type="button" data-baseline-collapse><?php esc_html_e('Collapse all','site-internals'); ?></button>
+                    </div>
+                    <label class="wpi-baseline-filter" for="wpi-baseline-status"><?php esc_html_e('Filter by status','site-internals'); ?>
+                        <select id="wpi-baseline-status">
+                            <option value=""><?php esc_html_e('All results','site-internals'); ?></option>
+                            <?php foreach ($labels as $status=>$label): if (isset($present[$status])): ?>
+                                <option value="<?php echo esc_attr($status); ?>"><?php echo esc_html($label); ?></option>
+                            <?php endif; endforeach; ?>
+                        </select>
+                    </label>
+                </div>
+                <div class="wpi-baseline-results">
+                    <?php foreach ($entries as list($record,$rows,$status)): ?>
+                        <details class="wpi-baseline-row" data-baseline-status="<?php echo esc_attr($status); ?>">
+                            <summary>
+                                <span class="wpi-baseline-title"><?php echo esc_html(CoreText::title($record['check_id'])); ?></span>
+                                <span class="wpi-status" data-status="<?php echo esc_attr($status); ?>"><?php echo esc_html($labels[$status]); ?></span>
+                                <span class="wpi-baseline-date"><?php echo esc_html(DateDisplay::format($record['measured_at'])); ?></span>
+                            </summary>
+                            <div class="wpi-baseline-detail">
+                                <p><?php echo esc_html(CoreText::description($record['code'])); ?></p>
+                                <?php self::tableStart(array(__('Measurement','site-internals'),__('Value','site-internals'),__('Explanation','site-internals')));foreach ($rows as $row) self::row(array_slice($row,0,3));self::tableEnd(); ?>
+                                <details class="wpi-baseline-technical">
+                                    <summary><?php esc_html_e('Technical details','site-internals'); ?></summary>
+                                    <dl><dt><?php esc_html_e('Check ID','site-internals'); ?></dt><dd><?php echo esc_html($record['check_id']); ?></dd><dt><?php esc_html_e('Result code','site-internals'); ?></dt><dd><?php echo esc_html($record['code']); ?></dd><dt><?php esc_html_e('Recorded status','site-internals'); ?></dt><dd><?php echo esc_html($record['status']); ?></dd></dl>
+                                </details>
+                            </div>
+                        </details>
+                    <?php endforeach; ?>
+                </div>
+                <p class="wpi-muted" role="status" data-baseline-empty hidden><?php esc_html_e('No recorded checks match this status.','site-internals'); ?></p>
+            <?php else: ?>
+                <p class="wpi-muted"><?php esc_html_e('No baseline or sampled verification records yet.','site-internals'); ?></p>
+            <?php endif; ?>
+        </section>
         <?php
     }
 }
