@@ -7,5 +7,5 @@ from deploy import RELEASE, RECOVERY, TARGET, checked_zip
 target = RELEASE["target"]
 checked_zip(Path(sys.argv[1]), TARGET, target["sha256"])
 for version, digest in RECOVERY.items():
-    checked_zip(Path("ci/demo/recovery") / ("wp-internals-" + version + ".zip"), version, digest)
+    checked_zip(Path("ci/demo/recovery") / (("site-internals-" if tuple(map(int,version.split("."))) >= (0,0,65) else "wp-internals-") + version + ".zip"), version, digest)
 print("PASS: pinned target and all recovery archives match their version, SHA-256 and ZIP integrity.")

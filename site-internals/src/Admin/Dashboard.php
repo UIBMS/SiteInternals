@@ -253,7 +253,7 @@ final class Dashboard
                         <label class="wpi-diagnostic-item" data-area="<?php echo esc_html($nav[0]); ?>" for="wpi-diagnostic-select-<?php echo esc_html($i); ?>" id="wpi-diagnostic-label-<?php echo esc_html($i); ?>">
                             <span class="wpi-diagnostic-tile"><?php self::icon($nav[1]); ?></span>
                             <span class="wpi-diagnostic-item-copy"><strong><?php echo esc_html(self::title($finding)); ?></strong></span>
-                            <span class="wpi-diagnostic-nav-status"><?php if ($finding['status']==='information') { self::icon('arrow'); ?><span class="wpi-nav-status-text"><?php esc_html_e('Information','site-internals'); ?></span><?php } else { self::status($finding['status'],true,$finding['measured_at']===''); } ?></span>
+                            <span class="wpi-diagnostic-nav-status"><?php if (!$coreAudit && $finding['status']==='information') { self::icon('arrow'); ?><span class="wpi-nav-status-text"><?php esc_html_e('Information','site-internals'); ?></span><?php } else { self::status($finding['status'],true,$finding['measured_at']===''); } ?></span>
                         </label>
                     <?php endforeach; ?>
                 </div>
@@ -418,7 +418,7 @@ final class Dashboard
                     <p class="wpi-muted"><?php esc_html_e('A native result is not a full-site assessment. No settings are changed by Site Internals and no third-party Site Health tests are run automatically.','site-internals'); ?></p></section>
                     <?php self::diagnosticWorkspace($groups['health'],__('Native Site Health findings','site-internals'),__('Choose a native check above to start.','site-internals')); ?>
                 <?php elseif ($active === 'core') : require_once __DIR__.'/CoreAuditView.php'; $prepared=CoreAuditView::prepare($groups['core']); $auditState=$view['core_audit']??array(); ?>
-                    <?php CoreAuditView::controls($auditState); ?><div class="wpi-core-split"><?php CoreAuditView::session($auditState); self::diagnosticSummary($prepared['actual'],count($prepared['ordered'])); ?></div><?php self::diagnosticWorkspace($prepared['ordered'],__('Diagnostics','site-internals'),__('Run a check to collect evidence.','site-internals'),true,$auditState); CoreAuditView::details($auditState); CoreAuditView::legacy($prepared['legacy']); ?>
+                    <div class="panel wpi-core-overview"><?php CoreAuditView::controls($auditState); ?><div class="wpi-core-split"><?php self::diagnosticSummary($prepared['actual'],count($prepared['ordered'])); CoreAuditView::session($auditState); ?></div></div><?php self::diagnosticWorkspace($prepared['ordered'],__('Diagnostics','site-internals'),__('Run a check to collect evidence.','site-internals'),true,$auditState); CoreAuditView::details($auditState); CoreAuditView::legacy($prepared['legacy']); ?>
                     <?php if (current_user_can('view_site_health_checks')) : ?><a class="wpi-text-action" href="<?php echo esc_url(self::link('health')); ?>"><?php esc_html_e('Run native connectivity checks in Site Internals', 'site-internals'); ?><?php self::icon('arrow'); ?></a><?php endif; ?>
                 <?php elseif ($active==='runtime'): require_once __DIR__.'/PhpPerformance.php';
                     PhpPerformance::render($groups['runtime'],static function(){self::form('php',__('Run PHP diagnostics','site-internals'));},
