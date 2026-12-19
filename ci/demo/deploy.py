@@ -369,9 +369,9 @@ class Client:
             require(again and again["version"] == current["version"] and again["active"] == current["active"],
                     "Plugin changed during deployment; replacement refused.")
             if current["active"] and getattr(self,"automation_baseline",None) is not None:
-                self.verify_automation_defaults("0.0.65" if current["version"] in ("0.0.66","0.0.67") else current["version"])
-            if current["active"] and getattr(self,"monitoring_baseline",None) is not None and current["version"] in ("0.0.46","0.0.47","0.0.48","0.0.49","0.0.50","0.0.51","0.0.52","0.0.53","0.0.54","0.0.55","0.0.56","0.0.57","0.0.58","0.0.59","0.0.60","0.0.61","0.0.62","0.0.63","0.0.64","0.0.65","0.0.66","0.0.67"):
-                self.verify_monitoring_preferences("0.0.65" if current["version"] in ("0.0.66","0.0.67") else current["version"])
+                self.verify_automation_defaults("0.0.65" if current["version"] in ("0.0.66","0.0.67","0.0.68") else current["version"])
+            if current["active"] and getattr(self,"monitoring_baseline",None) is not None and current["version"] in ("0.0.46","0.0.47","0.0.48","0.0.49","0.0.50","0.0.51","0.0.52","0.0.53","0.0.54","0.0.55","0.0.56","0.0.57","0.0.58","0.0.59","0.0.60","0.0.61","0.0.62","0.0.63","0.0.64","0.0.65","0.0.66","0.0.67","0.0.68"):
+                self.verify_monitoring_preferences("0.0.65" if current["version"] in ("0.0.66","0.0.67","0.0.68") else current["version"])
             print("Confirming replacement of exact plugin.", flush=True)
             self.request(link, referer=form, stage="Native replacement confirmation")
         after = self.plugin_state()
@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.68", "Expected reviewed baseline catalogue promotion.")
-    prior = "0.0.67"
+    require(TARGET == "0.0.69", "Expected reviewed Core overview promotion.")
+    prior = "0.0.68"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1175,6 +1175,9 @@ def main():
         if version == TARGET:
             require("wpi-core-baseline" in page.ids and "wpi-core-baseline-heading" in page.ids,
                     "Baseline catalogue unavailable.")
+        if version == TARGET:
+            require(b'wpi-core-mode-help' in raw and b'wpi-core-overview' in raw,
+                    "Core overview disclosures unavailable.")
         saved = page.ids.get("wpi-core-session", {})
         fingerprint = tuple(saved.get(k) for k in ("data-scan-id", "data-phase", "data-saved", "data-active"))
         if capture:
@@ -1201,7 +1204,7 @@ def main():
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version
             require(hashlib.sha256(c.request(target)).hexdigest() == expected_assets[filename], "Deployed live presentation script differs from reviewed archive.")
-        # 0.0.68 does not change these native controls; use the v0.0.65 shape verifier.
+        # 0.0.69 does not change these native controls; use the v0.0.65 shape verifier.
         c.verify_automation_defaults('0.0.65', capture_existing=capture)
         c.verify_monitoring_preferences('0.0.65', capture_existing=capture)
         print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
