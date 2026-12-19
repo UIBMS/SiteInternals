@@ -4,7 +4,7 @@ use UIBMS\WPInternals\Diagnostics\CoreAudit;
 
 if (!defined('ABSPATH')) { exit; }
 
-/** Read-only presentation of the three Core operational and advisory results. */
+/** Read-only presentation of Core integrity, configuration, operational and advisory results. */
 final class CoreDiagnosticPanels
 {
     private const SEVERITIES=array('critical','high','medium','low','unscored');
@@ -14,24 +14,24 @@ final class CoreDiagnosticPanels
         return array('critical'=>__('Critical','site-internals'),'high'=>__('High','site-internals'),
             'medium'=>__('Medium','site-internals'),'low'=>__('Low','site-internals'),'unscored'=>__('Unscored','site-internals'));
     }
-    private static function metric(string $label,int $value,string $note,string $tone,callable $icon): void
+    private static function metric(string $label,$value,string $note,string $tone,callable $icon,string $symbol='layers'): void
     {
         ?>
         <div class="wpi-core-metric" data-tone="<?php echo esc_attr($tone); ?>">
-            <div class="wpi-core-metric-label"><?php $icon($tone==='critical'||$tone==='high'?'warning':'layers'); ?><span><?php echo esc_html($label); ?></span></div>
-            <strong><?php echo esc_html(number_format_i18n($value)); ?></strong>
-            <span class="wpi-muted"><?php echo esc_html($note); ?></span>
+            <div class="wpi-core-metric-label"><?php $icon($symbol); ?><span><?php echo esc_html($label); ?></span></div>
+            <strong><?php echo esc_html(is_int($value)?number_format_i18n($value):$value); ?></strong>
+            <?php if ($note!==''): ?><span class="wpi-muted"><?php echo esc_html($note); ?></span><?php endif; ?>
         </div>
         <?php
     }
-    private static function propertyPanel(string $title,array $keys,array &$remaining): void
+    private static function propertyPanel(string $title,array $keys,array &$remaining,?callable $icon=null,string $symbol='layers'): void
     {
         $items=array();
         foreach ($keys as $key) if (isset($remaining[$key])) { $items[]=$remaining[$key];unset($remaining[$key]); }
         if (!$items) return;
         ?>
         <section class="wpi-core-property-panel">
-            <h4><?php echo esc_html($title); ?></h4>
+            <h4><?php if ($icon!==null) $icon($symbol); ?><?php echo esc_html($title); ?></h4>
             <dl>
                 <?php foreach ($items as $row): ?>
                     <div class="wpi-core-property" data-evidence-key="<?php echo esc_attr($row[4]); ?>">
@@ -75,9 +75,9 @@ final class CoreDiagnosticPanels
             </label>
             <?php foreach ($rows as $entry): if (!is_array($entry)) continue; $severity=self::severity($entry['score']??null); ?>
                 <details class="wpi-core-advisory-row" data-severity="<?php echo esc_attr($severity); ?>">
-                    <summary><span class="wpi-core-severity" data-tone="<?php echo esc_attr($severity); ?>"><?php echo esc_html($labels[$severity]); ?></span>
-                        <strong><?php echo esc_html($entry['name']??__('Unnamed advisory','site-internals')); ?></strong>
-                        <?php if (!empty($entry['cves'])&&is_array($entry['cves'])): ?><span class="wpi-muted"><?php echo esc_html(implode(', ',array_filter($entry['cves'],'is_string'))); ?></span><?php endif; ?>
+                    <summary><span class="wpi-core-advisory-name"><strong><?php echo esc_html($entry['name']??__('Unnamed advisory','site-internals')); ?></strong>
+                        <?php if (!empty($entry['cves'])&&is_array($entry['cves'])): ?><span class="wpi-muted"><?php echo esc_html(implode(', ',array_filter($entry['cves'],'is_string'))); ?></span><?php endif; ?></span>
+                        <span class="wpi-core-severity" data-tone="<?php echo esc_attr($severity); ?>"><?php echo esc_html($labels[$severity]); ?></span>
                     </summary>
                     <div class="wpi-core-advisory-body">
                         <p><?php esc_html_e('CVSS','site-internals'); ?> · <?php echo esc_html($entry['score']??__('Not scored','site-internals')); ?></p>
@@ -117,29 +117,35 @@ final class CoreDiagnosticPanels
         $url=admin_url('admin.php?'.http_build_query(array('page'=>'wp-internals','wpi_view'=>'core','wpi_category'=>'core.audit_vulnerabilities','wpi_detail'=>'vulnerabilities'),'','&',PHP_QUERY_RFC3986));
         ?>
         <div class="wpi-core-special" data-core-special="vulnerabilities">
-            <div class="wpi-core-metrics">
-                <?php foreach ($counts as $key=>$count) self::metric($labels[$key],$count,__('Recorded advisories','site-internals'),$key,$icon); ?>
+            <div class="wpi-core-advisory-summary">
+                <?php self::metric(__('Advisory summary','site-internals'),$total,__('Potential version-level vulnerabilities','site-internals'),$total>0?'attention':'neutral',$icon,$total>0?'warning':'shield'); ?>
+                <section class="wpi-core-property-panel wpi-core-distribution">
+                    <h4><?php $icon('layers'); esc_html_e('Severity distribution','site-internals'); ?></h4>
+                    <div class="wpi-core-severity-counts">
+                        <?php foreach ($counts as $key=>$count): ?>
+                            <div data-tone="<?php echo esc_attr($key); ?>"><strong><?php echo esc_html(number_format_i18n($count)); ?></strong><span><?php echo esc_html($labels[$key]); ?></span></div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($total>0): ?>
+                        <div class="wpi-core-severity-bar" aria-hidden="true"><?php foreach ($counts as $key=>$count): if ($count===0) continue; ?><span data-tone="<?php echo esc_attr($key); ?>" style="flex-grow:<?php echo esc_attr($count); ?>"></span><?php endforeach; ?></div>
+                    <?php endif; ?>
+                </section>
             </div>
             <div class="wpi-core-property-grid">
                 <section class="wpi-core-property-panel">
-                    <h4><?php echo esc_html(sprintf(__('Advisory distribution (%d)','site-internals'),$total)); ?></h4>
-                    <?php if ($total>0): ?>
-                        <div class="wpi-core-severity-bar" aria-hidden="true">
-                            <?php foreach ($counts as $key=>$count): if ($count===0) continue; ?><span data-tone="<?php echo esc_attr($key); ?>" style="flex-grow:<?php echo esc_attr($count); ?>"></span><?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                    <ul class="wpi-core-severity-legend">
-                        <?php foreach ($counts as $key=>$count): ?><li><span class="wpi-core-severity" data-tone="<?php echo esc_attr($key); ?>"><?php echo esc_html($labels[$key]); ?></span> <?php echo esc_html(number_format_i18n($count)); ?></li><?php endforeach; ?>
-                    </ul>
-                </section>
-                <section class="wpi-core-property-panel">
-                    <h4><?php esc_html_e('Source and completeness','site-internals'); ?></h4>
+                    <h4><?php $icon('database'); esc_html_e('Provider coverage','site-internals'); ?></h4>
                     <dl>
                         <div class="wpi-core-property"><dt><?php esc_html_e('Source','site-internals'); ?></dt><dd><?php echo esc_html(($finding['source']??'')==='core_advisory_sources'?__('WPVulnerability and NVD','site-internals'):__('WPVulnerability','site-internals')); ?></dd></div>
                         <?php if (isset($e['providers_complete'])&&is_int($e['providers_complete'])): ?><div class="wpi-core-property"><dt><?php esc_html_e('Complete provider responses','site-internals'); ?></dt><dd><?php echo esc_html(number_format_i18n($e['providers_complete']).' / 2'); ?></dd></div><?php endif; ?>
-                        <div class="wpi-core-property"><dt><?php esc_html_e('Response recency','site-internals'); ?></dt><dd><?php echo esc_html(isset($e['advisory_data_fresh'])&&is_bool($e['advisory_data_fresh'])?($e['advisory_data_fresh']?__('Recent within scope','site-internals'):__('Incomplete or stale','site-internals')):__('Not verified','site-internals')); ?></dd></div>
                         <?php if (isset($e['advisory_omitted'])&&is_int($e['advisory_omitted'])): ?><div class="wpi-core-property"><dt><?php esc_html_e('Records omitted','site-internals'); ?></dt><dd><?php echo esc_html(number_format_i18n($e['advisory_omitted'])); ?></dd></div><?php endif; ?>
                         <div class="wpi-core-property"><dt><?php esc_html_e('Coverage','site-internals'); ?></dt><dd><?php esc_html_e('WordPress version only','site-internals'); ?></dd></div>
+                    </dl>
+                </section>
+                <section class="wpi-core-property-panel">
+                    <h4><?php $icon('clock'); esc_html_e('Freshness','site-internals'); ?></h4>
+                    <dl>
+                        <div class="wpi-core-property"><dt><?php esc_html_e('Response recency at recording','site-internals'); ?></dt><dd><?php echo esc_html(isset($e['advisory_data_fresh'])&&is_bool($e['advisory_data_fresh'])?($e['advisory_data_fresh']?__('Recent within scope','site-internals'):__('Incomplete or stale','site-internals')):__('Not verified','site-internals')); ?></dd></div>
+                        <div class="wpi-core-property"><dt><?php esc_html_e('Recorded','site-internals'); ?></dt><dd><?php echo esc_html(DateDisplay::format($finding['measured_at']??null)); ?></dd></div>
                     </dl>
                 </section>
             </div>
@@ -166,36 +172,91 @@ final class CoreDiagnosticPanels
         <?php
         return true;
     }
+    private static function recordedMetric(array $rows,string $key,string $label,string $symbol,callable $icon): void
+    {
+        if (isset($rows[$key])) self::metric($label,$rows[$key][1],'',$rows[$key][5],$icon,$symbol);
+    }
+
+    private static function integrity(array $finding,array &$remaining,callable $icon): void
+    {
+        $complete=($finding['code']??'')==='core_audit_integrity_complete';
+        $attention=($finding['code']??'')==='core_audit_integrity_attention';
+        $state=$complete?__('Bounded scan complete','site-internals'):($attention?__('Review observations','site-internals'):__('Verification limited','site-internals'));
+        ?>
+        <div class="wpi-core-metrics wpi-core-integrity-metrics">
+            <?php self::metric(__('Core integrity','site-internals'),$state,'',$attention?'attention':'neutral',$icon,'shield');
+            foreach (array('verified_files'=>array(__('Files processed','site-internals'),'findings'),'matched'=>array(__('Matched','site-internals'),'check'),'mismatched'=>array(__('Changed','site-internals'),'warning'),'unverified'=>array(__('Unverified','site-internals'),'shield')) as $key=>$meta) self::recordedMetric($remaining,$key,$meta[0],$meta[1],$icon); ?>
+        </div>
+        <div class="wpi-core-property-grid">
+            <?php self::propertyPanel(__('Checksum verification','site-internals'),array('expected_files','sample_files','verified_files','matched','mismatched','missing_files','unverified','excluded_files','scanned_bytes'),$remaining,$icon,'shield');
+            self::propertyPanel(__('Core inventory observations','site-internals'),array('unexpected_files','world_writable_paths','inventory_entries','inventory_unverified','inventory_complete'),$remaining,$icon,'layers'); ?>
+        </div>
+        <p class="wpi-muted"><?php esc_html_e('The saved detailed report contains retained file-level observations where available. Content, plugins, themes and configuration file contents are outside the checksum scope.','site-internals'); ?></p>
+        <?php
+    }
+
+    private static function configuration(array &$remaining,callable $icon): void
+    {
+        ?>
+        <div class="wpi-core-metrics">
+            <?php self::recordedMetric($remaining,'environment_code',__('Environment','site-internals'),'settings',$icon);
+            self::recordedMetric($remaining,'wp_debug',__('Debugging','site-internals'),'warning',$icon);
+            self::recordedMetric($remaining,'wp_admin_limit_bytes',__('Admin memory limit','site-internals'),'database',$icon);
+            self::metric(__('Recorded settings','site-internals'),count($remaining),'','neutral',$icon,'layers'); ?>
+        </div>
+        <div class="wpi-core-property-grid">
+            <?php self::propertyPanel(__('Environment and debugging','site-internals'),array('environment_code','production','wp_debug','debug_display','debug_log','development_mode'),$remaining,$icon,'settings');
+            self::propertyPanel(__('Content and resource policies','site-internals'),array('wp_limit_bytes','wp_admin_limit_bytes','php_limit_bytes','revisions_enabled','revision_limit','autosave_seconds','trash_days'),$remaining,$icon,'layers');
+            self::propertyPanel(__('Caching and development assets','site-internals'),array('wp_cache_enabled','script_debug'),$remaining,$icon,'runtime');
+            self::propertyPanel(__('External HTTP restrictions','site-internals'),array('http_block_external'),$remaining,$icon,'core'); ?>
+        </div>
+        <?php
+    }
+
     public static function render(array $finding,array $rows,array $state,callable $icon): void
     {
         $id=$finding['check_id'];$e=json_decode($finding['evidence']??'',true,3);$e=is_array($e)?$e:array();
         if (!$rows) { echo '<p class="wpi-muted">'.esc_html(__('No measurements available for this result.','site-internals')).'</p>';return; }
         if ($id==='core.audit_vulnerabilities'&&self::vulnerabilities($finding,$e,$rows,$state,$icon)) return;
         $remaining=array();foreach ($rows as $row) $remaining[$row[4]]=$row;
-        if ($id==='core.audit_cron') {
+        if ($id==='core.audit_integrity'||$id==='core.audit_configuration') {
+            echo '<div class="wpi-core-special" data-core-special="'.esc_attr($id==='core.audit_integrity'?'integrity':'configuration').'">';
+            if ($id==='core.audit_integrity') self::integrity($finding,$remaining,$icon);
+            else self::configuration($remaining,$icon);
+        } elseif ($id==='core.audit_cron') {
             $metrics=array(
-                'scheduled_events'=>array(__('Scheduled events','site-internals'),__('Events in the observed inventory','site-internals')),
-                'recurring_events'=>array(__('Recurring events','site-internals'),__('Events with recurrence','site-internals')),
-                'overdue_events'=>array(__('Overdue events','site-internals'),__('More than five minutes late','site-internals')),
-                'very_frequent_events'=>array(__('Very frequent events','site-internals'),__('Intervals below 60 seconds','site-internals')));
+                'scheduled_events'=>array(__('Scheduled events','site-internals'),__('Events in the observed inventory','site-internals'),'clock'),
+                'recurring_events'=>array(__('Recurring events','site-internals'),__('Events with recurrence','site-internals'),'refresh'),
+                'overdue_events'=>array(__('Overdue events','site-internals'),__('More than five minutes late','site-internals'),'warning'),
+                'very_frequent_events'=>array(__('Very frequent events','site-internals'),__('Intervals below 60 seconds','site-internals'),'brand'));
             ?>
-            <div class="wpi-core-special">
+            <div class="wpi-core-special" data-core-special="cron">
                 <div class="wpi-core-metrics">
-                    <?php foreach ($metrics as $key=>$meta) if (isset($e[$key])&&is_int($e[$key])&&$e[$key]>=0) self::metric($meta[0],$e[$key],$meta[1],$key==='overdue_events'&&$e[$key]>0?'attention':'neutral',$icon); ?>
+                    <?php foreach ($metrics as $key=>$meta) if (isset($e[$key])&&is_int($e[$key])&&$e[$key]>=0) self::metric($meta[0],$e[$key],$meta[1],$key==='overdue_events'&&$e[$key]>0?'attention':'neutral',$icon,$meta[2]); ?>
                 </div>
                 <div class="wpi-core-property-grid">
-                    <?php self::propertyPanel(__('Event inventory','site-internals'),array('core_events','custom_events','same_hook_time_events','missing_admin_callbacks'),$remaining);
-                    self::propertyPanel(__('Scheduler context','site-internals'),array('cron_sample_complete','page_triggered_cron_disabled','alternate_cron'),$remaining); ?>
+                    <?php self::propertyPanel(__('Event inventory','site-internals'),array('core_events','custom_events','same_hook_time_events','missing_admin_callbacks'),$remaining,$icon,'layers');
+                    self::propertyPanel(__('Scheduler context','site-internals'),array('cron_sample_complete','page_triggered_cron_disabled','alternate_cron'),$remaining,$icon,'settings'); ?>
                 </div>
                 <p class="wpi-muted"><?php esc_html_e('Counts describe the observed inventory. No tasks were executed. Callback visibility in an admin request does not establish cron execution.','site-internals'); ?></p>
             <?php
             foreach (array_keys($metrics) as $key) if (isset($e[$key])&&is_int($e[$key])&&$e[$key]>=0) unset($remaining[$key]);
         } elseif ($id==='core.audit_maintenance') {
             ?>
-            <div class="wpi-core-special">
+            <div class="wpi-core-special" data-core-special="maintenance">
+                <div class="wpi-core-metrics">
+                    <?php self::recordedMetric($remaining,'automatic_updater_disabled',__('Automatic updater constant','site-internals'),'refresh',$icon);
+                    $filters=array('major_update_filter','minor_update_filter','development_update_filter','automatic_update_filter');
+                    if (count(array_intersect_key($remaining,array_flip($filters)))===count($filters)&&count(array_filter(array_intersect_key($e,array_flip($filters)),'is_bool'))===count($filters)) {
+                        $registered=0;foreach ($filters as $key) if (($e[$key]??null)===true) ++$registered;
+                        self::metric(__('Update policy filters','site-internals'),$registered,__('Registered filter types','site-internals'),'neutral',$icon,'layers');
+                    }
+                    self::recordedMetric($remaining,'maintenance_present',__('Maintenance marker','site-internals'),'findings',$icon);
+                    if (isset($remaining['core_update_lock_present'],$remaining['auto_update_lock_present'])&&is_bool($e['core_update_lock_present']??null)&&is_bool($e['auto_update_lock_present']??null)) self::metric(__('Recorded locks','site-internals'),(int)$e['core_update_lock_present']+(int)$e['auto_update_lock_present'],__('Lock presence observed','site-internals'),'neutral',$icon,'shield'); ?>
+                </div>
                 <div class="wpi-core-property-grid">
-                    <?php self::propertyPanel(__('Update policy','site-internals'),array('automatic_updater_disabled','core_update_policy','file_modifications_allowed','major_update_filter','minor_update_filter','development_update_filter','automatic_update_filter'),$remaining);
-                    self::propertyPanel(__('Maintenance state','site-internals'),array('maintenance_present','maintenance_age_seconds','upgrade_directory_present','core_update_lock_present','core_update_lock_age_seconds','auto_update_lock_present','auto_update_lock_age_seconds'),$remaining); ?>
+                    <?php self::propertyPanel(__('Update policy','site-internals'),array('automatic_updater_disabled','core_update_policy','file_modifications_allowed','major_update_filter','minor_update_filter','development_update_filter','automatic_update_filter'),$remaining,$icon,'refresh');
+                    self::propertyPanel(__('Maintenance state','site-internals'),array('maintenance_present','maintenance_age_seconds','upgrade_directory_present','core_update_lock_present','core_update_lock_age_seconds','auto_update_lock_present','auto_update_lock_age_seconds'),$remaining,$icon,'layers'); ?>
                 </div>
                 <p class="wpi-muted"><?php esc_html_e('Policy and lock observations are read-only. Host policy and filters may affect effective behaviour.','site-internals'); ?></p>
             <?php
