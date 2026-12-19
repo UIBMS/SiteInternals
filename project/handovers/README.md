@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-19 | UI-028 | [Baseline Diagnostics Option A](UI-028-2026-12-19.md) |
 | 2026-12-19 | UI-027 | [Core anchoring, typography and native date display](UI-027-2026-12-19.md) |
 | 2026-12-19 | UI-026 | [Core Diagnostics Option C](UI-026-2026-12-19.md) |
 | 2026-12-18 | PC-11 | [Site Internals identity and guarded migration](PC-11-2026-12-18.md) |
