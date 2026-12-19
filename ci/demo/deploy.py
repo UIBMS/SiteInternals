@@ -1134,85 +1134,88 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.65","This one-time identity migration requires the reviewed v0.0.65 manifest.")
-    new, assets = checked_zip(args.target,TARGET,args.target_sha)
-    _, old_assets = checked_zip(args.recovery_dir / "wp-internals-0.0.64.zip","0.0.64",RECOVERY["0.0.64"])
-    Client().request("/")
-    c=Client()
+    require(TARGET == "0.0.66", "Expected reviewed Core UI promotion.")
+    prior = "0.0.65"
+    new, assets = checked_zip(args.target, TARGET, args.target_sha)
+    _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
+    c = Client()
     c.login()
-    def get(plugin):
+
+    def identities():
         global PLUGIN
-        PLUGIN=plugin
-        return c.plugin_state()
-    old=get(LEGACY_PLUGIN)
-    current=get(NEW_PLUGIN)
-    if current and current["active"] and old and not old["active"]:
-        require(current["version"]==TARGET and old["version"]=="0.0.64","Unexpected installed identities; no mutation.")
-        c.verify(assets,TARGET,capture_existing=True)
-        print("DEPLOYMENT VERIFIED: btcy.eu Site Internals "+TARGET+"; previous identity inactive. Existing current preference observed; pre-switch comparison unavailable.",flush=True)
-        return
-    require(old and old["active"] and old["version"]=="0.0.64" and current is None,
-            "Expected only the active prior identity and absent target; no mutation. Inspect interrupted migration manually.")
-    PLUGIN=LEGACY_PLUGIN
-    c.preflight()
-    c.verify(old_assets,"0.0.64",capture_existing=True)
-    def consent_safe():
-        preferences,mail,_,_,_=c.automation_baseline
-        require(not any(enabled for _,_,enabled in preferences) and not mail,
-                "Existing automation or email enabled; migration refused rather than revoking consent.")
-        require(c.monitoring_baseline[3] in ("0","1","5","10","100"),"Existing PHP collection consent unavailable.")
-    consent_safe()
-    if args.preflight:
-        print("PASS: read-only identity migration preflight.",flush=True)
-        return
-    print("PASS: prior active identity, disabled automation and email, and captured PHP collection preference; recovery pinned.",flush=True)
-    PLUGIN=NEW_PLUGIN
-    after=c.install(TARGET,new,None)
-    require(not after["active"],"New identity unexpectedly active; stop.")
-    old=get(LEGACY_PLUGIN)
-    require(old and old["active"] and old["version"]=="0.0.64","Prior identity changed during upload; stop.")
-    c.verify_automation_defaults("0.0.64")
-    c.verify_monitoring_preferences("0.0.64")
-    consent_safe()
-    # Obtain fresh, exact nonce-bearing actions from the native list. No delete or uninstall.
-    switched=False
-    try:
-        c.request(action_link(old["links"],"deactivate"),stage="Deactivate previous identity")
-        old=get(LEGACY_PLUGIN)
-        require(old and not old["active"] and old["version"]=="0.0.64","Prior identity deactivation unconfirmed.")
-        switched=True
-        after=get(NEW_PLUGIN)
-        require(after and not after["active"] and after["version"]==TARGET,"New identity state changed; stop.")
-        c.request(action_link(after["links"],"activate"),stage="Activate new identity")
-        after=get(NEW_PLUGIN)
-        require(after and after["active"] and after["version"]==TARGET,"New identity activation unconfirmed.")
-        old=get(LEGACY_PLUGIN)
-        require(old and not old["active"],"Previous identity not inactive.")
-        PLUGIN=NEW_PLUGIN
-        c.verify_automation_defaults(TARGET)
-        c.restore_migration_passive_rate(TARGET)
-        c.verify(assets,TARGET)
-        require(not get(LEGACY_PLUGIN)["active"] and get(NEW_PLUGIN)["active"],"Final exclusive activation unconfirmed.")
-        print("DEPLOYMENT VERIFIED: btcy.eu Site Internals "+TARGET+"; previous identity retained inactive for recovery.",flush=True)
-    except Exception:
-        # Never toggle a newly active or ambiguous plugin, or resave any settings.
-        # Recover old activation only when both exact known versions are inactive.
+        PLUGIN = LEGACY_PLUGIN
         try:
-            old=get(LEGACY_PLUGIN)
-            after=get(NEW_PLUGIN)
-            if old and not old["active"] and old["version"]=="0.0.64" and after and not after["active"] and after["version"]==TARGET:
-                PLUGIN=LEGACY_PLUGIN
-                c.request(action_link(old["links"],"activate"),stage="Recover previous identity activation")
-                require(get(LEGACY_PLUGIN)["active"],"Previous activation not confirmed.")
-                c.verify_automation_defaults("0.0.64")
-                c.restore_migration_passive_rate("0.0.64")
-                c.verify(old_assets,"0.0.64")
-                print("PASS: recovered prior active identity; new identity remains inactive.",flush=True)
-            else:
-                print("Migration state requires manual review; no automatic toggling.",flush=True)
-        except Exception:
-            print("Prior activation recovery not confirmed; inspect demo manually.",flush=True)
-        raise
+            legacy = c.plugin_state()
+        finally:
+            PLUGIN = NEW_PLUGIN
+        current = c.plugin_state()
+        require(legacy and not legacy["active"] and legacy["version"] == "0.0.64",
+                "Legacy identity not confirmed inactive; stop.")
+        require(current and current["active"] and current["version"] in (prior, TARGET),
+                "Current identity or activation unexpected; stop without toggling.")
+        return current
+
+    def observe(version, expected_assets, capture=False):
+        public = Client().request("/")
+        require(not re.search(rb"<(?:link|script)\\b[^>]+(?:(?:wp|site)-internals/|(?:wp|site)-internals[^>]*\\.(?:css|js))", public, re.I),
+                "Unexpected plugin asset on public homepage.")
+        base = "/wp-admin/admin.php?page=wp-internals"
+        raw = c.request(base + "&wpi_view=core")
+        page = Page(raw)
+        root = page.ids.get("wpi-dashboard", {})
+        require(root.get("data-wpi-view") == "core" and root.get("data-wpi-version") == version
+                and root.get("data-shape") == "sharp" and root.get("data-palette") == "custom",
+                "Core dashboard/version/theme not confirmed.")
+        require(all(k in page.ids for k in ("wpi-core-controls-heading", "wpi-diagnostic-summary", "wpi-diagnostic-workspace")),
+                "Core workspace unavailable.")
+        require("wpi-core-mode" in page.ids or page.ids.get("wpi-core-session", {}).get("data-active") == "1",
+                "Scan controls unavailable.")
+        require((b'class="panel wpi-core-overview"' in raw) == (version == TARGET),
+                "Expected Core presentation not confirmed.")
+        saved = page.ids.get("wpi-core-session", {})
+        fingerprint = tuple(saved.get(k) for k in ("data-scan-id", "data-phase", "data-saved", "data-active"))
+        if capture:
+            c.scanner_baseline = fingerprint
+        elif c.scanner_baseline != fingerprint:
+            raise AutomationPreservationStop("Saved scan changed; no reset attempted.")
+        for filename, ident, attr, folder in (
+            ("uibms.scoped.min.css", "wp-internals-uibms-css", "href", "css"),
+            ("uibms-custom.css", "wp-internals-custom-css", "href", "css"),
+            ("admin.css", "wp-internals-admin-css", "href", "css"),
+            ("core-scan.js", "wp-internals-core-scan-js", "src", "js")):
+            link = url(page.ids.get(ident, {}).get(attr, ""))
+            require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/" + folder + "/" + filename,
+                    "Unexpected asset path.")
+            require(hashlib.sha256(c.request(link)).hexdigest() == expected_assets[filename], "Deployed asset differs from reviewed archive.")
+        for view in ("overview", "database", "runtime", "components", "health", "site_info", "infrastructure", "frontend", "findings", "settings"):
+            other_raw = c.request(base + "&wpi_view=" + view)
+            other = Page(other_raw)
+            require(other.ids.get("wpi-dashboard", {}).get("data-wpi-view") == view
+                    and other.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+                    and b'class="panel wpi-core-overview"' not in other_raw, "Unexpected other view or Core layout leak.")
+        # 0.0.66 does not change these native controls; use the v0.0.65 shape verifier.
+        c.verify_automation_defaults(prior, capture_existing=capture)
+        c.verify_monitoring_preferences(prior, capture_existing=capture)
+        print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
+
+    current = identities()
+    c.preflight()
+    if current["version"] == TARGET:
+        observe(TARGET, assets, capture=True)
+        print("DEPLOYMENT VERIFIED: already active; pre-replacement comparison unavailable.", flush=True)
+        return
+    observe(prior, old_assets, capture=True)
+    if args.preflight:
+        print("PASS: read-only replacement preflight.", flush=True)
+        return
+    require(identities()["version"] == prior, "Installed version changed before replacement.")
+    after = c.install(TARGET, new, current)
+    if not after["active"]:
+        raise AutomationPreservationStop("Activation lost during replacement; no reactivation attempted.")
+    require(identities()["version"] == TARGET, "Exclusive activation not confirmed.")
+    observe(TARGET, assets)
+    require(identities()["version"] == TARGET, "Final active identity not confirmed.")
+    print("DEPLOYMENT VERIFIED: btcy.eu Site Internals " + TARGET + "; in-place replacement, no activation or settings action.", flush=True)
 
 if __name__ == "__main__":
     try:
