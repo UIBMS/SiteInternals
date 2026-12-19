@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 
 final class RuntimeText
 {
@@ -18,7 +19,7 @@ final class RuntimeText
     private static function version($id): string
     { return is_int($id)&&$id>=10000?sprintf('%d.%d.%d',intdiv($id,10000),intdiv($id%10000,100),$id%100):__('Unknown','site-internals'); }
     private static function date($n): string
-    { return is_int($n)&&$n>=10000101?sprintf('%04d-%02d-%02d',intdiv($n,10000),intdiv($n%10000,100),$n%100):__('Unknown','site-internals'); }
+    { return DateDisplay::calendar($n); }
     private static function bytes($n): string
     { return !is_int($n)?__('Not verified','site-internals'):($n===-1?__('Unlimited by this setting','site-internals'):($n===0?'0 B':size_format($n,1))); }
     public static function description(array $finding): string

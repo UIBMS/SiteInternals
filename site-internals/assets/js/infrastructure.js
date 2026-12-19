@@ -27,7 +27,7 @@ function wpiInitInfrastructure() {
     function observed(next) {
         if(!next||typeof next.time!=='string'||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/.test(next.time))return;
         const read=v=>v!==null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
-        next={time:next.time,cpu:read(next.cpu),memory:read(next.memory),cpuScope:next.cpuScope||'',memoryScope:next.memoryScope||''};
+        next={time:next.time,timeLabel:next.time_label||next.timeLabel||'—',clockLabel:next.clock_label||next.clockLabel||'—',cpu:read(next.cpu),memory:read(next.memory),cpuScope:next.cpuScope||'',memoryScope:next.memoryScope||''};
         if(samples.length&&samples[samples.length-1].time===next.time)return;
         if(samples.length){
             const last=samples[samples.length-1];
@@ -52,12 +52,12 @@ function wpiInitInfrastructure() {
             samples.forEach((s,i)=>{const v=s[key];if(v===null){previous=false;return;}path+=(previous?'L':'M')+x(i)+','+y(v)+' ';previous=true;chart.append(svg('circle',{cx:x(i),cy:y(v),r:2.5,fill:key==='cpu'?'currentColor':'#8b6a14'}));});
             if(path)chart.append(svg('path',{d:path,class:'wpi-infra-chart-line'+(key==='memory'?' memory':'')}));
         });
-        chart.append(svg('text',{x:55,y:192},samples[0].time.slice(11,19)),svg('text',{x:700,y:192,'text-anchor':'end'},samples[samples.length-1].time.slice(11,19)+' UTC'));
+        chart.append(svg('text',{x:55,y:192},samples[0].clockLabel),svg('text',{x:700,y:192,'text-anchor':'end'},samples[samples.length-1].clockLabel));
         const legend=document.createElement('div');legend.className='wpi-infra-legend';
         const last=samples[samples.length-1];
         const a=document.createElement('span'),b=document.createElement('span');a.textContent='CPU · '+(last.cpuScope||'Not available');b.textContent='Memory · '+(last.memoryScope||'Not available');legend.append(a,b);
         const table=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Sample values';table.append(summary);
-        const dl=document.createElement('dl');samples.forEach(s=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=s.time;dd.textContent='CPU: '+(s.cpu===null?'Not available':s.cpu.toFixed(1)+'%')+' · Memory: '+(s.memory===null?'Not available':s.memory.toFixed(1)+'%');dl.append(dt,dd);});table.append(dl);
+        const dl=document.createElement('dl');samples.forEach(s=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=s.timeLabel;dd.textContent='CPU: '+(s.cpu===null?'Not available':s.cpu.toFixed(1)+'%')+' · Memory: '+(s.memory===null?'Not available':s.memory.toFixed(1)+'%');dl.append(dt,dd);});table.append(dl);
         host.replaceChildren(chart,legend,table);
     }
     function durationText(v){
@@ -179,7 +179,7 @@ function wpiInitInfrastructure() {
             if(!envelope.success||!fresh||fresh.mode!==mode||typeof fresh.time!=='string'||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/.test(fresh.time))throw Error('unexpected snapshot');
             if(stopped||window.wpiNavigation?.leaving())return;
             if(mode==='fast')mergeFast(fresh);else mergeFull(fresh,mode);
-            document.getElementById('wpi-infra-fast-time').textContent='Live compute sample: '+fresh.time;
+            document.getElementById('wpi-infra-fast-time').textContent='Live compute sample: '+(fresh.time_label||'—');
             observed(fresh.sample);history();
             if(mode==='storage'){
                 const radio=document.getElementById('wpi-infra-select-storage');if(radio){radio.checked=true;selected.value='storage';}

@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -26,7 +27,7 @@ final class Automation
     private static function date(int $at): string
     {
         if(!$at)return __('Not recorded', 'site-internals');
-        return wp_date('Y-m-d H:i T',$at).' / '.gmdate('Y-m-d H:i',$at).' UTC';
+        return DateDisplay::format($at);
     }
     private static function url(string $tab): string {return Settings::url('automation',$tab);}
     private static function begin(string $action): void

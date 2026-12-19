@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -95,7 +96,7 @@ final class CoreAuditView
                 <p id="wpi-core-quick-result" class="wpi-muted" role="status"><?php
                     $qstate=$quick['state']??'incomplete';
                     $qlabels=array('complete'=>__('Finished','site-internals'),'partial'=>__('Finished with unavailable checks','site-internals'),'incomplete'=>__('Incomplete; retry if needed','site-internals'),'running'=>__('Started; completion not confirmed','site-internals'));
-                    echo esc_html(sprintf(TextCatalog::get('Last Quick check: %s · %d / %d recorded · %d unavailable · %s UTC'),$qlabels[$qstate]??$qlabels['incomplete'],(int)($quick['recorded']??0),(int)($quick['intended']??11),(int)($quick['unavailable']??0),$quick['updated_at']??''));
+                    echo esc_html(sprintf(TextCatalog::get('Last Quick check: %s · %d / %d recorded · %d unavailable · %s'),$qlabels[$qstate]??$qlabels['incomplete'],(int)($quick['recorded']??0),(int)($quick['intended']??11),(int)($quick['unavailable']??0),DateDisplay::format($quick['updated_at']??null)));
                 ?></p>
             <?php endif; ?>
         </section>
@@ -114,7 +115,7 @@ final class CoreAuditView
                 <div class="wpi-core-session-main">
                     <div class="wpi-core-session-title"><h2 id="wpi-core-session-heading"><?php echo esc_html(self::modeName((string)($session['mode']??''))); ?></h2><span id="wpi-core-state" class="wpi-core-state" data-running="<?php esc_html_e('Running','site-internals'); ?>" data-paused="<?php esc_html_e('Awaiting continuation','site-internals'); ?>"><?php echo esc_html($label); ?></span></div>
                     <p class="wpi-core-phase"><strong><?php echo esc_html(self::phase($phase)); ?></strong></p>
-                    <div class="wpi-core-session-meta"><span><span data-core-field="completed_stages"><?php echo esc_html((int)($session['completed_stages']??0)); ?></span><?php if($totalStages>0): ?> / <?php echo esc_html($totalStages); ?><?php endif; ?> <?php esc_html_e('completed stages','site-internals'); ?></span><span><span data-core-field="saved_steps"><?php echo esc_html((int)($session['saved_steps']??0)); ?></span> <?php esc_html_e('saved steps','site-internals'); ?></span><span><span data-core-field="unavailable_stages"><?php echo esc_html((int)($session['unavailable_stages']??0)); ?></span> <?php esc_html_e('unavailable','site-internals'); ?></span><span><?php esc_html_e('Saved','site-internals'); ?> <time data-core-field="updated_at"><?php echo esc_html($session['updated_at']??''); ?></time> UTC</span></div>
+                    <div class="wpi-core-session-meta"><span><span data-core-field="completed_stages"><?php echo esc_html((int)($session['completed_stages']??0)); ?></span><?php if($totalStages>0): ?> / <?php echo esc_html($totalStages); ?><?php endif; ?> <?php esc_html_e('completed stages','site-internals'); ?></span><span><span data-core-field="saved_steps"><?php echo esc_html((int)($session['saved_steps']??0)); ?></span> <?php esc_html_e('saved steps','site-internals'); ?></span><span><span data-core-field="unavailable_stages"><?php echo esc_html((int)($session['unavailable_stages']??0)); ?></span> <?php esc_html_e('unavailable','site-internals'); ?></span><span><?php esc_html_e('Saved','site-internals'); ?> <time data-core-field="updated_at"><?php echo esc_html(DateDisplay::format($session['updated_at']??null)); ?></time></span></div>
                 </div>
                 <?php if ($active&&$network&&is_string($session['scan_id']??null)): ?>
                     <div class="wpi-core-session-actions wpi-core-resume-actions">
@@ -147,8 +148,8 @@ final class CoreAuditView
             <details class="wpi-core-session-detail"><summary><?php esc_html_e('Session details','site-internals'); ?></summary>
                 <div class="wpi-core-detailbody">
                     <dl class="wpi-core-progress-facts">
-                    <?php foreach (array('mode'=>__('Mode','site-internals'),'version'=>__('WordPress version','site-internals'),'started_at'=>__('Started (UTC)','site-internals'),'updated_at'=>__('Last saved (UTC)','site-internals'),'completed_stages'=>__('Stages completed','site-internals'),'unavailable_stages'=>__('Unavailable stages','site-internals'),'inventory_entries'=>__('Inventory entries visited','site-internals'),'file_entries'=>__('Filesystem paths visited','site-internals'),'file_bytes'=>__('Filesystem bytes read','site-internals'),'nvd_pages'=>__('NVD pages read','site-internals'),'nvd_received'=>__('NVD records read','site-internals'),'nvd_total'=>__('NVD reported total','site-internals')) as $key=>$name): if(strpos($key,'nvd_')===0&&$phase!=='vulnerability_nvd'&&!array_key_exists($key,$session))continue;if(strpos($key,'file_')===0&&!in_array($phase,array('file_survey','file_finalize'),true)&&!array_key_exists($key,$session))continue; ?>
-                        <div><dt><?php echo esc_html($name); ?></dt><dd<?php if($key!=='mode')echo ' data-core-field="'.esc_html($key).'"'; ?>><?php echo esc_html($key==='mode'?self::modeName((string)($session[$key]??'')):(isset($session[$key])&&is_scalar($session[$key])?$session[$key]:__('Not available','site-internals'))); ?></dd></div>
+                    <?php foreach (array('mode'=>__('Mode','site-internals'),'version'=>__('WordPress version','site-internals'),'started_at'=>__('Started','site-internals'),'updated_at'=>__('Last saved','site-internals'),'completed_stages'=>__('Stages completed','site-internals'),'unavailable_stages'=>__('Unavailable stages','site-internals'),'inventory_entries'=>__('Inventory entries visited','site-internals'),'file_entries'=>__('Filesystem paths visited','site-internals'),'file_bytes'=>__('Filesystem bytes read','site-internals'),'nvd_pages'=>__('NVD pages read','site-internals'),'nvd_received'=>__('NVD records read','site-internals'),'nvd_total'=>__('NVD reported total','site-internals')) as $key=>$name): if(strpos($key,'nvd_')===0&&$phase!=='vulnerability_nvd'&&!array_key_exists($key,$session))continue;if(strpos($key,'file_')===0&&!in_array($phase,array('file_survey','file_finalize'),true)&&!array_key_exists($key,$session))continue; ?>
+                        <div><dt><?php echo esc_html($name); ?></dt><dd<?php if($key!=='mode')echo ' data-core-field="'.esc_html($key).'"'; ?>><?php echo esc_html($key==='mode'?self::modeName((string)($session[$key]??'')):(in_array($key,array('started_at','updated_at'),true)?DateDisplay::format($session[$key]??null):(isset($session[$key])&&is_scalar($session[$key])?$session[$key]:__('Not available','site-internals')))); ?></dd></div>
                     <?php endforeach; ?>
                     </dl>
                     <?php if ($active&&$network&&is_string($session['scan_id']??null)): ?>
@@ -217,7 +218,7 @@ final class CoreAuditView
                         <div><strong><?php echo esc_html($name); ?></strong><p><?php echo esc_html($labels[$status]); ?><?php if(isset($attempt['http_status']))echo ' · HTTP '.esc_html((int)$attempt['http_status']); ?></p>
                         <?php if(is_array($attempt)&&self::providerReason($attempt)!==''): ?><p><?php echo esc_html(self::providerReason($attempt)); ?></p><?php endif; ?>
                         <?php if(isset($attempt['received'],$attempt['total'])): ?><p class="wpi-muted"><?php echo esc_html(sprintf(TextCatalog::get('%d / %d records observed · %d page(s)'),$attempt['received'],$attempt['total'],$attempt['pages']??1)); ?></p><?php endif; ?>
-                        <?php if(isset($attempt['checked_at'])): ?><p class="wpi-muted"><?php echo esc_html($attempt['checked_at'].' UTC · '.($attempt['version']??__('Unknown version','site-internals'))); ?></p><?php endif; ?></div>
+                        <?php if(isset($attempt['checked_at'])): ?><p class="wpi-muted"><?php echo esc_html(DateDisplay::format($attempt['checked_at']).' · '.($attempt['version']??__('Unknown version','site-internals'))); ?></p><?php endif; ?></div>
                         <?php self::startForm(); ?><input type="hidden" name="wpi_choice" value="<?php echo esc_html($provider); ?>"><?php self::button('core_audit_provider_probe',__('Verify','site-internals'));echo '</form>'; ?>
                     </div>
                 <?php endforeach; ?>
@@ -293,14 +294,14 @@ final class CoreAuditView
         if(isset($report['provider_attempts'])&&is_array($report['provider_attempts'])){
             echo '<div class="wpi-core-provider-summary">';
             foreach($report['provider_attempts'] as $attempt)if(is_array($attempt)){
-                echo '<p>'.esc_html(($attempt['provider']==='nvd'?'NVD':'WPVulnerability').' · '.(self::providerLabels()[$attempt['state']??'']??__('Unknown response','site-internals')).' · '.($attempt['checked_at']??'').' UTC');
+                echo '<p>'.esc_html(($attempt['provider']==='nvd'?'NVD':'WPVulnerability').' · '.(self::providerLabels()[$attempt['state']??'']??__('Unknown response','site-internals')).' · '.DateDisplay::format($attempt['checked_at']??null));
                 if(isset($attempt['received'],$attempt['total']))echo ' · '.esc_html(sprintf(TextCatalog::get('%d / %d records, %d pages'),$attempt['received'],$attempt['total'],$attempt['pages']??1));
                 $reason=self::providerReason($attempt);if($reason!=='')echo ' · '.esc_html($reason);
                 echo '</p>';
             }
             echo '</div>';
         }
-        if (isset($report['source_updated'])&&is_int($report['source_updated'])) echo '<p class="wpi-muted">'.esc_html(sprintf((($report['timestamp_kind']??'')==='response_generated'?TextCatalog::get('NVD response generated: %s UTC'):TextCatalog::get('Provider data timestamp: %s UTC')),gmdate('Y-m-d H:i:s',$report['source_updated']))).'</p>';
+        if (isset($report['source_updated'])&&is_int($report['source_updated'])) echo '<p class="wpi-muted">'.esc_html(sprintf((($report['timestamp_kind']??'')==='response_generated'?TextCatalog::get('NVD response generated: %s'):TextCatalog::get('Provider data timestamp: %s')),DateDisplay::format($report['source_updated']))).'</p>';
         echo '<p class="wpi-muted">'.esc_html(__('Known version-level advisory candidates, not proof of exploitability or compromise. Product/configuration prerequisites may apply. CVSS and CISA KEV indicators reflect reported data; review vendor patches. NVD response generation time does not certify database freshness. No report is a security guarantee.','site-internals')).'</p>';
         $page=self::paginate($rows,$key,'core.audit_vulnerabilities','all');
         self::tableStart(array(__('Advisory','site-internals'),__('CVSS','site-internals'),__('Affected range','site-internals'),__('References','site-internals')));
@@ -341,7 +342,7 @@ final class CoreAuditView
         echo '<p>'.esc_html($labels[$comparison]??$labels['no_baseline']).'</p>';
         if(in_array($comparison,array('complete','partial'),true)){
             $c=$r['change_counts']??array();
-            echo '<p>'.esc_html(sprintf(TextCatalog::get('Baseline: %s UTC · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.'),$r['baseline_at']??'',$r['change_total']??0,$c['added']??0,$c['removed']??0,$c['content']??0,$c['mode']??0,$c['type']??0,$c['access']??0)).'</p>';
+            echo '<p>'.esc_html(sprintf(TextCatalog::get('Baseline: %s · %d changed paths (%d added, %d removed, %d content, %d mode, %d type, %d access/ownership observations). Categories can overlap.'),DateDisplay::format($r['baseline_at']??null),$r['change_total']??0,$c['added']??0,$c['removed']??0,$c['content']??0,$c['mode']??0,$c['type']??0,$c['access']??0)).'</p>';
         }
         if(!empty($r['details_limited']))echo '<p class="wpi-muted">'.esc_html(__('Detail retention limited to 1,000 entries per list; aggregate counts include all observed entries.','site-internals')).'</p>';
         $filter=RequestInput::get('wpi_filter','permissions');if(!is_string($filter)||!in_array($filter,array('permissions','changes'),true))$filter='permissions';
@@ -422,8 +423,8 @@ final class CoreAuditView
         echo '<p id="wpi-cron-test-status" role="status" data-state="'.esc_html($status).'">'.esc_html(TextCatalog::get($labels[$status]??'Not verified')).'</p>';
         if(is_array($r)){
             self::tableStart(array(__('Test observation','site-internals'),__('Value','site-internals')));
-            foreach(array('requested_at'=>'Requested (UTC)','scheduled_at'=>'Due (UTC)','deadline'=>'Observation deadline (UTC)','executed_at'=>'Callback observed (UTC)') as $k=>$label)
-                self::row(array(TextCatalog::get($label),isset($r[$k])&&is_int($r[$k])?gmdate('Y-m-d H:i:s',$r[$k]):__('Not observed','site-internals')));
+            foreach(array('requested_at'=>'Requested','scheduled_at'=>'Due','deadline'=>'Observation deadline','executed_at'=>'Callback observed') as $k=>$label)
+                self::row(array(TextCatalog::get($label),isset($r[$k])&&is_int($r[$k])?DateDisplay::format($r[$k]):__('Not observed','site-internals')));
             if(isset($r['executed_at'],$r['scheduled_at']))self::row(array(__('Execution delay (seconds)','site-internals'),max(0,$r['executed_at']-$r['scheduled_at'])));
             self::tableEnd();
         }
@@ -449,7 +450,7 @@ final class CoreAuditView
             $r=$reports[$slot]??null;
             echo '<section class="wpi-core-history-row" id="wpi-'.esc_attr($slot).'" data-state="'.(is_array($r)?(!empty($r['complete'])?'complete':'partial'):'not_tested').'"><h3>'.esc_html(TextCatalog::get($group[0])).'</h3><p class="wpi-muted">'.esc_html(TextCatalog::get($group[3])).'</p>';
             if(is_array($r)){
-                echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded %s UTC · current site'),$r['checked_at']??'')).' · '.esc_html(!empty($r['complete'])?__('All test outcomes recorded','site-internals'):__('Incomplete evidence','site-internals')).'</p>';
+                echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded %s · current site'),DateDisplay::format($r['checked_at']??null))).' · '.esc_html(!empty($r['complete'])?__('All test outcomes recorded','site-internals'):__('Incomplete evidence','site-internals')).'</p>';
                 self::tableStart(array(__('Test','site-internals'),__('Result','site-internals'),__('Explanation','site-internals'),__('Duration (ms)','site-internals')));
                 $rows=$r['results']??array();
                 usort($rows,static function($a,$b){$rank=static function($r){return in_array($r['status']??'',array('restricted','not_verified'),true)?1:0;};return $rank($a)<=>$rank($b);});
@@ -467,10 +468,10 @@ final class CoreAuditView
             echo '</section>';
         }
         echo '<h3>'.esc_html(__('Related existing diagnostics','site-internals')).'</h3><p class="wpi-muted">'.esc_html(__('These are previously saved results from their original modules, not new functional tests.','site-internals')).'</p>';
-        self::tableStart(array(__('Check','site-internals'),__('Saved status','site-internals'),__('Recorded (UTC)','site-internals'),__('Scope','site-internals')));
+        self::tableStart(array(__('Check','site-internals'),__('Saved status','site-internals'),__('Recorded','site-internals'),__('Scope','site-internals')));
         foreach(array('database.connection'=>'Database connection','health.rest_availability'=>'REST API','health.loopback_requests'=>'Loopback','health.dotorg_communication'=>'WordPress.org connection') as $id=>$label){
             $r=$state['function_related'][$id]??null;
-            self::row(array(TextCatalog::get($label),$r['status']??__('Not tested','site-internals'),$r['measured_at']??__('Not available','site-internals'),$r['scope']??__('Not available','site-internals')));
+            self::row(array(TextCatalog::get($label),$r['status']??__('Not tested','site-internals'),DateDisplay::format($r['measured_at']??null),$r['scope']??__('Not available','site-internals')));
         }
         self::tableEnd();
         echo '<div class="wpi-core-links"><a href="'.esc_url(admin_url('admin.php?page=wp-internals&wpi_view=database')).'">'.esc_html(__('Open Database diagnostics','site-internals')).'</a><a href="'.esc_url(admin_url('admin.php?page=wp-internals&wpi_view=health')).'">'.esc_html(__('Open native Site Health tests','site-internals')).'</a></div></section>';
@@ -493,7 +494,7 @@ final class CoreAuditView
             else {
                 if (isset($r['version'])) echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded WordPress version: %s. Verify that it still matches your installation.'),$r['version'])).'</p>';
                 $time=$r['completed_at']??$r['checked_at']??'';
-                echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded %s UTC'),$time)).'</p>';
+                echo '<p class="wpi-muted">'.esc_html(sprintf(TextCatalog::get('Recorded %s'),DateDisplay::format($time))).'</p>';
                 if (strpos($key,'integrity')===0) self::integrity($r,$key);
                 elseif (strpos($key,'vulnerabilities')===0) self::vulnerabilities($r,$key);
                 elseif (in_array($key,array('file_latest','file_usable'),true)) self::fileSurvey($r,$key);
@@ -501,8 +502,8 @@ final class CoreAuditView
                 elseif ($key==='cron') {
                     self::cronContext($r);
                     echo '<p class="wpi-muted">'.esc_html(__('Up to 100 recognized WordPress core events are retained from the bounded inventory. Custom events are counted only; arguments and custom names are not stored. Lateness is not proof of failure.','site-internals')).'</p>';
-                    self::tableStart(array(__('Core hook','site-internals'),__('Scheduled (UTC)','site-internals'),__('Recurrence (seconds)','site-internals'),__('Overdue observation','site-internals')));
-                    foreach (is_array($r['events']??null)?$r['events']:array() as $event) self::row(array($event['hook']??'',isset($event['scheduled_at'])?gmdate('Y-m-d H:i:s',(int)$event['scheduled_at']):'', $event['interval']??__('Single / unknown','site-internals'),!empty($event['overdue'])?__('Yes','site-internals'):__('No','site-internals')));
+                    self::tableStart(array(__('Core hook','site-internals'),__('Scheduled','site-internals'),__('Recurrence (seconds)','site-internals'),__('Overdue observation','site-internals')));
+                    foreach (is_array($r['events']??null)?$r['events']:array() as $event) self::row(array($event['hook']??'',isset($event['scheduled_at'])?DateDisplay::format((int)$event['scheduled_at']):'', $event['interval']??__('Single / unknown','site-internals'),!empty($event['overdue'])?__('Yes','site-internals'):__('No','site-internals')));
                     self::tableEnd();
                 } else {
                     self::tableStart(array(__('Offer type','site-internals'),__('Reported version','site-internals')));
@@ -517,7 +518,7 @@ final class CoreAuditView
         if (isset($state['history_key'])&&in_array($state['history_key'],CoreAudit::CATEGORIES,true)) {
             echo '<section id="wpi-core-history" class="panel wpi-core-report"><h2>'.esc_html(sprintf(TextCatalog::get('Saved history — %s'),CoreText::title($state['history_key']))).'</h2><p class="wpi-muted">'.esc_html(__('Up to twenty stored results for this check, including the latest attempt and previous usable evidence. Dates are retained; old records are not fresh assessments.','site-internals')).'</p>';
             foreach ($state['history']??array() as $record) {
-                echo '<details class="wpi-core-history-row"><summary>'.esc_html($record['measured_at'].' UTC · '.$record['status']).'</summary><p>'.esc_html(CoreText::description($record['code'])).'</p>';
+                echo '<details class="wpi-core-history-row"><summary>'.esc_html(DateDisplay::format($record['measured_at']).' · '.$record['status']).'</summary><p>'.esc_html(CoreText::description($record['code'])).'</p>';
                 self::tableStart(array(__('Measurement','site-internals'),__('Value','site-internals'),__('Explanation','site-internals')));
                 foreach (DiagnosticPresentation::rows($record) as $row) self::row(array_slice($row,0,3));
                 self::tableEnd();echo '</details>';
@@ -532,7 +533,7 @@ final class CoreAuditView
             <p class="wpi-muted"><?php esc_html_e('Existing records are retained; the original eight-check operation and six-file sample are available for comparison.','site-internals'); ?></p>
             <?php self::startForm();self::button('core',__('Run original baseline','site-internals'));echo '</form>';self::startForm();self::button('integrity',__('Verify six-file sample','site-internals'));echo '</form>'; ?>
             <?php foreach ($records as $record): ?>
-                <details class="wpi-core-history-row"><summary><?php echo esc_html(CoreText::title($record['check_id']).' · '.$record['status'].' · '.$record['measured_at'].' UTC'); ?></summary>
+                <details class="wpi-core-history-row"><summary><?php echo esc_html(CoreText::title($record['check_id']).' · '.$record['status'].' · '.DateDisplay::format($record['measured_at'])); ?></summary>
                     <p><?php echo esc_html(CoreText::description($record['code'])); ?></p>
                     <?php self::tableStart(array(__('Measurement','site-internals'),__('Value','site-internals'),__('Explanation','site-internals')));foreach (DiagnosticPresentation::rows($record) as $row) self::row(array_slice($row,0,3));self::tableEnd(); ?>
                     <p class="wpi-muted"><?php echo esc_html($record['check_id'].' · '.$record['code']); ?></p>

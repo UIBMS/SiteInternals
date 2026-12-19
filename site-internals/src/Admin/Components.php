@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -119,7 +120,7 @@ final class Components
         $inventory=in_array($id,array('components.plugins','components.themes'),true);
         ?><section class="panel stack wpi-component-report" aria-label="<?php self::e(TextCatalog::get($older?'Last retained usable detail':'Recorded component detail')); ?>">
             <h4><?php self::e(TextCatalog::get($older?'Last retained usable detail (not a new result)':'Recorded component detail')); ?></h4>
-            <p class="wpi-muted"><?php self::e($r['at'].' UTC · '.($r['context']==='manual_cli'?__('Manual WP-CLI', 'site-internals'):__('Manual web', 'site-internals'))); ?></p>
+            <p class="wpi-muted"><?php self::e(DateDisplay::format($r['at']).' · '.($r['context']==='manual_cli'?__('Manual WP-CLI', 'site-internals'):__('Manual web', 'site-internals'))); ?></p>
             <?php if(!$r['complete']||!$r['detail_complete']): ?><p><?php self::e(__('Incomplete or limited detail. The recorded rows are not a complete installation inventory.', 'site-internals')); ?></p><?php endif; ?>
             <?php if(!$older&&!in_array($id,array('components.files','components.ownership'),true)): ?>
             <details class="wpi-component-disclosure"<?php if($filter!=='all'||$search!=='')echo ' open'; ?>><summary><?php self::e(__('Search and filter', 'site-internals')); ?> · <?php self::e(count($rows)); ?></summary><form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" class="wpi-component-filter">
@@ -235,7 +236,7 @@ final class Components
                     <?php if($allowed): ?>
                         <?php if($summary!==null): $f=$summary['finding']; ?>
                         <section class="panel stack"><h4><?php self::e(__('Latest recorded summary', 'site-internals')); ?></h4>
-                            <p class="wpi-muted"><?php self::e($f['measured_at'].' UTC · '.TextCatalog::get($f['status']==='warning'?'Needs attention':($f['status']==='information'?'Information':($f['status']==='restricted'?'Restricted':'Not verified')))); ?></p>
+                            <p class="wpi-muted"><?php self::e(DateDisplay::format($f['measured_at']).' · '.TextCatalog::get($f['status']==='warning'?'Needs attention':($f['status']==='information'?'Information':($f['status']==='restricted'?'Restricted':'Not verified')))); ?></p>
                             <p><?php self::e(ComponentText::description($f)); ?></p>
                             <?php self::summaryFacts($f,$id); ?>
                         </section>

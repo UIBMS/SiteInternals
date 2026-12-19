@@ -1,6 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -103,7 +104,7 @@ final class AutoloadView
             <div><small><?php self::e(__('Autoloaded in window', 'site-internals')); ?></small><strong><?php self::e($r['enabled']); ?></strong></div>
             <div><small><?php self::e(__('Autoloaded payload in window', 'site-internals')); ?></small><strong><?php self::e(size_format($r['bytes'],1)); ?></strong></div>
         </div>
-        <p class="wpi-muted"><?php self::e(__('Stored database bytes, not measured PHP memory. Newest option IDs first, sorted by size inside each window. Other options may exist; these are not site-wide totals.', 'site-internals')); ?> <?php self::e(gmdate('Y-m-d H:i:s',$r['at']).' UTC'); ?></p>
+        <p class="wpi-muted"><?php self::e(__('Stored database bytes, not measured PHP memory. Newest option IDs first, sorted by size inside each window. Other options may exist; these are not site-wide totals.', 'site-internals')); ?> <?php self::e(DateDisplay::format($r['at'])); ?></p>
         <?php if ($r['unknown']): ?><p><?php self::e(sprintf(
             /* translators: %d: number of options with unrecognized autoload flags. */
             __('%d options have unrecognized autoload flags.', 'site-internals'),$r['unknown'])); ?></p><?php endif; ?>
@@ -166,7 +167,7 @@ final class AutoloadView
         }
         if (!$advice) return;
         ?><details><summary><?php self::e(__('Advice from recorded database checks', 'site-internals')); ?></summary>
-            <?php foreach ($advice as $a): ?><p><?php self::e($a[0]); ?><small class="wpi-muted"> — <?php self::e($a[1].' UTC'); ?></small></p><?php endforeach; ?>
+            <?php foreach ($advice as $a): ?><p><?php self::e($a[0]); ?><small class="wpi-muted"> — <?php self::e(DateDisplay::format($a[1])); ?></small></p><?php endforeach; ?>
         </details><?php
     }
 
@@ -196,7 +197,7 @@ final class AutoloadView
                         <p class="wpi-muted"><?php self::e(__('Up to 20 retained site operations. A restore requires a fresh preview and unchanged option identity, payload and flag. Keep your independent backup.', 'site-internals')); ?></p>
                         <?php $seen=array();foreach (array_reverse($s['history']) as $record):
                             ?><div class="wpi-autoload-row"><div><strong class="wpi-autoload-name"><?php self::e($record['name']); ?></strong>
-                            <small><?php self::e(gmdate('Y-m-d H:i:s',$record['at']).' UTC'); ?></small></div>
+                            <small><?php self::e(DateDisplay::format($record['at'])); ?></small></div>
                             <div><?php self::e($record['from'].' → '.$record['to']); ?></div>
                             <div><?php self::e(self::text($record['status'])); ?></div>
                             <div><?php if ($allowed&&!isset($seen[$record['id']])&&$record['status']==='completed') self::previewButton($record['id'],'restore',__('Review restore', 'site-internals'),$record['token']); ?></div></div>

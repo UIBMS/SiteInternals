@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/DateDisplay.php';
 
 /** Overview reads retained, permission-filtered evidence only. No diagnostic
  * execution, host sampling, external requests, or new storage. */
@@ -33,7 +34,7 @@ final class Overview
     {
         $last='';
         foreach($records as $r)if(is_string($r['measured_at']??null)&&$r['measured_at']>$last)$last=$r['measured_at'];
-        return $last!==''?__('Latest group record:', 'site-internals').' '.$last.' UTC':__('No recorded observations', 'site-internals');
+        return $last!==''?__('Latest group record:', 'site-internals').' '.DateDisplay::format($last):__('No recorded observations', 'site-internals');
     }
     private static function meta(string $text): void
     { ?><p class="wpi-overview-note"><?php self::e($text); ?></p><?php }
@@ -111,8 +112,8 @@ final class Overview
             <?php foreach($s['points'] as $i=>$value):if($value===null)continue;$h=52*$value/$max;$x=4+$i*24.5; ?>
                 <?php if($h>0): ?><rect x="<?php self::e($x); ?>" y="<?php self::e(number_format(59-$h,3,'.','')); ?>" width="18" height="<?php self::e(number_format($h,3,'.','')); ?>" /><?php else: ?><circle cx="<?php self::e($x+9); ?>" cy="59" r="2" /><?php endif; ?>
             <?php endforeach; ?>
-        </svg><div class="wpi-overview-trend-times"><span><?php self::e(gmdate('H:i',$s['first']*300)); ?></span><span><?php self::e(gmdate('H:i',($s['first']+11)*300).' UTC'); ?></span></div>
-        <span class="wpi-overview-sr"><?php foreach($s['points'] as $i=>$value){self::e(gmdate('H:i',($s['first']+$i)*300).' UTC: '.($value===null?__('Not measured', 'site-internals'):self::format($value,1).' ms').'; ');} ?></span><?php
+        </svg><div class="wpi-overview-trend-times"><span><?php self::e(DateDisplay::clock($s['first']*300)); ?></span><span><?php self::e(DateDisplay::clock(($s['first']+11)*300)); ?></span></div>
+        <span class="wpi-overview-sr"><?php foreach($s['points'] as $i=>$value){self::e(DateDisplay::format(($s['first']+$i)*300).': '.($value===null?__('Not measured', 'site-internals'):self::format($value,1).' ms').'; ');} ?></span><?php
     }
     /** Reuse the same retained-identity and freshness contract as advisory view. */
     private static function advisories(array $latest): ?array
