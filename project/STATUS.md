@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-08.01 — Core Optimization v0.0.73; source and demo promotion merged; active live replacement verified |
-| Main / demo branch plugin version | 0.0.73 / 0.0.73; identical pinned product tree `b16af63f71a91ba76de6c4e11a51be6e6681e1fa` under site-internals |
-| Software PRs | [#213](https://github.com/UIBMS/SiteInternals/pull/213) main merged; [#214](https://github.com/UIBMS/SiteInternals/pull/214) demo merged |
-| Applicable validation | No CI tests; exact source and local Node syntax reviewed, PHP packaging syntax and pinned ZIP/recovery verified. Authenticated GET verification passed: all nine switches off, existing Core session, exact assets, other view isolation and saved preferences. Active runtime tests and visual acceptance pending. |
-| Live demo | v0.0.73 active, verified 2026-12-20 07:39:38 UTC via [run 50597115735](https://github.com/UIBMS/SiteInternals/actions/runs/50597115735), job 156124419342. Existing v0.0.64 legacy identity remains inactive; no activation or settings action. |
-| Latest software handover | [DIA-08.01](handovers/DIA-08-01-2026-12-20.md) — Low-risk Core Optimization |
+| Latest software batch | DIA-08.02 — Option D optimizer polish and resource selectors v0.0.74; source/demo merged and active live replacement verified |
+| Main / demo branch plugin version | 0.0.74 / 0.0.74; identical pinned product tree `c595f3512422af07db80668d667e088e4cd0e08a` under site-internals |
+| Software PRs | [#217](https://github.com/UIBMS/SiteInternals/pull/217) main merged; [#218](https://github.com/UIBMS/SiteInternals/pull/218) demo merged |
+| Applicable validation | No CI tests; exact source and local Node syntax reviewed, PHP packaging syntax and pinned ZIP/recovery verified. Authenticated GET verification passed: native media frame, optimizer page/resource controls, exact selector JS, unchanged optimization revision/switch state, existing Core session, exact assets, other view isolation and saved preferences. Browser interactions, uploads, resource discovery and active runtime tests remain unverified. |
+| Live demo | v0.0.74 active, verified 2026-12-20 07:50:34 UTC via [run 50598280945](https://github.com/UIBMS/SiteInternals/actions/runs/50598280945), job 156127206252. Existing v0.0.64 legacy identity remains inactive; no activation or settings action. |
+| Latest software handover | [DIA-08.02](handovers/DIA-08-02-2026-12-20.md) — Native resource selection and compact Option D |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08.01 — owner visual/interaction review and active optimization validation only with authorization; conditional controls require owner decision |
+| Next proposed original milestone | DIA-08.02 — owner visual/interaction review and active optimization validation only with authorization; conditional controls require owner decision |
 
 ## Working state
+
+- DIA-08.02: owner reported previous optimizer layout did not match selected Option D and requested native image/font browse and upload. Nine low-risk controls unchanged; compact aligned rows, expandable resource selection, image thumbnails/size choices, native WP media frame, bounded searchable published pages, local attachment/font-face lookup, explicit bounded WOFF/WOFF2 upload and selected-page origin/stylesheet candidate discovery. Native screen load entering/leaving optimizer; existing navigation elsewhere intact. Upload and discovery only on explicit request; exact URL fallback and all existing eligibility/safety contracts retained. v0.0.74 deployed and read-only new markup, exact JS, unchanged optimization revision and switch state, other controls and preferences verified. No CI tests, active optimizer changes, resource discovery, or upload exercised. Browser visual/interaction acceptance pending.
 
 - DIA-08.01: owner approved Option D, nine low-risk controls only (CO-08/09/10/12/13/14/15/16/18). Dedicated WordPress > Core Optimization, native-style switches off by default, individual exact resource selectors, one published anonymous GET page, save/pause/restore, bounded history, bypass and compatibility guards. Source and pinned demo promotion merged at v0.0.73; no CI tests or optimization settings submitted. Deployment packaging passed; first two attempts stopped before login; owner-requested retry succeeded with existing credentials and verified active v0.0.73, all nine switches off and preserved settings. Conditional controls deferred; fresh Plugin Check, active runtime validation and owner interaction review pending.
 
@@ -84,7 +86,7 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Live v0.0.73 verified with existing credentials, all nine switches off and settings preserved. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Conditional optimizer options require a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
+Live v0.0.74 verified with existing credentials, native media controls present and optimization state preserved. Review compact Option D, picker and upload workflows on approved disposable resources; obtain explicit authorization before active live tests. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Conditional optimizer options require a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
 
 ## Record maintenance
 
