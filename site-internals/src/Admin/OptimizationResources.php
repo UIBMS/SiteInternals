@@ -76,7 +76,21 @@ final class OptimizationResources
                 $candidates=array('script'=>array(),'style'=>array());$inventory=array();
                 foreach ($result['rows'] as $row) {
                     $url=$row['candidate']??'';$handle=$row['handle']??'';
-                    $index=null;if (in_array($row['kind'],array('stylesheet','script'),true)&&count($inventory)<160) {$index=count($inventory);$inventory[]=array('name'=>basename($row['label']??''),'source'=>$row['source'],'kind'=>$row['kind'],'bytes'=>$row['bytes']??null,'mode'=>$row['mode']??'','value'=>'');}
+                    $index=null;
+                    if (in_array($row['kind'],array('stylesheet','script'),true)&&count($inventory)<160) {
+                        $index=count($inventory);$identity=$row['identity']??array();
+                        $name=basename($row['label']??'');$identifier=is_string($handle)?$handle:'';
+                        if ($row['source']==='inline') {
+                            $title=$identity['title']??__('Inline asset','site-internals');
+                            $signature=$identity['signature']??'';
+                            $name=$title.' — '.($identifier!==''?$identifier:($signature!==''?$signature:sprintf(__('Block %d','site-internals'),$index+1)));
+                        } elseif ($name==='') {
+                            $name=$identifier!==''?$identifier:($row['kind']==='script'?__('Unidentified script','site-internals'):__('Unidentified stylesheet','site-internals'));
+                        } elseif ($row['source']==='local'&&preg_match('/\A[a-f0-9]{16,}\.(?:js|css)\z/iD',$name)) {
+                            $name=($identifier!==''?$identifier:__('Hashed asset (origin unverified)','site-internals')).' — '.$name;
+                        }
+                        $inventory[]=array('name'=>$name,'identifier'=>$identifier,'signature'=>$identity['signature']??'','fingerprint'=>$identity['fingerprint']??'','source'=>$row['source'],'kind'=>$row['kind'],'bytes'=>$row['bytes']??null,'mode'=>$row['mode']??'','value'=>'');
+                    }
                     if (!is_string($url)||!is_string($handle)||!in_array($row['source'],array('theme','plugin'),true)) continue;
                     $style=$row['kind']==='stylesheet';$suffix=$style?'-css':'-js';
                     if (substr($handle,-strlen($suffix))!==$suffix) continue;

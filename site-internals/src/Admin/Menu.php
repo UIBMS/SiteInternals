@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.80';
+    const VERSION = '0.0.81';
 
     public static function register($pluginFile)
     {
