@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.72", "Expected reviewed Frontend dashboard promotion.")
-    prior = "0.0.71"
+    require(TARGET == "0.0.73", "Expected reviewed Core Optimization promotion.")
+    prior = "0.0.72"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1214,6 +1214,18 @@ def main():
                 else:
                     require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
                             "Frontend presentation leaked into another view.")
+            require("wpi-core-optimization" not in other.ids, "Optimization presentation leaked into another view.")
+        if version == TARGET:
+            opt = Page(c.request(base + "&wpi_view=optimization"))
+            require(opt.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
+                    and opt.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+                    and opt.ids.get("wpi-core-optimization", {}).get("data-wpi-opt-configured") == "0",
+                    "Optimization view/version/default configuration not confirmed.")
+            for key in ("co08", "co09", "co10", "co12", "co13", "co14", "co15", "co16", "co18"):
+                switch = opt.ids.get("wpi-opt-" + key, {})
+                require(switch.get("role") == "switch" and switch.get("type") == "checkbox"
+                        and "checked" not in switch, "Optimization default switch not confirmed off.")
+            print("PASS: Core Optimization view, all nine switches off; GET only.", flush=True)
         # Verify all existing live presentation scripts without executing them.
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version
