@@ -1136,8 +1136,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.84", "Expected single searchable frontend content dropdown.")
-    prior = "0.0.83"
+    require(TARGET == "0.0.85", "Expected dedicated full site report.")
+    prior = "0.0.84"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1237,6 +1237,22 @@ def main():
                     require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
                             "Frontend presentation leaked into another view.")
             require("wpi-core-optimization" not in other.ids and "wp-internals-optimization-js" not in other.ids and "wp-internals-optimization-policies-js" not in other.ids and "wpi-policy-optimization" not in other.ids, "Optimization presentation leaked into another view.")
+        if version == TARGET:
+            report_raw = c.request(base + "&wpi_view=report")
+            report = Page(report_raw)
+            require(report.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="report"
+                    and report.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                    and "wpi-full-report" in report.ids
+                    and b'name="action" value="wpi_full_report"' in report_raw
+                    and b'name="wpi_report_nonce"' in report_raw
+                    and report_raw.count(b'name="wpi_sections[]"')==12
+                    and all(b'value="'+f+b'"' in report_raw for f in (b"pdf",b"html",b"csv",b"json"))
+                    and b'data-wpi-report-count' in report_raw
+                    and b'data-wpi-nav-key="report"' in raw,
+                    "Dedicated Full Site Report or selection controls unavailable.")
+            require(b'wpi-full-report' not in other_raw and b'name="action" value="wpi_full_report"' not in raw,
+                    "Report form leaked into another diagnostic view.")
+            print("PASS: Full Site Report selection, privacy, preview and export formats; GET only, no report generated.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.
@@ -1336,3 +1352,4 @@ if __name__ == "__main__":
     except Exception:
         print("STOP: unexpected deployment error; no sensitive details logged. Check site state.", file=sys.stderr)
         sys.exit(1)
+

@@ -29,6 +29,7 @@ final class Dashboard
             case 'infrastructure': echo '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'; break;
             case 'automation': echo '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v4l3 2"/>'; break;
             case 'settings': echo '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/>'; break;
+            case 'report':
             case 'findings': echo '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h8"/>'; break;
             case 'arrow': echo '<path d="M4 12h15m-6-6 6 6-6 6"/>'; break;
             case 'shield': echo '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM9 12l2 2 4-4"/>'; break;
@@ -319,12 +320,12 @@ final class Dashboard
             'runtime' => array('title' => __('PHP', 'site-internals'), 'description' => __('Runtime settings, extensions and upgrade guidance.', 'site-internals'), 'action' => __('Run PHP diagnostics', 'site-internals'), 'intro' => __('Understand your PHP environment and plan safer software upgrades. No configuration is changed.', 'site-internals')),
         );
         // UI-024: presentation order only; existing route keys remain unchanged.
-        $navigation = array('overview' => __('Overview', 'site-internals'), 'site_info' => __('Site Information', 'site-internals'), 'core' => $modules['core']['title'], 'optimization' => __('Core Optimization','site-internals'), 'components' => __('Plugins & Themes','site-internals'), 'frontend' => __('Frontend','site-internals'), 'database' => $modules['database']['title'], 'runtime' => $modules['runtime']['title'], 'infrastructure' => __('Infrastructure', 'site-internals'), 'health' => __('Site Health', 'site-internals'), 'findings' => __('Findings', 'site-internals'), 'settings' => __('Settings', 'site-internals'));
+        $navigation = array('overview' => __('Overview', 'site-internals'), 'site_info' => __('Site Information', 'site-internals'), 'core' => $modules['core']['title'], 'optimization' => __('Core Optimization','site-internals'), 'components' => __('Plugins & Themes','site-internals'), 'frontend' => __('Frontend','site-internals'), 'database' => $modules['database']['title'], 'runtime' => $modules['runtime']['title'], 'infrastructure' => __('Infrastructure', 'site-internals'), 'health' => __('Site Health', 'site-internals'), 'findings' => __('Findings', 'site-internals'), 'report' => __('Full Site Report', 'site-internals'), 'settings' => __('Settings', 'site-internals'));
         $navigationGroups = array(
             'overview'=>array('site_info','findings'),
             'core'=>array('optimization','components','frontend'),
             'infrastructure'=>array('runtime','database'),
-            'health'=>array('findings'),
+            'health'=>array('findings','report'),
             'settings'=>array()
         );
         $requested = RequestInput::get('wpi_view','overview');
@@ -404,6 +405,7 @@ final class Dashboard
                 <?php elseif ($active === 'site_info') : require_once __DIR__ . '/SiteInformation.php'; SiteInformation::render(); ?>
                 <?php elseif ($active === 'infrastructure') : require_once __DIR__ . '/Infrastructure.php'; Infrastructure::render(); ?>
                 <?php elseif ($active === 'settings') : require_once __DIR__ . '/Settings.php'; Settings::render(); ?>
+                <?php elseif ($active === 'report') : require_once __DIR__.'/FullSiteReport.php'; FullSiteReport::render(); ?>
                 <?php elseif ($active === 'health') : $cached=HealthText::cachedSummary(); ?>
                     <section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon('health'); ?></span><div><h2><?php esc_html_e('Site Health','site-internals'); ?></h2><p><?php esc_html_e('Review selected native WordPress checks without changing your site.','site-internals'); ?></p></div></div><span class="wpi-footnote"><?php self::icon('shield'); ?><?php esc_html_e('Explicit tests only','site-internals'); ?></span></section>
                     <?php self::diagnosticSummary($groups['health']); ?>
@@ -448,3 +450,4 @@ final class Dashboard
         <?php
     }
 }
+
