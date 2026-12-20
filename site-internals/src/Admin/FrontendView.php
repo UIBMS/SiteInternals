@@ -41,19 +41,6 @@ final class FrontendView
             <h2><?php self::e(__('Frontend Diagnostics', 'site-internals')); ?></h2>
             <p class="wpi-muted"><?php self::e(__('Inspect one published page or blog post as an anonymous visitor. No scripts execute in this analysis and no settings change.', 'site-internals')); ?></p>
             <div class="wpi-frontend-toolbar">
-                <form method="get" class="wpi-frontend-content-search" action="<?php echo esc_url(admin_url('admin.php')); ?>">
-                    <input type="hidden" name="page" value="wp-internals"><input type="hidden" name="wpi_view" value="frontend">
-                    <label for="wpi-frontend-content-search"><?php esc_html_e('Find content','site-internals'); ?></label>
-                    <input type="search" id="wpi-frontend-content-search" name="wpi_frontend_search" maxlength="100" value="<?php echo esc_attr($search); ?>" placeholder="<?php esc_attr_e('Search pages and posts','site-internals'); ?>">
-                    <label for="wpi-frontend-content-type" class="screen-reader-text"><?php esc_html_e('Content type','site-internals'); ?></label>
-                    <select id="wpi-frontend-content-type" name="wpi_frontend_type">
-                        <option value="all" <?php selected($type,'all'); ?>><?php esc_html_e('All content','site-internals'); ?></option>
-                        <option value="page" <?php selected($type,'page'); ?>><?php esc_html_e('Pages','site-internals'); ?></option>
-                        <option value="post" <?php selected($type,'post'); ?>><?php esc_html_e('Blog posts','site-internals'); ?></option>
-                    </select>
-                    <button type="submit" class="button"><?php esc_html_e('Search','site-internals'); ?></button>
-                    <?php if ($search!==''||$type!=='all'): ?><a href="<?php echo esc_url($url); ?>"><?php esc_html_e('Clear','site-internals'); ?></a><?php endif; ?>
-                </form>
                 <form method="post" class="wpi-frontend-content-analyze" action="<?php echo esc_url($pickerUrl); ?>">
                     <input type="hidden" name="wpi_frontend_action" value="inspect">
                     <input type="hidden" name="wpi_frontend_nonce" value="<?php echo esc_attr(wp_create_nonce('wpi_frontend_inspect')); ?>">
@@ -71,11 +58,28 @@ final class FrontendView
                         <?php endforeach; ?>
                     </select>
                     <button type="submit" class="button button-primary"><?php esc_html_e('Analyze page','site-internals'); ?></button>
+                </form>
+                <form method="get" class="wpi-frontend-content-search" action="<?php echo esc_url(admin_url('admin.php')); ?>">
+                    <input type="hidden" name="page" value="wp-internals"><input type="hidden" name="wpi_view" value="frontend">
+                    <label for="wpi-frontend-content-type" class="screen-reader-text"><?php esc_html_e('Content type','site-internals'); ?></label>
+                    <select id="wpi-frontend-content-type" name="wpi_frontend_type">
+                        <option value="all" <?php selected($type,'all'); ?>><?php esc_html_e('All content','site-internals'); ?></option>
+                        <option value="page" <?php selected($type,'page'); ?>><?php esc_html_e('Pages','site-internals'); ?></option>
+                        <option value="post" <?php selected($type,'post'); ?>><?php esc_html_e('Blog posts','site-internals'); ?></option>
+                    </select>
+                    <label for="wpi-frontend-content-search" class="screen-reader-text"><?php esc_html_e('Find content','site-internals'); ?></label>
+                    <input type="search" id="wpi-frontend-content-search" name="wpi_frontend_search" maxlength="100" value="<?php echo esc_attr($search); ?>" placeholder="<?php esc_attr_e('Find content…','site-internals'); ?>">
+                    <button type="submit" class="button wpi-frontend-search-button" aria-label="<?php esc_attr_e('Search content','site-internals'); ?>" title="<?php esc_attr_e('Search content','site-internals'); ?>"><span class="dashicons dashicons-search" aria-hidden="true"></span></button>
+                    <?php if ($search!==''||$type!=='all'): ?><a href="<?php echo esc_url($url); ?>"><?php esc_html_e('Clear','site-internals'); ?></a><?php endif; ?>
+                </form>
+                <?php if ($number>1||$more||!$options): ?>
+                    <div class="wpi-frontend-content-paging">
                     <?php if ($number>1): ?><a href="<?php echo esc_url(add_query_arg('wpi_frontend_content_page',$number-1,$pickerUrl)); ?>"><?php esc_html_e('Previous','site-internals'); ?></a><?php endif; ?>
                     <?php if ($more&&$number<1000): ?><a href="<?php echo esc_url(add_query_arg('wpi_frontend_content_page',$number+1,$pickerUrl)); ?>"><?php esc_html_e('Next','site-internals'); ?></a><?php endif; ?>
                     <?php if ($number>1||$more): ?><span class="wpi-muted"><?php echo esc_html(sprintf(__('Results page %d','site-internals'),$number)); ?></span><?php endif; ?>
                     <?php if (!$options): ?><span class="wpi-muted"><?php esc_html_e('No matching published content. Homepage remains available.','site-internals'); ?></span><?php endif; ?>
-                </form>
+                    </div>
+                <?php endif; ?>
             </div>
             <?php if ($result!==null) self::report($result); ?>
             <details class="wpi-frontend-method">
