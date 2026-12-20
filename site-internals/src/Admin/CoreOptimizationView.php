@@ -114,7 +114,7 @@ final class CoreOptimizationView
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
                 <?php self::fields($config); ?>
                 <section class="panel wpi-opt-scope">
-                    <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible. Review compatibility and visitor consent before enabling external origins; cached pages may need manual refresh.','site-internals'); ?></p></div>
+                    <div><h3><?php esc_html_e('Public page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible. Review compatibility and visitor consent before enabling external origins; cached pages may need manual refresh.','site-internals'); ?></p></div>
                     <div class="wpi-opt-page-tools">
                         <label for="wpi-opt-page"><?php esc_html_e('Public page','site-internals'); ?></label>
                         <select id="wpi-opt-page" name="wpi_opt_page">
@@ -123,7 +123,7 @@ final class CoreOptimizationView
                                 <option value="<?php echo esc_attr($page['value']); ?>" <?php selected($saved,$page['value']); ?>><?php echo esc_html($page['label']); ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="wpi-opt-pick-actions" data-opt-js hidden><input type="search" data-opt-page-search maxlength="100" aria-label="<?php esc_attr_e('Search published pages','site-internals'); ?>" placeholder="<?php esc_attr_e('Search pages','site-internals'); ?>"><button type="button" class="button" data-opt-search><?php esc_html_e('Search','site-internals'); ?></button><button type="button" class="button" data-opt-assets><?php esc_html_e('Find page resources','site-internals'); ?></button></div>
+                        <div class="wpi-opt-pick-actions" data-opt-js hidden><input type="search" data-opt-page-search maxlength="100" aria-label="<?php esc_attr_e('Search published pages','site-internals'); ?>" placeholder="<?php esc_attr_e('Search pages','site-internals'); ?>"><button type="button" class="wpi-opt-scope-button" data-opt-search><?php esc_html_e('Search','site-internals'); ?></button><button type="button" class="wpi-opt-scope-button" data-opt-assets><?php esc_html_e('Find page resources','site-internals'); ?></button></div>
                         <p class="wpi-muted"><?php esc_html_e('Find resources performs one bounded anonymous page inspection only when requested.','site-internals'); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Frontend Diagnostics','site-internals'); ?></a></p>
                         <p data-opt-page-status role="status" class="wpi-muted"></p>
                     </div>
@@ -162,7 +162,7 @@ final class CoreOptimizationView
                                         <p data-opt-status role="status" class="wpi-muted"></p>
                                     </div>
                                 </details>
-                                <label class="wpi-opt-toggle"><input type="checkbox" role="switch" id="wpi-opt-<?php echo esc_attr($id); ?>" name="wpi_opt_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-opt-help-<?php echo esc_attr($id); ?>"<?php checked($enabled); disabled(!$supported); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label>
+                                <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input type="checkbox" role="switch" data-opt-page-required  id="wpi-opt-<?php echo esc_attr($id); ?>" name="wpi_opt_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-opt-help-<?php echo esc_attr($id); ?>"<?php checked($enabled); disabled(!$supported); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label><span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span></div>
                             </div>
                         <?php endforeach; ?>
                     </section>
