@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.84';
+    const VERSION = '0.0.85';
 
     public static function register($pluginFile)
     {
@@ -127,7 +127,7 @@ final class Menu
         }
 
         require_once __DIR__ . '/Dashboard.php';
-        if (in_array(RequestInput::get('wpi_view',''),array('infrastructure','settings','automation','components','frontend','optimization'),true) || ((RequestInput::get('wpi_view',''))==='findings' && (RequestInput::get('wpi_tab',''))==='history')) {
+        if (in_array(RequestInput::get('wpi_view',''),array('infrastructure','settings','automation','components','frontend','optimization','report'),true) || ((RequestInput::get('wpi_view',''))==='findings' && (RequestInput::get('wpi_tab',''))==='history')) {
             Dashboard::render();
             return;
         }
@@ -197,3 +197,4 @@ final class Menu
         Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=' . $view . '&wpi_run=' . $outcome . $category . $extra));
     }
 }
+
