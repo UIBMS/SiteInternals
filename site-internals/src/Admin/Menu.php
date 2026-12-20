@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.75';
+    const VERSION = '0.0.76';
 
     public static function register($pluginFile)
     {
@@ -81,11 +81,15 @@ final class Menu
                 self::VERSION
             );
             wp_enqueue_script('wp-internals-navigation',plugins_url('assets/js/navigation.js',$pluginFile),array(),self::VERSION,true);
-            if ((RequestInput::get('wpi_view',''))==='optimization' && current_user_can('view_site_health_checks') && !is_multisite() && RequestInput::get('wpi_opt_section','core')==='resources') {
+            // Native media requires its admin templates in the persistent document.
+            // Limit to this plugin screen and users who can use the optimizer/media.
+            if (current_user_can('view_site_health_checks') && !is_multisite()) {
                 $deps=array('wp-internals-navigation');
                 if (current_user_can('upload_files')) {wp_enqueue_media();$deps[]='media-views';}
-                wp_enqueue_script('wp-internals-optimization',plugins_url('assets/js/optimization-selectors.js',$pluginFile),$deps,self::VERSION,true);
-                wp_localize_script('wp-internals-optimization','wpiOptUI',array(
+                if ((RequestInput::get('wpi_view',''))==='optimization' && RequestInput::get('wpi_opt_section','core')==='resources') {
+                    wp_enqueue_script('wp-internals-optimization',plugins_url('assets/js/optimization-selectors.js',$pluginFile),$deps,self::VERSION,true);
+                }
+                wp_localize_script('wp-internals-navigation','wpiOptUI',array(
                     'contentRoot'=>content_url('/'),'selectResource'=>__('Select resource','site-internals'),'selectFont'=>__('Select font','site-internals'),'noImage'=>__('No image selected','site-internals'),
                     'working'=>__('Working…','site-internals'),'failed'=>__('Request failed. Review the current selection before retrying.','site-internals'),
                     'wait'=>__('Wait for the current request to finish.','site-internals'),'selectPage'=>__('Select a page','site-internals'),
@@ -95,10 +99,10 @@ final class Menu
                     'useImage'=>__('Use image','site-internals'),'fullSize'=>__('Full size','site-internals'),'ineligible'=>__('This resource is not eligible. Choose a local supported file.','site-internals'),
                     'uploaded'=>__('Font uploaded and selected. Save to apply the optimization.','site-internals')
                 ));
-            }
-            if ((RequestInput::get('wpi_view',''))==='optimization' && current_user_can('view_site_health_checks') && !is_multisite() && RequestInput::get('wpi_opt_section','core')!=='resources') {
-                wp_enqueue_script('wp-internals-optimization-policies',plugins_url('assets/js/optimization-policies.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
-                wp_localize_script('wp-internals-optimization-policies','wpiPolicyUI',array(
+                if ((RequestInput::get('wpi_view',''))==='optimization' && RequestInput::get('wpi_opt_section','core')!=='resources') {
+                    wp_enqueue_script('wp-internals-optimization-policies',plugins_url('assets/js/optimization-policies.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
+                }
+                wp_localize_script('wp-internals-navigation','wpiPolicyUI',array(
                     'working'=>__('Working…','site-internals'),'failed'=>__('Request failed. Review current selections.','site-internals'),
                     'selectPage'=>__('Select a page','site-internals'),'results'=>__('Review the matching candidates.','site-internals'),
                     'none'=>__('No matching pages.','site-internals'),'findFirst'=>__('Find page assets first','site-internals'),'selectAsset'=>__('Select a candidate','site-internals')

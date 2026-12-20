@@ -28,7 +28,7 @@ final class OptimizationPolicyView
 
     public static function tabs(string $section): void
     {
-        ?><nav class="wpi-opt-section-tabs" aria-label="<?php esc_attr_e('Optimization sections','site-internals'); ?>"><?php foreach (self::sections() as $key=>$name): ?><a href="<?php echo esc_url(self::link($key)); ?>"<?php if ($section===$key): ?> aria-current="page"<?php endif; ?>><?php echo esc_html($name); ?></a><?php endforeach; ?></nav><?php
+        ?><details class="wpi-header-menu wpi-opt-section-menu" data-wpi-opt-menu><summary class="wpi-header-menu-summary"><span class="wpi-nav-current"><?php echo esc_html(self::sections()[$section]); ?></span><span class="wpi-muted"><?php esc_html_e('Sections','site-internals'); ?></span><span class="wpi-menu-icon" aria-hidden="true"><span></span><span></span></span></summary><nav class="wpi-nav wpi-opt-section-tabs" aria-label="<?php esc_attr_e('Optimization sections','site-internals'); ?>"><?php foreach (self::sections() as $key=>$name): ?><a href="<?php echo esc_url(self::link($key)); ?>"<?php if ($section===$key): ?> aria-current="page"<?php endif; ?>><span><?php echo esc_html($name); ?></span></a><?php endforeach; ?></nav></details><?php
     }
 
     private static function catalogue(string $section): array

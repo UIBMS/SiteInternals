@@ -10,14 +10,14 @@
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
     const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization']);
-    const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
-    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_optimization']);
+    const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js',optResources:'optimization-selectors.js',optPolicy:'optimization-policies.js'};
+    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_optimization','wpi_opt_policy']);
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
     if(!header||!footer)return;
     header.after(status);
-    let readController=null,sequence=0,write=false,moving=false,queuedPop=null,dispose=null,mountGeneration=0;
+    let readController=null,sequence=0,write=false,moving=false,queuedPop=null,dispose=null,disposeMenu=null,mountGeneration=0;
     let committed=new URL(location.href);
     const maxBody=16*1024*1024;
     function route(value){
@@ -74,12 +74,15 @@
         if(root.dataset.wpiView==='infrastructure'&&root.querySelector('#wpi-infra-refresh'))return 'infrastructure';
         if(root.dataset.wpiView==='components'&&root.querySelector('[data-wpi-advisory-batch]'))return 'advisory';
         if(root.dataset.wpiView==='frontend'&&root.querySelector('[data-frontend-inventory] [data-frontend-filters]'))return 'frontend';
+        if(root.dataset.wpiView==='optimization'&&root.querySelector('#wpi-core-optimization .wpi-opt-form'))return 'optResources';
+        if(root.dataset.wpiView==='optimization'&&root.querySelector('#wpi-policy-optimization .wpi-opt-form'))return 'optPolicy';
         return null;
     }
     function unmount(){
         mountGeneration++;
         if(typeof dispose==='function'){try{dispose();}catch(_){}}
         dispose=null;
+        if(disposeMenu){disposeMenu();disposeMenu=null;}
     }
     function load(key){
         if(registry.has(key))return Promise.resolve();
@@ -95,6 +98,20 @@
         loads.set(key,task);task.catch(()=>loads.delete(key));return task;
     }
     function mount(){
+        const menu=root.querySelector('[data-wpi-opt-menu]');
+        if(menu){
+            // Same content-width breakpoint and disclosure behavior as the header.
+            const summary=menu.querySelector(':scope > summary');let wide=null;
+            const fit=()=>{const font=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+                const next=menu.clientWidth>=62*font;if(next===wide)return;wide=next;menu.dataset.wpiWide=next?'1':'0';
+                if(!next&&menu.contains(document.activeElement)&&document.activeElement!==summary)summary.focus({preventScroll:true});
+                menu.open=next;if(next&&document.activeElement===summary)menu.querySelector('a[aria-current="page"]')?.focus({preventScroll:true});};
+            const escape=e=>{if(e.key==='Escape'&&!wide&&menu.open){e.preventDefault();menu.open=false;summary.focus({preventScroll:true});}};
+            const observer=window.ResizeObserver?new ResizeObserver(fit):null;
+            if(observer)observer.observe(menu);else window.addEventListener('resize',fit,{passive:true});
+            menu.addEventListener('keydown',escape);fit();
+            disposeMenu=()=>{observer?.disconnect();window.removeEventListener('resize',fit);menu.removeEventListener('keydown',escape);};
+        }
         const key=moduleKey(),generation=mountGeneration;
         if(!key)return;
         // Already enqueued module factories initialize immediately, preserving
@@ -152,7 +169,7 @@
         const oldView=root.dataset.wpiView,scroll=window.scrollY,active=document.activeElement;
         const href=active&&active.closest&&active.closest('a[href]')?.getAttribute('href');
         const label=active?.getAttribute?.('aria-label'),activeId=active?.id;
-        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab'].every(k=>url.searchParams.get(k)===committed.searchParams.get(k));
+        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section'].every(k=>url.searchParams.get(k)===committed.searchParams.get(k));
         const openDetails=new Set(sameSection?[...root.querySelectorAll('details[open]')].map(e=>e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')).filter(Boolean):[]);
         const children=[...next.children].filter(e=>!e.matches('.wpi-header,.wpi-footer')).map(e=>document.importNode(e,true));
         const activeLink=next.querySelector('.wpi-header .wpi-nav a[aria-current="page"]');
@@ -176,7 +193,7 @@
         committed=new URL(location.href);
         const link=href&&[...root.querySelectorAll('a[href]')].find(a=>a.getAttribute('href')===href);
         const restored=sameSection&&((activeId&&document.getElementById(activeId))||(label&&[...root.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===label&&e.tagName===active.tagName)));
-        if(link)link.focus({preventScroll:true});
+        if(link){const summary=link.closest('[data-wpi-opt-menu]:not([open])')?.querySelector(':scope > summary');(summary||link).focus({preventScroll:true});}
         else if(restored)restored.focus({preventScroll:true});
         else if(!header.contains(active)&&!footer.contains(active)){
             const heading=children.flatMap(e=>[...(e.matches('h2,h3')?[e]:[]),...e.querySelectorAll('h2,h3')]).find(e=>e.getClientRects().length);
@@ -191,10 +208,6 @@
     function cancelRead(){if(readController)readController.abort();readController=null;sequence++;}
     async function navigate(url,mode='push'){
         const u=route(url);if(!u||write)return false;
-        // Native media requires the full WordPress admin screen and its templates.
-        if(root.dataset.wpiView==='optimization'||u.searchParams.get('wpi_view')==='optimization'){
-            if(mode==='pop'||mode==='replace')location.replace(u.href);else location.assign(u.href);return true;
-        }
         cancelRead();
         const generation=sequence,controller=new AbortController();readController=controller;
         const timeout=setTimeout(()=>controller.abort(),30000);
@@ -282,7 +295,6 @@
         const raw=submitter?.getAttribute('formaction')||form.getAttribute('action')||location.href;
         let url;try{url=new URL(raw,location.href);}catch(_){return;}
         const data=fields(form,submitter);
-        if(data.get('action')==='wpi_optimization')return; // Preserve native media screen lifecycle on save.
         if([...data.values()].some(value=>typeof value!=='string'))return;
         if(method==='get'){
             if(url.origin!==base.origin||url.pathname!==base.pathname)return;

@@ -5,7 +5,8 @@
         if(!form)return;
         const t=window.wpiOptUI||{}, page=form.querySelector('#wpi-opt-page'), pageStatus=form.querySelector('[data-opt-page-status]');
         const all=[...form.querySelectorAll('[data-opt-row]')];
-        let pending=0;
+        let pending=0,alive=true,frame=null;
+        const requests=new Set();
         form.querySelectorAll('[data-opt-js]').forEach(el=>{el.hidden=false;});
         const text=(el,value)=>{if(el)el.textContent=value||'';};
         const status=(row,msg)=>text(row.querySelector('[data-opt-status]'),msg);
@@ -28,18 +29,19 @@
             if(current)select.value=current;
         }
         async function request(kind,extra,button,target){
-            if(button.disabled)return;
+            if(!alive||button.disabled)return;
             button.disabled=true;pending++;
             text(target,t.working);
             const body=new FormData();body.set('action','wpi_opt_resources');body.set('wpi_opt_resource_nonce',form.dataset.optNonce);body.set('kind',kind);
             Object.entries(extra).forEach(([key,value])=>body.set(key,value));
+            const controller=new AbortController();if(kind!=='upload_font')requests.add(controller);
             try{
-                const r=await fetch(form.dataset.optEndpoint,{method:'POST',credentials:'same-origin',body,cache:'no-store'});
-                const data=await r.json();
+                const r=await fetch(form.dataset.optEndpoint,{method:'POST',credentials:'same-origin',body,cache:'no-store',signal:controller.signal});
+                const data=await r.json();if(!alive)return null;
                 if(!r.ok||!data.success)throw Error(data?.data?.message||t.failed);
                 text(target,'');return data.data;
-            }catch(e){text(target,e instanceof Error?e.message:t.failed);return null;}
-            finally{pending--;button.disabled=false;}
+            }catch(e){if(alive)text(target,e instanceof Error?e.message:t.failed);return null;}
+            finally{requests.delete(controller);pending--;button.disabled=false;}
         }
         form.addEventListener('submit',e=>{if(pending){e.preventDefault();text(pageStatus,t.wait);}});
         const search=form.querySelector('[data-opt-search]');
@@ -76,9 +78,12 @@
             for(const button of row.querySelectorAll('[data-opt-image]')){
                 button.addEventListener('click',()=>{
                     if(!window.wp?.media){status(row,t.mediaUnavailable);return;}
-                    const frame=window.wp.media({title:t.selectImage,button:{text:t.useImage},library:{type:'image'},multiple:false});
+                    if(!alive)return;
+                    if(frame){frame.off('select open');frame.close();frame.remove();}
+                    frame=window.wp.media({title:t.selectImage,button:{text:t.useImage},library:{type:'image'},multiple:false});
                     if(button.dataset.optImage==='upload')frame.on('open',()=>{frame.content.mode('upload');});
                     frame.on('select',()=>{
+                        if(!alive)return;
                         const selected=frame.state().get('selection').first()?.toJSON();if(!selected)return;
                         const allSizes=selected.sizes||{}, candidates=[];
                         for(const [key,details] of Object.entries(allSizes)){
@@ -112,6 +117,8 @@
             const detected=row.querySelector('[data-opt-detected]');
             detected?.addEventListener('change',()=>{if(detected.value)update(row,detected.value);});
         }
+        return ()=>{alive=false;for(const controller of requests)controller.abort();requests.clear();if(frame){frame.off('select open');frame.close();frame.remove();frame=null;}};
     }
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+    if(window.wpiNavigation)window.wpiNavigation.register('optResources',init);
+    else if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
