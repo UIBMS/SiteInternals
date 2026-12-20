@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | SD | [WordPress Security essentials](SD-essentials-2026-12-20.md) |
 | 2026-12-20 | DIA-10 | [Full Site Report and export](DIA-10-2026-12-20.md) |
 | 2026-12-20 | UI-034 | [Searchable Public content dropdown](UI-034-2026-12-20.md) |
 | 2026-12-20 | UI-033 | [Frontend inventory and content picker](UI-033-2026-12-20.md) |
