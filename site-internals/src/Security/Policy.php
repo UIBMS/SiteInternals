@@ -7,12 +7,12 @@ final class Policy
 {
     const OPTION='uibms_wpi_security';
     const ATTEMPTS='uibms_wpi_security_attempts';
-    const IDS=array('file_editor','xmlrpc','registration','debug','admin_https','login_url','rate','lockout','login_errors','content','plugins','themes','uploads','includes','generator','rest_users','author','discovery','hsts','frame','nosniff','referrer');
+    const IDS=array('file_editor','xmlrpc','registration','debug','admin_https','login_url','rate','lockout','login_errors','content','plugins','themes','uploads','includes','generator','rest_users','author','discovery','hsts','frame','nosniff','referrer','directory_listing','upload_execution','sensitive_files');
     const ALIASES=array('content'=>'wp-content','plugins'=>'wp-content/plugins','themes'=>'wp-content/themes','uploads'=>'wp-content/uploads','includes'=>'wp-includes');
     const HOST=array('directory_listing','upload_execution','sensitive_files');
 
     public static function bypass(): bool {return defined('UIBMS_WPI_SECURITY_BYPASS')&&UIBMS_WPI_SECURITY_BYPASS;}
-    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'');}
+    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array());}
     public static function context(): string {return hash('sha256',(string)get_option('home').'|'.(string)get_option('siteurl'));}
     public static function allowed(): bool {return !is_multisite()&&current_user_can('manage_options')&&current_user_can('view_site_health_checks');}
     public static function slug($value): bool
@@ -28,12 +28,27 @@ final class Policy
             $rules[$id]='1';
         }
         ksort($rules,SORT_STRING);
-        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context']);
+        $client=$raw['client']??array('mode'=>'none');
+        if(is_array($client)&&($client['mode']??'none')!=='none'){
+            require_once __DIR__.'/ClientAddress.php';
+            if(!ClientAddress::valid($client))$client=array('mode'=>'none');
+        }else $client=array('mode'=>'none');
+        $managed=$raw['managed']??array();
+        if(!is_array($managed)||count($managed)>8)$managed=array();
+        foreach($managed as $id)if(!is_string($id)||!in_array($id,array_merge(array_keys(self::ALIASES),self::HOST),true)){$managed=array();break;}
+        $managed=array_values(array_unique(array_filter($managed,static function($id)use($rules){return is_string($id)&&isset($rules[$id]);})));
+        sort($managed,SORT_STRING);
+        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed);
     }
     public static function read(): array {return self::normalize(get_option(self::OPTION,array()));}
     public static function revision(array $state): string {return hash('sha256',serialize($state));}
     public static function valid(array $state): bool {return !is_multisite()&&!self::bypass()&&hash_equals(self::context(),$state['context']);}
-    public static function directPeer(): bool {return defined('UIBMS_WPI_SECURITY_DIRECT_CLIENT_IP')&&UIBMS_WPI_SECURITY_DIRECT_CLIENT_IP===true;}
+    public static function directPeer(?array $state=null): bool
+    {
+        $state=$state??self::read();
+        require_once __DIR__.'/ClientAddress.php';
+        return ClientAddress::ready($state['client']);
+    }
     public static function https(): bool
     {
         return is_ssl()&&strpos((string)get_option('home'),'https://')===0&&strpos((string)get_option('siteurl'),'https://')===0;
@@ -43,27 +58,24 @@ final class Policy
         $home=rtrim((string)get_option('home'),'/');$site=rtrim((string)get_option('siteurl'),'/');
         return $home===$site&&wp_parse_url($home,PHP_URL_PATH)===null&&!is_multisite();
     }
-    public static function aliases(): array
+    public static function aliases(?array $state=null): array
     {
-        // This declaration is an operator attestation, not automatic server detection.
-        if (!self::rootLayout()||!defined('UIBMS_WPI_SECURITY_ALIASES')||!is_array(UIBMS_WPI_SECURITY_ALIASES)) return array();
-        $base=rtrim((string)get_option('home'),'/');
-        if (rtrim(WP_CONTENT_URL,'/')!==$base.'/wp-content'||rtrim(WP_PLUGIN_URL,'/')!==$base.'/wp-content/plugins') return array();
-        $out=array();
-        foreach (UIBMS_WPI_SECURITY_ALIASES as $id=>$slug) {
-            if (!isset(self::ALIASES[$id])||!self::slug($slug)||in_array($slug,$out,true)) return array();
-            $out[$id]=$slug;
-        }
-        return $out;
+        $state=$state??self::read();
+        // Keep frontend requests entirely free of filesystem inspection or HTTP.
+        // Verification is performed when an administrator enables a mapping.
+        $slugs=array('content'=>'si-resources','plugins'=>'si-modules','themes'=>'si-design','uploads'=>'si-media','includes'=>'si-libraries');
+        return self::rootLayout()&&self::valid($state)?array_intersect_key($slugs,array_flip($state['managed'])):array();
     }
     public static function hostControls(): array
     {
-        $raw=defined('UIBMS_WPI_SECURITY_SERVER_CONTROLS')?UIBMS_WPI_SECURITY_SERVER_CONTROLS:null;
-        return is_array($raw)?array_values(array_intersect(self::HOST,$raw)):array();
+        $state=self::read();
+        if(!self::valid($state)||!$state['managed'])return array();
+        require_once __DIR__.'/ServerRules.php';
+        return ServerRules::matches($state)?array_values(array_intersect(self::HOST,$state['managed'])):array();
     }
     public static function loginEligible(string $slug): bool
     {
-        if (!self::slug($slug)||!self::rootLayout()||!self::https()||!get_option('permalink_structure')||in_array($slug,self::aliases(),true)) return false;
+        if (!self::slug($slug)||!self::rootLayout()||!self::https()||!get_option('permalink_structure')||in_array($slug,array('si-resources','si-modules','si-design','si-media','si-libraries'),true)) return false;
         // A known route owner or reserved physical root path cannot be replaced.
         foreach ((array)get_option('active_plugins',array()) as $plugin) if (strpos((string)$plugin,'wps-hide-login/')===0) return false;
         if (file_exists(ABSPATH.$slug)||file_exists(ABSPATH.$slug.'.php')) return false;
@@ -81,10 +93,13 @@ final class Policy
     {
         if (self::bypass()) return false;
         if ($id==='admin_https'||$id==='hsts') return self::https();
-        if ($id==='rate'||$id==='lockout') return self::directPeer();
-        if (isset(self::ALIASES[$id])) {
-            $slug=self::aliases()[$id]??null;
-            return is_string($slug)&&$slug!==$state['slug']&&!file_exists(ABSPATH.$slug)&&!get_page_by_path($slug,OBJECT,array_values(get_post_types(array('public'=>true))))&&!url_to_postid(home_url('/'.$slug.'/'));
+        if ($id==='rate'||$id==='lockout') {
+            require_once __DIR__.'/ClientAddress.php';
+            return ClientAddress::address($state['client'])!==null;
+        }
+        if (isset(self::ALIASES[$id])||in_array($id,self::HOST,true)) {
+            require_once __DIR__.'/ServerRules.php';
+            return ServerRules::supports($id,$state);
         }
         if ($id==='login_url') return self::loginEligible($state['slug'])&&self::hasProof($state['slug']);
         return in_array($id,self::IDS,true);
@@ -132,28 +147,62 @@ final class Policy
             $raw=self::fresh(self::OPTION);if (!is_array($raw)) return 'unconfirmed';
             $old=self::normalize($raw);$next=$old;
             if (!hash_equals(self::revision($old),$revision)) return 'stale';
-            if ($operation==='restore') $next=self::blank();
-            elseif ($operation==='slug') {
+            $serverChange=false;$enable=false;
+            if ($operation==='restore') {
+                $next=self::blank();$serverChange=(bool)$old['managed'];
+            } elseif ($operation==='client') {
+                require_once __DIR__.'/ClientAddress.php';
+                if(self::bypass()||!self::https()||($old['rules']&&!self::valid($old)))return 'review';
+                $client=ClientAddress::configure($slug);
+                if($client===null)return 'verification_failed';
+                if($slug!=='none'&&ClientAddress::address($client)===null)return 'review';
+                $next['client']=$client;
+                if($slug==='none'){unset($next['rules']['rate'],$next['rules']['lockout']);}
+                elseif($old['client']['mode']!==$slug){unset($next['rules']['rate'],$next['rules']['lockout']);}
+                if(!$old['rules'])$next['context']=self::context();
+            } elseif ($operation==='slug') {
                 if (isset($old['rules']['login_url'])||!self::loginEligible($slug)) return 'review';
                 $next['slug']=$slug;
                 if (!$old['rules']) $next['context']=self::context();
             } elseif ($operation==='toggle'&&in_array($id,self::IDS,true)&&in_array($enabled,array('0','1'),true)) {
+                $server=isset(self::ALIASES[$id])||in_array($id,self::HOST,true);
                 if ($enabled==='1') {
                     if ($old['rules']&&!self::valid($old)) return 'review';
-                    if (!isset($old['rules'][$id])&&!self::available($id,$old)) return 'review';
+                    if ((!isset($old['rules'][$id])||($server&&!in_array($id,$old['managed'],true)))&&!self::available($id,$old)) return 'review';
                     $next['rules'][$id]='1';$next['context']=self::context();
-                } else unset($next['rules'][$id]);
+                    if($server&&!in_array($id,$old['managed'],true)){$next['managed'][]=$id;$serverChange=true;$enable=true;}
+                } else {
+                    unset($next['rules'][$id]);
+                    if($server&&in_array($id,$old['managed'],true)){$next['managed']=array_values(array_diff($old['managed'],array($id)));$serverChange=true;}
+                }
             } else return 'invalid';
-            ksort($next['rules'],SORT_STRING);
-            return $old===$next||self::write(self::OPTION,$next,true)?'saved':'unconfirmed';
+            ksort($next['rules'],SORT_STRING);sort($next['managed'],SORT_STRING);
+            if($old===$next)return 'saved';
+            if($serverChange){
+                require_once __DIR__.'/ServerRules.php';
+                $changed=ServerRules::change($old,$next,$id,$enable);
+                if($changed!=='saved')return $changed;
+            }
+            $written=false;
+            try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
+            if($written){
+                if($serverChange)ServerRules::commit();
+                return 'saved';
+            }
+            if($serverChange){
+                $restored=ServerRules::rollback();
+                $optionRestored=self::write(self::OPTION,$old,true);
+                return $restored&&$optionRestored?'unconfirmed':'recovery';
+            }
+            return 'unconfirmed';
         });
         return is_string($result)?$result:'busy';
     }
     public static function effective(array $state,string $id): bool
     {
         if (!self::valid($state)||!isset($state['rules'][$id])) return false;
-        if ($id==='rate'||$id==='lockout') return self::directPeer();
-        if (isset(self::ALIASES[$id])) return isset(self::aliases()[$id]);
+        if ($id==='rate'||$id==='lockout') return self::available($id,$state);
+        if (isset(self::ALIASES[$id])||in_array($id,self::HOST,true)) return in_array($id,$state['managed'],true);
         if ($id==='login_url') return self::rootLayout()&&strpos((string)get_option('home'),'https://')===0&&strpos((string)get_option('siteurl'),'https://')===0;
         if ($id==='admin_https'||$id==='hsts') return strpos((string)get_option('home'),'https://')===0&&strpos((string)get_option('siteurl'),'https://')===0;
         return true;
@@ -163,7 +212,17 @@ final class Policy
         if (is_multisite()) return;
         // No retained grants silently reactivate after native reactivation.
         $state=self::read();
-        if ($state['rules']) { $state['rules']=array();$state['context']='';update_option(self::OPTION,$state,true); }
+        if ($state['managed']) {
+            require_once __DIR__.'/ServerRules.php';
+            if(!ServerRules::deactivate($state)){
+                // Preserve ownership information for an explicit later restore.
+                $state['rules']=array_intersect_key($state['rules'],array_flip($state['managed']));
+                $state['context']='';$state['client']=array('mode'=>'none');
+                update_option(self::OPTION,$state,true);delete_option(self::ATTEMPTS);return;
+            }
+        }
+        if ($state['rules']||$state['client']['mode']!=='none') update_option(self::OPTION,self::blank(),true);
         delete_option(self::ATTEMPTS);
     }
 }
+
