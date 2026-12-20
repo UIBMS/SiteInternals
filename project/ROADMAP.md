@@ -33,7 +33,7 @@ These are not additional original DIA milestones. Completion evidence is in the 
 | Settings | Automation relocated to Settings, legacy routes and preferences preserved | [Handover](handovers/SETTINGS-automation-2026-12-04.md) |
 | DIA-06 refinement | Native maintenance and explicit plugin/theme vulnerability intelligence | [Scope](../docs/DIA-06-refinement.md), [handover](handovers/DIA-06-refinement-2026-12-05.md) |
 | UI-015–025 | Readable summary/evidence, scoped geometry, available-first presentation, responsive native semantics, asynchronous navigation and compact grouped administration | [Handover index](handovers/README.md), [UI-025](../docs/UI-025-component-disclosures.md) |
-| SD — WordPress Security essentials | One native hardening page, guarded login protection, host-dependent static aliases and filesystem restrictions, report integration | [Handover](handovers/SD-essentials-2026-12-20.md); functional and host acceptance pending |
+| SD — WordPress Security essentials | One native hardening page, guarded login protection, native guarded static aliases and filesystem restrictions on compatible hosts, report integration | [Handover](handovers/SD-native-config-2026-12-20.md); functional and host acceptance pending |
 | POL-07 | Bounded site-local option metadata inspection, evidence-based database advice and individual reversible autoload flag changes with preview, confirmation, validation and recovery | [Handover](handovers/POL-07-2026-12-17.md) |
 
 Approved deployment behavior: preserve existing authorized Automation during in-place replacement; new installations opt in. See [CI policy](CI-POLICY.md). UI-025 replaces the Design C multi-column inventory layout for Plugins and Themes only, preserving other report layouts. See [scope](../docs/UI-025-component-disclosures.md). No new diagnostics or repair approval implied.
@@ -80,3 +80,4 @@ Return to original DIA sequence. Prioritize explanation, optimization and safe r
 - 0.7 licensing/trial/billing; 1.0 validated Community/Professional. Ultimate ecosystem benchmarking and vulnerability intelligence later.
 
 Specific scope, version dates and edition allocation require further approval. Do not delay the alpha for the future cloud or Ultimate infrastructure. No public release authorized. Historical decisions, precise completion evidence and prior scope changes are preserved in [handovers](handovers/README.md) and the [frozen archive](archive/README.md).
+

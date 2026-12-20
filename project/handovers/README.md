@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | SD correction | [Native security configuration](SD-native-config-2026-12-20.md) |
 | 2026-12-20 | SD | [WordPress Security essentials](SD-essentials-2026-12-20.md) |
 | 2026-12-20 | DIA-10 | [Full Site Report and export](DIA-10-2026-12-20.md) |
 | 2026-12-20 | UI-034 | [Searchable Public content dropdown](UI-034-2026-12-20.md) |
@@ -98,3 +99,4 @@
 Use [TEMPLATE.md](TEMPLATE.md) to create one record for each new batch, named `BATCH-YYYY-MM-DD.md`. Update that record during material progress or a blocker; finalize only after verified applicable gates and live acceptance. Keep actual earlier failures and decisions; do not silently rewrite completed historical records. Append a dated correction if necessary. Only update this index when adding or correcting a link. Canonical main STATUS identifies the current batch and next action. [Frozen pre-cleanup status, roadmap and original index](../archive/README.md) retain historical context.
 
 - [POL-03 — Passive PHP monitoring / Option C](POL-03-2026-12-06.md) — request-driven monitoring and Task Manager presentation.
+

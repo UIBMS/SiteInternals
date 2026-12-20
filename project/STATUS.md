@@ -8,18 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | SD — WordPress Security essentials v0.0.86; source and demo promotion merged, active demo installation verified |
-| Main / demo branch plugin version | 0.0.86 / 0.0.86; identical pinned product tree `49bd745fd70e556372016d6c400d42e0acbf4fd2` under site-internals |
-| Software PRs | [#255](https://github.com/UIBMS/SiteInternals/pull/255) main; [#256](https://github.com/UIBMS/SiteInternals/pull/256) demo merged |
-| Applicable validation | No CI tests. Node/Python syntax, PHP package syntax, exact reviewed source/ZIP and recovery verified. Read-only live page, six groups, 22 inert settings, AJAX fragment, report selection and existing saved preferences verified. Functional acceptance pending. |
-| Live demo | v0.0.86 active, verified 2026-12-20 17:23:40 UTC via [run 50655725009](https://github.com/UIBMS/SiteInternals/actions/runs/50655725009), attempt 2, job 156308061926. In-place replacement; no activation or settings action. Attempt 1 stopped before credential submission. |
-| Latest software handover | [SD](handovers/SD-essentials-2026-12-20.md) — WordPress Security essentials |
+| Latest software batch | SD correction — native WordPress Security configuration v0.0.87; source and demo promotion merged, active demo installation verified |
+| Main / demo branch plugin version | 0.0.87 / 0.0.87; identical pinned product tree `bd35e1396b84aed3520c03c1bf6d9e53d012ec8b` under site-internals |
+| Software PRs | [#259](https://github.com/UIBMS/SiteInternals/pull/259) main; [#260](https://github.com/UIBMS/SiteInternals/pull/260) demo merged |
+| Applicable validation | No CI tests. Python deployment syntax, PHP package syntax, exact source/ZIP and recovery verified. Read-only live Security 25 switches, preserved 22 original selections and login setting, three new controls off, native client settings and AJAX fragment, report and other settings verified. Functional/host acceptance pending. |
+| Live demo | v0.0.87 active, verified 2026-12-20 18:32:01 UTC via [run 50663366955](https://github.com/UIBMS/SiteInternals/actions/runs/50663366955), attempt 1, job 156330913887. In-place replacement; no activation or settings action. |
+| Latest software handover | [SD correction](handovers/SD-native-config-2026-12-20.md) — Native security configuration |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner functional review of security, report and Core Optimizer; DIA-09 safe remediation remains pending |
 
 ## Working state
 
-- SD: approved essential hardening implemented in v0.0.86; 22 individually saved plugin rules (some require host prerequisites), three host-declared controls. Single page, shared optimizer visuals and AJAX, guarded login, static-only aliases and redacted report. No rules enabled, no hosting changes. Exact package passed PHP syntax and ZIP/recovery checks; owner requested retry using existing GitHub Actions credentials. Attempt 2 verified active v0.0.86, read-only security controls and report selection, and existing settings preservation. Active security rules, autosave persistence and actual visual/functional acceptance remain untested.
+- SD correction: owner rejected required wp-config.php constants. v0.0.87 provides native client-address configuration and reversible managed Apache/LiteSpeed .htaccess controls on supported standard layouts, bounded verification on explicit enable only, no original-URL redirects or PHP asset proxy, and honest unsupported-host restrictions. UI tokens and other page layouts unchanged. Previously recorded security choices and login selection preserved; three new host switches remain off. Full Site Report configuration redaction updated. Exact package and v0.0.86 recovery verified; active replacement and read-only settings preservation confirmed. Actual login rate enforcement, host compatibility, rule activation/rollback and visual/interaction acceptance pending. No new settings actions, probes, hosting changes or CI tests during deployment.
 
 - DIA-10: owner approved reporting before remediation and only one Full Site Report under Site Health, Option C grouped selection/settings panel. No per-page export controls. Redacted HTML/JSON/CSV and print-ready PDF, preview, section availability, native dates; no new scans, persistent snapshots or report history. Temporary Frontend evidence unavailable; Infrastructure/cache configuration metadata only. Bounded manual historical comparison and maintenance records. v0.0.85 verified GET only; actual export and visual acceptance pending.
 
@@ -115,3 +115,4 @@ Owner reviews Full Site Report and explicit export formats on demo; no new scan,
 ## Record maintenance
 
 [DOC-001 — consolidated documentation procedure](handovers/DOC-001-2026-12-05.md). Detailed earlier checkpoints are in [handovers](handovers/README.md) and the [frozen pre-cleanup archive](archive/README.md). Update this file only for a material current-state change; do not append deployment history. Main is canonical; the demo branch has no independent current-status record.
+
