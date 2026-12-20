@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.76';
+    const VERSION = '0.0.77';
 
     public static function register($pluginFile)
     {
@@ -97,11 +97,20 @@ final class Menu
                     'findFirst'=>__('Find page resources first','site-internals'),'assetsReady'=>__('Detected candidates are available in the origin and stylesheet selectors.','site-internals'),
                     'mediaUnavailable'=>__('Media Library unavailable. Enter a reviewed exact image URL.','site-internals'),'selectImage'=>__('Select an image','site-internals'),
                     'useImage'=>__('Use image','site-internals'),'fullSize'=>__('Full size','site-internals'),'ineligible'=>__('This resource is not eligible. Choose a local supported file.','site-internals'),
-                    'uploaded'=>__('Font uploaded and selected. Save to apply the optimization.','site-internals')
+                    'uploaded'=>__('Font uploaded and selected. Enable its switch to apply the optimization.','site-internals')
                 ));
                 if ((RequestInput::get('wpi_view',''))==='optimization' && RequestInput::get('wpi_opt_section','core')!=='resources') {
                     wp_enqueue_script('wp-internals-optimization-policies',plugins_url('assets/js/optimization-policies.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
                 }
+                wp_localize_script('wp-internals-navigation','wpiOptSaveUI',array(
+                    'ready'=>__('Changes to enabled rules save automatically. Selections for off rules are temporary.','site-internals'),
+                    'saving'=>__('Saving…','site-internals'),'saved'=>__('Saved. Clear affected page caches manually if needed.','site-internals'),
+                    'page'=>__('Not saved: select an eligible published page.','site-internals'),'resource'=>__('Not saved: finish selecting the exact resource or asset.','site-internals'),
+                    'invalid'=>__('Not saved: check the selected values and exact asset handles.','site-internals'),'review'=>__('Not saved: select an eligible page and make sure emergency bypass is off.','site-internals'),
+                    'stale'=>__('Not saved: settings changed elsewhere. Reload before editing.','site-internals'),
+                    'failed'=>__('Save could not be confirmed. Reload to review the saved settings; no automatic retry.','site-internals'),
+                    'reload'=>__('Reload settings','site-internals'),'wait'=>__('Wait for the current operation to finish.','site-internals')
+                ));
                 wp_localize_script('wp-internals-navigation','wpiPolicyUI',array(
                     'working'=>__('Working…','site-internals'),'failed'=>__('Request failed. Review current selections.','site-internals'),
                     'selectPage'=>__('Select a page','site-internals'),'results'=>__('Review the matching candidates.','site-internals'),
