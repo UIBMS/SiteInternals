@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-08.10 — Core Optimization only v0.0.82; active demo replacement verified |
-| Main / demo branch plugin version | 0.0.82 / 0.0.82; identical pinned product tree `b7ba238ffa0ef0847e1df43b452229c030547292` under site-internals |
-| Software PRs | [#242](https://github.com/UIBMS/SiteInternals/pull/242) main merged; [#243](https://github.com/UIBMS/SiteInternals/pull/243) demo merged |
-| Applicable validation | No CI tests; Node/Python syntax, exact source readback, PHP packaging syntax, recovery and ZIP. Retained Core switch/value/scope/pause state, five read-only fragments including retired routes, existing scanner and other saved settings verified. Browser save, new discovery and runtime effects remain unexercised. |
-| Live demo | v0.0.82 active, verified 2026-12-20 10:56:09 UTC via [run 50615804899](https://github.com/UIBMS/SiteInternals/actions/runs/50615804899), attempt 2, job 156182412822. In-place replacement; no activation or settings action. |
-| Latest software handover | [DIA-08.10](handovers/DIA-08-10-2026-12-20.md) — Core Optimization only |
+| Latest software batch | UI-033 — Frontend inventory and content picker v0.0.83; active demo replacement verified |
+| Main / demo branch plugin version | 0.0.83 / 0.0.83; identical pinned product tree `ea24bd0d8e7d9e09db7c3c406b19ec88fc6fc7c5` under site-internals |
+| Software PRs | [#245](https://github.com/UIBMS/SiteInternals/pull/245) main merged; [#246](https://github.com/UIBMS/SiteInternals/pull/246) demo merged |
+| Applicable validation | No CI tests; Node/Python syntax, exact source readback and scoped CSS, PHP packaging syntax, recovery and ZIP. Read-only page/post picker and type filters, retained Core switch/value/scope/pause state, existing scanner and other saved settings verified. New analysis and actual browser disclosure interaction remain unexercised. |
+| Live demo | v0.0.83 active, verified 2026-12-20 11:11:20 UTC via [run 50617322845](https://github.com/UIBMS/SiteInternals/actions/runs/50617322845), attempt 2, job 156187167591. In-place replacement; no activation or settings action. |
+| Latest software handover | [UI-033](handovers/UI-033-2026-12-20.md) — Frontend inventory and content picker |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
 
 ## Working state
+
+- UI-033: owner requested a leading disclosure arrow and full-width detail rows in Frontend Diagnostics, plus published pages and blog posts in the analyzer. Paired rows preserve search, sort, filtering and expand/collapse, with keyboard-accessible buttons and visible no-JS fallback. Search/type filter and paginated native picker support both content types; up to 50 displayed per result page, capped offset, independent public post validation, existing same-site one-request/no-redirect bound. No raw snippets, no automatic scans, no changes to Core Optimization or other dashboards, UIBMS tokens retained. active demo replacement verified.
 
 - DIA-08.10: owner approved retiring JavaScript, CSS, Resource Optimization and Asset Manager, including their interfaces, selectors, upload endpoints and generic runtime asset manipulation. Keep ten native Core controls, scope, autosave and safeguards. Legacy URLs render Core; retired configuration is inert in v0.0.82 (prior resource data and history retained, advanced policy rows omitted on a subsequent Core save), no content/media deletion; downgrading could revive retained legacy grants. Frontend Diagnostics retains read-only inventory and now identifies inline blocks; its existing homepage/page picker is unchanged, and the removed advanced discovery picker has not been migrated. No theme changes, CI suite, live settings changes or new scan. active demo replacement verified.
 
