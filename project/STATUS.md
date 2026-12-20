@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | UI-033 — Frontend inventory and content picker v0.0.83; active demo replacement verified |
-| Main / demo branch plugin version | 0.0.83 / 0.0.83; identical pinned product tree `ea24bd0d8e7d9e09db7c3c406b19ec88fc6fc7c5` under site-internals |
-| Software PRs | [#245](https://github.com/UIBMS/SiteInternals/pull/245) main merged; [#246](https://github.com/UIBMS/SiteInternals/pull/246) demo merged |
-| Applicable validation | No CI tests; Node/Python syntax, exact source readback and scoped CSS, PHP packaging syntax, recovery and ZIP. Read-only page/post picker and type filters, retained Core switch/value/scope/pause state, existing scanner and other saved settings verified. New analysis and actual browser disclosure interaction remain unexercised. |
-| Live demo | v0.0.83 active, verified 2026-12-20 11:11:20 UTC via [run 50617322845](https://github.com/UIBMS/SiteInternals/actions/runs/50617322845), attempt 2, job 156187167591. In-place replacement; no activation or settings action. |
-| Latest software handover | [UI-033](handovers/UI-033-2026-12-20.md) — Frontend inventory and content picker |
+| Latest software batch | UI-034 — Searchable Public content dropdown v0.0.84; active demo replacement verified |
+| Main / demo branch plugin version | 0.0.84 / 0.0.84; identical pinned product tree `b56a951a91c9a173cee1fe603b412c1e0e9d1ccb` under site-internals |
+| Software PRs | [#248](https://github.com/UIBMS/SiteInternals/pull/248) superseded main layout (not deployed); [#249](https://github.com/UIBMS/SiteInternals/pull/249) final main; [#250](https://github.com/UIBMS/SiteInternals/pull/250) demo merged |
+| Applicable validation | No CI tests; Node/Python syntax, exact source and scoped CSS review; PHP packaging syntax, recovery and ZIP. Read-only dropdown markup, page/post picker and type filters, Core switch/value/scope/pause state, existing scanner and other saved settings verified. Browser interaction and new analysis not exercised. |
+| Live demo | v0.0.84 active, verified 2026-12-20 11:25:40 UTC via [run 50618734777](https://github.com/UIBMS/SiteInternals/actions/runs/50618734777), attempt 1, job 156191289138. In-place replacement; no activation or settings action. |
+| Latest software handover | [UI-034](handovers/UI-034-2026-12-20.md) — Searchable Public content dropdown |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
 
 ## Working state
+
+- UI-034: owner rejected separate Find content area; Public content is a single searchable dropdown with search, type filter, pagination and published page/post options inside. Selection closes it, leaving the chosen title and Analyze page. Bounded read-only fragment search through existing UI-023 navigation; explicit GET/native select fallback. Retain UIBMS tokens and all other dashboards; no scan or settings action, no CI suite. Active demo replacement verified; visual and interaction review pending.
 
 - UI-033: owner requested a leading disclosure arrow and full-width detail rows in Frontend Diagnostics, plus published pages and blog posts in the analyzer. Paired rows preserve search, sort, filtering and expand/collapse, with keyboard-accessible buttons and visible no-JS fallback. Search/type filter and paginated native picker support both content types; up to 50 displayed per result page, capped offset, independent public post validation, existing same-site one-request/no-redirect bound. No raw snippets, no automatic scans, no changes to Core Optimization or other dashboards, UIBMS tokens retained. active demo replacement verified.
 
