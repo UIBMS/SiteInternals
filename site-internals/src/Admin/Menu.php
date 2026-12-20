@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.86';
+    const VERSION = '0.0.87';
 
     public static function register($pluginFile)
     {
@@ -203,5 +203,6 @@ final class Menu
         Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=' . $view . '&wpi_run=' . $outcome . $category . $extra));
     }
 }
+
 
 

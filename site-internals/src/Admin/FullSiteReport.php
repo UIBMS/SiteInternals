@@ -122,16 +122,14 @@ final class FullSiteReport
         if(is_multisite())return null;
         require_once __DIR__.'/SecurityView.php';
         $state=\UIBMS\WPInternals\Security\Policy::read();
-        $host=\UIBMS\WPInternals\Security\Policy::hostControls();$facts=array();
+        $intact=\UIBMS\WPInternals\Security\ServerRules::matches($state);$facts=array();
         foreach(SecurityView::catalogue() as $items)foreach($items as $id=>$item){
-            if(in_array($id,\UIBMS\WPInternals\Security\Policy::HOST,true)){
-                $value=in_array($id,$host,true)?__('Host declared; not verified','site-internals'):__('Host setup not declared','site-internals');
-            }else{
-                $value=!isset($state['rules'][$id])?__('Disabled','site-internals'):(\UIBMS\WPInternals\Security\Policy::effective($state,$id)?__('Configured; not verified','site-internals'):__('Configured but inactive','site-internals'));
-            }
+            $server=in_array($id,\UIBMS\WPInternals\Security\ServerRules::ids(),true);
+            $effective=\UIBMS\WPInternals\Security\Policy::effective($state,$id)&&(!$server||$intact);
+            $value=!isset($state['rules'][$id])?__('Disabled','site-internals'):($effective?($server?__('Managed rule present; not continuously verified','site-internals'):__('Configured; not verified','site-internals')):__('Configured; enforcement not confirmed','site-internals'));
             $facts[]=self::fact($item[0],$value);
         }
-        return self::item(__('Saved security configuration','site-internals'),__('Current settings','site-internals'),DateDisplay::format(time()),__('Settings and host declarations are not security verification. Private login and asset routes, client identifiers and configuration secrets are omitted.','site-internals'),$facts);
+        return self::item(__('Saved security configuration','site-internals'),__('Current settings','site-internals'),DateDisplay::format(time()),__('Settings and managed rule presence are not a complete security verification. Private login and asset routes, client identifiers and configuration secrets are omitted.','site-internals'),$facts);
     }
 
     private static function maintenance(): array
@@ -337,4 +335,5 @@ final class FullSiteReport
         <footer><?php esc_html_e('Site Internals by UIBMS · Local diagnostic evidence','site-internals'); ?></footer></main></body></html><?php
     }
 }
+
 

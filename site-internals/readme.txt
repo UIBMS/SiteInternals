@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.86
+Stable tag: 0.0.87
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,15 +38,15 @@ Optional collection, schedules and email notifications require separate opt-in. 
 
 == WordPress Security ==
 
-All Site Internals hardening rules are off by default and limited to single-site WordPress. Changes are saved individually and can be reverted. The emergency constant UIBMS_WPI_SECURITY_BYPASS (true, before WordPress bootstrap in wp-config.php) stops plugin security rules. Restore defaults before removing the bypass if needed. The plugin does not change wp-config.php, server configuration, filesystem permissions, WordPress files or stored URLs. Deactivation and reactivation revoke plugin security rules. Keep independent administrator access and backups.
+All Site Internals hardening rules are off by default and limited to single-site WordPress. Changes are saved individually and can be reverted. No wp-config.php edits are required. The optional legacy emergency bypass remains supported for WordPress runtime only. Restore defaults removes the plugin's exact managed server-rule block. Normal deactivation removes that block; filesystem-only deactivation may require removing that exact block using a hosting file manager. Keep independent administrator access and backups.
 
-The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate browser session before relying on the route; disable the policy or use the emergency bypass if needed. Native administrative endpoints required for AJAX and form submissions remain unchanged; hiding login URLs is not an authentication boundary.
+The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate session before relying on the route. Hiding login URLs is not an authentication boundary.
 
-Login rate and temporary lockout require UIBMS_WPI_SECURITY_DIRECT_CLIENT_IP to be explicitly true after the host verifies REMOTE_ADDR is reliable. No forwarded-header guessing; client addresses are stored only as salted hashes in a bounded expiring-window counter. Expired entries are removed during subsequent failed logins. The counter fails open on unsupported or unavailable database locking; these limits are not a firewall. Shared client addresses can affect multiple users. Generic messages do not prevent all enumeration.
+Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The bounded, salted-hash counter fails open on missing address, expired ranges or database lock failure. Shared addresses can affect multiple users. Changing address source disables both limits until explicitly re-enabled.
 
-For virtual public assets, a hosting administrator must configure static-only mappings and temporary (302) redirects before declaring aliases in UIBMS_WPI_SECURITY_ALIASES, for example array('uploads' => 'media'). Supported keys: content, plugins, themes, uploads, includes. Map only existing files with approved static extensions from those directories; exclude hidden files, traversal, executable or multi-extension executable paths, symlink escapes, and custom handlers. Preserve query parameters, MIME types and relative asset resolution; never alias executable routes. For Apache/LiteSpeed use virtual-host rewrite rules with original-request guards, file-existence checks and static-only handlers; for nginx use explicit static locations, file-existence checks and an original-request redirect before PHP handling. The content mapping must exclude the three separately controlled child directories. Check for collisions and redirect loops, clear affected caches, verify responses and keep a rollback plan. No automatic server rule is installed; the declaration is an operator attestation, not a detection result. Some hardcoded, encoded, CDN and third-party URLs remain unchanged.
+For virtual static assets and files/directory controls, the plugin supports a standard HTTPS single-site root installation with a compatible writable existing Apache/LiteSpeed .htaccess. It adds only its own marked block, leaving other directives intact. Explicit activation uses bounded same-origin anonymous requests with temporary synthetic probes and restores the previous rule block when verification fails. No core files or stored URLs are changed. Aliases cover eligible native asset URLs with approved extensions only; native URLs stay available. There is no PHP asset proxy or original-URL redirect. These mappings are not access-control boundaries. Custom locations, symlinks, CDN behavior and server handlers may limit applicability.
 
-Directory listing, uploaded script execution and sensitive file access must be restricted in the web server; configure native server access rules with the hosting provider, preserving required ACME and application endpoints. Declare only verified controls in UIBMS_WPI_SECURITY_SERVER_CONTROLS: directory_listing, upload_execution, sensitive_files. Host rules remain in force when the plugin is disabled. WordPress-level HTTP headers only apply to supported dynamic responses and cannot verify headers added by the host or CDN. HSTS is limited to five minutes, without preload or subdomains. The Full Site Report exports configuration status, not proof of enforcement, and omits private route names and client identifiers.
+Directory indexes, common executable upload requests and a bounded set of sensitive filenames are checked with synthetic non-secret probes, not a comprehensive server audit. Unsupported hosts (including Nginx-only or OpenLiteSpeed) and unwritable layouts remain restricted. Prior constant-only alias/login-limit settings require native configuration before enforcement can resume. Existing unrelated security settings are retained. The Full Site Report exports settings and managed-rule presence, not proof of enforcement, and omits private routes and client identifiers.
 
 == External services ==
 
@@ -69,6 +69,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.87 =
+* Configure login address trust and guarded Apache/LiteSpeed security rules from WordPress without wp-config.php edits; preserve existing native settings.
 
 = 0.0.86 =
 * Add WordPress Security: opt-in essentials, individual autosave, guarded login and host-managed static asset aliases, recovery and redacted report settings.
@@ -156,5 +159,6 @@ Maintenance controls require explicit approval. Optional scheduled diagnostics a
 
 = 0.0.60 =
 * Improve internationalization and use native WordPress URL and writability APIs where applicable.
+
 
 
