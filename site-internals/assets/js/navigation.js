@@ -73,7 +73,7 @@
         if(root.dataset.wpiView==='runtime'&&root.querySelector('#wpi-php-performance[data-php-nonce]:not([data-php-nonce=""])'))return 'php';
         if(root.dataset.wpiView==='infrastructure'&&root.querySelector('#wpi-infra-refresh'))return 'infrastructure';
         if(root.dataset.wpiView==='components'&&root.querySelector('[data-wpi-advisory-batch]'))return 'advisory';
-        if(root.dataset.wpiView==='frontend'&&root.querySelector('[data-frontend-inventory] [data-frontend-filters]'))return 'frontend';
+        if(root.dataset.wpiView==='frontend'&&root.querySelector('[data-frontend-combo], [data-frontend-inventory] [data-frontend-filters]'))return 'frontend';
         if(root.dataset.wpiView==='optimization'&&root.querySelector('#wpi-policy-optimization .wpi-opt-form'))return 'optPolicy';
         return null;
     }

@@ -2283,15 +2283,40 @@
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend [hidden] { display:none !important; }
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend > .wpi-muted { font-size:.875rem; }
 #wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-toolbar {
-    display:flex; flex-wrap:wrap; align-items:center; gap:calc(var(--wpi-space)*.75);
-    padding:calc(var(--wpi-space)*.75); background:var(--wpi-subtle);
+    display:flex; flex-wrap:wrap; align-items:center; gap:calc(var(--wpi-space)*.55);
+    padding:calc(var(--wpi-space)*.65); background:var(--wpi-subtle);
     border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius);
 }
-#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-toolbar label { font-size:.875rem; font-weight:600; }
-#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-toolbar > form { display:flex; flex-wrap:wrap; align-items:center; gap:calc(var(--wpi-space)*.55); inline-size:100%; min-inline-size:0; margin:0; }
-#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-toolbar :is(input,select) { min-inline-size:0; max-inline-size:100%; }
-#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-search input[type="search"] { flex:0 1 16rem; }
-#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-analyze select { flex:0 1 26rem; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-label { font-size:.875rem; font-weight:600; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo { flex:0 1 26rem; min-inline-size:min(100%,12rem); max-inline-size:100%; position:relative; margin:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo > summary { display:flex; align-items:center; justify-content:space-between; gap:var(--wpi-space); list-style:none; cursor:pointer; padding:0 calc(var(--wpi-space)*.7); min-block-size:2.5rem; border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius); background:var(--wpi-panel); color:var(--wpi-ink); font-size:.875rem; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo > summary::-webkit-details-marker { display:none; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo > summary span { min-inline-size:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo > summary::after { content:""; inline-size:.45rem; block-size:.45rem; flex:none; border-inline-end:1.5px solid currentColor; border-block-end:1.5px solid currentColor; transform:rotate(45deg); }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo[open] > summary::after { transform:rotate(225deg); }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-panel { position:absolute; inset-inline:0; inset-block-start:calc(100% + var(--wpi-border)); z-index:20; display:grid; gap:calc(var(--wpi-space)*.5); padding:calc(var(--wpi-space)*.65); background:var(--wpi-panel); border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius); box-shadow:var(--wpi-shadow); }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-search { display:flex; flex-wrap:wrap; align-items:center; gap:calc(var(--wpi-space)*.35); min-inline-size:0; margin:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-search :is(input,select,button) { box-sizing:border-box; min-inline-size:0; max-inline-size:100%; block-size:2.25rem; min-block-size:2.25rem; padding-block:0; margin:0; font-size:.8125rem; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-search select { flex:0 1 7rem; inline-size:7rem; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-search input[type="search"] { flex:1 1 9rem; inline-size:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-search .wpi-frontend-search-button { display:inline-grid; place-items:center; flex:0 0 2.25rem; inline-size:2.25rem; min-inline-size:2.25rem; padding:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-search-button .dashicons { font-size:1.125rem; inline-size:1.125rem; block-size:1.125rem; line-height:1; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-panel > select { inline-size:100%; max-inline-size:100%; min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-options { max-block-size:18rem; overflow-y:auto; border:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-options .wpi-frontend-option-group { padding:calc(var(--wpi-space)*.4) calc(var(--wpi-space)*.65); background:var(--wpi-subtle); color:var(--wpi-muted); font-weight:600; font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-options button { display:block; inline-size:100%; text-align:start; white-space:normal; overflow-wrap:anywhere; border:0; border-radius:0; background:var(--wpi-panel); color:var(--wpi-ink); padding:calc(var(--wpi-space)*.45) calc(var(--wpi-space)*.65); font-weight:400; font-size:.8125rem; cursor:pointer; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-options button[aria-pressed="true"] { background:var(--wpi-subtle); box-shadow:inset 3px 0 0 var(--wpi-accent); font-weight:600; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-options button:hover { background:var(--wpi-subtle); }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo :is(summary,button):focus-visible { outline:2px solid var(--wpi-focus); outline-offset:-2px; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-paging { display:flex; flex-wrap:wrap; align-items:center; gap:calc(var(--wpi-space)*.55); font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-paging:empty { display:none; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo-status { font-size:.75rem; margin:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-analyze { margin:0; }
+#wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-analyze button { box-sizing:border-box; min-block-size:2.5rem; margin:0; white-space:nowrap; }
+@container wpi-frontend (max-width:28rem) {
+    #wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-content-label { flex-basis:100%; }
+    #wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-combo { flex:1 1 100%; }
+}
 #wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-result { display:grid; gap:var(--wpi-space); min-inline-size:0; }
 #wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-heading {
     display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:calc(var(--wpi-space)*.5);
