@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.79", "Expected reviewed optimizer persistence correction.")
-    prior = "0.0.78"
+    require(TARGET == "0.0.80", "Expected unified optimizer scope and asset inventory.")
+    prior = "0.0.79"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1231,7 +1231,7 @@ def main():
                 "Optimization configuration revision unavailable.")
         snapshot = (next(iter(revisions)), tuple(switches), opt.ids["wpi-core-optimization"].get("data-wpi-opt-configured"))
         if version == TARGET:
-            require(opt_raw.count(b"data-opt-switch-status") == 9 and opt_raw.index(b"wpi-opt-scope") < opt_raw.index(b"wpi-opt-group") and opt_raw.count(b"data-opt-page-required") == 9, "Resource scope order or per-switch feedback missing.")
+            require(opt_raw.count(b"data-opt-switch-status") == 9 and opt_raw.index(b"wpi-opt-scope") < opt_raw.index(b"wpi-opt-group") and opt_raw.count(b"data-opt-scope-required") == 9, "Resource scope order or per-switch feedback missing.")
             require(b"data-opt-autosave-status" in opt_raw and b'class="wpi-opt-form" inert' not in opt_raw and b'name="wpi_opt_confirm"' not in opt_raw and b'name="wpi_opt_action" value="save"' not in opt_raw, "Resource automatic saving markup unavailable or manual save retained.")
         if capture:
             c.opt_baseline = snapshot
@@ -1292,10 +1292,10 @@ def main():
             require("wpi-core-optimization" not in policy.ids and "wp-internals-optimization-js" not in policy.ids,
                     "Resource selector module leaked into a policy section.")
             if version == TARGET:
-                require(policy_raw.count(b"data-opt-switch-status") == len(keys) and policy_raw.index(b"wpi-opt-scope") < policy_raw.index(b"wpi-opt-group") and policy_raw.count(b"data-opt-page-required") == (7 if section == "core" else len(keys)), "Policy scope order or per-switch feedback missing.")
+                require(policy_raw.count(b"data-opt-switch-status") == len(keys) and policy_raw.index(b"wpi-opt-scope") < policy_raw.index(b"wpi-opt-group") and policy_raw.count(b"data-opt-scope-required") == (7 if section == "core" else len(keys)), "Policy scope order or per-switch feedback missing.")
                 require(b"data-opt-autosave-status" in policy_raw and b'class="wpi-opt-form" inert' not in policy_raw and b'name="wpi_policy_confirm"' not in policy_raw and b'name="wpi_policy_revision_loss"' not in policy_raw and b'name="wpi_policy_action" value="save"' not in policy_raw, "Policy automatic saving markup unavailable or manual save retained.")
             if section == "core":
-                if version in ("0.0.77", "0.0.78", TARGET):
+                if version in ("0.0.77", "0.0.78", "0.0.79", TARGET):
                     require(b"permanently deleted" in policy_raw and b"restorable backup" in policy_raw, "Revision loss warning unavailable.")
                 else:
                     require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")

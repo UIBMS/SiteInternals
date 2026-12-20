@@ -3,6 +3,7 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
 require_once dirname(__DIR__).'/Optimization/Settings.php';
 require_once __DIR__.'/OptimizationResources.php';
+require_once __DIR__.'/OptimizationScopeView.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Optimization\Settings as OptSettings;
 use UIBMS\WPInternals\Support\RequestInput;
@@ -67,10 +68,10 @@ final class CoreOptimizationView
             }
             $next=array('page'=>0,'modified'=>'','context'=>'','paused'=>false,'rules'=>array());
             if ($rules) {
-                $post=OptSettings::page((int)$page);
-                if (OptSettings::bypass()||$post===null) { self::redirect('review'); return; }
+                $scope=OptimizationScopeView::submitted('wpi_opt_',$old);
+                if (OptSettings::bypass()||$scope===null) { self::redirect('review'); return; }
                 ksort($rules,SORT_STRING);
-                $next=array('page'=>(int)$page,'modified'=>$post->post_modified_gmt,'context'=>OptSettings::context(),'paused'=>false,'rules'=>$rules);
+                $next=array_replace(array('page'=>0,'modified'=>'','context'=>OptSettings::context(),'paused'=>false,'rules'=>$rules),$scope);
             }
         } else { self::redirect('invalid'); return; }
         if (OptSettings::save($old,$next,$action)) self::redirect('saved',OptSettings::fingerprint($next));
@@ -113,17 +114,18 @@ final class CoreOptimizationView
             <?php elseif ($rules&&!$active): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Saved controls are paused or the site configuration/page has changed. Review the configuration and use Resume to apply it again.','site-internals'); ?></p><?php endif; ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
                 <?php self::fields($config); ?>
+                <?php OptimizationScopeView::render('wpi_opt_',$config); ?>
                 <section class="panel wpi-opt-scope">
-                    <div><h3><?php esc_html_e('Public page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible. Review compatibility and visitor consent before enabling external origins; cached pages may need manual refresh.','site-internals'); ?></p></div>
+                    <div><h3><?php esc_html_e('Resource discovery','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose content to discover resources. Optimization scope is configured separately. Review compatibility and visitor consent before enabling external origins; cached pages may need manual refresh.','site-internals'); ?></p></div>
                     <div class="wpi-opt-page-tools">
                         <label for="wpi-opt-page"><?php esc_html_e('Public page','site-internals'); ?></label>
-                        <select id="wpi-opt-page" name="wpi_opt_page">
-                            <option value=""><?php esc_html_e('Select a page','site-internals'); ?></option>
+                        <select id="wpi-opt-page" >
+                            <option value=""><?php esc_html_e('Select content','site-internals'); ?></option><option value="home"><?php esc_html_e('Homepage','site-internals'); ?></option>
                             <?php $pages=OptimizationResources::pages();$saved=(string)$config['page'];if ($config['page']&& !in_array($saved,array_column($pages,'value'),true)&&($savedPost=OptSettings::page($config['page']))!==null) $pages[]=array('value'=>$saved,'label'=>$savedPost->post_title);foreach ($pages as $page): ?>
                                 <option value="<?php echo esc_attr($page['value']); ?>" <?php selected($saved,$page['value']); ?>><?php echo esc_html($page['label']); ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="wpi-opt-pick-actions" data-opt-js hidden><input type="search" data-opt-page-search maxlength="100" aria-label="<?php esc_attr_e('Search published pages','site-internals'); ?>" placeholder="<?php esc_attr_e('Search pages','site-internals'); ?>"><button type="button" class="wpi-opt-scope-button" data-opt-search><?php esc_html_e('Search','site-internals'); ?></button><button type="button" class="wpi-opt-scope-button" data-opt-assets><?php esc_html_e('Find page resources','site-internals'); ?></button></div>
+                        <div class="wpi-opt-pick-actions" data-opt-js hidden><input type="search" data-opt-page-search maxlength="100" aria-label="<?php esc_attr_e('Search published content','site-internals'); ?>" placeholder="<?php esc_attr_e('Search content','site-internals'); ?>"><button type="button" class="wpi-opt-scope-button" data-opt-search><?php esc_html_e('Search','site-internals'); ?></button><button type="button" class="wpi-opt-scope-button" data-opt-assets><?php esc_html_e('Find page resources','site-internals'); ?></button></div>
                         <p class="wpi-muted"><?php esc_html_e('Find resources performs one bounded anonymous page inspection only when requested.','site-internals'); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Frontend Diagnostics','site-internals'); ?></a></p>
                         <p data-opt-page-status role="status" class="wpi-muted"></p>
                     </div>
@@ -154,15 +156,15 @@ final class CoreOptimizationView
                                                 <p class="wpi-muted"><?php esc_html_e('WOFF/WOFF2, up to 5 MB. Uploading adds a Media Library file; it does not install a font family or change the theme.','site-internals'); ?></p>
                                             </div>
                                         <?php elseif (in_array($id,array('co12','co13','co16'),true)): ?>
-                                            <label data-opt-js hidden><?php esc_html_e('Detected resources','site-internals'); ?><select data-opt-detected disabled><option value=""><?php esc_html_e('Find page resources first','site-internals'); ?></option></select></label>
+                                            <label data-opt-js hidden><?php esc_html_e('Available resources','site-internals'); ?><select data-opt-detected disabled><option value=""><?php esc_html_e('Find page resources first','site-internals'); ?></option></select></label>
                                         <?php endif; ?>
-                                        <label class="wpi-opt-value"><span><?php echo esc_html($id==='co18'?__('Path relative to site root','site-internals'):(in_array($id,array('co12','co13'),true)?__('Exact HTTPS origin','site-internals'):__('Exact HTTPS resource URL','site-internals'))); ?></span>
+                                        <details><summary><?php esc_html_e('Advanced: exact resource value','site-internals'); ?></summary><label class="wpi-opt-value"><span><?php echo esc_html($id==='co18'?__('Path relative to site root','site-internals'):(in_array($id,array('co12','co13'),true)?__('Exact HTTPS origin','site-internals'):__('Exact HTTPS resource URL','site-internals'))); ?></span>
                                             <input type="text" name="wpi_opt_value[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr($rules[$id]??''); ?>" placeholder="<?php echo esc_attr($id==='co18'?'/example/':(in_array($id,array('co12','co13'),true)?'https://static.example.com':'https://example.com/wp-content/…')); ?>" maxlength="512"<?php disabled(!$supported); ?>>
-                                        </label>
+                                        </label></details>
                                         <p data-opt-status role="status" class="wpi-muted"></p>
                                     </div>
                                 </details>
-                                <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input type="checkbox" role="switch" data-opt-page-required  id="wpi-opt-<?php echo esc_attr($id); ?>" name="wpi_opt_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-opt-help-<?php echo esc_attr($id); ?>"<?php checked($enabled); disabled(!$supported); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label><span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span></div>
+                                <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input type="checkbox" role="switch" data-opt-scope-required  id="wpi-opt-<?php echo esc_attr($id); ?>" name="wpi_opt_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-opt-help-<?php echo esc_attr($id); ?>"<?php checked($enabled); disabled(!$supported); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label><span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span></div>
                             </div>
                         <?php endforeach; ?>
                     </section>

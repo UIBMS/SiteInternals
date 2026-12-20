@@ -30,13 +30,14 @@ final class Frontend
         return $scheme.'://'.strtolower($p['host']).':'.($p['port']??($scheme==='https'?443:80));
     }
 
-    private static function target(string $choice): ?string
+    private static function target(string $choice,bool $optimizer=false): ?string
     {
         $url=home_url('/');
         if ($choice!=='home') {
             if (!preg_match('/\A[1-9][0-9]{0,9}\z/D',$choice)) return null;
             $allowed=false;
-            foreach (self::pages() as $page) {
+            if ($optimizer) {require_once dirname(__DIR__).'/Optimization/Settings.php';$allowed=\UIBMS\WPInternals\Optimization\Settings::page((int)$choice)!==null;}
+            else foreach (self::pages() as $page) {
                 if ((string)$page->ID===$choice && $page->post_status==='publish' && $page->post_password==='') {
                     $allowed=true; break;
                 }
@@ -49,7 +50,7 @@ final class Frontend
         if (!is_array($p)||!is_array($home)||self::origin($p)===''||self::origin($p)!==self::origin($home)
             ||isset($p['fragment'])) return null;
         // Only native plain page permalinks may carry a query; no arbitrary action parameters.
-        if (isset($p['query']) && ($choice==='home'||$p['query']!=='page_id='.$choice)) return null;
+        if (isset($p['query']) && ($optimizer||$choice==='home'||$p['query']!=='page_id='.$choice)) return null;
         return wp_http_validate_url($url) ? $url : null;
     }
 
@@ -93,7 +94,7 @@ final class Frontend
     {
         if (!self::permitted()) return array('error'=>'restricted');
         if (!class_exists('DOMDocument')||!class_exists('WP_Http')) return array('error'=>'parser');
-        $url=self::target($choice);
+        $url=self::target($choice,$includeCandidates);
         if ($url===null) return array('error'=>'target');
         // One anonymous validated HTTP request; do not follow redirects, forward cookies or fetch assets.
         $start=microtime(true);
