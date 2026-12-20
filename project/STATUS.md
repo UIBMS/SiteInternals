@@ -7,17 +7,19 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Product | Site Internals by UIBMS (previously WP Internals) |
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
-| Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | UI-034 — Searchable Public content dropdown v0.0.84; active demo replacement verified |
-| Main / demo branch plugin version | 0.0.84 / 0.0.84; identical pinned product tree `b56a951a91c9a173cee1fe603b412c1e0e9d1ccb` under site-internals |
-| Software PRs | [#248](https://github.com/UIBMS/SiteInternals/pull/248) superseded main layout (not deployed); [#249](https://github.com/UIBMS/SiteInternals/pull/249) final main; [#250](https://github.com/UIBMS/SiteInternals/pull/250) demo merged |
-| Applicable validation | No CI tests; Node/Python syntax, exact source and scoped CSS review; PHP packaging syntax, recovery and ZIP. Read-only dropdown markup, page/post picker and type filters, Core switch/value/scope/pause state, existing scanner and other saved settings verified. Browser interaction and new analysis not exercised. |
-| Live demo | v0.0.84 active, verified 2026-12-20 11:25:40 UTC via [run 50618734777](https://github.com/UIBMS/SiteInternals/actions/runs/50618734777), attempt 1, job 156191289138. In-place replacement; no activation or settings action. |
-| Latest software handover | [UI-034](handovers/UI-034-2026-12-20.md) — Searchable Public content dropdown |
+| Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
+| Latest software batch | DIA-10 — Full Site Report v0.0.85; active demo replacement verified |
+| Main / demo branch plugin version | 0.0.85 / 0.0.85; identical pinned product tree `40a7289220f86289df8d2e39d5940e8f0c281570` under site-internals |
+| Software PRs | [#252](https://github.com/UIBMS/SiteInternals/pull/252) main; [#253](https://github.com/UIBMS/SiteInternals/pull/253) demo merged |
+| Applicable validation | No CI tests; Node/Python syntax, PHP packaging syntax, exact source and recovery/ZIP. Read-only report page and controls, existing pickers, Core session and switches, saved settings verified. Export POST, print/download, browser interaction and active diagnostics not exercised. |
+| Live demo | v0.0.85 active, verified 2026-12-20 12:01:04 UTC via [run 50622120526](https://github.com/UIBMS/SiteInternals/actions/runs/50622120526), attempt 1, job 156201930697. In-place replacement; no activation or settings action. |
+| Latest software handover | [DIA-10](handovers/DIA-10-2026-12-20.md) — Full Site Report |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
+| Next proposed original milestone | Owner review of report and Core Optimizer acceptance; DIA-09 safe remediation follows the reporting batch |
 
 ## Working state
+
+- DIA-10: owner approved reporting before remediation and only one Full Site Report under Site Health, Option C grouped selection/settings panel. No per-page export controls. Redacted HTML/JSON/CSV and print-ready PDF, preview, section availability, native dates; no new scans, persistent snapshots or report history. Temporary Frontend evidence unavailable; Infrastructure/cache configuration metadata only. Bounded manual historical comparison and maintenance records. v0.0.85 verified GET only; actual export and visual acceptance pending.
 
 - UI-034: owner rejected separate Find content area; Public content is a single searchable dropdown with search, type filter, pagination and published page/post options inside. Selection closes it, leaving the chosen title and Analyze page. Bounded read-only fragment search through existing UI-023 navigation; explicit GET/native select fallback. Retain UIBMS tokens and all other dashboards; no scan or settings action, no CI suite. Active demo replacement verified; visual and interaction review pending.
 
@@ -106,7 +108,7 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Live v0.0.80 replacement verified. Owner manually checks optimizer editability and automatic save/reload persistence, mobile navigation, AJAX transitions and picker/upload workflows on approved disposable resources. The deployment used read-only verification only; actual browser save POST and active optimization effects remain untested. Obtain explicit authorization before assistant-initiated active live tests. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Any further optimization expansion requires a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
+Owner reviews Full Site Report and explicit export formats on demo; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 
