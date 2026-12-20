@@ -89,7 +89,7 @@ final class Frontend
         return array('label'=>$label,'source'=>'local','bytes'=>null,'key'=>$key);
     }
 
-    public static function inspect(string $choice): array
+    public static function inspect(string $choice,bool $includeCandidates=false): array
     {
         if (!self::permitted()) return array('error'=>'restricted');
         if (!class_exists('DOMDocument')||!class_exists('WP_Http')) return array('error'=>'parser');
@@ -106,12 +106,12 @@ final class Frontend
         $body=wp_remote_retrieve_body($response);
         if ($status!==200||!is_string($type)||stripos($type,'text/html')!==0||!is_string($body)||$body==='') return array('error'=>'http');
         if (strlen($body)>self::BODY_LIMIT) return array('error'=>'limit');
-        $result=self::parse($body,$url);
+        $result=self::parse($body,$url,$includeCandidates);
         $result['html_bytes']=strlen($body);$result['request_ms']=(int)round((microtime(true)-$start)*1000);
         return $result;
     }
 
-    private static function parse(string $body,string $url): array
+    private static function parse(string $body,string $url,bool $includeCandidates=false): array
     {
         $doc=new \DOMDocument();
         // NONET, no entity expansion or DTD loading. Never render remote markup.
@@ -143,6 +143,15 @@ final class Frontend
             if ($duplicate) ++$duplicates;
             if ($asset['key']!=='') $seen[$asset['key']]=true;
             unset($asset['key']);
+            if ($includeCandidates && $raw!=='' && strlen($raw)<=512 && (!$hasBase||preg_match('~^https?://~i',$raw))) {
+                $resolved=\WP_Http::make_absolute_url($raw,$url);
+                $parts=wp_parse_url($resolved);
+                if (is_array($parts)&&self::origin($parts)!=='') {
+                    // External results expose only HTTPS origins, never queries or paths.
+                    if ($asset['source']==='external'&&($parts['scheme']??'')==='https'&&!isset($parts['port'])) $asset['candidate']='https://'.strtolower($parts['host']);
+                    elseif ($asset['source']!=='inline'&&$asset['source']!=='unknown'&&$kind==='stylesheet') $asset['candidate']=$resolved;
+                }
+            }
             $rows[]=array_merge($asset,array('kind'=>$kind,'handle'=>$handle,'mode'=>implode(', ',$mode),'duplicate'=>$duplicate));
         }
         return array('rows'=>$rows,'total'=>$nodes->length,'duplicates'=>$duplicates,'inline_bytes'=>$inline,

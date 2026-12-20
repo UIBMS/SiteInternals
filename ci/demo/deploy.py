@@ -182,7 +182,7 @@ def checked_zip(path, version, digest):
         require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", z.read(plugin)),
                 "Unexpected plugin version in ZIP.")
         require(z.testzip() is None, "ZIP integrity failed.")
-        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js")}
+        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js",root+"assets/js/optimization-selectors.js")}
     return raw, assets
 
 def multipart(fields, filename, data):
@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.73", "Expected reviewed Core Optimization promotion.")
-    prior = "0.0.72"
+    require(TARGET == "0.0.74", "Expected reviewed Core Optimization selector promotion.")
+    prior = "0.0.73"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1214,18 +1214,36 @@ def main():
                 else:
                     require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
                             "Frontend presentation leaked into another view.")
-            require("wpi-core-optimization" not in other.ids, "Optimization presentation leaked into another view.")
+            require("wpi-core-optimization" not in other.ids and "wp-internals-optimization-js" not in other.ids, "Optimization presentation leaked into another view.")
+        opt_raw = c.request(base + "&wpi_view=optimization")
+        opt = Page(opt_raw)
+        require(opt.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
+                and opt.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+                and "wpi-core-optimization" in opt.ids, "Optimization view/version not confirmed.")
+        switches = []
+        for key in ("co08", "co09", "co10", "co12", "co13", "co14", "co15", "co16", "co18"):
+            switch = opt.ids.get("wpi-opt-" + key, {})
+            require(switch.get("role") == "switch" and switch.get("type") == "checkbox", "Optimization switch unavailable.")
+            switches.append("checked" in switch)
+        revisions = {f["fields"].get("wpi_opt_revision", {}).get("value", "") for f in opt.forms
+                     if f["fields"].get("action", {}).get("value") == "wpi_optimization"}
+        require(len(revisions) == 1 and re.fullmatch(r"[a-f0-9]{64}", next(iter(revisions))) is not None,
+                "Optimization configuration revision unavailable.")
+        snapshot = (next(iter(revisions)), tuple(switches), opt.ids["wpi-core-optimization"].get("data-wpi-opt-configured"))
+        if capture:
+            c.opt_baseline = snapshot
+        else:
+            require(c.opt_baseline == snapshot, "Saved optimization settings changed; no reset attempted.")
         if version == TARGET:
-            opt = Page(c.request(base + "&wpi_view=optimization"))
-            require(opt.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
-                    and opt.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
-                    and opt.ids.get("wpi-core-optimization", {}).get("data-wpi-opt-configured") == "0",
-                    "Optimization view/version/default configuration not confirmed.")
-            for key in ("co08", "co09", "co10", "co12", "co13", "co14", "co15", "co16", "co18"):
-                switch = opt.ids.get("wpi-opt-" + key, {})
-                require(switch.get("role") == "switch" and switch.get("type") == "checkbox"
-                        and "checked" not in switch, "Optimization default switch not confirmed off.")
-            print("PASS: Core Optimization view, all nine switches off; GET only.", flush=True)
+            require("wpi-opt-page" in opt.selects and all(marker in opt_raw for marker in
+                    (b'data-opt-image="browse"', b'data-opt-image="upload"', b'data-opt-fonts', b'data-opt-font-upload',
+                     b'data-opt-assets', b'data-opt-search', b'data-opt-endpoint')), "Optimizer resource selectors unavailable.")
+            require("tmpl-media-frame" in opt.ids, "Native Media Library frame templates unavailable.")
+            link = url(opt.ids.get("wp-internals-optimization-js", {}).get("src", ""))
+            require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-selectors.js"
+                    and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-selectors.js"],
+                    "Optimizer selector module differs from pinned archive.")
+            print("PASS: native media frame, optimizer page/resource controls, exact selector module and saved optimization configuration; GET only.", flush=True)
         # Verify all existing live presentation scripts without executing them.
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version
