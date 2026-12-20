@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | DIA-08.06 | [Editable optimizer controls and autosave correction](DIA-08-06-2026-12-20.md) |
 | 2026-12-20 | DIA-08.05 | [Automatic optimization settings persistence](DIA-08-05-2026-12-20.md) |
 | 2026-12-20 | DIA-08.04 | [Mobile optimization navigation and shared AJAX restoration](DIA-08-04-2026-12-20.md) |
 | 2026-12-20 | DIA-08.03 | [Scoped Core and advanced optimization](DIA-08-03-2026-12-20.md) |
