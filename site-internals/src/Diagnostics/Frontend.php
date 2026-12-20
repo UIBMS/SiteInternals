@@ -15,11 +15,23 @@ final class Frontend
             && (!is_multisite() || is_super_admin());
     }
 
-    public static function pages(): array
+    /** One bounded result page; a lookahead row indicates more matching content. */
+    public static function pages(string $search='',string $type='all',int $number=1): array
     {
-        return get_posts(array('post_type'=>'page','post_status'=>'publish','has_password'=>false,
-            'numberposts'=>self::PAGE_LIMIT,'orderby'=>'ID','order'=>'DESC',
-            'no_found_rows'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false));
+        if (!self::permitted()||strlen($search)>100||!in_array($type,array('all','page','post'),true)||$number<1||$number>1000) return array();
+        return get_posts(array('post_type'=>$type==='all'?array('page','post'):$type,'post_status'=>'publish','has_password'=>false,
+            'numberposts'=>self::PAGE_LIMIT+1,'offset'=>($number-1)*self::PAGE_LIMIT,'s'=>$search,'orderby'=>'ID','order'=>'DESC',
+            'no_found_rows'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false,'ignore_sticky_posts'=>true));
+    }
+
+    /** Independently validate a selected ID; never rely on its presence in a result page. */
+    public static function content(string $choice): ?\WP_Post
+    {
+        if (!self::permitted()||!preg_match('/\A[1-9][0-9]{0,9}\z/D',$choice)) return null;
+        $post=get_post((int)$choice);
+        if (!$post instanceof \WP_Post||!in_array($post->post_type,array('page','post'),true)||$post->post_status!=='publish'||$post->post_password!==''
+            ||!is_post_publicly_viewable($post)) return null;
+        return $post;
     }
 
     private static function origin(array $p): string
@@ -32,24 +44,19 @@ final class Frontend
 
     private static function target(string $choice): ?string
     {
-        $url=home_url('/');
+        $url=home_url('/');$plain='';
         if ($choice!=='home') {
-            if (!preg_match('/\A[1-9][0-9]{0,9}\z/D',$choice)) return null;
-            $allowed=false;
-            foreach (self::pages() as $page) {
-                if ((string)$page->ID===$choice && $page->post_status==='publish' && $page->post_password==='') {
-                    $allowed=true; break;
-                }
-            }
-            if (!$allowed) return null;
-            $url=get_permalink((int)$choice);
+            $post=self::content($choice);
+            if ($post===null) return null;
+            $url=get_permalink($post);
+            $plain=($post->post_type==='post'?'p=':'page_id=').$choice;
         }
         if (!is_string($url)||strlen($url)>2048||preg_match('/[\x00-\x20\\\\]/',$url)) return null;
         $p=wp_parse_url($url);$home=wp_parse_url(home_url('/'));
         if (!is_array($p)||!is_array($home)||self::origin($p)===''||self::origin($p)!==self::origin($home)
             ||isset($p['fragment'])) return null;
-        // Only native plain page permalinks may carry a query; no arbitrary action parameters.
-        if (isset($p['query']) && ($choice==='home'||$p['query']!=='page_id='.$choice)) return null;
+        // Only native plain page/post permalinks may carry a query; no arbitrary action parameters.
+        if (isset($p['query']) && ($plain===''||$p['query']!==$plain)) return null;
         return wp_http_validate_url($url) ? $url : null;
     }
 

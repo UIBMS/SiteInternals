@@ -1136,8 +1136,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.82", "Expected Core-only optimization.")
-    prior = "0.0.81"
+    require(TARGET == "0.0.83", "Expected frontend content picker and row disclosures.")
+    prior = "0.0.82"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1213,6 +1213,20 @@ def main():
                     require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/frontend-inventory.js"
                             and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["frontend-inventory.js"],
                             "Frontend inventory module differs from pinned archive.")
+                    require("wpi-frontend-content-search" in other.ids and "wpi-frontend-content-type" in other.selects
+                            and [o.get("value") for o in other.selects["wpi-frontend-content-type"]["options"]] == ["all","page","post"]
+                            and other.selects["wpi-frontend-page"]["options"][0].get("value") == "home",
+                            "Frontend published content selector unavailable.")
+                    for kind in ("page","post"):
+                        listing_raw = c.request(base + "&wpi_view=frontend&wpi_frontend_type=" + kind)
+                        listing = Page(listing_raw)
+                        require(listing.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                                and [o.get("value") for o in listing.selects["wpi-frontend-content-type"]["options"] if "selected" in o]==[kind]
+                                and len(listing.selects["wpi-frontend-page"]["options"])<=51
+                                and b"data-frontend-inventory" not in listing_raw,
+                                "Bounded content type lookup or explicit scan boundary unavailable.")
+                    print("PASS: Frontend page/post picker and type filters; no analysis triggered.",flush=True)
+
                 else:
                     require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
                             "Frontend presentation leaked into another view.")
