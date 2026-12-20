@@ -11,9 +11,19 @@
         const expand=toolbar.querySelector('[data-frontend-expand]'),collapse=toolbar.querySelector('[data-frontend-collapse]');
         const empty=panel.querySelector('[data-frontend-empty]'),status=panel.querySelector('[data-frontend-count]'),visible=panel.querySelector('[data-frontend-visible]');
         if(!body||!search||!kind||!source||!sort||!expand||!collapse||!empty||!status||!visible)return;
-        const data=rows.map(row=>({row,order:Number(row.dataset.order),kind:row.dataset.kind,source:row.dataset.source,
+        const data=rows.map(row=>({row,detail:row.nextElementSibling,button:row.querySelector('[data-frontend-disclosure]'),opened:false,order:Number(row.dataset.order),kind:row.dataset.kind,source:row.dataset.source,
             bytes:row.dataset.bytes===''?null:Number(row.dataset.bytes),duplicate:row.dataset.duplicate==='1',
-            text:row.textContent.toLocaleLowerCase(),details:row.querySelector('details')}));
+            text:(row.textContent+' '+row.nextElementSibling?.textContent).toLocaleLowerCase()}));
+        if(data.some(item=>!item.button||!item.detail?.matches('[data-frontend-detail]')||item.button.getAttribute('aria-controls')!==item.detail.id))return;
+        function disclose(item,open){
+            item.opened=open;item.button.setAttribute('aria-expanded',String(open));
+            item.detail.hidden=item.row.hidden||!open;
+        }
+        const clicks=data.map(item=>{
+            const click=()=>disclose(item,!item.opened);
+            item.button.addEventListener('click',click);item.button.hidden=false;disclose(item,false);
+            return ()=>item.button.removeEventListener('click',click);
+        });
         const order=(a,b)=>a.order-b.order;
         function applySort(){
             const ordered=data.slice().sort((a,b)=>{
@@ -24,7 +34,7 @@
                 }
                 return order(a,b);
             });
-            for(const item of ordered)body.appendChild(item.row);
+            for(const item of ordered)body.append(item.row,item.detail);
         }
         function applyFilters(){
             const query=search.value.trim().toLocaleLowerCase();
@@ -33,7 +43,7 @@
                 const selected=source.value;
                 const sourceMatch=!selected||(selected==='referenced'?item.source!=='inline':selected==='unverified'?item.bytes===null:selected==='duplicate'?item.duplicate:item.source===selected);
                 const match=(!kind.value||kind.value===item.kind)&&sourceMatch&&(!query||item.text.includes(query));
-                item.row.hidden=!match;
+                item.row.hidden=!match;item.detail.hidden=!match||!item.opened;
                 if(match)matches++;
             }
             visible.textContent=matches.toLocaleString();
@@ -41,12 +51,13 @@
             expand.disabled=matches===0;collapse.disabled=matches===0;
         }
         const sortChange=()=>{applySort();applyFilters();};
-        const open=()=>data.forEach(item=>{if(!item.row.hidden&&item.details)item.details.open=true;});
-        const close=()=>data.forEach(item=>{if(!item.row.hidden&&item.details)item.details.open=false;});
+        const open=()=>data.forEach(item=>{if(!item.row.hidden)disclose(item,true);});
+        const close=()=>data.forEach(item=>{if(!item.row.hidden)disclose(item,false);});
         search.addEventListener('input',applyFilters);kind.addEventListener('change',applyFilters);source.addEventListener('change',applyFilters);
         sort.addEventListener('change',sortChange);expand.addEventListener('click',open);collapse.addEventListener('click',close);
         toolbar.hidden=false;status.hidden=false;applyFilters();
         return ()=>{
+            clicks.forEach(remove=>remove());
             search.removeEventListener('input',applyFilters);kind.removeEventListener('change',applyFilters);source.removeEventListener('change',applyFilters);
             sort.removeEventListener('change',sortChange);expand.removeEventListener('click',open);collapse.removeEventListener('click',close);
         };
