@@ -1,0 +1,154 @@
+<?php
+namespace UIBMS\WPInternals\Admin;
+if (!defined('ABSPATH')) exit;
+require_once dirname(__DIR__).'/Optimization/Settings.php';
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Optimization\Settings as OptSettings;
+use UIBMS\WPInternals\Support\RequestInput;
+
+final class CoreOptimizationView
+{
+    private static function allowed(): bool
+    {
+        return current_user_can('manage_options')&&current_user_can('view_site_health_checks')&&!is_multisite();
+    }
+
+    private static function catalogue(): array
+    {
+        return array(
+            __('Images and media','site-internals')=>array(
+                'co08'=>array(__('Protect above-the-fold image','site-internals'),__('Omit only a WordPress-generated lazy loading attribute for the selected image.','site-internals')),
+                'co09'=>array(__('Critical image priority','site-internals'),__('Give the selected eager image high priority when no earlier high-priority image was observed.','site-internals')),
+                'co10'=>array(__('Asynchronous image decoding','site-internals'),__('Add an asynchronous decoding hint if no decoding attribute is present.','site-internals')),
+            ),
+            __('Resource loading','site-internals')=>array(
+                'co12'=>array(__('DNS prefetch','site-internals'),__('Resolve an approved origin already present in the native enqueued asset registry.','site-internals')),
+                'co13'=>array(__('Preconnect','site-internals'),__('Connect early to an approved origin already enqueued on this page.','site-internals')),
+                'co14'=>array(__('Image preload','site-internals'),__('Preload the exact confirmed static image URL. Use only non-responsive critical images.','site-internals')),
+                'co15'=>array(__('Local font preload','site-internals'),__('Preload the exact confirmed local WOFF or WOFF2 font.','site-internals')),
+                'co16'=>array(__('Stylesheet preload','site-internals'),__('Preload a matching enqueued stylesheet without changing its execution or cascade.','site-internals')),
+            ),
+            __('Speculative loading','site-internals')=>array(
+                'co18'=>array(__('Speculative loading exclusions','site-internals'),__('Exclude one literal path from existing native speculative loading on this page.','site-internals')),
+            ),
+        );
+    }
+
+    private static function redirect(string $code): void
+    {
+        require_once __DIR__.'/Navigation.php';
+        Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=optimization&wpi_opt_result='.$code));
+    }
+
+    public static function handle(): void
+    {
+        if (!self::allowed()) { wp_die(esc_html__('Optimization settings are restricted.','site-internals'),'',array('response'=>403)); return; }
+        if (!RequestInput::checkPostNonce('wpi_optimization','wpi_opt_nonce')) return;
+        $old=OptSettings::read();
+        $revision=RequestInput::post('wpi_opt_revision','');
+        if (!is_string($revision)||!hash_equals(OptSettings::fingerprint($old),$revision)) { self::redirect('stale'); return; }
+        $action=RequestInput::post('wpi_opt_action','');
+        if ($action==='restore') {
+            $next=array('page'=>0,'modified'=>'','context'=>'','paused'=>false,'rules'=>array());
+        } elseif ($action==='pause') {
+            $next=$old;$next['paused']=true;
+        } elseif ($action==='save') {
+            $selected=RequestInput::postList('wpi_opt_enabled',9);
+            $values=RequestInput::postList('wpi_opt_value',9);
+            $page=RequestInput::post('wpi_opt_page','');
+            if (!is_array($selected)||!is_array($values)||!is_string($page)||!preg_match('/\A[0-9]{0,10}\z/D',$page)) { self::redirect('invalid'); return; }
+            $rules=array();
+            foreach ($selected as $id=>$flag) {
+                if (!is_string($id)||!in_array($id,OptSettings::IDS,true)||$flag!=='1'||!isset($values[$id])||!is_string($values[$id])) { self::redirect('invalid'); return; }
+                $value=OptSettings::resource($id,$values[$id]);
+                if ($value===null||($id==='co18'&&!function_exists('wp_get_speculation_rules'))) { self::redirect('invalid'); return; }
+                $rules[$id]=$value;
+            }
+            $next=array('page'=>0,'modified'=>'','context'=>'','paused'=>false,'rules'=>array());
+            if ($rules) {
+                $post=OptSettings::page((int)$page);
+                if (OptSettings::bypass()||$post===null||RequestInput::post('wpi_opt_confirm','')!=='1') { self::redirect('review'); return; }
+                ksort($rules,SORT_STRING);
+                $next=array('page'=>(int)$page,'modified'=>$post->post_modified_gmt,'context'=>OptSettings::context(),'paused'=>false,'rules'=>$rules);
+            }
+        } else { self::redirect('invalid'); return; }
+        self::redirect(OptSettings::save($old,$next,$action)?'saved':'unconfirmed');
+    }
+
+    public static function render(callable $icon): void
+    {
+        $config=OptSettings::read();$rules=$config['rules'];$available=function_exists('wp_get_speculation_rules')?9:8;
+        $allowed=self::allowed();if (!$allowed) $available=0;
+        $active=$allowed&&$rules&&!$config['paused']&&OptSettings::eligible($config);
+        $result=RequestInput::get('wpi_opt_result','');
+        $messages=array(
+            'saved'=>__('Optimization settings saved. Existing cached pages may need to expire or be purged manually.','site-internals'),
+            'stale'=>__('Settings changed in another request. Review the current configuration before retrying.','site-internals'),
+            'invalid'=>__('Nothing was applied. Check the selected values, exact URLs and WordPress version.','site-internals'),
+            'review'=>__('Nothing was applied. Select an eligible published page and confirm the resource and compatibility review.','site-internals'),
+            'unconfirmed'=>__('The saved configuration could not be confirmed. Review the current settings before retrying.','site-internals'),
+        );
+        ?>
+        <section id="wpi-core-optimization" class="wpi-opt-workspace" data-wpi-opt-configured="<?php echo esc_attr(count($rules)); ?>">
+            <header class="wpi-opt-heading">
+                <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon('core'); ?></span><div><h2><?php esc_html_e('Core Optimization','site-internals'); ?></h2><p class="wpi-muted"><?php esc_html_e('Native resource loading controls for one explicitly selected public page.','site-internals'); ?></p></div></div>
+                <?php if ($allowed): ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-actions">
+                        <?php self::fields($config); ?>
+                        <?php if ($rules&&!$config['paused']): ?><button type="submit" name="wpi_opt_action" value="pause"><?php esc_html_e('Pause all','site-internals'); ?></button><?php endif; ?>
+                        <button type="submit" name="wpi_opt_action" value="restore"><?php $icon('refresh'); esc_html_e('Restore defaults','site-internals'); ?></button>
+                    </form>
+                <?php endif; ?>
+            </header>
+            <?php if (is_string($result)&&isset($messages[$result])): ?><div class="wpi-notice" role="status"<?php if ($result==='saved'): ?> data-wpi-success<?php endif; ?>><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
+            <div class="wpi-opt-summary">
+                <section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Available controls','site-internals'); ?></p><strong><?php echo esc_html($available); ?></strong></div></section>
+                <section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html($active?count($rules):0); ?></strong><p class="wpi-muted"><?php esc_html_e('Configured settings, subject to runtime eligibility.','site-internals'); ?></p></div></section>
+            </div>
+            <?php if (!$allowed): ?><p class="panel"><?php esc_html_e('These controls require a permitted administrator on a single-site installation.','site-internals'); ?></p><?php return; endif; ?>
+            <?php if (OptSettings::bypass()): ?><p class="wpi-notice"><?php esc_html_e('Emergency bypass is active. No optimization hooks will run.','site-internals'); ?></p>
+            <?php elseif ($rules&&!$active): ?><p class="wpi-notice"><?php esc_html_e('Saved controls are paused or the site configuration/page has changed. Review and save again to resume.','site-internals'); ?></p><?php endif; ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form">
+                <?php self::fields($config); ?>
+                <section class="panel wpi-opt-scope">
+                    <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Use the ID of a published, non-transactional WordPress page. Only anonymous requests without query parameters are eligible.','site-internals'); ?></p>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Open Frontend Diagnostics','site-internals'); ?></a></div>
+                    <label for="wpi-opt-page"><?php esc_html_e('Page ID','site-internals'); ?><input type="number" id="wpi-opt-page" name="wpi_opt_page" min="1" max="2147483647" value="<?php echo esc_attr($config['page']?:''); ?>"></label>
+                </section>
+                <?php foreach (self::catalogue() as $heading=>$items): ?>
+                    <section class="panel wpi-opt-group">
+                        <h3><?php $icon('layers'); echo esc_html($heading); ?></h3>
+                        <?php foreach ($items as $id=>$labels): $supported=$id!=='co18'||function_exists('wp_get_speculation_rules');$enabled=isset($rules[$id]); ?>
+                            <div class="wpi-opt-row">
+                                <label class="wpi-opt-name" for="wpi-opt-<?php echo esc_attr($id); ?>"><?php echo esc_html($labels[0]); ?></label>
+                                <div class="wpi-opt-description"><p id="wpi-opt-help-<?php echo esc_attr($id); ?>"><?php echo esc_html($labels[1]); ?></p><?php if (!$supported): ?><p class="wpi-muted"><?php esc_html_e('Requires WordPress 6.8 or later.','site-internals'); ?></p><?php endif; ?></div>
+                                <label class="wpi-opt-value"><span><?php echo esc_html($id==='co18'?__('Path relative to site root','site-internals'):(in_array($id,array('co12','co13'),true)?__('HTTPS origin','site-internals'):__('Exact HTTPS resource URL','site-internals'))); ?></span>
+                                    <input type="text" name="wpi_opt_value[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr($rules[$id]??''); ?>" placeholder="<?php echo esc_attr($id==='co18'?'/example/':(in_array($id,array('co12','co13'),true)?'https://static.example.com':'https://example.com/wp-content/…')); ?>" maxlength="512"<?php disabled(!$supported); ?>>
+                                </label>
+                                <label class="wpi-opt-toggle"><input type="checkbox" role="switch" id="wpi-opt-<?php echo esc_attr($id); ?>" name="wpi_opt_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-opt-help-<?php echo esc_attr($id); ?>"<?php checked($enabled); disabled(!$supported); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label>
+                            </div>
+                        <?php endforeach; ?>
+                    </section>
+                <?php endforeach; ?>
+                <section class="panel wpi-opt-save">
+                    <label class="wpi-opt-confirm"><input type="checkbox" name="wpi_opt_confirm" value="1"> <span><?php esc_html_e('I reviewed this page and exact resources, confirmed that external origins do not require visitor consent, and checked compatibility. I understand that browser hints can affect performance and that cache refresh and visual verification may be needed.','site-internals'); ?></span></label>
+                    <button class="primary" type="submit" name="wpi_opt_action" value="save"><?php esc_html_e('Save changes','site-internals'); ?></button>
+                    <p class="wpi-muted"><?php esc_html_e('Off inherits the site’s existing behavior. Conflicting hooks or unmatched resources are skipped; settings do not prove that a hint was emitted. No files, content or cache are changed.','site-internals'); ?></p>
+                </section>
+            </form>
+            <details class="panel wpi-opt-history"><summary><?php esc_html_e('Recent configuration changes','site-internals'); ?></summary>
+                <?php $history=OptSettings::history(); if (!$history): ?><p><?php esc_html_e('No changes recorded.','site-internals'); ?></p><?php endif; ?>
+                <?php foreach ($history as $row): if (!is_array($row)||!is_int($row['at']??null)||!is_array($row['before']??null)||!is_array($row['after']??null)) continue; ?>
+                    <p><?php echo esc_html(DateDisplay::format($row['at']).' · '.count($row['before']).' → '.count($row['after']).' · '.($row['action']??'')); ?></p>
+                    <details><summary><?php esc_html_e('Previous and resulting rules','site-internals'); ?></summary><?php foreach (array('before'=>__('Previous','site-internals'),'after'=>__('Resulting','site-internals')) as $key=>$label): ?><p><strong><?php echo esc_html($label); ?></strong></p><dl><?php foreach ($row[$key] as $id=>$value): if (!is_string($id)||!is_string($value)||!in_array($id,OptSettings::IDS,true)) continue; ?><dt><?php echo esc_html(strtoupper($id)); ?></dt><dd><?php echo esc_html($value); ?></dd><?php endforeach; ?></dl><?php endforeach; ?></details>
+                <?php endforeach; ?>
+            </details>
+        </section>
+        <?php
+    }
+
+    private static function fields(array $config): void
+    {
+        ?><input type="hidden" name="action" value="wpi_optimization"><input type="hidden" name="wpi_opt_revision" value="<?php echo esc_attr(OptSettings::fingerprint($config)); ?>"><?php wp_nonce_field('wpi_optimization','wpi_opt_nonce',false);
+    }
+}

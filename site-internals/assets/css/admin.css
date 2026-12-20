@@ -2401,3 +2401,65 @@
 @media (forced-colors:active) {
     #wpi-dashboard[data-wpi-view="frontend"] .wpi-frontend-bar > span { background:Highlight; forced-color-adjust:none; }
 }
+
+/* DIA-08.01: Option D compact grouped controls; preserve scoped UIBMS tokens. */
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-workspace {
+    container:wpi-opt / inline-size; display:grid; gap:var(--wpi-space); min-inline-size:0;
+}
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-heading,
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-actions {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--wpi-space);
+}
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-heading .wpi-module-intro { flex:1 1 24rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-summary .panel { display:flex; align-items:center; gap:var(--wpi-space); padding:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-summary strong { display:block; font-size:clamp(1.5rem,3cqi,2rem); line-height:1.2; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-summary p { font-size:.875rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-form { display:grid; gap:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope { display:flex; align-items:center; flex-wrap:wrap; gap:var(--wpi-space); padding:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope > div { flex:1 1 20rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope label { flex:0 1 9rem; display:grid; gap:.3rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-group { padding:0; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-group h3 { display:flex; align-items:center; gap:.6rem; padding:.7rem var(--wpi-space); background:var(--wpi-subtle); border-block-end:var(--wpi-border) solid var(--wpi-line); font-size:1rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-row { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:.35rem var(--wpi-space); padding:.75rem var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-row + .wpi-opt-row { border-block-start:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-name { font-weight:650; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-description { color:var(--wpi-muted); font-size:.8125rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-value { display:grid; gap:.2rem; font-size:.75rem; color:var(--wpi-muted); min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-value input,
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope input { min-inline-size:0; inline-size:100%; max-inline-size:100%; font-size:.875rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle { position:relative; display:inline-flex; align-items:center; justify-self:start; gap:.45rem; min-block-size:var(--wpi-target); cursor:pointer; font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input { position:absolute; inset-inline-start:0; opacity:0; inline-size:44px; block-size:44px; margin:0; cursor:pointer; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch { display:flex; align-items:center; inline-size:44px; block-size:24px; padding:2px; border:1px solid var(--wpi-muted); border-radius:999px; background:var(--wpi-muted); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch::after { content:""; inline-size:18px; block-size:18px; border-radius:50%; background:var(--wpi-panel); box-shadow:0 0 0 1px var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked + .wpi-opt-switch { justify-content:flex-end; background:var(--color-success,#16803c); border-color:var(--color-success,#16803c); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:focus-visible + .wpi-opt-switch { outline:2px solid var(--wpi-focus); outline-offset:3px; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:disabled + .wpi-opt-switch { opacity:.45; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle-text { color:var(--wpi-muted); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-save { display:flex; flex-wrap:wrap; gap:var(--wpi-space); align-items:center; padding:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-confirm { flex:1 1 25rem; display:flex; gap:.6rem; align-items:flex-start; font-size:.875rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-confirm input { flex:none; margin-block-start:.25rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-save > p { flex:1 1 100%; font-size:.8125rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-history { padding:var(--wpi-space); }
+@container wpi-opt (min-width:40rem) {
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-description { grid-column:1; grid-row:2; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-value { grid-column:2; grid-row:1 / span 2; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle { grid-column:3; grid-row:1 / span 2; }
+}
+@container wpi-opt (min-width:62rem) {
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-row { grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.1fr) auto; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-description,
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-value,
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle { grid-area:auto; }
+}
+@media (forced-colors:active) {
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch { forced-color-adjust:none; background:Canvas; border-color:CanvasText; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch::after { background:CanvasText; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked + .wpi-opt-switch { background:Highlight; border-color:Highlight; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked + .wpi-opt-switch::after { background:HighlightText; }
+}
+
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle-on,
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked ~ .wpi-opt-toggle-off { display:none; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked ~ .wpi-opt-toggle-on { display:inline; }

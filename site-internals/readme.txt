@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.72
+Stable tag: 0.0.73
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.73 =
+* Add opt-in page-scoped Core Optimization controls for selected native image/resource hints and speculative loading exclusions. Off preserves inherited behavior; no new default frontend requests or assets.
 
 = 0.0.72 =
 * Redesign Frontend Diagnostics with grouped measurements, evidence charts, advisor and interactive asset inventory.
