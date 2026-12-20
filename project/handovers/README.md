@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | DIA-08.01 | [Low-risk Core Optimization](DIA-08-01-2026-12-20.md) |
 | 2026-12-19 | UI-032 | [Dedicated Frontend diagnostics](UI-032-2026-12-19.md) |
 | 2026-12-19 | UI-031 | [Five Core evidence layouts](UI-031-2026-12-19.md) |
 | 2026-12-19 | UI-030 | [Core diagnostic dashboards](UI-030-2026-12-19.md) |

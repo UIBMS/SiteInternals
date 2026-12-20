@@ -12,7 +12,7 @@ First public alpha target: 0.1.0; development begins at 0.0.1. Original DIA-00�
 | DIA-05 | PHP Diagnostics and Upgrade Advisor | PHP/DB/WP version lifecycle, compatibility and staged upgrade guidance | [Completed](handovers/DIA-05-consolidation-2026-12-04.md) |
 | DIA-06 | Theme and plugin diagnostics | Bounded inventory, native update preferences and confirmed updates, grouped navigation, manual component advisories, safe attribution, responsive presentation and asynchronous administration | [Completed](handovers/DIA-06-completion-2026-12-05.md) |
 | DIA-07 | Frontend diagnostics | Selected-page HTML/CSS/JS and dependencies, size and source scope; no global buffering | [Completed implementation and demo acceptance](handovers/DIA-07-2026-12-18.md); owner functional review pending |
-| DIA-08 | WordPress Optimizer | Opt-in native hooks, conflict detection, individual reversible controls and comparison tests | Not started |
+| DIA-08 | WordPress Optimizer | Opt-in native hooks, conflict detection, individual reversible controls and comparison tests | In progress — [DIA-08.01](handovers/DIA-08-01-2026-12-20.md) nine low-risk controls implemented; acceptance and conditional scope pending |
 | DIA-09 | Safe remediation engine | Preview, permissions, authorization, safeguards, bounded execution, verify, audit | Not started |
 | DIA-10 | Diagnostic reports | Plain-language explanations, technical evidence, export and recent results | Not started |
 | DIA-11 | Public alpha validation | Full applicable CI, staging tests on shared hosting and VPS, security review, performance evidence, ZIP, documentation | Not started |
@@ -42,6 +42,10 @@ The owner directed review and polishing of existing functionality before adding 
 ## Plugin Check remediation before DIA-08
 
 Owner directed that the 2026-12-18 Plugin Check findings be addressed in several batches. Baseline: 539 findings (220 errors, 319 warnings). PC-01–08 are corrective work, not new DIA milestones. PC-01 input normalization targets 244 findings; actual counts require fresh Plugin Check. See [PC-01 scope](../docs/PC-01-scope.md) and [handover](handovers/PC-01-2026-12-18.md). PC-02 nonce/capabilities and PC-03 SQL/connection safety combined at owner request, implemented in v0.0.58; see [handover](handovers/PC-02-03-2026-12-18.md). PC-04 output escaping implemented v0.0.59; see [handover](handovers/PC-04-2026-12-18.md). Fresh manual Plugin Check needed; next PC-05 internationalization; PC-06 filesystem/native APIs; PC-07 metadata/licensing (owner choice); PC-08 residual scanner review and verification. Routine CI remains manual-only; no active live diagnostic or mutation authorized.
+
+## DIA-08 approved first implementation
+
+Owner chose Option D and approved CO-08, CO-09, CO-10, CO-12, CO-13, CO-14, CO-15, CO-16 and CO-18 only. The first implementation adds WordPress > Core Optimization with nine native-style switches, defaults off and individual reversal. Restrict changes to one reviewed published page, exact resources, native hooks and explicit save; no automatic enable, deletion, global buffering, or speculative enabling. Conditional controls reserved for later owner selection. Manual active validation and compatibility/performance evidence remain open; see [DIA-08.01](handovers/DIA-08-01-2026-12-20.md). Original milestone count remains 8/12.
 
 ## Scope discipline
 
