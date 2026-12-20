@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.75", "Expected reviewed five-section Optimization promotion.")
-    prior = "0.0.74"
+    require(TARGET == "0.0.76", "Expected reviewed optimizer navigation correction.")
+    prior = "0.0.75"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1215,7 +1215,7 @@ def main():
                     require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
                             "Frontend presentation leaked into another view.")
             require("wpi-core-optimization" not in other.ids and "wp-internals-optimization-js" not in other.ids and "wp-internals-optimization-policies-js" not in other.ids and "wpi-policy-optimization" not in other.ids, "Optimization presentation leaked into another view.")
-        opt_raw = c.request(base + "&wpi_view=optimization" + ("&wpi_opt_section=resources" if version == TARGET else ""))
+        opt_raw = c.request(base + "&wpi_view=optimization&wpi_opt_section=resources")
         opt = Page(opt_raw)
         require(opt.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
                 and opt.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
@@ -1234,44 +1234,85 @@ def main():
             c.opt_baseline = snapshot
         else:
             require(c.opt_baseline == snapshot, "Saved optimization settings changed; no reset attempted.")
+        require("wpi-opt-page" in opt.selects and all(marker in opt_raw for marker in
+                (b'data-opt-image="browse"', b'data-opt-image="upload"', b'data-opt-fonts', b'data-opt-font-upload',
+                 b'data-opt-assets', b'data-opt-search', b'data-opt-endpoint')), "Optimizer resource selectors unavailable.")
+        require("tmpl-media-frame" in opt.ids, "Native Media Library frame templates unavailable.")
+        link = url(opt.ids.get("wp-internals-optimization-js", {}).get("src", ""))
+        require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-selectors.js"
+                and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-selectors.js"],
+                "Optimizer selector module differs from pinned archive.")
+        print("PASS: resource rules unchanged, native Media Library and exact selector module; GET only.", flush=True)
+        policy_tabs = ("core","javascript","css","assets")
+        policy_snapshots = {}
+        def policy_snapshot(policy, section, keys):
+            require(policy.ids.get("wpi-policy-optimization", {}).get("data-opt-policy-section") == section,
+                    "Policy section unavailable.")
+            states = []
+            for key in keys:
+                switch = policy.ids.get("wpi-policy-" + key, {})
+                require(switch.get("role") == "switch" and switch.get("type") == "checkbox", "Policy switch unavailable.")
+                states.append("checked" in switch)
+            revisions = {f["fields"].get("wpi_policy_revision", {}).get("value", "") for f in policy.forms
+                         if f["fields"].get("action", {}).get("value") == "wpi_opt_policy"}
+            require(len(revisions) == 1 and re.fullmatch(r"[a-f0-9]{64}", next(iter(revisions))) is not None,
+                    "Policy configuration revision unavailable.")
+            return (next(iter(revisions)), tuple(states), policy.ids["wpi-policy-optimization"].get("data-opt-policy-count"))
+        def read_fragment(section):
+            nonce = root.get("data-wpi-nav-nonce", "")
+            require(re.fullmatch(r"[a-zA-Z0-9]{10}", nonce) is not None, "Navigation nonce unavailable.")
+            packet = json.loads(c.request(base + "&wpi_view=optimization&wpi_opt_section=" + section,
+                                         nav_nonce=nonce, stage="Read-only optimization fragment"))
+            require(packet.get("success") is True and packet.get("data", {}).get("version") == version,
+                    "Optimization navigation response not confirmed.")
+            html = packet["data"].get("html", "").encode("utf-8")
+            frag = Page(html)
+            require(frag.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
+                    and frag.ids["wpi-dashboard"].get("data-wpi-version") == version
+                    and "wpadminbar" not in frag.ids and "tmpl-media-frame" not in frag.ids
+                    and b"data-wpi-opt-menu" in html and b"<script" not in html.lower(),
+                    "Optimizer fragment chrome, native disclosure or markup differs.")
+            require(all(any("wpi_opt_section="+tab in link["href"] for link in frag.links) for tab in policy_tabs+("resources",)),
+                    "Five-section fragment links unavailable.")
+            return frag
+        for section, keys in (
+            ("core",("emoji","embeds","dashicons","migrate","blocks","global_styles","revisions","autosave","heartbeat_admin","heartbeat_front")),
+            ("javascript",("defer","async","footer","min_js")),
+            ("css",("min_css",)),
+            ("assets",("unload_js","unload_css"))):
+            policy_raw = c.request(base + "&wpi_view=optimization&wpi_opt_section=" + section)
+            policy = Page(policy_raw)
+            require(policy.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+                    and policy.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization",
+                    "Policy section unavailable.")
+            policy_snapshots[section] = policy_snapshot(policy, section, keys)
+            require("wpi-core-optimization" not in policy.ids and "wp-internals-optimization-js" not in policy.ids,
+                    "Resource selector module leaked into a policy section.")
+            if section == "core":
+                require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")
+            else:
+                require(b'data-policy-discover' in policy_raw and b'data-policy-candidate' in policy_raw, "Asset candidate selection unavailable.")
+            link = url(policy.ids.get("wp-internals-optimization-policies-js", {}).get("src", ""))
+            require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-policies.js"
+                    and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-policies.js"],
+                    "Policy selector module differs from pinned archive.")
+            if version == TARGET:
+                require("tmpl-media-frame" in policy.ids and b"data-wpi-opt-menu" in policy_raw,
+                        "Persistent native media templates or compact navigation unavailable.")
+                require(policy_snapshot(read_fragment(section), section, keys) == policy_snapshots[section],
+                        "Policy fragment differs from native screen.")
+        if capture:
+            c.policy_baseline = policy_snapshots
+        else:
+            require(c.policy_baseline == policy_snapshots, "Saved policy configuration changed; no reset attempted.")
         if version == TARGET:
-            require("wpi-opt-page" in opt.selects and all(marker in opt_raw for marker in
-                    (b'data-opt-image="browse"', b'data-opt-image="upload"', b'data-opt-fonts', b'data-opt-font-upload',
-                     b'data-opt-assets', b'data-opt-search', b'data-opt-endpoint')), "Optimizer resource selectors unavailable.")
-            require("tmpl-media-frame" in opt.ids, "Native Media Library frame templates unavailable.")
-            link = url(opt.ids.get("wp-internals-optimization-js", {}).get("src", ""))
-            require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-selectors.js"
-                    and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-selectors.js"],
-                    "Optimizer selector module differs from pinned archive.")
-            print("PASS: Resource Optimization transferred without changing saved rules, native media controls and exact selector module; GET only.", flush=True)
-            policy_tabs = ("core","javascript","css","assets")
-            for section, keys in (
-                ("core",("emoji","embeds","dashicons","migrate","blocks","global_styles","revisions","autosave","heartbeat_admin","heartbeat_front")),
-                ("javascript",("defer","async","footer","min_js")),
-                ("css",("min_css",)),
-                ("assets",("unload_js","unload_css"))):
-                policy_raw = c.request(base + "&wpi_view=optimization&wpi_opt_section=" + section)
-                policy = Page(policy_raw)
-                require(policy.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
-                        and policy.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
-                        and policy.ids.get("wpi-policy-optimization", {}).get("data-opt-policy-section") == section
-                        and policy.ids["wpi-policy-optimization"].get("data-opt-policy-count") == "0",
-                        "Policy section or new default state unavailable.")
-                require("wpi-core-optimization" not in policy.ids and "wp-internals-optimization-js" not in policy.ids
-                        and "tmpl-media-frame" not in policy.ids, "Resource media presentation leaked into a policy section.")
-                for key in keys:
-                    switch = policy.ids.get("wpi-policy-" + key, {})
-                    require(switch.get("role") == "switch" and switch.get("type") == "checkbox" and "checked" not in switch, "New default-off policy switch unavailable.")
-                if section == "core":
-                    require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")
-                else:
-                    require(b'data-policy-discover' in policy_raw and b'data-policy-candidate' in policy_raw, "Asset candidate selection unavailable.")
-                link = url(policy.ids.get("wp-internals-optimization-policies-js", {}).get("src", ""))
-                require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-policies.js"
-                        and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-policies.js"],
-                        "Policy selector module differs from pinned archive.")
-                require(all(any("wpi_opt_section="+tab in a["href"] for a in policy.links) for tab in policy_tabs+("resources",)), "Five-section navigation unavailable.")
-            print("PASS: all five Optimization sections; 17 new switches off, revision acknowledgement, exact policy JS; GET only.", flush=True)
+            require("tmpl-media-frame" in page.ids, "Persistent media templates absent on entry from Core.")
+            frag = read_fragment("resources")
+            require("wpi-core-optimization" in frag.ids and "wpi-opt-page" in frag.selects
+                    and all(("checked" in frag.ids.get("wpi-opt-"+key, {})) == state for key, state in
+                        zip(("co08","co09","co10","co12","co13","co14","co15","co16","co18"),switches)),
+                    "Resource optimization fragment differs from saved screen.")
+            print("PASS: five authenticated AJAX fragments, compact native disclosure, persistent media templates and unchanged policy/resource switches; GET only.", flush=True)
         # Verify all existing live presentation scripts without executing them.
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version

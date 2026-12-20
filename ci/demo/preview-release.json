@@ -1,8 +1,8 @@
 {
   "target": {
-    "version": "0.0.75",
-    "source_commit": "1400998a43af3fc01afd8a04d2f670e1beafad25",
-    "plugin_tree": "e53c8acf85bbb70d4cbf4865d3cde60c9d70f486",
+    "version": "0.0.76",
+    "source_commit": "505e260c873e6c83ca865300932d1c9f5b387671",
+    "plugin_tree": "e16cd0d3c367c59410323dc59af86f28ef225008",
     "sha256": null
   },
   "recovery": {
@@ -74,6 +74,7 @@
     "0.0.71": "836ad1c413a9bd212656d8b73a81165a3c6d6fbe6175a09b1837145fe6f4de06",
     "0.0.72": "f448c861d556edba90f30ece200e6e36e122a7756d4ece9f11ea6baa79afd5cf",
     "0.0.73": "adfa84006aeb99343f1d63f85a930f3e6bec2e22610b1beb424baf55875c29e4",
-    "0.0.74": "1a3a775b0a8218c8fe1dbc94dfd1d79fa18db4bff40cb885701b252b268313d2"
+    "0.0.74": "1a3a775b0a8218c8fe1dbc94dfd1d79fa18db4bff40cb885701b252b268313d2",
+    "0.0.75": "ae2ac84dc251182fa48494873639ed943dc11f14c95510d5c7aa85faa8a4fe16"
   }
 }
