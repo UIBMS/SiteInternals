@@ -9,8 +9,6 @@ use UIBMS\WPInternals\Support\RequestInput;
 final class PolicyRuntime
 {
     private static $core=array();
-    private static $advanced=array();
-    private static $applied=array();
 
     public static function register(): void
     {
@@ -87,13 +85,9 @@ final class PolicyRuntime
     public static function frontend(): void
     {
         if (!self::publicPage()) return;
-        $configs=PolicySettings::read();$page=(int)get_queried_object_id();
-        foreach ($configs as $section=>$config) {
-            if (!$config['rules']||!PolicySettings::pageValid($config)||!Scope::matches($config)) continue;
-            if ($section==='core') self::$core=$config['rules'];
-            else self::$advanced+= $config['rules'];
-        }
-        if (!self::$core&&!self::$advanced) return;
+        $config=PolicySettings::read()['core'];
+        if (!$config['rules']||!PolicySettings::pageValid($config)||!Scope::matches($config)) return;
+        self::$core=$config['rules'];
         $r=self::$core;$post=get_queried_object();$content=$post instanceof \WP_Post?$post->post_content:'';
         if (isset($r['emoji'])) {
             self::removeNative('wp_head','print_emoji_detection_script');
@@ -110,7 +104,7 @@ final class PolicyRuntime
             self::removeNative('wp_footer','wp_enqueue_global_styles');
         }
         if (isset($r['heartbeat_front'])) self::heartbeat((int)$r['heartbeat_front']);
-        if (array_intersect(array('embeds','dashicons','migrate'),array_keys(self::$core))||self::$advanced) {
+        if (array_intersect(array('embeds','dashicons','migrate'),array_keys(self::$core))) {
             add_action('wp_enqueue_scripts',array(self::class,'assets'),PHP_INT_MAX);
             add_action('wp_print_scripts',array(self::class,'assets'),PHP_INT_MAX);
             add_action('wp_print_styles',array(self::class,'assets'),PHP_INT_MAX);
@@ -130,37 +124,12 @@ final class PolicyRuntime
         return false;
     }
 
-    private static function eligibleAsset($registry,string $handle,string $source): bool
-    {
-        if (!self::registry($registry)||!in_array($handle,$registry->queue,true)||in_array($handle,(array)$registry->done,true)||self::dependent($registry,$handle)) return false;
-        $item=$registry->registered[$handle]??null;
-        return $item&&is_string($item->src??null)&&$item->src===$source&&empty($item->deps)&&empty($item->extra['before'])&&empty($item->extra['after'])&&empty($item->extra['data'])&&empty($item->extra['conditional'])&&empty($item->extra['strategy'])&&empty($item->textdomain)&&empty($item->translations_path);
-    }
-
     private static function coreDequeue($registry,string $handle,bool $style): void
     {
         if (!self::registry($registry)||!in_array($handle,$registry->queue,true)||in_array($handle,(array)$registry->done,true)||self::dependent($registry,$handle)) return;
         $item=$registry->registered[$handle]??null;
         if (!$item||!empty($item->extra['before'])||!empty($item->extra['after'])||!empty($item->extra['data'])) return;
         if ($style) wp_dequeue_style($handle);else wp_dequeue_script($handle);
-    }
-
-    /** Substitute only an existing same-package minified counterpart; no generated or rewritten files. */
-    public static function minified(string $url,string $extension): ?string
-    {
-        if (substr($url,-strlen('.min.'.$extension))==='.min.'.$extension) return null;
-        $candidate=substr($url,0,-strlen('.'.$extension)).'.min.'.$extension;
-        foreach (array(array(plugins_url('/'),WP_PLUGIN_DIR),array(get_theme_root_uri(),get_theme_root())) as $root) {
-            $prefix=rtrim($root[0],'/').'/';
-            if (strpos($url,$prefix)!==0) continue;
-            $base=realpath($root[1]);if ($base===false) return null;
-            $from=realpath($base.DIRECTORY_SEPARATOR.substr($url,strlen($prefix)));
-            $to=realpath($base.DIRECTORY_SEPARATOR.substr($candidate,strlen($prefix)));
-            if ($from===false||$to===false||strpos($from,$base.DIRECTORY_SEPARATOR)!==0||strpos($to,$base.DIRECTORY_SEPARATOR)!==0||dirname($from)!==dirname($to)||!is_file($from)||!is_file($to)||!is_readable($to)) return null;
-            $before=filesize($from);$after=filesize($to);
-            return is_int($before)&&is_int($after)&&$after>0&&$after<=$before?$candidate:null;
-        }
-        return null;
     }
 
     public static function assets(): void
@@ -171,25 +140,6 @@ final class PolicyRuntime
         if (isset(self::$core['migrate'])&&self::registry($wp_scripts)&&!in_array('jquery-migrate',$wp_scripts->queue,true)&&!in_array('jquery-migrate',(array)$wp_scripts->done,true)&&!self::dependent($wp_scripts,'jquery-migrate','jquery')) {
             $jquery=$wp_scripts->registered['jquery']??null;
             if ($jquery&&$jquery->deps===array('jquery-core','jquery-migrate')&&!in_array('jquery',(array)$wp_scripts->done,true)) $jquery->deps=array('jquery-core');
-        }
-        $counts=array();
-        foreach (self::$advanced as $id=>$rules) foreach (explode(';',$rules) as $rule) {list($handle)=explode('|',$rule,2);$type=in_array($id,array('min_css','unload_css'),true)?'style':'script';$key=$type.'|'.$handle;$counts[$key]=($counts[$key]??0)+1;}
-        foreach (self::$advanced as $id=>$rules) foreach (explode(';',$rules) as $rule) {
-            if (isset(self::$applied[$id.'|'.$rule])) continue;
-            list($handle,$source)=explode('|',$rule,2);
-            $style=in_array($id,array('min_css','unload_css'),true);$registry=$style?$wp_styles:$wp_scripts;
-            if ($counts[($style?'style':'script').'|'.$handle]!==1||!self::eligibleAsset($registry,$handle,$source)) continue;
-            if ($style&&(has_filter('style_loader_src')||has_filter('style_loader_tag')||!empty($registry->registered[$handle]->extra['path'])||!empty($registry->registered[$handle]->extra['rtl'])||!empty($registry->registered[$handle]->extra['alt'])||!empty($registry->registered[$handle]->extra['suffix'])||!in_array($registry->registered[$handle]->args??null,array(null,'','all'),true))) continue;
-            if (!$style&&(has_filter('script_loader_src')||has_filter('script_loader_tag'))) continue;
-            if ($id==='defer'||$id==='async') {if (!wp_script_add_data($handle,'strategy',$id)) continue;}
-            elseif ($id==='footer') {if (!wp_script_add_data($handle,'group',1)) continue;}
-            elseif ($id==='min_js'||$id==='min_css') {
-                $min=self::minified($source,$style?'css':'js');
-                if ($min===null) continue;
-                $registry->registered[$handle]->src=$min;
-            } elseif ($id==='unload_js') wp_dequeue_script($handle);
-            elseif ($id==='unload_css') wp_dequeue_style($handle);
-            self::$applied[$id.'|'.$rule]=true;
         }
     }
 }
