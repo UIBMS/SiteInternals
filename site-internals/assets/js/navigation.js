@@ -9,9 +9,9 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend']);
+    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization']);
     const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
-    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload']);
+    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_optimization']);
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
