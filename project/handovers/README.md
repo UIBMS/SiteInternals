@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | DIA-08.09 | [Readable discovered asset identities](DIA-08-09-2026-12-20.md) |
 | 2026-12-20 | DIA-08.08 | [Unified optimizer scope and asset selection](DIA-08-08-2026-12-20.md) |
 | 2026-12-20 | DIA-08.07 | [Optimizer autosave endpoint and inline feedback](DIA-08-07-2026-12-20.md) |
 | 2026-12-20 | DIA-08.06 | [Editable optimizer controls and autosave correction](DIA-08-06-2026-12-20.md) |
