@@ -12,10 +12,12 @@ First public alpha target: 0.1.0; development begins at 0.0.1. Original DIA-00�
 | DIA-05 | PHP Diagnostics and Upgrade Advisor | PHP/DB/WP version lifecycle, compatibility and staged upgrade guidance | [Completed](handovers/DIA-05-consolidation-2026-12-04.md) |
 | DIA-06 | Theme and plugin diagnostics | Bounded inventory, native update preferences and confirmed updates, grouped navigation, manual component advisories, safe attribution, responsive presentation and asynchronous administration | [Completed](handovers/DIA-06-completion-2026-12-05.md) |
 | DIA-07 | Frontend diagnostics | Selected-page HTML/CSS/JS and dependencies, size and source scope; no global buffering | [Completed implementation and demo acceptance](handovers/DIA-07-2026-12-18.md); owner functional review pending |
-| DIA-08 | WordPress Optimizer | Opt-in native hooks, conflict detection, individual reversible controls and comparison tests | In progress — [DIA-08.10](handovers/DIA-08-10-2026-12-20.md) narrows scope to ten native Core controls; functional acceptance pending |
+| DIA-08 | WordPress Optimizer | Opt-in native hooks, conflict detection, individual reversible controls and comparison tests | Feature scope frozen — [DIA-08.10](handovers/DIA-08-10-2026-12-20.md) retains ten native Core controls; functional acceptance pending |
 | DIA-09 | Safe remediation engine | Preview, permissions, authorization, safeguards, bounded execution, verify, audit | Not started |
-| DIA-10 | Diagnostic reports | Plain-language explanations, technical evidence, export and recent results | Not started |
+| DIA-10 | Diagnostic reports | Plain-language explanations, technical evidence, export and recent results | [Implemented and demo page verified](handovers/DIA-10-2026-12-20.md); export interaction/functional acceptance pending |
 | DIA-11 | Public alpha validation | Full applicable CI, staging tests on shared hosting and VPS, security review, performance evidence, ZIP, documentation | Not started |
+
+Owner-approved sequencing (2026-12-20): implement DIA-10 before DIA-09. Reporting is one selectable Full Site Report page under Site Health only; no individual export actions on diagnostic pages. Temporary live observations are not retained by this batch.
 
 ## Owner-approved additions and refinements
 
