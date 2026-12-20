@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-08.07 — Optimizer autosave endpoint and inline switch feedback v0.0.79; source/demo merged; active live replacement verified |
-| Main / demo branch plugin version | 0.0.79 / 0.0.79; identical pinned product tree `233d5a291cf2ba59c0902b1b1194112e82b156bd` under site-internals |
-| Software PRs | [#233](https://github.com/UIBMS/SiteInternals/pull/233) main merged; [#234](https://github.com/UIBMS/SiteInternals/pull/234) demo merged |
-| Applicable validation | No CI tests; Node/Python syntax, mocked local policy and resource save flows, exact source readback, PHP packaging syntax, archive/recovery, five authenticated AJAX fragments, inline feedback and scope markup, unchanged saved settings verified. Real browser and live save POST remain unexercised. |
-| Live demo | v0.0.79 active, verified 2026-12-20 10:08:24 UTC via [run 50611285196](https://github.com/UIBMS/SiteInternals/actions/runs/50611285196), job 156167995437. In-place replacement; no activation or settings action. |
-| Latest software handover | [DIA-08.07](handovers/DIA-08-07-2026-12-20.md) — Optimizer autosave endpoint and inline feedback |
+| Latest software batch | DIA-08.08 — Unified optimizer scope and asset selection v0.0.80; active demo replacement verified |
+| Main / demo branch plugin version | 0.0.80 / 0.0.80; identical pinned product tree `759f9b6015df2a345f698f56b69a502f4bd77c10` under site-internals |
+| Software PRs | [#236](https://github.com/UIBMS/SiteInternals/pull/236) main merged; [#237](https://github.com/UIBMS/SiteInternals/pull/237) demo merged |
+| Applicable validation | No CI tests; Node/Python syntax, exact source readback, PHP packaging syntax, recovery and ZIP, five authenticated AJAX fragments, unchanged saved settings verified. Real browser save and runtime effects remain unexercised. |
+| Live demo | v0.0.80 active, verified 2026-12-20 10:27:38 UTC via [run 50613165791](https://github.com/UIBMS/SiteInternals/actions/runs/50613165791), job 156173899999. In-place replacement; no activation or settings action. |
+| Latest software handover | [DIA-08.08](handovers/DIA-08-08-2026-12-20.md) — Unified optimizer scope and asset selection |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
 
 ## Working state
+
+- DIA-08.08: owner consolidated the proposed optimizer restructuring into v0.0.80. Global Core default for new configurations; existing single-page grants retain their prior scope until explicitly changed. Shared scope and separate asset discovery for published pages, posts and public custom types; homepage, type, archive/category, selected content and exclusions. Shared discovered JS/CSS inventory, up to six eligible exact asset identities per operation, runtime native registry checks and conflict guards. Confirmed switch visuals and existing five-second feedback. Scope selection/search bounded; resource hints retain one selection per control. Deployment verified read-only. Live saving, discovery and actual runtime compatibility not exercised.
 
 - DIA-08.07: owner reported controls did not persist after refresh. Hidden `action` input shadowed the native form URL and caused the autosave initializer to exit early. Read the actual action attribute, add per-switch Saving/Active/Disabled/Configuration required/Not saved feedback and five-second success expiry, and move public page scope before controls. Newly attempted public switches without scope remain off with a prompt to select a page; independent Core controls can save without a page. Runtime eligibility and optimistic concurrency unchanged. No CI tests, no live optimization POST. v0.0.79 demo replacement verified.
 
@@ -89,14 +91,14 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 
 - POL-05 observes native MySQL/MariaDB aggregate counters only, subject to permissions and identifiable server scope; custom routing/drop-ins unsupported. No application query trace, persistent database history, host certification or live observation exercised during deployment. POL-06 maintenance and POL-07 autoload review remain separate from database monitoring.
 
-- DIA-08 has started; approved low-risk, Core and scoped advanced runtime controls remain unchanged in v0.0.79. DIA-08 through DIA-11 remain incomplete; optimizer active functional acceptance, safe remediation, report export and alpha certification are open. WPDI-06 deferred; no scope expansion without approval.
+- DIA-08 has started; approved low-risk, Core and scoped advanced runtime controls use the expanded opt-in scope in v0.0.80. DIA-08 through DIA-11 remain incomplete; optimizer active functional acceptance, safe remediation, report export and alpha certification are open. WPDI-06 deferred; no scope expansion without approval.
 - POL-03 persistent collection supports a native single-site 64-bit candidate only; custom DB drop-ins/persistent connections unsupported; no history reset/delete UI. Disposable benchmarks are not real-host latency or resource certification. No live passive collection test authorized.
 - Real-host wildcard DNS/domain mapping/multiple networks, restricted shared hosting, physical devices, assistive technology and production performance/security/release validation remain open. No universal certification. Existing measurement/sample/retention bounds and limitations are defined in the approved specifications and batch records, not inferred from old baseline summaries.
 - CI artifacts have seven-day intermediate retention. Account-level branch protection and measured CI billing savings remain unverified. GPL-2.0-or-later accepted; public release, naming clearance and support claims remain unresolved.
 
 ## Next exact action
 
-Live v0.0.79 replacement verified. Owner manually checks optimizer editability and automatic save/reload persistence, mobile navigation, AJAX transitions and picker/upload workflows on approved disposable resources. The deployment used read-only verification only; actual browser save POST and active optimization effects remain untested. Obtain explicit authorization before assistant-initiated active live tests. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Any further optimization expansion requires a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
+Live v0.0.80 replacement verified. Owner manually checks optimizer editability and automatic save/reload persistence, mobile navigation, AJAX transitions and picker/upload workflows on approved disposable resources. The deployment used read-only verification only; actual browser save POST and active optimization effects remain untested. Obtain explicit authorization before assistant-initiated active live tests. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Any further optimization expansion requires a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
 
 ## Record maintenance
 
