@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-08.08 — Unified optimizer scope and asset selection v0.0.80; active demo replacement verified |
-| Main / demo branch plugin version | 0.0.80 / 0.0.80; identical pinned product tree `759f9b6015df2a345f698f56b69a502f4bd77c10` under site-internals |
-| Software PRs | [#236](https://github.com/UIBMS/SiteInternals/pull/236) main merged; [#237](https://github.com/UIBMS/SiteInternals/pull/237) demo merged |
+| Latest software batch | DIA-08.09 — Readable discovered asset identities v0.0.81; active demo replacement verified |
+| Main / demo branch plugin version | 0.0.81 / 0.0.81; identical pinned product tree `23899e7836d9755f4306a56536a30291b36f6290` under site-internals |
+| Software PRs | [#239](https://github.com/UIBMS/SiteInternals/pull/239) main merged; [#240](https://github.com/UIBMS/SiteInternals/pull/240) demo merged |
 | Applicable validation | No CI tests; Node/Python syntax, exact source readback, PHP packaging syntax, recovery and ZIP, five authenticated AJAX fragments, unchanged saved settings verified. Real browser save and runtime effects remain unexercised. |
-| Live demo | v0.0.80 active, verified 2026-12-20 10:27:38 UTC via [run 50613165791](https://github.com/UIBMS/SiteInternals/actions/runs/50613165791), job 156173899999. In-place replacement; no activation or settings action. |
-| Latest software handover | [DIA-08.08](handovers/DIA-08-08-2026-12-20.md) — Unified optimizer scope and asset selection |
+| Live demo | v0.0.81 active, verified 2026-12-20 10:35:10 UTC via [run 50613913613](https://github.com/UIBMS/SiteInternals/actions/runs/50613913613), job 156176243885. In-place replacement; no activation or settings action. |
+| Latest software handover | [DIA-08.09](handovers/DIA-08-09-2026-12-20.md) — Readable discovered asset identities |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
 
 ## Working state
+
+- DIA-08.09: owner reported unnamed inline assets in optimization inventory. Bounded inline type/signature recognition, observed HTML identifiers and fingerprint; numbered fallback, hashed filename origin uncertainty, separate JavaScript/CSS filtering, protected inline rows, and searchable metadata. No arbitrary code or data values exposed, no changes to native runtime eligibility, theme tokens or other dashboards. v0.0.81 deployed and read-only verified; actual new discovery and visual review pending. No CI tests.
 
 - DIA-08.08: owner consolidated the proposed optimizer restructuring into v0.0.80. Global Core default for new configurations; existing single-page grants retain their prior scope until explicitly changed. Shared scope and separate asset discovery for published pages, posts and public custom types; homepage, type, archive/category, selected content and exclusions. Shared discovered JS/CSS inventory, up to six eligible exact asset identities per operation, runtime native registry checks and conflict guards. Confirmed switch visuals and existing five-second feedback. Scope selection/search bounded; resource hints retain one selection per control. Deployment verified read-only. Live saving, discovery and actual runtime compatibility not exercised.
 
