@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.86
+ * Version: 0.0.87
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -182,3 +182,4 @@ add_action('admin_post_wpi_security',static function(){
     require_once __DIR__.'/src/Admin/SecurityView.php';
     Admin\SecurityView::handle();
 });
+

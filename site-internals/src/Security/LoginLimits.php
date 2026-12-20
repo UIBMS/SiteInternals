@@ -10,9 +10,11 @@ final class LoginLimits
 {
     private static $rules=array();
     private static $blocked=null;
-    public static function register(array $rules): void
+    private static $client=array();
+    public static function register(array $rules,array $state): void
     {
-        if (!Policy::directPeer()) return;
+        if (!Policy::directPeer($state)) return;
+        self::$client=$state['client'];
         self::$rules=$rules;
         add_filter('authenticate',array(self::class,'authenticate'),PHP_INT_MAX,3);
         add_filter('wp_authenticate_user',array(self::class,'beforePassword'),1,1);
@@ -21,7 +23,7 @@ final class LoginLimits
     private static function peer(): ?string
     {
         if (($GLOBALS['pagenow']??'')!=='wp-login.php'||RequestInput::server('REQUEST_METHOD','')!=='POST'||(defined('XMLRPC_REQUEST')&&XMLRPC_REQUEST)||(defined('REST_REQUEST')&&REST_REQUEST)||wp_doing_ajax()) return null;
-        $ip=RequestInput::server('REMOTE_ADDR','');
+        $ip=ClientAddress::address(self::$client);
         if (!is_string($ip)||!filter_var($ip,FILTER_VALIDATE_IP)) return null;
         $packed=inet_pton($ip);
         return $packed===false?null:hash_hmac('sha256',$packed,wp_salt('auth'));
@@ -60,3 +62,4 @@ final class LoginLimits
         });
     }
 }
+

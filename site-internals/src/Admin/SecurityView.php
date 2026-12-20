@@ -2,8 +2,11 @@
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
 require_once dirname(__DIR__).'/Security/Policy.php';
+require_once dirname(__DIR__).'/Security/ServerRules.php';
+require_once dirname(__DIR__).'/Security/ClientAddress.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Security\Policy;
+use UIBMS\WPInternals\Security\ServerRules;
 use UIBMS\WPInternals\Support\RequestInput;
 
 /** Single-page, native opt-in security controls. Shared optimizer presentation. */
@@ -20,7 +23,7 @@ final class SecurityView
                 'admin_https'=>array(__('Enforce admin HTTPS','site-internals'),__('Require secure administration and login when this request and both configured site addresses already use HTTPS.','site-internals'),'lock')
             ),
             __('Login protection','site-internals')=>array(
-                'login_url'=>array(__('Custom login URL','site-internals'),__('Use a verified alternate login route. Anonymous direct login/admin requests return 404; essential AJAX and form endpoints remain available. Review integrations and use the recovery constant if needed.','site-internals'),'link'),
+                'login_url'=>array(__('Custom login URL','site-internals'),__('Use a verified alternate login route. Anonymous direct login/admin requests return 404; essential AJAX and form endpoints remain available. Review integrations and retain independent recovery access.','site-internals'),'link'),
                 'rate'=>array(__('Login rate limiting','site-internals'),__('Limit native interactive login to five failures per client address in a fixed 60-second window. Requires trustworthy server client addresses.','site-internals'),'clock'),
                 'lockout'=>array(__('Temporary login lockout','site-internals'),__('Limit native interactive login after ten failures in a fixed 15-minute window. Shared addresses can affect several users. No account lockout.','site-internals'),'lock'),
                 'login_errors'=>array(__('Generic login errors','site-internals'),__('Return a generic message for native login errors without identifying which credentials failed.','site-internals'),'shield')
@@ -69,21 +72,22 @@ final class SecurityView
     }
     private static function explanation(string $id,array $state): string
     {
-        if (isset(Policy::ALIASES[$id])) {
-            $aliases=Policy::aliases();
-            return isset($aliases[$id])?sprintf(__('Host-declared alias: /%s/. Enable only after the host has verified the internal static mapping and original-URL redirects.','site-internals'),$aliases[$id]):__('Ask the host to configure a static-only alias and original-URL redirects, then declare it in UIBMS_WPI_SECURITY_ALIASES in wp-config.php.','site-internals');
+        if (isset(Policy::ALIASES[$id])||in_array($id,Policy::HOST,true)) {
+            if (!ServerRules::supports($id,$state)) return __('Requires a compatible, writable Apache/LiteSpeed root .htaccess. No automatic server changes are available here.','site-internals');
+            if (isset(Policy::ALIASES[$id])) return sprintf(__('Static alias: /%s/. Original URLs stay available. Not an access-control boundary.','site-internals'),ServerRules::SLUGS[$id]);
+            return __('Site Internals installs and checks its own reversible server rule on activation. Verification covers a limited synthetic request.','site-internals');
         }
-        if ($id==='rate'||$id==='lockout') return __('Set UIBMS_WPI_SECURITY_DIRECT_CLIENT_IP to true only after confirming REMOTE_ADDR is the client address or has been securely normalized by your host. Limits fail open if the bounded counter or database lock is unavailable.','site-internals');
-        if ($id==='login_url') return __('Configure the slug, verify the route, then enable. Verification confirms route reachability only, not a successful login. Keep wp-config.php access available for emergency recovery.','site-internals');
+        if ($id==='rate'||$id==='lockout') return __('Select a trusted client address source below. Limits fail open if the address, bounded counter or database lock is unavailable.','site-internals');
+        if ($id==='login_url') return __('Configure the slug, verify the route, then enable. Verification confirms reachability only, not a successful login. Retain hosting-panel access for recovery.','site-internals');
         if ($id==='admin_https'||$id==='hsts') return __('Requires an HTTPS administration request and HTTPS site configuration; confirm certificate and proxy behavior first.','site-internals');
         return '';
     }
     public static function render(callable $icon): void
     {
         $allowed=Policy::allowed();$state=$allowed?Policy::read():Policy::blank();$valid=$allowed&&Policy::valid($state);
-        $host=$allowed?Policy::hostControls():array();$configured=count($state['rules']);$enabled=0;foreach (array_keys($state['rules']) as $id) if (Policy::effective($state,$id)) ++$enabled;
+        $intact=$allowed&&ServerRules::matches($state);$configured=count($state['rules']);$enabled=0;foreach (array_keys($state['rules']) as $id) if (Policy::effective($state,$id)&&(!in_array($id,ServerRules::ids(),true)||$intact)) ++$enabled;
         $result=RequestInput::get('wpi_security_result','');
-        $messages=array('saved'=>__('Settings saved.','site-internals'),'stale'=>__('Settings changed in another request. Review before retrying.','site-internals'),'review'=>__('Nothing was applied. Complete the required configuration or recovery review first.','site-internals'),'busy'=>__('Another operation is in progress or the database lock is unavailable. No settings were changed.','site-internals'),'invalid'=>__('Nothing was applied. Review the selected settings.','site-internals'),'unconfirmed'=>__('The saved configuration could not be confirmed. Reload before retrying.','site-internals'));
+        $messages=array('saved'=>__('Settings saved.','site-internals'),'stale'=>__('Settings changed in another request. Review before retrying.','site-internals'),'review'=>__('Nothing was applied. Complete the required configuration or recovery review first.','site-internals'),'busy'=>__('Another operation is in progress or the database lock is unavailable. No settings were changed.','site-internals'),'invalid'=>__('Nothing was applied. Review the selected settings.','site-internals'),'unconfirmed'=>__('The saved configuration could not be confirmed. Reload before retrying.','site-internals'),'restricted'=>__('The host does not permit the required operation or the preliminary check failed. The rule was not enabled.','site-internals'),'drift'=>__('The server-rule block changed outside Site Internals. No overwrite was attempted. Review the recovery instructions.','site-internals'),'verification_failed'=>__('Verification failed. The previous configuration was retained or restored.','site-internals'),'recovery'=>__('Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.','site-internals'));
         ?>
         <section id="wpi-security" class="wpi-opt-workspace" data-wpi-security>
             <header class="wpi-opt-heading">
@@ -93,22 +97,18 @@ final class SecurityView
             <?php if (!$allowed): ?><p class="panel"><?php esc_html_e('These controls require a permitted administrator on a single-site installation.','site-internals'); ?></p><?php return; endif; ?>
             <p data-security-save-status role="status" aria-live="polite" class="wpi-muted"><?php esc_html_e('Automatic saving requires JavaScript.','site-internals'); ?></p>
             <?php if (is_string($result)&&isset($messages[$result])): ?><div class="wpi-notice" role="status" <?php if ($result==='saved'): ?>data-wpi-success<?php endif; ?>><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
-            <?php if (Policy::bypass()||($configured&&!$valid)): ?><p class="wpi-notice"><?php esc_html_e('Security runtime is bypassed or site identity changed. Saved rules are not running. Restore defaults or review your recovery configuration.','site-internals'); ?></p><?php endif; ?>
-            <div class="wpi-opt-summary"><section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Available controls','site-internals'); ?></p><strong><?php echo esc_html((string)count(Policy::IDS)); ?></strong></div></section><section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html((string)$enabled); ?></strong></div></section></div>
+            <?php if (Policy::bypass()||($configured&&!$valid)): ?><p class="wpi-notice"><?php esc_html_e('WordPress security runtime is bypassed or site identity changed. Managed server rules may remain in effect. Restore defaults or review recovery.','site-internals'); ?></p><?php endif; ?>
+            <?php if ($state['managed']&&!$intact): ?><p class="wpi-notice"><?php esc_html_e('Managed server rules cannot be confirmed. Review recovery before changing these controls.','site-internals'); ?></p><?php endif; ?>
+            <div class="wpi-opt-summary"><section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Security controls','site-internals'); ?></p><strong><?php echo esc_html((string)count(Policy::IDS)); ?></strong></div></section><section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html((string)$enabled); ?></strong></div></section></div>
             <?php $index=0;foreach (self::catalogue() as $heading=>$items): $index++; ?>
                 <details id="wpi-security-group-<?php echo esc_attr((string)$index); ?>" class="panel wpi-opt-group wpi-security-group" <?php if ($index<=2): ?>open<?php endif; ?>>
                     <summary class="wpi-security-summary"><span><?php $icon('layers'); echo esc_html($heading); ?></span></summary>
-                    <?php foreach ($items as $id=>$item): $on=isset($state['rules'][$id]);$hostOnly=in_array($id,Policy::HOST,true); ?>
-                        <?php if ($hostOnly): ?>
-                            <div class="wpi-opt-row wpi-security-row"><div class="wpi-opt-row-icon"><?php $icon($item[2]); ?></div><strong class="wpi-opt-name"><?php echo esc_html($item[0]); ?></strong><div class="wpi-opt-description"><p><?php echo esc_html($item[1]); ?></p></div><div class="wpi-opt-switch-cell"><?php echo esc_html(in_array($id,$host,true)?__('Host declared','site-internals'):__('Host setup required','site-internals')); ?></div></div>
-                            <?php continue; ?>
-                        <?php endif; ?>
-                        <?php $available=$on||Policy::available($id,$state); ?>
+                    <?php foreach ($items as $id=>$item): $on=isset($state['rules'][$id]);$server=in_array($id,ServerRules::ids(),true);$active=Policy::effective($state,$id)&&(!$server||$intact);$available=$on||Policy::available($id,$state); ?>
                         <form class="wpi-opt-row wpi-security-row" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-security-toggle>
                             <?php self::fields($state,'toggle',$id); ?>
                             <div class="wpi-opt-row-icon"><?php $icon($item[2]); ?></div>
                             <label class="wpi-opt-name" for="wpi-security-<?php echo esc_attr($id); ?>"><?php echo esc_html($item[0]); ?></label>
-                            <div class="wpi-opt-description"><p id="wpi-security-help-<?php echo esc_attr($id); ?>"><?php echo esc_html($item[1]); ?></p><?php if (!$available||isset(Policy::ALIASES[$id])||in_array($id,array('login_url','rate','lockout'),true)||($on&&!Policy::effective($state,$id))): ?><p class="wpi-muted"><?php echo esc_html(($on&&!Policy::effective($state,$id)?__('Configured but inactive. ','site-internals'):'').self::explanation($id,$state)); ?></p><?php endif; ?></div>
+                            <div class="wpi-opt-description"><p id="wpi-security-help-<?php echo esc_attr($id); ?>"><?php echo esc_html($item[1]); ?></p><?php if (!$available||$server||in_array($id,array('login_url','rate','lockout'),true)||($on&&!$active)): ?><p class="wpi-muted"><?php echo esc_html(($on&&!$active?__('Configured; enforcement not confirmed. ','site-internals'):'').self::explanation($id,$state).($on&&$active&&$server?' '.__('Last activation verified the managed rule; current enforcement is not continuously tested.','site-internals'):'')); ?></p><?php endif; ?></div>
                             <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input role="switch" type="checkbox" id="wpi-security-<?php echo esc_attr($id); ?>" name="wpi_security_enabled" value="1" aria-describedby="wpi-security-help-<?php echo esc_attr($id); ?>" <?php checked($on); ?> <?php disabled(!$available); ?> data-security-confirmed="<?php echo esc_attr($on?'1':'0'); ?>"><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label><span data-security-switch-status class="wpi-opt-switch-status" role="status" aria-live="polite"></span><?php if ($available): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><?php endif; ?></div>
                         </form>
                         <?php if ($id==='login_url'): ?>
@@ -119,18 +119,28 @@ final class SecurityView
                                 <?php if (!$on&&!Policy::bypass()): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><a data-wpi-native target="_blank" rel="noopener noreferrer" href="<?php echo esc_url(add_query_arg('wpi_login_probe',wp_create_nonce('wpi_login_probe_'.$state['slug']),home_url('/'.$state['slug'].'/'))); ?>"><?php esc_html_e('Verify login route','site-internals'); ?></a><span class="wpi-muted"><?php esc_html_e('Refresh this page after verification.','site-internals'); ?></span><?php endif; ?>
                             </form>
                         <?php endif; ?>
+                        <?php if ($id==='lockout'): ?>
+                            <form method="post" class="wpi-security-login" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                                <?php self::fields($state,'client'); ?>
+                                <label for="wpi-security-client"><?php esc_html_e('Client address source','site-internals'); ?></label>
+                                <select id="wpi-security-client" name="wpi_security_slug" <?php disabled(Policy::bypass()); ?>>
+                                    <option value="none" <?php selected($state['client']['mode'],'none'); ?>><?php esc_html_e('Not configured','site-internals'); ?></option>
+                                    <option value="direct" <?php selected($state['client']['mode'],'direct'); ?>><?php esc_html_e('Direct / securely normalized (I confirm)','site-internals'); ?></option>
+                                    <option value="cloudflare" <?php selected($state['client']['mode'],'cloudflare'); ?>><?php esc_html_e('Cloudflare (verify edge addresses)','site-internals'); ?></option>
+                                </select>
+                                <button type="submit" <?php disabled(Policy::bypass()); ?>><?php esc_html_e('Apply / refresh','site-internals'); ?></button>
+                                <span class="wpi-muted"><?php esc_html_e('Select Direct only when the server reliably provides the visitor address. Cloudflare verifies the connection peer against its published ranges; refresh within 30 days. Changing source disables both limits until re-enabled.','site-internals'); ?></span>
+                            </form>
+                        <?php endif; ?>
                     <?php endforeach; ?>
-                    <?php if ($index===5): ?><p class="wpi-security-login wpi-muted"><?php esc_html_e('Host controls are declared with UIBMS_WPI_SECURITY_SERVER_CONTROLS in wp-config.php after the hosting provider verifies them. Site Internals does not edit server configuration.','site-internals'); ?></p><?php endif; ?>
                 </details>
             <?php endforeach; ?>
             <details class="panel wpi-security-guide">
                 <summary><?php esc_html_e('Compatibility and emergency recovery','site-internals'); ?></summary>
-                <p><?php esc_html_e('To disable all Site Internals security runtime rules, add the following constant above the WordPress bootstrap in wp-config.php. Removing it allows saved rules to run again; restore defaults before removing the bypass if necessary. Host rules and HSTS cached by browsers must be reverted separately.','site-internals'); ?></p>
-                <code>define('UIBMS_WPI_SECURITY_BYPASS', true);</code>
-                <p><?php esc_html_e('Host aliases require static-only internal mappings, original public asset redirects, no executable path aliases, independent rollback, and a standard single-site root layout. Example host declarations (only after verification):','site-internals'); ?></p>
-                <code>define('UIBMS_WPI_SECURITY_ALIASES', array('uploads' =&gt; 'media'));</code>
-                <p><code>define('UIBMS_WPI_SECURITY_SERVER_CONTROLS', array('directory_listing', 'upload_execution', 'sensitive_files'));</code></p>
-                <p><?php esc_html_e('These declarations do not install or verify server rules. A host must check collisions, HTTPS, static file handling, redirects, caches and CDN behavior before enabling aliases. Disable aliases and revert the host redirects together.','site-internals'); ?></p>
+                <p><?php esc_html_e('Use Restore defaults to turn off all Site Internals security options and remove its exact managed server-rule block. If you cannot log in, use your hosting panel to deactivate the plugin. Normal WordPress deactivation removes its managed server rules; filesystem-only deactivation may leave them in place.','site-internals'); ?></p>
+                <p><?php esc_html_e('If automatic removal is unavailable, use your hosting file manager to remove only the Site Internals Security marker block from the root .htaccess, preserving every other directive. Browser HSTS may remain cached until it expires.','site-internals'); ?></p>
+                <p><?php esc_html_e('Automatic server rules require a standard HTTPS single-site layout and compatible Apache/LiteSpeed configuration. Nginx-only, OpenLiteSpeed and restricted hosts require server-level support. No wp-config.php edit is needed.','site-internals'); ?></p>
+                <p><?php esc_html_e('Static aliases apply to eligible native asset URLs only. Original URLs, stored content and files remain unchanged. Review compatibility and clear affected caches after changing aliases. Custom locations and handlers may still require host configuration.','site-internals'); ?></p>
                 <p><?php esc_html_e('Review diagnostic evidence in WordPress, Plugins & Themes and Site Health. Full Site Report includes configuration only; it does not expose the login slug, aliases or client identifiers.','site-internals'); ?></p>
             </details>
             <p class="wpi-muted"><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_security')); ?>"><?php esc_html_e('Security configuration diagnostics','site-internals'); ?></a> · <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_vulnerabilities')); ?>"><?php esc_html_e('Known vulnerabilities','site-internals'); ?></a> · <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_integrity')); ?>"><?php esc_html_e('Core integrity','site-internals'); ?></a> · <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=report')); ?>"><?php esc_html_e('Full Site Report','site-internals'); ?></a></p>
@@ -138,3 +148,4 @@ final class SecurityView
         <?php
     }
 }
+

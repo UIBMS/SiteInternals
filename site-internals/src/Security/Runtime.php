@@ -34,11 +34,12 @@ final class Runtime
         if (isset($rules['rest_users'])) add_filter('rest_pre_dispatch',array(self::class,'restUsers'),10,3);
         if (isset($rules['author'])) add_action('template_redirect',array(self::class,'author'),0);
         if (isset($rules['login_errors'])) add_filter('login_errors',static function(){return esc_html__('Login failed. Check your credentials and try again.','site-internals');},PHP_INT_MAX);
-        if (isset($rules['rate'])||isset($rules['lockout'])) {require_once __DIR__.'/LoginLimits.php';LoginLimits::register($rules);}
+        if (isset($rules['rate'])||isset($rules['lockout'])) {require_once __DIR__.'/LoginLimits.php';LoginLimits::register($rules,$state);}
         if (array_intersect_key($rules,array_flip(array('hsts','frame','nosniff','referrer')))) add_filter('wp_headers',array(self::class,'headers'),100);
         if (array_intersect_key($rules,Policy::ALIASES)) {
-            self::$aliases=array_intersect_key(Policy::aliases(),$rules);
-            if (self::$aliases) {
+            self::$aliases=array_intersect_key(Policy::aliases($state),$rules);
+            require_once __DIR__.'/ServerRules.php';
+            if (self::$aliases&&ServerRules::present($state)) {
                 foreach (array('content_url','plugins_url','includes_url','script_loader_src','style_loader_src','wp_get_attachment_url') as $hook) add_filter($hook,array(self::class,'assetUrl'),100);
                 add_filter('wp_calculate_image_srcset',array(self::class,'srcset'),100);
             }
@@ -130,3 +131,4 @@ final class Runtime
         unset($entry);return $sources;
     }
 }
+
