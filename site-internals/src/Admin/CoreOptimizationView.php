@@ -35,10 +35,10 @@ final class CoreOptimizationView
         );
     }
 
-    private static function redirect(string $code): void
+    private static function redirect(string $code,string $revision=''): void
     {
         require_once __DIR__.'/Navigation.php';
-        Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=optimization&wpi_opt_section=resources&wpi_opt_result='.$code));
+        Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=optimization&wpi_opt_section=resources&wpi_opt_result='.$code),array('revision'=>$revision));
     }
 
     public static function handle(): void
@@ -68,12 +68,13 @@ final class CoreOptimizationView
             $next=array('page'=>0,'modified'=>'','context'=>'','paused'=>false,'rules'=>array());
             if ($rules) {
                 $post=OptSettings::page((int)$page);
-                if (OptSettings::bypass()||$post===null||RequestInput::post('wpi_opt_confirm','')!=='1') { self::redirect('review'); return; }
+                if (OptSettings::bypass()||$post===null) { self::redirect('review'); return; }
                 ksort($rules,SORT_STRING);
                 $next=array('page'=>(int)$page,'modified'=>$post->post_modified_gmt,'context'=>OptSettings::context(),'paused'=>false,'rules'=>$rules);
             }
         } else { self::redirect('invalid'); return; }
-        self::redirect(OptSettings::save($old,$next,$action)?'saved':'unconfirmed');
+        if (OptSettings::save($old,$next,$action)) self::redirect('saved',OptSettings::fingerprint($next));
+        else self::redirect('unconfirmed');
     }
 
     public static function render(callable $icon): void
@@ -86,7 +87,7 @@ final class CoreOptimizationView
             'saved'=>__('Optimization settings saved. Existing cached pages may need to expire or be purged manually.','site-internals'),
             'stale'=>__('Settings changed in another request. Review the current configuration before retrying.','site-internals'),
             'invalid'=>__('Nothing was applied. Check the selected values, exact URLs and WordPress version.','site-internals'),
-            'review'=>__('Nothing was applied. Select an eligible published page and confirm the resource and compatibility review.','site-internals'),
+            'review'=>__('Nothing was applied. Select an eligible published page. Emergency bypass must be off.','site-internals'),
             'unconfirmed'=>__('The saved configuration could not be confirmed. Review the current settings before retrying.','site-internals'),
         );
         ?>
@@ -96,23 +97,24 @@ final class CoreOptimizationView
                 <?php if ($allowed): ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-actions">
                         <?php self::fields($config); ?>
-                        <?php if ($rules&&!$config['paused']): ?><button type="submit" name="wpi_opt_action" value="pause"><?php esc_html_e('Pause all','site-internals'); ?></button><?php endif; ?>
+                        <?php if ($rules&&$active): ?><button type="submit" name="wpi_opt_action" value="pause"><?php esc_html_e('Pause all','site-internals'); ?></button><?php elseif ($rules): ?><button type="button" data-opt-resume><?php esc_html_e('Resume','site-internals'); ?></button><?php endif; ?>
                         <button type="submit" name="wpi_opt_action" value="restore"><?php $icon('refresh'); esc_html_e('Restore defaults','site-internals'); ?></button>
                     </form>
                 <?php endif; ?>
             </header>
-            <?php if (is_string($result)&&isset($messages[$result])): ?><div class="wpi-notice" role="status"<?php if ($result==='saved'): ?> data-wpi-success<?php endif; ?>><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
+            <?php if ($allowed): ?><p data-opt-autosave-status role="status" aria-live="polite" class="wpi-muted"><?php esc_html_e('Automatic saving requires JavaScript.','site-internals'); ?></p><?php endif; ?>
+            <?php if (is_string($result)&&isset($messages[$result])): ?><div data-opt-result class="wpi-notice" role="status"<?php if ($result==='saved'): ?> data-wpi-success<?php endif; ?>><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
             <div class="wpi-opt-summary">
                 <section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Available controls','site-internals'); ?></p><strong><?php echo esc_html($available); ?></strong></div></section>
                 <section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html($active?count($rules):0); ?></strong><p class="wpi-muted"><?php esc_html_e('Subject to runtime eligibility.','site-internals'); ?></p></div></section>
             </div>
             <?php if (!$allowed): ?><p class="panel"><?php esc_html_e('These controls require a permitted administrator on a single-site installation.','site-internals'); ?></p><?php return; endif; ?>
-            <?php if (OptSettings::bypass()): ?><p class="wpi-notice"><?php esc_html_e('Emergency bypass is active. No optimization hooks will run.','site-internals'); ?></p>
-            <?php elseif ($rules&&!$active): ?><p class="wpi-notice"><?php esc_html_e('Saved controls are paused or the site configuration/page has changed. Review and save again to resume.','site-internals'); ?></p><?php endif; ?>
-            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
+            <?php if (OptSettings::bypass()): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Emergency bypass is active. No optimization hooks will run.','site-internals'); ?></p>
+            <?php elseif ($rules&&!$active): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Saved controls are paused or the site configuration/page has changed. Review the configuration and use Resume to apply it again.','site-internals'); ?></p><?php endif; ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" inert data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
                 <?php self::fields($config); ?>
                 <section class="panel wpi-opt-scope">
-                    <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible.','site-internals'); ?></p></div>
+                    <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible. Review compatibility and visitor consent before enabling external origins; cached pages may need manual refresh.','site-internals'); ?></p></div>
                     <div class="wpi-opt-page-tools">
                         <label for="wpi-opt-page"><?php esc_html_e('Public page','site-internals'); ?></label>
                         <select id="wpi-opt-page" name="wpi_opt_page">
@@ -165,11 +167,7 @@ final class CoreOptimizationView
                         <?php endforeach; ?>
                     </section>
                 <?php endforeach; ?>
-                <section class="panel wpi-opt-save">
-                    <label class="wpi-opt-confirm"><input type="checkbox" name="wpi_opt_confirm" value="1"> <span><?php esc_html_e('I reviewed this page and exact resources, confirmed that external origins do not require visitor consent, and checked compatibility. I understand that browser hints can affect performance and that cache refresh and visual verification may be needed.','site-internals'); ?></span></label>
-                    <button class="primary" type="submit" name="wpi_opt_action" value="save"><?php esc_html_e('Save changes','site-internals'); ?></button>
-                    <p class="wpi-muted"><?php esc_html_e('Off inherits the site’s existing behavior. Conflicting hooks or unmatched resources are skipped; settings do not prove that a hint was emitted. Saving rules does not change files, content or cache. Explicit uploads create media files.','site-internals'); ?></p>
-                </section>
+
             </form>
             <details class="panel wpi-opt-history"><summary><?php esc_html_e('Recent configuration changes','site-internals'); ?></summary>
                 <?php $history=OptSettings::history(); if (!$history): ?><p><?php esc_html_e('No changes recorded.','site-internals'); ?></p><?php endif; ?>
