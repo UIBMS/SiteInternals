@@ -10,7 +10,7 @@ final class ServerRules
     const BEGIN='# BEGIN Site Internals Security';
     const END='# END Site Internals Security';
     const MAX=131072;
-    const SLUGS=array('content'=>'si-resources','plugins'=>'si-modules','themes'=>'si-design','uploads'=>'si-media','includes'=>'si-libraries');
+    const SLUGS=Policy::DEFAULT_PATHS;
     private static $pending=null;
     private static $temps=array();
 
@@ -40,9 +40,9 @@ final class ServerRules
         $raw=@file_get_contents($path,false,null,0,self::MAX+1);
         return is_string($raw)&&strlen($raw)<=self::MAX&&strpos($raw,"\0")===false?$raw:null;
     }
-    private static function block(array $ids): string
+    private static function block(array $state): string
     {
-        $ids=array_intersect(self::ids(),$ids);
+        $ids=array_intersect(self::ids(),$state['managed']);
         if(!$ids)return '';
         $lines=array(self::BEGIN);
         if(in_array('directory_listing',$ids,true))$lines[]='Options -Indexes';
@@ -59,7 +59,7 @@ final class ServerRules
         // Static mappings only, with strict path segments and existing physical
         // targets. Native URLs remain available: no redirect loops, PHP proxy
         // or assumption that URL obfuscation constitutes access control.
-        foreach(self::SLUGS as $id=>$slug)if(in_array($id,$ids,true)){
+        foreach($state['paths'] as $id=>$slug)if(in_array($id,$ids,true)){
             $source=Policy::ALIASES[$id];
             $exclude=$id==='content'?'(?!(?:plugins|themes|uploads)/)':'';
             $segment='[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
@@ -68,20 +68,21 @@ final class ServerRules
             $lines[]='RewriteCond %{REQUEST_FILENAME} !-d';
             $lines[]='RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
             $lines[]='RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
-            $lines[]='RewriteRule ^'.$slug.'/('.$safe.')$ '.$source.'/$1 [L,NC]';
+            $prefix=in_array($id,$state['absolute'],true)?'/':'';
+            $lines[]='RewriteRule ^'.$slug.'/('.$safe.')$ '.$prefix.$source.'/$1 [L,NC]';
         }
         $lines[]=self::END;
         return implode("\n",$lines)."\n";
     }
-    private static function strip(string $raw,array $expected): ?string
+    private static function strip(string $raw,array $state): ?string
     {
-        $block=self::block($expected);
+        $block=self::block($state);
         if($block==='')return strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false?$raw:null;
         // Only an exact, singular plugin-issued prefix is ours to modify.
         if(strpos($raw,$block)!==0||substr_count($raw,self::BEGIN)!==1||substr_count($raw,self::END)!==1)return null;
         return substr($raw,strlen($block));
     }
-    public static function standard(string $id): bool
+    public static function standard(string $id,array $state): bool
     {
         $base=rtrim((string)get_option('home'),'/');
         if(rtrim(WP_CONTENT_URL,'/')!==$base.'/wp-content'||rtrim(WP_PLUGIN_URL,'/')!==$base.'/wp-content/plugins'||realpath(WP_CONTENT_DIR)!==realpath(ABSPATH.'wp-content'))return false;
@@ -92,31 +93,39 @@ final class ServerRules
         if(isset(self::SLUGS[$id])){
             $root=realpath(ABSPATH);$r=$root.'/'.Policy::ALIASES[$id];
             if(!is_dir($r)||realpath($r)!==$r||is_link($r))return false;
-            $slug=self::SLUGS[$id];
-            if(file_exists(ABSPATH.$slug)||is_link(ABSPATH.$slug)||get_page_by_path($slug,OBJECT,array_values(get_post_types(array('public'=>true))))||url_to_postid(home_url('/'.$slug.'/')))return false;
+            if(!Policy::pathEligible($id,$state['paths'][$id],$state))return false;
         }
         return true;
     }
+    /** No network or filesystem writes: a specific reason for an unavailable control. */
+    public static function status(string $id,array $state): string
+    {
+        if(!in_array($id,self::ids(),true)||Policy::bypass())return 'restricted';
+        if(isset(self::SLUGS[$id])&&!Policy::pathEligible($id,$state['paths'][$id],$state))return 'path_conflict';
+        if(self::root()===null)return 'host_layout';
+        $path=self::path();if($path===null)return 'host_file';
+        if(!self::standard($id,$state))return 'asset_layout';
+        $raw=self::read($path);
+        if($raw===null)return 'host_file';
+        return self::strip($raw,$state)!==null?'available':'drift';
+    }
     public static function supports(string $id,array $state): bool
     {
-        if(!in_array($id,self::ids(),true))return false;
-        $path=self::path();if($path===null||!self::standard($id))return false;
-        $raw=self::read($path);
-        return $raw!==null&&self::strip($raw,$state['managed'])!==null;
+        return self::status($id,$state)==='available';
     }
     public static function matches(array $state): bool
     {
         if(!$state['managed'])return true;
         $path=self::path();if($path===null)return false;
         $raw=self::read($path);
-        return $raw!==null&&self::strip($raw,$state['managed'])!==null;
+        return $raw!==null&&self::strip($raw,$state)!==null;
     }
     public static function present(array $state): bool
     {
         if(!$state['managed'])return false;
         $root=realpath(ABSPATH);if($root===false)return false;
         $raw=self::read($root.'/.htaccess');
-        return $raw!==null&&self::strip($raw,$state['managed'])!==null;
+        return $raw!==null&&self::strip($raw,$state)!==null;
     }
     private static function replace(string $path,string $before,string $after): bool
     {
@@ -144,9 +153,9 @@ final class ServerRules
     private static function request(string $relative): ?array
     {
         $url=home_url('/'.$relative);
-        $r=wp_safe_remote_get($url,array('timeout'=>3,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>65536,'headers'=>array('Cache-Control'=>'no-cache, no-store','Pragma'=>'no-cache'),'cookies'=>array()));
+        $r=wp_safe_remote_get($url,array('timeout'=>4,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>65536,'headers'=>array('Cache-Control'=>'no-cache, no-store','Pragma'=>'no-cache'),'cookies'=>array()));
         if(is_wp_error($r))return null;
-        return array('code'=>(int)wp_remote_retrieve_response_code($r),'body'=>wp_remote_retrieve_body($r));
+        return array('code'=>(int)wp_remote_retrieve_response_code($r),'body'=>wp_remote_retrieve_body($r),'type'=>strtolower((string)wp_remote_retrieve_header($r,'content-type')));
     }
     private static function writeProbe(string $relative,string $body): bool
     {
@@ -171,24 +180,26 @@ final class ServerRules
     /** A disposable probe validates a specific route, not every server path.
      * Only the explicit toggle triggers requests. No credentials or real
      * sensitive file content are requested. */
-    private static function plan(string $id,bool $enable): ?array
+    private static function plan(string $id,array $next): ?array
     {
-        $token=bin2hex(random_bytes(12));$body='/* Site Internals verification '.$token.' */';
+        $token=bin2hex(random_bytes(12));$body='.wpi-probe-'.$token.'{color:inherit}';
         $control='wpi-probe-'.$token.'.css';$test='';$expect='deny';$compare=$body;$sibling='';
         if(!self::writeProbe($control,$body))return null;
-        if($enable){
+        {
             if(isset(self::SLUGS[$id])){
                 $source=Policy::ALIASES[$id];
-                if($id==='includes'){
-                    // Never write a probe into WordPress core.
-                    $relative='css/dashicons.min.css';$original=self::request($source.'/'.$relative.'?wpi_probe='.$token);
-                    if(!$original||$original['code']!==200||$original['body']==='')return null;
+                if($id==='includes'||$id==='plugins'){
+                    // Use real, small, already-public CSS. No write to core or
+                    // the plugin directory, no truncated dashicons comparison.
+                    $relative=$id==='includes'?'css/buttons.min.css':basename(dirname(__DIR__,2)).'/assets/css/uibms-custom.css';
+                    $original=self::request($source.'/'.$relative.'?wpi_probe='.$token);
+                    if(!$original||$original['code']!==200||$original['body']===''||strlen($original['body'])>=65536||strpos($original['type'],'text/css')!==0)return null;
                     $compare=$original['body'];
                 }else{
                     $relative='wpi-probe-'.$token.'.css';
-                    if(!self::writeProbe($source.'/'.$relative,$body)||!self::good(self::request($source.'/'.$relative),$body))return null;
+                    if(!self::writeProbe($source.'/'.$relative,$body)||!self::good(self::request($source.'/'.$relative.'?wpi_probe='.$token),$body))return null;
                 }
-                $test=self::SLUGS[$id].'/'.$relative.'?wpi_probe='.$token;
+                $test=$next['paths'][$id].'/'.$relative.'?wpi_probe='.$token;
                 $expect='match';
             }elseif($id==='directory_listing'){
                 $dir='wpi-probe-'.$token;$path=realpath(ABSPATH).'/'.$dir;
@@ -209,36 +220,46 @@ final class ServerRules
             }
         }
         if(!self::good(self::request($control.'?wpi_probe=before-'.$token),$body))return null;
+        if(strpos($test,'?')===false)$test.='?wpi_probe='.$token;
         return array('control'=>$control.'?wpi_probe=after-'.$token,'body'=>$body,'test'=>$test,'expect'=>$expect,'compare'=>$compare,'sibling'=>$sibling?$sibling.'?wpi_probe=after-'.$token:'');
     }
     public static function change(array $old,array $next,string $id,bool $enable): string
     {
         $path=self::path();if($path===null)return 'restricted';
         $raw=self::read($path);if($raw===null)return 'restricted';
-        $rest=self::strip($raw,$old['managed']);
+        $rest=self::strip($raw,$old);
         if($rest===null&&!$next['managed']&&strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false)return 'saved';
         if($rest===null)return 'drift';
-        $updated=self::block($next['managed']).$rest;
+        $updated=self::block($next).$rest;
         if($updated===$raw)return 'saved';
-        if($enable&&!self::standard($id))return 'restricted';
+        if($enable&&!self::standard($id,$next))return 'asset_layout';
         register_shutdown_function(array(self::class,'recover'));
         try{
-            $plan=$enable?self::plan($id,true):null;
-            if($enable&&!$plan)return 'restricted';
+            $plan=$enable?self::plan($id,$next):null;
+            if($enable&&!$plan)return 'probe_preflight';
             self::$pending=array($path,$raw,$updated);
             if(!self::replace($path,$raw,$updated)){
-                return self::rollback()?'restricted':'recovery';
+                return self::rollback()?'rule_write':'recovery';
             }
             // Removing our exact rules restores the original directives even if HTTP is unavailable.
             if(!$enable)return 'saved';
-            $control=self::request($plan['control']);
-            $ok=self::good($control,$plan['body']);
-            if($ok&&$plan['sibling']!=='')$ok=self::good(self::request($plan['sibling']),$plan['body']);
-            if($ok&&$enable&&$plan['test']!==''){
-                $test=self::request($plan['test']);
-                $ok=$plan['expect']==='match'?self::good($test,$plan['compare']):self::denied($test);
+            // LiteSpeed/Apache may observe a rewritten .htaccess after a short
+            // delay. Only retry bounded, anonymous GET verification, never the
+            // settings mutation; unique queries avoid stale intermediary caches.
+            $ok=false;$failure='control_unverified';
+            for($attempt=0;$attempt<2;$attempt++){
+                if($attempt)usleep(700000);
+                $suffix='&wpi_retry='.$attempt;
+                $control=self::request($plan['control'].$suffix);
+                $ok=self::good($control,$plan['body']);
+                if($ok&&$plan['sibling']!=='')$ok=self::good(self::request($plan['sibling'].$suffix),$plan['body']);
+                if(!$ok){$failure='control_unverified';continue;}
+                $test=self::request($plan['test'].$suffix);
+                $ok=$plan['expect']==='match'?(self::good($test,$plan['compare'])&&strpos($test['type'],'text/css')===0):self::denied($test);
+                if($ok)break;
+                $failure=$plan['expect']==='match'?($test===null?'alias_network':($test['code']===404?'alias_not_found':($test['code']===403?'alias_denied':'alias_unverified'))):'verification_failed';
             }
-            if(!$ok)return self::rollback()?'verification_failed':'recovery';
+            if(!$ok)return self::rollback()?$failure:'recovery';
             // Keep the exact preimage until Policy confirms its DB option write.
             return 'saved';
         }catch(\Throwable $error){return self::rollback()?'verification_failed':'recovery';}
@@ -263,7 +284,7 @@ final class ServerRules
         $root=realpath(ABSPATH);if($root===false)return false;
         $path=$root.'/.htaccess';$raw=self::read($path);if($raw===null)return false;
         if(strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false)return true;
-        $rest=self::strip($raw,$state['managed']);
+        $rest=self::strip($raw,$state);
         return $rest!==null&&self::replace($path,$raw,$rest);
     }
 }

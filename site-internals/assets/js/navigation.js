@@ -276,6 +276,7 @@
         if(root.dataset.wpiView==='security'){
             const info=root.querySelector('[data-security-save-status]');
             if(info)info.textContent=window.wpiSecurityUI?.ready||'Changes save automatically.';
+            for(const notice of root.querySelectorAll('[data-wpi-security-success]'))setTimeout(()=>{if(notice.isConnected)notice.textContent='';},5000);
         }
         const key=moduleKey(),generation=mountGeneration;
         if(!key)return;
@@ -456,7 +457,7 @@
     root.addEventListener('change',event=>{
         if(root.dataset.wpiView!=='security')return;
         const input=event.target,form=input.closest('form[data-security-toggle],form[data-security-slug]');
-        if(!form||!input.matches('[data-security-confirmed],#wpi-security-slug'))return;
+        if(!form||!input.matches('[data-security-confirmed],#wpi-security-slug,[data-security-path]'))return;
         const t=window.wpiSecurityUI||{},info=root.querySelector('[data-security-save-status]');
         const restore=()=>{if(input.hasAttribute('data-security-confirmed'))input.checked=input.dataset.securityConfirmed==='1';else input.value=input.defaultValue;};
         if(write||moving){restore();if(info)info.textContent=t.wait;return;}
@@ -464,9 +465,12 @@
         const url=postEndpoint(form.getAttribute('action'));
         if(!url){restore();if(info)info.textContent=t.failed;return;}
         if(info)info.textContent=t.saving;
-        const rowStatus=form.querySelector('[data-security-switch-status]');
+        const id=form.querySelector('[name=wpi_security_id]')?.value;
+        const rowStatus=form.querySelector('[data-security-switch-status]')||(id&&document.getElementById('wpi-security-'+id)?.closest('[data-security-toggle]')?.querySelector('[data-security-switch-status]'));
         if(rowStatus)rowStatus.textContent=t.saving;
-        send(form,url,fields(form,null),false).then(()=>{
+        const data=fields(form,null);
+        if(input.hasAttribute('data-security-confirmed'))data.set('wpi_security_enabled',input.checked?'1':'0');
+        send(form,url,data,false).then(()=>{
             // A confirmed fragment replaced this row. If it is still attached,
             // the outcome was uncertain; never silently display an unsaved change.
             if(input.isConnected){restore();if(info)info.textContent=t.failed;if(rowStatus)rowStatus.textContent=t.failed;}
@@ -598,5 +602,6 @@
     arm();
     if(window.MutationObserver)new MutationObserver(arm).observe(root,{childList:true,subtree:true});
 })();
+
 
 
