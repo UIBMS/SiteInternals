@@ -12,7 +12,7 @@ First public alpha target: 0.1.0; development begins at 0.0.1. Original DIA-00�
 | DIA-05 | PHP Diagnostics and Upgrade Advisor | PHP/DB/WP version lifecycle, compatibility and staged upgrade guidance | [Completed](handovers/DIA-05-consolidation-2026-12-04.md) |
 | DIA-06 | Theme and plugin diagnostics | Bounded inventory, native update preferences and confirmed updates, grouped navigation, manual component advisories, safe attribution, responsive presentation and asynchronous administration | [Completed](handovers/DIA-06-completion-2026-12-05.md) |
 | DIA-07 | Frontend diagnostics | Selected-page HTML/CSS/JS and dependencies, size and source scope; no global buffering | [Completed implementation and demo acceptance](handovers/DIA-07-2026-12-18.md); owner functional review pending |
-| DIA-08 | WordPress Optimizer | Opt-in native hooks, conflict detection, individual reversible controls and comparison tests | In progress — [DIA-08.01](handovers/DIA-08-01-2026-12-20.md) nine low-risk controls implemented; [DIA-08.03](handovers/DIA-08-03-2026-12-20.md) extends scoped Core and advanced asset controls; functional acceptance pending |
+| DIA-08 | WordPress Optimizer | Opt-in native hooks, conflict detection, individual reversible controls and comparison tests | In progress — [DIA-08.10](handovers/DIA-08-10-2026-12-20.md) narrows scope to ten native Core controls; functional acceptance pending |
 | DIA-09 | Safe remediation engine | Preview, permissions, authorization, safeguards, bounded execution, verify, audit | Not started |
 | DIA-10 | Diagnostic reports | Plain-language explanations, technical evidence, export and recent results | Not started |
 | DIA-11 | Public alpha validation | Full applicable CI, staging tests on shared hosting and VPS, security review, performance evidence, ZIP, documentation | Not started |
@@ -50,6 +50,10 @@ Owner chose Option D and approved CO-08, CO-09, CO-10, CO-12, CO-13, CO-14, CO-1
 ## DIA-08.03 approved optimizer expansion
 
 Owner approved the Option D Core settings and separate JavaScript, CSS, Resource Optimization and Asset Manager areas, including guarded advanced operations. v0.0.75 implements 26 individual controls: ten Core, four JavaScript, one CSS, nine Resource, and two Asset Manager. The 17 new controls default off. Advanced scope is deliberately limited to native defer/async/footer loading, existing same-package minified variants, and exact individual eligible leaf asset unloading; custom minification, interaction-delayed execution and unrestricted unloading are not implemented. Native revision retention is an explicit exception to full data reversibility, requiring a separate backup and data-loss acknowledgement. Disabling restores the plugin's behavior, not already pruned revisions. Active compatibility, performance and interaction evidence remain open. See [DIA-08.03](handovers/DIA-08-03-2026-12-20.md). Original milestone count remains 8/12.
+
+## DIA-08.10 — owner-approved Core-only scope (2026-12-20)
+
+Supersedes DIA-08.01/03 for retained optimization scope: ten opt-in native Core controls only. Retire JavaScript, CSS, Resource Optimization and Asset Manager as mutation engines and interfaces. Keep read-only frontend asset diagnostics and recommendations; the plugin is an intelligence and diagnostics product, not a general asset optimizer. Retain all other diagnostic and maintenance milestones. No CI tests; explicit release validation remains required. Original milestone count is 8/12.
 
 ## Scope discipline
 

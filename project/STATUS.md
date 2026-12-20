@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-08.09 — Readable discovered asset identities v0.0.81; active demo replacement verified |
-| Main / demo branch plugin version | 0.0.81 / 0.0.81; identical pinned product tree `23899e7836d9755f4306a56536a30291b36f6290` under site-internals |
-| Software PRs | [#239](https://github.com/UIBMS/SiteInternals/pull/239) main merged; [#240](https://github.com/UIBMS/SiteInternals/pull/240) demo merged |
-| Applicable validation | No CI tests; Node/Python syntax, exact source readback, PHP packaging syntax, recovery and ZIP, five authenticated AJAX fragments, unchanged saved settings verified. Real browser save and runtime effects remain unexercised. |
-| Live demo | v0.0.81 active, verified 2026-12-20 10:35:10 UTC via [run 50613913613](https://github.com/UIBMS/SiteInternals/actions/runs/50613913613), job 156176243885. In-place replacement; no activation or settings action. |
-| Latest software handover | [DIA-08.09](handovers/DIA-08-09-2026-12-20.md) — Readable discovered asset identities |
+| Latest software batch | DIA-08.10 — Core Optimization only v0.0.82; active demo replacement verified |
+| Main / demo branch plugin version | 0.0.82 / 0.0.82; identical pinned product tree `b7ba238ffa0ef0847e1df43b452229c030547292` under site-internals |
+| Software PRs | [#242](https://github.com/UIBMS/SiteInternals/pull/242) main merged; [#243](https://github.com/UIBMS/SiteInternals/pull/243) demo merged |
+| Applicable validation | No CI tests; Node/Python syntax, exact source readback, PHP packaging syntax, recovery and ZIP. Retained Core switch/value/scope/pause state, five read-only fragments including retired routes, existing scanner and other saved settings verified. Browser save, new discovery and runtime effects remain unexercised. |
+| Live demo | v0.0.82 active, verified 2026-12-20 10:56:09 UTC via [run 50615804899](https://github.com/UIBMS/SiteInternals/actions/runs/50615804899), attempt 2, job 156182412822. In-place replacement; no activation or settings action. |
+| Latest software handover | [DIA-08.10](handovers/DIA-08-10-2026-12-20.md) — Core Optimization only |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
 
 ## Working state
+
+- DIA-08.10: owner approved retiring JavaScript, CSS, Resource Optimization and Asset Manager, including their interfaces, selectors, upload endpoints and generic runtime asset manipulation. Keep ten native Core controls, scope, autosave and safeguards. Legacy URLs render Core; retired configuration is inert in v0.0.82 (prior resource data and history retained, advanced policy rows omitted on a subsequent Core save), no content/media deletion; downgrading could revive retained legacy grants. Frontend Diagnostics retains read-only inventory and now identifies inline blocks; its existing homepage/page picker is unchanged, and the removed advanced discovery picker has not been migrated. No theme changes, CI suite, live settings changes or new scan. active demo replacement verified.
 
 - DIA-08.09: owner reported unnamed inline assets in optimization inventory. Bounded inline type/signature recognition, observed HTML identifiers and fingerprint; numbered fallback, hashed filename origin uncertainty, separate JavaScript/CSS filtering, protected inline rows, and searchable metadata. No arbitrary code or data values exposed, no changes to native runtime eligibility, theme tokens or other dashboards. v0.0.81 deployed and read-only verified; actual new discovery and visual review pending. No CI tests.
 
