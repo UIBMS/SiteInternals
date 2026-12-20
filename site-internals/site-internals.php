@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.81
+ * Version: 0.0.82
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -36,23 +36,13 @@ if (function_exists('wp_load_alloptions')) {
     $uibms_wpi_php_rate=is_array($uibms_wpi_php_options)?($uibms_wpi_php_options['uibms_wpi_php_passive_rate']??null):null;
     // Only consult the optimizer option if already autoloaded by WordPress.
     // Default mode has no new option lookup, hooks, module or frontend assets.
-    if (!is_admin()&&!is_multisite()&&isset($uibms_wpi_php_options['uibms_wpi_optimization'])&&!(defined('UIBMS_WPI_OPTIMIZATION_BYPASS')&&UIBMS_WPI_OPTIMIZATION_BYPASS)) {
-        $uibms_wpi_opt=get_option('uibms_wpi_optimization');
-        if (is_array($uibms_wpi_opt)&&!empty($uibms_wpi_opt['rules'])&&empty($uibms_wpi_opt['paused'])) {
-            require_once __DIR__.'/src/Optimization/Runtime.php';
-            Optimization\Runtime::register();
-        }
-        unset($uibms_wpi_opt);
-    }
-    // Policy controls are independent of resource hints; only load when explicitly saved and unpaused.
+    // Only the retained Core policies can initialize an optimization runtime.
     if (!is_multisite()&&isset($uibms_wpi_php_options['uibms_wpi_optimization_policies'])&&!(defined('UIBMS_WPI_OPTIMIZATION_BYPASS')&&UIBMS_WPI_OPTIMIZATION_BYPASS)) {
         $uibms_wpi_policies=get_option('uibms_wpi_optimization_policies');
-        if (is_array($uibms_wpi_policies)) foreach ($uibms_wpi_policies as $uibms_wpi_policy) {
-            if (is_array($uibms_wpi_policy)&&!empty($uibms_wpi_policy['rules'])&&empty($uibms_wpi_policy['paused'])) {
-                require_once __DIR__.'/src/Optimization/PolicyRuntime.php';
-                Optimization\PolicyRuntime::register();
-                break;
-            }
+        $uibms_wpi_policy=is_array($uibms_wpi_policies)?($uibms_wpi_policies['core']??null):null;
+        if (is_array($uibms_wpi_policy)&&!empty($uibms_wpi_policy['rules'])&&empty($uibms_wpi_policy['paused'])) {
+            require_once __DIR__.'/src/Optimization/PolicyRuntime.php';
+            Optimization\PolicyRuntime::register();
         }
         unset($uibms_wpi_policies,$uibms_wpi_policy);
     }
@@ -101,8 +91,6 @@ if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('regi
         Automation\Scheduler::lifecycle((bool)$networkWide,true);
         require_once __DIR__.'/src/Monitoring/PhpStats.php';
         Monitoring\PhpStats::lifecycle();
-        require_once __DIR__.'/src/Optimization/Settings.php';
-        Optimization\Settings::lifecycle();
         require_once __DIR__.'/src/Optimization/PolicySettings.php';
         Optimization\PolicySettings::lifecycle();
     });
@@ -111,8 +99,6 @@ if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('regi
         Automation\Scheduler::lifecycle((bool)$networkWide,false);
         require_once __DIR__.'/src/Monitoring/PhpStats.php';
         Monitoring\PhpStats::lifecycle();
-        require_once __DIR__.'/src/Optimization/Settings.php';
-        Optimization\Settings::lifecycle();
         require_once __DIR__.'/src/Optimization/PolicySettings.php';
         Optimization\PolicySettings::lifecycle();
     });
@@ -157,11 +143,6 @@ add_action('admin_post_wpi_component_work',static function(){
 
 // Keep the new callback out of the public entrypoint's compiled closure set.
 require_once __DIR__.'/src/Admin/DatabaseMaintenanceRoute.php';
-
-add_action('admin_post_wpi_optimization',static function(){
-    require_once __DIR__.'/src/Admin/CoreOptimizationView.php';
-    Admin\CoreOptimizationView::handle();
-});
 
 add_action('admin_post_wpi_opt_resources',static function(){
     require_once __DIR__.'/src/Admin/OptimizationResources.php';
