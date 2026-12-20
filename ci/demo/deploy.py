@@ -1376,7 +1376,7 @@ def main():
         c.verify_monitoring_preferences('0.0.65', capture_existing=capture)
         print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
 
-    def verify_security_save():
+    def verify_security_save(restore_only=False):
         """Owner authorized temporary Generic login errors and one compatible
         alias only; restore the original state with fresh revisions. Never
         repeat a mutation on an uncertain outcome or log private paths."""
@@ -1425,6 +1425,24 @@ def main():
         # On an uncertain result, read state; restore only the explicitly changed
         # row if every unrelated value still equals the initial baseline.
         p=get_page();initial=snapshot(p)
+        if restore_only:
+            # Follow-up to the specifically authorized failed v0.0.88 check.
+            # Only plugins path was temporarily edited, original v0.0.87
+            # fixed path was si-modules. Never overwrite another owner value.
+            key="plugins";current=initial[1][key]
+            require(not initial[0][key],"Plugin alias unexpectedly enabled; no restoration attempted.")
+            if current=="si-modules":
+                print("PASS: original plugin alias path already restored; no POST.",flush=True)
+                return True
+            require(re.fullmatch(r"si-verify-[a-f0-9]{16}",current),"Plugin alias path changed outside authorized temporary value; no restoration attempted.")
+            require(p.ids["wpi-security-"+key].get("data-security-availability")=="available","Managed server state cannot be confirmed; no path overwrite attempted.")
+            outcome=post(p,"alias_path",key,"si-modules")
+            saved=get_page();state=snapshot(saved)
+            wanted=dict(initial[1]);wanted[key]="si-modules"
+            require(state==(initial[0],wanted,initial[2],initial[3]),"Original alias path restoration not confirmed by fresh readback.")
+            require(saved.ids["wpi-security-"+key].get("data-security-availability")=="available","Original path restored but managed server state unavailable.")
+            print("PASS: original plugin alias path restored; switch remains off and all other security selections unchanged.",flush=True)
+            return True
         key="login_errors";old=initial[0][key]
         require("disabled" not in p.ids["wpi-security-"+key],"Generic login errors switch unavailable.")
         generic_ok=False
@@ -1471,8 +1489,9 @@ def main():
     current = identities()
     c.preflight()
     if current["version"] == TARGET:
+        verify_security_save(restore_only=True)
         observe(TARGET, assets, capture=True)
-        print("DEPLOYMENT VERIFIED: already active; pre-replacement comparison unavailable.", flush=True)
+        print("DEPLOYMENT VERIFIED: already active; authorized temporary alias path restored; alias URL activation remains unverified.", flush=True)
         return
     observe(prior, old_assets, capture=True)
     if args.preflight:
