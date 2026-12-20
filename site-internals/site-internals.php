@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.72
+ * Version: 0.0.73
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -31,11 +31,21 @@ if (in_array('wp-internals/wp-internals.php',(array)get_option('active_plugins',
 
 // Optional passive PHP collection. Core already loaded its autoloaded options
 // to resolve active plugins; never load the collector for an absent consent.
-if (PHP_INT_SIZE>=8&&function_exists('wp_load_alloptions')) {
+if (function_exists('wp_load_alloptions')) {
     $uibms_wpi_php_options=wp_load_alloptions();
     $uibms_wpi_php_rate=is_array($uibms_wpi_php_options)?($uibms_wpi_php_options['uibms_wpi_php_passive_rate']??null):null;
+    // Only consult the optimizer option if already autoloaded by WordPress.
+    // Default mode has no new option lookup, hooks, module or frontend assets.
+    if (!is_admin()&&!is_multisite()&&isset($uibms_wpi_php_options['uibms_wpi_optimization'])&&!(defined('UIBMS_WPI_OPTIMIZATION_BYPASS')&&UIBMS_WPI_OPTIMIZATION_BYPASS)) {
+        $uibms_wpi_opt=get_option('uibms_wpi_optimization');
+        if (is_array($uibms_wpi_opt)&&!empty($uibms_wpi_opt['rules'])&&empty($uibms_wpi_opt['paused'])) {
+            require_once __DIR__.'/src/Optimization/Runtime.php';
+            Optimization\Runtime::register();
+        }
+        unset($uibms_wpi_opt);
+    }
     unset($uibms_wpi_php_options);
-    if(in_array($uibms_wpi_php_rate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
+    if(PHP_INT_SIZE>=8&&in_array($uibms_wpi_php_rate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
         // Select before including the collector: unsampled requests do not load it.
         $uibms_wpi_php_selected=false;
         try{$uibms_wpi_php_selected=(int)$uibms_wpi_php_rate===100||random_int(1,100)<=(int)$uibms_wpi_php_rate;}catch(\Throwable $e){}
@@ -79,12 +89,16 @@ if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('regi
         Automation\Scheduler::lifecycle((bool)$networkWide,true);
         require_once __DIR__.'/src/Monitoring/PhpStats.php';
         Monitoring\PhpStats::lifecycle();
+        require_once __DIR__.'/src/Optimization/Settings.php';
+        Optimization\Settings::lifecycle();
     });
     register_deactivation_hook(__FILE__,static function($networkWide=false){
         require_once __DIR__.'/src/Automation/Scheduler.php';
         Automation\Scheduler::lifecycle((bool)$networkWide,false);
         require_once __DIR__.'/src/Monitoring/PhpStats.php';
         Monitoring\PhpStats::lifecycle();
+        require_once __DIR__.'/src/Optimization/Settings.php';
+        Optimization\Settings::lifecycle();
     });
 }
 if (!$uibms_wpi_admin || wp_doing_ajax() || is_network_admin() || is_user_admin()) {
@@ -127,3 +141,8 @@ add_action('admin_post_wpi_component_work',static function(){
 
 // Keep the new callback out of the public entrypoint's compiled closure set.
 require_once __DIR__.'/src/Admin/DatabaseMaintenanceRoute.php';
+
+add_action('admin_post_wpi_optimization',static function(){
+    require_once __DIR__.'/src/Admin/CoreOptimizationView.php';
+    Admin\CoreOptimizationView::handle();
+});
