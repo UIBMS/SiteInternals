@@ -58,7 +58,7 @@ Maintenance controls require explicit approval. Optional scheduled diagnostics a
 == Changelog ==
 
 = 0.0.84 =
-* Compact Frontend Diagnostics toolbar with right-aligned search and accessible search icon.
+* One searchable public-content dropdown in Frontend Diagnostics; search and content type controls remain inside the dropdown.
 
 = 0.0.83 =
 * Expand frontend asset details across the full inventory row; browse and search published pages and posts.
