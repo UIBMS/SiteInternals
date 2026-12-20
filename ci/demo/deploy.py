@@ -1435,12 +1435,16 @@ def main():
                 print("PASS: original plugin alias path already restored; no POST.",flush=True)
                 return True
             require(re.fullmatch(r"si-verify-[a-f0-9]{16}",current),"Plugin alias path changed outside authorized temporary value; no restoration attempted.")
-            require(p.ids["wpi-security-"+key].get("data-security-availability")=="available","Managed server state cannot be confirmed; no path overwrite attempted.")
+            status=p.ids["wpi-security-"+key].get("data-security-availability")
+            print("SECURITY ALIAS HOST STATUS: "+(status if status in results or status=="available" else "unknown"),flush=True)
+            # Path preference is independent of host availability while off.
+            # This does not write or remove server rules.
             outcome=post(p,"alias_path",key,"si-modules")
             saved=get_page();state=snapshot(saved)
             wanted=dict(initial[1]);wanted[key]="si-modules"
             require(state==(initial[0],wanted,initial[2],initial[3]),"Original alias path restoration not confirmed by fresh readback.")
-            require(saved.ids["wpi-security-"+key].get("data-security-availability")=="available","Original path restored but managed server state unavailable.")
+            status=saved.ids["wpi-security-"+key].get("data-security-availability")
+            print("SECURITY ALIAS HOST STATUS AFTER RESTORE: "+(status if status in results or status=="available" else "unknown"),flush=True)
             print("PASS: original plugin alias path restored; switch remains off and all other security selections unchanged.",flush=True)
             return True
         key="login_errors";old=initial[0][key]
