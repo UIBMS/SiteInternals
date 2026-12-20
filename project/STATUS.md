@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-08.03 — Scoped Core and advanced optimization v0.0.75; source/demo merged; active live replacement verified |
-| Main / demo branch plugin version | 0.0.75 / 0.0.75; identical pinned product tree `e53c8acf85bbb70d4cbf4865d3cde60c9d70f486` under site-internals |
-| Software PRs | [#220](https://github.com/UIBMS/SiteInternals/pull/220) main merged; [#221](https://github.com/UIBMS/SiteInternals/pull/221) demo merged |
-| Applicable validation | No CI tests; exact changed source readback, local Node and deployment Python syntax, PHP packaging syntax and pinned ZIP/recovery checks passed. Authenticated GET verification passed: all five optimizer sections, native media controls, exact selector/policy JS, unchanged saved resource rules, 17 new switches off, revision acknowledgement, saved Core session, Automation/monitoring preferences and exact assets. Browser interactions and enabled optimization runtime remain unverified. |
-| Live demo | v0.0.75 active, verified 2026-12-20 08:03:46 UTC via [run 50599442236](https://github.com/UIBMS/SiteInternals/actions/runs/50599442236), job 156130941410. In-place replacement; no activation or settings action. |
-| Latest software handover | [DIA-08.03](handovers/DIA-08-03-2026-12-20.md) — Scoped Core and advanced optimization |
+| Latest software batch | DIA-08.04 — Mobile optimizer navigation and UI-023 AJAX restoration v0.0.76; source/demo merged; active live replacement verified |
+| Main / demo branch plugin version | 0.0.76 / 0.0.76; identical pinned product tree `e16cd0d3c367c59410323dc59af86f28ef225008` under site-internals |
+| Software PRs | [#223](https://github.com/UIBMS/SiteInternals/pull/223) main merged; [#224](https://github.com/UIBMS/SiteInternals/pull/224) demo merged |
+| Applicable validation | No CI tests; Node and deployment Python syntax and exact changed source readback passed. PHP package syntax, pinned archive/recovery, all five authenticated AJAX fragments, compact disclosure, persistent native media templates, unchanged resource/policy configuration, exact assets and existing Core/Automation/monitoring settings verified. Local Chromium executable unavailable; visual/interaction and native picker operation unverified. |
+| Live demo | v0.0.76 active, verified 2026-12-20 08:15:28 UTC via [run 50600527444](https://github.com/UIBMS/SiteInternals/actions/runs/50600527444), job 156134190709. In-place replacement; no activation or settings action. |
+| Latest software handover | [DIA-08.04](handovers/DIA-08-04-2026-12-20.md) — Mobile and asynchronous optimization navigation |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08.03 — owner visual/interaction review and active optimization validation only with authorization |
+| Next proposed original milestone | DIA-08 — owner navigation/visual/interaction review and active optimization validation only with authorization |
 
 ## Working state
+
+- DIA-08.04: owner reported wrapping mobile tabs and full-document optimizer navigations. Restored shared UI-023 fragment navigation and action completion for all five sections, existing module registry, mount/dispose and history. Compact native disclosure at narrow widths reuses header menu styling; desktop tabs remain expanded at roomy widths. Native media templates are enqueued on eligible Site Internals admin entry screens to keep Media Library functional after AJAX navigation; no frontend or other WP screen assets. No optimizer runtime, settings, scope or controls changed. Live deployment verified all five read-only fragments and preserved settings.
 
 - DIA-08.03: owner approved the complete Option D Core controls and separate JavaScript, CSS, Resource Optimization and Asset Manager areas, including advanced operations under compatibility safeguards. 26 native-style controls (17 new default off; nine prior resource controls preserved). Core front-end changes restricted to one reviewed published page; admin heartbeat only Dashboard and block-editor autosave only default interval. Revision limit separately acknowledged with backup and irreversible native pruning warning. Native defer/async/footer, existing minified asset variants and exact eligible leaf unloading only; no generated minification, interaction-delayed execution or arbitrary unloading. Sections can pause/restore; active validation and owner acceptance remain open. No CI tests. First deployment stopped before credentials/upload due to missing native login form; retry succeeded with existing credentials and read-only preservation verification.
 
@@ -81,14 +83,14 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 
 - POL-05 observes native MySQL/MariaDB aggregate counters only, subject to permissions and identifiable server scope; custom routing/drop-ins unsupported. No application query trace, persistent database history, host certification or live observation exercised during deployment. POL-06 maintenance and POL-07 autoload review remain separate from database monitoring.
 
-- DIA-08 has started; v0.0.75 implements approved low-risk, Core and scoped advanced controls. DIA-08 through DIA-11 remain incomplete; optimizer active functional acceptance, safe remediation, report export and alpha certification are open. WPDI-06 deferred; no scope expansion without approval.
+- DIA-08 has started; approved low-risk, Core and scoped advanced controls remain unchanged in v0.0.76. DIA-08 through DIA-11 remain incomplete; optimizer active functional acceptance, safe remediation, report export and alpha certification are open. WPDI-06 deferred; no scope expansion without approval.
 - POL-03 persistent collection supports a native single-site 64-bit candidate only; custom DB drop-ins/persistent connections unsupported; no history reset/delete UI. Disposable benchmarks are not real-host latency or resource certification. No live passive collection test authorized.
 - Real-host wildcard DNS/domain mapping/multiple networks, restricted shared hosting, physical devices, assistive technology and production performance/security/release validation remain open. No universal certification. Existing measurement/sample/retention bounds and limitations are defined in the approved specifications and batch records, not inferred from old baseline summaries.
 - CI artifacts have seven-day intermediate retention. Account-level branch protection and measured CI billing savings remain unverified. GPL-2.0-or-later accepted; public release, naming clearance and support claims remain unresolved.
 
 ## Next exact action
 
-Live v0.0.75 replacement verified. Review compact Option D, picker and upload workflows on approved disposable resources; obtain explicit authorization before active live tests. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Any further optimization expansion requires a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
+Live v0.0.76 replacement verified. Review mobile navigation, AJAX transitions, picker and upload workflows on approved disposable resources; obtain explicit authorization before active live tests. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Any further optimization expansion requires a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
 
 ## Record maintenance
 

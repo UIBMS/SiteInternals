@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | DIA-08.04 | [Mobile optimization navigation and shared AJAX restoration](DIA-08-04-2026-12-20.md) |
 | 2026-12-20 | DIA-08.03 | [Scoped Core and advanced optimization](DIA-08-03-2026-12-20.md) |
 | 2026-12-20 | DIA-08.02 | [Compact Option D and native optimization resource selection](DIA-08-02-2026-12-20.md) |
 | 2026-12-20 | DIA-08.01 | [Low-risk Core Optimization](DIA-08-01-2026-12-20.md) |
