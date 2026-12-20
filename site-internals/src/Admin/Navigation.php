@@ -11,7 +11,7 @@ require_once __DIR__.'/Menu.php';
 final class Navigation
 {
     const MAX_HTML=8388608;
-    const VIEWS=array('overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization');
+    const VIEWS=array('overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','report');
     public static function requested(): bool
     {return (RequestInput::server('HTTP_X_WPI_NAVIGATION',''))==='1';}
     public static function view(array $query): ?string
@@ -70,3 +70,4 @@ final class Navigation
         wp_safe_redirect($url,303);exit;
     }
 }
+

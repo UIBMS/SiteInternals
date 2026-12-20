@@ -9,7 +9,7 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization']);
+    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','report']);
     const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
     const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy']);
     const registry=new Map(),loads=new Map();
@@ -444,6 +444,11 @@
     });
     // Capture before the specialized form listeners: no second explicit
     // operation can start against a view already being replaced.
+    root.addEventListener('change',event=>{
+        if(root.dataset.wpiView!=='report'||!event.target.matches('#wpi-full-report input[name="wpi_sections[]"]'))return;
+        const count=root.querySelector('[data-wpi-report-count]');
+        if(count)count.textContent=String(root.querySelectorAll('#wpi-full-report input[name="wpi_sections[]"]:checked').length);
+    });
     root.addEventListener('submit',event=>{
         if(write||moving){event.preventDefault();event.stopImmediatePropagation();}
     },true);
@@ -565,3 +570,4 @@
     arm();
     if(window.MutationObserver)new MutationObserver(arm).observe(root,{childList:true,subtree:true});
 })();
+
