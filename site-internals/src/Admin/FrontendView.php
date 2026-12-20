@@ -177,12 +177,18 @@ final class FrontendView
                 <table class="wpi-frontend-table">
                     <thead><tr><th scope="col"><?php esc_html_e('Order','site-internals'); ?></th><th scope="col"><?php esc_html_e('Type','site-internals'); ?></th><th scope="col"><?php esc_html_e('Asset / markup ID','site-internals'); ?></th><th scope="col"><?php esc_html_e('Source','site-internals'); ?></th><th scope="col"><?php esc_html_e('Size','site-internals'); ?></th><th scope="col"><?php esc_html_e('Loading attributes','site-internals'); ?></th></tr></thead>
                     <tbody>
-                    <?php foreach ($rows as $i=>$row): $name=$row['label']!==''?$row['label']:($row['handle']!==''?$row['handle']:__('Not provided','site-internals')); ?>
+                    <?php foreach ($rows as $i=>$row):
+                        $identity=$row['identity']??array();
+                        $name=$row['label']!==''?$row['label']:($row['handle']!==''?$row['handle']:sprintf(__('Unidentified asset %d','site-internals'),$i+1));
+                        if ($row['source']==='inline') $name=($identity['title']??__('Inline asset','site-internals')).' — '.($row['handle']!==''?$row['handle']:(($identity['signature']??'')!==''?$identity['signature']:sprintf(__('Block %d','site-internals'),$i+1)));
+                        ?>
                         <tr data-frontend-row data-order="<?php echo esc_attr((string)($i+1)); ?>" data-kind="<?php echo esc_attr($row['kind']); ?>" data-source="<?php echo esc_attr($row['source']); ?>" data-bytes="<?php echo esc_attr(is_int($row['bytes'])?(string)$row['bytes']:''); ?>" data-duplicate="<?php echo $row['duplicate']?'1':'0'; ?>">
                             <td><?php self::e(number_format_i18n($i+1)); ?></td>
                             <td><span class="wpi-frontend-chip" data-kind="<?php echo esc_attr($row['kind']); ?>"><?php self::e($row['kind']==='script'?__('Script','site-internals'):__('CSS','site-internals')); ?></span></td>
                             <td class="wpi-frontend-asset"><details class="wpi-frontend-resource"><summary><?php self::e($name); ?></summary>
-                                <dl><div><dt><?php esc_html_e('Asset label','site-internals'); ?></dt><dd><?php self::e($row['label']!==''?$row['label']:__('Not provided','site-internals')); ?></dd></div>
+                                <dl><div><dt><?php esc_html_e('Asset label','site-internals'); ?></dt><dd><?php self::e($name); ?></dd></div>
+                                <?php if (!empty($identity['signature'])): ?><div><dt><?php esc_html_e('Recognized signature','site-internals'); ?></dt><dd><?php self::e($identity['signature']); ?></dd></div><?php endif; ?>
+                                <?php if (!empty($identity['fingerprint'])): ?><div><dt><?php esc_html_e('Content fingerprint','site-internals'); ?></dt><dd><?php self::e($identity['fingerprint']); ?></dd></div><?php endif; ?>
                                 <div><dt><?php esc_html_e('Markup ID','site-internals'); ?></dt><dd><?php self::e($row['handle']!==''?$row['handle']:__('Not provided','site-internals')); ?></dd></div>
                                 <div><dt><?php esc_html_e('Size basis','site-internals'); ?></dt><dd><?php self::e($row['source']==='inline'?__('Parsed text','site-internals'):(is_int($row['bytes'])?__('Local file on disk','site-internals'):__('Not verified','site-internals'))); ?></dd></div></dl>
                             </details><?php if ($row['duplicate']): ?><span class="wpi-frontend-chip" data-tone="attention"><?php esc_html_e('Repeated URL','site-internals'); ?></span><?php endif; ?></td>

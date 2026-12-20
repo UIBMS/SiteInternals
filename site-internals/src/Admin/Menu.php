@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.81';
+    const VERSION = '0.0.82';
 
     public static function register($pluginFile)
     {
@@ -81,33 +81,13 @@ final class Menu
                 self::VERSION
             );
             wp_enqueue_script('wp-internals-navigation',plugins_url('assets/js/navigation.js',$pluginFile),array(),self::VERSION,true);
-            // Native media requires its admin templates in the persistent document.
-            // Limit to this plugin screen and users who can use the optimizer/media.
             if (current_user_can('view_site_health_checks') && !is_multisite()) {
-                $deps=array('wp-internals-navigation');
-                if (current_user_can('upload_files')) {wp_enqueue_media();$deps[]='media-views';}
-                if ((RequestInput::get('wpi_view',''))==='optimization' && RequestInput::get('wpi_opt_section','core')==='resources') {
-                    wp_enqueue_script('wp-internals-optimization',plugins_url('assets/js/optimization-selectors.js',$pluginFile),$deps,self::VERSION,true);
-                }
-                wp_localize_script('wp-internals-navigation','wpiOptUI',array(
-                    'contentRoot'=>content_url('/'),'selectResource'=>__('Select resource','site-internals'),'selectFont'=>__('Select font','site-internals'),'noImage'=>__('No image selected','site-internals'),
-                    'working'=>__('Working…','site-internals'),'failed'=>__('Request failed. Review the current selection before retrying.','site-internals'),
-                    'wait'=>__('Wait for the current request to finish.','site-internals'),'selectPage'=>__('Select a page','site-internals'),
-                    'results'=>__('Select from the matching items.','site-internals'),'none'=>__('No matching eligible resources found.','site-internals'),
-                    'findFirst'=>__('Find page resources first','site-internals'),'assetsReady'=>__('Detected candidates are available in the origin and stylesheet selectors.','site-internals'),
-                    'mediaUnavailable'=>__('Media Library unavailable. Enter a reviewed exact image URL.','site-internals'),'selectImage'=>__('Select an image','site-internals'),
-                    'useImage'=>__('Use image','site-internals'),'fullSize'=>__('Full size','site-internals'),'ineligible'=>__('This resource is not eligible. Choose a local supported file.','site-internals'),
-                    'uploaded'=>__('Font uploaded and selected. Enable its switch to apply the optimization.','site-internals')
-                ));
-                if ((RequestInput::get('wpi_view',''))==='optimization' && RequestInput::get('wpi_opt_section','core')!=='resources') {
-                    wp_enqueue_script('wp-internals-optimization-policies',plugins_url('assets/js/optimization-policies.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
-                }
                 wp_localize_script('wp-internals-navigation','wpiOptSaveUI',array(
                     'ready'=>__('Changes to enabled rules save automatically. Selections for off rules are temporary.','site-internals'),
                     'active'=>__('Active','site-internals'),'disabled'=>__('Disabled','site-internals'),'configuration'=>__('Configuration required','site-internals'),'notSaved'=>__('Not saved','site-internals'),
                     'saving'=>__('Saving…','site-internals'),'saved'=>__('Saved. Clear affected page caches manually if needed.','site-internals'),
-                    'page'=>__('Not saved: choose an eligible optimization scope.','site-internals'),'resource'=>__('Not saved: select the required resource or assets.','site-internals'),
-                    'invalid'=>__('Not saved: check the selected values and exact asset handles.','site-internals'),'review'=>__('Not saved: select an eligible page and make sure emergency bypass is off.','site-internals'),
+                    'page'=>__('Not saved: choose an eligible optimization scope.','site-internals'),'resource'=>__('Not saved: select the required value.','site-internals'),
+                    'invalid'=>__('Not saved: check the selected values.','site-internals'),'review'=>__('Not saved: select an eligible page and make sure emergency bypass is off.','site-internals'),
                     'stale'=>__('Not saved: settings changed elsewhere. Reload before editing.','site-internals'),
                     'failed'=>__('Save could not be confirmed. Reload to review the saved settings; no automatic retry.','site-internals'),
                     'reload'=>__('Reload settings','site-internals'),'wait'=>__('Wait for the current operation to finish.','site-internals')
