@@ -1293,7 +1293,7 @@ def main():
             if version == TARGET:
                 require(b"data-opt-autosave-status" in policy_raw and b'class="wpi-opt-form" inert' not in policy_raw and b'name="wpi_policy_confirm"' not in policy_raw and b'name="wpi_policy_revision_loss"' not in policy_raw and b'name="wpi_policy_action" value="save"' not in policy_raw, "Policy automatic saving markup unavailable or manual save retained.")
             if section == "core":
-                if version == TARGET:
+                if version in ("0.0.77", TARGET):
                     require(b"permanently deleted" in policy_raw and b"restorable backup" in policy_raw, "Revision loss warning unavailable.")
                 else:
                     require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")
