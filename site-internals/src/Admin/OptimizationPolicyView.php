@@ -45,7 +45,7 @@ final class OptimizationPolicyView
                 'global_styles'=>array(__('Global block styles','site-internals'),__('Omit native global styles only on a reviewed classic-theme page without blocks or theme.json. Styling can change.','site-internals'),'layers')
             ),
             __('Content management','site-internals')=>array(
-                'revisions'=>array(__('Limit post revisions','site-internals'),__('Native limit for normal posts and pages on future edits. Older revisions may be permanently deleted.','site-internals'),'clock'),
+                'revisions'=>array(__('Limit post revisions','site-internals'),__('Native limit for normal posts and pages on future edits. Keep a current restorable backup: older revisions may be permanently deleted on future edits, and turning this off cannot recover them.','site-internals'),'clock'),
                 'autosave'=>array(__('Autosave interval','site-internals'),__('Change the default autosave interval in compatible post/page block editors only. Classic editor is unchanged.','site-internals'),'clock')
             ),
             __('Background activity','site-internals')=>array(
@@ -103,7 +103,7 @@ final class OptimizationPolicyView
             }
             $config=Policy::blank();
             if ($rules) {
-                if (Settings::bypass()||RequestInput::post('wpi_policy_confirm','')!=='1'||(isset($rules['revisions'])&&RequestInput::post('wpi_policy_revision_loss','')!=='1')) {self::redirect($section,'review');return;}
+                if (Settings::bypass()) {self::redirect($section,'review');return;}
                 if (Policy::needsPage($section,$rules)) {
                     $post=Settings::page((int)$page);
                     if ($post===null) {self::redirect($section,'review');return;}
@@ -118,13 +118,14 @@ final class OptimizationPolicyView
             }
             $next[$section]=$config;
         } else {self::redirect($section,'invalid');return;}
-        self::redirect($section,Policy::save($old,$next,$section,$action)?'saved':'unconfirmed');
+        if (Policy::save($old,$next,$section,$action)) self::redirect($section,'saved',Policy::fingerprint($next));
+        else self::redirect($section,'unconfirmed');
     }
 
-    private static function redirect(string $section,string $code): void
+    private static function redirect(string $section,string $code,string $revision=''): void
     {
         require_once __DIR__.'/Navigation.php';
-        Navigation::complete(self::link($section,$code));
+        Navigation::complete(self::link($section,$code),array('revision'=>$revision));
     }
 
     private static function fields(array $all,string $section): void
@@ -141,18 +142,19 @@ final class OptimizationPolicyView
         $active=Policy::contextValid($config);
         $enabled=0;foreach ($rules as $id=>$value) if ($active&&(!Policy::needsPage($section,array($id=>$value))||Policy::pageValid($config))) ++$enabled;
         $result=RequestInput::get('wpi_policy_result','');
-        $messages=array('saved'=>__('Settings saved. Clear affected page caches manually if required.','site-internals'),'stale'=>__('Settings changed in another request. Review before retrying.','site-internals'),'invalid'=>__('Nothing was applied. Review the selected inputs and exact asset handles.','site-internals'),'review'=>__('Nothing was applied. Select an eligible page when needed and confirm the review and revision warning.','site-internals'),'unconfirmed'=>__('The saved configuration could not be confirmed. Review before retrying.','site-internals'));
+        $messages=array('saved'=>__('Settings saved. Clear affected page caches manually if required.','site-internals'),'stale'=>__('Settings changed in another request. Review before retrying.','site-internals'),'invalid'=>__('Nothing was applied. Review the selected inputs and exact asset handles.','site-internals'),'review'=>__('Nothing was applied. Select an eligible page when needed. Emergency bypass must be off.','site-internals'),'unconfirmed'=>__('The saved configuration could not be confirmed. Review before retrying.','site-internals'));
         ?>
         <section id="wpi-policy-optimization" data-opt-policy-section="<?php echo esc_attr($section); ?>" data-opt-policy-count="<?php echo esc_attr(count($rules)); ?>" class="wpi-opt-workspace">
             <header class="wpi-opt-heading">
                 <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon('optimization'); ?></span><div><h2><?php echo esc_html(self::sections()[$section]); ?></h2><p class="wpi-muted"><?php esc_html_e('Opt-in native controls. Off restores the site’s existing behavior; previously deleted revisions cannot be restored.','site-internals'); ?></p></div></div>
-                <?php if ($allowed): ?><form method="post" class="wpi-opt-actions" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::fields($all,$section); ?><?php if ($rules&&!$config['paused']): ?><button type="submit" name="wpi_policy_action" value="pause"><?php esc_html_e('Pause section','site-internals'); ?></button><?php endif; ?><button type="submit" name="wpi_policy_action" value="restore"><?php $icon('refresh'); esc_html_e('Restore defaults','site-internals'); ?></button></form><?php endif; ?>
+                <?php if ($allowed): ?><form method="post" class="wpi-opt-actions" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::fields($all,$section); ?><?php if ($rules&&$active&&(!Policy::needsPage($section,$rules)||Policy::pageValid($config))): ?><button type="submit" name="wpi_policy_action" value="pause"><?php esc_html_e('Pause section','site-internals'); ?></button><?php elseif ($rules): ?><button type="button" data-opt-resume><?php esc_html_e('Resume','site-internals'); ?></button><?php endif; ?><button type="submit" name="wpi_policy_action" value="restore"><?php $icon('refresh'); esc_html_e('Restore defaults','site-internals'); ?></button></form><?php endif; ?>
             </header>
-            <?php if (is_string($result)&&isset($messages[$result])): ?><div class="wpi-notice" role="status"><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
+            <?php if ($allowed): ?><p data-opt-autosave-status role="status" aria-live="polite" class="wpi-muted"><?php esc_html_e('Automatic saving requires JavaScript.','site-internals'); ?></p><?php endif; ?>
+            <?php if (is_string($result)&&isset($messages[$result])): ?><div data-opt-result class="wpi-notice" role="status"><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
             <div class="wpi-opt-summary"><section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Available controls','site-internals'); ?></p><strong><?php echo esc_html($allowed?count(Policy::ids($section)):0); ?></strong></div></section><section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html($allowed?$enabled:0); ?></strong></div></section></div>
             <?php if (!$allowed): ?><p class="panel"><?php esc_html_e('These controls require a permitted administrator on a single-site installation.','site-internals'); ?></p><?php return; endif; ?>
-            <?php if ($rules&&(!$active||(Policy::needsPage($section,$rules)&&!Policy::pageValid($config)))): ?><p class="wpi-notice"><?php esc_html_e('Some configured rules are paused or their site/page has changed. Review and save again to resume.','site-internals'); ?></p><?php endif; ?>
-            <form method="post" class="wpi-opt-form" data-policy-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-policy-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+            <?php if ($rules&&(!$active||(Policy::needsPage($section,$rules)&&!Policy::pageValid($config)))): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Some configured rules are paused or their site/page has changed. Review the configuration and use Resume to apply it again.','site-internals'); ?></p><?php endif; ?>
+            <form method="post" class="wpi-opt-form" inert data-policy-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-policy-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <?php self::fields($all,$section); ?>
                 <?php foreach (self::catalogue($section) as $heading=>$items): ?>
                     <section class="panel wpi-opt-group">
@@ -174,12 +176,7 @@ final class OptimizationPolicyView
                     <label class="wpi-opt-page-tools"><?php esc_html_e('Public page','site-internals'); ?><select name="wpi_policy_page" id="wpi-policy-page"><option value=""><?php esc_html_e('Select a page','site-internals'); ?></option><?php $pages=OptimizationResources::pages();$saved=(string)$config['page'];if ($config['page']&&!in_array($saved,array_column($pages,'value'),true)&&($savedPost=Settings::page($config['page']))!==null) $pages[]=array('value'=>$saved,'label'=>$savedPost->post_title);foreach ($pages as $page): ?><option value="<?php echo esc_attr($page['value']); ?>" <?php selected($saved,$page['value']); ?>><?php echo esc_html($page['label']); ?></option><?php endforeach; ?></select></label>
                     <div class="wpi-opt-pick-actions" data-policy-js hidden><input type="search" data-policy-search maxlength="100" placeholder="<?php esc_attr_e('Search published pages','site-internals'); ?>" aria-label="<?php esc_attr_e('Search published pages','site-internals'); ?>"><button type="button" class="button" data-policy-search-button><?php esc_html_e('Search pages','site-internals'); ?></button><?php if ($section!=='core'): ?><button type="button" class="button" data-policy-discover><?php esc_html_e('Find page assets','site-internals'); ?></button><?php endif; ?></div><p data-policy-status role="status" class="wpi-muted"></p>
                 </section>
-                <section class="panel wpi-opt-save">
-                    <?php if ($section==='core'): ?><label class="wpi-opt-confirm wpi-policy-loss"><input type="checkbox" name="wpi_policy_revision_loss" value="1"><span><?php esc_html_e('Revision limit only: I have a current restorable backup and understand WordPress may permanently delete old revisions on future edits. Turning the rule off cannot recover them.','site-internals'); ?></span></label><?php endif; ?>
-                    <label class="wpi-opt-confirm"><input type="checkbox" name="wpi_policy_confirm" value="1"><span><?php esc_html_e('I reviewed compatibility and the selected page/assets. These conditional controls can affect styling, scripts, editor recovery or features; I will verify the result and restore defaults if needed.','site-internals'); ?></span></label>
-                    <button class="primary" type="submit" name="wpi_policy_action" value="save"><?php esc_html_e('Save changes','site-internals'); ?></button>
-                    <p class="wpi-muted"><?php esc_html_e('No automatic cache purge, asset generation, or site-wide unloading. Conflicting or unmatched assets are skipped. Restore defaults removes the policy, not historical side effects.','site-internals'); ?></p>
-                </section>
+
             </form>
         </section>
         <?php

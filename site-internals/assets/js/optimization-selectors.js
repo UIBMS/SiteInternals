@@ -6,6 +6,7 @@
         const t=window.wpiOptUI||{}, page=form.querySelector('#wpi-opt-page'), pageStatus=form.querySelector('[data-opt-page-status]');
         const all=[...form.querySelectorAll('[data-opt-row]')];
         let pending=0,alive=true,frame=null;
+        const changed=()=>form.dispatchEvent(new Event('wpi-opt-change'));
         const requests=new Set();
         form.querySelectorAll('[data-opt-js]').forEach(el=>{el.hidden=false;});
         const text=(el,value)=>{if(el)el.textContent=value||'';};
@@ -71,10 +72,10 @@
             if(value.value)update(row,value.value);
             toggle.addEventListener('change',()=>{if(toggle.checked&&!value.value)picker.open=true;});
             value.addEventListener('change',()=>update(row,value.value));
-            row.querySelector('[data-opt-clear]')?.addEventListener('click',()=>{update(row,'');toggle.checked=false;const sizes=row.querySelector('[data-opt-sizes]');if(sizes)sizes.hidden=true;});
+            row.querySelector('[data-opt-clear]')?.addEventListener('click',()=>{update(row,'');toggle.checked=false;const sizes=row.querySelector('[data-opt-sizes]');if(sizes)sizes.hidden=true;changed();});
             const sizes=row.querySelector('[data-opt-image-size]');
             let chosenThumb='';
-            sizes?.addEventListener('change',()=>update(row,sizes.value,name(sizes.value),chosenThumb));
+            sizes?.addEventListener('change',()=>{update(row,sizes.value,name(sizes.value),chosenThumb);changed();});
             for(const button of row.querySelectorAll('[data-opt-image]')){
                 button.addEventListener('click',()=>{
                     if(!window.wp?.media){status(row,t.mediaUnavailable);return;}
@@ -95,7 +96,7 @@
                         options(sizes,candidates,t.selectResource,false);
                         sizes.value=candidates.some(c=>c.value===selected.url)?selected.url:candidates[0].value;
                         row.querySelector('[data-opt-sizes]').hidden=false;
-                        update(row,sizes.value,name(sizes.value),chosenThumb);status(row,'');
+                        update(row,sizes.value,name(sizes.value),chosenThumb);status(row,'');changed();
                     });
                     frame.open();
                 });
@@ -105,17 +106,17 @@
                 const result=await request('fonts',{},fontButton,row.querySelector('[data-opt-status]'));
                 if(Array.isArray(result)){options(fontSelect,result,t.selectResource,false);row.querySelector('[data-opt-font-list]').hidden=false;status(row,result.length?t.results:t.none);}
             });
-            fontSelect?.addEventListener('change',()=>{if(fontSelect.value)update(row,fontSelect.value,fontSelect.selectedOptions[0]?.textContent);});
+            fontSelect?.addEventListener('change',()=>{if(fontSelect.value){update(row,fontSelect.value,fontSelect.selectedOptions[0]?.textContent);changed();}});
             const upload=row.querySelector('[data-opt-font-upload]'), file=row.querySelector('[data-opt-font-file]');
             upload?.addEventListener('click',()=>file.click());
             file?.addEventListener('change',async()=>{
                 const selected=file.files[0];file.value='';if(!selected)return;
                 if(!/\.woff2?$/i.test(selected.name)||selected.size>5*1024*1024){status(row,t.ineligible);return;}
                 const result=await request('upload_font',{wpi_font:selected},upload,row.querySelector('[data-opt-status]'));
-                if(result?.value){update(row,result.value,result.label);status(row,t.uploaded);}
+                if(result?.value){update(row,result.value,result.label);status(row,t.uploaded);changed();}
             });
             const detected=row.querySelector('[data-opt-detected]');
-            detected?.addEventListener('change',()=>{if(detected.value)update(row,detected.value);});
+            detected?.addEventListener('change',()=>{if(detected.value){update(row,detected.value);changed();}});
         }
         return ()=>{alive=false;for(const controller of requests)controller.abort();requests.clear();if(frame){frame.off('select open');frame.close();frame.remove();frame=null;}};
     }

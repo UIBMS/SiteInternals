@@ -60,11 +60,11 @@ final class Navigation
     /** Called only after original native handlers check method/capability/nonce
      * and execute the single explicitly requested action. The destination is
      * built by the handler, never supplied by a browser field. */
-    public static function complete(string $url): void
+    public static function complete(string $url,array $metadata=array()): void
     {
         if(self::requested()){
             nocache_headers();
-            wp_send_json_success(array('location'=>$url,'version'=>Menu::VERSION));
+            wp_send_json_success(array('location'=>$url,'version'=>Menu::VERSION)+$metadata);
             return;
         }
         wp_safe_redirect($url,303);exit;
