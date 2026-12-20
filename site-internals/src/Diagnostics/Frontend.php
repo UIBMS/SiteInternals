@@ -149,7 +149,7 @@ final class Frontend
                 if (is_array($parts)&&self::origin($parts)!=='') {
                     // External results expose only HTTPS origins, never queries or paths.
                     if ($asset['source']==='external'&&($parts['scheme']??'')==='https'&&!isset($parts['port'])) $asset['candidate']='https://'.strtolower($parts['host']);
-                    elseif ($asset['source']!=='inline'&&$asset['source']!=='unknown'&&$kind==='stylesheet') $asset['candidate']=$resolved;
+                    elseif ($asset['source']!=='inline'&&$asset['source']!=='unknown'&&in_array($kind,array('stylesheet','script'),true)) $asset['candidate']=$resolved;
                 }
             }
             $rows[]=array_merge($asset,array('kind'=>$kind,'handle'=>$handle,'mode'=>implode(', ',$mode),'duplicate'=>$duplicate));

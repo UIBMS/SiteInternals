@@ -63,12 +63,30 @@ final class OptimizationResources
             wp_send_json_success(self::pages($search));
         } elseif ($kind==='fonts') {
             wp_send_json_success(self::fonts());
-        } elseif ($kind==='assets') {
+        } elseif ($kind==='assets'||$kind==='policy_assets') {
             $id=RequestInput::post('page','');
             if (!is_string($id)||!preg_match('/\A[1-9][0-9]{0,9}\z/D',$id)||Settings::page((int)$id)===null) {wp_send_json_error(array(),400);return;}
             require_once dirname(__DIR__).'/Diagnostics/Frontend.php';
             $result=\UIBMS\WPInternals\Diagnostics\Frontend::inspect($id,true);
             if (!empty($result['error'])) {wp_send_json_error(array('message'=>__('Page assets could not be inspected. Use Frontend Diagnostics or enter a reviewed exact value.','site-internals')),400);return;}
+            if ($kind==='policy_assets') {
+                require_once dirname(__DIR__).'/Optimization/PolicySettings.php';
+                $candidates=array('script'=>array(),'style'=>array());
+                foreach ($result['rows'] as $row) {
+                    $url=$row['candidate']??'';$handle=$row['handle']??'';
+                    if (!is_string($url)||!is_string($handle)||!in_array($row['source'],array('theme','plugin'),true)) continue;
+                    $style=$row['kind']==='stylesheet';$suffix=$style?'-css':'-js';
+                    if (substr($handle,-strlen($suffix))!==$suffix) continue;
+                    $handle=substr($handle,0,-strlen($suffix));
+                    // Native version query only. Drop the query for matching the registered source, never arbitrary arguments.
+                    $parts=wp_parse_url($url);
+                    if (!is_array($parts)||isset($parts['fragment'])||(isset($parts['query'])&&!preg_match('/\Aver=[A-Za-z0-9._-]{1,64}\z/D',$parts['query']))) continue;
+                    $url=explode('?',$url,2)[0];
+                    $value=\UIBMS\WPInternals\Optimization\PolicySettings::validateAsset($style?'unload_css':'unload_js',$handle.'|'.$url);
+                    if ($value!==null) $candidates[$style?'style':'script'][$value]=array('value'=>$value,'label'=>$handle.' — '.basename($url));
+                }
+                wp_send_json_success(array_map('array_values',$candidates));
+            }
             $rows=array('origins'=>array(),'styles'=>array());
             foreach ($result['rows'] as $row) {
                 $url=$row['candidate']??'';

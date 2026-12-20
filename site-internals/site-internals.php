@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.74
+ * Version: 0.0.75
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -43,6 +43,18 @@ if (function_exists('wp_load_alloptions')) {
             Optimization\Runtime::register();
         }
         unset($uibms_wpi_opt);
+    }
+    // Policy controls are independent of resource hints; only load when explicitly saved and unpaused.
+    if (!is_multisite()&&isset($uibms_wpi_php_options['uibms_wpi_optimization_policies'])&&!(defined('UIBMS_WPI_OPTIMIZATION_BYPASS')&&UIBMS_WPI_OPTIMIZATION_BYPASS)) {
+        $uibms_wpi_policies=get_option('uibms_wpi_optimization_policies');
+        if (is_array($uibms_wpi_policies)) foreach ($uibms_wpi_policies as $uibms_wpi_policy) {
+            if (is_array($uibms_wpi_policy)&&!empty($uibms_wpi_policy['rules'])&&empty($uibms_wpi_policy['paused'])) {
+                require_once __DIR__.'/src/Optimization/PolicyRuntime.php';
+                Optimization\PolicyRuntime::register();
+                break;
+            }
+        }
+        unset($uibms_wpi_policies,$uibms_wpi_policy);
     }
     unset($uibms_wpi_php_options);
     if(PHP_INT_SIZE>=8&&in_array($uibms_wpi_php_rate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
@@ -91,6 +103,8 @@ if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('regi
         Monitoring\PhpStats::lifecycle();
         require_once __DIR__.'/src/Optimization/Settings.php';
         Optimization\Settings::lifecycle();
+        require_once __DIR__.'/src/Optimization/PolicySettings.php';
+        Optimization\PolicySettings::lifecycle();
     });
     register_deactivation_hook(__FILE__,static function($networkWide=false){
         require_once __DIR__.'/src/Automation/Scheduler.php';
@@ -99,6 +113,8 @@ if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('regi
         Monitoring\PhpStats::lifecycle();
         require_once __DIR__.'/src/Optimization/Settings.php';
         Optimization\Settings::lifecycle();
+        require_once __DIR__.'/src/Optimization/PolicySettings.php';
+        Optimization\PolicySettings::lifecycle();
     });
 }
 if (!$uibms_wpi_admin || wp_doing_ajax() || is_network_admin() || is_user_admin()) {
@@ -150,4 +166,9 @@ add_action('admin_post_wpi_optimization',static function(){
 add_action('admin_post_wpi_opt_resources',static function(){
     require_once __DIR__.'/src/Admin/OptimizationResources.php';
     Admin\OptimizationResources::handle();
+});
+
+add_action('admin_post_wpi_opt_policy',static function(){
+    require_once __DIR__.'/src/Admin/OptimizationPolicyView.php';
+    Admin\OptimizationPolicyView::handle();
 });
