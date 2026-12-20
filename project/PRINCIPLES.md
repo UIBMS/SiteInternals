@@ -115,7 +115,7 @@ Owner-approved UI-019 clarification (2026-12-03): WordPress, Database, PHP and S
 | PHP/Upgrade Advisor | Version, extensions, limits, lifecycle status and safe guidance for WordPress/PHP/database upgrades. |
 | Themes/plugins | Parent/child/theme file inventory, sizes, templates/configuration, installed components and update information; attribute assets only when evidence supports ownership. |
 | Frontend | Sample selected page HTML, JS/CSS inventory and bytes, inline code, external resources, dependency/loading strategies and potential duplicate libraries; do not claim unused code or runtime errors from static inspection alone. |
-| Optimizer | Opt-in emoji fallback, legacy metadata, revision limits and selected native overhead reductions; conditional assets only after compatibility validation. |
+| Optimizer | Ten opt-in native Core controls only: emoji, embeds, Dashicons, jQuery Migrate, separate block assets, guarded global styles, revisions, autosave and admin/frontend Heartbeat. JavaScript, CSS, resource and arbitrary individual asset optimization are retired (owner-approved DIA-08.10, 2026-12-20). Frontend asset inventory remains diagnostic only. |
 | Repairs | Verified expired transients, selected revision deletion only with confirmation/recovery safeguards, restore optimization settings; previews, permissions, verification, audit history. |
 | Reports | Plain-language results with technical evidence and export; recent snapshots, no heavy real-time tracing. |
 
