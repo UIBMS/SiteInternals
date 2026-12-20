@@ -182,7 +182,7 @@ def checked_zip(path, version, digest):
         require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", z.read(plugin)),
                 "Unexpected plugin version in ZIP.")
         require(z.testzip() is None, "ZIP integrity failed.")
-        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js",root+"assets/js/optimization-selectors.js")}
+        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js",root+"assets/js/optimization-selectors.js",root+"assets/js/optimization-policies.js")}
     return raw, assets
 
 def multipart(fields, filename, data):
@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.74", "Expected reviewed Core Optimization selector promotion.")
-    prior = "0.0.73"
+    require(TARGET == "0.0.75", "Expected reviewed five-section Optimization promotion.")
+    prior = "0.0.74"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1214,8 +1214,8 @@ def main():
                 else:
                     require("wpi-frontend" not in other.ids and "wp-internals-frontend-inventory-js" not in other.ids,
                             "Frontend presentation leaked into another view.")
-            require("wpi-core-optimization" not in other.ids and "wp-internals-optimization-js" not in other.ids, "Optimization presentation leaked into another view.")
-        opt_raw = c.request(base + "&wpi_view=optimization")
+            require("wpi-core-optimization" not in other.ids and "wp-internals-optimization-js" not in other.ids and "wp-internals-optimization-policies-js" not in other.ids and "wpi-policy-optimization" not in other.ids, "Optimization presentation leaked into another view.")
+        opt_raw = c.request(base + "&wpi_view=optimization" + ("&wpi_opt_section=resources" if version == TARGET else ""))
         opt = Page(opt_raw)
         require(opt.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
                 and opt.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
@@ -1243,7 +1243,35 @@ def main():
             require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-selectors.js"
                     and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-selectors.js"],
                     "Optimizer selector module differs from pinned archive.")
-            print("PASS: native media frame, optimizer page/resource controls, exact selector module and saved optimization configuration; GET only.", flush=True)
+            print("PASS: Resource Optimization transferred without changing saved rules, native media controls and exact selector module; GET only.", flush=True)
+            policy_tabs = ("core","javascript","css","assets")
+            for section, keys in (
+                ("core",("emoji","embeds","dashicons","migrate","blocks","global_styles","revisions","autosave","heartbeat_admin","heartbeat_front")),
+                ("javascript",("defer","async","footer","min_js")),
+                ("css",("min_css",)),
+                ("assets",("unload_js","unload_css"))):
+                policy_raw = c.request(base + "&wpi_view=optimization&wpi_opt_section=" + section)
+                policy = Page(policy_raw)
+                require(policy.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+                        and policy.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
+                        and policy.ids.get("wpi-policy-optimization", {}).get("data-opt-policy-section") == section
+                        and policy.ids["wpi-policy-optimization"].get("data-opt-policy-count") == "0",
+                        "Policy section or new default state unavailable.")
+                require("wpi-core-optimization" not in policy.ids and "wp-internals-optimization-js" not in policy.ids
+                        and "tmpl-media-frame" not in policy.ids, "Resource media presentation leaked into a policy section.")
+                for key in keys:
+                    switch = policy.ids.get("wpi-policy-" + key, {})
+                    require(switch.get("role") == "switch" and switch.get("type") == "checkbox" and "checked" not in switch, "New default-off policy switch unavailable.")
+                if section == "core":
+                    require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")
+                else:
+                    require(b'data-policy-discover' in policy_raw and b'data-policy-candidate' in policy_raw, "Asset candidate selection unavailable.")
+                link = url(policy.ids.get("wp-internals-optimization-policies-js", {}).get("src", ""))
+                require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/js/optimization-policies.js"
+                        and hashlib.sha256(c.request(link)).hexdigest() == expected_assets["optimization-policies.js"],
+                        "Policy selector module differs from pinned archive.")
+                require(all(any("wpi_opt_section="+tab in a["href"] for a in policy.links) for tab in policy_tabs+("resources",)), "Five-section navigation unavailable.")
+            print("PASS: all five Optimization sections; 17 new switches off, revision acknowledgement, exact policy JS; GET only.", flush=True)
         # Verify all existing live presentation scripts without executing them.
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version

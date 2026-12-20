@@ -398,7 +398,7 @@ final class Dashboard
                     <?php require_once __DIR__.'/Overview.php';
                     Overview::render($latest,$groups,$last,Overview::phpReport(),
                         static function($key){self::icon($key);},static function($key){return self::link($key);}); ?>
-                <?php elseif ($active === 'optimization') : require_once __DIR__.'/CoreOptimizationView.php'; CoreOptimizationView::render(static function($name){self::icon($name);}); ?>
+                <?php elseif ($active === 'optimization') : require_once __DIR__.'/OptimizationPolicyView.php'; OptimizationPolicyView::render(static function($name){self::icon($name);}); ?>
                 <?php elseif ($active === 'frontend') : require_once __DIR__ . '/FrontendView.php'; FrontendView::render(); ?>
                 <?php elseif ($active === 'components') : require_once __DIR__ . '/Components.php'; Components::render(); ?>
                 <?php elseif ($active === 'site_info') : require_once __DIR__ . '/SiteInformation.php'; SiteInformation::render(); ?>
