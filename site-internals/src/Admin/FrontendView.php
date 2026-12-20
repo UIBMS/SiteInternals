@@ -18,6 +18,11 @@ final class FrontendView
     {
         $result=null;$choice='home';
         if (!Frontend::permitted()) {echo '<section class="panel"><p>'.esc_html(__('Frontend diagnostics are restricted.', 'site-internals')).'</p></section>';return;}
+        $search=RequestInput::search('wpi_frontend_search');if (strlen($search)>100) $search='';
+        $type=RequestInput::get('wpi_frontend_type','all');if (!in_array($type,array('all','page','post'),true)) $type='all';
+        $number=RequestInput::get('wpi_frontend_content_page','1');$number=is_string($number)&&preg_match('/\A[1-9][0-9]{0,3}\z/D',$number)?min(1000,(int)$number):1;
+        $url=admin_url('admin.php?page=wp-internals&wpi_view=frontend');
+        $pickerUrl=add_query_arg(array('wpi_frontend_search'=>rawurlencode($search),'wpi_frontend_type'=>$type,'wpi_frontend_content_page'=>$number),$url);
         if ((RequestInput::server('REQUEST_METHOD',''))==='POST' && (RequestInput::post('wpi_frontend_action',''))==='inspect') {
             $candidate=RequestInput::post('wpi_frontend_page');$nonce=RequestInput::post('wpi_frontend_nonce');
             $valid=is_string($candidate)&&is_string($nonce)&&wp_verify_nonce($nonce,'wpi_frontend_inspect');
@@ -27,26 +32,55 @@ final class FrontendView
                 try {$result=Frontend::inspect($choice);} catch (\Throwable $error) {$result=array('error'=>'http');}
             } else $result=array('error'=>'restricted');
         }
+        $options=Frontend::pages($search,$type,$number);$more=count($options)>Frontend::PAGE_LIMIT;
+        $options=array_slice($options,0,Frontend::PAGE_LIMIT);
+        $selectedPost=Frontend::content($choice);
+        if ($selectedPost&&!in_array($selectedPost->ID,array_column($options,'ID'),true)) array_unshift($options,$selectedPost);
         ?>
         <section class="panel stack" id="wpi-frontend">
             <h2><?php self::e(__('Frontend Diagnostics', 'site-internals')); ?></h2>
-            <p class="wpi-muted"><?php self::e(__('Inspect one public page as an anonymous visitor. No scripts execute in this analysis and no settings change.', 'site-internals')); ?></p>
-            <form method="post" class="wpi-frontend-toolbar" action="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>">
-                <input type="hidden" name="wpi_frontend_action" value="inspect">
-                <input type="hidden" name="wpi_frontend_nonce" value="<?php echo esc_attr(wp_create_nonce('wpi_frontend_inspect')); ?>">
-                <label for="wpi-frontend-page"><?php self::e(__('Public page', 'site-internals')); ?></label>
-                <select id="wpi-frontend-page" name="wpi_frontend_page">
-                    <option value="home" <?php selected($choice,'home'); ?>><?php self::e(__('Homepage', 'site-internals')); ?></option>
-                    <?php foreach (Frontend::pages() as $page): ?>
-                    <option value="<?php echo esc_attr((string)$page->ID); ?>" <?php selected($choice,(string)$page->ID); ?>><?php self::e($page->post_title); ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="submit" class="button button-primary"><?php self::e(__('Analyze page', 'site-internals')); ?></button>
-            </form>
+            <p class="wpi-muted"><?php self::e(__('Inspect one published page or blog post as an anonymous visitor. No scripts execute in this analysis and no settings change.', 'site-internals')); ?></p>
+            <div class="wpi-frontend-toolbar">
+                <form method="get" class="wpi-frontend-content-search" action="<?php echo esc_url(admin_url('admin.php')); ?>">
+                    <input type="hidden" name="page" value="wp-internals"><input type="hidden" name="wpi_view" value="frontend">
+                    <label for="wpi-frontend-content-search"><?php esc_html_e('Find content','site-internals'); ?></label>
+                    <input type="search" id="wpi-frontend-content-search" name="wpi_frontend_search" maxlength="100" value="<?php echo esc_attr($search); ?>" placeholder="<?php esc_attr_e('Search pages and posts','site-internals'); ?>">
+                    <label for="wpi-frontend-content-type" class="screen-reader-text"><?php esc_html_e('Content type','site-internals'); ?></label>
+                    <select id="wpi-frontend-content-type" name="wpi_frontend_type">
+                        <option value="all" <?php selected($type,'all'); ?>><?php esc_html_e('All content','site-internals'); ?></option>
+                        <option value="page" <?php selected($type,'page'); ?>><?php esc_html_e('Pages','site-internals'); ?></option>
+                        <option value="post" <?php selected($type,'post'); ?>><?php esc_html_e('Blog posts','site-internals'); ?></option>
+                    </select>
+                    <button type="submit" class="button"><?php esc_html_e('Search','site-internals'); ?></button>
+                    <?php if ($search!==''||$type!=='all'): ?><a href="<?php echo esc_url($url); ?>"><?php esc_html_e('Clear','site-internals'); ?></a><?php endif; ?>
+                </form>
+                <form method="post" class="wpi-frontend-content-analyze" action="<?php echo esc_url($pickerUrl); ?>">
+                    <input type="hidden" name="wpi_frontend_action" value="inspect">
+                    <input type="hidden" name="wpi_frontend_nonce" value="<?php echo esc_attr(wp_create_nonce('wpi_frontend_inspect')); ?>">
+                    <label for="wpi-frontend-page"><?php esc_html_e('Public content','site-internals'); ?></label>
+                    <select id="wpi-frontend-page" name="wpi_frontend_page">
+                        <option value="home" <?php selected($choice,'home'); ?>><?php esc_html_e('Homepage','site-internals'); ?></option>
+                        <?php foreach (array('page'=>__('Pages','site-internals'),'post'=>__('Blog posts','site-internals')) as $kind=>$label):
+                            $group=array_filter($options,static function($post) use ($kind){return $post->post_type===$kind;});
+                            if (!$group) continue; ?>
+                            <optgroup label="<?php echo esc_attr($label); ?>">
+                            <?php foreach ($group as $post): ?>
+                                <option value="<?php echo esc_attr((string)$post->ID); ?>" <?php selected($choice,(string)$post->ID); ?>><?php self::e($post->post_title?:sprintf(__('Untitled (%d)','site-internals'),$post->ID)); ?></option>
+                            <?php endforeach; ?>
+                            </optgroup>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="submit" class="button button-primary"><?php esc_html_e('Analyze page','site-internals'); ?></button>
+                    <?php if ($number>1): ?><a href="<?php echo esc_url(add_query_arg('wpi_frontend_content_page',$number-1,$pickerUrl)); ?>"><?php esc_html_e('Previous','site-internals'); ?></a><?php endif; ?>
+                    <?php if ($more&&$number<1000): ?><a href="<?php echo esc_url(add_query_arg('wpi_frontend_content_page',$number+1,$pickerUrl)); ?>"><?php esc_html_e('Next','site-internals'); ?></a><?php endif; ?>
+                    <?php if ($number>1||$more): ?><span class="wpi-muted"><?php echo esc_html(sprintf(__('Results page %d','site-internals'),$number)); ?></span><?php endif; ?>
+                    <?php if (!$options): ?><span class="wpi-muted"><?php esc_html_e('No matching published content. Homepage remains available.','site-internals'); ?></span><?php endif; ?>
+                </form>
+            </div>
             <?php if ($result!==null) self::report($result); ?>
             <details class="wpi-frontend-method">
                 <summary><?php esc_html_e('Analysis methodology and limitations','site-internals'); ?></summary>
-                <p><?php esc_html_e('Homepage and up to 50 recent published pages. One request, 5-second requested timeout, 512 KiB HTML limit, no asset downloads. Results are not stored.','site-internals'); ?></p>
+                <p><?php esc_html_e('Homepage, published pages and blog posts. Browse or search up to 50 records at a time; password-protected and unpublished content is excluded. One request, 5-second requested timeout, 512 KiB HTML limit, no asset downloads. Results are not stored.','site-internals'); ?></p>
                 <p><?php esc_html_e('File sizes are on disk, not compressed transfer sizes. Inline sizes are parsed text. Request time is not browser load time. WordPress dependency graphs, dynamic imports, runtime execution and unused code cannot be verified from HTML.','site-internals'); ?></p>
             </details>
         </section>
@@ -175,7 +209,7 @@ final class FrontendView
             </div>
             <div class="wpi-frontend-table-scroll" tabindex="0" role="region" aria-labelledby="wpi-frontend-inventory-heading">
                 <table class="wpi-frontend-table">
-                    <thead><tr><th scope="col"><?php esc_html_e('Order','site-internals'); ?></th><th scope="col"><?php esc_html_e('Type','site-internals'); ?></th><th scope="col"><?php esc_html_e('Asset / markup ID','site-internals'); ?></th><th scope="col"><?php esc_html_e('Source','site-internals'); ?></th><th scope="col"><?php esc_html_e('Size','site-internals'); ?></th><th scope="col"><?php esc_html_e('Loading attributes','site-internals'); ?></th></tr></thead>
+                    <thead><tr><th scope="col" class="wpi-frontend-disclosure-col"><span class="screen-reader-text"><?php esc_html_e('Details','site-internals'); ?></span></th><th scope="col"><?php esc_html_e('Order','site-internals'); ?></th><th scope="col"><?php esc_html_e('Type','site-internals'); ?></th><th scope="col"><?php esc_html_e('Asset / markup ID','site-internals'); ?></th><th scope="col"><?php esc_html_e('Source','site-internals'); ?></th><th scope="col"><?php esc_html_e('Size','site-internals'); ?></th><th scope="col"><?php esc_html_e('Loading attributes','site-internals'); ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($rows as $i=>$row):
                         $identity=$row['identity']??array();
@@ -183,18 +217,22 @@ final class FrontendView
                         if ($row['source']==='inline') $name=($identity['title']??__('Inline asset','site-internals')).' — '.($row['handle']!==''?$row['handle']:(($identity['signature']??'')!==''?$identity['signature']:sprintf(__('Block %d','site-internals'),$i+1)));
                         ?>
                         <tr data-frontend-row data-order="<?php echo esc_attr((string)($i+1)); ?>" data-kind="<?php echo esc_attr($row['kind']); ?>" data-source="<?php echo esc_attr($row['source']); ?>" data-bytes="<?php echo esc_attr(is_int($row['bytes'])?(string)$row['bytes']:''); ?>" data-duplicate="<?php echo $row['duplicate']?'1':'0'; ?>">
+                            <td class="wpi-frontend-disclosure"><button type="button" class="wpi-frontend-disclosure-button" data-frontend-disclosure hidden aria-expanded="true" aria-controls="wpi-frontend-detail-<?php echo esc_attr((string)($i+1)); ?>" aria-label="<?php echo esc_attr(sprintf(__('Asset details: %s','site-internals'),$name)); ?>"><span aria-hidden="true"></span></button></td>
                             <td><?php self::e(number_format_i18n($i+1)); ?></td>
                             <td><span class="wpi-frontend-chip" data-kind="<?php echo esc_attr($row['kind']); ?>"><?php self::e($row['kind']==='script'?__('Script','site-internals'):__('CSS','site-internals')); ?></span></td>
-                            <td class="wpi-frontend-asset"><details class="wpi-frontend-resource"><summary><?php self::e($name); ?></summary>
+                            <td class="wpi-frontend-asset"><?php self::e($name); ?><?php if ($row['duplicate']): ?><span class="wpi-frontend-chip" data-tone="attention"><?php esc_html_e('Repeated URL','site-internals'); ?></span><?php endif; ?></td>
+                            <td><?php self::e(TextCatalog::get($row['source'])); ?></td>
+                            <td class="wpi-frontend-size" <?php if (!is_int($row['bytes'])): ?>data-tone="attention"<?php endif; ?>><?php self::e(self::size($row['bytes'])); ?></td>
+                            <td><?php self::e($row['mode']!==''?$row['mode']:__('None observed','site-internals')); ?></td>
+                        </tr>
+                        <tr class="wpi-frontend-detail-row" id="wpi-frontend-detail-<?php echo esc_attr((string)($i+1)); ?>" data-frontend-detail>
+                            <td colspan="7"><div class="wpi-frontend-resource">
                                 <dl><div><dt><?php esc_html_e('Asset label','site-internals'); ?></dt><dd><?php self::e($name); ?></dd></div>
                                 <?php if (!empty($identity['signature'])): ?><div><dt><?php esc_html_e('Recognized signature','site-internals'); ?></dt><dd><?php self::e($identity['signature']); ?></dd></div><?php endif; ?>
                                 <?php if (!empty($identity['fingerprint'])): ?><div><dt><?php esc_html_e('Content fingerprint','site-internals'); ?></dt><dd><?php self::e($identity['fingerprint']); ?></dd></div><?php endif; ?>
                                 <div><dt><?php esc_html_e('Markup ID','site-internals'); ?></dt><dd><?php self::e($row['handle']!==''?$row['handle']:__('Not provided','site-internals')); ?></dd></div>
                                 <div><dt><?php esc_html_e('Size basis','site-internals'); ?></dt><dd><?php self::e($row['source']==='inline'?__('Parsed text','site-internals'):(is_int($row['bytes'])?__('Local file on disk','site-internals'):__('Not verified','site-internals'))); ?></dd></div></dl>
-                            </details><?php if ($row['duplicate']): ?><span class="wpi-frontend-chip" data-tone="attention"><?php esc_html_e('Repeated URL','site-internals'); ?></span><?php endif; ?></td>
-                            <td><?php self::e(TextCatalog::get($row['source'])); ?></td>
-                            <td class="wpi-frontend-size" <?php if (!is_int($row['bytes'])): ?>data-tone="attention"<?php endif; ?>><?php self::e(self::size($row['bytes'])); ?></td>
-                            <td><?php self::e($row['mode']!==''?$row['mode']:__('None observed','site-internals')); ?></td>
+                            </div></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
