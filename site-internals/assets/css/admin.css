@@ -2441,13 +2441,13 @@
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input { position:absolute; inset-inline-start:0; opacity:0; inline-size:44px; block-size:44px; margin:0; cursor:pointer; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch { display:flex; align-items:center; inline-size:44px; block-size:24px; padding:2px; border:1px solid var(--wpi-muted); border-radius:999px; background:#a7aaad; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch::after { content:""; inline-size:18px; block-size:18px; border-radius:50%; background:#fff; box-shadow:0 0 0 1px var(--wpi-line); }
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked + .wpi-opt-switch { justify-content:flex-end; background:#16803c; border-color:#16803c; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:is([data-opt-confirmed="1"],:checked:not([data-opt-confirmed])) + .wpi-opt-switch { justify-content:flex-end; background:#16803c; border-color:#16803c; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:focus-visible + .wpi-opt-switch { outline:2px solid var(--wpi-focus); outline-offset:3px; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:disabled + .wpi-opt-switch { opacity:.45; }
 #wpi-dashboard[data-wpi-view="optimization"] :is(.wpi-opt-toggle-on,.wpi-opt-toggle-off) { min-inline-size:1.6rem; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle-on,
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked ~ .wpi-opt-toggle-off { display:none; }
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked ~ .wpi-opt-toggle-on { display:inline; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:is([data-opt-confirmed="1"],:checked:not([data-opt-confirmed])) ~ .wpi-opt-toggle-off { display:none; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:is([data-opt-confirmed="1"],:checked:not([data-opt-confirmed])) ~ .wpi-opt-toggle-on { display:inline; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-save { display:flex; flex-wrap:wrap; gap:var(--wpi-space); align-items:center; padding:var(--wpi-space); }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-confirm { flex:1 1 25rem; display:flex; gap:.6rem; align-items:flex-start; font-size:.875rem; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-confirm input { flex:none; margin-block-start:.25rem; }
@@ -2469,8 +2469,8 @@
 @media (forced-colors:active) {
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch { forced-color-adjust:none; background:Canvas; border-color:CanvasText; }
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-switch::after { background:CanvasText; }
-    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked + .wpi-opt-switch { background:Highlight; border-color:Highlight; }
-    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:checked + .wpi-opt-switch::after { background:HighlightText; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:is([data-opt-confirmed="1"],:checked:not([data-opt-confirmed])) + .wpi-opt-switch { background:Highlight; border-color:Highlight; }
+    #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-toggle input:is([data-opt-confirmed="1"],:checked:not([data-opt-confirmed])) + .wpi-opt-switch::after { background:HighlightText; }
 }
 
 /* DIA-08.03: single optimizer navigation and consistent compact policy rows. */
@@ -2501,3 +2501,16 @@
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope-button { border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius); color:var(--wpi-ink); background:var(--wpi-panel); padding:.4rem .65rem; min-block-size:var(--wpi-target); cursor:pointer; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope-button:hover { background:var(--wpi-subtle); }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope-button:focus-visible { outline:2px solid var(--wpi-focus); outline-offset:2px; }
+
+/* Scope and asset inventory — only in the optimizer workspace. */
+#wpi-dashboard[data-wpi-view="optimization"] details.wpi-opt-scope { display:block; }
+#wpi-dashboard[data-wpi-view="optimization"] details.wpi-opt-scope > summary { cursor:pointer; font-weight:650; }
+#wpi-dashboard[data-wpi-view="optimization"] details.wpi-opt-scope[open] > .wpi-opt-page-tools { display:grid; margin-block-start:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope label { display:grid; gap:.3rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-scope select[multiple] { min-block-size:6rem; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-inventory { padding:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] [data-policy-table] { overflow:auto; margin-block-start:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="optimization"] [data-policy-table] table { border-color:var(--wpi-line); background:var(--wpi-panel); color:var(--wpi-ink); }
+#wpi-dashboard[data-wpi-view="optimization"] [data-policy-table] th { background:var(--wpi-subtle); color:var(--wpi-ink); }
+#wpi-dashboard[data-wpi-view="optimization"] [data-policy-table] td { color:var(--wpi-ink); }
+#wpi-dashboard[data-wpi-view="optimization"] [data-policy-table] td label { display:block; margin-block:.3rem; }

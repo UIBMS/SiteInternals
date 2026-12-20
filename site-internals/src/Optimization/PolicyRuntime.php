@@ -75,10 +75,7 @@ final class PolicyRuntime
 
     private static function publicPage(): bool
     {
-        if (is_admin()||is_user_logged_in()||is_multisite()||is_feed()||is_embed()||is_preview()||is_customize_preview()||!is_page()||is_404()||
-            (defined('REST_REQUEST')&&REST_REQUEST)||wp_doing_ajax()||wp_doing_cron()||Settings::bypass()||RequestInput::server('REQUEST_METHOD','')!=='GET'||RequestInput::server('QUERY_STRING','')!=='') return false;
-        foreach (array('is_cart','is_checkout','is_account_page','is_woocommerce') as $check) if (function_exists($check)&&$check()) return false;
-        return true;
+        return Scope::request();
     }
 
     private static function removeNative(string $hook,string $name): void
@@ -92,7 +89,7 @@ final class PolicyRuntime
         if (!self::publicPage()) return;
         $configs=PolicySettings::read();$page=(int)get_queried_object_id();
         foreach ($configs as $section=>$config) {
-            if (!$config['rules']||$config['page']!==$page||!PolicySettings::pageValid($config)) continue;
+            if (!$config['rules']||!PolicySettings::pageValid($config)||!Scope::matches($config)) continue;
             if ($section==='core') self::$core=$config['rules'];
             else self::$advanced+= $config['rules'];
         }
@@ -103,12 +100,12 @@ final class PolicyRuntime
             self::removeNative('wp_enqueue_scripts','wp_enqueue_emoji_styles');
             self::removeNative('wp_print_styles','print_emoji_styles');
         }
-        if (isset($r['embeds'])&&(has_block('core/embed',$content)||stripos($content,'[embed')!==false||stripos($content,'iframe')!==false||stripos($content,'wp-embedded-content')!==false)) unset(self::$core['embeds']);
+        if (isset($r['embeds'])&&(!is_singular()||has_block('core/embed',$content)||stripos($content,'[embed')!==false||stripos($content,'iframe')!==false||stripos($content,'wp-embedded-content')!==false)) unset(self::$core['embeds']);
         if (isset($r['blocks'])&&function_exists('wp_should_load_separate_core_block_assets')&&!has_filter('should_load_separate_core_block_assets')&&!has_filter('should_load_block_assets_on_demand')) {
             add_filter('should_load_separate_core_block_assets','__return_true');
         }
         // Never remove theme.json or block theme/global editor styles. The selected classic page must have no blocks.
-        if (isset($r['global_styles'])&&function_exists('wp_theme_has_theme_json')&&!wp_is_block_theme()&&!wp_theme_has_theme_json()&&!has_blocks($content)) {
+        if (isset($r['global_styles'])&&is_singular()&&function_exists('wp_theme_has_theme_json')&&!wp_is_block_theme()&&!wp_theme_has_theme_json()&&!has_blocks($content)) {
             self::removeNative('wp_enqueue_scripts','wp_enqueue_global_styles');
             self::removeNative('wp_footer','wp_enqueue_global_styles');
         }
@@ -149,7 +146,7 @@ final class PolicyRuntime
     }
 
     /** Substitute only an existing same-package minified counterpart; no generated or rewritten files. */
-    private static function minified(string $url,string $extension): ?string
+    public static function minified(string $url,string $extension): ?string
     {
         if (substr($url,-strlen('.min.'.$extension))==='.min.'.$extension) return null;
         $candidate=substr($url,0,-strlen('.'.$extension)).'.min.'.$extension;
@@ -176,9 +173,9 @@ final class PolicyRuntime
             if ($jquery&&$jquery->deps===array('jquery-core','jquery-migrate')&&!in_array('jquery',(array)$wp_scripts->done,true)) $jquery->deps=array('jquery-core');
         }
         $counts=array();
-        foreach (self::$advanced as $id=>$rule) {list($handle)=explode('|',$rule,2);$type=in_array($id,array('min_css','unload_css'),true)?'style':'script';$key=$type.'|'.$handle;$counts[$key]=($counts[$key]??0)+1;}
-        foreach (self::$advanced as $id=>$rule) {
-            if (isset(self::$applied[$id])) continue;
+        foreach (self::$advanced as $id=>$rules) foreach (explode(';',$rules) as $rule) {list($handle)=explode('|',$rule,2);$type=in_array($id,array('min_css','unload_css'),true)?'style':'script';$key=$type.'|'.$handle;$counts[$key]=($counts[$key]??0)+1;}
+        foreach (self::$advanced as $id=>$rules) foreach (explode(';',$rules) as $rule) {
+            if (isset(self::$applied[$id.'|'.$rule])) continue;
             list($handle,$source)=explode('|',$rule,2);
             $style=in_array($id,array('min_css','unload_css'),true);$registry=$style?$wp_styles:$wp_scripts;
             if ($counts[($style?'style':'script').'|'.$handle]!==1||!self::eligibleAsset($registry,$handle,$source)) continue;
@@ -192,7 +189,7 @@ final class PolicyRuntime
                 $registry->registered[$handle]->src=$min;
             } elseif ($id==='unload_js') wp_dequeue_script($handle);
             elseif ($id==='unload_css') wp_dequeue_style($handle);
-            self::$applied[$id]=true;
+            self::$applied[$id.'|'.$rule]=true;
         }
     }
 }

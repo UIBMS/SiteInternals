@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Optimization;
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/Settings.php';
+require_once __DIR__.'/Scope.php';
 
 /** Independent, opt-in Core and advanced policy sections. The resource rules retain their existing option. */
 final class PolicySettings
@@ -58,7 +59,11 @@ final class PolicySettings
     public static function value(string $section,string $id,string $value): ?string
     {
         if (!in_array($id,self::ids($section),true)) return null;
-        if ($section!=='core') return self::validateAsset($id,$value);
+        if ($section!=='core') {
+            $items=explode(';',$value);if (count($items)>6) return null;$clean=array();
+            foreach ($items as $item) { $asset=self::validateAsset($id,$item);if ($asset===null||in_array($asset,$clean,true)) return null;$clean[]=$asset; }
+            return implode(';',$clean);
+        }
         $choices=self::choices($id);
         return in_array($value,$choices?:array('1'),true)?$value:null;
     }
@@ -71,7 +76,8 @@ final class PolicySettings
             $config=is_array($raw)?($raw[$section]??null):null;
             if (!is_array($config)||!is_array($config['rules']??null)||count($config['rules'])>count(self::ids($section))||!is_int($config['page']??null)||!is_string($config['modified']??null)||!is_string($config['context']??null)||!is_bool($config['paused']??null)) continue;
             foreach ($config['rules'] as $id=>$rule) if (!is_string($id)||!is_string($rule)||self::value($section,$id,$rule)!==$rule) continue 2;
-            $out[$section]=array_intersect_key($config,self::blank());
+            if (isset($config['scope'])&&!Scope::valid($config)) continue;
+            $out[$section]=array_intersect_key($config,self::blank()+array('scope'=>null));
         }
         return $out;
     }
@@ -85,6 +91,7 @@ final class PolicySettings
 
     public static function pageValid(array $config): bool
     {
+        if (isset($config['scope'])) return self::contextValid($config)&&Scope::valid($config);
         $page=Settings::page($config['page']);
         return self::contextValid($config)&&$page!==null&&$page->post_modified_gmt===$config['modified'];
     }

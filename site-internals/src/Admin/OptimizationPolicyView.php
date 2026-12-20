@@ -3,6 +3,7 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
 require_once dirname(__DIR__).'/Optimization/PolicySettings.php';
 require_once __DIR__.'/OptimizationResources.php';
+require_once __DIR__.'/OptimizationScopeView.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Optimization\PolicySettings as Policy;
 use UIBMS\WPInternals\Optimization\Settings;
@@ -35,7 +36,7 @@ final class OptimizationPolicyView
     {
         if ($section==='core') return array(
             __('Frontend assets','site-internals')=>array(
-                'emoji'=>array(__('Disable legacy emoji assets','site-internals'),__('Skip native emoji detection and compatibility assets on the reviewed public page.','site-internals'),'frontend'),
+                'emoji'=>array(__('Disable legacy emoji assets','site-internals'),__('Skip native emoji detection and compatibility assets on eligible public content.','site-internals'),'frontend'),
                 'embeds'=>array(__('Disable unused embeds','site-internals'),__('Skip the native embed script only when no embed markup or dependent asset is detected.','site-internals'),'frontend'),
                 'dashicons'=>array(__('Optimize Dashicons','site-internals'),__('Skip unreferenced Dashicons for anonymous visitors; review icon appearance.','site-internals'),'frontend'),
                 'migrate'=>array(__('Remove jQuery Migrate','site-internals'),__('Remove the native compatibility dependency only when no separate registered dependency requires it. Older scripts can break.','site-internals'),'frontend')
@@ -70,8 +71,8 @@ final class OptimizationPolicyView
         );
         return array(
             __('Individual script and stylesheet rules','site-internals')=>array(
-                'unload_js'=>array(__('Unload JavaScript','site-internals'),__('Dequeue one explicitly reviewed independent plugin or theme script on the selected page.','site-internals'),'frontend'),
-                'unload_css'=>array(__('Unload stylesheet','site-internals'),__('Dequeue one explicitly reviewed independent plugin or theme stylesheet on the selected page.','site-internals'),'layers')
+                'unload_js'=>array(__('Unload JavaScript','site-internals'),__('Dequeue one explicitly reviewed independent plugin or theme script within the selected scope.','site-internals'),'frontend'),
+                'unload_css'=>array(__('Unload stylesheet','site-internals'),__('Dequeue one explicitly reviewed independent plugin or theme stylesheet within the selected scope.','site-internals'),'layers')
             )
         );
     }
@@ -92,11 +93,12 @@ final class OptimizationPolicyView
         elseif ($action==='save') {
             $selected=RequestInput::postList('wpi_policy_enabled',10);$values=RequestInput::postList('wpi_policy_value',10);$sources=RequestInput::postList('wpi_policy_source',10);
             $page=RequestInput::post('wpi_policy_page','');
-            if (!is_array($selected)||!is_array($values)||!is_array($sources)||!is_string($page)||!preg_match('/\A[0-9]{0,10}\z/D',$page)) {self::redirect($section,'invalid');return;}
+            if (!is_array($selected)||!is_array($values)||!is_array($sources)||!is_string($page)) {self::redirect($section,'invalid');return;}
             $rules=array();
             foreach ($selected as $id=>$flag) {
                 if (!is_string($id)||$flag!=='1'||!in_array($id,Policy::ids($section),true)) {self::redirect($section,'invalid');return;}
-                $value=$section==='core'?($values[$id]??'1'):($values[$id]??'').'|'.($sources[$id]??'');
+                $value=$section==='core'?($values[$id]??'1'):($values[$id]??'');
+                if (!is_string($value)) {self::redirect($section,'invalid');return;}
                 $rule=Policy::value($section,$id,$value);
                 if ($rule===null) {self::redirect($section,'invalid');return;}
                 $rules[$id]=$rule;
@@ -105,14 +107,14 @@ final class OptimizationPolicyView
             if ($rules) {
                 if (Settings::bypass()) {self::redirect($section,'review');return;}
                 if (Policy::needsPage($section,$rules)) {
-                    $post=Settings::page((int)$page);
-                    if ($post===null) {self::redirect($section,'review');return;}
-                    $config['page']=(int)$page;$config['modified']=$post->post_modified_gmt;
+                    $scope=OptimizationScopeView::submitted('wpi_policy_',$old[$section]);
+                    if ($scope===null) {self::redirect($section,'review');return;}
+                    $config=array_replace($config,$scope);
                 }
                 if ($section!=='core') {
                     // One operation per exact asset per section. Cross-section collisions are skipped at runtime.
                     $handles=array();
-                    foreach ($rules as $id=>$rule) {list($handle)=explode('|',$rule,2);$kind=in_array($id,array('min_css','unload_css'),true)?'style':'script';$key=$kind.'|'.$handle;if (isset($handles[$key])) {self::redirect($section,'invalid');return;}$handles[$key]=true;}
+                    foreach ($rules as $id=>$list) foreach (explode(';',$list) as $rule) {list($handle)=explode('|',$rule,2);$kind=in_array($id,array('min_css','unload_css'),true)?'style':'script';$key=$kind.'|'.$handle;if (isset($handles[$key])) {self::redirect($section,'invalid');return;}$handles[$key]=true;}
                 }
                 ksort($rules,SORT_STRING);$config['rules']=$rules;$config['context']=Settings::context();
             }
@@ -156,21 +158,23 @@ final class OptimizationPolicyView
             <?php if ($rules&&(!$active||(Policy::needsPage($section,$rules)&&!Policy::pageValid($config)))): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Some configured rules are paused or their site/page has changed. Review the configuration and use Resume to apply it again.','site-internals'); ?></p><?php endif; ?>
             <form method="post" class="wpi-opt-form" data-policy-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-policy-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <?php self::fields($all,$section); ?>
-                <section class="panel wpi-opt-scope"><div><h3><?php esc_html_e('Public page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Select one published, non-transactional page before enabling public controls. Applies only to anonymous GET requests without a query string. Content management and Administration Heartbeat controls do not require a page.','site-internals'); ?></p><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Review Frontend Diagnostics','site-internals'); ?></a></div>
-                    <div class="wpi-opt-page-tools"><label for="wpi-policy-page"><?php esc_html_e('Public page','site-internals'); ?></label><select name="wpi_policy_page" id="wpi-policy-page"><option value=""><?php esc_html_e('Select a page','site-internals'); ?></option><?php $pages=OptimizationResources::pages();$saved=(string)$config['page'];if ($config['page']&&!in_array($saved,array_column($pages,'value'),true)&&($savedPost=Settings::page($config['page']))!==null) $pages[]=array('value'=>$saved,'label'=>$savedPost->post_title);foreach ($pages as $page): ?><option value="<?php echo esc_attr($page['value']); ?>" <?php selected($saved,$page['value']); ?>><?php echo esc_html($page['label']); ?></option><?php endforeach; ?></select>
-                    <div class="wpi-opt-pick-actions" data-policy-js hidden><input type="search" data-policy-search maxlength="100" placeholder="<?php esc_attr_e('Search published pages','site-internals'); ?>" aria-label="<?php esc_attr_e('Search published pages','site-internals'); ?>"><button type="button" class="wpi-opt-scope-button" data-policy-search-button><?php esc_html_e('Search pages','site-internals'); ?></button><?php if ($section!=='core'): ?><button type="button" class="wpi-opt-scope-button" data-policy-discover><?php esc_html_e('Find page assets','site-internals'); ?></button><?php endif; ?></div><p data-policy-status role="status" class="wpi-muted"></p></div>
+                <?php OptimizationScopeView::render('wpi_policy_',$config,$section==='core'); ?>
+                <section class="panel wpi-opt-scope" <?php if ($section==='core'): ?>hidden<?php endif; ?>><div><h3><?php esc_html_e('Asset discovery','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Inspect published content to discover eligible assets. This selection does not determine where optimizations apply.','site-internals'); ?></p><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Review Frontend Diagnostics','site-internals'); ?></a></div>
+                    <div class="wpi-opt-page-tools"><label for="wpi-policy-page"><?php esc_html_e('Inspect content','site-internals'); ?></label><select id="wpi-policy-page"><option value=""><?php esc_html_e('Select content','site-internals'); ?></option><option value="home"><?php esc_html_e('Homepage','site-internals'); ?></option><?php $pages=OptimizationResources::pages();$saved=(string)$config['page'];if ($config['page']&&!in_array($saved,array_column($pages,'value'),true)&&($savedPost=Settings::page($config['page']))!==null) $pages[]=array('value'=>$saved,'label'=>$savedPost->post_title);foreach ($pages as $page): ?><option value="<?php echo esc_attr($page['value']); ?>" <?php selected($saved,$page['value']); ?>><?php echo esc_html($page['label']); ?></option><?php endforeach; ?></select>
+                    <div class="wpi-opt-pick-actions" data-policy-js hidden><input type="search" data-policy-search maxlength="100" placeholder="<?php esc_attr_e('Search published content','site-internals'); ?>" aria-label="<?php esc_attr_e('Search published content','site-internals'); ?>"><button type="button" class="wpi-opt-scope-button" data-policy-search-button><?php esc_html_e('Search content','site-internals'); ?></button><?php if ($section!=='core'): ?><button type="button" class="wpi-opt-scope-button" data-policy-discover><?php esc_html_e('Discover assets','site-internals'); ?></button><?php endif; ?></div><p data-policy-status role="status" class="wpi-muted"></p></div>
                 </section>
+                <?php if ($section!=='core'): ?><section class="panel wpi-opt-inventory" data-policy-inventory hidden><h3><?php esc_html_e('Asset inventory','site-internals'); ?></h3><input type="search" data-policy-filter placeholder="<?php esc_attr_e('Filter discovered assets','site-internals'); ?>" aria-label="<?php esc_attr_e('Filter discovered assets','site-internals'); ?>"><p class="wpi-muted"><?php esc_html_e('Select assets for an operation below, then activate its switch. Eligibility is checked against the native registry at runtime.','site-internals'); ?></p><div data-policy-table></div></section><?php endif; ?>
                 <?php foreach (self::catalogue($section) as $heading=>$items): ?>
                     <section class="panel wpi-opt-group">
                         <h3><?php $icon('layers'); echo esc_html($heading); ?></h3>
-                        <?php foreach ($items as $id=>$item): $on=isset($rules[$id]);$choices=Policy::choices($id);$handle='';$source='';if ($section!=='core'&&$on) list($handle,$source)=explode('|',$rules[$id],2); ?>
+                        <?php foreach ($items as $id=>$item): $on=isset($rules[$id]);$choices=Policy::choices($id);$assets=$section!=='core'&&$on?explode(';',$rules[$id]):array(); ?>
                             <div class="wpi-opt-row wpi-policy-row" data-policy-row="<?php echo esc_attr($id); ?>">
                                 <div class="wpi-opt-row-icon"><?php $icon($item[2]); ?></div>
                                 <label class="wpi-opt-name" for="wpi-policy-<?php echo esc_attr($id); ?>"><?php echo esc_html($item[0]); ?></label>
                                 <div class="wpi-opt-description"><p id="wpi-policy-help-<?php echo esc_attr($id); ?>"><?php echo esc_html($item[1]); ?></p></div>
                                 <?php if ($choices): ?><label class="wpi-opt-picker"><span class="screen-reader-text"><?php echo esc_html($item[0]); ?></span><select name="wpi_policy_value[<?php echo esc_attr($id); ?>]"><?php foreach ($choices as $choice): ?><option value="<?php echo esc_attr($choice); ?>" <?php selected($rules[$id]??$choices[0],$choice); ?>><?php echo esc_html($id==='revisions'?sprintf(__('%s revisions','site-internals'),$choice):sprintf(__('%s seconds','site-internals'),$choice)); ?></option><?php endforeach; ?></select></label>
-                                <?php elseif ($section!=='core'): ?><details class="wpi-opt-picker"<?php if ($on): ?> open<?php endif; ?>><summary><?php echo esc_html($handle?:__('Select exact asset','site-internals')); ?></summary><div class="wpi-opt-picker-body"><label data-policy-js hidden><?php esc_html_e('Detected candidate','site-internals'); ?><select data-policy-candidate disabled><option value=""><?php esc_html_e('Find page assets first','site-internals'); ?></option></select></label><label><?php esc_html_e('Registered handle','site-internals'); ?><input type="text" name="wpi_policy_value[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr($handle); ?>" maxlength="100"></label><label><?php esc_html_e('Exact registered source URL (without version query)','site-internals'); ?><input type="text" name="wpi_policy_source[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr($source); ?>" maxlength="512"></label></div></details><?php endif; ?>
-                                <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input role="switch"<?php if (Policy::needsPage($section,array($id=>'1'))): ?> data-opt-page-required<?php endif; ?>  type="checkbox" id="wpi-policy-<?php echo esc_attr($id); ?>" name="wpi_policy_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-policy-help-<?php echo esc_attr($id); ?>"<?php checked($on); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label><span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span></div>
+                                <?php elseif ($section!=='core'): ?><details class="wpi-opt-picker"<?php if ($on): ?> open<?php endif; ?>><summary><span data-policy-label><?php echo esc_html($assets?sprintf(__('%d selected assets','site-internals'),count($assets)):__('Select assets','site-internals')); ?></span></summary><div class="wpi-opt-picker-body"><label data-policy-js hidden><?php esc_html_e('Choose assets (up to six)','site-internals'); ?><select data-policy-candidate multiple size="5"><?php foreach ($assets as $asset): list($handle,$source)=explode('|',$asset,2); ?><option selected value="<?php echo esc_attr($asset); ?>"><?php echo esc_html(basename($source)); ?></option><?php endforeach; ?></select></label><input type="hidden" name="wpi_policy_value[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr(implode(';',$assets)); ?>"><details><summary><?php esc_html_e('Asset details','site-internals'); ?></summary><p data-policy-details class="wpi-muted"><?php echo esc_html(implode(' · ',$assets)); ?></p></details></div></details><?php endif; ?>
+                                <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input role="switch"<?php if (Policy::needsPage($section,array($id=>'1'))): ?> data-opt-scope-required<?php endif; ?>  type="checkbox" id="wpi-policy-<?php echo esc_attr($id); ?>" name="wpi_policy_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-policy-help-<?php echo esc_attr($id); ?>"<?php checked($on); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label><span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span></div>
                             </div>
                         <?php endforeach; ?>
                     </section>
