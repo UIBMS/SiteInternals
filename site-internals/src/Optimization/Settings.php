@@ -25,7 +25,7 @@ final class Settings
     {
         if ($id<1) return null;
         $post=get_post($id);
-        if (!$post instanceof \WP_Post || $post->post_type!=='page' || $post->post_status!=='publish' || $post->post_password!=='') return null;
+        if (!$post instanceof \WP_Post || !in_array($post->post_type,array_diff(array_values(get_post_types(array('public'=>true),'names')),array('attachment')),true) || $post->post_status!=='publish' || $post->post_password!=='') return null;
         // Never allow known transactional pages even when selected as ordinary pages.
         if (function_exists('WC')) foreach (array('woocommerce_cart_page_id','woocommerce_checkout_page_id','woocommerce_myaccount_page_id') as $key) {
             if ((int)get_option($key,0)===$id) return null;
@@ -68,6 +68,7 @@ final class Settings
         $empty=array('page'=>0,'modified'=>'','context'=>'','paused'=>false,'rules'=>array());
         if (!is_array($raw)||!is_array($raw['rules']??null)||count($raw['rules'])>count(self::IDS)||!is_int($raw['page']??null)||!is_bool($raw['paused']??null)||!is_string($raw['modified']??null)||!is_string($raw['context']??null)) return $empty;
         foreach ($raw['rules'] as $id=>$value) if (!in_array($id,self::IDS,true)||!is_string($value)||self::resource($id,$value)!==$value) return $empty;
+        if (isset($raw['scope'])) {require_once __DIR__.'/Scope.php';if (!Scope::valid($raw)) return $empty;$empty['scope']=array();}
         return array_intersect_key($raw,$empty);
     }
 
@@ -78,6 +79,7 @@ final class Settings
 
     public static function eligible(array $config): bool
     {
+        if (isset($config['scope'])) {require_once __DIR__.'/Scope.php';return Scope::valid($config)&&!is_multisite()&&!self::bypass()&&self::context()===$config['context'];}
         $page=self::page($config['page']);
         return !is_multisite()&&!self::bypass()&&$page!==null&&$page->post_modified_gmt===$config['modified']&&self::context()===$config['context'];
     }

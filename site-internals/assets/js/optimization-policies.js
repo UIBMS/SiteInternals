@@ -23,16 +23,56 @@
         }
         form.addEventListener('submit',e=>{if(busy){e.preventDefault();status.textContent=t.working;}});
         const search=form.querySelector('[data-policy-search-button]');
-        search?.addEventListener('click',async()=>{const rows=await request('pages',{search:form.querySelector('[data-policy-search]').value},search);if(Array.isArray(rows)){populate(page,rows,t.selectPage,true);status.textContent=rows.length?t.results:t.none;}});
-        function reset(){candidates.forEach(s=>{populate(s,[],t.findFirst,false);s.disabled=true;});}
+        search?.addEventListener('click',async()=>{const rows=await request('pages',{search:form.querySelector('[data-policy-search]').value},search);if(Array.isArray(rows)){populate(page,[{value:'home',label:'Homepage'},...rows],t.selectPage,true);status.textContent=rows.length?t.results:t.none;}});
+        function reset(){candidates.forEach(s=>{for(const o of [...s.options])if(!o.selected)o.remove();});}
         page.addEventListener('change',reset);
+        const inventory=form.querySelector('[data-policy-inventory]'),tableHost=inventory?.querySelector('[data-policy-table]');
+        let inventoryRows=[];
+        function drawInventory(){
+            if(!inventory||!tableHost)return;
+            inventory.hidden=false;
+            const query=inventory.querySelector('[data-policy-filter]').value.toLowerCase();
+            const table=document.createElement('table');table.className='widefat striped';
+            const header=table.createTHead().insertRow();
+            for(const title of ['Asset','Provider','Loading','Size','Operations']){
+                const th=document.createElement('th');th.textContent=title;header.append(th);
+            }
+            const body=table.createTBody();
+            for(const asset of inventoryRows){
+                if(![asset.name,asset.source,asset.mode].join(' ').toLowerCase().includes(query))continue;
+                const row=body.insertRow();
+                for(const value of [asset.name||'—',asset.source||'—',asset.mode||'Default',Number.isFinite(asset.bytes)?(asset.bytes/1024).toFixed(1)+' KB':'—'])row.insertCell().textContent=value;
+                const cell=row.insertCell();
+                const relevant=candidates.filter(s=>{const id=s.closest('[data-policy-row]').dataset.policyRow;return (['min_css','unload_css'].includes(id))===(asset.kind==='stylesheet')&&(!['min_css','min_js'].includes(id)||asset.minified);});
+                let eligible=false;
+                for(const s of relevant){
+                    const option=[...s.options].find(o=>o.value===asset.value);if(!option)continue;eligible=true;
+                    const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=option.selected;
+                    const title=s.closest('[data-policy-row]').querySelector('.wpi-opt-name').textContent;
+                    label.append(check,document.createTextNode(title));cell.append(label);
+                    check.addEventListener('change',()=>{option.selected=check.checked;s.dispatchEvent(new Event('change',{bubbles:true}));check.checked=option.selected;});
+                }
+                if(!eligible)cell.textContent='Protected / unverified';
+            }
+            tableHost.replaceChildren(table);
+        }
+        inventory?.querySelector('[data-policy-filter]').addEventListener('input',drawInventory);
         const discover=form.querySelector('[data-policy-discover]');
         discover?.addEventListener('click',async()=>{if(!page.value){status.textContent=t.selectPage;page.focus();return;}
             const selected=page.value;reset();const rows=await request('policy_assets',{page:selected},discover);if(!rows||page.value!==selected)return;
-            for(const s of candidates){const id=s.closest('[data-policy-row]').dataset.policyRow;const list=['min_css','unload_css'].includes(id)?rows.style:rows.script;if(Array.isArray(list)){populate(s,list,t.selectAsset,false);s.disabled=!list.length;}}
-            status.textContent=t.results;
+            for(const s of candidates){const id=s.closest('[data-policy-row]').dataset.policyRow;let list=['min_css','unload_css'].includes(id)?rows.style:rows.script;if(['min_css','min_js'].includes(id)&&Array.isArray(list))list=list.filter(a=>rows.inventory?.some(v=>v.value===a.value&&v.minified));if(Array.isArray(list)){const selected=[...s.selectedOptions].map(o=>({value:o.value,label:o.textContent}));const all=new Map([...selected,...list].map(o=>[o.value,o.label]));s.replaceChildren(...[...all].map(([value,label])=>new Option(label,value,false,selected.some(o=>o.value===value))));}}
+            inventoryRows=Array.isArray(rows.inventory)?rows.inventory:[];drawInventory();status.textContent=t.results;
         });
-        for(const s of candidates)s.addEventListener('change',()=>{if(!s.value)return;const [handle,url]=s.value.split('|');if(!handle||!url)return;const row=s.closest('[data-policy-row]');row.querySelector('input[name^="wpi_policy_value"]').value=handle;row.querySelector('input[name^="wpi_policy_source"]').value=url;form.dispatchEvent(new Event('wpi-opt-change'));});
+        for(const s of candidates)s.addEventListener('change',()=>{
+            const row=s.closest('[data-policy-row]'),field=row.querySelector('input[name^="wpi_policy_value"]');
+            const selected=[...s.selectedOptions];
+            if(selected.length>6){selected.slice(6).forEach(o=>o.selected=false);}
+            const values=[...s.selectedOptions].map(o=>o.value);
+            field.value=values.join(';');row.querySelector('[data-policy-details]').textContent=values.join(' · ');
+            row.querySelector('[data-policy-label]').textContent=values.length?values.length+' selected assets':t.selectAsset;
+            const toggle=row.querySelector('[role="switch"]');if(!values.length)toggle.checked=false;
+            form.dispatchEvent(new Event('wpi-opt-change'));drawInventory();
+        });
         for(const row of form.querySelectorAll('[data-policy-row]')){const toggle=row.querySelector('[role="switch"]'), details=row.querySelector('details');toggle?.addEventListener('change',()=>{if(toggle.checked&&details)details.open=true;});}
         return ()=>{alive=false;controller?.abort();};
     }

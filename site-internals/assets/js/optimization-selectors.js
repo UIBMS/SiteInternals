@@ -48,7 +48,7 @@
         const search=form.querySelector('[data-opt-search]');
         search?.addEventListener('click',async()=>{
             const rows=await request('pages',{search:form.querySelector('[data-opt-page-search]').value},search,pageStatus);
-            if(Array.isArray(rows)){options(page,rows,t.selectPage,true);text(pageStatus,rows.length?t.results:t.none);}
+            if(Array.isArray(rows)){options(page,[{value:'home',label:'Homepage'},...rows],t.selectPage,true);text(pageStatus,rows.length?t.results:t.none);}
         });
         const assets=form.querySelector('[data-opt-assets]');
         function resetAssets(){for(const row of all){const select=row.querySelector('[data-opt-detected]');if(select){options(select,[],t.findFirst,false);select.disabled=true;}}}

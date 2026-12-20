@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
 require_once dirname(__DIR__).'/Optimization/Settings.php';
+require_once dirname(__DIR__).'/Optimization/Scope.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Optimization\Settings;
 use UIBMS\WPInternals\Support\RequestInput;
@@ -16,10 +17,10 @@ final class OptimizationResources
 
     public static function pages(string $search=''): array
     {
-        $posts=get_posts(array('post_type'=>'page','post_status'=>'publish','has_password'=>false,'numberposts'=>50,
+        $posts=get_posts(array('post_type'=>\UIBMS\WPInternals\Optimization\Scope::types(),'post_status'=>'publish','has_password'=>false,'numberposts'=>50,
             's'=>$search,'orderby'=>'title','order'=>'ASC','no_found_rows'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false));
         $rows=array();
-        foreach ($posts as $post) if (Settings::page((int)$post->ID)!==null) $rows[]=array('value'=>(string)$post->ID,'label'=>$post->post_title?:sprintf(__('Page %d','site-internals'),$post->ID));
+        foreach ($posts as $post) if (Settings::page((int)$post->ID)!==null) $rows[]=array('value'=>(string)$post->ID,'label'=>($post->post_title?:sprintf(__('Content %d','site-internals'),$post->ID)).' — '.get_post_type_object($post->post_type)->labels->singular_name);
         return $rows;
     }
 
@@ -65,15 +66,17 @@ final class OptimizationResources
             wp_send_json_success(self::fonts());
         } elseif ($kind==='assets'||$kind==='policy_assets') {
             $id=RequestInput::post('page','');
-            if (!is_string($id)||!preg_match('/\A[1-9][0-9]{0,9}\z/D',$id)||Settings::page((int)$id)===null) {wp_send_json_error(array(),400);return;}
+            if ($id!=='home'&&(!is_string($id)||!preg_match('/\A[1-9][0-9]{0,9}\z/D',$id)||Settings::page((int)$id)===null)) {wp_send_json_error(array(),400);return;}
             require_once dirname(__DIR__).'/Diagnostics/Frontend.php';
             $result=\UIBMS\WPInternals\Diagnostics\Frontend::inspect($id,true);
             if (!empty($result['error'])) {wp_send_json_error(array('message'=>__('Page assets could not be inspected. Use Frontend Diagnostics or enter a reviewed exact value.','site-internals')),400);return;}
             if ($kind==='policy_assets') {
                 require_once dirname(__DIR__).'/Optimization/PolicySettings.php';
-                $candidates=array('script'=>array(),'style'=>array());
+                require_once dirname(__DIR__).'/Optimization/PolicyRuntime.php';
+                $candidates=array('script'=>array(),'style'=>array());$inventory=array();
                 foreach ($result['rows'] as $row) {
                     $url=$row['candidate']??'';$handle=$row['handle']??'';
+                    $index=null;if (in_array($row['kind'],array('stylesheet','script'),true)&&count($inventory)<160) {$index=count($inventory);$inventory[]=array('name'=>basename($row['label']??''),'source'=>$row['source'],'kind'=>$row['kind'],'bytes'=>$row['bytes']??null,'mode'=>$row['mode']??'','value'=>'');}
                     if (!is_string($url)||!is_string($handle)||!in_array($row['source'],array('theme','plugin'),true)) continue;
                     $style=$row['kind']==='stylesheet';$suffix=$style?'-css':'-js';
                     if (substr($handle,-strlen($suffix))!==$suffix) continue;
@@ -83,9 +86,9 @@ final class OptimizationResources
                     if (!is_array($parts)||isset($parts['fragment'])||(isset($parts['query'])&&!preg_match('/\Aver=[A-Za-z0-9._-]{1,64}\z/D',$parts['query']))) continue;
                     $url=explode('?',$url,2)[0];
                     $value=\UIBMS\WPInternals\Optimization\PolicySettings::validateAsset($style?'unload_css':'unload_js',$handle.'|'.$url);
-                    if ($value!==null) $candidates[$style?'style':'script'][$value]=array('value'=>$value,'label'=>$handle.' — '.basename($url));
+                    if ($value!==null) {if ($index!==null) {$inventory[$index]['value']=$value;$inventory[$index]['minified']=\UIBMS\WPInternals\Optimization\PolicyRuntime::minified($url,$style?'css':'js')!==null;}$candidates[$style?'style':'script'][$value]=array('value'=>$value,'label'=>basename($url).' — '.$row['source'].' · '.($row['mode']?:__('default loading','site-internals')));}
                 }
-                wp_send_json_success(array_map('array_values',$candidates));
+                wp_send_json_success(array_map('array_values',$candidates)+array('inventory'=>$inventory));
             }
             $rows=array('origins'=>array(),'styles'=>array());
             foreach ($result['rows'] as $row) {

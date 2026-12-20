@@ -109,11 +109,43 @@
         if(!endpoint){status.textContent=t.failed;return ()=>{};}
         let alive=true,blocked=false,saving=false,queued=false;
         const tell=value=>{status.textContent=value;};
-        const pageField=form.elements.namedItem(prefix+'page');
+        const scopeField=form.elements.namedItem(prefix+'scope');
+        const include=form.elements.namedItem(prefix+'include'),exclude=form.elements.namedItem(prefix+'exclude');
+        const scopeLists=[...form.querySelectorAll('[data-opt-scope-select]')];
+        function scopeSync(){
+            for(const select of scopeLists){
+                const key=select.dataset.optScopeSelect,field=key==='include'?include:exclude;
+                if(field)field.value=key==='include'&&scopeField.value!=='selected'?'':[...select.selectedOptions].map(o=>o.value).slice(0,20).join(',');
+                select.closest('label').hidden=key==='include'&&scopeField.value!=='selected';
+            }
+        }
+        scopeSync();
+        const scopeSearch=form.querySelector('[data-opt-scope-find]');
+        const searchScope=async()=>{
+            if(scopeSearch.disabled)return;
+            scopeSearch.disabled=true;
+            const statusNode=form.querySelector('[data-opt-scope-status]');
+            const body=new FormData();body.set('action','wpi_opt_resources');body.set('kind','pages');
+            body.set('wpi_opt_resource_nonce',resource?form.dataset.optNonce:form.dataset.policyNonce);
+            body.set('search',form.querySelector('[data-opt-scope-search]').value);
+            try{
+                const res=await fetch(endpoint.href,{method:'POST',credentials:'same-origin',cache:'no-store',body});
+                const json=await res.json();if(!res.ok||!json.success||!Array.isArray(json.data))throw Error('search');
+                for(const select of scopeLists){
+                    const selected=[...select.selectedOptions].map(o=>({value:o.value,label:o.textContent}));
+                    select.replaceChildren();
+                    const entries=new Map([...selected,...json.data].map(row=>[row.value,row.label]));
+                    for(const [value,label] of entries)select.add(new Option(label,value,false,selected.some(o=>o.value===value)));
+                }
+                statusNode.textContent=json.data.length?(window.wpiPolicyUI||{}).results:(window.wpiPolicyUI||{}).none;
+            }catch(_){statusNode.textContent=t.failed;}finally{scopeSearch.disabled=false;}
+        };
+        scopeSearch?.addEventListener('click',searchScope);
         const switches=[...form.querySelectorAll('[role="switch"]')];
         const rows=new Map(switches.map(toggle=>[toggle.name.slice(prefix.length+8,-1),toggle]));
+        switches.forEach(toggle=>toggle.dataset.optConfirmed=toggle.checked?'1':'0');
         const timers=new Map();
-        const scoped=id=>rows.get(id)?.hasAttribute('data-opt-page-required');
+        const scoped=id=>rows.get(id)?.hasAttribute('data-opt-scope-required');
         function feedback(id,kind){
             const node=rows.get(id)?.closest('.wpi-opt-switch-cell')?.querySelector('[data-opt-switch-status]');
             if(!node)return;
@@ -136,7 +168,7 @@
                 }
             }
             const needsPage=rules.length&&(resource||section!=='core'||rules.some(([id])=>scoped(id)));
-            const page=needsPage?data.get(prefix+'page'):'';
+            const page=needsPage?JSON.stringify([scopeField?.value,include?.value,exclude?.value]):'';
             // Drafts for disabled rules stay local until the switch is enabled.
             for(const key of [...data.keys()])if(key.startsWith(prefix+'value[')||key.startsWith(prefix+'source['))data.delete(key);
             for(const [id,value,src] of rules){
@@ -144,10 +176,11 @@
                 if(src!==null)data.set(prefix+'source['+id+']',src);
             }
             data.set(prefix+'action','save');
-            const missing=rules.some(([,value,src])=>(resource||section!=='core')&&(!value||(!resource&&!src)));
-            return {data,page,rules,key:JSON.stringify([page,rules]),missing,needsPage:!!needsPage&&!page};
+            const missing=rules.some(([,value,src])=>(resource||section!=='core')&&!value);
+            return {data,page,rules,key:JSON.stringify([page,rules]),missing,needsPage:!!needsPage&&(!scopeField?.value||(scopeField.value==='selected'&&!include?.value))};
         }
-        let baseline=snapshot(),lastPage=pageField?.value||'';
+        let baseline=snapshot();
+        const restoreSwitches=()=>{for(const [id,toggle] of rows){toggle.checked=!!rule(baseline,id);toggle.dataset.optConfirmed=toggle.checked?'1':'0';}};
         tell(t.ready);
         function updateFrom(doc,expected){
             const next=doc.querySelector('#'+workspace.id),nextForm=next?.querySelector('.wpi-opt-form');
@@ -188,14 +221,14 @@
                 if(code==='saved'){
                     const doc=await read(target,controller.signal);
                     updateFrom(doc,result.revision);
-                    const current=snapshot();baseline=draft;tell(t.saved);
+                    const current=snapshot();baseline=draft;for(const [id,toggle] of rows)toggle.dataset.optConfirmed=rule(draft,id)?'1':'0';tell(t.saved);
                     affected.forEach(id=>{if(!changed(draft,current,id))feedback(id,rule(draft,id)?'active':'disabled');});
                 }else if(code==='invalid'||code==='review'){
-                    tell(code==='invalid'?t.invalid:t.review);affected.forEach(id=>feedback(id,'configuration'));queued=false;
+                    tell(code==='invalid'?t.invalid:t.review);affected.forEach(id=>feedback(id,'configuration'));restoreSwitches();queued=false;
                 }else{
-                    blocked=true;tell(code==='stale'?t.stale:t.failed);affected.forEach(id=>feedback(id,'notSaved'));
+                    blocked=true;tell(code==='stale'?t.stale:t.failed);dirty(baseline,snapshot()).forEach(id=>feedback(id,'notSaved'));restoreSwitches();
                 }
-            }catch(_){blocked=true;tell(t.failed);affected.forEach(id=>feedback(id,'notSaved'));}
+            }catch(_){blocked=true;tell(t.failed);dirty(baseline,snapshot()).forEach(id=>feedback(id,'notSaved'));restoreSwitches();}
             finally{
                 clearTimeout(timeout);saving=false;write=false;moving=false;busy(false);
                 if(alive){
@@ -211,20 +244,19 @@
         // Native named fields save on change; picker callbacks notify us once
         // their hidden/text values and associated switches have been updated.
         const change=e=>{
-            if(e.type!=='wpi-opt-change'&&!e.target.name?.startsWith(prefix))return;
+            if(scopeLists.includes(e.target)||e.target===scopeField)scopeSync();
+            if(e.type!=='wpi-opt-change'&&!e.target.name?.startsWith(prefix)&&!scopeLists.includes(e.target))return;
             const toggle=switches.includes(e.target)?e.target:null;
             const id=toggle?.name.slice(prefix.length+8,-1);
-            // Do not leave an unsaved page-dependent switch on and thereby
-            // block unrelated global controls. Select scope before enabling it.
-            if(toggle?.checked&&scoped(id)&&!pageField?.value){
-                toggle.checked=false;feedback(id,'configuration');tell(t.page);pageField?.focus();return;
-            }
-            if(e.target===pageField){
-                if(!pageField.value&&switches.some(input=>input.checked&&input.hasAttribute('data-opt-page-required'))){
-                    pageField.value=lastPage;tell(t.page);return;
+            if(toggle?.checked){
+                const draft=snapshot();
+                const value=draft.rules.find(row=>row[0]===id)?.[1];
+                if((scoped(id)&&draft.needsPage)||((resource||section!=='core')&&!value)){
+                    toggle.checked=false;feedback(id,'configuration');tell(draft.needsPage?t.page:t.resource);
+                    if(draft.needsPage){scopeField?.closest('details')?.setAttribute('open','');scopeField?.focus();}
+                    else toggle.closest('[data-opt-row],[data-policy-row]')?.querySelector('details')?.setAttribute('open','');
+                    return;
                 }
-                lastPage=pageField.value;
-                if(lastPage)for(const [id,input] of rows)if(!input.checked&&scoped(id))feedback(id,'');
             }
             if(blocked){blocked=false;status.replaceChildren();}
             if(id&&saving)feedback(id,'saving');
@@ -237,7 +269,7 @@
         form.addEventListener('change',change);form.addEventListener('wpi-opt-change',change);
         form.addEventListener('submit',submit);workspace.addEventListener('click',resume);
         window.addEventListener('beforeunload',leave);
-        return ()=>{alive=false;timers.forEach(clearTimeout);timers.clear();form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
+        return ()=>{alive=false;timers.forEach(clearTimeout);timers.clear();scopeSearch?.removeEventListener('click',searchScope);form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
     }
     function startModule(key){
         const form=(key==='optResources'||key==='optPolicy')&&root.querySelector('.wpi-opt-form');

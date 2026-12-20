@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.79';
+    const VERSION = '0.0.80';
 
     public static function register($pluginFile)
     {
@@ -106,7 +106,7 @@ final class Menu
                     'ready'=>__('Changes to enabled rules save automatically. Selections for off rules are temporary.','site-internals'),
                     'active'=>__('Active','site-internals'),'disabled'=>__('Disabled','site-internals'),'configuration'=>__('Configuration required','site-internals'),'notSaved'=>__('Not saved','site-internals'),
                     'saving'=>__('Saving…','site-internals'),'saved'=>__('Saved. Clear affected page caches manually if needed.','site-internals'),
-                    'page'=>__('Not saved: select an eligible published page.','site-internals'),'resource'=>__('Not saved: finish selecting the exact resource or asset.','site-internals'),
+                    'page'=>__('Not saved: choose an eligible optimization scope.','site-internals'),'resource'=>__('Not saved: select the required resource or assets.','site-internals'),
                     'invalid'=>__('Not saved: check the selected values and exact asset handles.','site-internals'),'review'=>__('Not saved: select an eligible page and make sure emergency bypass is off.','site-internals'),
                     'stale'=>__('Not saved: settings changed elsewhere. Reload before editing.','site-internals'),
                     'failed'=>__('Save could not be confirmed. Reload to review the saved settings; no automatic retry.','site-internals'),
