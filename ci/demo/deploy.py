@@ -1136,8 +1136,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.83", "Expected frontend content picker and row disclosures.")
-    prior = "0.0.82"
+    require(TARGET == "0.0.84", "Expected single searchable frontend content dropdown.")
+    prior = "0.0.83"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1217,6 +1217,12 @@ def main():
                             and [o.get("value") for o in other.selects["wpi-frontend-content-type"]["options"]] == ["all","page","post"]
                             and other.selects["wpi-frontend-page"]["options"][0].get("value") == "home",
                             "Frontend published content selector unavailable.")
+                    require(b"data-frontend-combo" in other_raw and b"data-frontend-combo-options" in other_raw
+                            and other.selects["wpi-frontend-page"]["attrs"].get("form")=="wpi-frontend-analyze"
+                            and re.search(rb'<details class="wpi-frontend-combo"[^>]*>.*?data-frontend-combo-search.*?</details>',other_raw,re.S)
+                            and b'data-frontend-combo-search' in other_raw,
+                            "Single searchable dropdown markup or form association unavailable.")
+
                     for kind in ("page","post"):
                         listing_raw = c.request(base + "&wpi_view=frontend&wpi_frontend_type=" + kind)
                         listing = Page(listing_raw)

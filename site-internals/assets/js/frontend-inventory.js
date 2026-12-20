@@ -1,7 +1,7 @@
-/* UI-032: local, bounded inventory interactions; no requests or storage. */
+/* Frontend inventory and bounded same-screen content lookup. */
 (function(){
     'use strict';
-    function init(){
+    function inventory(){
         const panel=document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-inventory]');
         const toolbar=panel?.querySelector('[data-frontend-filters]');
         if(!toolbar)return;
@@ -61,6 +61,78 @@
             search.removeEventListener('input',applyFilters);kind.removeEventListener('change',applyFilters);source.removeEventListener('change',applyFilters);
             sort.removeEventListener('change',sortChange);expand.removeEventListener('click',open);collapse.removeEventListener('click',close);
         };
+    }
+    function combo(){
+        const host=document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-combo]');
+        const read=window.wpiNavigation?.read;
+        if(!host||typeof read!=='function')return;
+        const dropdown=host.querySelector('details'),summary=dropdown?.querySelector('summary'),label=host.querySelector('[data-frontend-current]');
+        const form=host.querySelector('[data-frontend-combo-search]'),select=host.querySelector('#wpi-frontend-page'),options=host.querySelector('[data-frontend-combo-options]');
+        const search=form?.querySelector('input[type="search"]'),type=form?.querySelector('select'),paging=host.querySelector('[data-frontend-combo-pages]');
+        const status=host.querySelector('[data-frontend-combo-status]'),messages=host.querySelector('[data-frontend-combo-messages]')?.dataset,analyze=host.querySelector('#wpi-frontend-analyze');
+        if(!dropdown||!summary||!label||!form||!select||!options||!search||!type||!paging||!status||!messages||!analyze)return;
+        let timer,controller=null,serial=0,alive=true,chosen=select.value||'home',chosenLabel=select.selectedOptions[0]?.textContent||label.textContent;
+        const say=value=>{status.textContent=value;status.hidden=!value;};
+        function cancel(){clearTimeout(timer);++serial;controller?.abort();controller=null;}
+        function pick(value,text){
+            chosen=value;chosenLabel=text;
+            select.replaceChildren(new Option(text,value,true,true));label.textContent=text;
+            options.querySelectorAll('button[data-value]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.value===value)));
+            dropdown.open=false;summary.focus({preventScroll:true});
+        }
+        function draw(source){
+            const fragment=document.createDocumentFragment();
+            for(const child of source.children){
+                const group=child.tagName==='OPTGROUP';
+                if(group){const heading=document.createElement('div');heading.className='wpi-frontend-option-group';heading.textContent=child.label;fragment.append(heading);}
+                for(const option of group?child.children:[child]){
+                    if(option.tagName!=='OPTION'||option.disabled)continue;
+                    const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.textContent=option.textContent;
+                    button.setAttribute('aria-pressed',String(option.value===chosen));fragment.append(button);
+                }
+            }
+            options.replaceChildren(fragment);
+        }
+        draw(select);select.hidden=true;options.hidden=false;label.textContent=chosenLabel;
+        function target(){
+            const url=new URL(form.getAttribute('action'),location.href);url.search=new URLSearchParams(new FormData(form)).toString();return url;
+        }
+        async function lookup(url){
+            cancel();const token=serial;controller=new AbortController();say(messages.loading);
+            try{
+                const doc=await read(url,controller.signal);
+                if(!alive||!dropdown.open||token!==serial)return;
+                const fresh=doc.querySelector('#wpi-frontend-page'),next=doc.querySelector('[data-frontend-combo-pages]');
+                if(!fresh||!next)throw Error('picker');
+                draw(fresh);
+                paging.replaceChildren(...[...next.childNodes].map(node=>document.importNode(node,true)));
+                analyze.action=url.href;
+                say('');
+            }catch(_){if(alive&&token===serial)say(messages.failed);}
+            finally{if(token===serial)controller=null;}
+        }
+        const submit=e=>{e.preventDefault();lookup(target());};
+        const changed=()=>{cancel();timer=setTimeout(()=>lookup(target()),350);};
+        const clicked=e=>{const button=e.target.closest('button[data-value]');if(button&&options.contains(button))pick(button.dataset.value,button.textContent);};
+        const pageClick=e=>{const link=e.target.closest('a[href]');if(link&&paging.contains(link)){e.preventDefault();lookup(new URL(link.href,location.href));}};
+        const toggled=()=>{if(dropdown.open){search.focus({preventScroll:true});}else{cancel();say('');}};
+        const key=e=>{
+            if(e.key==='Escape'&&dropdown.open){e.preventDefault();dropdown.open=false;summary.focus({preventScroll:true});}
+            if(e.key==='ArrowDown'&&e.target===search){const first=options.querySelector('button');if(first){e.preventDefault();first.focus();}}
+            if(['ArrowDown','ArrowUp'].includes(e.key)&&options.contains(e.target)){
+                const buttons=[...options.querySelectorAll('button')],index=buttons.indexOf(e.target),next=buttons[index+(e.key==='ArrowDown'?1:-1)];
+                if(next){e.preventDefault();next.focus();}
+            }
+        };
+        const outside=e=>{if(dropdown.open&&!dropdown.contains(e.target)){dropdown.open=false;}};
+        form.addEventListener('submit',submit);search.addEventListener('input',changed);type.addEventListener('change',changed);
+        options.addEventListener('click',clicked);paging.addEventListener('click',pageClick);dropdown.addEventListener('toggle',toggled);
+        dropdown.addEventListener('keydown',key);document.addEventListener('click',outside);
+        return ()=>{alive=false;cancel();form.removeEventListener('submit',submit);search.removeEventListener('input',changed);type.removeEventListener('change',changed);options.removeEventListener('click',clicked);paging.removeEventListener('click',pageClick);dropdown.removeEventListener('toggle',toggled);dropdown.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
+    }
+    function init(){
+        const stopCombo=combo(),stopInventory=inventory();
+        return ()=>{stopCombo?.();stopInventory?.();};
     }
     if(window.wpiNavigation)window.wpiNavigation.register('frontend',init);
     else init();
