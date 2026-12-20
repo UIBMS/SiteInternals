@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Optimization;
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/Settings.php';
+require_once __DIR__.'/Scope.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -19,14 +20,9 @@ final class Runtime
 
     public static function attach(): void
     {
-        // Do not touch authenticated, parameterized, transactional or non-page traffic.
-        if (is_admin()||is_user_logged_in()||is_multisite()||is_feed()||is_embed()||is_preview()||is_customize_preview()||!is_page()||is_404()||
-            (defined('REST_REQUEST')&&REST_REQUEST)||wp_doing_ajax()||wp_doing_cron()||Settings::bypass()) return;
-        // Read only SAPI method/query metadata; no user-controlled action or destination.
-        if (RequestInput::server('REQUEST_METHOD','')!=='GET'||RequestInput::server('QUERY_STRING','')!=='') return;
-        foreach (array('is_cart','is_checkout','is_account_page','is_woocommerce') as $check) if (function_exists($check)&&$check()) return;
+        if (!Scope::request()) return;
         $config=Settings::read();
-        if ($config['paused']||!$config['rules']||(int)get_queried_object_id()!==$config['page']||!Settings::eligible($config)) return;
+        if ($config['paused']||!$config['rules']||!Scope::matches($config)||!Settings::eligible($config)) return;
         self::$rules=$config['rules'];
         if (!has_filter('wp_get_loading_optimization_attributes')&&!has_filter('pre_wp_get_loading_optimization_attributes')&&!has_filter('wp_get_attachment_image_attributes')&&array_intersect(array('co08','co09','co10'),array_keys(self::$rules))) {
             add_filter('wp_get_loading_optimization_attributes',array(self::class,'image'),10,4);
