@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | SD correction | [Editable security paths and confirmed saves](SD-custom-paths-2026-12-20.md) |
 | 2026-12-20 | SD correction | [Native security configuration](SD-native-config-2026-12-20.md) |
 | 2026-12-20 | SD | [WordPress Security essentials](SD-essentials-2026-12-20.md) |
 | 2026-12-20 | DIA-10 | [Full Site Report and export](DIA-10-2026-12-20.md) |
