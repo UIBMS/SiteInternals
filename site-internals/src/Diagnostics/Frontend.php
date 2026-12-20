@@ -30,14 +30,13 @@ final class Frontend
         return $scheme.'://'.strtolower($p['host']).':'.($p['port']??($scheme==='https'?443:80));
     }
 
-    private static function target(string $choice,bool $optimizer=false): ?string
+    private static function target(string $choice): ?string
     {
         $url=home_url('/');
         if ($choice!=='home') {
             if (!preg_match('/\A[1-9][0-9]{0,9}\z/D',$choice)) return null;
             $allowed=false;
-            if ($optimizer) {require_once dirname(__DIR__).'/Optimization/Settings.php';$allowed=\UIBMS\WPInternals\Optimization\Settings::page((int)$choice)!==null;}
-            else foreach (self::pages() as $page) {
+            foreach (self::pages() as $page) {
                 if ((string)$page->ID===$choice && $page->post_status==='publish' && $page->post_password==='') {
                     $allowed=true; break;
                 }
@@ -50,7 +49,7 @@ final class Frontend
         if (!is_array($p)||!is_array($home)||self::origin($p)===''||self::origin($p)!==self::origin($home)
             ||isset($p['fragment'])) return null;
         // Only native plain page permalinks may carry a query; no arbitrary action parameters.
-        if (isset($p['query']) && ($optimizer||$choice==='home'||$p['query']!=='page_id='.$choice)) return null;
+        if (isset($p['query']) && ($choice==='home'||$p['query']!=='page_id='.$choice)) return null;
         return wp_http_validate_url($url) ? $url : null;
     }
 
@@ -90,11 +89,11 @@ final class Frontend
         return array('label'=>$label,'source'=>'local','bytes'=>null,'key'=>$key);
     }
 
-    public static function inspect(string $choice,bool $includeCandidates=false): array
+    public static function inspect(string $choice): array
     {
         if (!self::permitted()) return array('error'=>'restricted');
         if (!class_exists('DOMDocument')||!class_exists('WP_Http')) return array('error'=>'parser');
-        $url=self::target($choice,$includeCandidates);
+        $url=self::target($choice);
         if ($url===null) return array('error'=>'target');
         // One anonymous validated HTTP request; do not follow redirects, forward cookies or fetch assets.
         $start=microtime(true);
@@ -107,7 +106,7 @@ final class Frontend
         $body=wp_remote_retrieve_body($response);
         if ($status!==200||!is_string($type)||stripos($type,'text/html')!==0||!is_string($body)||$body==='') return array('error'=>'http');
         if (strlen($body)>self::BODY_LIMIT) return array('error'=>'limit');
-        $result=self::parse($body,$url,$includeCandidates);
+        $result=self::parse($body,$url);
         $result['html_bytes']=strlen($body);$result['request_ms']=(int)round((microtime(true)-$start)*1000);
         return $result;
     }
@@ -143,7 +142,7 @@ final class Frontend
         return array('title'=>$label,'signature'=>$signature,'fingerprint'=>$fingerprint,'identifier'=>$id);
     }
 
-    private static function parse(string $body,string $url,bool $includeCandidates=false): array
+    private static function parse(string $body,string $url): array
     {
         $doc=new \DOMDocument();
         // NONET, no entity expansion or DTD loading. Never render remote markup.
@@ -175,19 +174,11 @@ final class Frontend
             if ($duplicate) ++$duplicates;
             if ($asset['key']!=='') $seen[$asset['key']]=true;
             unset($asset['key']);
-            if ($includeCandidates && $raw!=='' && strlen($raw)<=512 && (!$hasBase||preg_match('~^https?://~i',$raw))) {
-                $resolved=\WP_Http::make_absolute_url($raw,$url);
-                $parts=wp_parse_url($resolved);
-                if (is_array($parts)&&self::origin($parts)!=='') {
-                    // External results expose only HTTPS origins, never queries or paths.
-                    if ($asset['source']==='external'&&($parts['scheme']??'')==='https'&&!isset($parts['port'])) $asset['candidate']='https://'.strtolower($parts['host']);
-                    elseif ($asset['source']!=='inline'&&$asset['source']!=='unknown'&&in_array($kind,array('stylesheet','script'),true)) $asset['candidate']=$resolved;
-                }
-            }
-            if ($includeCandidates&&$asset['source']==='inline') $asset['identity']=self::inlineIdentity($node,$kind,$handle);
+            if ($asset['source']==='inline') $asset['identity']=self::inlineIdentity($node,$kind,$handle);
             $rows[]=array_merge($asset,array('kind'=>$kind,'handle'=>$handle,'mode'=>implode(', ',$mode),'duplicate'=>$duplicate));
         }
         return array('rows'=>$rows,'total'=>$nodes->length,'duplicates'=>$duplicates,'inline_bytes'=>$inline,
             'known_bytes'=>$known,'unknown'=>$unknown,'base'=>$hasBase);
     }
 }
+

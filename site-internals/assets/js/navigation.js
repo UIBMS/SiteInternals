@@ -10,14 +10,14 @@
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
     const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization']);
-    const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js',optResources:'optimization-selectors.js',optPolicy:'optimization-policies.js'};
-    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_optimization','wpi_opt_policy']);
+    const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
+    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy']);
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
     if(!header||!footer)return;
     header.after(status);
-    let readController=null,sequence=0,write=false,moving=false,queuedPop=null,dispose=null,disposeMenu=null,mountGeneration=0;
+    let readController=null,sequence=0,write=false,moving=false,queuedPop=null,dispose=null,mountGeneration=0;
     let committed=new URL(location.href);
     const maxBody=16*1024*1024;
     function route(value){
@@ -74,7 +74,6 @@
         if(root.dataset.wpiView==='infrastructure'&&root.querySelector('#wpi-infra-refresh'))return 'infrastructure';
         if(root.dataset.wpiView==='components'&&root.querySelector('[data-wpi-advisory-batch]'))return 'advisory';
         if(root.dataset.wpiView==='frontend'&&root.querySelector('[data-frontend-inventory] [data-frontend-filters]'))return 'frontend';
-        if(root.dataset.wpiView==='optimization'&&root.querySelector('#wpi-core-optimization .wpi-opt-form'))return 'optResources';
         if(root.dataset.wpiView==='optimization'&&root.querySelector('#wpi-policy-optimization .wpi-opt-form'))return 'optPolicy';
         return null;
     }
@@ -82,7 +81,6 @@
         mountGeneration++;
         if(typeof dispose==='function'){try{dispose();}catch(_){}}
         dispose=null;
-        if(disposeMenu){disposeMenu();disposeMenu=null;}
     }
     function load(key){
         if(registry.has(key))return Promise.resolve();
@@ -101,8 +99,8 @@
     // serialized write lock. Keep the picker DOM intact across saves.
     function mountOptimization(form){
         const workspace=form.closest('.wpi-opt-workspace'),status=workspace.querySelector('[data-opt-autosave-status]');
-        const t=window.wpiOptSaveUI||{},resource=form.dataset.optEndpoint!==undefined;
-        const prefix=resource?'wpi_opt_':'wpi_policy_',section=workspace.dataset.optPolicySection;
+        const t=window.wpiOptSaveUI||{};
+        const prefix='wpi_policy_',section='core';
         // A named action input shadows HTMLFormElement.action in browsers.
         const endpoint=postEndpoint(form.getAttribute('action')),revision=prefix+'revision',resultKey=prefix+'result';
         if(!status)return ()=>{};
@@ -126,7 +124,7 @@
             scopeSearch.disabled=true;
             const statusNode=form.querySelector('[data-opt-scope-status]');
             const body=new FormData();body.set('action','wpi_opt_resources');body.set('kind','pages');
-            body.set('wpi_opt_resource_nonce',resource?form.dataset.optNonce:form.dataset.policyNonce);
+            body.set('wpi_opt_resource_nonce',form.dataset.policyNonce);
             body.set('search',form.querySelector('[data-opt-scope-search]').value);
             try{
                 const res=await fetch(endpoint.href,{method:'POST',credentials:'same-origin',cache:'no-store',body});
@@ -167,7 +165,7 @@
                     rules.push([id,v,src]);
                 }
             }
-            const needsPage=rules.length&&(resource||section!=='core'||rules.some(([id])=>scoped(id)));
+            const needsPage=rules.length&&(rules.some(([id])=>scoped(id)));
             const page=needsPage?JSON.stringify([scopeField?.value,include?.value,exclude?.value]):'';
             // Drafts for disabled rules stay local until the switch is enabled.
             for(const key of [...data.keys()])if(key.startsWith(prefix+'value[')||key.startsWith(prefix+'source['))data.delete(key);
@@ -176,7 +174,7 @@
                 if(src!==null)data.set(prefix+'source['+id+']',src);
             }
             data.set(prefix+'action','save');
-            const missing=rules.some(([,value,src])=>(resource||section!=='core')&&!value);
+            const missing=false;
             return {data,page,rules,key:JSON.stringify([page,rules]),missing,needsPage:!!needsPage&&(!scopeField?.value||(scopeField.value==='selected'&&!include?.value))};
         }
         let baseline=snapshot();
@@ -216,7 +214,7 @@
             try{
                 const response=await fetch(endpoint.href,options('POST',draft.data,controller.signal));
                 const result=await envelope(response),target=route(result.location);
-                if(!target||target.searchParams.get('wpi_view')!=='optimization'||target.searchParams.get('wpi_opt_section')!==(resource?'resources':section))throw Error('destination');
+                if(!target||target.searchParams.get('wpi_view')!=='optimization'||target.searchParams.get('wpi_opt_section')!==section)throw Error('destination');
                 const code=target.searchParams.get(resultKey);
                 if(code==='saved'){
                     const doc=await read(target,controller.signal);
@@ -251,7 +249,7 @@
             if(toggle?.checked){
                 const draft=snapshot();
                 const value=draft.rules.find(row=>row[0]===id)?.[1];
-                if((scoped(id)&&draft.needsPage)||((resource||section!=='core')&&!value)){
+                if((scoped(id)&&draft.needsPage)){
                     toggle.checked=false;feedback(id,'configuration');tell(draft.needsPage?t.page:t.resource);
                     if(draft.needsPage){scopeField?.closest('details')?.setAttribute('open','');scopeField?.focus();}
                     else toggle.closest('[data-opt-row],[data-policy-row]')?.querySelector('details')?.setAttribute('open','');
@@ -272,30 +270,12 @@
         return ()=>{alive=false;timers.forEach(clearTimeout);timers.clear();scopeSearch?.removeEventListener('click',searchScope);form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
     }
     function startModule(key){
-        const form=(key==='optResources'||key==='optPolicy')&&root.querySelector('.wpi-opt-form');
-        // Clear legacy or server-rendered inert markup before module code runs.
-        if(form)form.removeAttribute('inert');
-        const stop=registry.get(key)();
-        const stopSave=form?mountOptimization(form):null;
-        return ()=>{stopSave?.();if(typeof stop==='function')stop();};
+        return registry.get(key)();
     }
     function mount(){
-        const menu=root.querySelector('[data-wpi-opt-menu]');
-        if(menu){
-            // Same content-width breakpoint and disclosure behavior as the header.
-            const summary=menu.querySelector(':scope > summary');let wide=null;
-            const fit=()=>{const font=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
-                const next=menu.clientWidth>=62*font;if(next===wide)return;wide=next;menu.dataset.wpiWide=next?'1':'0';
-                if(!next&&menu.contains(document.activeElement)&&document.activeElement!==summary)summary.focus({preventScroll:true});
-                menu.open=next;if(next&&document.activeElement===summary)menu.querySelector('a[aria-current="page"]')?.focus({preventScroll:true});};
-            const escape=e=>{if(e.key==='Escape'&&!wide&&menu.open){e.preventDefault();menu.open=false;summary.focus({preventScroll:true});}};
-            const observer=window.ResizeObserver?new ResizeObserver(fit):null;
-            if(observer)observer.observe(menu);else window.addEventListener('resize',fit,{passive:true});
-            menu.addEventListener('keydown',escape);fit();
-            disposeMenu=()=>{observer?.disconnect();window.removeEventListener('resize',fit);menu.removeEventListener('keydown',escape);};
-        }
         const key=moduleKey(),generation=mountGeneration;
         if(!key)return;
+        if(key==='optPolicy'){dispose=mountOptimization(root.querySelector('#wpi-policy-optimization .wpi-opt-form'));return;}
         // Already enqueued module factories initialize immediately, preserving
         // event registration order and avoiding duplicate listeners.
         if(registry.has(key)){dispose=startModule(key);return;}
