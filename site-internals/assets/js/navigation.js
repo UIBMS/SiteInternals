@@ -9,9 +9,9 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','report']);
+    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','security','report']);
     const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
-    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy']);
+    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security']);
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
@@ -273,6 +273,10 @@
         return registry.get(key)();
     }
     function mount(){
+        if(root.dataset.wpiView==='security'){
+            const info=root.querySelector('[data-security-save-status]');
+            if(info)info.textContent=window.wpiSecurityUI?.ready||'Changes save automatically.';
+        }
         const key=moduleKey(),generation=mountGeneration;
         if(!key)return;
         if(key==='optPolicy'){dispose=mountOptimization(root.querySelector('#wpi-policy-optimization .wpi-opt-form'));return;}
@@ -342,7 +346,10 @@
         unmount();
         for(const child of [...root.children])if(child!==header&&child!==footer&&child!==status)child.remove();
         footer.before(...children);
-        for(const e of root.querySelectorAll('details'))if(openDetails.has(e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')))e.open=true;
+        for(const e of root.querySelectorAll('details')){
+            if(openDetails.has(e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')))e.open=true;
+            else if(sameSection&&e.matches('.wpi-security-group'))e.open=false;
+        }
         root.dataset.wpiView=newView;root.dataset.wpiNavNonce=next.dataset.wpiNavNonce;
         let matched=false;
         for(const a of header.querySelectorAll('.wpi-nav a')){
@@ -444,6 +451,27 @@
     });
     // Capture before the specialized form listeners: no second explicit
     // operation can start against a view already being replaced.
+    // Security uses the same serialized native POST / authenticated GET completion.
+    // Send only the explicitly changed row, using the real action attribute.
+    root.addEventListener('change',event=>{
+        if(root.dataset.wpiView!=='security')return;
+        const input=event.target,form=input.closest('form[data-security-toggle],form[data-security-slug]');
+        if(!form||!input.matches('[data-security-confirmed],#wpi-security-slug'))return;
+        const t=window.wpiSecurityUI||{},info=root.querySelector('[data-security-save-status]');
+        const restore=()=>{if(input.hasAttribute('data-security-confirmed'))input.checked=input.dataset.securityConfirmed==='1';else input.value=input.defaultValue;};
+        if(write||moving){restore();if(info)info.textContent=t.wait;return;}
+        if(!form.reportValidity()){restore();return;}
+        const url=postEndpoint(form.getAttribute('action'));
+        if(!url){restore();if(info)info.textContent=t.failed;return;}
+        if(info)info.textContent=t.saving;
+        const rowStatus=form.querySelector('[data-security-switch-status]');
+        if(rowStatus)rowStatus.textContent=t.saving;
+        send(form,url,fields(form,null),false).then(()=>{
+            // A confirmed fragment replaced this row. If it is still attached,
+            // the outcome was uncertain; never silently display an unsaved change.
+            if(input.isConnected){restore();if(info)info.textContent=t.failed;if(rowStatus)rowStatus.textContent=t.failed;}
+        });
+    });
     root.addEventListener('change',event=>{
         if(root.dataset.wpiView!=='report'||!event.target.matches('#wpi-full-report input[name="wpi_sections[]"]'))return;
         const count=root.querySelector('[data-wpi-report-count]');
@@ -570,4 +598,5 @@
     arm();
     if(window.MutationObserver)new MutationObserver(arm).observe(root,{childList:true,subtree:true});
 })();
+
 

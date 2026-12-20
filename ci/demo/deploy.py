@@ -1136,8 +1136,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.85", "Expected dedicated full site report.")
-    prior = "0.0.84"
+    require(TARGET == "0.0.86", "Expected WordPress Security essentials.")
+    prior = "0.0.85"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1245,7 +1245,8 @@ def main():
                     and "wpi-full-report" in report.ids
                     and b'name="action" value="wpi_full_report"' in report_raw
                     and b'name="wpi_report_nonce"' in report_raw
-                    and report_raw.count(b'name="wpi_sections[]"')==12
+                    and report_raw.count(b'name="wpi_sections[]"')==13
+                    and b'value="security"' in report_raw
                     and all(b'value="'+f+b'"' in report_raw for f in (b"pdf",b"html",b"csv",b"json"))
                     and b'data-wpi-report-count' in report_raw
                     and b'data-wpi-nav-key="report"' in raw,
@@ -1253,6 +1254,32 @@ def main():
             require(b'wpi-full-report' not in other_raw and b'name="action" value="wpi_full_report"' not in raw,
                     "Report form leaked into another diagnostic view.")
             print("PASS: Full Site Report selection, privacy, preview and export formats; GET only, no report generated.",flush=True)
+            # Security defaults and authenticated AJAX fragment: no POST or policy activation.
+            security_raw = c.request(base + "&wpi_view=security")
+            security = Page(security_raw)
+            def security_snapshot(p, body):
+                require(p.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="security"
+                        and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                        and "wpi-security" in p.ids and b'data-security-save-status' in body,
+                        "WordPress Security workspace unavailable.")
+                switches = {k:v for k,v in p.ids.items() if k.startswith("wpi-security-") and v.get("role")=="switch"}
+                require(len(switches)==22 and all("checked" not in v for v in switches.values()),
+                        "Security defaults not inert; do not change saved settings.")
+                require(len([k for k in p.ids if k.startswith("wpi-security-group-")])==6
+                        and b'name="wpi_security_nonce"' in body
+                        and b'data-wpi-nav-key="security"' in body
+                        and b'UIBMS_WPI_SECURITY_BYPASS' in body,
+                        "Security groups, recovery or save markup unavailable.")
+                return sorted((k,"checked" in v,"disabled" in v) for k,v in switches.items())
+            baseline = security_snapshot(security, security_raw)
+            nonce = root.get("data-wpi-nav-nonce", "")
+            packet = json.loads(c.request(base + "&wpi_view=security", nav_nonce=nonce, stage="Read-only Security navigation"))
+            require(packet.get("success") is True and packet.get("data",{}).get("version")==version,
+                    "Security fragment unavailable.")
+            fragment = packet["data"].get("html","").encode("utf-8")
+            require(b"<script" not in fragment.lower() and security_snapshot(Page(fragment),fragment)==baseline,
+                    "Security settings or fragment changed on read.")
+            print("PASS: WordPress Security six groups, 22 inert settings, recovery, AJAX fragment and report selection; no settings changed.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.
