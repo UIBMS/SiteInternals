@@ -38,7 +38,7 @@ final class CoreOptimizationView
     private static function redirect(string $code): void
     {
         require_once __DIR__.'/Navigation.php';
-        Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=optimization&wpi_opt_result='.$code));
+        Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=optimization&wpi_opt_section=resources&wpi_opt_result='.$code));
     }
 
     public static function handle(): void
@@ -92,7 +92,7 @@ final class CoreOptimizationView
         ?>
         <section id="wpi-core-optimization" class="wpi-opt-workspace" data-wpi-opt-configured="<?php echo esc_attr(count($rules)); ?>">
             <header class="wpi-opt-heading">
-                <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon('core'); ?></span><div><h2><?php esc_html_e('Core Optimization','site-internals'); ?></h2><p class="wpi-muted"><?php esc_html_e('Improve resource loading on a selected public WordPress page.','site-internals'); ?></p></div></div>
+                <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon('core'); ?></span><div><h2><?php esc_html_e('Resource Optimization','site-internals'); ?></h2><p class="wpi-muted"><?php esc_html_e('Improve resource loading on a selected public WordPress page.','site-internals'); ?></p></div></div>
                 <?php if ($allowed): ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-actions">
                         <?php self::fields($config); ?>
