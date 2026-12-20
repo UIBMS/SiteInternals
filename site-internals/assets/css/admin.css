@@ -2473,10 +2473,11 @@
 }
 
 /* DIA-08.03: single optimizer navigation and consistent compact policy rows. */
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-tabs { display:flex; flex-wrap:wrap; gap:.3rem; padding:.3rem; margin-block-end:var(--wpi-space); border:var(--wpi-border) solid var(--wpi-line); background:var(--wpi-panel); }
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-tabs a { display:inline-flex; align-items:center; padding:.55rem .75rem; min-block-size:var(--wpi-target); color:inherit; font-weight:550; text-decoration:none; border-block-end:2px solid transparent; }
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-tabs a[aria-current="page"] { border-color:var(--wpi-focus); background:var(--wpi-subtle); font-weight:700; }
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-tabs a:focus-visible { outline:2px solid var(--wpi-focus); outline-offset:2px; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-menu { padding:calc(var(--wpi-space)*.55) var(--wpi-space); margin-block-end:var(--wpi-space); border:var(--wpi-border) solid var(--wpi-line); background:var(--wpi-panel); min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-menu .wpi-nav-current { overflow-wrap:break-word; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-menu[data-wpi-wide="1"][open] > summary { display:none; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-menu[data-wpi-wide="1"] .wpi-opt-section-tabs { display:flex; flex-wrap:nowrap; align-items:stretch; gap:calc(var(--wpi-space)*.35); padding:0; }
+#wpi-dashboard[data-wpi-view="optimization"] .wpi-opt-section-menu[data-wpi-wide="1"] .wpi-opt-section-tabs a { flex:1 1 0; justify-content:center; text-align:center; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-policy-loss { border-inline-start:3px solid #b45309; padding:.65rem; background:var(--wpi-subtle); flex-basis:100%; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-policy-row .wpi-opt-picker select { inline-size:100%; max-inline-size:100%; font-size:.875rem; }
 #wpi-dashboard[data-wpi-view="optimization"] [data-policy-status]:empty { display:none; }
