@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.85';
+    const VERSION = '0.0.86';
 
     public static function register($pluginFile)
     {
@@ -82,6 +82,12 @@ final class Menu
             );
             wp_enqueue_script('wp-internals-navigation',plugins_url('assets/js/navigation.js',$pluginFile),array(),self::VERSION,true);
             if (current_user_can('view_site_health_checks') && !is_multisite()) {
+                wp_localize_script('wp-internals-navigation','wpiSecurityUI',array(
+                    'ready'=>__('Changes save automatically.','site-internals'),
+                    'saving'=>__('Saving…','site-internals'),
+                    'wait'=>__('Wait for the current operation to finish.','site-internals'),
+                    'failed'=>__('Save could not be confirmed. Reload before editing again.','site-internals')
+                ));
                 wp_localize_script('wp-internals-navigation','wpiOptSaveUI',array(
                     'ready'=>__('Changes to enabled rules save automatically. Selections for off rules are temporary.','site-internals'),
                     'active'=>__('Active','site-internals'),'disabled'=>__('Disabled','site-internals'),'configuration'=>__('Configuration required','site-internals'),'notSaved'=>__('Not saved','site-internals'),
@@ -127,7 +133,7 @@ final class Menu
         }
 
         require_once __DIR__ . '/Dashboard.php';
-        if (in_array(RequestInput::get('wpi_view',''),array('infrastructure','settings','automation','components','frontend','optimization','report'),true) || ((RequestInput::get('wpi_view',''))==='findings' && (RequestInput::get('wpi_tab',''))==='history')) {
+        if (in_array(RequestInput::get('wpi_view',''),array('infrastructure','settings','automation','components','frontend','optimization','security','report'),true) || ((RequestInput::get('wpi_view',''))==='findings' && (RequestInput::get('wpi_tab',''))==='history')) {
             Dashboard::render();
             return;
         }
@@ -197,4 +203,5 @@ final class Menu
         Navigation::complete(admin_url('admin.php?page=wp-internals&wpi_view=' . $view . '&wpi_run=' . $outcome . $category . $extra));
     }
 }
+
 

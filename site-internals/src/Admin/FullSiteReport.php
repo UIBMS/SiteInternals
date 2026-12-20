@@ -17,7 +17,7 @@ final class FullSiteReport
     private static function groups(): array
     {
         return array(
-            __('WordPress','site-internals')=>array('core'=>__('Core diagnostics','site-internals'),'components'=>__('Plugins & themes','site-internals'),'frontend'=>__('Frontend diagnostics','site-internals'),'optimization'=>__('Core optimisation','site-internals')),
+            __('WordPress','site-internals')=>array('core'=>__('Core diagnostics','site-internals'),'components'=>__('Plugins & themes','site-internals'),'frontend'=>__('Frontend diagnostics','site-internals'),'optimization'=>__('Core optimisation','site-internals'),'security'=>__('WordPress Security','site-internals')),
             __('Infrastructure','site-internals')=>array('server'=>__('Server environment','site-internals'),'php'=>__('PHP diagnostics','site-internals'),'database'=>__('Database diagnostics','site-internals'),'cache'=>__('Cache diagnostics','site-internals')),
             __('Site Health','site-internals')=>array('health'=>__('Native Site Health','site-internals'),'findings'=>__('Findings','site-internals'),'maintenance'=>__('Maintenance history','site-internals'),'comparison'=>__('Historical comparison','site-internals'))
         );
@@ -117,6 +117,23 @@ final class FullSiteReport
         return self::item(__('Saved Core optimisation configuration','site-internals'),__('Current settings','site-internals'),DateDisplay::format(time()),__('Configured rules are not proof of execution or performance gain. Runtime eligibility and scope may restrict their application.','site-internals'),$facts);
     }
 
+    private static function security(): ?array
+    {
+        if(is_multisite())return null;
+        require_once __DIR__.'/SecurityView.php';
+        $state=\UIBMS\WPInternals\Security\Policy::read();
+        $host=\UIBMS\WPInternals\Security\Policy::hostControls();$facts=array();
+        foreach(SecurityView::catalogue() as $items)foreach($items as $id=>$item){
+            if(in_array($id,\UIBMS\WPInternals\Security\Policy::HOST,true)){
+                $value=in_array($id,$host,true)?__('Host declared; not verified','site-internals'):__('Host setup not declared','site-internals');
+            }else{
+                $value=!isset($state['rules'][$id])?__('Disabled','site-internals'):(\UIBMS\WPInternals\Security\Policy::effective($state,$id)?__('Configured; not verified','site-internals'):__('Configured but inactive','site-internals'));
+            }
+            $facts[]=self::fact($item[0],$value);
+        }
+        return self::item(__('Saved security configuration','site-internals'),__('Current settings','site-internals'),DateDisplay::format(time()),__('Settings and host declarations are not security verification. Private login and asset routes, client identifiers and configuration secrets are omitted.','site-internals'),$facts);
+    }
+
     private static function maintenance(): array
     {
         require_once dirname(__DIR__).'/Diagnostics/DatabaseMaintenance.php';
@@ -156,6 +173,7 @@ final class FullSiteReport
             $map[$id]=isset($available[$id])?array(__('Recorded','site-internals'),DateDisplay::format($available[$id]),true):array($storage==='restricted'?__('Not verified','site-internals'):__('Not recorded','site-internals'),'',false);
         }
         if($optimizer!==null)$map['optimization']=array(__('Current settings','site-internals'),'',true);
+        if(!is_multisite())$map['security']=array(__('Current settings','site-internals'),'',true);
         if($maintenance)$map['maintenance']=array(__('Recorded history','site-internals'),'',true);
         if(!is_multisite()||is_super_admin()){
             $map['server']=array(__('Current metadata only','site-internals'),'',true);
@@ -233,6 +251,7 @@ final class FullSiteReport
                 $items[]=self::diagnostic($row,$level,$technical);
             }
             if($id==='optimization'){$item=self::optimizations();if($item)$items[]=$item;}
+            if($id==='security'){$item=self::security();if($item)$items[]=$item;}
             if($id==='maintenance')$items=self::maintenance();
             if($id==='comparison'){$items=self::compare($records);$note=self::notice($id);}
             if($id==='frontend')$note=self::notice($id);
@@ -318,3 +337,4 @@ final class FullSiteReport
         <footer><?php esc_html_e('Site Internals by UIBMS · Local diagnostic evidence','site-internals'); ?></footer></main></body></html><?php
     }
 }
+
