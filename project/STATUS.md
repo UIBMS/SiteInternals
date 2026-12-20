@@ -1,23 +1,25 @@
 # Current project status
 
-Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
 | Product | Site Internals by UIBMS (previously WP Internals) |
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
-| Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; [roadmap](ROADMAP.md) |
-| Latest software batch | UI-032 — Dedicated Frontend diagnostics v0.0.72; source and demo promotion merged; live replacement verified |
-| Main / demo branch plugin version | 0.0.72 / 0.0.72; identical pinned product tree `e1fd1bc296b361527e48a5481e3629da2a667962` under site-internals |
-| Software PRs | [#210](https://github.com/UIBMS/SiteInternals/pull/210) main merged; [#211](https://github.com/UIBMS/SiteInternals/pull/211) demo merged |
-| Applicable validation | No routine CI; exact source review, local Node/Python syntax, PHP packaging syntax, pinned archive/recovery verified. Authenticated read-only Core session, exact assets, other view isolation, exclusive activation and preference preservation verified. Browser interaction and active checks not run. |
-| Live demo | btcy.eu Site Internals v0.0.72 active, verified 19:37:01 UTC via [run 50530580777](https://github.com/UIBMS/SiteInternals/actions/runs/50530580777); legacy WP Internals v0.0.64 inactive; no activation or settings action; saved scanner and visible preferences preserved. |
-| Latest software handover | [UI-032](handovers/UI-032-2026-12-19.md) — Dedicated Frontend diagnostics |
+| Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-07 user functional review pending; DIA-08 started, not complete; [roadmap](ROADMAP.md) |
+| Latest software batch | DIA-08.01 — Core Optimization v0.0.73; source/demo source promotion merged; deployment stopped before login |
+| Main / demo branch plugin version | 0.0.73 / 0.0.73; identical pinned product tree `b16af63f71a91ba76de6c4e11a51be6e6681e1fa` under site-internals |
+| Software PRs | [#213](https://github.com/UIBMS/SiteInternals/pull/213) main merged; [#214](https://github.com/UIBMS/SiteInternals/pull/214) demo merged |
+| Applicable validation | No CI tests; exact source and local Node syntax reviewed, PHP packaging syntax and pinned ZIP/recovery verified. Live authentication blocked before replacement; no live optimizer verification, runtime tests or visual acceptance. |
+| Live demo | Last confirmed live: v0.0.72 active, 2026-12-19 19:37:01 UTC via [run 50530580777](https://github.com/UIBMS/SiteInternals/actions/runs/50530580777); v0.0.73 [deployment run 50597115735](https://github.com/UIBMS/SiteInternals/actions/runs/50597115735) stopped twice at missing native login form, before credentials or upload. |
+| Latest software handover | [DIA-08.01](handovers/DIA-08-01-2026-12-20.md) — Low-risk Core Optimization |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | DIA-08 — WordPress Optimizer; fresh manual Plugin Check and owner functional review first; scope approval required |
+| Next proposed original milestone | DIA-08.01 — restore native demo login, deploy and verify; conditional controls require owner decision |
 
 ## Working state
+
+- DIA-08.01: owner approved Option D, nine low-risk controls only (CO-08/09/10/12/13/14/15/16/18). Dedicated WordPress > Core Optimization, native-style switches off by default, individual exact resource selectors, one published anonymous GET page, save/pause/restore, bounded history, bypass and compatibility guards. Source and pinned demo promotion merged at v0.0.73; no CI tests or optimization settings submitted. Deployment packaging passed twice; native login form unavailable both times, before credentials or upload. Conditional controls deferred; fresh Plugin Check, live verification and owner interaction review pending.
 
 - UI-032: Owner approved combined Frontend Options A and C, on its own full-width WordPress submenu page. Four metric groups, three evidence-based analytical panels, expandable advisor, local interactive inventory and methodology disclosure. Existing on-demand inspection, bounds and UIBMS tokens preserved; no CI tests or new live scans. Demo v0.0.72 verified, result visual/interaction review pending.
 
@@ -75,14 +77,14 @@ Snapshot: 2026-12-19. Canonical on `main`. Verify live GitHub state before actin
 
 - POL-05 observes native MySQL/MariaDB aggregate counters only, subject to permissions and identifiable server scope; custom routing/drop-ins unsupported. No application query trace, persistent database history, host certification or live observation exercised during deployment. POL-06 maintenance and POL-07 autoload review remain separate from database monitoring.
 
-- DIA-08 through DIA-11 remain; optimizer, safe remediation, report export and alpha certification are not complete. WPDI-06 deferred; no scope expansion without approval.
+- DIA-08 has started; v0.0.73 implements the approved low-risk scope only. DIA-08 through DIA-11 remain incomplete; optimizer live acceptance, conditional scope decision, safe remediation, report export and alpha certification are open. WPDI-06 deferred; no scope expansion without approval.
 - POL-03 persistent collection supports a native single-site 64-bit candidate only; custom DB drop-ins/persistent connections unsupported; no history reset/delete UI. Disposable benchmarks are not real-host latency or resource certification. No live passive collection test authorized.
 - Real-host wildcard DNS/domain mapping/multiple networks, restricted shared hosting, physical devices, assistive technology and production performance/security/release validation remain open. No universal certification. Existing measurement/sample/retention bounds and limitations are defined in the approved specifications and batch records, not inferred from old baseline summaries.
 - CI artifacts have seven-day intermediate retention. Account-level branch protection and measured CI billing savings remain unverified. GPL-2.0-or-later accepted; public release, naming clearance and support claims remain unresolved.
 
 ## Next exact action
 
-Owner visual/interaction review of Frontend Diagnostics v0.0.72, including analysis results, filtering, sorting and responsive layout, and the five v0.0.71 Core diagnostic panels; fresh manual Plugin Check and owner functional review. Do not activate both packages; prior v0.0.64 is retained inactive for recovery. Confirm WordPress.org contributor account, actual slug assignment and directory acceptance before submission. Propose DIA-08 after residual review. Normal same-identity promotion restored on demo for v0.0.66; pin next reviewed source and recovery before further deployment. Before public release, align retained legacy test fixtures to the new package path and execute comprehensive manual release validation.
+Confirm btcy.eu exposes the normal WordPress login form to the existing GitHub deployment runner; inspect hosting/security/login configuration without weakening protections. Once available, rerun only the pinned demo deployment [run 50597115735](https://github.com/UIBMS/SiteInternals/actions/runs/50597115735), verify active v0.0.73 and all nine switches off via GET, preserving settings. No active optimization changes/tests without explicit authorization. Owner visual/interaction review of Core Optimization and earlier Frontend/Core views; fresh manual Plugin Check. Conditional optimizer options require a separate owner decision. Keep legacy v0.0.64 inactive; confirm contributor account, actual slug assignment and directory acceptance before submission. Before public release, align retained legacy test fixtures to new package path and carry out comprehensive manual release validation.
 
 ## Record maintenance
 
