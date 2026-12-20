@@ -97,6 +97,114 @@
         });
         loads.set(key,task);task.catch(()=>loads.delete(key));return task;
     }
+    // Optimization writes share UI-023's authenticated completion and
+    // serialized write lock. Keep the picker DOM intact across saves.
+    function mountOptimization(form){
+        const workspace=form.closest('.wpi-opt-workspace'),status=workspace.querySelector('[data-opt-autosave-status]');
+        const t=window.wpiOptSaveUI||{},resource=form.dataset.optEndpoint!==undefined;
+        const prefix=resource?'wpi_opt_':'wpi_policy_',section=workspace.dataset.optPolicySection;
+        const endpoint=postEndpoint(form.action),revision=prefix+'revision',resultKey=prefix+'result';
+        if(!endpoint||!status)return ()=>{};
+        let alive=true,blocked=false,saving=false,queued=false;
+        const tell=value=>{status.textContent=value;};
+        function snapshot(){
+            const data=new FormData(form),rules=[];
+            for(const [key,value] of data){
+                const match=key.match(new RegExp('^'+prefix+'enabled\\[([a-z0-9_]+)\\]$'));
+                if(match&&value==='1'){
+                    const id=match[1],v=data.get(prefix+'value['+id+']'),src=data.get(prefix+'source['+id+']');
+                    rules.push([id,v,src]);
+                }
+            }
+            const needsPage=rules.length&&(resource||section!=='core'||rules.some(([id])=>['emoji','embeds','dashicons','migrate','blocks','global_styles','heartbeat_front'].includes(id)));
+            const page=needsPage?data.get(prefix+'page'):'';
+            // Drafts for disabled rules stay local until the switch is enabled.
+            for(const key of [...data.keys()])if(key.startsWith(prefix+'value[')||key.startsWith(prefix+'source['))data.delete(key);
+            for(const [id,value,src] of rules){
+                if(value!==null)data.set(prefix+'value['+id+']',value);
+                if(src!==null)data.set(prefix+'source['+id+']',src);
+            }
+            data.set(prefix+'action','save');
+            const missing=rules.some(([,value,src])=>(resource||section!=='core')&&(!value||(!resource&&!src)));
+            return {data,key:JSON.stringify([page,rules]),missing,needsPage:!!needsPage&&!page};
+        }
+        let baseline=snapshot().key;
+        form.inert=false;tell(t.ready);
+        function updateFrom(doc,expected){
+            const next=doc.querySelector('#'+workspace.id),nextForm=next?.querySelector('.wpi-opt-form');
+            if(!nextForm||typeof expected!=='string'||!expected||nextForm.elements.namedItem(revision)?.value!==expected)throw Error('saved configuration changed');
+            const currentFields=form.elements;
+            for(const name of [revision,prefix+'nonce'])currentFields.namedItem(name).value=nextForm.elements.namedItem(name).value;
+            root.dataset.wpiNavNonce=doc.querySelector('#wpi-dashboard').dataset.wpiNavNonce;
+            for(const selector of ['.wpi-opt-actions','.wpi-opt-summary','.wpi-opt-history']){
+                const old=workspace.querySelector(selector),fresh=next.querySelector(selector);
+                if(old&&fresh){const node=document.importNode(fresh,true);if(old.tagName==='DETAILS')node.open=old.open;old.replaceWith(node);}
+            }
+            workspace.querySelector('[data-opt-state]')?.remove();
+            const state=next.querySelector('[data-opt-state]');
+            if(state)form.before(document.importNode(state,true));
+            workspace.querySelector('[data-opt-result]')?.remove();
+            for(const attr of ['data-wpi-opt-configured','data-opt-policy-count']){
+                if(next.hasAttribute(attr))workspace.setAttribute(attr,next.getAttribute(attr));
+            }
+        }
+        async function save(force=false){
+            if(!alive||blocked)return;
+            if(saving){queued=true;return;}
+            if(moving||write){tell(t.wait);return;}
+            const draft=snapshot();
+            if(!force&&draft.key===baseline){tell(t.ready);return;}
+            if(draft.needsPage||draft.missing){tell(draft.needsPage?t.page:t.resource);return;}
+            const active=document.activeElement;
+            saving=true;write=true;moving=true;cancelRead();busy(true);
+            form.inert=true;const actionsForm=workspace.querySelector('.wpi-opt-actions');if(actionsForm)actionsForm.inert=true;
+            const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
+            tell(t.saving);
+            try{
+                const response=await fetch(endpoint.href,options('POST',draft.data,controller.signal));
+                const result=await envelope(response),target=route(result.location);
+                if(!target||target.searchParams.get('wpi_view')!=='optimization'||target.searchParams.get('wpi_opt_section')!==(resource?'resources':section))throw Error('destination');
+                const code=target.searchParams.get(resultKey);
+                if(code==='saved'){
+                    const doc=await read(target,controller.signal);
+                    updateFrom(doc,result.revision);baseline=draft.key;tell(t.saved);
+                }else if(code==='invalid'||code==='review'){
+                    tell(code==='invalid'?t.invalid:t.review);queued=false;
+                }else{
+                    blocked=true;tell(code==='stale'?t.stale:t.failed);
+                }
+            }catch(_){blocked=true;tell(t.failed);}
+            finally{
+                clearTimeout(timeout);saving=false;write=false;moving=false;busy(false);
+                if(alive){
+                    form.inert=blocked;
+                    const actions=workspace.querySelector('.wpi-opt-actions');if(actions)actions.inert=blocked;
+                    if(!blocked&&active&&form.contains(active))active.focus({preventScroll:true});
+                    if(blocked){
+                        const link=document.createElement('a');link.href=committed.href;link.dataset.wpiNative='1';link.textContent=t.reload;status.append(' ',link);
+                    }
+                }
+                if(queuedPop){const target=queuedPop;queuedPop=null;navigate(target,'pop');}
+                else if(queued&&!blocked){queued=false;save();}
+            }
+        }
+        // Native named fields save on change; picker callbacks notify us once
+        // their hidden/text values and associated switches have been updated.
+        const change=e=>{if(e.type==='wpi-opt-change'||e.target.name?.startsWith(prefix))save();};
+        const submit=e=>{e.preventDefault();};
+        const resume=e=>{if(e.target.closest('[data-opt-resume]'))save(true);};
+        const leave=e=>{if(saving){e.preventDefault();e.returnValue='';}};
+        form.addEventListener('change',change);form.addEventListener('wpi-opt-change',change);
+        form.addEventListener('submit',submit);workspace.addEventListener('click',resume);
+        window.addEventListener('beforeunload',leave);
+        return ()=>{alive=false;form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
+    }
+    function startModule(key){
+        const stop=registry.get(key)();
+        const form=(key==='optResources'||key==='optPolicy')&&root.querySelector('.wpi-opt-form');
+        const stopSave=form?mountOptimization(form):null;
+        return ()=>{stopSave?.();if(typeof stop==='function')stop();};
+    }
     function mount(){
         const menu=root.querySelector('[data-wpi-opt-menu]');
         if(menu){
@@ -116,8 +224,8 @@
         if(!key)return;
         // Already enqueued module factories initialize immediately, preserving
         // event registration order and avoiding duplicate listeners.
-        if(registry.has(key)){dispose=registry.get(key)();return;}
-        load(key).then(()=>{if(generation===mountGeneration&&moduleKey()===key)dispose=registry.get(key)();})
+        if(registry.has(key)){dispose=startModule(key);return;}
+        load(key).then(()=>{if(generation===mountGeneration&&moduleKey()===key)dispose=startModule(key);})
             .catch(()=>{if(generation===mountGeneration)message('Interactive controls could not load.',committed);});
     }
     // Carry only the last already-observed scoped readings across the admin
