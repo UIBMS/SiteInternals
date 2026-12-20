@@ -32,6 +32,7 @@
             if(!inventory||!tableHost)return;
             inventory.hidden=false;
             const query=inventory.querySelector('[data-policy-filter]').value.toLowerCase();
+            const section=form.closest('[data-opt-policy-section]')?.dataset.optPolicySection;
             const table=document.createElement('table');table.className='widefat striped';
             const header=table.createTHead().insertRow();
             for(const title of ['Asset','Provider','Loading','Size','Operations']){
@@ -39,9 +40,14 @@
             }
             const body=table.createTBody();
             for(const asset of inventoryRows){
-                if(![asset.name,asset.source,asset.mode].join(' ').toLowerCase().includes(query))continue;
+                if((section==='javascript'&&asset.kind!=='script')||(section==='css'&&asset.kind!=='stylesheet'))continue;
+                if(![asset.name,asset.identifier,asset.signature,asset.fingerprint,asset.kind,asset.source,asset.mode].join(' ').toLowerCase().includes(query))continue;
                 const row=body.insertRow();
-                for(const value of [asset.name||'—',asset.source||'—',asset.mode||'Default',Number.isFinite(asset.bytes)?(asset.bytes/1024).toFixed(1)+' KB':'—'])row.insertCell().textContent=value;
+                const identity=row.insertCell();
+                const title=document.createElement('span');title.textContent=asset.name||(asset.kind==='script'?'Unidentified script':'Unidentified stylesheet');identity.append(title);
+                const metadata=[asset.identifier&&!title.textContent.includes(asset.identifier)?'ID: '+asset.identifier:'',asset.signature&&!title.textContent.includes(asset.signature)?asset.signature:'',asset.fingerprint?'SHA-256: '+asset.fingerprint:''].filter(Boolean);
+                if(metadata.length){const line=document.createElement('div');line.className='wpi-muted';line.textContent=metadata.join(' · ');identity.append(line);}
+                for(const value of [asset.source==='inline'?'Inline document':asset.source||'Unknown',asset.mode==='nonstandard-type'?'Data / special type':asset.mode||'Default',Number.isFinite(asset.bytes)?(asset.bytes/1024).toFixed(1)+' KB':'—'])row.insertCell().textContent=value;
                 const cell=row.insertCell();
                 const relevant=candidates.filter(s=>{const id=s.closest('[data-policy-row]').dataset.policyRow;return (['min_css','unload_css'].includes(id))===(asset.kind==='stylesheet')&&(!['min_css','min_js'].includes(id)||asset.minified);});
                 let eligible=false;
@@ -52,8 +58,9 @@
                     label.append(check,document.createTextNode(title));cell.append(label);
                     check.addEventListener('change',()=>{option.selected=check.checked;s.dispatchEvent(new Event('change',{bubbles:true}));check.checked=option.selected;});
                 }
-                if(!eligible)cell.textContent='Protected / unverified';
+                if(!eligible)cell.textContent=asset.source==='inline'?'Protected inline block':'Protected / unverified';
             }
+            if(!body.rows.length){const row=body.insertRow(),cell=row.insertCell();cell.colSpan=5;cell.textContent='No matching assets.';}
             tableHost.replaceChildren(table);
         }
         inventory?.querySelector('[data-policy-filter]').addEventListener('input',drawInventory);

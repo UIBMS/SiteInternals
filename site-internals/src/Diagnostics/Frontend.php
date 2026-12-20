@@ -112,6 +112,37 @@ final class Frontend
         return $result;
     }
 
+    /** Label inline blocks without returning their executable content or data values.
+     * Recognize only bounded, fixed signatures; document IDs are evidence, not proof of ownership.
+     */
+    private static function inlineIdentity(\DOMElement $node,string $kind,string $id): array
+    {
+        $code=$node->textContent;
+        $sample=substr($code,0,4096);
+        $type=strtolower(trim($node->getAttribute('type')));
+        $label=$kind==='stylesheet'?__('Inline CSS','site-internals'):__('Inline JavaScript','site-internals');
+        $signature='';
+        if ($kind==='stylesheet') {
+            if (preg_match('/\A\s*:root\s*\{/',$sample)) $signature=__('Root CSS variables','site-internals');
+            elseif (preg_match('/\A\s*((?:[.#][A-Za-z_][A-Za-z0-9_-]{0,64}|body|html))\s*[{,]/',$sample,$match)) $signature=sprintf(__('Selector %s','site-internals'),$match[1]);
+        } else {
+            if ($type==='application/ld+json') $label=__('Structured data (JSON-LD)','site-internals');
+            elseif ($type==='application/json') $label=__('Embedded JSON data','site-internals');
+            elseif ($type==='importmap') $label=__('JavaScript import map','site-internals');
+            elseif ($type==='speculationrules') $label=__('Speculative loading rules','site-internals');
+            elseif ($type==='module') $label=__('Inline JavaScript module','site-internals');
+            elseif (!in_array($type,array('','text/javascript','application/javascript'),true)) $label=__('Embedded script data','site-internals');
+            elseif (preg_match('/\b(?:gtag\s*\(|dataLayer\b)/',$sample)) $signature=__('Analytics / tag data','site-internals');
+            elseif (preg_match('/\bwp\.i18n\.setLocaleData\s*\(/',$sample)) $signature=__('WordPress translations','site-internals');
+            elseif (preg_match('/\bwp\.apiFetch\b/',$sample)) $signature=__('WordPress API configuration','site-internals');
+            elseif (preg_match('/\b(?:wpEmojiSettings|_wpemojiSettings)\b/',$sample)) $signature=__('WordPress emoji configuration','site-internals');
+            elseif (preg_match('/\b(?:jQuery|\$)\s*\(/',$sample)) $signature=__('jQuery script','site-internals');
+        }
+        // Never expose arbitrary code, JSON contents, credentials, or query strings.
+        $fingerprint=substr(hash('sha256',$code),0,12);
+        return array('title'=>$label,'signature'=>$signature,'fingerprint'=>$fingerprint,'identifier'=>$id);
+    }
+
     private static function parse(string $body,string $url,bool $includeCandidates=false): array
     {
         $doc=new \DOMDocument();
@@ -153,6 +184,7 @@ final class Frontend
                     elseif ($asset['source']!=='inline'&&$asset['source']!=='unknown'&&in_array($kind,array('stylesheet','script'),true)) $asset['candidate']=$resolved;
                 }
             }
+            if ($includeCandidates&&$asset['source']==='inline') $asset['identity']=self::inlineIdentity($node,$kind,$handle);
             $rows[]=array_merge($asset,array('kind'=>$kind,'handle'=>$handle,'mode'=>implode(', ',$mode),'duplicate'=>$duplicate));
         }
         return array('rows'=>$rows,'total'=>$nodes->length,'duplicates'=>$duplicates,'inline_bytes'=>$inline,
