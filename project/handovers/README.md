@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-20 | DIA-08.03 | [Scoped Core and advanced optimization](DIA-08-03-2026-12-20.md) |
 | 2026-12-20 | DIA-08.02 | [Compact Option D and native optimization resource selection](DIA-08-02-2026-12-20.md) |
 | 2026-12-20 | DIA-08.01 | [Low-risk Core Optimization](DIA-08-01-2026-12-20.md) |
 | 2026-12-19 | UI-032 | [Dedicated Frontend diagnostics](UI-032-2026-12-19.md) |
