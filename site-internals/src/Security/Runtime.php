@@ -1,0 +1,132 @@
+<?php
+namespace UIBMS\WPInternals\Security;
+if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/Policy.php';
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
+/** Only explicitly enabled WordPress policies are registered. */
+final class Runtime
+{
+    private static $state=array();
+    private static $aliases=array();
+    public static function register(array $state): void
+    {
+        if (Policy::bypass()||is_multisite()) return;
+        self::$state=$state;$rules=Policy::valid($state)?$state['rules']:array();
+        // An authenticated, expiring route proof can be requested while the login rule is off.
+        if (isset($rules['login_url'])||RequestInput::get('wpi_login_probe','')!=='') add_action('wp_loaded',array(self::class,'loginRoute'),0);
+        if (Policy::effective($state,'login_url')) {
+            add_filter('site_url',array(self::class,'loginUrl'),100,2);
+            add_filter('network_site_url',array(self::class,'loginUrl'),100,2);
+            add_filter('wp_redirect',array(self::class,'loginRedirect'),100);
+        }
+        if (isset($rules['file_editor'])) add_filter('user_has_cap',static function($caps){foreach(array('edit_plugins','edit_themes','edit_files') as $cap)$caps[$cap]=false;return $caps;},PHP_INT_MAX);
+        if (isset($rules['xmlrpc'])) {
+            add_filter('xmlrpc_enabled','__return_false',PHP_INT_MAX);
+            add_filter('xmlrpc_methods',static function(){return array();},PHP_INT_MAX);
+        }
+        if (isset($rules['registration'])) add_filter('option_users_can_register','__return_zero',PHP_INT_MAX);
+        if (isset($rules['debug'])&&function_exists('ini_set')) ini_set('display_errors','0');
+        if (isset($rules['admin_https'])&&strpos((string)get_option('siteurl'),'https://')===0) force_ssl_admin(true);
+        if (isset($rules['generator'])) {remove_action('wp_head','wp_generator');add_filter('the_generator','__return_empty_string',PHP_INT_MAX);}
+        if (isset($rules['discovery'])) {remove_action('wp_head','rsd_link');remove_action('wp_head','wlwmanifest_link');}
+        if (isset($rules['rest_users'])) add_filter('rest_pre_dispatch',array(self::class,'restUsers'),10,3);
+        if (isset($rules['author'])) add_action('template_redirect',array(self::class,'author'),0);
+        if (isset($rules['login_errors'])) add_filter('login_errors',static function(){return esc_html__('Login failed. Check your credentials and try again.','site-internals');},PHP_INT_MAX);
+        if (isset($rules['rate'])||isset($rules['lockout'])) {require_once __DIR__.'/LoginLimits.php';LoginLimits::register($rules);}
+        if (array_intersect_key($rules,array_flip(array('hsts','frame','nosniff','referrer')))) add_filter('wp_headers',array(self::class,'headers'),100);
+        if (array_intersect_key($rules,Policy::ALIASES)) {
+            self::$aliases=array_intersect_key(Policy::aliases(),$rules);
+            if (self::$aliases) {
+                foreach (array('content_url','plugins_url','includes_url','script_loader_src','style_loader_src','wp_get_attachment_url') as $hook) add_filter($hook,array(self::class,'assetUrl'),100);
+                add_filter('wp_calculate_image_srcset',array(self::class,'srcset'),100);
+            }
+        }
+    }
+    private static function notFound(): void {nocache_headers();wp_die(esc_html__('Not found.','site-internals'),'',array('response'=>404));}
+    public static function loginRoute(): void
+    {
+        if (!Policy::rootLayout()||(defined('WP_CLI')&&WP_CLI)||(defined('DOING_CRON')&&DOING_CRON)) return;
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate only the bounded URL path, preserving encoded native login query values.
+        $uri=$_SERVER['REQUEST_URI']??null;if (!is_string($uri)||strlen($uri)>8192) return;
+        $path=explode('?',wp_unslash($uri),2)[0];
+        $slug=self::$state['slug'];$alias='/'.$slug.'/';
+        $probe=RequestInput::get('wpi_login_probe','');
+        if (($path===$alias||$path===rtrim($alias,'/'))&&is_string($probe)&&$probe!==''&&RequestInput::server('REQUEST_METHOD','')==='GET'&&Policy::allowed()&&wp_verify_nonce($probe,'wpi_login_probe_'.$slug)&&Policy::loginEligible($slug)) {
+            nocache_headers();
+            set_transient(Policy::proofKey(),Policy::proof($slug),600);
+            if (Policy::hasProof($slug)) wp_die(esc_html__('Login route reached. Return to Site Internals and refresh before enabling the custom login URL.','site-internals'),'',array('response'=>200));
+            wp_die(esc_html__('Route verification could not be stored.','site-internals'),'',array('response'=>503));
+        }
+        if (!Policy::effective(self::$state,'login_url')) return;
+        if ($path===$alias||$path===rtrim($alias,'/')) {
+            nocache_headers();
+            if (!is_ssl()) {wp_safe_redirect(rtrim((string)get_option('home'),'/').$alias,302);exit;}
+            if (($GLOBALS['pagenow']??'')==='wp-login.php') return;
+            $GLOBALS['pagenow']='wp-login.php';
+            // Core login-header/footer functions expect these native script variables globally.
+            global $error,$interim_login,$action,$user_login;
+            require ABSPATH.'wp-login.php';
+            exit;
+        }
+        if (is_user_logged_in()) return;
+        if (($GLOBALS['pagenow']??'')==='wp-login.php'||$path==='/wp-login.php'||($path==='/wp-admin'||strpos((string)$path,'/wp-admin/')===0||is_admin())&&!in_array(($GLOBALS['pagenow']??''),array('admin-ajax.php','admin-post.php'),true)) self::notFound();
+    }
+    public static function loginUrl($url,$path)
+    {
+        if (!is_string($path)||!preg_match('/\Awp-login\.php(\?[^#]*)?\z/D',ltrim($path,'/'),$m)) return $url;
+        return rtrim((string)get_option('home'),'/').'/'.self::$state['slug'].'/'.($m[1]??'');
+    }
+    public static function loginRedirect($url)
+    {
+        if (!is_string($url)) return $url;
+        if (preg_match('/\Awp-login\.php(?:\?|$)/D',$url)) return self::loginUrl($url,$url);
+        return $url;
+    }
+    public static function restUsers($result,$server,$request)
+    {
+        if ($result!==null||is_user_logged_in()) return $result;
+        if (preg_match('~\A/wp/v2/users(?:/|$)~D',$request->get_route())) return new \WP_Error('wpi_users_restricted',__('User listing is restricted.','site-internals'),array('status'=>403));
+        return $result;
+    }
+    public static function author(): void
+    {
+        $value=RequestInput::get('author','');
+        if (!is_user_logged_in()&&is_string($value)&&preg_match('/\A[0-9]{1,20}\z/D',$value)) self::notFound();
+    }
+    public static function headers(array $headers): array
+    {
+        $rules=self::$state['rules'];$next=array();
+        if(isset($rules['hsts'])&&is_ssl())$next['Strict-Transport-Security']='max-age=300';
+        if(isset($rules['frame']))$next['X-Frame-Options']='SAMEORIGIN';
+        if(isset($rules['nosniff']))$next['X-Content-Type-Options']='nosniff';
+        if(isset($rules['referrer']))$next['Referrer-Policy']='strict-origin-when-cross-origin';
+        $present=array_change_key_case($headers,CASE_LOWER);
+        foreach($next as $key=>$value)if(!array_key_exists(strtolower($key),$present))$headers[$key]=$value;
+        return $headers;
+    }
+    public static function assetUrl($url)
+    {
+        // Do not change directory bases, executable URLs, URLs with encoded paths,
+        // admin/authentication assets, remote hosts, or arbitrary rendered HTML.
+        if (!is_string($url)||is_admin()||($GLOBALS['pagenow']??'')==='wp-login.php') return $url;
+        $base=rtrim((string)get_option('home'),'/');
+        if (strpos($url,$base.'/')!==0) return $url;
+        $path=wp_parse_url($url,PHP_URL_PATH);
+        if (!is_string($path)||!preg_match('~\A/(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)\z~iD',$path)||preg_match('~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i',$path))return $url;
+        // Longest specific source wins; the parent does not override child maps.
+        foreach(array('plugins','themes','uploads','includes','content') as $id) {
+            $old='/'.Policy::ALIASES[$id].'/';
+            if (strpos($path,$old)!==0) continue;
+            if (!isset(self::$aliases[$id])) return $url;
+            return $base.'/'.self::$aliases[$id].'/'.substr($url,strlen($base.$old));
+        }
+        return $url;
+    }
+    public static function srcset($sources)
+    {
+        if (is_array($sources)) foreach ($sources as &$entry) if (is_array($entry)&&isset($entry['url'])) $entry['url']=self::assetUrl($entry['url']);
+        unset($entry);return $sources;
+    }
+}
