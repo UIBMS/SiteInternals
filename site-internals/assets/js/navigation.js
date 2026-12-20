@@ -191,6 +191,10 @@
     function cancelRead(){if(readController)readController.abort();readController=null;sequence++;}
     async function navigate(url,mode='push'){
         const u=route(url);if(!u||write)return false;
+        // Native media requires the full WordPress admin screen and its templates.
+        if(root.dataset.wpiView==='optimization'||u.searchParams.get('wpi_view')==='optimization'){
+            if(mode==='pop'||mode==='replace')location.replace(u.href);else location.assign(u.href);return true;
+        }
         cancelRead();
         const generation=sequence,controller=new AbortController();readController=controller;
         const timeout=setTimeout(()=>controller.abort(),30000);
@@ -278,6 +282,7 @@
         const raw=submitter?.getAttribute('formaction')||form.getAttribute('action')||location.href;
         let url;try{url=new URL(raw,location.href);}catch(_){return;}
         const data=fields(form,submitter);
+        if(data.get('action')==='wpi_optimization')return; // Preserve native media screen lifecycle on save.
         if([...data.values()].some(value=>typeof value!=='string'))return;
         if(method==='get'){
             if(url.origin!==base.origin||url.pathname!==base.pathname)return;

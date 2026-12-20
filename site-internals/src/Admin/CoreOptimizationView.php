@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
 require_once dirname(__DIR__).'/Optimization/Settings.php';
+require_once __DIR__.'/OptimizationResources.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Optimization\Settings as OptSettings;
 use UIBMS\WPInternals\Support\RequestInput;
@@ -91,7 +92,7 @@ final class CoreOptimizationView
         ?>
         <section id="wpi-core-optimization" class="wpi-opt-workspace" data-wpi-opt-configured="<?php echo esc_attr(count($rules)); ?>">
             <header class="wpi-opt-heading">
-                <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon('core'); ?></span><div><h2><?php esc_html_e('Core Optimization','site-internals'); ?></h2><p class="wpi-muted"><?php esc_html_e('Native resource loading controls for one explicitly selected public page.','site-internals'); ?></p></div></div>
+                <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon('core'); ?></span><div><h2><?php esc_html_e('Core Optimization','site-internals'); ?></h2><p class="wpi-muted"><?php esc_html_e('Improve resource loading on a selected public WordPress page.','site-internals'); ?></p></div></div>
                 <?php if ($allowed): ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-actions">
                         <?php self::fields($config); ?>
@@ -103,28 +104,62 @@ final class CoreOptimizationView
             <?php if (is_string($result)&&isset($messages[$result])): ?><div class="wpi-notice" role="status"<?php if ($result==='saved'): ?> data-wpi-success<?php endif; ?>><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
             <div class="wpi-opt-summary">
                 <section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Available controls','site-internals'); ?></p><strong><?php echo esc_html($available); ?></strong></div></section>
-                <section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html($active?count($rules):0); ?></strong><p class="wpi-muted"><?php esc_html_e('Configured settings, subject to runtime eligibility.','site-internals'); ?></p></div></section>
+                <section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html($active?count($rules):0); ?></strong><p class="wpi-muted"><?php esc_html_e('Subject to runtime eligibility.','site-internals'); ?></p></div></section>
             </div>
             <?php if (!$allowed): ?><p class="panel"><?php esc_html_e('These controls require a permitted administrator on a single-site installation.','site-internals'); ?></p><?php return; endif; ?>
             <?php if (OptSettings::bypass()): ?><p class="wpi-notice"><?php esc_html_e('Emergency bypass is active. No optimization hooks will run.','site-internals'); ?></p>
             <?php elseif ($rules&&!$active): ?><p class="wpi-notice"><?php esc_html_e('Saved controls are paused or the site configuration/page has changed. Review and save again to resume.','site-internals'); ?></p><?php endif; ?>
-            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form">
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
                 <?php self::fields($config); ?>
                 <section class="panel wpi-opt-scope">
-                    <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Use the ID of a published, non-transactional WordPress page. Only anonymous requests without query parameters are eligible.','site-internals'); ?></p>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Open Frontend Diagnostics','site-internals'); ?></a></div>
-                    <label for="wpi-opt-page"><?php esc_html_e('Page ID','site-internals'); ?><input type="number" id="wpi-opt-page" name="wpi_opt_page" min="1" max="2147483647" value="<?php echo esc_attr($config['page']?:''); ?>"></label>
+                    <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible.','site-internals'); ?></p></div>
+                    <div class="wpi-opt-page-tools">
+                        <label for="wpi-opt-page"><?php esc_html_e('Public page','site-internals'); ?></label>
+                        <select id="wpi-opt-page" name="wpi_opt_page">
+                            <option value=""><?php esc_html_e('Select a page','site-internals'); ?></option>
+                            <?php $pages=OptimizationResources::pages();$saved=(string)$config['page'];if ($config['page']&& !in_array($saved,array_column($pages,'value'),true)&&($savedPost=OptSettings::page($config['page']))!==null) $pages[]=array('value'=>$saved,'label'=>$savedPost->post_title);foreach ($pages as $page): ?>
+                                <option value="<?php echo esc_attr($page['value']); ?>" <?php selected($saved,$page['value']); ?>><?php echo esc_html($page['label']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="wpi-opt-pick-actions" data-opt-js hidden><input type="search" data-opt-page-search maxlength="100" aria-label="<?php esc_attr_e('Search published pages','site-internals'); ?>" placeholder="<?php esc_attr_e('Search pages','site-internals'); ?>"><button type="button" class="button" data-opt-search><?php esc_html_e('Search','site-internals'); ?></button><button type="button" class="button" data-opt-assets><?php esc_html_e('Find page resources','site-internals'); ?></button></div>
+                        <p class="wpi-muted"><?php esc_html_e('Find resources performs one bounded anonymous page inspection only when requested.','site-internals'); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=frontend')); ?>"><?php esc_html_e('Frontend Diagnostics','site-internals'); ?></a></p>
+                        <p data-opt-page-status role="status" class="wpi-muted"></p>
+                    </div>
                 </section>
                 <?php foreach (self::catalogue() as $heading=>$items): ?>
                     <section class="panel wpi-opt-group">
                         <h3><?php $icon('layers'); echo esc_html($heading); ?></h3>
                         <?php foreach ($items as $id=>$labels): $supported=$id!=='co18'||function_exists('wp_get_speculation_rules');$enabled=isset($rules[$id]); ?>
-                            <div class="wpi-opt-row">
+                            <div class="wpi-opt-row" data-opt-row="<?php echo esc_attr($id); ?>">
+                                <div class="wpi-opt-row-icon"><?php $icon(in_array($id,array('co08','co09','co10','co14'),true)?'frontend':($id==='co15'?'findings':($id==='co18'?'shield':'link'))); ?></div>
                                 <label class="wpi-opt-name" for="wpi-opt-<?php echo esc_attr($id); ?>"><?php echo esc_html($labels[0]); ?></label>
                                 <div class="wpi-opt-description"><p id="wpi-opt-help-<?php echo esc_attr($id); ?>"><?php echo esc_html($labels[1]); ?></p><?php if (!$supported): ?><p class="wpi-muted"><?php esc_html_e('Requires WordPress 6.8 or later.','site-internals'); ?></p><?php endif; ?></div>
-                                <label class="wpi-opt-value"><span><?php echo esc_html($id==='co18'?__('Path relative to site root','site-internals'):(in_array($id,array('co12','co13'),true)?__('HTTPS origin','site-internals'):__('Exact HTTPS resource URL','site-internals'))); ?></span>
-                                    <input type="text" name="wpi_opt_value[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr($rules[$id]??''); ?>" placeholder="<?php echo esc_attr($id==='co18'?'/example/':(in_array($id,array('co12','co13'),true)?'https://static.example.com':'https://example.com/wp-content/…')); ?>" maxlength="512"<?php disabled(!$supported); ?>>
-                                </label>
+                                <details class="wpi-opt-picker" <?php if ($enabled): ?>open<?php endif; ?>>
+                                    <summary><span data-opt-label><?php echo esc_html(isset($rules[$id])?($id==='co12'||$id==='co13'||$id==='co18'?$rules[$id]:basename((string)wp_parse_url($rules[$id],PHP_URL_PATH))):(in_array($id,array('co08','co09','co10','co14'),true)?__('Select image','site-internals'):($id==='co15'?__('Select font','site-internals'):__('Select resource','site-internals')))); ?></span></summary>
+                                    <div class="wpi-opt-picker-body">
+                                        <?php if (in_array($id,array('co08','co09','co10','co14'),true)&&current_user_can('upload_files')): ?>
+                                            <div data-opt-js hidden>
+                                                <div class="wpi-opt-preview"><img data-opt-thumb alt="" hidden><span data-opt-filename><?php esc_html_e('No image selected','site-internals'); ?></span></div>
+                                                <div class="wpi-opt-pick-actions"><button type="button" class="button" data-opt-image="browse"><?php esc_html_e('Browse Media Library','site-internals'); ?></button><button type="button" class="button" data-opt-image="upload"><?php esc_html_e('Upload image','site-internals'); ?></button><button type="button" class="button" data-opt-clear><?php esc_html_e('Remove','site-internals'); ?></button></div>
+                                                <label data-opt-sizes hidden><?php esc_html_e('Image size','site-internals'); ?><select data-opt-image-size></select></label>
+                                            </div>
+                                        <?php elseif ($id==='co15'): ?>
+                                            <div data-opt-js hidden>
+                                                <div class="wpi-opt-pick-actions"><button type="button" class="button" data-opt-fonts><?php esc_html_e('Browse local fonts','site-internals'); ?></button>
+                                                <?php if (current_user_can('upload_files')): ?><button type="button" class="button" data-opt-font-upload><?php esc_html_e('Upload font','site-internals'); ?></button><input type="file" data-opt-font-file accept=".woff,.woff2,font/woff,font/woff2" hidden><?php endif; ?>
+                                                <button type="button" class="button" data-opt-clear><?php esc_html_e('Remove','site-internals'); ?></button></div>
+                                                <label data-opt-font-list hidden><?php esc_html_e('Local font','site-internals'); ?><select data-opt-font-select></select></label>
+                                                <p class="wpi-muted"><?php esc_html_e('WOFF/WOFF2, up to 5 MB. Uploading adds a Media Library file; it does not install a font family or change the theme.','site-internals'); ?></p>
+                                            </div>
+                                        <?php elseif (in_array($id,array('co12','co13','co16'),true)): ?>
+                                            <label data-opt-js hidden><?php esc_html_e('Detected resources','site-internals'); ?><select data-opt-detected disabled><option value=""><?php esc_html_e('Find page resources first','site-internals'); ?></option></select></label>
+                                        <?php endif; ?>
+                                        <label class="wpi-opt-value"><span><?php echo esc_html($id==='co18'?__('Path relative to site root','site-internals'):(in_array($id,array('co12','co13'),true)?__('Exact HTTPS origin','site-internals'):__('Exact HTTPS resource URL','site-internals'))); ?></span>
+                                            <input type="text" name="wpi_opt_value[<?php echo esc_attr($id); ?>]" value="<?php echo esc_attr($rules[$id]??''); ?>" placeholder="<?php echo esc_attr($id==='co18'?'/example/':(in_array($id,array('co12','co13'),true)?'https://static.example.com':'https://example.com/wp-content/…')); ?>" maxlength="512"<?php disabled(!$supported); ?>>
+                                        </label>
+                                        <p data-opt-status role="status" class="wpi-muted"></p>
+                                    </div>
+                                </details>
                                 <label class="wpi-opt-toggle"><input type="checkbox" role="switch" id="wpi-opt-<?php echo esc_attr($id); ?>" name="wpi_opt_enabled[<?php echo esc_attr($id); ?>]" value="1" aria-describedby="wpi-opt-help-<?php echo esc_attr($id); ?>"<?php checked($enabled); disabled(!$supported); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e('Off','site-internals'); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e('On','site-internals'); ?></span></label>
                             </div>
                         <?php endforeach; ?>
@@ -133,7 +168,7 @@ final class CoreOptimizationView
                 <section class="panel wpi-opt-save">
                     <label class="wpi-opt-confirm"><input type="checkbox" name="wpi_opt_confirm" value="1"> <span><?php esc_html_e('I reviewed this page and exact resources, confirmed that external origins do not require visitor consent, and checked compatibility. I understand that browser hints can affect performance and that cache refresh and visual verification may be needed.','site-internals'); ?></span></label>
                     <button class="primary" type="submit" name="wpi_opt_action" value="save"><?php esc_html_e('Save changes','site-internals'); ?></button>
-                    <p class="wpi-muted"><?php esc_html_e('Off inherits the site’s existing behavior. Conflicting hooks or unmatched resources are skipped; settings do not prove that a hint was emitted. No files, content or cache are changed.','site-internals'); ?></p>
+                    <p class="wpi-muted"><?php esc_html_e('Off inherits the site’s existing behavior. Conflicting hooks or unmatched resources are skipped; settings do not prove that a hint was emitted. Saving rules does not change files, content or cache. Explicit uploads create media files.','site-internals'); ?></p>
                 </section>
             </form>
             <details class="panel wpi-opt-history"><summary><?php esc_html_e('Recent configuration changes','site-internals'); ?></summary>
