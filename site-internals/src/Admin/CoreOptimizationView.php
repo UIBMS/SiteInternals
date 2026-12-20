@@ -111,7 +111,7 @@ final class CoreOptimizationView
             <?php if (!$allowed): ?><p class="panel"><?php esc_html_e('These controls require a permitted administrator on a single-site installation.','site-internals'); ?></p><?php return; endif; ?>
             <?php if (OptSettings::bypass()): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Emergency bypass is active. No optimization hooks will run.','site-internals'); ?></p>
             <?php elseif ($rules&&!$active): ?><p data-opt-state class="wpi-notice"><?php esc_html_e('Saved controls are paused or the site configuration/page has changed. Review the configuration and use Resume to apply it again.','site-internals'); ?></p><?php endif; ?>
-            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" inert data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-opt-form" data-opt-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-opt-nonce="<?php echo esc_attr(wp_create_nonce('wpi_opt_resources')); ?>">
                 <?php self::fields($config); ?>
                 <section class="panel wpi-opt-scope">
                     <div><h3><?php esc_html_e('Page scope','site-internals'); ?></h3><p class="wpi-muted"><?php esc_html_e('Choose one published page. Only anonymous requests without query parameters are eligible. Review compatibility and visitor consent before enabling external origins; cached pages may need manual refresh.','site-internals'); ?></p></div>

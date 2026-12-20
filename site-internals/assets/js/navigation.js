@@ -129,7 +129,7 @@
             return {data,key:JSON.stringify([page,rules]),missing,needsPage:!!needsPage&&!page};
         }
         let baseline=snapshot().key;
-        form.inert=false;tell(t.ready);
+        tell(t.ready);
         function updateFrom(doc,expected){
             const next=doc.querySelector('#'+workspace.id),nextForm=next?.querySelector('.wpi-opt-form');
             if(!nextForm||typeof expected!=='string'||!expected||nextForm.elements.namedItem(revision)?.value!==expected)throw Error('saved configuration changed');
@@ -157,7 +157,7 @@
             if(draft.needsPage||draft.missing){tell(draft.needsPage?t.page:t.resource);return;}
             const active=document.activeElement;
             saving=true;write=true;moving=true;cancelRead();busy(true);
-            form.inert=true;const actionsForm=workspace.querySelector('.wpi-opt-actions');if(actionsForm)actionsForm.inert=true;
+
             const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
             tell(t.saving);
             try{
@@ -177,8 +177,6 @@
             finally{
                 clearTimeout(timeout);saving=false;write=false;moving=false;busy(false);
                 if(alive){
-                    form.inert=blocked;
-                    const actions=workspace.querySelector('.wpi-opt-actions');if(actions)actions.inert=blocked;
                     if(!blocked&&active&&form.contains(active))active.focus({preventScroll:true});
                     if(blocked){
                         const link=document.createElement('a');link.href=committed.href;link.dataset.wpiNative='1';link.textContent=t.reload;status.append(' ',link);
@@ -190,7 +188,7 @@
         }
         // Native named fields save on change; picker callbacks notify us once
         // their hidden/text values and associated switches have been updated.
-        const change=e=>{if(e.type==='wpi-opt-change'||e.target.name?.startsWith(prefix))save();};
+        const change=e=>{if(e.type==='wpi-opt-change'||e.target.name?.startsWith(prefix)){if(blocked){blocked=false;status.replaceChildren();}save();}};
         const submit=e=>{e.preventDefault();};
         const resume=e=>{if(e.target.closest('[data-opt-resume]'))save(true);};
         const leave=e=>{if(saving){e.preventDefault();e.returnValue='';}};
@@ -200,8 +198,10 @@
         return ()=>{alive=false;form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
     }
     function startModule(key){
-        const stop=registry.get(key)();
         const form=(key==='optResources'||key==='optPolicy')&&root.querySelector('.wpi-opt-form');
+        // Clear legacy or server-rendered inert markup before module code runs.
+        if(form)form.removeAttribute('inert');
+        const stop=registry.get(key)();
         const stopSave=form?mountOptimization(form):null;
         return ()=>{stopSave?.();if(typeof stop==='function')stop();};
     }
