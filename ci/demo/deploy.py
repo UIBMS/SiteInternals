@@ -1134,8 +1134,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.76", "Expected reviewed optimizer navigation correction.")
-    prior = "0.0.75"
+    require(TARGET == "0.0.77", "Expected reviewed optimizer automatic saving correction.")
+    prior = "0.0.76"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1230,6 +1230,8 @@ def main():
         require(len(revisions) == 1 and re.fullmatch(r"[a-f0-9]{64}", next(iter(revisions))) is not None,
                 "Optimization configuration revision unavailable.")
         snapshot = (next(iter(revisions)), tuple(switches), opt.ids["wpi-core-optimization"].get("data-wpi-opt-configured"))
+        if version == TARGET:
+            require(b"data-opt-autosave-status" in opt_raw and b'name="wpi_opt_confirm"' not in opt_raw and b'name="wpi_opt_action" value="save"' not in opt_raw, "Resource automatic saving markup unavailable or manual save retained.")
         if capture:
             c.opt_baseline = snapshot
         else:
@@ -1288,8 +1290,13 @@ def main():
             policy_snapshots[section] = policy_snapshot(policy, section, keys)
             require("wpi-core-optimization" not in policy.ids and "wp-internals-optimization-js" not in policy.ids,
                     "Resource selector module leaked into a policy section.")
+            if version == TARGET:
+                require(b"data-opt-autosave-status" in policy_raw and b'name="wpi_policy_confirm"' not in policy_raw and b'name="wpi_policy_revision_loss"' not in policy_raw and b'name="wpi_policy_action" value="save"' not in policy_raw, "Policy automatic saving markup unavailable or manual save retained.")
             if section == "core":
-                require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")
+                if version == TARGET:
+                    require(b"permanently deleted" in policy_raw and b"restorable backup" in policy_raw, "Revision loss warning unavailable.")
+                else:
+                    require(b'name="wpi_policy_revision_loss"' in policy_raw, "Separate revision loss acknowledgement unavailable.")
             else:
                 require(b'data-policy-discover' in policy_raw and b'data-policy-candidate' in policy_raw, "Asset candidate selection unavailable.")
             link = url(policy.ids.get("wp-internals-optimization-policies-js", {}).get("src", ""))
@@ -1312,7 +1319,7 @@ def main():
                     and all(("checked" in frag.ids.get("wpi-opt-"+key, {})) == state for key, state in
                         zip(("co08","co09","co10","co12","co13","co14","co15","co16","co18"),switches)),
                     "Resource optimization fragment differs from saved screen.")
-            print("PASS: five authenticated AJAX fragments, compact native disclosure, persistent media templates and unchanged policy/resource switches; GET only.", flush=True)
+            print("PASS: five authenticated AJAX fragments, automatic saving markup, compact native disclosure, persistent media templates and unchanged policy/resource switches; GET only.", flush=True)
         # Verify all existing live presentation scripts without executing them.
         for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version

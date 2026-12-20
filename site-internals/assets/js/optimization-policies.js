@@ -32,7 +32,7 @@
             for(const s of candidates){const id=s.closest('[data-policy-row]').dataset.policyRow;const list=['min_css','unload_css'].includes(id)?rows.style:rows.script;if(Array.isArray(list)){populate(s,list,t.selectAsset,false);s.disabled=!list.length;}}
             status.textContent=t.results;
         });
-        for(const s of candidates)s.addEventListener('change',()=>{if(!s.value)return;const [handle,url]=s.value.split('|');if(!handle||!url)return;const row=s.closest('[data-policy-row]');row.querySelector('input[name^="wpi_policy_value"]').value=handle;row.querySelector('input[name^="wpi_policy_source"]').value=url;});
+        for(const s of candidates)s.addEventListener('change',()=>{if(!s.value)return;const [handle,url]=s.value.split('|');if(!handle||!url)return;const row=s.closest('[data-policy-row]');row.querySelector('input[name^="wpi_policy_value"]').value=handle;row.querySelector('input[name^="wpi_policy_source"]').value=url;form.dispatchEvent(new Event('wpi-opt-change'));});
         for(const row of form.querySelectorAll('[data-policy-row]')){const toggle=row.querySelector('[role="switch"]'), details=row.querySelector('details');toggle?.addEventListener('change',()=>{if(toggle.checked&&details)details.open=true;});}
         return ()=>{alive=false;controller?.abort();};
     }
