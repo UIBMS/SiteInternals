@@ -33,6 +33,7 @@ These are not additional original DIA milestones. Completion evidence is in the 
 | Settings | Automation relocated to Settings, legacy routes and preferences preserved | [Handover](handovers/SETTINGS-automation-2026-12-04.md) |
 | DIA-06 refinement | Native maintenance and explicit plugin/theme vulnerability intelligence | [Scope](../docs/DIA-06-refinement.md), [handover](handovers/DIA-06-refinement-2026-12-05.md) |
 | UI-015–025 | Readable summary/evidence, scoped geometry, available-first presentation, responsive native semantics, asynchronous navigation and compact grouped administration | [Handover index](handovers/README.md), [UI-025](../docs/UI-025-component-disclosures.md) |
+| SD — WordPress Security essentials | One native hardening page, guarded login protection, host-dependent static aliases and filesystem restrictions, report integration | [Handover](handovers/SD-essentials-2026-12-20.md); functional and host acceptance pending |
 | POL-07 | Bounded site-local option metadata inspection, evidence-based database advice and individual reversible autoload flag changes with preview, confirmation, validation and recovery | [Handover](handovers/POL-07-2026-12-17.md) |
 
 Approved deployment behavior: preserve existing authorized Automation during in-place replacement; new installations opt in. See [CI policy](CI-POLICY.md). UI-025 replaces the Design C multi-column inventory layout for Plugins and Themes only, preserving other report layouts. See [scope](../docs/UI-025-component-disclosures.md). No new diagnostics or repair approval implied.

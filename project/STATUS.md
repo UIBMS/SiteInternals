@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | DIA-10 — Full Site Report v0.0.85; active demo replacement verified |
-| Main / demo branch plugin version | 0.0.85 / 0.0.85; identical pinned product tree `40a7289220f86289df8d2e39d5940e8f0c281570` under site-internals |
-| Software PRs | [#252](https://github.com/UIBMS/SiteInternals/pull/252) main; [#253](https://github.com/UIBMS/SiteInternals/pull/253) demo merged |
-| Applicable validation | No CI tests; Node/Python syntax, PHP packaging syntax, exact source and recovery/ZIP. Read-only report page and controls, existing pickers, Core session and switches, saved settings verified. Export POST, print/download, browser interaction and active diagnostics not exercised. |
-| Live demo | v0.0.85 active, verified 2026-12-20 12:01:04 UTC via [run 50622120526](https://github.com/UIBMS/SiteInternals/actions/runs/50622120526), attempt 1, job 156201930697. In-place replacement; no activation or settings action. |
-| Latest software handover | [DIA-10](handovers/DIA-10-2026-12-20.md) — Full Site Report |
+| Latest software batch | SD — WordPress Security essentials v0.0.86; source and demo promotion merged, live replacement blocked before authentication |
+| Main / demo branch plugin version | 0.0.86 / 0.0.86; identical pinned product tree `49bd745fd70e556372016d6c400d42e0acbf4fd2` under site-internals |
+| Software PRs | [#255](https://github.com/UIBMS/SiteInternals/pull/255) main; [#256](https://github.com/UIBMS/SiteInternals/pull/256) demo merged |
+| Applicable validation | No CI tests. Node/Python syntax, PHP package syntax, exact reviewed source/ZIP and recovery verified. Deployment authentication and all live v0.0.86 checks blocked before credential submission. Functional acceptance pending. |
+| Live demo | Last verified v0.0.85 active (12:01:04 UTC, [run 50622120526](https://github.com/UIBMS/SiteInternals/actions/runs/50622120526)). v0.0.86 [run 50655725009](https://github.com/UIBMS/SiteInternals/actions/runs/50655725009), job 156307102402, stopped 17:18:45 UTC: standard WordPress login form missing, no credential submission, upload or live mutation. Actual current live identity could not be re-confirmed. |
+| Latest software handover | [SD](handovers/SD-essentials-2026-12-20.md) — WordPress Security essentials |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner review of report and Core Optimizer acceptance; DIA-09 safe remediation follows the reporting batch |
+| Next proposed original milestone | Resolve demo login access, deploy and read-only verify SD; owner functional review of security, report and Core Optimizer; DIA-09 safe remediation remains pending |
 
 ## Working state
+
+- SD: approved essential hardening implemented in v0.0.86; 22 individually saved plugin rules (some require host prerequisites), three host-declared controls. Single page, shared optimizer visuals and AJAX, guarded login, static-only aliases and redacted report. No rules enabled, no hosting changes. Exact package passed PHP syntax and ZIP/recovery checks; login blocked before any live change. Runtime and UI acceptance remain open. Obtain the actual authorized login route or restore availability of the standard form before retrying.
 
 - DIA-10: owner approved reporting before remediation and only one Full Site Report under Site Health, Option C grouped selection/settings panel. No per-page export controls. Redacted HTML/JSON/CSV and print-ready PDF, preview, section availability, native dates; no new scans, persistent snapshots or report history. Temporary Frontend evidence unavailable; Infrastructure/cache configuration metadata only. Bounded manual historical comparison and maintenance records. v0.0.85 verified GET only; actual export and visual acceptance pending.
 
