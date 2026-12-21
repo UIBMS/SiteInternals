@@ -7,6 +7,7 @@ require_once dirname(__DIR__).'/Diagnostics/ComponentWork.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';
 require_once __DIR__.'/PluginAdvisoryView.php';
+require_once __DIR__.'/PluginInspectionView.php';
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Diagnostics\ComponentWork as Work;
 use UIBMS\WPInternals\Diagnostics\ComponentAccess;
@@ -16,7 +17,7 @@ use UIBMS\WPInternals\Security\ServerRules;
 require_once dirname(__DIR__).'/Security/ServerRules.php';
 
 /** Live installed-plugin metadata and explicit native maintenance only.
- * Inspector is a non-operational placeholder; no plugin source inspection. */
+ * Plugin Inspector is an explicit isolated static inspection, never a maintenance action. */
 final class PluginManagement
 {
     const PER_PAGE=50;
@@ -157,6 +158,7 @@ final class PluginManagement
         $activeCount=0;
         foreach(array_keys($plugins) as $file)if(is_plugin_active($file))++$activeCount;
         $single=!is_multisite();
+        $inspectionSupported=$single&&PluginInspectionView::supported();
         $canUpdate=$single&&current_user_can('update_plugins');
         $prefs=$canUpdate?Work::prefs('plugin'):null;
         $autoAllowed=$canUpdate&&wp_is_auto_update_enabled_for_type('plugin');
@@ -302,10 +304,7 @@ final class PluginManagement
                             </form>
                         </div>
                     </details>
-                    <div class="wpi-plugin-action">
-                        <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
-                        <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" disabled><?php $icon('search'); esc_html_e('Inspect plugin','site-internals'); ?></button><small class="wpi-plugin-planned"><?php esc_html_e('Planned','site-internals'); ?></small></div>
-                    </div>
+                    <?php PluginInspectionView::render($key,$file,$version,$inspectionSupported,$icon); ?>
                     <?php PluginAdvisoryView::render($name,$advisoryKey,$key,$advisory,$previous,$advisorySlug!==null,$advisoryAllowed,
                         $target===$key&&is_string($result)?$result:'',static function()use($file,$version,$page,$key,$advisorySlug,$icon){ ?>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'vulnerability','0',$page); ?><button id="wpi-plugin-vulnerability-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-command" <?php disabled($advisorySlug===null); ?>><?php $icon('shield'); esc_html_e('Check vulnerabilities','site-internals'); ?></button></form>

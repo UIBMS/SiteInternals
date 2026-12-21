@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.101
+Stable tag: 0.0.102
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.102 =
+* Add read-only isolated WordPress Coding Standards and Plugin Check ruleset inspection on compatible Linux hosts, with inline severity filters and 5, 10, 20 or 50 findings per page. Unsupported hosts remain unavailable; results are transient.
 
 = 0.0.101 =
 * Locate the managed server rule section by its markers, preserve other sections, tolerate harmless formatting edits and safely regenerate the owned section.
