@@ -1,0 +1,9 @@
+<?php
+namespace UIBMS\WPInternals\Admin;
+if (!defined('ABSPATH')) exit;
+
+// Existing site-admin-only, authenticated admin-post boundary. No nopriv hook.
+add_action('admin_post_wpi_plugin_inspect',static function(){
+    require_once __DIR__.'/PluginInspection.php';
+    PluginInspection::handle();
+});
