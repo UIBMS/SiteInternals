@@ -112,14 +112,18 @@ final class PluginManagement
         <?php
     }
 
-    private static function pathFeedback(string $key,string $result,string $operation,bool $on): void
+    private static function pathFeedback(string $key,string $result,string $operation,bool $on,string $path,bool $prepared): void
     {
         $messages=array(
-            'saved'=>$operation==='custom_path'?__('Path saved','site-internals'):($on?__('Active','site-internals'):__('Disabled','site-internals')),
+            'saved'=>$operation==='custom_path'?($path===''?__('Path cleared','site-internals'):($prepared?__('Path saved. Rule prepared.','site-internals'):__('Path saved. Rule not yet confirmed.','site-internals'))):($on?__('Active','site-internals'):__('Disabled','site-internals')),
             'path_required'=>__('Save a custom path before enabling the switch.','site-internals'),
             'path_conflict'=>__('Choose a unique, available top-level path.','site-internals'),
             'asset_layout'=>__('This plugin or host layout does not support the alias.','site-internals'),
             'probe_preflight'=>__('No suitable public asset could be verified. No changes applied.','site-internals'),
+            'asset_discovery'=>__('No eligible small CSS or JavaScript file was found within the bounded asset search. The path remains inactive.','site-internals'),
+            'asset_original_unverified'=>__('Static assets were found, but the original public URLs could not be verified. The path remains inactive.','site-internals'),
+            'alias_preflight_network'=>__('The proposed asset URL could not be reached for the preliminary check. The path remains inactive.','site-internals'),
+            'alias_preflight_claimed'=>__('The proposed asset URL is already handled or denied by the server. Choose a different path.','site-internals'),
             'drift'=>__('The managed server rules have changed. No changes applied.','site-internals'),
             'recovery'=>__('Automatic recovery could not be confirmed. Review the security rules before retrying.','site-internals'),
             'stale'=>__('Settings changed. Review the current path and try again.','site-internals'),
@@ -147,7 +151,8 @@ final class PluginManagement
         $plugins=self::installed();
         $security=Policy::confirmed();
         $pathRevision=Policy::revision($security);
-        $pathsVerified=Policy::valid($security)&&ServerRules::present($security);
+        $rulesPresent=ServerRules::present($security);
+        $pathsVerified=Policy::valid($security)&&$rulesPresent;
         $canPath=Policy::allowed()&&!Policy::bypass()&&current_user_can('activate_plugins');
         $activeCount=0;
         foreach(array_keys($plugins) as $file)if(is_plugin_active($file))++$activeCount;
@@ -191,6 +196,7 @@ final class PluginManagement
                 $pathOn=$pathEntry!==null;
                 $pathActive=$pathOn&&$pathsVerified;
                 $pathValue=$pathEntry['path']??$pathDraft['path']??'';
+                $pathPrepared=$pathDraft!==null&&$security['plugin_path_format']==='1'&&$rulesPresent;
                 $pathSupported=$canPath&&ServerRules::pluginSource($file,$plugins);
                 $pathFeedback=$target===$key&&in_array($feedbackOp,array('custom_path','custom_path_toggle'),true);
                 $updateFeedback=$target===$key&&$feedbackOp==='refresh';
@@ -281,18 +287,18 @@ final class PluginManagement
                                     <input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr($pathRevision); ?>">
                                     <input type="hidden" name="wpi_plugin_path_enabled" value="<?php echo $pathOn?'0':'1'; ?>">
                                     <button id="wpi-plugin-path-toggle-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $pathOn?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Custom asset path','site-internals').' — '.$name); ?>" data-wpi-plugin-path-ready="<?php echo ($pathOn?$canPath:($pathSupported&&$pathValue!==''))?'1':'0'; ?>" <?php disabled($pathOn?!$canPath:(!$pathSupported||$pathValue==='')); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($pathOn?__('On','site-internals'):__('Off','site-internals')); ?></span></button>
-                                    <?php if($pathFeedback&&$feedbackOp==='custom_path_toggle'&&$feedbackResult==='saved')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn); ?>
+                                    <?php if($pathFeedback&&$feedbackOp==='custom_path_toggle'&&$feedbackResult==='saved')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn,$pathValue,$pathPrepared||$pathActive); ?>
                                 </form>
                             </div>
-                            <?php if($pathFeedback&&$feedbackOp==='custom_path_toggle'&&$feedbackResult!=='saved')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn); ?>
+                            <?php if($pathFeedback&&$feedbackOp==='custom_path_toggle'&&$feedbackResult!=='saved')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn,$pathValue,$pathPrepared||$pathActive); ?>
                             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-security-login wpi-plugin-path-form" data-wpi-plugin-path-save>
                                 <?php self::formFields($file,$version,'custom_path',$pathOn?'1':'0',$page); ?>
                                 <input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr($pathRevision); ?>">
                                 <label for="wpi-plugin-path-<?php echo esc_attr($key); ?>"><?php esc_html_e('Custom path','site-internals'); ?></label>
                                 <span>/</span><input id="wpi-plugin-path-<?php echo esc_attr($key); ?>" type="text" name="wpi_plugin_path" value="<?php echo esc_attr($pathValue); ?>" placeholder="custom-assets" maxlength="63" pattern="[a-z][a-z0-9\-]{2,62}" data-wpi-plugin-path-field <?php disabled($pathOn||!$pathSupported); ?>><span>/</span>
-                                <?php if(!$pathOn&&$pathSupported): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><span class="wpi-muted"><?php esc_html_e('Save your path, then enable the switch to verify the mapping.','site-internals'); ?></span><?php elseif($pathOn): ?><span class="wpi-muted"><?php esc_html_e('Turn off the switch before editing the path.','site-internals'); ?></span><?php endif; ?>
+                                <?php if(!$pathOn&&$pathSupported): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><span class="wpi-muted"><?php echo esc_html($pathPrepared?__('Rule prepared. Enable the switch to verify the mapping.','site-internals'):($pathDraft?__('Enable the switch to prepare or verify the saved path.','site-internals'):__('Save a path to prepare its rule, then enable the switch.','site-internals'))); ?></span><?php elseif($pathOn): ?><span class="wpi-muted"><?php esc_html_e('Turn off the switch before editing the path.','site-internals'); ?></span><?php endif; ?>
                                 <span data-wpi-plugin-path-status role="status" aria-live="polite"></span>
-                                <?php if($pathFeedback&&$feedbackOp==='custom_path')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn); ?>
+                                <?php if($pathFeedback&&$feedbackOp==='custom_path')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn,$pathValue,$pathPrepared||$pathActive); ?>
                             </form>
                         </div>
                     </details>

@@ -13,7 +13,7 @@ final class Policy
     const HOST=array('directory_listing','upload_execution','sensitive_files');
 
     public static function bypass(): bool {return defined('UIBMS_WPI_SECURITY_BYPASS')&&UIBMS_WPI_SECURITY_BYPASS;}
-    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array(),'plugin_path_drafts'=>array());}
+    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array(),'plugin_path_drafts'=>array(),'plugin_path_format'=>'0');}
     public static function context(): string {return hash('sha256',(string)get_option('home').'|'.(string)get_option('siteurl'));}
     public static function allowed(): bool {return !is_multisite()&&current_user_can('manage_options')&&current_user_can('view_site_health_checks');}
     public static function slug($value): bool
@@ -57,8 +57,8 @@ final class Policy
             $pluginPaths[$folder]=array('file'=>$entry['file'],'path'=>$entry['path']);
         }
         ksort($pluginPaths,SORT_STRING);
-        // Inactive preferences are never part of the server marker or runtime aliases.
-        // Old active entries need no migration or server write.
+        // Inactive preferences are never runtime aliases. Legacy .98 markers
+        // omitted drafts and names; preserve their exact form until an explicit change.
         $drafts=array();$rawDrafts=$raw['plugin_path_drafts']??array();
         if(is_array($rawDrafts)&&count($rawDrafts)<=32)foreach($rawDrafts as $folder=>$entry){
             if(count($pluginPaths)+count($drafts)>=32)break;
@@ -67,7 +67,12 @@ final class Policy
             $drafts[$folder]=array('file'=>$entry['file'],'path'=>$entry['path']);
         }
         ksort($drafts,SORT_STRING);
-        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths,'plugin_path_drafts'=>$drafts);
+        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths,'plugin_path_drafts'=>$drafts,'plugin_path_format'=>($raw['plugin_path_format']??null)==='1'?'1':'0');
+    }
+    /** Whether this exact state owns a server marker, including staged comments. */
+    public static function hasServerBlock(array $state): bool
+    {
+        return (bool)($state['managed']||$state['plugin_paths']||(($state['plugin_path_format']??'0')==='1'&&!empty($state['plugin_path_drafts'])));
     }
     public static function read(): array {return self::normalize(get_option(self::OPTION,array()));}
     /** Administrative state must reflect the same storage read as mutation, not a stale persistent cache. */
@@ -225,7 +230,7 @@ final class Policy
             if (!hash_equals(self::revision($old),$revision)) return 'stale';
             $serverChange=false;$enable=false;
             if ($operation==='restore') {
-                $next=self::blank();$serverChange=(bool)($old['managed']||$old['plugin_paths']);
+                $next=self::blank();$serverChange=self::hasServerBlock($old);
             } elseif ($operation==='client') {
                 require_once __DIR__.'/ClientAddress.php';
                 if(self::bypass()||!self::https()||(($old['rules']||$old['plugin_paths'])&&!self::valid($old)))return 'review';
@@ -280,8 +285,20 @@ final class Policy
         });
         return is_string($result)?$result:'busy';
     }
-    /** Configure an inactive path separately from enabling its server mapping.
-     * Both actions share the security revision, lock and exact managed marker. */
+    /** Commit the exact candidate marker and its option together, using the
+     * existing serialized transaction and rollback. Staging never probes. */
+    private static function commitPluginPath(array $old,array $next,string $folder,bool $enable): string
+    {
+        $changed=ServerRules::change($old,$next,'plugin:'.$folder,$enable);
+        if($changed!=='saved')return $changed;
+        $written=false;
+        try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
+        if($written){ServerRules::commit();return 'saved';}
+        $restored=ServerRules::rollback();
+        $optionRestored=self::write(self::OPTION,$old,true);
+        return $restored&&$optionRestored?'unconfirmed':'recovery';
+    }
+    /** Stage an inactive path separately from enabling its server mapping. */
     public static function mutatePluginPath(string $revision,string $file,string $version,string $operation,string $slug,string $enabled): string
     {
         if(!self::allowed()||self::bypass()||!current_user_can('activate_plugins'))return 'restricted';
@@ -296,11 +313,12 @@ final class Policy
             $entry=$old['plugin_paths'][$folder]??null;
             $draft=$old['plugin_path_drafts'][$folder]??null;
             if(($entry&&$entry['file']!==$file)||($draft&&$draft['file']!==$file))return 'restricted';
-            $serverChange=false;$enable=false;
+            $enable=false;
             require_once __DIR__.'/ServerRules.php';
             if($operation==='path'){
-                if($entry)return 'review';
-                // Clearing a disabled field releases its preference; no host file or HTTP access.
+                if($entry||(($old['rules']||$old['plugin_paths'])&&!self::valid($old)))return 'review';
+                // Clearing a disabled field removes its inert section; saving
+                // writes only commented directives, not an active route.
                 if($slug==='')unset($next['plugin_path_drafts'][$folder]);
                 else{
                     if(!self::pluginPathEligible($folder,$slug,$old))return 'path_conflict';
@@ -312,36 +330,31 @@ final class Policy
                 if($entry)return 'saved';
                 if(!$draft)return 'path_required';
                 if(($old['rules']||$old['plugin_paths'])&&!self::valid($old))return 'review';
-                // Recheck the previously stored preference, never activate a posted unsaved slug.
                 if(!self::pluginPathEligible($folder,$draft['path'],$old))return 'path_conflict';
                 if(!ServerRules::pluginSource($file,$plugins))return 'asset_layout';
+                // A preference saved on .98 has no staged block. Prepare it
+                // first under the same lock; on activation failure the new
+                // commented section remains, without changing active routes.
+                if($old['plugin_path_format']!=='1'){
+                    $prepared=$old;$prepared['plugin_path_format']='1';
+                    $staged=self::commitPluginPath($old,$prepared,$folder,false);
+                    if($staged!=='saved')return $staged;
+                    $old=$prepared;$next=$prepared;
+                }
                 $next['plugin_paths'][$folder]=$draft;
                 unset($next['plugin_path_drafts'][$folder]);
-                $next['context']=self::context();$serverChange=true;$enable=true;
+                $next['context']=self::context();$enable=true;
             }elseif($operation==='toggle'&&$enabled==='0'){
                 if(!$entry)return 'saved';
                 $next['plugin_path_drafts'][$folder]=$entry;
                 unset($next['plugin_paths'][$folder]);
-                $serverChange=true;
             }else return 'invalid';
             ksort($next['plugin_paths'],SORT_STRING);ksort($next['plugin_path_drafts'],SORT_STRING);
-            if($next===$old)return 'saved';
-            if($serverChange){
-                $changed=ServerRules::change($old,$next,'plugin:'.$folder,$enable);
-                if($changed!=='saved')return $changed;
-            }
-            $written=false;
-            try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
-            if($written){
-                if($serverChange)ServerRules::commit();
-                return 'saved';
-            }
-            if($serverChange){
-                $restored=ServerRules::rollback();
-                $optionRestored=self::write(self::OPTION,$old,true);
-                return $restored&&$optionRestored?'unconfirmed':'recovery';
-            }
-            return 'unconfirmed';
+            $next['plugin_path_format']=($next['plugin_paths']||$next['plugin_path_drafts'])?'1':'0';
+            // Even a previously saved preference is only confirmed if its
+            // exact managed marker can be read back. No HTTP on staging.
+            if($next===$old&&!self::hasServerBlock($next))return 'saved';
+            return self::commitPluginPath($old,$next,$folder,$enable);
         });
         return is_string($result)?$result:'busy';
     }
@@ -359,7 +372,7 @@ final class Policy
         if (is_multisite()) return;
         // No retained grants silently reactivate after native reactivation.
         $state=self::read();
-        if ($state['managed']||$state['plugin_paths']) {
+        if (self::hasServerBlock($state)) {
             require_once __DIR__.'/ServerRules.php';
             if(!ServerRules::deactivate($state)){
                 // Preserve ownership information for an explicit later restore.

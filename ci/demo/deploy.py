@@ -1170,8 +1170,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.98", "Expected plugin path preferences release.")
-    prior_versions = ("0.0.97",)
+    require(TARGET == "0.0.99", "Expected staged plugin path rules release.")
+    prior_versions = ("0.0.98",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1347,9 +1347,9 @@ def main():
             require(b"<script" not in fragment.lower() and security_snapshot(Page(fragment),fragment)==(baseline,slug,mode,paths),
                     "Security settings or fragment changed on read.")
             print("PASS: all 25 security choices, login selection and client source preserved; five editable alias paths and AJAX fragment verified.",flush=True)
-        # The new page exposes native inventory and explicit POST controls.
-        # Compare GET and authenticated fragment; never submit a plugin action.
-        if version == TARGET:
+        # Compare the same native plugin controls and saved path values before
+        # and after replacement; never submit a plugin action.
+        if version in (*prior_versions,TARGET):
             def plugin_snapshot(body):
                 p=Page(body)
                 require(p.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="plugins"
@@ -1362,7 +1362,7 @@ def main():
                         "Plugin accordions unavailable.")
                 require(body.count(b'class="wpi-plugin-vulnerability-pill"')==len(groups) and b"Vulnerability check recorded. Review the result above." not in body,
                         "Dedicated advisory status pills or removal of redundant notice not confirmed.")
-                found={}
+                found={};path_values={}
                 for f in p.forms:
                     if f["fields"].get("action",{}).get("value")!="wpi_plugin_manage":continue
                     fields=f["fields"];file=fields.get("wpi_plugin_file",{}).get("value","")
@@ -1381,6 +1381,7 @@ def main():
                         if operation=="custom_path":
                             require("wpi_plugin_path" in fields and "wpi_plugin_path_enabled" not in fields,
                                     "Separate plugin path preference form unavailable.")
+                            path_values[key]=(fields["wpi_plugin_path"].get("value",""),before)
                         else:
                             require(fields.get("wpi_plugin_path_enabled",{}).get("value","")==("0" if before=="1" else "1")
                                     and "wpi_plugin_path" not in fields,"Independent plugin path toggle unavailable.")
@@ -1406,9 +1407,14 @@ def main():
                     require("wpi-plugin-vulnerability-details" in disclosure.get("class","").split()
                             and "open" not in disclosure,
                             "Vulnerability details must be present and collapsed by default.")
-                return found
+                require(set(path_values)==groups,"Plugin path preferences missing.")
+                return found,path_values
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
             plugin_state=plugin_snapshot(plugin_raw)
+            if capture:
+                c.plugin_path_baseline=plugin_state
+            else:
+                require(c.plugin_path_baseline==plugin_state,"Saved visible plugin controls or asset paths changed; no overwrite attempted.")
             nonce=root.get("data-wpi-nav-nonce","")
             packet=json.loads(c.request(base+"&wpi_view=plugins",nav_nonce=nonce,stage="Read-only Plugins navigation"))
             require(packet.get("success") is True and packet.get("data",{}).get("version")==version,
@@ -1418,7 +1424,7 @@ def main():
                     "Plugin action controls or states differ in navigation fragment.")
             # Exercise result presentation using read-only query parameters,
             # never submitting a plugin action or claiming an actual operation.
-            key=sorted(plugin_state)[0]
+            key=sorted(plugin_state[0])[0]
             for operation,row,result in (("activate","activation","restricted"),
                                          ("auto","auto","restricted"),
                                          ("refresh","refresh","requested")):
@@ -1442,7 +1448,7 @@ def main():
                     and "wpi-plugin-feedback-"+key+"-custom_path" in parsed.ids
                     and "open" not in parsed.ids.get("wpi-plugin-updates-"+key,{}),
                     "Asset path feedback must open only its own disclosure.")
-            print("PASS: Plugin management controls, collapsed updates and custom paths, matching AJAX, isolated feedback; GET only.",flush=True)
+            print("PASS: Plugin management controls and saved asset paths, collapsed updates and custom paths, matching AJAX, isolated feedback; GET only.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.
