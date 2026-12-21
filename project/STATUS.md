@@ -8,16 +8,18 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM advisory — v0.0.93; owner-approved vulnerability check mockup, traceable advisory evidence and check integrity |
-| Main / demo branch plugin version | 0.0.93 / 0.0.93; identical pinned product tree `9e44603b80c1e2dd498e726b8f77bb4a0a6fe6d4` under site-internals |
-| Software PRs | [#282](https://github.com/UIBMS/SiteInternals/pull/282) main; [#283](https://github.com/UIBMS/SiteInternals/pull/283) demo |
-| Applicable validation | No CI suite. Exact 11-file source review, JavaScript/Python syntax, PHP packaging syntax, pinned archive/recovery and ZIP integrity, authenticated read-only Plugins GET/fragment plus preservation verification passed. Fresh Plugin Check and interactive/rendered acceptance pending. |
-| Live demo | v0.0.93 active, deployment verified 2026-12-21 14:06:43 UTC. [Run 50817766126](https://github.com/UIBMS/SiteInternals/actions/runs/50817766126), job 156832120381 succeeded; existing settings preserved; no active plugin management actions submitted. |
-| Latest software handover | [PM advisory](handovers/PM-ADVISORY-2026-12-21.md) — vulnerability findings, references and check integrity |
+| Latest software batch | PM polish — v0.0.94; collapsed vulnerability details and consistent plugin controls |
+| Main / demo branch plugin version | 0.0.94 / 0.0.94; identical pinned product tree `4534e6076924dd92d438b85a45981a807c05c73a` under site-internals |
+| Software PRs | [#285](https://github.com/UIBMS/SiteInternals/pull/285) main; [#286](https://github.com/UIBMS/SiteInternals/pull/286) demo |
+| Applicable validation | No CI suite. Exact seven-file source review, JavaScript/Python syntax, PHP packaging syntax, pinned archive/recovery and ZIP integrity, authenticated GET/fragment closed-disclosure and settings preservation verification passed. Rendered review and active actions pending; local Chromium unavailable. |
+| Live demo | v0.0.94 active, verified 2026-12-21 14:20:31 UTC. [Run 50820452899](https://github.com/UIBMS/SiteInternals/actions/runs/50820452899), job 156841339808 succeeded; settings preserved; no active plugin action submitted. |
+| Latest software handover | [PM polish](handovers/PM-POLISH-2026-12-21.md) — collapsed advisory details and consistent plugin controls |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PM polish v0.0.94: native Known vulnerabilities disclosures default closed for all plugins with leading arrow, visible status/check action, hidden explanatory evidence. Right-aligned native borderless switches, consistent square UIBMS-token buttons, Planned beneath disabled Inspector, compact update metadata and native attempt date; official cached SVG/bitmap artwork when available, generic fallback otherwise. No advisory engine, action semantics, other page, or setting changes. Demo deployment and read-only GET/fragment including all closed disclosure states verified; rendered/interactive review pending. No CI suite or active checks.
 
 - PM advisory v0.0.93: owner-approved vulnerability section follows Plugin Inspector, compact status pills, real advisory references and supported version boundaries, confidential WordPress reporting guidance, per-check CIID, SHA-256 local consistency verification, copy actions and source/engine metadata. Only exact identity/version and actual retained WPVulnerability aggregate evidence; never infer a complete clean result if unavailable, never auto-report. Existing records remain readable, recheck for new integrity metadata. UIBMS tokens and all other pages retained. Live demo replacement and read-only verification succeeded; no CI, active check, setting mutation, public release, or pixel-level/interaction acceptance. PCI remains planned.
 
