@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Diagnostics;
 if(!defined('ABSPATH'))exit;
 require_once __DIR__.'/ComponentReport.php';
+require_once __DIR__.'/ComponentAccess.php';
 
 /** Explicit native maintenance; never invoked by a diagnostic, Cron or frontend. */
 final class ComponentWork
@@ -191,14 +192,14 @@ final class ComponentWork
      * package download is needed; use the same bounded maintenance ledger. */
     public static function installedPluginAction(string $id,string $version,string $op,bool $expected): string
     {
-        if(is_multisite()||!current_user_can('manage_options')||
+        if(is_multisite()||!ComponentAccess::allowed('components.plugins')||
             !in_array($op,array('activate','deactivate','auto'),true)||
             validate_file($id)!==0||strlen($id)>200||strlen($version)>200)return 'restricted';
         require_once ABSPATH.'wp-admin/includes/plugin.php';
         require_once ABSPATH.'wp-admin/includes/update.php';
         $store=self::store();
         return $store->exclusive(static function(CoreReportStore $s)use($id,$version,$op,$expected){
-            if(is_multisite()||!current_user_can('manage_options'))return 'restricted';
+            if(is_multisite()||!ComponentAccess::allowed('components.plugins'))return 'restricted';
             wp_clean_plugins_cache(false);
             $plugins=get_plugins();$plugin=$plugins[$id]??null;
             if(!is_array($plugin)||($plugin['Version']??null)!==$version||is_wp_error(validate_plugin($id)))return 'restricted';
@@ -214,6 +215,22 @@ final class ComponentWork
                 if($self||$active!==$expected||($op==='activate')===$active||
                     !current_user_can($op==='activate'?'activate_plugin':'deactivate_plugin',$id))return 'restricted';
                 if($op==='activate'&&is_wp_error(validate_plugin_requirements($id)))return 'restricted';
+                if(!class_exists('WP_Plugin_Dependencies')){
+                    // Older core does not enforce Requires Plugins metadata.
+                    // Restrict activation when declared dependencies cannot
+                    // be verified by core; protect declared active dependents.
+                    if($op==='activate'){
+                        $header=get_file_data(WP_PLUGIN_DIR.'/'.$id,array('requires'=>'Requires Plugins'));
+                        if(trim((string)$header['requires'])!=='')return 'restricted';
+                    }else{
+                        $slug=dirname($id)==='.'?basename($id,'.php'):dirname($id);
+                        foreach(array_keys($plugins) as $dependent){
+                            if($dependent===$id||!is_plugin_active($dependent))continue;
+                            $header=get_file_data(WP_PLUGIN_DIR.'/'.$dependent,array('requires'=>'Requires Plugins'));
+                            if(in_array($slug,array_map('trim',explode(',',(string)$header['requires'])),true))return 'restricted';
+                        }
+                    }
+                }
                 if($op==='deactivate'&&class_exists('WP_Plugin_Dependencies')){
                     // Core dependency initialization is performed only for an
                     // explicit action, never during list rendering.
