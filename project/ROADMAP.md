@@ -79,6 +79,26 @@ Candidate admin groups (not individually approved): Site Information, Server Inf
 
 No additional feature scope, code changes, new live scans, settings changes, mail, CI dispatch, deployment or commercial release authorized by this roadmap update. Detailed implementation requires separate scope approval; the existing DIA-08/DIA-10 acceptance and security alias blocker remain open.
 
+## PCI — Plugin Inspector (owner-approved next workstream, 2026-12-21)
+
+Next work: PCI-01 read-only feasibility audit of [official WordPress Plugin Check](https://github.com/WordPress/plugin-check), before implementation. This explicitly prioritizes the audit without removing existing DIA acceptance blockers or the MOD foundation requirement for module lifecycle integration. Prefer embedding reusable upstream checks through an adapter if licensing, dependency isolation, coexistence and resource safety are verified; otherwise evaluate an optional dependency. Preserve official rules, provenance, copyright and GPL notices; no claim of official endorsement or guaranteed directory approval.
+
+| Batch | Deliverable |
+|---|---|
+| PCI-01 | Audit upstream architecture, licensing and transitive dependencies, entry points, stable API availability, packaging, coexistence and production/shared-host safety; recommend integration method. |
+| PCI-02 | Compatibility adapter and isolated upstream dependencies. |
+| PCI-03 | Explicit individual static inspection. |
+| PCI-04 | Native single-page admin interface with existing AJAX navigation. |
+| PCI-05 | Bounded batch scanning, cancellation and resource protection. |
+| PCI-06 | Historical findings and version comparisons. |
+| PCI-07 | Opt-in post-update inspection. |
+| PCI-08 | Opt-in scheduling and notifications. |
+| PCI-09 | Reporting and dashboard widgets. |
+| PCI-10 | Diagnostic intelligence integration. |
+| PCI-11 | Commercial edition integration. |
+
+Independently activatable via MOD; no frontend scans, automatic runtime checks or execution of inspected source during static analysis. Runtime checks restricted to explicitly authorized isolated/staging environments. Validate memory/time limits, permissions, path containment, local data handling and upstream result fidelity before production support. Distinguish potential weaknesses and standards findings from confirmed vulnerabilities. Proposed Free individual checks and paid advanced workflows require separate entitlement approval. Maintain pinned upstream versions and review updates. No implementation, live scans, CI dispatch or deployment authorized by this documentation change.
+
 ## Scope discipline
 
 Return to original DIA sequence. Prioritize explanation, optimization and safe remediation over expanding scanner breadth. [WPDI-06 proposal #56](https://github.com/UIBMS/WPInternals/pull/56) is deferred without implementation approval. Keep existing basic URL/HTTPS diagnostics; reconsider only relevant, bounded public routing or mixed-content observations as part of the future DIA-07 scope. SEO/canonical auditing, unrestricted crawling, heavier malware scanning, expanded infrastructure adapters (INF-006 onward), and scheduled/history extensions are not current alpha blockers. No previously approved functionality is removed by this decision. [Owner-approved refocus](handovers/DIA-05-refocus-2026-12-04.md). Specific later scope requires separate approval; do not silently revive a deferred proposal.
