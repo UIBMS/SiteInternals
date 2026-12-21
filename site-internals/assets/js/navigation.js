@@ -9,9 +9,9 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','security','report']);
+    const views=new Set(['overview','core','database','runtime','components','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','security','plugins','report']);
     const files={core:'core-scan.js',infrastructure:'infrastructure.js',advisory:'component-advisory.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
-    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security']);
+    const actions=new Set(['wpi_run_diagnostics','wpi_component_work','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security','wpi_plugin_manage']);
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
@@ -336,7 +336,7 @@
         const oldView=root.dataset.wpiView,scroll=window.scrollY,active=document.activeElement;
         const href=active&&active.closest&&active.closest('a[href]')?.getAttribute('href');
         const label=active?.getAttribute?.('aria-label'),activeId=active?.id;
-        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section'].every(k=>url.searchParams.get(k)===committed.searchParams.get(k));
+        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section','wpi_plugin_page'].every(k=>url.searchParams.get(k)===committed.searchParams.get(k));
         const openDetails=new Set(sameSection?[...root.querySelectorAll('details[open]')].map(e=>e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')).filter(Boolean):[]);
         const children=[...next.children].filter(e=>!e.matches('.wpi-header,.wpi-footer')).map(e=>document.importNode(e,true));
         const activeLink=next.querySelector('.wpi-header .wpi-nav a[aria-current="page"]');

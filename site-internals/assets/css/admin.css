@@ -2586,3 +2586,52 @@
 #wpi-dashboard[data-wpi-view="security"] .wpi-security-guide code { white-space:normal; }
 #wpi-dashboard[data-wpi-view="security"] .wpi-opt-switch-cell { font-size:.75rem; }
 #wpi-dashboard[data-wpi-view="security"] .wpi-security-row .wpi-opt-toggle input:disabled { cursor:not-allowed; }
+
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-workspace { container:wpi-opt / inline-size; display:grid; gap:var(--wpi-space); min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-workspace [hidden] { display:none !important; }
+#wpi-dashboard[data-wpi-view="plugins"] :is(.wpi-opt-heading,.wpi-opt-actions) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-heading .wpi-module-intro { flex:1 1 24rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary .panel { display:flex; align-items:center; gap:var(--wpi-space); padding:var(--wpi-space); border:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary .panel:first-child { background:var(--wpi-subtle); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary .panel:last-child { background:var(--wpi-panel); background:color-mix(in srgb,var(--wpi-panel) 94%,#16803c); border-color:color-mix(in srgb,var(--wpi-line) 75%,#16803c); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary strong { display:block; font-size:clamp(1.5rem,3cqi,2rem); line-height:1.2; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary p { font-size:.875rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-group { padding:0; overflow:hidden; }
+/* Plugin management — same rectangular security accordion, new view only. */
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-summary { cursor:pointer; padding:.55rem var(--wpi-space); background:var(--wpi-subtle); font-weight:650; font-size:1rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-title { display:inline-flex; align-items:center; gap:.6rem; vertical-align:middle; max-inline-size:calc(100% - 9rem); overflow-wrap:anywhere; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-title svg { flex:none; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-chip { float:inline-end; background:var(--wpi-panel); color:var(--wpi-muted); font-weight:600; font-size:.75rem; line-height:1.55; padding:.1rem .5rem; border-inline-start:3px solid var(--wpi-muted); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-chip[data-active="1"] { border-color:#16803c; color:#166534; background:color-mix(in srgb,var(--wpi-panel) 92%,#16803c); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-group[open] > summary { border-block-end:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-info { display:flex; gap:var(--wpi-space); padding:var(--wpi-space); align-items:flex-start; min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-logo { flex:none; position:relative; inline-size:4rem; block-size:4rem; display:grid; place-items:center; background:var(--wpi-subtle); border:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-logo svg { inline-size:1.7rem; block-size:1.7rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-logo img { position:absolute; inset:0; object-fit:contain; inline-size:100%; block-size:100%; background:var(--wpi-panel); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-description { display:grid; gap:.4rem; min-inline-size:0; flex:1; overflow-wrap:anywhere; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-description h3 { font-size:1.1rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta { display:flex; flex-wrap:wrap; gap:.4rem calc(var(--wpi-space)*2); margin:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta div { display:grid; gap:.15rem; min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta dt { font-size:.75rem; color:var(--wpi-muted); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta dd { margin:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem var(--wpi-space); padding:.65rem var(--wpi-space); border-block-start:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action > div:first-child { flex:1 1 16rem; min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action p { font-size:.8125rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action form { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:.5rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-confirm { display:flex; align-items:center; gap:.35rem; font-size:.8125rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-auto { display:inline-flex; align-items:center; gap:.5rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-auto[aria-checked="true"] .wpi-component-switch-track { background:#16803c; border-color:#16803c; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-auto[aria-checked="true"] .wpi-component-switch-track::after { inset-inline-start:calc(100% - .91em); background:var(--wpi-panel); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { display:grid; justify-items:end; gap:.2rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-result { margin:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-pagination { display:flex; justify-content:flex-end; align-items:center; gap:var(--wpi-space); }
+@container wpi-opt (max-width: 32rem) {
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-opt-summary { grid-template-columns:minmax(0,1fr); }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action > form { justify-content:flex-start; }
+}
+@media (forced-colors:active) {
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-chip { border-color:CanvasText; color:CanvasText; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-auto[aria-checked="true"] .wpi-component-switch-track { background:Highlight; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-auto[aria-checked="true"] .wpi-component-switch-track::after { background:HighlightText; }
+}
