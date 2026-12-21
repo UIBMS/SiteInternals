@@ -14,9 +14,9 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Applicable validation | No CI suite. JavaScript and deployment Python syntax, exact source comparison, deployment PHP syntax, package/recovery and read-only demo acceptance passed; live path interaction not exercised. |
 | Live demo | v0.0.98 installed and active, read-only verified at 17:04:46 UTC ([run 50852961861](https://github.com/UIBMS/SiteInternals/actions/runs/50852961861)); all 25 Security choices and existing settings preserved. Owner interaction review pending. |
 | Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
-| Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — source audit complete; owner approved engine proof; execution blocked (PHP/Composer unavailable). No product changes. |
+| Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — local PHP 8.4/Composer build verified; 4/4 worker/native JSON parity; naive namespace scoping failed. Production safety/architecture acceptance pending. No product changes. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is PCI-02 runtime isolation/parity proof in disposable PHP environment. |
+| Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is PCI-02 worker architecture decision and outstanding isolation/compatibility acceptance. |
 
 ## Working state
 
