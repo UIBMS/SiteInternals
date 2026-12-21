@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-21 | PC-12 | [Reported Plugin Check corrections and deployment blocker](PC-12-2026-12-21.md) |
 | 2026-12-21 | PM UI correction | [Security-style plugin controls and individual advisory checks](PM-UI-2026-12-21.md) |
 | 2026-12-21 | PM | [WordPress Plugins management and access safeguards](PM-2026-12-21.md) |
 | 2026-12-20 | SD correction | [Editable security paths and confirmed saves](SD-custom-paths-2026-12-20.md) |

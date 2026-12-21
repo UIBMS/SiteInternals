@@ -8,16 +8,18 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM UI correction — v0.0.91; Security-style plugin switches, metadata/buttons and per-plugin advisory checks; installed and read-only verification complete; owner visual/action acceptance pending |
-| Main / demo branch plugin version | 0.0.91 / 0.0.91; identical pinned product tree `b9bf5c71fbde6bcfbf54651bd63512e59c049619` under site-internals |
-| Software PRs | [#276](https://github.com/UIBMS/SiteInternals/pull/276) main; [#277](https://github.com/UIBMS/SiteInternals/pull/277) demo |
-| Applicable validation | No CI suite. Exact source/product tree review, essential JS/Python/PHP syntax, pinned archive/recovery and read-only normal/AJAX page and settings preservation passed. No plugin activation/deactivation, update check, auto-update change or vulnerability request submitted. |
-| Live demo | v0.0.91 installed at 2026-12-21 11:33:47 UTC; verified active and unchanged visible settings at 11:34:26 UTC, [run 50791303667](https://github.com/UIBMS/SiteInternals/actions/runs/50791303667), job 156741950521. |
-| Latest software handover | [PM UI correction](handovers/PM-UI-2026-12-21.md) — Plugins controls and individual advisory checks |
+| Latest software batch | PC-12 — v0.0.92; owner-provided Plugin Check report correction; source and pinned demo promotion merged; live deployment blocked before authentication |
+| Main / demo branch plugin version | 0.0.92 / 0.0.92; identical pinned product tree `f03fa3f13b89c24651b56e2a23cb6157ead62ef8` under site-internals |
+| Software PRs | [#279](https://github.com/UIBMS/SiteInternals/pull/279) main; [#280](https://github.com/UIBMS/SiteInternals/pull/280) demo |
+| Applicable validation | No CI suite. Exact 16-file product review, Python syntax, all PHP syntax, pinned archive/recovery and ZIP integrity passed. Fresh Plugin Check scan and authenticated read-only v0.0.92 verification pending. No settings mutation. |
+| Live demo | Last verified v0.0.91 active (2026-12-21 11:34:26 UTC). v0.0.92 [run 50808279957](https://github.com/UIBMS/SiteInternals/actions/runs/50808279957) stopped twice before credentials/upload: native login form absent; no replacement attempted. Jobs 156799517990 and 156799977893. |
+| Latest software handover | [PC-12](handovers/PC-12-2026-12-21.md) — reported Plugin Check findings and deployment blocker |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PC-12: owner supplied matching JSON and Markdown Plugin Check reports (38 errors, 18 warnings in 14 PHP files) against v0.0.91. Corrected 27 occurrences (21 translator comments, four validated server metadata accesses, two WordPress writability helpers), reviewed 29 narrowly scoped findings with documented reasons for required atomic filesystem/probe operations, CSV stream, optimizer data key, fresh option/advisory-lock SQL, explicit public-debug control and presence-only nonce gate. No broad suppressions, redesign or settings changes. v0.0.92 source and pinned demo tree merged; essential syntax/archive checks passed twice. Existing native login unavailable before credentials/upload on both attempts; no live replacement or read-only verification of the new version. Fresh Plugin Check scan pending; do not claim clean scan. Owner may provide legitimate authentication route or restore normal login before retry.
 
 - PM v0.0.91: retains dedicated WordPress Plugins management and all native safeguards from v0.0.90. Activation and auto-update use the Security-style borderless green/grey switches; explicit activation confirmation retained. Clean aligned metadata and compact square buttons using existing tokens. Per-plugin manual vulnerability check shares the bounded WPVulnerability provider, identity/version checks, lock, rate limit and retained records; unverified/private identities cannot be queried. Existing Plugins & Themes diagnostics and other views retain their layouts. Read-only demo GET/fragment acceptance complete; interactive and rendered visual acceptance pending. Plugin Inspector remains disabled/planned, not PCI completion.
 
