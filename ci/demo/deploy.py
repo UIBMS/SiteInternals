@@ -1135,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.95", "Expected plugin inline feedback release.")
-    prior_versions = ("0.0.94",)
+    require(TARGET == "0.0.96", "Expected plugin asset paths release.")
+    prior_versions = ("0.0.95",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1334,13 +1334,16 @@ def main():
                     nonce=fields.get("wpi_plugin_nonce",{}).get("value","")
                     before=fields.get("wpi_plugin_before",{}).get("value","")
                     key=hashlib.sha256(file.encode()).hexdigest()
-                    require(key in groups and operation in ("activate","deactivate","auto","refresh","vulnerability")
+                    require(key in groups and operation in ("activate","deactivate","auto","refresh","vulnerability","custom_path")
                             and before in ("0","1") and re.fullmatch(r"[a-zA-Z0-9]{10}",nonce)
                             and f["attrs"].get("method")=="post",
                             "Plugin action form or nonce unavailable.")
                     endpoint(f["attrs"].get("action",""),"/wp-admin/admin-post.php",{})
+                    if operation=="custom_path":
+                        require(re.fullmatch(r"[a-f0-9]{64}",fields.get("wpi_plugin_revision",{}).get("value",""))
+                                and "wpi_plugin_path" in fields,"Plugin asset path form unavailable.")
                     found.setdefault(key,set()).add((operation,before))
-                require(set(found)==groups and all(len(ops)==4 and any(op=="auto" for op,_ in ops) and any(op=="vulnerability" for op,_ in ops)
+                require(set(found)==groups and all(len(ops)==5 and any(op=="custom_path" for op,_ in ops) and any(op=="auto" for op,_ in ops) and any(op=="vulnerability" for op,_ in ops)
                             and any(op=="refresh" for op,_ in ops) and any(op in ("activate","deactivate") for op,_ in ops)
                             for ops in found.values()),"Missing per-plugin management controls.")
                 for key in groups:
@@ -1353,6 +1356,10 @@ def main():
                     inspector=p.ids.get("wpi-plugin-inspect-"+key,{})
                     require(inspector.get("type")=="button" and "disabled" in inspector,
                             "Planned Inspector must remain disabled.")
+                    for prefix in ("wpi-plugin-updates-","wpi-plugin-custom-path-"):
+                        item=p.ids.get(prefix+key,{})
+                        require("wpi-plugin-subsection" in item.get("class","").split() and "open" not in item,
+                                "Plugin update or asset path section must be collapsed initially.")
                     disclosure=p.ids.get("wpi-plugin-advisory-details-"+key,{})
                     require("wpi-plugin-vulnerability-details" in disclosure.get("class","").split()
                             and "open" not in disclosure,
@@ -1387,7 +1394,13 @@ def main():
                         "Plugin maintenance feedback not inside the originating control form.")
                 require(("data-wpi-success" in parsed.ids[expected])==(result=="requested"),
                         "Incorrect expiry marker for plugin result.")
-            print("PASS: Plugins menu, native controls, collapsed defaults, matching AJAX and operation-specific feedback placement/expiry; GET only.",flush=True)
+            outcome=c.request(base+"&wpi_view=plugins&wpi_plugin_item="+key+"&wpi_plugin_result=path_conflict&wpi_plugin_feedback=custom_path",stage="Read-only asset path result presentation")
+            parsed=Page(outcome)
+            require("open" in parsed.ids.get("wpi-plugin-custom-path-"+key,{})
+                    and "wpi-plugin-feedback-"+key+"-custom_path" in parsed.ids
+                    and "open" not in parsed.ids.get("wpi-plugin-updates-"+key,{}),
+                    "Asset path feedback must open only its own disclosure.")
+            print("PASS: Plugin management controls, collapsed updates and custom paths, matching AJAX, isolated feedback; GET only.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.
