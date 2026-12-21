@@ -233,7 +233,8 @@ class Client:
                 if stage == "WordPress login page" and data is None:
                     # Only allowlisted response metadata; never log HTML, URLs,
                     # headers with arbitrary values, form values, cookies or credentials.
-                    final_path = urllib.parse.urlsplit(response.geturl()).path
+                    self.login_page_url = url(response.geturl())
+                    final_path = urllib.parse.urlsplit(self.login_page_url).path
                     route = {"/": "root", "/wp-login.php": "login",
                              "/wp-admin/": "admin"}.get(final_path, "other")
                     mime = response.headers.get_content_type()
@@ -295,21 +296,36 @@ class Client:
         password = os.environ.get("WP_LOGIN_PASSWORD", "")
         email = os.environ.get("WP_LOGIN_EMAIL", "")
         require(username and password, "GitHub environment credentials are unavailable.")
-        # GitHub Actions supplies an existing secret directly, never log it.
-        # Accept the explicit same-origin native URL or one custom root slug.
-        configured = os.environ.get("WP_LOGIN_ROUTE", "").strip()
-        require(configured, "No configured login-route secret matched; configure WP_LOGIN_URL (or set the WP_LOGIN_SECRET_NAME repository variable to the existing secret name).")
+        # Owner confirmed /wp-admin/ as the authorized login entry. An
+        # explicitly configured secret may override that entry. Never log it.
+        configured = os.environ.get("WP_LOGIN_ROUTE", "").strip() or "/wp-admin/"
         login_url = url(configured)
         login_parts = urllib.parse.urlsplit(login_url)
-        require(not login_parts.query and
-                (login_parts.path == "/wp-login.php" or
-                 re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9_-]{1,79}/?", login_parts.path) is not None)
-                and login_parts.path.rstrip("/") not in ("/wp-admin", "/wp-content", "/wp-includes"),
+        def allowed_path(path):
+            return (path == "/wp-login.php" or
+                    re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9_-]{1,79}/?", path) is not None
+                    and path.rstrip("/") not in ("/wp-content", "/wp-includes"))
+        require(not login_parts.query and allowed_path(login_parts.path),
                 "Configured login route is not a permitted same-origin login path.")
         login_path = login_parts.path.rstrip("/")
 
         def attempt(account):
+            self.login_page_url = None
             raw = self.request(login_url, stage="WordPress login page")
+            require(self.login_page_url, "Login response URL not confirmed.")
+            loaded = urllib.parse.urlsplit(self.login_page_url)
+            # When the owner-authorized admin root redirects, accept the
+            # server-provided native login endpoint or a single custom slug.
+            # Do not discover or probe alternative routes.
+            require(allowed_path(loaded.path) and
+                    (login_path == "/wp-admin" or loaded.path.rstrip("/") == login_path),
+                    "Unexpected login redirect; credentials not submitted.")
+            query = urllib.parse.parse_qs(loaded.query, keep_blank_values=True)
+            require(set(query) <= {"redirect_to", "reauth"} and
+                    all(len(values) == 1 for values in query.values()) and
+                    ("redirect_to" not in query or urllib.parse.urlsplit(url(query["redirect_to"][0])).path.rstrip("/") == "/wp-admin") and
+                    ("reauth" not in query or query["reauth"] == ["1"]),
+                    "Unexpected login redirect arguments; credentials not submitted.")
             page = Page(raw)
             forms = [f for f in page.forms if f["attrs"].get("id") == "loginform"]
             if not (len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"])):
@@ -336,9 +352,12 @@ class Client:
             form = forms[0]
             action = form["attrs"].get("action", "")
             require(action, "Login form action unavailable.")
-            target = url(action, login_url)
+            target = url(action, self.login_page_url)
             target_parts = urllib.parse.urlsplit(target)
-            require(target_parts.path.rstrip("/") == login_path and not target_parts.query
+            form_paths = {loaded.path.rstrip("/")}
+            if login_path == "/wp-admin" and loaded.path.rstrip("/") == "/wp-admin":
+                form_paths.add("/wp-login.php")
+            require(target_parts.path.rstrip("/") in form_paths and not target_parts.query
                     and form["attrs"].get("method", "").lower() == "post", "Unexpected login form action; credentials not submitted.")
             if "testcookie" in form["fields"]:
                 require(any(c.name == "wordpress_test_cookie" for c in self.jar), "WordPress did not provide its login test cookie; review caching and cookie configuration.")
@@ -350,7 +369,7 @@ class Client:
                     if isinstance(value, str) and len(value) <= 2048:
                         fields[name] = value
             data = urllib.parse.urlencode(fields).encode()
-            body = self.request(target, data, "application/x-www-form-urlencoded", referer=login_url, stage="WordPress login")
+            body = self.request(target, data, "application/x-www-form-urlencoded", referer=self.login_page_url, stage="WordPress login")
             if any(c.name.startswith("wordpress_logged_in_") for c in self.jar):
                 return None
             return self.login_result(body)
