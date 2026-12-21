@@ -295,9 +295,21 @@ class Client:
         password = os.environ.get("WP_LOGIN_PASSWORD", "")
         email = os.environ.get("WP_LOGIN_EMAIL", "")
         require(username and password, "GitHub environment credentials are unavailable.")
+        # GitHub Actions supplies an existing secret directly, never log it.
+        # Accept the explicit same-origin native URL or one custom root slug.
+        configured = os.environ.get("WP_LOGIN_ROUTE", "").strip()
+        require(configured, "No configured login-route secret matched; configure WP_LOGIN_URL (or set the WP_LOGIN_SECRET_NAME repository variable to the existing secret name).")
+        login_url = url(configured)
+        login_parts = urllib.parse.urlsplit(login_url)
+        require(not login_parts.query and
+                (login_parts.path == "/wp-login.php" or
+                 re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9_-]{1,79}/?", login_parts.path) is not None)
+                and login_parts.path.rstrip("/") not in ("/wp-admin", "/wp-content", "/wp-includes"),
+                "Configured login route is not a permitted same-origin login path.")
+        login_path = login_parts.path.rstrip("/")
 
         def attempt(account):
-            raw = self.request("/wp-login.php", stage="WordPress login page")
+            raw = self.request(login_url, stage="WordPress login page")
             page = Page(raw)
             forms = [f for f in page.forms if f["attrs"].get("id") == "loginform"]
             if not (len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"])):
@@ -320,10 +332,14 @@ class Client:
                     "native_fields_in_any_form": sum({"log", "pwd"} <= set(f["fields"]) for f in page.forms),
                     "markers": markers}, sort_keys=True), flush=True)
             require(len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"]),
-                    "Standard WordPress login unavailable; custom login or additional challenge may be required.")
+                    "Configured WordPress login unavailable or additional challenge required.")
             form = forms[0]
-            target, q = endpoint(form["attrs"].get("action", ""), "/wp-login.php", {})
-            require(not q and form["attrs"].get("method", "").lower() == "post", "Unexpected login form.")
+            action = form["attrs"].get("action", "")
+            require(action, "Login form action unavailable.")
+            target = url(action, login_url)
+            target_parts = urllib.parse.urlsplit(target)
+            require(target_parts.path.rstrip("/") == login_path and not target_parts.query
+                    and form["attrs"].get("method", "").lower() == "post", "Unexpected login form action; credentials not submitted.")
             if "testcookie" in form["fields"]:
                 require(any(c.name == "wordpress_test_cookie" for c in self.jar), "WordPress did not provide its login test cookie; review caching and cookie configuration.")
             fields = {"log": account, "pwd": password, "wp-submit": "Log In",
@@ -334,7 +350,7 @@ class Client:
                     if isinstance(value, str) and len(value) <= 2048:
                         fields[name] = value
             data = urllib.parse.urlencode(fields).encode()
-            body = self.request(target, data, "application/x-www-form-urlencoded", referer="/wp-login.php", stage="WordPress login")
+            body = self.request(target, data, "application/x-www-form-urlencoded", referer=login_url, stage="WordPress login")
             if any(c.name.startswith("wordpress_logged_in_") for c in self.jar):
                 return None
             return self.login_result(body)
