@@ -33,6 +33,12 @@ final class Dashboard
             case 'report':
             case 'findings': echo '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h8"/>'; break;
             case 'arrow': echo '<path d="M4 12h15m-6-6 6 6-6 6"/>'; break;
+            case 'copy': echo '<rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V3H4v13h4"/>'; break;
+            case 'external': echo '<path d="M14 3h7v7m0-7L10 14m8-1v8H3V6h8"/>'; break;
+            case 'power': echo '<path d="M12 2v10M7 5a8 8 0 1 0 10 0"/>'; break;
+            case 'download': echo '<path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/>'; break;
+            case 'search': echo '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>'; break;
+            case 'fingerprint': echo '<path d="M4 12a8 8 0 0 1 16 0c0 3-.8 6-2 8M7 12a5 5 0 0 1 10 0c0 3-1 6-2 8M10 12a2 2 0 0 1 4 0c0 4-1 7-3 9M6 17c1-2 1-3 1-5M3 16l1-4M9 17l-2 4"/>'; break;
             case 'security':
             case 'shield': echo '<path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6zM9 12l2 2 4-4"/>'; break;
             case 'clock': echo '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'; break;

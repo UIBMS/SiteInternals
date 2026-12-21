@@ -1135,10 +1135,9 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.92", "Expected Plugin Check correction release.")
-    prior = "0.0.91"
+    require(TARGET == "0.0.93", "Expected plugin advisory integrity release.")
+    prior_versions = ("0.0.91", "0.0.92")
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
-    _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
     c.login()
 
@@ -1152,7 +1151,7 @@ def main():
         current = c.plugin_state()
         require(legacy and not legacy["active"] and legacy["version"] == "0.0.64",
                 "Legacy identity not confirmed inactive; stop.")
-        require(current and current["active"] and current["version"] in (prior, TARGET),
+        require(current and current["active"] and current["version"] in (*prior_versions, TARGET),
                 "Current identity or activation unexpected; stop without toggling.")
         return current
 
@@ -1317,6 +1316,8 @@ def main():
                 require(0<len(groups)<=50 and b'wpi-plugin-chip' in body
                         and len(re.findall(rb'<button type="button" disabled>Inspect plugin</button>',body))==len(groups),
                         "Plugin accordions or disabled Inspector unavailable.")
+                require(body.count(b'class="wpi-plugin-vulnerability-pill"')==len(groups) and b"Vulnerability check recorded. Review the result above." not in body,
+                        "Dedicated advisory status pills or removal of redundant notice not confirmed.")
                 found={}
                 for f in p.forms:
                     if f["fields"].get("action",{}).get("value")!="wpi_plugin_manage":continue
@@ -1424,11 +1425,13 @@ def main():
         print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
 
     current = identities()
+    prior = current["version"]
     c.preflight()
     if current["version"] == TARGET:
         observe(TARGET, assets, capture=True)
         print("DEPLOYMENT VERIFIED: already active; read-only observation only.", flush=True)
         return
+    _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     observe(prior, old_assets, capture=True)
     if args.preflight:
         print("PASS: read-only replacement preflight.", flush=True)
