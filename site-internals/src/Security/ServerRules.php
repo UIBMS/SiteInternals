@@ -64,18 +64,28 @@ final class ServerRules
         // Static mappings only, with strict path segments and existing physical
         // targets. Native URLs remain available: no redirect loops, PHP proxy
         // or assumption that URL obfuscation constitutes access control.
-        foreach($state['paths'] as $id=>$slug)if(in_array($id,$ids,true)){
+        $staged=$state['alias_path_staged']??array();
+        if($staged)$lines[]='# BEGIN Site Internals - WordPress Asset Paths';
+        foreach($state['paths'] as $id=>$slug)if(in_array($id,$ids,true)||in_array($id,$staged,true)){
+            $active=in_array($id,$ids,true);
             $source=Policy::ALIASES[$id];
             $exclude=$id==='content'?'(?!(?:plugins|themes|uploads)/)':'';
             $segment='[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
             $safe=$exclude.'(?!(?:.*\.)?(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$))(?:(?:'.$segment.')/)*'.$segment.'\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)';
-            $lines[]='RewriteCond %{REQUEST_FILENAME} !-f';
-            $lines[]='RewriteCond %{REQUEST_FILENAME} !-d';
-            $lines[]='RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
-            $lines[]='RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
-            $prefix=in_array($id,$state['absolute'],true)?'/':'';
-            $lines[]='RewriteRule ^'.$slug.'/('.$safe.')$ '.$prefix.$source.'/$1 [L,NC]';
+            if($staged){
+                $lines[]='# BEGIN Site Internals - Global '.$id;
+                $lines[]='# /'.$source.'/ -> /'.$slug.'/ - '.($active?'Active':'Inactive');
+            }
+            $comment=$active?'':'# ';
+            $lines[]=$comment.'RewriteCond %{REQUEST_FILENAME} !-f';
+            $lines[]=$comment.'RewriteCond %{REQUEST_FILENAME} !-d';
+            $lines[]=$comment.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
+            $lines[]=$comment.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
+            $prefix=(!$active||in_array($id,$state['absolute'],true))?'/':'';
+            $lines[]=$comment.'RewriteRule ^'.$slug.'/('.$safe.')$ '.$prefix.$source.'/$1 [L,NC]';
+            if($staged)$lines[]='# END Site Internals - Global '.$id;
         }
+        if($staged)$lines[]='# END Site Internals - WordPress Asset Paths';
         $entries=$state['plugin_paths'];
         if($named)$entries+=$state['plugin_path_drafts']??array();
         if($named&&$entries){ksort($entries,SORT_STRING);$lines[]='# BEGIN Site Internals - Plugin Asset Paths';}
@@ -138,7 +148,7 @@ final class ServerRules
         return true;
     }
     /** No network or filesystem writes: a specific reason for an unavailable control. */
-    public static function status(string $id,array $state): string
+    public static function status(string $id,array $state,?array $previous=null): string
     {
         if(!in_array($id,self::ids(),true)||Policy::bypass())return 'restricted';
         if(isset(self::SLUGS[$id])&&!Policy::pathEligible($id,$state['paths'][$id],$state))return 'path_conflict';
@@ -147,7 +157,7 @@ final class ServerRules
         if(!self::standard($id,$state))return 'asset_layout';
         $raw=self::read($path);
         if($raw===null)return 'host_file';
-        return self::strip($raw,$state)!==null?'available':'drift';
+        return self::strip($raw,$previous??$state)!==null?'available':'drift';
     }
     public static function supports(string $id,array $state): bool
     {
