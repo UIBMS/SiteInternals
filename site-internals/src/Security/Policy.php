@@ -13,7 +13,7 @@ final class Policy
     const HOST=array('directory_listing','upload_execution','sensitive_files');
 
     public static function bypass(): bool {return defined('UIBMS_WPI_SECURITY_BYPASS')&&UIBMS_WPI_SECURITY_BYPASS;}
-    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array());}
+    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array());}
     public static function context(): string {return hash('sha256',(string)get_option('home').'|'.(string)get_option('siteurl'));}
     public static function allowed(): bool {return !is_multisite()&&current_user_can('manage_options')&&current_user_can('view_site_health_checks');}
     public static function slug($value): bool
@@ -50,7 +50,14 @@ final class Policy
         if(is_array($raw['absolute']??null))foreach($raw['absolute'] as $id)
             if(is_string($id)&&isset(self::ALIASES[$id])&&in_array($id,$managed,true))$absolute[]=$id;
         $absolute=array_values(array_unique($absolute));sort($absolute,SORT_STRING);
-        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute);
+        $pluginPaths=array();
+        $rawPaths=$raw['plugin_paths']??array();
+        if(is_array($rawPaths)&&count($rawPaths)<=32)foreach($rawPaths as $folder=>$entry){
+            if(!is_array($entry)||$folder===''||self::pluginFolder($entry['file']??'')!==$folder||!self::slug($entry['path']??null)||in_array($entry['path'],$paths,true)||$entry['path']===$raw['slug']||in_array($entry['path'],array_column($pluginPaths,'path'),true)){$pluginPaths=array();break;}
+            $pluginPaths[$folder]=array('file'=>$entry['file'],'path'=>$entry['path']);
+        }
+        ksort($pluginPaths,SORT_STRING);
+        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths);
     }
     public static function read(): array {return self::normalize(get_option(self::OPTION,array()));}
     /** Administrative state must reflect the same storage read as mutation, not a stale persistent cache. */
@@ -95,7 +102,7 @@ final class Policy
     public static function loginEligible(string $slug,?array $state=null): bool
     {
         $state=$state??self::read();
-        if (!self::slug($slug)||!self::rootLayout()||!self::https()||!get_option('permalink_structure')||in_array($slug,$state['paths'],true)) return false;
+        if (!self::slug($slug)||!self::rootLayout()||!self::https()||!get_option('permalink_structure')||in_array($slug,$state['paths'],true)||in_array($slug,array_column($state['plugin_paths'],'path'),true)) return false;
         // A known route owner or reserved physical root path cannot be replaced.
         foreach ((array)get_option('active_plugins',array()) as $plugin) if (strpos((string)$plugin,'wps-hide-login/')===0) return false;
         if (file_exists(ABSPATH.$slug)||file_exists(ABSPATH.$slug.'.php')) return false;
@@ -107,6 +114,21 @@ final class Policy
     {
         if(!isset(self::ALIASES[$id])||!self::slug($slug)||$slug===$state['slug'])return false;
         foreach($state['paths'] as $other=>$path)if($other!==$id&&$slug===$path)return false;
+        if(in_array($slug,array_column($state['plugin_paths'],'path'),true))return false;
+        return self::routeEligible($slug);
+    }
+    public static function pluginFolder($file): string
+    {
+        return is_string($file)&&preg_match('~\A([A-Za-z0-9_-]{1,80})/[A-Za-z0-9_.-]+\.php\z~D',$file,$match)?$match[1]:'';
+    }
+    public static function pluginPathEligible(string $folder,string $slug,array $state): bool
+    {
+        if($folder===''||!self::slug($slug)||$slug===$state['slug']||in_array($slug,$state['paths'],true))return false;
+        foreach($state['plugin_paths'] as $other=>$entry)if($other!==$folder&&$slug===$entry['path'])return false;
+        return self::routeEligible($slug);
+    }
+    private static function routeEligible(string $slug): bool
+    {
         if(file_exists(ABSPATH.$slug)||is_link(ABSPATH.$slug)||file_exists(ABSPATH.$slug.'.php'))return false;
         // Reserve public rewrite bases even if they contain no posts yet.
         foreach(array_merge(array_values(get_post_types(array('public'=>true),'objects')),array_values(get_taxonomies(array('public'=>true),'objects'))) as $type){
@@ -193,28 +215,28 @@ final class Policy
             if (!hash_equals(self::revision($old),$revision)) return 'stale';
             $serverChange=false;$enable=false;
             if ($operation==='restore') {
-                $next=self::blank();$serverChange=(bool)$old['managed'];
+                $next=self::blank();$serverChange=(bool)($old['managed']||$old['plugin_paths']);
             } elseif ($operation==='client') {
                 require_once __DIR__.'/ClientAddress.php';
-                if(self::bypass()||!self::https()||($old['rules']&&!self::valid($old)))return 'review';
+                if(self::bypass()||!self::https()||(($old['rules']||$old['plugin_paths'])&&!self::valid($old)))return 'review';
                 $client=ClientAddress::configure($slug);
                 if($client===null)return 'verification_failed';
                 if($slug!=='none'&&ClientAddress::address($client)===null)return 'review';
                 $next['client']=$client;
                 if($slug==='none'){unset($next['rules']['rate'],$next['rules']['lockout']);}
                 elseif($old['client']['mode']!==$slug){unset($next['rules']['rate'],$next['rules']['lockout']);}
-                if(!$old['rules'])$next['context']=self::context();
+                if(!$old['rules']&&!$old['plugin_paths'])$next['context']=self::context();
             } elseif ($operation==='slug') {
                 if (isset($old['rules']['login_url'])||!self::loginEligible($slug,$old)) return 'review';
                 $next['slug']=$slug;
-                if (!$old['rules']) $next['context']=self::context();
+                if (!$old['rules']&&!$old['plugin_paths']) $next['context']=self::context();
             } elseif ($operation==='alias_path'&&isset(self::ALIASES[$id])) {
                 if(self::bypass()||isset($old['rules'][$id])||!self::pathEligible($id,$slug,$old))return 'path_conflict';
                 $next['paths'][$id]=$slug;
             } elseif ($operation==='toggle'&&in_array($id,self::IDS,true)&&in_array($enabled,array('0','1'),true)) {
                 $server=isset(self::ALIASES[$id])||in_array($id,self::HOST,true);
                 if ($enabled==='1') {
-                    if ($old['rules']&&!self::valid($old)) return 'review';
+                    if (($old['rules']||$old['plugin_paths'])&&!self::valid($old)) return 'review';
                     if ((!isset($old['rules'][$id])||($server&&!in_array($id,$old['managed'],true)))&&!self::available($id,$old)) {
                         if($server){require_once __DIR__.'/ServerRules.php';$status=ServerRules::status($id,$old);return $status==='available'?'review':$status;}
                         return 'review';
@@ -248,6 +270,42 @@ final class Policy
         });
         return is_string($result)?$result:'busy';
     }
+    /** Individual public asset mapping; shares the security settings lock and marker. */
+    public static function mutatePluginPath(string $revision,string $file,string $version,string $slug,bool $enable): string
+    {
+        if(!self::allowed()||self::bypass()||!current_user_can('activate_plugins'))return 'restricted';
+        $result=self::locked('settings',static function()use($revision,$file,$version,$slug,$enable){
+            $raw=self::fresh(self::OPTION);if(!is_array($raw))return 'unconfirmed';
+            $old=self::normalize($raw);$next=$old;
+            if(!hash_equals(self::revision($old),$revision))return 'stale';
+            $folder=self::pluginFolder($file);if($folder==='')return 'restricted';
+            require_once ABSPATH.'wp-admin/includes/plugin.php';
+            $plugins=get_plugins();
+            if(($plugins[$file]['Version']??null)!==$version)return 'stale';
+            $entry=$old['plugin_paths'][$folder]??null;
+            if($entry&&$entry['file']!==$file)return 'restricted';
+            require_once __DIR__.'/ServerRules.php';
+            if($enable){
+                if(($old['rules']||$old['plugin_paths'])&&!self::valid($old))return 'review';
+                if(!self::pluginPathEligible($folder,$slug,$old))return 'path_conflict';
+                if(!$entry&&count($old['plugin_paths'])>=32)return 'restricted';
+                if(!ServerRules::pluginSource($file,$plugins))return 'asset_layout';
+                $next['plugin_paths'][$folder]=array('file'=>$file,'path'=>$slug);
+                $next['context']=self::context();
+            }else unset($next['plugin_paths'][$folder]);
+            ksort($next['plugin_paths'],SORT_STRING);
+            if($next===$old)return 'saved';
+            $changed=ServerRules::change($old,$next,'plugin:'.$folder,$enable);
+            if($changed!=='saved')return $changed;
+            $written=false;
+            try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
+            if($written){ServerRules::commit();return 'saved';}
+            $restored=ServerRules::rollback();
+            $optionRestored=self::write(self::OPTION,$old,true);
+            return $restored&&$optionRestored?'unconfirmed':'recovery';
+        });
+        return is_string($result)?$result:'busy';
+    }
     public static function effective(array $state,string $id): bool
     {
         if (!self::valid($state)||!isset($state['rules'][$id])) return false;
@@ -262,7 +320,7 @@ final class Policy
         if (is_multisite()) return;
         // No retained grants silently reactivate after native reactivation.
         $state=self::read();
-        if ($state['managed']) {
+        if ($state['managed']||$state['plugin_paths']) {
             require_once __DIR__.'/ServerRules.php';
             if(!ServerRules::deactivate($state)){
                 // Preserve ownership information for an explicit later restore.
@@ -271,7 +329,7 @@ final class Policy
                 update_option(self::OPTION,$state,true);delete_option(self::ATTEMPTS);return;
             }
         }
-        if ($state['rules']||$state['client']['mode']!=='none'||$state['paths']!==self::DEFAULT_PATHS) update_option(self::OPTION,self::blank(),true);
+        if ($state['rules']||$state['plugin_paths']||$state['client']['mode']!=='none'||$state['paths']!==self::DEFAULT_PATHS) update_option(self::OPTION,self::blank(),true);
         delete_option(self::ATTEMPTS);
     }
 }
