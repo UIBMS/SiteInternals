@@ -289,7 +289,7 @@ final class PluginManagement
                                 <?php self::formFields($file,$version,'custom_path',$pathOn?'1':'0',$page); ?>
                                 <input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr($pathRevision); ?>">
                                 <label for="wpi-plugin-path-<?php echo esc_attr($key); ?>"><?php esc_html_e('Custom path','site-internals'); ?></label>
-                                <span>/</span><input id="wpi-plugin-path-<?php echo esc_attr($key); ?>" type="text" name="wpi_plugin_path" value="<?php echo esc_attr($pathValue); ?>" placeholder="custom-assets" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" data-wpi-plugin-path-field <?php disabled($pathOn||!$pathSupported); ?>><span>/</span>
+                                <span>/</span><input id="wpi-plugin-path-<?php echo esc_attr($key); ?>" type="text" name="wpi_plugin_path" value="<?php echo esc_attr($pathValue); ?>" placeholder="custom-assets" maxlength="63" pattern="[a-z][a-z0-9\-]{2,62}" data-wpi-plugin-path-field <?php disabled($pathOn||!$pathSupported); ?>><span>/</span>
                                 <?php if(!$pathOn&&$pathSupported): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><span class="wpi-muted"><?php esc_html_e('Save your path, then enable the switch to verify the mapping.','site-internals'); ?></span><?php elseif($pathOn): ?><span class="wpi-muted"><?php esc_html_e('Turn off the switch before editing the path.','site-internals'); ?></span><?php endif; ?>
                                 <span data-wpi-plugin-path-status role="status" aria-live="polite"></span>
                                 <?php if($pathFeedback&&$feedbackOp==='custom_path')self::pathFeedback($key,$feedbackResult,$feedbackOp,$pathOn); ?>
@@ -337,7 +337,7 @@ final class PluginManagement
                 if(($plugins[$file]['Version']??null)===$version&&Work::allowed('components.plugins'))$result=Work::perform('components.plugins','refresh',array());
             }elseif(in_array($op,array('custom_path','custom_path_toggle'),true)){
                 $revision=RequestInput::post('wpi_plugin_revision','');
-                $slug=RequestInput::post('wpi_plugin_path','');
+                $slug=RequestInput::post('wpi_plugin_path');
                 $enable=RequestInput::post('wpi_plugin_path_enabled','');
                 $isToggle=$op==='custom_path_toggle';
                 // Old combined Save/Disable forms cannot activate or delete a mapping.
