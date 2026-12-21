@@ -110,7 +110,9 @@ final class FullSiteReport
         $labels=array('emoji'=>__('Legacy emoji assets','site-internals'),'embeds'=>__('Unused embeds','site-internals'),'dashicons'=>__('Dashicons','site-internals'),'migrate'=>__('jQuery Migrate','site-internals'),'blocks'=>__('Conditional block assets','site-internals'),'global_styles'=>__('Global block styles','site-internals'),'revisions'=>__('Post revisions','site-internals'),'autosave'=>__('Autosave interval','site-internals'),'heartbeat_admin'=>__('Administration Heartbeat','site-internals'),'heartbeat_front'=>__('Frontend Heartbeat','site-internals'));
         foreach($labels as $key=>$label){
             $value=$config['rules'][$key]??null;
-            $facts[]=self::fact($label,$value===null?__('Disabled','site-internals'):($value==='1'?__('Configured','site-internals'):sprintf(__('Configured: %s','site-internals'),$value)));
+            $facts[]=self::fact($label,$value===null?__('Disabled','site-internals'):($value==='1'?__('Configured','site-internals'):sprintf(
+                    /* translators: Saved optimizer rule value, such as a revision count or interval. */
+                    __('Configured: %s','site-internals'),$value)));
         }
         $facts[]=self::fact(__('Paused','site-internals'),$config['paused']?__('Yes','site-internals'):__('No','site-internals'));
         $facts[]=self::fact(__('Emergency bypass','site-internals'),Settings::bypass()?__('Enabled','site-internals'):__('Disabled','site-internals'));
@@ -301,7 +303,9 @@ final class FullSiteReport
         }
         if($action==='export'&&$format==='csv'){
             header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="'.$file.'.csv"');
+            // php://output is the HTTP response stream, not a filesystem path.
             $out=fopen('php://output','wb');
+            if($out===false)exit;
             $write=static function(array $row) use($out){fputcsv($out,array_map(array(self::class,'csvCell'),$row),',','"','');};
             $write(array('Section','Observation','Status','Recorded','Description','Measurement','Value','Notes'));
             $write(array('Report',$report['title'],$report['detail'],$report['generated'],$report['scope'],'Site',$report['site'],$report['storage']));
@@ -313,6 +317,7 @@ final class FullSiteReport
                     foreach($i['facts'] as $f)$write(array_merge($base,array($f['label'],$f['value'],$f['note'])));
                 }
             }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the CSV HTTP output stream; WP_Filesystem cannot stream HTTP responses.
             fclose($out);exit;
         }
         header('Content-Type: text/html; charset=utf-8');

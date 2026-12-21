@@ -20,7 +20,9 @@ final class OptimizationResources
         $posts=get_posts(array('post_type'=>\UIBMS\WPInternals\Optimization\Scope::types(),'post_status'=>'publish','has_password'=>false,'numberposts'=>50,
             's'=>$search,'orderby'=>'title','order'=>'ASC','no_found_rows'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false));
         $rows=array();
-        foreach ($posts as $post) if (Settings::page((int)$post->ID)!==null) $rows[]=array('value'=>(string)$post->ID,'label'=>($post->post_title?:sprintf(__('Content %d','site-internals'),$post->ID)).' — '.get_post_type_object($post->post_type)->labels->singular_name);
+        foreach ($posts as $post) if (Settings::page((int)$post->ID)!==null) $rows[]=array('value'=>(string)$post->ID,'label'=>($post->post_title?:sprintf(
+                    /* translators: WordPress post ID of a published item without a title. */
+                    __('Content %d','site-internals'),$post->ID)).' — '.get_post_type_object($post->post_type)->labels->singular_name);
         return $rows;
     }
 

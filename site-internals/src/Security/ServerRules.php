@@ -2,6 +2,8 @@
 namespace UIBMS\WPInternals\Security;
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/Policy.php';
+require_once dirname(__DIR__).'/Support/RequestInput.php';
+use UIBMS\WPInternals\Support\RequestInput;
 
 /** Bounded, opt-in Apache-compatible root rules. Never edit wp-config.php,
  * server-wide configuration or an existing WordPress/core file. */
@@ -18,11 +20,13 @@ final class ServerRules
     private static function root(): ?string
     {
         if(!Policy::rootLayout()||!Policy::https()||!get_option('permalink_structure'))return null;
-        $software=isset($_SERVER['SERVER_SOFTWARE'])&&is_string($_SERVER['SERVER_SOFTWARE'])?$_SERVER['SERVER_SOFTWARE']:'';
+        $software=RequestInput::server('SERVER_SOFTWARE','');
+        if(!is_string($software))return null;
         // Exclude OpenLiteSpeed (partial htaccess support) and Nginx unless PHP
         // is actually behind the supported Apache/LiteSpeed server.
         if(!preg_match('/\b(?:Apache|LiteSpeed)\b/i',$software)||stripos($software,'OpenLiteSpeed')!==false)return null;
-        $root=realpath(ABSPATH);$doc=isset($_SERVER['DOCUMENT_ROOT'])&&is_string($_SERVER['DOCUMENT_ROOT'])?realpath($_SERVER['DOCUMENT_ROOT']):false;
+        $root=realpath(ABSPATH);$documentRoot=RequestInput::server('DOCUMENT_ROOT','');
+        $doc=is_string($documentRoot)&&$documentRoot!==''?realpath($documentRoot):false;
         return $root!==false&&$doc===$root&&!is_link(rtrim(ABSPATH,'/'))?$root:null;
     }
     private static function path(): ?string
@@ -31,7 +35,7 @@ final class ServerRules
         $p=$root.'/.htaccess';
         // Existing regular writable file only; never chmod a host file or create
         // .htaccess on an unknown layout. A supported host can restrict directives.
-        return !is_link($p)&&is_file($p)&&realpath($p)===$p&&is_readable($p)&&is_writable($p)&&is_writable($root)?$p:null;
+        return !is_link($p)&&is_file($p)&&realpath($p)===$p&&is_readable($p)&&wp_is_writable($p)&&wp_is_writable($root)?$p:null;
     }
     private static function read(string $path): ?string
     {
@@ -135,18 +139,28 @@ final class ServerRules
         $mode=fileperms($path);$owner=fileowner($path);$group=filegroup($path);
         if(!is_int($mode)||!is_int($owner)||!is_int($group))return false;
         $temp=dirname($path).'/.htaccess.wpi-'.bin2hex(random_bytes(16));
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation of a random same-directory temporary file; WP_Filesystem::put_contents opens for truncation and cannot reserve a new path exclusively.
         $fp=@fopen($temp,'xb');if($fp===false)return false;
         self::$temps[]=$temp;
         $ok=false;
         try{
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Make the exclusively opened temporary file private before writing any host configuration; do not chmod the host file.
             if(!@chmod($temp,0600)||fileowner($temp)!==$owner||filegroup($temp)!==$group)return false;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write only to the same exclusively opened descriptor and require complete byte count and flush before replacement.
             if(fwrite($fp,$after)!==strlen($after)||!fflush($fp))return false;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive, flushed local stream before atomic replacement.
             fclose($fp);$fp=null;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore the exact existing host file mode on the new temporary file only, immediately before atomic replacement.
             if(self::read($path)!==$before||!@chmod($temp,$mode&0777))return false;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-directory atomic replacement is required; WP_Filesystem_Direct::move(overwrite=true) deletes the original first and can fall back to copy.
             $ok=@rename($temp,$path);
             return $ok&&self::read($path)===$after;
         }finally{
-            if(is_resource($fp))fclose($fp);
+            if(is_resource($fp)){
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive stream even on failure.
+                fclose($fp);
+            }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Clean only our exact temporary file; wp_delete_file applies a filter that can redirect the deletion to another path.
             if(!$ok&&is_file($temp)&&!is_link($temp))@unlink($temp);
         }
     }
@@ -161,16 +175,22 @@ final class ServerRules
     {
         $root=realpath(ABSPATH);$file=$root.'/'.$relative;
         if(realpath(dirname($file))!==dirname($file)||file_exists($file)||is_link($file))return false;
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Disposable site-route probe must exclusively create a previously nonexistent file, never overwrite a site asset.
         $fp=@fopen($file,'xb');if($fp===false)return false;
         self::$temps[]=$file;
-        $ok=fwrite($fp,$body)===strlen($body);fclose($fp);
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- Explicit, bounded, inert disposable probe at the exact public server route being verified; never user data, core files or persistent storage.
+        $ok=fwrite($fp,$body)===strlen($body);
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same exclusive probe stream before HTTP verification.
+        fclose($fp);
         return $ok;
     }
     private static function cleanup(): void
     {
         foreach(array_reverse(self::$temps) as $p){
             if(is_link($p))continue;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only the exact disposable file created by this request, without a path-changing deletion filter.
             if(is_file($p))@unlink($p);
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only our empty probe directory; never recursive deletion.
             elseif(is_dir($p))@rmdir($p);
         }
         self::$temps=array();
@@ -203,6 +223,7 @@ final class ServerRules
                 $expect='match';
             }elseif($id==='directory_listing'){
                 $dir='wpi-probe-'.$token;$path=realpath(ABSPATH).'/'.$dir;
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Exclusive unique probe directory: wp_mkdir_p returns success for an existing directory, which must not be claimed for cleanup.
                 if(!@mkdir($path,0755))return null;
                 self::$temps[]=$path;
                 if(!self::writeProbe($dir.'/marker.css',$body)||!self::good(self::request($dir.'/marker.css'),$body))return null;

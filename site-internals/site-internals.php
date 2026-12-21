@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.91
+ * Version: 0.0.92
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -48,18 +48,20 @@ if (function_exists('wp_load_alloptions')) {
     }
     // Security is opt-in. A route proof is an explicit authenticated request;
     // the query flag only gates loading, never authorizes the proof.
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence-only bootstrap hint; Runtime::loginRoute validates capability, method and nonce before any proof write.
+    $uibms_wpi_login_probe_requested=isset($_GET['wpi_login_probe']);
     if (!is_multisite()&&!(defined('UIBMS_WPI_SECURITY_BYPASS')&&UIBMS_WPI_SECURITY_BYPASS)
         &&(isset($uibms_wpi_php_options['uibms_wpi_security'])
-            ||isset($_GET['wpi_login_probe']))) {
+            ||$uibms_wpi_login_probe_requested)) {
         require_once __DIR__.'/src/Security/Policy.php';
         $uibms_wpi_security=Security\Policy::read();
-        if ($uibms_wpi_security['rules']||isset($_GET['wpi_login_probe'])) {
+        if ($uibms_wpi_security['rules']||$uibms_wpi_login_probe_requested) {
             require_once __DIR__.'/src/Security/Runtime.php';
             Security\Runtime::register($uibms_wpi_security);
         }
         unset($uibms_wpi_security);
     }
-    unset($uibms_wpi_php_options);
+    unset($uibms_wpi_php_options,$uibms_wpi_login_probe_requested);
     if(PHP_INT_SIZE>=8&&in_array($uibms_wpi_php_rate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
         // Select before including the collector: unsampled requests do not load it.
         $uibms_wpi_php_selected=false;
