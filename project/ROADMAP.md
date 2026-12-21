@@ -79,6 +79,21 @@ Candidate admin groups (not individually approved): Site Information, Server Inf
 
 No additional feature scope, code changes, new live scans, settings changes, mail, CI dispatch, deployment or commercial release authorized by this roadmap update. Detailed implementation requires separate scope approval; the existing DIA-08/DIA-10 acceptance and security alias blocker remain open.
 
+## DW — native WordPress Dashboard widgets (owner roadmap request, 2026-12-21)
+
+After MOD-01–06, provide optional native Dashboard Home widgets using wp_add_dashboard_widget, existing chart components and per-administrator preferences. Candidate widgets: server resources, PHP performance, database, object cache, OPcache, security, diagnostics, components, automation, site information, and future error logs and change intelligence. Only expose available, enabled and authorized modules; future data sources are not implementation claims.
+
+| Batch | Deliverable |
+|---|---|
+| DW-01 | Native dashboard widget registry |
+| DW-02 | Reuse existing charts and recorded statistics |
+| DW-03 | Administrator widget preferences and native arrangement/hiding |
+| DW-04 | Authenticated AJAX loading and optional bounded visible-only live refresh |
+| DW-05 | Module availability, permissions and lifecycle integration |
+| DW-06 | Performance, accessibility and mobile compatibility validation |
+
+Default to previously collected data with timestamps, scope and unavailable states; no automatic scans, mail, background monitoring or frontend overhead. Load assets only on relevant screens; respect module consent and capability checks. Basic Free widgets and additional paid widgets are proposed, not finalized. Documentation only; implementation requires separate approval.
+
 ## Scope discipline
 
 Return to original DIA sequence. Prioritize explanation, optimization and safe remediation over expanding scanner breadth. [WPDI-06 proposal #56](https://github.com/UIBMS/WPInternals/pull/56) is deferred without implementation approval. Keep existing basic URL/HTTPS diagnostics; reconsider only relevant, bounded public routing or mixed-content observations as part of the future DIA-07 scope. SEO/canonical auditing, unrestricted crawling, heavier malware scanning, expanded infrastructure adapters (INF-006 onward), and scheduled/history extensions are not current alpha blockers. No previously approved functionality is removed by this decision. [Owner-approved refocus](handovers/DIA-05-refocus-2026-12-04.md). Specific later scope requires separate approval; do not silently revive a deferred proposal.
