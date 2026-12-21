@@ -149,11 +149,15 @@ final class Policy
         $held=false;
         try {
             // Fixed SQL, prepared lock name scoped to this site.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped nonblocking advisory lock; cached results would not acquire the lock.
             $held=(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$name))==='1';
             if (!$held) return null;
             return $work();
         } catch (\Throwable $error) {return null;} finally {
-            if ($held) $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));
+            if ($held) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the advisory lock on this same connection, never from cache.
+                $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));
+            }
             $wpdb->suppress_errors($previous);
         }
     }
@@ -163,6 +167,7 @@ final class Policy
     {
         global $wpdb;
         if (!in_array($key,array(self::OPTION,self::ATTEMPTS),true)) return null;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh exact single-row read of one of two allowlisted plugin-owned options under the advisory lock; cached values caused stale autosave confirmation.
         $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s LIMIT 1",$key));
         if ($wpdb->last_error!=='') return null;
         return $raw===null?array():maybe_unserialize($raw);
