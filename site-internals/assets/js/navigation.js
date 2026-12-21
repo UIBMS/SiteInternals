@@ -336,7 +336,7 @@
         const oldView=root.dataset.wpiView,scroll=window.scrollY,active=document.activeElement;
         const href=active&&active.closest&&active.closest('a[href]')?.getAttribute('href');
         const label=active?.getAttribute?.('aria-label'),activeId=active?.id;
-        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section','wpi_plugin_page'].every(k=>url.searchParams.get(k)===committed.searchParams.get(k));
+        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section','wpi_plugin_page'].every(k=>(url.searchParams.get(k)||(k==='wpi_plugin_page'?'1':null))===(committed.searchParams.get(k)||(k==='wpi_plugin_page'?'1':null)));
         const openDetails=new Set(sameSection?[...root.querySelectorAll('details[open]')].map(e=>e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')).filter(Boolean):[]);
         const children=[...next.children].filter(e=>!e.matches('.wpi-header,.wpi-footer')).map(e=>document.importNode(e,true));
         const activeLink=next.querySelector('.wpi-header .wpi-nav a[aria-current="page"]');
@@ -510,7 +510,12 @@
                 (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached'].includes(data.get('wpi_settings_action')));
             if(!valid)return;
         }else if(!postEndpoint(url)||!actions.has(data.get('action'))||data.get('wpi_async')==='1')return;
-        event.preventDefault();if(!write)send(form,url,data,!!direct);
+        event.preventDefault();
+        if(root.dataset.wpiView==='plugins'&&data.get('action')==='wpi_plugin_manage'&&form.hasAttribute('data-wpi-plugin-confirm')){
+            if(!window.confirm(form.dataset.wpiPluginConfirm))return;
+            data.set('wpi_plugin_confirm','1');
+        }
+        if(!write)send(form,url,data,!!direct);
     });
     window.addEventListener('popstate',()=>{
         const u=route(location.href);if(!u){location.reload();return;}

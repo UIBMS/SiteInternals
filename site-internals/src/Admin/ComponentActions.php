@@ -123,7 +123,7 @@ final class ComponentActions
     }
     public static function advisoryAllowed(): bool
     {require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';return ComponentAdvisory::allowed();}
-    private static function advisoryResult(?array $report): void
+    public static function advisoryResult(?array $report): void
     {
         if(!$report){self::e(__('Not checked', 'site-internals'));return;}
         $fresh=$report['state']==='recorded'&&time()-$report['at']<=ComponentAdvisory::MAX_AGE&&$report['source_at']>0&&time()-$report['source_at']<=CoreIntelligence::FRESH_SECONDS;
