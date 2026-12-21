@@ -9,14 +9,14 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
 | Latest software batch | PM/SD asset paths — v0.0.101 marker-scoped .htaccess writes coexist with other writers |
-| Main / demo branch plugin version | 0.0.101 / 0.0.101; identical pinned product tree `bd89f876b4f2bb0564d248789f56d485894f4b61` |
+| Main / demo branch plugin version | 0.0.101 / 0.0.101; demo pinned product tree `bd89f876b4f2bb0564d248789f56d485894f4b61`; main additionally contains inactive PCI-03 controller (not deployed) |
 | Software PRs | [#313](https://github.com/UIBMS/SiteInternals/pull/313) main; [#314](https://github.com/UIBMS/SiteInternals/pull/314) demo |
 | Applicable validation | No CI suite. Exact source review, deployment Python/PHP syntax, package/recovery and read-only demo acceptance passed; live marker save/rollback not exercised. |
 | Live demo | v0.0.101 installed and active at 19:23:32 UTC ([run 50879287704](https://github.com/UIBMS/SiteInternals/actions/runs/50879287704)); all Security choices, original path labels, saved plugin/global custom paths and existing settings preserved; owner retry pending. |
 | Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
-| Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — local 5-version PHP sandbox parity, 84 exact static-class comparisons, manifest/resource probes verified; separate worker recommended. Architecture approval and production gates pending. No product changes. |
+| Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — local 5-version PHP sandbox parity, 84 exact static-class comparisons, manifest/resource probes verified; separate worker recommended. Owner approved isolated-worker direction; [PCI-03 controller foundation](handovers/PCI-03-2026-12-21.md) merged via [#317](https://github.com/UIBMS/SiteInternals/pull/317), PHP 7.4/8.4 local contract checks passed; no production worker, CI or demo deployment. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is owner approval of the PCI-02 isolated-worker architecture before PCI-03. |
+| Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is owner discussion of the Plugin Inspector user interface; PCI-04 isolated worker and profiles await further direction. Native DB and production sandbox acceptance remain pending. |
 
 ## Working state
 
