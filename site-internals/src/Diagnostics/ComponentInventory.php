@@ -248,6 +248,16 @@ final class ComponentInventory
         }
         return array_values($rows);
     }
+    /** Read one installed plugin header, without executing it or walking its directory. */
+    public function installedPluginHeader(string $id,string $version): ?array
+    {
+        if(!FS::relative($id)||substr($id,-4)!=='.php'||!self::stable($version))return null;
+        $roots=self::roots('plugin');
+        if(count($roots)!==1)return null;
+        $row=$this->header($roots[0],$id,'plugin');
+        return $row!==null&&$row['version']===$version&&$this->complete()?$row:null;
+    }
+
     /** Revalidate one retained metadata identity without traversing its directory.
      * Only the recorded header is read; no vendor code is loaded. */
     public function verifyHeader(array $row): bool
