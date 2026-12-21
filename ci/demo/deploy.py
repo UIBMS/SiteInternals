@@ -1170,8 +1170,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.97", "Expected plugin asset paths release.")
-    prior_versions = ("0.0.96",)
+    require(TARGET == "0.0.98", "Expected plugin path preferences release.")
+    prior_versions = ("0.0.97",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1200,10 +1200,7 @@ def main():
         return current
 
     def observe(version, expected_assets, capture=False):
-        # The exact prior .96 package had a known stale Menu::VERSION (.95).
-        # Only the pre-replacement observation accepts that specific mismatch;
-        # the target must match its native header and all asset bytes.
-        display_version = "0.0.95" if capture and version=="0.0.96" else version
+        display_version = version
         public = Client().request("/")
         require(not re.search(rb"<(?:link|script)\\b[^>]+(?:(?:wp|site)-internals/|(?:wp|site)-internals[^>]*\\.(?:css|js))", public, re.I),
                 "Unexpected plugin asset on public homepage.")
@@ -1244,8 +1241,6 @@ def main():
             link = url(page.ids.get(ident, {}).get(attr, ""))
             require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/" + folder + "/" + filename,
                     "Unexpected asset path.")
-            if capture and version=="0.0.96":
-                link += ("&" if "?" in link else "?") + "wpi_verified_release=096"
             require(hashlib.sha256(c.request(link)).hexdigest() == expected_assets[filename], "Deployed asset differs from reviewed archive.")
         for view in ("overview", "database", "runtime", "components", "health", "site_info", "infrastructure", "frontend", "findings", "settings"):
             other_raw = c.request(base + "&wpi_view=" + view)
@@ -1375,20 +1370,26 @@ def main():
                     nonce=fields.get("wpi_plugin_nonce",{}).get("value","")
                     before=fields.get("wpi_plugin_before",{}).get("value","")
                     key=hashlib.sha256(file.encode()).hexdigest()
-                    require(key in groups and operation in ("activate","deactivate","auto","refresh","vulnerability","custom_path")
+                    require(key in groups and operation in ("activate","deactivate","auto","refresh","vulnerability","custom_path","custom_path_toggle")
                             and before in ("0","1") and re.fullmatch(r"[a-zA-Z0-9]{10}",nonce)
                             and f["attrs"].get("method")=="post",
                             "Plugin action form or nonce unavailable.")
                     endpoint(f["attrs"].get("action",""),"/wp-admin/admin-post.php",{})
-                    if operation=="custom_path":
-                        require(re.fullmatch(r"[a-f0-9]{64}",fields.get("wpi_plugin_revision",{}).get("value",""))
-                                and "wpi_plugin_path" in fields,"Plugin asset path form unavailable.")
+                    if operation in ("custom_path","custom_path_toggle"):
+                        require(re.fullmatch(r"[a-f0-9]{64}",fields.get("wpi_plugin_revision",{}).get("value","")),
+                                "Plugin asset path revision unavailable.")
+                        if operation=="custom_path":
+                            require("wpi_plugin_path" in fields and "wpi_plugin_path_enabled" not in fields,
+                                    "Separate plugin path preference form unavailable.")
+                        else:
+                            require(fields.get("wpi_plugin_path_enabled",{}).get("value","")==("0" if before=="1" else "1")
+                                    and "wpi_plugin_path" not in fields,"Independent plugin path toggle unavailable.")
                     found.setdefault(key,set()).add((operation,before))
-                require(set(found)==groups and all(len(ops)==5 and any(op=="custom_path" for op,_ in ops) and any(op=="auto" for op,_ in ops) and any(op=="vulnerability" for op,_ in ops)
+                require(set(found)==groups and all(len(ops)==6 and any(op=="custom_path_toggle" for op,_ in ops) and any(op=="custom_path" for op,_ in ops) and any(op=="auto" for op,_ in ops) and any(op=="vulnerability" for op,_ in ops)
                             and any(op=="refresh" for op,_ in ops) and any(op in ("activate","deactivate") for op,_ in ops)
                             for ops in found.values()),"Missing per-plugin management controls.")
                 for key in groups:
-                    for control in ("activation","auto"):
+                    for control in ("activation","auto","path-toggle"):
                         switch=p.ids.get("wpi-plugin-"+control+"-"+key,{})
                         require(switch.get("role")=="switch" and switch.get("aria-checked") in ("true","false")
                                 and "wpi-plugin-switch" in switch.get("class","").split(),

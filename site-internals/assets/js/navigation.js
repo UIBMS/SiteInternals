@@ -497,6 +497,47 @@
             if(input.isConnected){restore();if(info)info.textContent=t.failed;if(rowStatus)rowStatus.textContent=t.failed;}
         });
     });
+    // Plugin asset preferences use the same change/blur autosave lifecycle as
+    // Security. The separate toggle always submits a confirmed stored path.
+    function pluginPathSwitch(input){
+        return input.closest('.wpi-plugin-custom-path')?.querySelector('[data-wpi-plugin-path-ready]');
+    }
+    function syncPluginPath(input){
+        const toggle=pluginPathSwitch(input);
+        if(toggle)toggle.disabled=toggle.dataset.wpiPluginPathReady!=='1'||input.value!==input.defaultValue;
+    }
+    async function savePluginPath(input,form){
+        const notice=form.querySelector('[data-wpi-plugin-path-status]'),t=window.wpiSecurityUI||{};
+        const toggle=pluginPathSwitch(input);
+        if(input.disabled||input.value===input.defaultValue)return;
+        if(write||moving){input.value=input.defaultValue;syncPluginPath(input);if(notice)notice.textContent=t.wait;return;}
+        if(!form.reportValidity())return;
+        const url=postEndpoint(form.getAttribute('action'));
+        if(!url){if(notice)notice.textContent=t.failed;return;}
+        const data=fields(form,null);
+        input.disabled=true;if(toggle)toggle.disabled=true;
+        if(notice)notice.textContent=t.saving;
+        await send(form,url,data,false);
+        if(input.isConnected){
+            // Do not allow activation from an unconfirmed revision.
+            input.value=input.defaultValue;input.disabled=true;
+            if(toggle)toggle.disabled=true;
+            if(notice)notice.textContent=t.failed;
+        }
+    }
+    root.addEventListener('input',event=>{
+        if(root.dataset.wpiView==='plugins'&&event.target.matches('[data-wpi-plugin-path-field]'))syncPluginPath(event.target);
+    });
+    root.addEventListener('change',event=>{
+        if(root.dataset.wpiView!=='plugins'||!event.target.matches('[data-wpi-plugin-path-field]'))return;
+        const form=event.target.closest('form[data-wpi-plugin-path-save]');
+        if(form)savePluginPath(event.target,form);
+    });
+    root.addEventListener('submit',event=>{
+        if(root.dataset.wpiView!=='plugins'||!event.target.matches('form[data-wpi-plugin-path-save]'))return;
+        const input=event.target.querySelector('[data-wpi-plugin-path-field]');
+        if(input){event.preventDefault();savePluginPath(input,event.target);}
+    });
     root.addEventListener('change',event=>{
         if(root.dataset.wpiView!=='report'||!event.target.matches('#wpi-full-report input[name="wpi_sections[]"]'))return;
         const count=root.querySelector('[data-wpi-report-count]');
