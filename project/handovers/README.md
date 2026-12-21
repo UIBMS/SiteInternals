@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-21 | PCI-01/02 | [Official Plugin Inspector engine audit and proof checkpoint](PCI-01-02-2026-12-21.md) |
 | 2026-12-21 | PM asset paths | [Grouped updates and custom public asset paths](PM-ASSET-PATH-2026-12-21.md) |
 | 2026-12-21 | PM feedback | [Inline plugin maintenance feedback](PM-FEEDBACK-2026-12-21.md) |
 | 2026-12-21 | PM polish | [Collapsed advisory details and consistent plugin controls](PM-POLISH-2026-12-21.md) |
