@@ -8,16 +8,18 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM asset paths — v0.0.96 implementation and v0.0.97 version synchronization; demo installed; alias routing acceptance pending |
-| Main / demo branch plugin version | 0.0.97 / 0.0.97; identical pinned product tree `f9e1dd359e25e20568491258c935fd5df2ee4e15` |
-| Software PRs | [#293](https://github.com/UIBMS/SiteInternals/pull/293), [#295](https://github.com/UIBMS/SiteInternals/pull/295) main; [#294](https://github.com/UIBMS/SiteInternals/pull/294), [#296](https://github.com/UIBMS/SiteInternals/pull/296) demo |
-| Applicable validation | No CI suite. Exact source comparison, deployment PHP syntax, all three version declarations, pinned archive/recovery and ZIP integrity passed; no new live settings mutations. Read-only deployment verification passed; live interaction acceptance pending. |
-| Live demo | v0.0.97 active and dashboard verified at 15:19:27 UTC ([Run 50831921308](https://github.com/UIBMS/SiteInternals/actions/runs/50831921308)); 25 security choices preserved. Owner subsequently reported HTTP 404 when enabling global and individual plugin aliases; live alias acceptance remains pending. |
+| Latest software batch | PM asset paths — v0.0.98 separates path preference autosave and activation; demo installed |
+| Main / demo branch plugin version | 0.0.98 / 0.0.98; identical pinned product tree `4b7378f192ccf58b655ab6edff25e850766a5e41` |
+| Software PRs | [#302](https://github.com/UIBMS/SiteInternals/pull/302) main; [#303](https://github.com/UIBMS/SiteInternals/pull/303) demo |
+| Applicable validation | No CI suite. JavaScript and deployment Python syntax, exact source comparison, deployment PHP syntax, package/recovery and read-only demo acceptance passed; live path interaction not exercised. |
+| Live demo | v0.0.98 installed and active, read-only verified at 17:04:46 UTC ([run 50852961861](https://github.com/UIBMS/SiteInternals/actions/runs/50852961861)); all 25 Security choices and existing settings preserved. Owner interaction review pending. |
 | Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PM asset path correction v0.0.98: owner requested Security-style independent switch and change/blur autosave inside the collapsed per-plugin disclosure. Inactive preferences are saved without server rule mutations; enabling validates the stored path and uses the existing transaction/rollback; disabling retains the preference. Active fields are locked. Existing global and individual rules remain unchanged by deployment. Specific alias errors appear at the originating control. Owner's latest screenshot shows the global plugin alias active; individual routing success remains unverified. No active live alias diagnostics or CI suite. See current handover.
 
 - Alias investigation (2026-12-21): source review confirmed `alias_not_found` requires candidate rule write/readback and a successful original/control request followed by HTTP 404 on the alias. Previous managed rules are restored; the requested setting is not committed. Global plugin alias previously failed before individual aliases existed. Exact 404 origin is not established; no live settings or product changes made. See current handover.
 
