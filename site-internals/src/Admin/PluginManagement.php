@@ -66,12 +66,14 @@ final class PluginManagement
     }
     private static function logo(string $slug,array $record): string
     {
-        // Native cached directory artwork only. No PHP network requests,
-        // third-party image hosts, arbitrary local files or inferred URLs.
-        if($slug===''||!is_array($record['icons']??null))return '';
-        foreach(array('1x','2x','default') as $key){
-            $url=$record['icons'][$key]??'';
-            if(is_string($url)&&strlen($url)<=2048&&preg_match('~\Ahttps://ps\.w\.org/'.preg_quote($slug,'~').'/assets/icon-[a-zA-Z0-9_.-]+\.(?:png|jpe?g|webp)(?:\?[a-zA-Z0-9=&._%-]+)?\z~D',$url))return $url;
+        // Native cached WordPress.org artwork only, including official SVG
+        // rendered as an image (never inline executable markup).
+        $icons=$record['icons']??null;
+        if(is_object($icons))$icons=get_object_vars($icons);
+        if($slug===''||!is_array($icons))return '';
+        foreach(array('svg','2x','1x','default') as $key){
+            $url=$icons[$key]??'';
+            if(is_string($url)&&strlen($url)<=2048&&preg_match('~\Ahttps://ps\.w\.org/'.preg_quote($slug,'~').'/assets/icon(?:-[a-zA-Z0-9_.-]+)?\.(?:svg|png|jpe?g|webp)(?:\?[a-zA-Z0-9=&._%-]+)?\z~D',$url))return $url;
         }
         return '';
     }
@@ -178,26 +180,26 @@ final class PluginManagement
                         </div>
                     </div>
                     <div class="wpi-plugin-action">
-                        <div class="wpi-plugin-action-title"><?php $icon('power'); ?><div><strong><?php esc_html_e('Activation','site-internals'); ?></strong><p class="wpi-muted"><?php echo esc_html(self::selfPlugin($file)?__('Site Internals and its previous package are protected here.','site-internals'):__('Changes can affect site functionality. Review compatibility and recovery access first.','site-internals')); ?></p></div></div>
+                        <div class="wpi-plugin-action-title"><?php $icon('power'); ?><div><strong><?php esc_html_e('Activation','site-internals'); ?></strong><p class="wpi-muted"><?php echo esc_html(self::selfPlugin($file)?__('Site Internals and its previous package are protected here.','site-internals'):__('Activation changes may affect site functionality.','site-internals')); ?></p></div></div>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-wpi-plugin-confirm="<?php echo esc_attr($confirmation); ?>">
                             <?php self::formFields($file,$version,$op,$active?'1':'0',$page); ?>
                             <?php if($canActivate): ?><noscript><label class="wpi-plugin-confirm"><input type="checkbox" name="wpi_plugin_confirm" value="1"><?php esc_html_e('Confirm change','site-internals'); ?></label></noscript><?php endif; ?>
-                            <button id="wpi-plugin-activation-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $active?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Activation','site-internals').' — '.$name); ?>" <?php disabled(!$canActivate); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($active?__('On (Active)','site-internals'):__('Off (Inactive)','site-internals')); ?></span></button>
+                            <button id="wpi-plugin-activation-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $active?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Activation','site-internals').' — '.$name); ?>" <?php disabled(!$canActivate); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($active?__('On','site-internals'):__('Off','site-internals')); ?></span></button>
                         </form>
                     </div>
                     <div class="wpi-plugin-action">
-                        <div class="wpi-plugin-action-title"><?php $icon('refresh'); ?><div><strong><?php esc_html_e('Auto-update','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Stored native preference; hosting or WordPress policies can override it.','site-internals'); ?></p></div></div>
+                        <div class="wpi-plugin-action-title"><?php $icon('refresh'); ?><div><strong><?php esc_html_e('Auto-update','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Hosting or WordPress policies may override this preference.','site-internals'); ?></p></div></div>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'auto',$auto?'1':'0',$page); ?>
                             <button id="wpi-plugin-auto-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $auto?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Auto-update','site-internals').' — '.$name); ?>" <?php disabled(!$canAuto); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($prefs===null?__('Not verified','site-internals'):($auto?__('On','site-internals'):__('Off','site-internals'))); ?></span></button>
                         </form>
                     </div>
                     <div class="wpi-plugin-action">
-                        <div class="wpi-plugin-action-title"><?php $icon('download'); ?><div><strong><?php esc_html_e('Updates','site-internals'); ?></strong><p class="wpi-muted"><?php echo esc_html($offer?sprintf(/* translators: %s: offered version. */__('Cached update offer: %s','site-internals'),$latest):($record&&$latest!==''?__('No newer offer in the cached response.','site-internals'):__('No verified cached update result.','site-internals'))); ?></p><p class="wpi-muted"><?php esc_html_e('WordPress checks all installed plugins together through its native update providers.','site-internals'); ?></p><?php if(is_object($cache)&&isset($cache->last_checked)&&is_numeric($cache->last_checked)&&(int)$cache->last_checked>0): ?><p class="wpi-muted"><?php echo esc_html(sprintf(/* translators: %s: last attempted native update check time. */__('Last check attempt: %s','site-internals'),wp_date(get_option('date_format').' '.get_option('time_format'),(int)$cache->last_checked))); ?></p><?php endif; ?></div></div>
+                        <div class="wpi-plugin-action-title"><?php $icon('download'); ?><div><strong><?php esc_html_e('Updates','site-internals'); ?></strong><p class="wpi-muted"><?php echo esc_html($offer?sprintf(/* translators: %s: offered version. */__('Cached update offer: %s','site-internals'),$latest):($record&&$latest!==''?__('No newer version in the cached response.','site-internals'):__('No verified update result.','site-internals'))); ?></p><p class="wpi-muted wpi-plugin-update-meta"><?php esc_html_e('Checks all installed plugins.','site-internals'); ?><?php if(is_object($cache)&&isset($cache->last_checked)&&is_numeric($cache->last_checked)&&(int)$cache->last_checked>0): ?> <span aria-hidden="true">·</span> <?php echo esc_html(sprintf(/* translators: %s: last attempted native update check time. */__('Last attempted: %s','site-internals'),wp_date(get_option('date_format').' '.get_option('time_format'),(int)$cache->last_checked))); ?><?php endif; ?></p></div></div>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'refresh','0',$page); ?><button id="wpi-plugin-refresh-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-command" <?php disabled(!$canUpdate); ?>><?php $icon('refresh'); esc_html_e('Check for updates','site-internals'); ?></button></form>
                     </div>
                     <div class="wpi-plugin-action">
                         <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
-                        <div class="wpi-plugin-inspector"><button type="button" disabled><?php esc_html_e('Inspect plugin','site-internals'); ?></button><small class="wpi-plugin-planned"><?php esc_html_e('Planned','site-internals'); ?></small></div>
+                        <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" disabled><?php $icon('search'); esc_html_e('Inspect plugin','site-internals'); ?></button><small class="wpi-plugin-planned"><?php esc_html_e('Planned','site-internals'); ?></small></div>
                     </div>
                     <?php PluginAdvisoryView::render($name,$advisoryKey,$key,$advisory,$previous,$advisorySlug!==null,$advisoryAllowed,
                         $target===$key&&is_string($result)?$result:'',static function()use($file,$version,$page,$key,$advisorySlug,$icon){ ?>
