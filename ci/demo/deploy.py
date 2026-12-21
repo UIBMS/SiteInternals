@@ -1135,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.94", "Expected plugin presentation polish release.")
-    prior_versions = ("0.0.93",)
+    require(TARGET == "0.0.95", "Expected plugin inline feedback release.")
+    prior_versions = ("0.0.94",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1358,7 +1358,27 @@ def main():
             fragment=packet["data"].get("html","").encode()
             require(b"<script" not in fragment.lower() and plugin_snapshot(fragment)==plugin_state,
                     "Plugin action controls or states differ in navigation fragment.")
-            print("PASS: Plugins menu, bounded accordions, Security-style switches, per-plugin advisory forms, collapsed defaults, disabled Inspector and matching AJAX; GET only.",flush=True)
+            # Exercise result presentation using read-only query parameters,
+            # never submitting a plugin action or claiming an actual operation.
+            key=sorted(plugin_state)[0]
+            for operation,row,result in (("activate","activation","restricted"),
+                                         ("auto","auto","restricted"),
+                                         ("refresh","refresh","requested")):
+                outcome=c.request(base+"&wpi_view=plugins&wpi_plugin_item="+key+
+                                  "&wpi_plugin_result="+result+"&wpi_plugin_feedback="+operation,
+                                  stage="Read-only plugin result presentation")
+                expected="wpi-plugin-feedback-"+key+"-"+row
+                parsed=Page(outcome)
+                require([k for k in parsed.ids if k.startswith("wpi-plugin-feedback-")]==[expected]
+                        and b'wpi-plugin-result' not in outcome,
+                        "Plugin maintenance notice not isolated to its originating row.")
+                matched=[f for f in re.findall(rb'<form\b[^>]*>.*?</form>',outcome,re.S)
+                         if ('id="'+expected+'"').encode() in f]
+                require(len(matched)==1 and ('id="wpi-plugin-'+row+'-'+key+'"').encode() in matched[0],
+                        "Plugin maintenance feedback not inside the originating control form.")
+                require(("data-wpi-success" in parsed.ids[expected])==(result=="requested"),
+                        "Incorrect expiry marker for plugin result.")
+            print("PASS: Plugins menu, native controls, collapsed defaults, matching AJAX and operation-specific feedback placement/expiry; GET only.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.
