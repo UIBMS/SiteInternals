@@ -273,6 +273,9 @@
         return registry.get(key)();
     }
     function mount(){
+        if(root.dataset.wpiView==='plugins'){
+            for(const image of root.querySelectorAll('.wpi-plugin-logo img'))if(image.complete&&!image.naturalWidth)image.hidden=true;
+        }
         if(root.dataset.wpiView==='security'){
             const info=root.querySelector('[data-security-save-status]');
             if(info)info.textContent=window.wpiSecurityUI?.ready||'Changes save automatically.';
@@ -441,6 +444,9 @@
             if(queuedPop){const target=queuedPop;queuedPop=null;navigate(target,'pop');}
         }
     }
+    root.addEventListener('error',event=>{
+        if(root.dataset.wpiView==='plugins'&&event.target instanceof HTMLImageElement&&event.target.matches('.wpi-plugin-logo img'))event.target.hidden=true;
+    },true);
     root.addEventListener('click',async event=>{
         if(root.dataset.wpiView!=='plugins')return;
         const button=event.target.closest('button[data-wpi-plugin-copy]');
