@@ -1,0 +1,25 @@
+<?php
+namespace UIBMS\WPInternals\Inspector;
+
+if (!defined('ABSPATH')) exit;
+require_once dirname(__DIR__).'/Diagnostics/CoreReportStore.php';
+
+/** Single installation-scoped private claim; no findings/history persistence. */
+interface InspectionJobStore
+{
+    /** Run under a nonblocking exclusive claim. Returns busy/restricted or callback state. */
+    public function exclusive(callable $work): string;
+    public function read(): ?array;
+    public function write(array $job): void;
+}
+
+final class NativeInspectionJobStore implements InspectionJobStore
+{
+    private $store;
+    public function __construct($db)
+    { $this->store=new \UIBMS\WPInternals\Diagnostics\CoreReportStore($db,false,false,false,false,true); }
+    public function exclusive(callable $work): string
+    { return $this->store->exclusive(function()use($work){return $work($this);}); }
+    public function read(): ?array { return $this->store->get('inspection_job'); }
+    public function write(array $job): void { $this->store->put('inspection_job',$job); }
+}

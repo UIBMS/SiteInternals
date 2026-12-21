@@ -187,3 +187,5 @@ add_action('admin_post_wpi_security',static function(){
 
 
 require_once __DIR__.'/src/Admin/PluginManagementRoute.php';
+
+require_once __DIR__.'/src/Admin/PluginInspectionRoute.php';
