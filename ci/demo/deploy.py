@@ -1135,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.90", "Expected native Plugins management permission correction.")
-    prior = "0.0.89"
+    require(TARGET == "0.0.91", "Expected Plugins switches and advisory release.")
+    prior = "0.0.90"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1325,15 +1325,22 @@ def main():
                     nonce=fields.get("wpi_plugin_nonce",{}).get("value","")
                     before=fields.get("wpi_plugin_before",{}).get("value","")
                     key=hashlib.sha256(file.encode()).hexdigest()
-                    require(key in groups and operation in ("activate","deactivate","auto","refresh")
+                    require(key in groups and operation in ("activate","deactivate","auto","refresh","vulnerability")
                             and before in ("0","1") and re.fullmatch(r"[a-zA-Z0-9]{10}",nonce)
                             and f["attrs"].get("method")=="post",
                             "Plugin action form or nonce unavailable.")
                     endpoint(f["attrs"].get("action",""),"/wp-admin/admin-post.php",{})
                     found.setdefault(key,set()).add((operation,before))
-                require(set(found)==groups and all(len(ops)==3 and any(op=="auto" for op,_ in ops)
+                require(set(found)==groups and all(len(ops)==4 and any(op=="auto" for op,_ in ops) and any(op=="vulnerability" for op,_ in ops)
                             and any(op=="refresh" for op,_ in ops) and any(op in ("activate","deactivate") for op,_ in ops)
                             for ops in found.values()),"Missing per-plugin management controls.")
+                for key in groups:
+                    for control in ("activation","auto"):
+                        switch=p.ids.get("wpi-plugin-"+control+"-"+key,{})
+                        require(switch.get("role")=="switch" and switch.get("aria-checked") in ("true","false")
+                                and "wpi-plugin-switch" in switch.get("class","").split(),
+                                "Native-layout Plugin switch unavailable.")
+                    require("wpi-plugin-vulnerability-"+key in p.ids,"Plugin vulnerability control unavailable.")
                 return found
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
             plugin_state=plugin_snapshot(plugin_raw)
@@ -1344,7 +1351,7 @@ def main():
             fragment=packet["data"].get("html","").encode()
             require(b"<script" not in fragment.lower() and plugin_snapshot(fragment)==plugin_state,
                     "Plugin action controls or states differ in navigation fragment.")
-            print("PASS: Plugins menu, bounded accordions, native action forms, disabled Inspector and matching AJAX; GET only.",flush=True)
+            print("PASS: Plugins menu, bounded accordions, Security-style switches, per-plugin advisory forms, disabled Inspector and matching AJAX; GET only.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.

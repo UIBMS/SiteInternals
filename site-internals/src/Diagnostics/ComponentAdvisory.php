@@ -17,8 +17,18 @@ final class ComponentAdvisory
     /** A directory name alone is not proof of a commercial/custom product identity. */
     public static function slug(array $row,?array $cache): ?string
     {
-        if(!ComponentWork::validRow($row)||!$cache||($cache['checked'][$row['id']]??null)!==$row['version'])return null;
-        $kind=$row['kind'];$id=$row['id'];
+        if(!ComponentWork::validRow($row))return null;
+        return self::publicSlug($row['kind'],$row['id'],$row['version'],$cache);
+    }
+    /** Cache-only identity for an installed plugin; never infer a private slug. */
+    public static function installedSlug(string $id,string $version,?array $cache): ?string
+    {
+        if(!LocalFilesystem::relative($id)||substr($id,-4)!=='.php'||!ComponentInventory::stable($version))return null;
+        return self::publicSlug('plugin',$id,$version,$cache);
+    }
+    private static function publicSlug(string $kind,string $id,string $version,?array $cache): ?string
+    {
+        if(!$cache||($cache['checked'][$id]??null)!==$version)return null;
         $slug=$kind==='theme'?$id:(strpos($id,'/')===false?substr($id,0,-4):explode('/',$id)[0]);
         if(!preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D',$slug))return null;
         $item=$cache['response'][$id]??($cache['no_update'][$id]??null);
@@ -111,20 +121,40 @@ final class ComponentAdvisory
             if(!self::allowed())return 'restricted';
             $items=self::candidates();$item=$items[$token]??null;
             if(!$item)return 'restricted';
-            $row=$item['row'];$slug=$item['slug'];$key=self::key($row);
-            $latest=self::map($s->get('advisory_latest'));$usable=self::map($s->get('advisory_usable'));
-            // Revalidate the local identity, and do not send custom/private slugs.
-            if(!(new ComponentInventory())->verifyHeader($row)||$slug===null){$state='identity_unverified';$report=null;}
-            else{
-                // Repeated clicks cannot hammer the provider for the same identity.
-                if(isset($latest[$key])&&time()-$latest[$key]['at']<60)return 'cached';
-                list($state,$report)=CoreIntelligence::queryComponent($row['kind'],$slug,$row['version']);
-            }
-            $data=self::compact($state,$slug??'',$row['version'],$report);
-            if(!self::allowed()||!(new ComponentInventory())->verifyHeader($row)&&$state!=='identity_unverified')return 'restricted';
-            self::saveMap($s,'advisory_latest',$latest,$key,$data);
-            if($state==='recorded')self::saveMap($s,'advisory_usable',$usable,$key,$data);
-            return in_array($state,array('unreachable','rate_limited'),true)?$state:'saved';
+            return self::scanRow($s,$item['row'],$item['slug']);
         });
+    }
+    /** Native plugin-page action: same bounded provider, lock and retained evidence. */
+    public static function scanInstalled(string $id,string $version): string
+    {
+        if(!self::allowed()||is_multisite())return 'restricted';
+        return ComponentWork::store()->exclusive(static function(CoreReportStore $s)use($id,$version){
+            if(!self::allowed()||is_multisite())return 'restricted';
+            require_once ABSPATH.'wp-admin/includes/plugin.php';
+            $plugins=get_plugins();
+            if(($plugins[$id]['Version']??null)!==$version)return 'restricted';
+            $row=(new ComponentInventory())->installedPluginHeader($id,$version);
+            if(!$row||!ComponentWork::validRow($row))return 'restricted';
+            $slug=self::slug($row,ComponentWork::cache('plugin'));
+            if($slug===null)return 'restricted';
+            return self::scanRow($s,$row,$slug);
+        });
+    }
+    private static function scanRow(CoreReportStore $s,array $row,?string $slug): string
+    {
+        $key=self::key($row);
+        $latest=self::map($s->get('advisory_latest'));$usable=self::map($s->get('advisory_usable'));
+        // Revalidate the local identity, and do not send custom/private slugs.
+        if(!(new ComponentInventory())->verifyHeader($row)||$slug===null){$state='identity_unverified';$report=null;}
+        else{
+            // Repeated clicks cannot hammer the provider for the same identity.
+            if(isset($latest[$key])&&time()-$latest[$key]['at']<60)return 'cached';
+            list($state,$report)=CoreIntelligence::queryComponent($row['kind'],$slug,$row['version']);
+        }
+        $data=self::compact($state,$slug??'',$row['version'],$report);
+        if(!self::allowed()||!(new ComponentInventory())->verifyHeader($row)&&$state!=='identity_unverified')return 'restricted';
+        self::saveMap($s,'advisory_latest',$latest,$key,$data);
+        if($state==='recorded')self::saveMap($s,'advisory_usable',$usable,$key,$data);
+        return in_array($state,array('unreachable','rate_limited'),true)?$state:'saved';
     }
 }
