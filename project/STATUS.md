@@ -8,17 +8,19 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM/SD asset paths — v0.0.101 marker-scoped .htaccess writes coexist with other writers |
-| Main / demo branch plugin version | 0.0.101 / 0.0.101; demo pinned product tree `bd89f876b4f2bb0564d248789f56d485894f4b61`; main additionally contains inactive PCI-03 controller (not deployed) |
-| Software PRs | [#313](https://github.com/UIBMS/SiteInternals/pull/313) main; [#314](https://github.com/UIBMS/SiteInternals/pull/314) demo |
-| Applicable validation | No CI suite. Exact source review, deployment Python/PHP syntax, package/recovery and read-only demo acceptance passed; live marker save/rollback not exercised. |
-| Live demo | v0.0.101 installed and active at 19:23:32 UTC ([run 50879287704](https://github.com/UIBMS/SiteInternals/actions/runs/50879287704)); all Security choices, original path labels, saved plugin/global custom paths and existing settings preserved; owner retry pending. |
-| Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
-| Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — local 5-version PHP sandbox parity, 84 exact static-class comparisons, manifest/resource probes verified; separate worker recommended. Owner approved isolated-worker direction; [PCI-03 controller foundation](handovers/PCI-03-2026-12-21.md) merged via [#317](https://github.com/UIBMS/SiteInternals/pull/317), PHP 7.4/8.4 local contract checks passed; no production worker, CI or demo deployment. |
+| Latest software batch | PCI-04/05 — v0.0.102 isolated official PHPCS rulesets and approved inline paginated Plugin Inspector |
+| Main / demo branch plugin version | 0.0.102 / 0.0.102; identical pinned product tree `204c38759376ddc903a9330b5361a52318fa397d` |
+| Software PRs | [#319](https://github.com/UIBMS/SiteInternals/pull/319) main; [#320](https://github.com/UIBMS/SiteInternals/pull/320) demo |
+| Applicable validation | No CI suite. Exact remote source, local PHP 7.4/8.4 controller and syntax, isolated PHP 8.4 fixture, 5/10/20/50 and severity pagination contract; exact package/recovery and read-only demo acceptance passed. Real host worker and live scan not verified. |
+| Live demo | v0.0.102 active at 22:14:24 UTC ([run 50911545443](https://github.com/UIBMS/SiteInternals/actions/runs/50911545443)); existing settings preserved; inline Inspector and filters verified; **0/15 eligible for safe worker attempt**, no scan performed. |
+| Latest software handover | [PCI-04/05](handovers/PCI-04-05-2026-12-21.md) — official ruleset closure, isolated engine, inline UI, local evidence and live host readiness blocker |
+| Current Plugin Inspector work | PCI-01/02 [audit and local proof](handovers/PCI-01-02-2026-12-21.md), PCI-03 [controller](handovers/PCI-03-2026-12-21.md); PCI-04/05 [implemented and deployed](handovers/PCI-04-05-2026-12-21.md), limited official profile coverage, no supported worker confirmed on demo; production acceptance pending. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is owner discussion of the Plugin Inspector user interface; PCI-04 isolated worker and profiles await further direction. Native DB and production sandbox acceptance remain pending. |
+| Next proposed original milestone | Identify and provision compatible demo host worker prerequisites with owner approval; verify native DB, sandbox and explicit single-plugin live scan before production acceptance. PCI-06 storage and PCI-07 Full Site Report remain separate; DIA-09 remains pending. |
 
 ## Working state
+
+- PCI-04/05 v0.0.102: owner-approved inline mockup and severity/5/10/20/50 pagination; pinned isolated rulesets, transient findings, explicit unsupported-host state. Demo active, no eligible worker, no live scan. See current handover.
 
 - PM/SD v0.0.101: owner reported drift refusal after editing .htaccess and approved removing exact byte/prefix restriction on updates. Marker-scoped explicit writes regenerate only the owned section in place, preserving external WordPress/cache/third-party bytes and order. Missing complete markers can be recreated on explicit save; ambiguous markers/foreign nested sections remain protected. Separate active directive evidence comparison and activation verification/rollback retained; no automatic file rewrite on deployment. Owner live retry pending; see consolidated handover.
 
