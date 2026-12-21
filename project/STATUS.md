@@ -8,16 +8,18 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM feedback — v0.0.95; inline plugin maintenance feedback, live deployment verified |
-| Main / demo branch plugin version | 0.0.95 / 0.0.95; identical pinned product tree `1b05a8931a6410044ebd3cd72e85fa44f4e15e64` under site-internals |
-| Software PRs | [#288](https://github.com/UIBMS/SiteInternals/pull/288) main; [#289](https://github.com/UIBMS/SiteInternals/pull/289) demo |
-| Applicable validation | No CI suite. Five-file source comparison, Python/PHP syntax, pinned archive/recovery and ZIP integrity, authenticated GET/fragment, operation-specific feedback placement/expiry marker and preservation verification passed. Browser interaction/visual acceptance pending. |
-| Live demo | v0.0.95 active, verified 2026-12-21 14:44:16 UTC. [Run 50825026659](https://github.com/UIBMS/SiteInternals/actions/runs/50825026659) succeeded after owner confirmed legacy deletion and [demo PR #291](https://github.com/UIBMS/SiteInternals/pull/291) verified absence in complete native inventory. Existing settings preserved. |
-| Latest software handover | [PM feedback](handovers/PM-FEEDBACK-2026-12-21.md) — operation-specific inline maintenance feedback |
+| Latest software batch | PM asset paths — v0.0.96 implementation and v0.0.97 version synchronization; deployment acceptance blocked by login route |
+| Main / demo branch plugin version | 0.0.97 / 0.0.97; identical pinned product tree `f9e1dd359e25e20568491258c935fd5df2ee4e15` |
+| Software PRs | [#293](https://github.com/UIBMS/SiteInternals/pull/293), [#295](https://github.com/UIBMS/SiteInternals/pull/295) main; [#294](https://github.com/UIBMS/SiteInternals/pull/294), [#296](https://github.com/UIBMS/SiteInternals/pull/296) demo |
+| Applicable validation | No CI suite. Exact source comparison, deployment PHP syntax, all three version declarations, pinned archive/recovery and ZIP integrity passed; no new live settings mutations. Full read-only and interaction verification pending. |
+| Live demo | Last confirmed active native v0.0.96 at 15:06:44 UTC ([run 50829563198](https://github.com/UIBMS/SiteInternals/actions/runs/50829563198)); dashboard retained old .95 label. Version correction v0.0.97 [run 50830294810](https://github.com/UIBMS/SiteInternals/actions/runs/50830294810) stopped before upload because standard WordPress login returned no native form. Owner may provide legitimate login route or restore normal login. |
+| Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PM asset paths v0.0.96–.97: owner-approved Auto-update collapsed disclosure, row-local update metadata/action, and closed Custom asset path row with active/inactive status, explicit save/disable. Individual static URL aliases reuse the existing security lock and exact managed .htaccess marker, bounded existing public asset verification, collision checks and rollback; original files, directories, WordPress identities and URLs remain unchanged. Supported layouts only; no automatic enabling. .96 native package confirmed active, dashboard version mismatch stopped validation; .97 synchronizes admin constant and adds packaging version gate, but authentication blocker prevented upload. No CI suite or live alias/maintenance action, no public release. See handover for limitations and precise deployment state.
 
 - PM feedback v0.0.95: route maintenance results by exact plugin and allowlisted originating operation; show beneath Activation, Auto-update, or Check for updates, not Known vulnerabilities. Confirmed successes/check requests expire via existing five-second notice lifecycle; warnings persist. No scan, permissions, native action semantics, other page, or settings changes. First deployment stopped before upload; owner confirmed deleting legacy WP Internals. Demo-only PR #291 allows verified absence in complete native inventory, retaining exact current/legacy activation safeguards; retry deployed v0.0.95 and verified operation feedback markup and expiry markers. No live maintenance or CI; browser interaction acceptance pending.
 
