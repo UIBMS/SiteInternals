@@ -1135,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.89", "Expected native Plugins management release.")
-    prior = "0.0.88"
+    require(TARGET == "0.0.90", "Expected native Plugins management permission correction.")
+    prior = "0.0.89"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()

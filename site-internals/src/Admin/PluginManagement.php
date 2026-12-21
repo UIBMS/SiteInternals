@@ -4,8 +4,10 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) exit;
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentWork.php';
+require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Diagnostics\ComponentWork as Work;
+use UIBMS\WPInternals\Diagnostics\ComponentAccess;
 
 /** Live installed-plugin metadata and explicit native maintenance only.
  * Inspector is a non-operational placeholder; no plugin source inspection. */
@@ -92,7 +94,10 @@ final class PluginManagement
 
     public static function render(callable $icon): void
     {
-        if(!current_user_can('manage_options'))return;
+        if(!ComponentAccess::allowed('components.plugins')){
+            ?><section class="panel"><h2><?php esc_html_e('WordPress Plugins','site-internals'); ?></h2><p><?php esc_html_e('Plugin inventory requires installation-wide plugin administration permissions.','site-internals'); ?></p></section><?php
+            return;
+        }
         require_once ABSPATH.'wp-admin/includes/update.php';
         $plugins=self::installed();
         $activeCount=0;
@@ -191,7 +196,7 @@ final class PluginManagement
 
     public static function handle(): void
     {
-        if(!current_user_can('manage_options')||is_multisite()||RequestInput::server('REQUEST_METHOD','')!=='POST'){
+        if(!ComponentAccess::allowed('components.plugins')||is_multisite()||RequestInput::server('REQUEST_METHOD','')!=='POST'){
             wp_die(esc_html__('Plugin management action restricted.','site-internals'),'',array('response'=>403));return;
         }
         $file=RequestInput::post('wpi_plugin_file','');
