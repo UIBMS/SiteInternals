@@ -155,9 +155,13 @@ final class CoreDiagnosticPanels
             if ($other) self::propertyPanel(__('Additional observations','site-internals'),array_keys($other),$other);
             ?>
             <section class="wpi-core-advisories" <?php if ($canLoad&&!$matching&&$report===null): ?>data-core-preview-url="<?php echo esc_url($url.'&wpi_core_preview=1'); ?>"<?php endif; ?>>
-                <h4><?php echo esc_html(sprintf(__('Advisory findings (%d)','site-internals'),$total)); ?></h4>
+                <h4><?php echo esc_html(sprintf(
+                    /* translators: Number of recorded advisory findings. */
+                    __('Advisory findings (%d)','site-internals'),$total)); ?></h4>
                 <?php if ($matching): ?>
-                    <p class="wpi-muted"><?php echo esc_html(sprintf(__('Saved report recorded %s','site-internals'),DateDisplay::format($report['checked_at']))); ?></p>
+                    <p class="wpi-muted"><?php echo esc_html(sprintf(
+                    /* translators: Formatted date and time when the advisory report was recorded. */
+                    __('Saved report recorded %s','site-internals'),DateDisplay::format($report['checked_at']))); ?></p>
                     <?php self::advisoryRows($report); ?>
                 <?php elseif ($total===0): ?>
                     <p class="wpi-muted"><?php esc_html_e('No applicable advisories were recorded in this result. Coverage may be incomplete.','site-internals'); ?></p>

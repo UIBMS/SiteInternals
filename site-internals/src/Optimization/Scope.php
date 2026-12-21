@@ -22,6 +22,7 @@ final class Scope
         if ($ids===null||$except===null||($scope==='selected'&&!$ids)||($scope!=='selected'&&$ids)) return null;
         if ($check&&strpos($scope,'category:')===0&&!term_exists((int)substr($scope,9),'category')) return null;
         if ($check) foreach (array_merge($ids,$except) as $id) if (Settings::page($id)===null) return null;
+        // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Validated optimizer policy data; matches() uses an in-memory membership test, not WP_Query.
         return array('mode'=>$scope,'include'=>implode(',',$ids),'exclude'=>implode(',',$except));
     }
     public static function valid(array $config): bool {

@@ -27,7 +27,10 @@ final class Runtime
             add_filter('xmlrpc_methods',static function(){return array();},PHP_INT_MAX);
         }
         if (isset($rules['registration'])) add_filter('option_users_can_register','__return_zero',PHP_INT_MAX);
-        if (isset($rules['debug'])&&function_exists('ini_set')) ini_set('display_errors','0');
+        if (isset($rules['debug'])&&function_exists('ini_set')) {
+            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.IniDirectiveDisplay_errors, Squiz.PHP.DiscouragedFunctions.Discouraged -- Explicit opt-in hardening only disables public error display after bootstrap; never enables reporting or changes logging.
+            ini_set('display_errors','0');
+        }
         if (isset($rules['admin_https'])&&strpos((string)get_option('siteurl'),'https://')===0) force_ssl_admin(true);
         if (isset($rules['generator'])) {remove_action('wp_head','wp_generator');add_filter('the_generator','__return_empty_string',PHP_INT_MAX);}
         if (isset($rules['discovery'])) {remove_action('wp_head','rsd_link');remove_action('wp_head','wlwmanifest_link');}

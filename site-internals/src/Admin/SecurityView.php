@@ -96,7 +96,9 @@ final class SecurityView
         if (isset(Policy::ALIASES[$id])||in_array($id,Policy::HOST,true)) {
             $status=ServerRules::status($id,$state);
             if ($status!=='available') return self::serverMessage($status);
-            if (isset(Policy::ALIASES[$id])) return sprintf(__('Static alias: /%s/. Original URLs stay available.','site-internals'),$state['paths'][$id]);
+            if (isset(Policy::ALIASES[$id])) return sprintf(
+                    /* translators: Configured virtual static asset path segment. */
+                    __('Static alias: /%s/. Original URLs stay available.','site-internals'),$state['paths'][$id]);
             return __('Site Internals installs and checks its own reversible server rule on activation. Verification covers a limited synthetic request.','site-internals');
         }
         if ($id==='rate'||$id==='lockout') return __('Select a trusted client address source below. Limits fail open if the address, bounded counter or database lock is unavailable.','site-internals');
