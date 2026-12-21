@@ -118,7 +118,7 @@ final class Policy
         $state=self::read();
         if(!self::valid($state)||!$state['managed'])return array();
         require_once __DIR__.'/ServerRules.php';
-        return ServerRules::matches($state)?array_values(array_intersect(self::HOST,$state['managed'])):array();
+        return ServerRules::matches($state,false)?array_values(array_intersect(self::HOST,$state['managed'])):array();
     }
     public static function loginEligible(string $slug,?array $state=null): bool
     {
@@ -257,7 +257,7 @@ final class Policy
                 $next['paths'][$id]=$slug;
                 $next=self::stageAlias($next,$id);
                 require_once __DIR__.'/ServerRules.php';
-                $status=ServerRules::status($id,$next,$old);
+                $status=ServerRules::status($id,$next);
                 if($status!=='available')return $status;
                 $serverChange=true;
             } elseif ($operation==='toggle'&&in_array($id,self::IDS,true)&&in_array($enabled,array('0','1'),true)) {
@@ -270,7 +270,7 @@ final class Policy
                     }
                     // Old saved preferences may not yet have a prepared rule. Stage
                     // before activation, so a failed route check keeps the draft.
-                    if(isset(self::ALIASES[$id])&&!in_array($id,$old['managed'],true)&&!in_array($id,$old['alias_path_staged'],true)){
+                    if(isset(self::ALIASES[$id])&&!in_array($id,$old['managed'],true)&&(!in_array($id,$old['alias_path_staged'],true)||!ServerRules::present($old))){
                         $prepared=self::stageAlias($old,$id);
                         $staged=self::commitServerState($old,$prepared,$id,false);
                         if($staged!=='saved')return $staged;
@@ -366,7 +366,7 @@ final class Policy
                 // A preference saved on .98 has no staged block. Prepare it
                 // first under the same lock; on activation failure the new
                 // commented section remains, without changing active routes.
-                if($old['plugin_path_format']!=='1'){
+                if($old['plugin_path_format']!=='1'||!ServerRules::present($old)){
                     $prepared=$old;$prepared['plugin_path_format']='1';
                     $staged=self::commitServerState($old,$prepared,'plugin:'.$folder,false);
                     if($staged!=='saved')return $staged;

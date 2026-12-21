@@ -110,13 +110,59 @@ final class ServerRules
         $lines[]=self::END;
         return implode("\n",$lines)."\n";
     }
-    private static function strip(string $raw,array $state): ?string
+    /** Locate only our single complete marker, wherever other writers leave it.
+     * Preserve every byte outside it; never adopt a nested foreign marker. */
+    private static function region(string $raw): ?array
     {
+        $count=preg_match_all('~^[ \t]*#[ \t]*(BEGIN|END)[ \t]+Site Internals Security[ \t]*(?:\r?\n|\z)~m',$raw,$markers,PREG_SET_ORDER|PREG_OFFSET_CAPTURE);
+        // Also detect malformed marker-like lines so we do not create a
+        // second owner or silently absorb a partial section.
+        $candidates=preg_match_all('~^[ \t]*#[ \t]*(?:BEGIN|END)[ \t]+Site Internals Security\b~m',$raw);
+        if($count===false||$candidates!==$count)return null;
+        if($count===0){
+            if(strpos($raw,self::BEGIN)!==false||strpos($raw,self::END)!==false||
+                preg_match('~^[ \t]*#[ \t]*(?:BEGIN|END)[ \t]+Site Internals - ~m',$raw))return null;
+            return array('before'=>'','block'=>'','after'=>$raw);
+        }
+        if($count!==2||$markers[0][1][0]!=='BEGIN'||$markers[1][1][0]!=='END')return null;
+        $start=$markers[0][0][1];$end=$markers[1][0][1]+strlen($markers[1][0][0]);
+        $before=substr($raw,0,$start);
+        // Do not mistake a continuation of an external directive for a marker.
+        if($before!==''&&substr(rtrim(substr($before,0,-1),"\r \t"),-1)==='\\')return null;
+        $block=substr($raw,$start,$end-$start);
+        // A foreign # BEGIN/# END inside our section is ambiguous ownership.
+        // Our named global and individual plugin subsections are comments.
+        $inside=substr($raw,$start+strlen($markers[0][0][0]),$markers[1][0][1]-$start-strlen($markers[0][0][0]));
+        if(preg_match_all('~^[ \t]*#[ \t]*(?:BEGIN|END)[ \t]+([^\r\n]+)[ \t]*(?:\r?\n|\z)~m',$inside,$nested)===false)return null;
+        foreach($nested[1] as $name)if(strpos(trim($name),'Site Internals - ')!==0)return null;
+        return array('before'=>$before,'block'=>$block,'after'=>substr($raw,$end));
+    }
+    /** Evidence comparison, not write permission. Ignore formatting and
+     * explanatory comments, but never treat changed active directives as verified. */
+    private static function directives(string $block,bool $drafts): ?array
+    {
+        $out=array();
+        foreach(explode("\n",$block) as $line){
+            $line=trim($line," \t\r");
+            if($line==='')continue;
+            // Apache line continuations can change the meaning of following lines.
+            if(substr($line,-1)==='\\')return null;
+            if($line[0]==='#'){
+                if(!$drafts||!preg_match('~^#[ \t]*Rewrite(?:Cond|Rule)[ \t]+~',$line))continue;
+                $line='# '.ltrim(substr($line,1)," \t");
+            }
+            $out[]=preg_replace('~[ \t]+~',' ',$line);
+        }
+        return $out;
+    }
+    private static function confirmed(string $raw,array $state,bool $drafts): bool
+    {
+        $region=self::region($raw);if($region===null)return false;
         $block=self::block($state);
-        if($block==='')return strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false?$raw:null;
-        // Only an exact, singular plugin-issued prefix is ours to modify.
-        if(strpos($raw,$block)!==0||substr_count($raw,self::BEGIN)!==1||substr_count($raw,self::END)!==1)return null;
-        return substr($raw,strlen($block));
+        if($region['block']===''||$block==='')return $region['block']===$block;
+        if($region['block']===$block)return true;
+        $actual=self::directives($region['block'],$drafts);
+        return $actual!==null&&$actual===self::directives($block,$drafts);
     }
     public static function pluginSource(string $file,array $plugins): bool
     {
@@ -148,7 +194,7 @@ final class ServerRules
         return true;
     }
     /** No network or filesystem writes: a specific reason for an unavailable control. */
-    public static function status(string $id,array $state,?array $previous=null): string
+    public static function status(string $id,array $state): string
     {
         if(!in_array($id,self::ids(),true)||Policy::bypass())return 'restricted';
         if(isset(self::SLUGS[$id])&&!Policy::pathEligible($id,$state['paths'][$id],$state))return 'path_conflict';
@@ -157,25 +203,25 @@ final class ServerRules
         if(!self::standard($id,$state))return 'asset_layout';
         $raw=self::read($path);
         if($raw===null)return 'host_file';
-        return self::strip($raw,$previous??$state)!==null?'available':'drift';
+        return self::region($raw)!==null?'available':'drift';
     }
     public static function supports(string $id,array $state): bool
     {
         return self::status($id,$state)==='available';
     }
-    public static function matches(array $state): bool
+    public static function matches(array $state,bool $drafts=true): bool
     {
         if(!Policy::hasServerBlock($state))return true;
         $path=self::path();if($path===null)return false;
         $raw=self::read($path);
-        return $raw!==null&&self::strip($raw,$state)!==null;
+        return $raw!==null&&self::confirmed($raw,$state,$drafts);
     }
-    public static function present(array $state): bool
+    public static function present(array $state,bool $drafts=true): bool
     {
         if(!Policy::hasServerBlock($state))return false;
         $root=realpath(ABSPATH);if($root===false)return false;
         $raw=self::read($root.'/.htaccess');
-        return $raw!==null&&self::strip($raw,$state)!==null;
+        return $raw!==null&&self::confirmed($raw,$state,$drafts);
     }
     private static function replace(string $path,string $before,string $after): bool
     {
@@ -354,21 +400,26 @@ final class ServerRules
     {
         $path=self::path();if($path===null)return 'restricted';
         $raw=self::read($path);if($raw===null)return 'restricted';
-        $rest=self::strip($raw,$old);
-        if($rest===null&&!Policy::hasServerBlock($next)&&strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false)return 'saved';
-        if($rest===null)return 'drift';
-        $updated=self::block($next).$rest;
-        if($updated===$raw)return 'saved';
+        $region=self::region($raw);if($region===null)return 'drift';
+        // The submitted settings are authoritative for our marker alone.
+        // An absent complete marker can be rebuilt on an explicit save;
+        // never modify or reorder any unmarked or third-party directives.
+        $block=self::block($next);
+        if($region['block']===''&&!Policy::hasServerBlock($old)&&$block==='')return 'saved';
+        $updated=$region['before'].$block.$region['after'];
+        if($updated===$raw&&!$enable)return 'saved';
         if($enable&&!self::standard($id,$next))return 'asset_layout';
         register_shutdown_function(array(self::class,'recover'));
         try{
             $plan=$enable?self::plan($id,$next):null;
             if($enable&&!$plan)return 'probe_preflight';
             if($enable&&isset($plan['error']))return $plan['error'];
-            self::$pending=array($path,$raw,$updated);
-            if(!self::replace($path,$raw,$updated)){
-                return self::rollback()?'rule_write':'recovery';
-            }
+            if($updated!==$raw){
+                self::$pending=array($path,$raw,$updated);
+                if(!self::replace($path,$raw,$updated)){
+                    return self::rollback()?'rule_write':'recovery';
+                }
+            }elseif(self::read($path)!==$raw)return 'rule_write';
             // Staging comments or removing active rules requires no HTTP.
             if(!$enable)return 'saved';
             // LiteSpeed/Apache may observe a rewritten .htaccess after a short
@@ -401,6 +452,18 @@ final class ServerRules
         $raw=self::read($path);
         if($raw===$before){self::$pending=null;return true;}
         if($raw===$after&&self::replace($path,$after,$before)){self::$pending=null;return true;}
+        // A different plugin may have written outside our marker after the
+        // replacement. Restore our exact preimage without reverting its work.
+        if($raw!==null){
+            $current=self::region($raw);$prior=self::region($before);$written=self::region($after);
+            if($current!==null&&$prior!==null&&$written!==null){
+                if($current['block']===$prior['block']){self::$pending=null;return true;}
+                if($written['block']!==''&&$current['block']===$written['block']){
+                    $restored=$current['before'].$prior['block'].$current['after'];
+                    if(self::replace($path,$raw,$restored)){self::$pending=null;return true;}
+                }
+            }
+        }
         return false;
     }
     public static function recover(): void {try{self::rollback();self::cleanup();}catch(\Throwable $error){}}
@@ -408,11 +471,12 @@ final class ServerRules
     public static function deactivate(array $state): bool
     {
         if(!Policy::hasServerBlock($state))return true;
-        // Lifecycle can be CLI/non-HTTPS; limit to the exact known root marker.
+        // Lifecycle can be CLI/non-HTTPS. Remove only the uniquely marked
+        // section, leaving WordPress and other writers' bytes untouched.
         $root=realpath(ABSPATH);if($root===false)return false;
         $path=$root.'/.htaccess';$raw=self::read($path);if($raw===null)return false;
-        if(strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false)return true;
-        $rest=self::strip($raw,$state);
-        return $rest!==null&&self::replace($path,$raw,$rest);
+        $region=self::region($raw);if($region===null)return false;
+        if($region['block']==='')return true;
+        return self::replace($path,$raw,$region['before'].$region['after']);
     }
 }

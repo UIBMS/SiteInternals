@@ -124,7 +124,7 @@ final class PluginManagement
             'asset_original_unverified'=>__('Static assets were found, but the original public URLs could not be verified. The path remains inactive.','site-internals'),
             'alias_preflight_network'=>__('The proposed asset URL could not be reached for the preliminary check. The path remains inactive.','site-internals'),
             'alias_preflight_claimed'=>__('The proposed asset URL is already handled or denied by the server. Choose a different path.','site-internals'),
-            'drift'=>__('The managed server rules have changed. No changes applied.','site-internals'),
+            'drift'=>__('Site Internals could not identify a single complete rule section. Check its BEGIN and END markers; other server rules were left untouched.','site-internals'),
             'recovery'=>__('Automatic recovery could not be confirmed. Review the security rules before retrying.','site-internals'),
             'stale'=>__('Settings changed. Review the current path and try again.','site-internals'),
             'restricted'=>__('Host or permissions do not permit this change.','site-internals'),
@@ -152,7 +152,7 @@ final class PluginManagement
         $security=Policy::confirmed();
         $pathRevision=Policy::revision($security);
         $rulesPresent=ServerRules::present($security);
-        $pathsVerified=Policy::valid($security)&&$rulesPresent;
+        $pathsVerified=Policy::valid($security)&&($rulesPresent||ServerRules::present($security,false));
         $canPath=Policy::allowed()&&!Policy::bypass()&&current_user_can('activate_plugins');
         $activeCount=0;
         foreach(array_keys($plugins) as $file)if(is_plugin_active($file))++$activeCount;
