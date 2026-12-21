@@ -8,16 +8,18 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM polish — v0.0.94; collapsed vulnerability details and consistent plugin controls |
-| Main / demo branch plugin version | 0.0.94 / 0.0.94; identical pinned product tree `4534e6076924dd92d438b85a45981a807c05c73a` under site-internals |
-| Software PRs | [#285](https://github.com/UIBMS/SiteInternals/pull/285) main; [#286](https://github.com/UIBMS/SiteInternals/pull/286) demo |
-| Applicable validation | No CI suite. Exact seven-file source review, JavaScript/Python syntax, PHP packaging syntax, pinned archive/recovery and ZIP integrity, authenticated GET/fragment closed-disclosure and settings preservation verification passed. Rendered review and active actions pending; local Chromium unavailable. |
-| Live demo | v0.0.94 active, verified 2026-12-21 14:20:31 UTC. [Run 50820452899](https://github.com/UIBMS/SiteInternals/actions/runs/50820452899), job 156841339808 succeeded; settings preserved; no active plugin action submitted. |
-| Latest software handover | [PM polish](handovers/PM-POLISH-2026-12-21.md) — collapsed advisory details and consistent plugin controls |
+| Latest software batch | PM feedback — v0.0.95; inline plugin maintenance feedback, live promotion blocked before upload |
+| Main / demo branch plugin version | 0.0.95 / 0.0.95; identical pinned product tree `1b05a8931a6410044ebd3cd72e85fa44f4e15e64` under site-internals |
+| Software PRs | [#288](https://github.com/UIBMS/SiteInternals/pull/288) main; [#289](https://github.com/UIBMS/SiteInternals/pull/289) demo |
+| Applicable validation | No CI suite. Five-file source comparison, Python syntax, PHP packaging syntax, pinned archive/recovery and ZIP integrity passed; result-presentation live verification pending. |
+| Live demo | Last verified v0.0.94 active. [Run 50822457538](https://github.com/UIBMS/SiteInternals/actions/runs/50822457538) authenticated but stopped before upload because legacy WP Internals identity not confirmed inactive. Owner confirmation needed. |
+| Latest software handover | [PM feedback](handovers/PM-FEEDBACK-2026-12-21.md) — operation-specific inline maintenance feedback |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PM feedback v0.0.95: route maintenance results by exact plugin and allowlisted originating operation; show beneath Activation, Auto-update, or Check for updates, not Known vulnerabilities. Confirmed successes/check requests expire via existing five-second notice lifecycle; warnings persist. No scan, permissions, native action semantics, other page, or settings changes. Source and pinned demo promotion merged; package/auth passed, pre-upload stopped because legacy WP Internals identity was not confirmed inactive. Last verified live v0.0.94. Owner confirmation needed, no active maintenance or CI.
 
 - PM polish v0.0.94: native Known vulnerabilities disclosures default closed for all plugins with leading arrow, visible status/check action, hidden explanatory evidence. Right-aligned native borderless switches, consistent square UIBMS-token buttons, Planned beneath disabled Inspector, compact update metadata and native attempt date; official cached SVG/bitmap artwork when available, generic fallback otherwise. No advisory engine, action semantics, other page, or setting changes. Demo deployment and read-only GET/fragment including all closed disclosure states verified; rendered/interactive review pending. No CI suite or active checks.
 
