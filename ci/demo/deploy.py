@@ -1135,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.96", "Expected plugin asset paths release.")
-    prior_versions = ("0.0.95",)
+    require(TARGET == "0.0.97", "Expected plugin asset paths release.")
+    prior_versions = ("0.0.96",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1165,6 +1165,10 @@ def main():
         return current
 
     def observe(version, expected_assets, capture=False):
+        # The exact prior .96 package had a known stale Menu::VERSION (.95).
+        # Only the pre-replacement observation accepts that specific mismatch;
+        # the target must match its native header and all asset bytes.
+        display_version = "0.0.95" if capture and version=="0.0.96" else version
         public = Client().request("/")
         require(not re.search(rb"<(?:link|script)\\b[^>]+(?:(?:wp|site)-internals/|(?:wp|site)-internals[^>]*\\.(?:css|js))", public, re.I),
                 "Unexpected plugin asset on public homepage.")
@@ -1172,7 +1176,7 @@ def main():
         raw = c.request(base + "&wpi_view=core")
         page = Page(raw)
         root = page.ids.get("wpi-dashboard", {})
-        require(root.get("data-wpi-view") == "core" and root.get("data-wpi-version") == version
+        require(root.get("data-wpi-view") == "core" and root.get("data-wpi-version") == display_version
                 and root.get("data-shape") == "sharp" and root.get("data-palette") == "custom",
                 "Core dashboard/version/theme not confirmed.")
         require(all(k in page.ids for k in ("wpi-core-controls-heading", "wpi-diagnostic-summary", "wpi-diagnostic-workspace")),
@@ -1205,12 +1209,14 @@ def main():
             link = url(page.ids.get(ident, {}).get(attr, ""))
             require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/" + folder + "/" + filename,
                     "Unexpected asset path.")
+            if capture and version=="0.0.96":
+                link += ("&" if "?" in link else "?") + "wpi_verified_release=096"
             require(hashlib.sha256(c.request(link)).hexdigest() == expected_assets[filename], "Deployed asset differs from reviewed archive.")
         for view in ("overview", "database", "runtime", "components", "health", "site_info", "infrastructure", "frontend", "findings", "settings"):
             other_raw = c.request(base + "&wpi_view=" + view)
             other = Page(other_raw)
             require(other.ids.get("wpi-dashboard", {}).get("data-wpi-view") == view
-                    and other.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+                    and other.ids.get("wpi-dashboard", {}).get("data-wpi-version") == display_version
                     and b'class="panel wpi-core-overview"' not in other_raw and "wpi-core-baseline" not in other.ids, "Unexpected other view or Core layout leak.")
             if version == TARGET:
                 if view == "frontend":
@@ -1233,7 +1239,7 @@ def main():
                     for kind in ("page","post"):
                         listing_raw = c.request(base + "&wpi_view=frontend&wpi_frontend_type=" + kind)
                         listing = Page(listing_raw)
-                        require(listing.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                        require(listing.ids.get("wpi-dashboard",{}).get("data-wpi-version")==display_version
                                 and [o.get("value") for o in listing.selects["wpi-frontend-content-type"]["options"] if "selected" in o]==[kind]
                                 and len(listing.selects["wpi-frontend-page"]["options"])<=51
                                 and b"data-frontend-inventory" not in listing_raw,
@@ -1248,7 +1254,7 @@ def main():
             report_raw = c.request(base + "&wpi_view=report")
             report = Page(report_raw)
             require(report.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="report"
-                    and report.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                    and report.ids.get("wpi-dashboard",{}).get("data-wpi-version")==display_version
                     and "wpi-full-report" in report.ids
                     and b'name="action" value="wpi_full_report"' in report_raw
                     and b'name="wpi_report_nonce"' in report_raw
@@ -1268,7 +1274,7 @@ def main():
         alias_keys = ("content","plugins","themes","uploads","includes")
         def security_snapshot(p, body):
             require(p.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="security"
-                    and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                    and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==display_version
                     and "wpi-security" in p.ids and b'data-security-save-status' in body,
                     "WordPress Security workspace unavailable.")
             switches = {k:v for k,v in p.ids.items() if k.startswith("wpi-security-") and v.get("role")=="switch"}
@@ -1317,7 +1323,7 @@ def main():
             def plugin_snapshot(body):
                 p=Page(body)
                 require(p.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="plugins"
-                        and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                        and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==display_version
                         and "wpi-plugin-management" in p.ids and "wpi-plugins-heading" in p.ids
                         and b'data-wpi-nav-key="plugins"' in body,
                         "WordPress Plugins page or navigation unavailable.")
@@ -1406,7 +1412,7 @@ def main():
         # The overall revision changes from a four-section hash to a Core-only hash.
         keys = ("emoji","embeds","dashicons","migrate","blocks","global_styles","revisions","autosave","heartbeat_admin","heartbeat_front")
         def core_snapshot(policy, body):
-            require(policy.ids.get("wpi-dashboard", {}).get("data-wpi-version") == version
+            require(policy.ids.get("wpi-dashboard", {}).get("data-wpi-version") == display_version
                     and policy.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "optimization"
                     and policy.ids.get("wpi-policy-optimization", {}).get("data-opt-policy-section") == "core",
                     "Core optimizer version/section unavailable.")
