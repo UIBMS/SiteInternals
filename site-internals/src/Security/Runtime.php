@@ -39,10 +39,10 @@ final class Runtime
         if (isset($rules['login_errors'])) add_filter('login_errors',static function(){return esc_html__('Login failed. Check your credentials and try again.','site-internals');},PHP_INT_MAX);
         if (isset($rules['rate'])||isset($rules['lockout'])) {require_once __DIR__.'/LoginLimits.php';LoginLimits::register($rules,$state);}
         if (array_intersect_key($rules,array_flip(array('hsts','frame','nosniff','referrer')))) add_filter('wp_headers',array(self::class,'headers'),100);
-        if (array_intersect_key($rules,Policy::ALIASES)) {
+        if (array_intersect_key($rules,Policy::ALIASES)||(Policy::valid($state)&&$state['plugin_paths'])) {
             self::$aliases=array_intersect_key(Policy::aliases($state),$rules);
             require_once __DIR__.'/ServerRules.php';
-            if (self::$aliases&&ServerRules::present($state)) {
+            if ((self::$aliases||$state['plugin_paths'])&&ServerRules::present($state)) {
                 foreach (array('content_url','plugins_url','includes_url','script_loader_src','style_loader_src','wp_get_attachment_url') as $hook) add_filter($hook,array(self::class,'assetUrl'),100);
                 add_filter('wp_calculate_image_srcset',array(self::class,'srcset'),100);
             }
@@ -119,6 +119,12 @@ final class Runtime
         if (strpos($url,$base.'/')!==0) return $url;
         $path=wp_parse_url($url,PHP_URL_PATH);
         if (!is_string($path)||!preg_match('~\A/(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)\z~iD',$path)||preg_match('~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i',$path))return $url;
+        if(Policy::valid(self::$state)&&Policy::rootLayout()){
+            foreach(self::$state['plugin_paths'] as $folder=>$entry){
+                $old='/wp-content/plugins/'.$folder.'/';
+                if(strpos($path,$old)===0)return $base.'/'.$entry['path'].'/'.substr($url,strlen($base.$old));
+            }
+        }
         // Longest specific source wins; the parent does not override child maps.
         foreach(array('plugins','themes','uploads','includes','content') as $id) {
             $old='/'.Policy::ALIASES[$id].'/';
