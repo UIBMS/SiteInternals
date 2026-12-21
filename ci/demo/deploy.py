@@ -1135,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.93", "Expected plugin advisory integrity release.")
-    prior_versions = ("0.0.91", "0.0.92")
+    require(TARGET == "0.0.94", "Expected plugin presentation polish release.")
+    prior_versions = ("0.0.93",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1313,9 +1313,8 @@ def main():
                         and b'data-wpi-nav-key="plugins"' in body,
                         "WordPress Plugins page or navigation unavailable.")
                 groups={k.removeprefix("wpi-plugin-") for k in p.ids if re.fullmatch(r"wpi-plugin-[0-9a-f]{64}",k)}
-                require(0<len(groups)<=50 and b'wpi-plugin-chip' in body
-                        and len(re.findall(rb'<button type="button" disabled>Inspect plugin</button>',body))==len(groups),
-                        "Plugin accordions or disabled Inspector unavailable.")
+                require(0<len(groups)<=50 and b'wpi-plugin-chip' in body,
+                        "Plugin accordions unavailable.")
                 require(body.count(b'class="wpi-plugin-vulnerability-pill"')==len(groups) and b"Vulnerability check recorded. Review the result above." not in body,
                         "Dedicated advisory status pills or removal of redundant notice not confirmed.")
                 found={}
@@ -1342,6 +1341,13 @@ def main():
                                 and "wpi-plugin-switch" in switch.get("class","").split(),
                                 "Native-layout Plugin switch unavailable.")
                     require("wpi-plugin-vulnerability-"+key in p.ids,"Plugin vulnerability control unavailable.")
+                    inspector=p.ids.get("wpi-plugin-inspect-"+key,{})
+                    require(inspector.get("type")=="button" and "disabled" in inspector,
+                            "Planned Inspector must remain disabled.")
+                    disclosure=p.ids.get("wpi-plugin-advisory-details-"+key,{})
+                    require("wpi-plugin-vulnerability-details" in disclosure.get("class","").split()
+                            and "open" not in disclosure,
+                            "Vulnerability details must be present and collapsed by default.")
                 return found
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
             plugin_state=plugin_snapshot(plugin_raw)
@@ -1352,7 +1358,7 @@ def main():
             fragment=packet["data"].get("html","").encode()
             require(b"<script" not in fragment.lower() and plugin_snapshot(fragment)==plugin_state,
                     "Plugin action controls or states differ in navigation fragment.")
-            print("PASS: Plugins menu, bounded accordions, Security-style switches, per-plugin advisory forms, disabled Inspector and matching AJAX; GET only.",flush=True)
+            print("PASS: Plugins menu, bounded accordions, Security-style switches, per-plugin advisory forms, collapsed defaults, disabled Inspector and matching AJAX; GET only.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.

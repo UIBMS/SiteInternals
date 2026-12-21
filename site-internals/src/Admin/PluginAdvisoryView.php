@@ -24,7 +24,7 @@ final class PluginAdvisoryView
         }
         if($report['state']==='recorded'&&time()-$report['at']<=ComponentAdvisory::MAX_AGE&&$report['source_at']>0&&time()-$report['source_at']<=CoreIntelligence::FRESH_SECONDS)
             return array('success',__('No known vulnerabilities','site-internals'),'check');
-        if($report['state']==='no_advisory_list')return array('neutral',__('No advisory data returned','site-internals'),'info');
+        if($report['state']==='no_advisory_list')return array('neutral',__('No advisory data','site-internals'),'info');
         if(in_array($report['state'],array('unreachable','rate_limited','identity_unverified','unverified'),true))
             return array('warning',__('Check unavailable','site-internals'),'warning');
         return array('warning',__('Check incomplete','site-internals'),'warning');
@@ -142,22 +142,24 @@ final class PluginAdvisoryView
         ?>
         <section class="wpi-plugin-vulnerabilities" aria-label="<?php esc_attr_e('Known vulnerabilities','site-internals'); ?>">
             <div class="wpi-plugin-vulnerability-heading">
-                <div class="wpi-plugin-action-title" data-tone="<?php echo esc_attr($tone); ?>"><?php $icon($tone==='danger'?'shield-alert':'shield'); ?><div><strong><?php esc_html_e('Known vulnerabilities','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Check this installed version against public vulnerability advisories.','site-internals'); ?></p></div></div>
+                <div class="wpi-plugin-action-title" data-tone="<?php echo esc_attr($tone); ?>"><div><strong><?php esc_html_e('Known vulnerabilities','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Check this installed version against public vulnerability advisories.','site-internals'); ?></p></div></div>
                 <span class="wpi-plugin-vulnerability-pill" data-tone="<?php echo esc_attr($tone); ?>" role="status"><?php $icon($statusIcon); echo esc_html($status); ?></span>
                 <?php $form(); ?>
             </div>
             <?php if(isset($attemptNote[$outcome])): ?><p class="wpi-plugin-advisory-note" role="status"><?php echo esc_html($attemptNote[$outcome]); ?></p><?php endif; ?>
-            <?php if(!$eligible): ?><p class="wpi-plugin-advisory-note wpi-muted"><?php echo esc_html(!$allowed?__('Unavailable with current permissions or installation scope.','site-internals'):__('Refresh plugin updates to verify the public directory identity. Private plugins are not queried.','site-internals')); ?></p>
-            <?php elseif($report): ?>
-                <details id="wpi-plugin-advisory-details-<?php echo esc_attr($elementKey); ?>" class="wpi-plugin-vulnerability-details" open>
-                    <summary aria-label="<?php esc_attr_e('Show or hide vulnerability check details','site-internals'); ?>"><span class="screen-reader-text"><?php esc_html_e('Vulnerability check details','site-internals'); ?></span></summary>
-                    <?php if($report['state']==='no_advisory_list'): ?><p class="wpi-muted"><?php esc_html_e('The provider supplied no advisory list for this plugin.','site-internals'); ?></p>
-                    <?php elseif($report['state']==='partial'): ?><p class="wpi-muted"><?php esc_html_e('Some advisory records could not be evaluated.','site-internals'); ?></p>
-                    <?php elseif($report['state']==='stale'||time()-$report['at']>ComponentAdvisory::MAX_AGE): ?><p class="wpi-muted"><?php esc_html_e('Older source data — check again for current results.','site-internals'); ?></p><?php endif; ?>
-                    <?php self::details($plugin,$report,$key,$icon); ?>
-                    <?php if($previous&&AdvisoryEvidence::status($key,$previous)!=='mismatch'): ?><details class="wpi-plugin-previous-evidence"><summary><?php esc_html_e('Previous complete result','site-internals'); ?></summary><?php self::details($plugin,$previous,$key,$icon); ?></details><?php endif; ?>
-                </details>
-            <?php endif; ?>
+            <details id="wpi-plugin-advisory-details-<?php echo esc_attr($elementKey); ?>" class="wpi-plugin-vulnerability-details">
+                <summary aria-label="<?php esc_attr_e('Show or hide vulnerability check details','site-internals'); ?>"><span class="screen-reader-text"><?php esc_html_e('Vulnerability check details','site-internals'); ?></span></summary>
+                <div class="wpi-plugin-advisory-body">
+                    <?php if(!$eligible): ?><p class="wpi-muted"><?php echo esc_html(!$allowed?__('Unavailable with current permissions or installation scope.','site-internals'):__('Refresh plugin updates to verify the public directory identity. Private plugins are not queried.','site-internals')); ?></p>
+                    <?php elseif($report): ?>
+                        <?php if($report['state']==='no_advisory_list'): ?><p class="wpi-muted"><?php esc_html_e('The provider supplied no advisory list for this plugin.','site-internals'); ?></p>
+                        <?php elseif($report['state']==='partial'): ?><p class="wpi-muted"><?php esc_html_e('Some advisory records could not be evaluated.','site-internals'); ?></p>
+                        <?php elseif($report['state']==='stale'||time()-$report['at']>ComponentAdvisory::MAX_AGE): ?><p class="wpi-muted"><?php esc_html_e('Older source data — check again for current results.','site-internals'); ?></p><?php endif; ?>
+                        <?php self::details($plugin,$report,$key,$icon); ?>
+                        <?php if($previous&&AdvisoryEvidence::status($key,$previous)!=='mismatch'): ?><details class="wpi-plugin-previous-evidence"><summary><?php esc_html_e('Previous complete result','site-internals'); ?></summary><?php self::details($plugin,$previous,$key,$icon); ?></details><?php endif; ?>
+                    <?php else: ?><p class="wpi-muted"><?php esc_html_e('No vulnerability check recorded for this installed version.','site-internals'); ?></p><?php endif; ?>
+                </div>
+            </details>
             <p class="wpi-plugin-copy-status" role="status" aria-live="polite"></p>
         </section>
         <?php
