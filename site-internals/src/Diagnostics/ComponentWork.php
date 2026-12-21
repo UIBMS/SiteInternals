@@ -107,7 +107,7 @@ final class ComponentWork
         $rows=array();
         foreach($data['rows'] as $r){
             if(!is_array($r)||array_keys($r)!==array('at','op','kind','id','name','before','after','state')||
-                !is_int($r['at'])||$r['at']<=0||$r['at']>time()+300||!in_array($r['op'],array('auto','update','refresh'),true)||
+                !is_int($r['at'])||$r['at']<=0||$r['at']>time()+300||!in_array($r['op'],array('auto','update','refresh','activate','deactivate'),true)||
                 !in_array($r['kind'],array('plugin','theme','both'),true)||!in_array($r['state'],array('started','saved','requested','failed','restricted'),true))throw new \RuntimeException('Invalid maintenance entry');
             foreach(array('id','name','before','after') as $k)if(!is_string($r[$k])||strlen($r[$k])>200||preg_match('/[\x00-\x1f\x7f]/',$r[$k]))throw new \RuntimeException('Invalid maintenance text');
             if($r['at']>=time()-2592000)$rows[]=$r;
@@ -187,6 +187,65 @@ final class ComponentWork
             !is_array($result)||!is_array($result[$id]??null)||self::nativeVersion($r)!==$item['target']||self::activation($r)!==$active)return 'failed';
         return 'saved';
     }
+    /** Live native plugin management. No saved diagnostic inventory or
+     * package download is needed; use the same bounded maintenance ledger. */
+    public static function installedPluginAction(string $id,string $version,string $op,bool $expected): string
+    {
+        if(is_multisite()||!current_user_can('manage_options')||
+            !in_array($op,array('activate','deactivate','auto'),true)||
+            validate_file($id)!==0||strlen($id)>200||strlen($version)>200)return 'restricted';
+        require_once ABSPATH.'wp-admin/includes/plugin.php';
+        require_once ABSPATH.'wp-admin/includes/update.php';
+        $store=self::store();
+        return $store->exclusive(static function(CoreReportStore $s)use($id,$version,$op,$expected){
+            if(is_multisite()||!current_user_can('manage_options'))return 'restricted';
+            wp_clean_plugins_cache(false);
+            $plugins=get_plugins();$plugin=$plugins[$id]??null;
+            if(!is_array($plugin)||($plugin['Version']??null)!==$version||is_wp_error(validate_plugin($id)))return 'restricted';
+            $self=in_array($id,array(self::SELF,'wp-internals/wp-internals.php'),true);
+            if($op==='auto'){
+                $prefs=self::prefs('plugin');
+                if(!current_user_can('update_plugins')||$prefs===null||in_array($id,$prefs,true)!==$expected||
+                    (!$expected&&($self||!wp_is_auto_update_enabled_for_type('plugin'))))return 'restricted';
+                $next=$expected?array_values(array_diff($prefs,array($id))):array_values(array_unique(array_merge($prefs,array($id))));
+                if(count($next)>2000)return 'restricted';
+            }else{
+                $active=is_plugin_active($id);
+                if($self||$active!==$expected||($op==='activate')===$active||
+                    !current_user_can($op==='activate'?'activate_plugin':'deactivate_plugin',$id))return 'restricted';
+                if($op==='activate'&&is_wp_error(validate_plugin_requirements($id)))return 'restricted';
+                if($op==='deactivate'&&class_exists('WP_Plugin_Dependencies')){
+                    // Core dependency initialization is performed only for an
+                    // explicit action, never during list rendering.
+                    \WP_Plugin_Dependencies::initialize();
+                    if(\WP_Plugin_Dependencies::has_active_dependents($id))return 'restricted';
+                }
+            }
+            $row=array('kind'=>'plugin','id'=>$id,'name'=>sanitize_text_field(wp_strip_all_tags((string)($plugin['Name']??$id))));
+            $entry=self::entry($op,$row,$expected?'enabled':'disabled',$expected?'disabled':'enabled','started');
+            self::append($s,$entry);
+            $state='failed';
+            $level=ob_get_level();ob_start();
+            try{
+                if($op==='auto'){
+                    update_site_option('auto_update_plugins',$next);
+                    if(self::prefs('plugin')===$next)$state='saved';
+                }elseif($op==='activate'){
+                    // Native activation validates requirements and runs the
+                    // installed plugin's own activation hooks.
+                    $result=activate_plugin($id,'',false,false);
+                    if(!is_wp_error($result)&&is_plugin_active($id))$state='saved';
+                }else{
+                    deactivate_plugins($id,false,false);
+                    if(!is_plugin_active($id))$state='saved';
+                }
+            }catch(\Throwable $error){$state='failed';}
+            finally{while(ob_get_level()>$level){if(!ob_end_clean())break;}}
+            self::finish($s,$entry,$state);
+            return $state;
+        });
+    }
+
     /** Returns closed state vocabulary. Every actual change has a prior persisted claim. */
     public static function perform(string $category,string $op,array $tokens): string
     {
@@ -225,3 +284,4 @@ final class ComponentWork
         });
     }
 }
+

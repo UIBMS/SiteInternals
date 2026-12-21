@@ -211,8 +211,7 @@ class Client:
             if TARGET == "0.0.64" and data is not None and kind == "application/x-www-form-urlencoded" and q == {"page":["wp-internals"],"wpi_view":["site_info"]}:
                 fields = urllib.parse.parse_qs(data.decode("ascii"))
                 site_info = set(fields) == {"wpi_info_action","wpi_info_nonce"} and fields["wpi_info_action"] == ["refresh"] and len(fields["wpi_info_nonce"]) == 1 and re.fullmatch(r"[a-zA-Z0-9]{10}",fields["wpi_info_nonce"][0]) is not None
-            security = TARGET == "0.0.88" and stage == "Authorized reversible security save" and data is not None and len(data) < 8192 and isinstance(kind,str) and kind.startswith("multipart/form-data; boundary=wpi-security-") and dest.path == "/wp-admin/admin-post.php" and not q
-            require(((data is None or site_info) and dest.path == "/wp-admin/admin.php" and q.get("page") == ["wp-internals"] or security)
+            require(((data is None or site_info) and dest.path == "/wp-admin/admin.php" and q.get("page") == ["wp-internals"])
                     and re.fullmatch(r"[a-zA-Z0-9]{10}", nav_nonce) is not None,
                     "Invalid authorized navigation verification request.")
             headers["X-WPI-Navigation"] = "1"
@@ -1136,8 +1135,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.88", "Expected custom WordPress Security paths correction.")
-    prior = "0.0.87"
+    require(TARGET == "0.0.89", "Expected native Plugins management release.")
+    prior = "0.0.88"
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     _, old_assets = checked_zip(args.recovery_dir / ("site-internals-" + prior + ".zip"), prior, RECOVERY[prior])
     c = Client()
@@ -1259,7 +1258,6 @@ def main():
         security_raw = c.request(base + "&wpi_view=security")
         security = Page(security_raw)
         alias_keys = ("content","plugins","themes","uploads","includes")
-        defaults = dict(zip(alias_keys,("si-resources","si-modules","si-design","si-media","si-libraries")))
         def security_snapshot(p, body):
             require(p.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="security"
                     and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
@@ -1277,8 +1275,8 @@ def main():
                     "Native client settings not confirmed.")
             mode=[o.get("value") for o in p.selects["wpi-security-client"]["options"] if "selected" in o]
             require(len(mode)==1,"Client source selection unavailable.")
-            paths=defaults if version!=TARGET else {k:p.ids.get("wpi-security-path-"+k,{}).get("value") for k in alias_keys}
-            if version == TARGET:
+            paths={k:p.ids.get("wpi-security-path-"+k,{}).get("value") for k in alias_keys}
+            if version in (prior,TARGET):
                 require(all(isinstance(v,str) and re.fullmatch(r"[a-z][a-z0-9-]{2,62}",v) for v in paths.values())
                         and len(set(paths.values()))==5
                         and all("data-security-path" in p.ids.get("wpi-security-path-"+k,{}) for k in alias_keys)
@@ -1305,6 +1303,48 @@ def main():
             require(b"<script" not in fragment.lower() and security_snapshot(Page(fragment),fragment)==(baseline,slug,mode,paths),
                     "Security settings or fragment changed on read.")
             print("PASS: all 25 security choices, login selection and client source preserved; five editable alias paths and AJAX fragment verified.",flush=True)
+        # The new page exposes native inventory and explicit POST controls.
+        # Compare GET and authenticated fragment; never submit a plugin action.
+        if version == TARGET:
+            def plugin_snapshot(body):
+                p=Page(body)
+                require(p.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="plugins"
+                        and p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                        and "wpi-plugin-management" in p.ids and "wpi-plugins-heading" in p.ids
+                        and b'data-wpi-nav-key="plugins"' in body,
+                        "WordPress Plugins page or navigation unavailable.")
+                groups={k.removeprefix("wpi-plugin-") for k in p.ids if re.fullmatch(r"wpi-plugin-[0-9a-f]{64}",k)}
+                require(0<len(groups)<=50 and b'wpi-plugin-chip' in body
+                        and len(re.findall(rb'<button type="button" disabled>Inspect plugin</button>',body))==len(groups),
+                        "Plugin accordions or disabled Inspector unavailable.")
+                found={}
+                for f in p.forms:
+                    if f["fields"].get("action",{}).get("value")!="wpi_plugin_manage":continue
+                    fields=f["fields"];file=fields.get("wpi_plugin_file",{}).get("value","")
+                    operation=fields.get("wpi_plugin_operation",{}).get("value","")
+                    nonce=fields.get("wpi_plugin_nonce",{}).get("value","")
+                    before=fields.get("wpi_plugin_before",{}).get("value","")
+                    key=hashlib.sha256(file.encode()).hexdigest()
+                    require(key in groups and operation in ("activate","deactivate","auto","refresh")
+                            and before in ("0","1") and re.fullmatch(r"[a-zA-Z0-9]{10}",nonce)
+                            and f["attrs"].get("method")=="post",
+                            "Plugin action form or nonce unavailable.")
+                    endpoint(f["attrs"].get("action",""),"/wp-admin/admin-post.php",{})
+                    found.setdefault(key,set()).add((operation,before))
+                require(set(found)==groups and all(len(ops)==3 and any(op=="auto" for op,_ in ops)
+                            and any(op=="refresh" for op,_ in ops) and any(op in ("activate","deactivate") for op,_ in ops)
+                            for ops in found.values()),"Missing per-plugin management controls.")
+                return found
+            plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
+            plugin_state=plugin_snapshot(plugin_raw)
+            nonce=root.get("data-wpi-nav-nonce","")
+            packet=json.loads(c.request(base+"&wpi_view=plugins",nav_nonce=nonce,stage="Read-only Plugins navigation"))
+            require(packet.get("success") is True and packet.get("data",{}).get("version")==version,
+                    "Plugins navigation response unavailable.")
+            fragment=packet["data"].get("html","").encode()
+            require(b"<script" not in fragment.lower() and plugin_snapshot(fragment)==plugin_state,
+                    "Plugin action controls or states differ in navigation fragment.")
+            print("PASS: Plugins menu, bounded accordions, native action forms, disabled Inspector and matching AJAX; GET only.",flush=True)
         # Retired policies are intentionally no longer executable or editable.
         # Compare the surviving visible Core rules, values, scope, and pause state.
         # The overall revision changes from a four-section hash to a Core-only hash.
@@ -1376,126 +1416,11 @@ def main():
         c.verify_monitoring_preferences('0.0.65', capture_existing=capture)
         print("PASS: existing Core session, exact assets, other view isolation and saved settings; GET only.", flush=True)
 
-    def verify_security_save(restore_only=False):
-        """Owner authorized temporary Generic login errors and one compatible
-        alias only; restore the original state with fresh revisions. Never
-        repeat a mutation on an uncertain outcome or log private paths."""
-        location="/wp-admin/admin.php?page=wp-internals&wpi_view=security"
-        allowed_aliases=("plugins","includes","content","themes","uploads")
-        allowed_ids=set(allowed_aliases)|{"login_errors"}
-        results={"saved","stale","review","busy","invalid","unconfirmed","restricted","drift","verification_failed","recovery","host_layout","host_file","asset_layout","path_conflict","probe_preflight","rule_write","control_unverified","alias_network","alias_not_found","alias_denied","alias_unverified"}
-        def get_page():
-            p=Page(c.request(location,stage="Read-only Security save readback"))
-            require(p.ids.get("wpi-dashboard",{}).get("data-wpi-version")==TARGET,"Target security page unavailable.")
-            return p
-        def snapshot(p):
-            switches={k.removeprefix("wpi-security-"):"checked" in v for k,v in p.ids.items() if k.startswith("wpi-security-") and v.get("role")=="switch"}
-            paths={k:p.ids.get("wpi-security-path-"+k,{}).get("value") for k in allowed_aliases}
-            modes=[o.get("value") for o in p.selects["wpi-security-client"]["options"] if "selected" in o]
-            require(len(switches)==25 and all(isinstance(v,str) for v in paths.values()) and len(modes)==1,"Security readback unavailable.")
-            return switches,paths,p.ids["wpi-security-slug"]["value"],modes[0]
-        def post(p, operation, key, value):
-            require(key in allowed_ids and ((operation=="toggle" and value in ("0","1")) or (operation=="alias_path" and key in allowed_aliases and re.fullmatch(r"[a-z][a-z0-9-]{2,62}",value))),"Unauthorized save refused.")
-            forms=[f for f in p.forms if f["fields"].get("action",{}).get("value")=="wpi_security"
-                   and f["fields"].get("wpi_security_action",{}).get("value")==operation
-                   and f["fields"].get("wpi_security_id",{}).get("value")==key]
-            require(len(forms)==1,"Expected exact security form missing.")
-            form=forms[0];u,q=endpoint(form["attrs"].get("action",""),"/wp-admin/admin-post.php",{})
-            require(not q and form["attrs"].get("method")=="post","Unexpected security form action.")
-            names=("action","wpi_security_action","wpi_security_id","wpi_security_revision","wpi_security_nonce")
-            values={k:form["fields"][k]["value"] for k in names}
-            require(re.fullmatch(r"[a-f0-9]{64}",values["wpi_security_revision"]) and re.fullmatch(r"[a-zA-Z0-9]{10}",values["wpi_security_nonce"]),"Invalid save nonce or revision.")
-            values["wpi_security_enabled" if operation=="toggle" else "wpi_security_slug"]=value
-            boundary="wpi-security-"+secrets.token_hex(18)
-            body=b"".join(("--"+boundary+'\r\nContent-Disposition: form-data; name="'+k+'"\r\n\r\n'+v+"\r\n").encode() for k,v in values.items())+("--"+boundary+"--\r\n").encode()
-            nonce=p.ids["wpi-dashboard"]["data-wpi-nav-nonce"]
-            packet=json.loads(c.request(u,data=body,kind="multipart/form-data; boundary="+boundary,referer=location,stage="Authorized reversible security save",nav_nonce=nonce))
-            require(packet.get("success") is True and packet.get("data",{}).get("version")==TARGET,"Security AJAX save response unavailable.")
-            dest,q=endpoint(packet["data"].get("location",""),"/wp-admin/admin.php",{"page":"wp-internals","wpi_view":"security","wpi_security_item":key})
-            result=q.get("wpi_security_result",["unknown"])[0]
-            print("SECURITY SAVE: "+key+" "+operation+" "+(result if result in results else "unknown"),flush=True)
-            return result
-        def compare(p, key, on=None, path=None):
-            switches,paths,slug,mode=snapshot(p)
-            wanted_switches=dict(initial[0]);wanted_paths=dict(initial[1])
-            if on is not None:wanted_switches[key]=on
-            if path is not None:wanted_paths[key]=path
-            require((switches,paths,slug,mode)==(wanted_switches,wanted_paths,initial[2],initial[3]),"Security readback differs from the authorized expected state; no unrelated setting will be overwritten.")
-        # Each operation uses a new GET and actual authenticated form revision.
-        # On an uncertain result, read state; restore only the explicitly changed
-        # row if every unrelated value still equals the initial baseline.
-        p=get_page();initial=snapshot(p)
-        if restore_only:
-            # Follow-up to the specifically authorized failed v0.0.88 check.
-            # Only plugins path was temporarily edited, original v0.0.87
-            # fixed path was si-modules. Never overwrite another owner value.
-            key="plugins";current=initial[1][key]
-            require(not initial[0][key],"Plugin alias unexpectedly enabled; no restoration attempted.")
-            if current=="si-modules":
-                print("PASS: original plugin alias path already restored; no POST.",flush=True)
-                return True
-            require(re.fullmatch(r"si-verify-[a-f0-9]{16}",current),"Plugin alias path changed outside authorized temporary value; no restoration attempted.")
-            status=p.ids["wpi-security-"+key].get("data-security-availability")
-            print("SECURITY ALIAS HOST STATUS: "+(status if status in results or status=="available" else "unknown"),flush=True)
-            # Path preference is independent of host availability while off.
-            # This does not write or remove server rules.
-            outcome=post(p,"alias_path",key,"si-modules")
-            saved=get_page();state=snapshot(saved)
-            wanted=dict(initial[1]);wanted[key]="si-modules"
-            require(state==(initial[0],wanted,initial[2],initial[3]),"Original alias path restoration not confirmed by fresh readback.")
-            status=saved.ids["wpi-security-"+key].get("data-security-availability")
-            print("SECURITY ALIAS HOST STATUS AFTER RESTORE: "+(status if status in results or status=="available" else "unknown"),flush=True)
-            print("PASS: original plugin alias path restored; switch remains off and all other security selections unchanged.",flush=True)
-            return True
-        key="login_errors";old=initial[0][key]
-        require("disabled" not in p.ids["wpi-security-"+key],"Generic login errors switch unavailable.")
-        generic_ok=False
-        try:
-            outcome=post(p,"toggle",key,"0" if old else "1")
-            p=get_page();compare(p,key,on=not old)
-            require(outcome=="saved","Generic login errors save not confirmed.")
-            generic_ok=True
-        finally:
-            p=get_page();actual=snapshot(p)[0][key]
-            compare(p,key,on=actual)
-            if actual!=old:
-                require(post(p,"toggle",key,"1" if old else "0")=="saved","Generic login errors restore not confirmed.")
-            compare(get_page(),key)
-        if generic_ok:print("PASS: Generic login errors switched, persisted on fresh GET and original setting restored.",flush=True)
-        p=get_page()
-        avail=[k for k in allowed_aliases if not initial[0][k] and "disabled" not in p.ids["wpi-security-"+k] and p.ids["wpi-security-"+k].get("data-security-availability")=="available"]
-        if not avail:
-            print("SECURITY ALIAS RESTRICTED: no inactive compatible alias available; no alias mutation attempted.",flush=True)
-            return False
-        key=avail[0];old_path=initial[1][key];temporary="si-verify-"+secrets.token_hex(8)
-        alias_ok=False
-        try:
-            require(post(p,"alias_path",key,temporary)=="saved","Custom alias path save not confirmed.")
-            p=get_page();compare(p,key,path=temporary)
-            outcome=post(p,"toggle",key,"1")
-            p=get_page();actual=snapshot(p)[0][key];compare(p,key,on=actual,path=temporary)
-            alias_ok=outcome=="saved" and actual
-        finally:
-            p=get_page();state=snapshot(p);actual=state[0][key];path=state[1][key]
-            require(path in (old_path,temporary),"Alias path changed externally; automatic restore refused.")
-            compare(p,key,on=actual,path=path)
-            if actual:
-                require(post(p,"toggle",key,"0")=="saved","Temporary alias disable not confirmed.")
-                p=get_page();compare(p,key,on=False,path=path)
-            if path!=old_path:
-                require(post(p,"alias_path",key,old_path)=="saved","Original alias path restore not confirmed.")
-            p=get_page();compare(p,key)
-            require(p.ids["wpi-security-"+key].get("data-security-availability")=="available","Alias setting restored but exact server-rule ownership is not confirmed; inspect before retrying.")
-        if alias_ok:print("PASS: one custom alias saved, enabled with plugin verification, persisted and original switch/path restored.",flush=True)
-        else:print("SECURITY ALIAS NOT VERIFIED: original switch and path restored; see classified save outcome.",flush=True)
-        return alias_ok
-
     current = identities()
     c.preflight()
     if current["version"] == TARGET:
-        verify_security_save(restore_only=True)
         observe(TARGET, assets, capture=True)
-        print("DEPLOYMENT VERIFIED: already active; authorized temporary alias path restored; alias URL activation remains unverified.", flush=True)
+        print("DEPLOYMENT VERIFIED: already active; read-only observation only.", flush=True)
         return
     observe(prior, old_assets, capture=True)
     if args.preflight:
@@ -1507,10 +1432,8 @@ def main():
         raise AutomationPreservationStop("Activation lost during replacement; no reactivation attempted.")
     require(identities()["version"] == TARGET, "Exclusive activation not confirmed.")
     observe(TARGET, assets)
-    alias_ok=verify_security_save()
     require(identities()["version"] == TARGET, "Final active identity not confirmed.")
-    print("DEPLOYMENT VERIFIED: btcy.eu Site Internals " + TARGET + "; in-place replacement; authorized reversible security checks restored original settings.", flush=True)
-    if not alias_ok:raise Stop("Security alias functional verification incomplete; deployment active and original settings restored.")
+    print("DEPLOYMENT VERIFIED: btcy.eu Site Internals " + TARGET + "; in-place replacement; existing settings preserved; read-only Plugins verification.", flush=True)
 
 if __name__ == "__main__":
     try:
