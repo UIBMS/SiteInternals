@@ -42,7 +42,7 @@ final class Runtime
         if (array_intersect_key($rules,Policy::ALIASES)||(Policy::valid($state)&&$state['plugin_paths'])) {
             self::$aliases=array_intersect_key(Policy::aliases($state),$rules);
             require_once __DIR__.'/ServerRules.php';
-            if ((self::$aliases||$state['plugin_paths'])&&ServerRules::present($state)) {
+            if ((self::$aliases||$state['plugin_paths'])&&ServerRules::present($state,false)) {
                 foreach (array('content_url','plugins_url','includes_url','script_loader_src','style_loader_src','wp_get_attachment_url') as $hook) add_filter($hook,array(self::class,'assetUrl'),100);
                 add_filter('wp_calculate_image_srcset',array(self::class,'srcset'),100);
             }
