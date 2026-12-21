@@ -47,10 +47,11 @@ final class ServerRules
     private static function block(array $state): string
     {
         $ids=array_intersect(self::ids(),$state['managed']);
-        if(!$ids&&!$state['plugin_paths'])return '';
+        if(!Policy::hasServerBlock($state))return '';
+        $named=($state['plugin_path_format']??'0')==='1';
         $lines=array(self::BEGIN);
         if(in_array('directory_listing',$ids,true))$lines[]='Options -Indexes';
-        $lines[]='RewriteEngine On';
+        if($ids||$state['plugin_paths'])$lines[]='RewriteEngine On';
         if(in_array('upload_execution',$ids,true)){
             // Deny common executable extensions, including path-info and
             // multi-extension names. Never execute a probe or modify uploads.
@@ -75,16 +76,27 @@ final class ServerRules
             $prefix=in_array($id,$state['absolute'],true)?'/':'';
             $lines[]='RewriteRule ^'.$slug.'/('.$safe.')$ '.$prefix.$source.'/$1 [L,NC]';
         }
-        foreach($state['plugin_paths'] as $folder=>$entry){
+        $entries=$state['plugin_paths'];
+        if($named)$entries+=$state['plugin_path_drafts']??array();
+        if($named&&$entries){ksort($entries,SORT_STRING);$lines[]='# BEGIN Site Internals - Plugin Asset Paths';}
+        foreach($entries as $folder=>$entry){
+            $active=isset($state['plugin_paths'][$folder]);
+            if($named){
+                $lines[]='# BEGIN Site Internals - '.$folder;
+                $lines[]='# /'.$entry['path'].'/ - '.($active?'Active':'Inactive');
+            }
+            $prefix=$active?'':'# ';
             $source='wp-content/plugins/'.$folder;
             $segment='[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
             $safe='(?!(?:.*\.)?(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$))(?:(?:'.$segment.')/)*'.$segment.'\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)';
-            $lines[]='RewriteCond %{REQUEST_FILENAME} !-f';
-            $lines[]='RewriteCond %{REQUEST_FILENAME} !-d';
-            $lines[]='RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
-            $lines[]='RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
-            $lines[]='RewriteRule ^'.$entry['path'].'/('.$safe.')$ /'.$source.'/$1 [L,NC]';
+            $lines[]=$prefix.'RewriteCond %{REQUEST_FILENAME} !-f';
+            $lines[]=$prefix.'RewriteCond %{REQUEST_FILENAME} !-d';
+            $lines[]=$prefix.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
+            $lines[]=$prefix.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
+            $lines[]=$prefix.'RewriteRule ^'.$entry['path'].'/('.$safe.')$ /'.$source.'/$1 [L,NC]';
+            if($named)$lines[]='# END Site Internals - '.$folder;
         }
+        if($named&&$entries)$lines[]='# END Site Internals - Plugin Asset Paths';
         $lines[]=self::END;
         return implode("\n",$lines)."\n";
     }
@@ -143,14 +155,14 @@ final class ServerRules
     }
     public static function matches(array $state): bool
     {
-        if(!$state['managed']&&!$state['plugin_paths'])return true;
+        if(!Policy::hasServerBlock($state))return true;
         $path=self::path();if($path===null)return false;
         $raw=self::read($path);
         return $raw!==null&&self::strip($raw,$state)!==null;
     }
     public static function present(array $state): bool
     {
-        if(!$state['managed']&&!$state['plugin_paths'])return false;
+        if(!Policy::hasServerBlock($state))return false;
         $root=realpath(ABSPATH);if($root===false)return false;
         $raw=self::read($root.'/.htaccess');
         return $raw!==null&&self::strip($raw,$state)!==null;
@@ -224,34 +236,64 @@ final class ServerRules
     /** A disposable probe validates a specific route, not every server path.
      * Only the explicit toggle triggers requests. No credentials or real
      * sensitive file content are requested. */
-    /** Read-only, bounded verification of one existing public stylesheet or script. */
+    /** Prefer static asset directories before large libraries or vendor trees.
+     * Bounded local inventory only; never traverse symlinks or write plugin files. */
+    private static function pluginCandidates(string $dir): array
+    {
+        $queue=array();
+        foreach(array('assets/css','assets/js','assets/client/blocks','assets/client','assets','css','js','build','dist','public','static') as $name){
+            $path=$dir.'/'.$name;
+            if(is_dir($path)&&realpath($path)===$path&&!is_link($path))$queue[]=$path;
+        }
+        $queue[]=$dir;$seen=array();$files=array();$groups=array();$visited=0;
+        while($queue&&$visited<1600&&count($files)<32){
+            $path=array_shift($queue);
+            if(isset($seen[$path])||realpath($path)!==$path||is_link($path))continue;
+            $seen[$path]=true;$inDirectory=0;$foundHere=0;
+            try{
+                $iterator=new \FilesystemIterator($path,\FilesystemIterator::SKIP_DOTS);
+                foreach($iterator as $item){
+                    if(++$visited>1600||++$inDirectory>256||count($files)>=32)break;
+                    if($item->isLink())continue;
+                    $full=$item->getPathname();$relative=substr($full,strlen($dir)+1);
+                    if(!preg_match('~\A(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z~D',$relative)||preg_match('~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i',$relative))continue;
+                    if($item->isDir()){
+                        if(substr_count($relative,'/')<7&&count($queue)<160&&!isset($seen[$full]))$queue[]=$full;
+                        continue;
+                    }
+                    if(!$item->isFile()||realpath($full)!==$full||$item->getSize()<1||$item->getSize()>=65536||!preg_match('/\.(css|js|mjs)$/i',$relative,$m))continue;
+                    if($foundHere>=8||isset($files[$relative]))continue;
+                    ++$foundHere;
+                    $files[$relative]=strtolower($m[1])==='css'?array('text/css'):array('text/javascript','application/javascript','application/x-javascript');
+                    $groups[$path][]=$relative;
+                }
+            }catch(\UnexpectedValueException $error){continue;}
+        }
+        // Give each discovered asset directory a chance within the HTTP budget.
+        $ordered=array();
+        for($index=0;$index<8;$index++)foreach($groups as $group)if(isset($group[$index]))$ordered[$group[$index]]=$files[$group[$index]];
+        return $ordered;
+    }
+    /** Verify one bounded, already-public stylesheet or script. */
     private static function pluginPlan(string $folder,array $next): ?array
     {
         $entry=$next['plugin_paths'][$folder]??null;if(!$entry)return null;
         $source='wp-content/plugins/'.$folder;
         $dir=realpath(ABSPATH).'/'.$source;$token=bin2hex(random_bytes(12));
-        $queue=array(array($dir,0));$visited=0;$requests=0;
-        while($queue&&$visited<300&&$requests<3){
-            list($path,$depth)=array_shift($queue);
-            $iterator=new \FilesystemIterator($path,\FilesystemIterator::SKIP_DOTS);
-            foreach($iterator as $item){
-                if(++$visited>300||$requests>=3)break;
-                if($item->isLink())continue;
-                $full=$item->getPathname();$relative=substr($full,strlen($dir)+1);
-                if(!preg_match('~\A(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z~D',$relative)||preg_match('~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i',$relative))continue;
-                if($item->isDir()&&$depth<4){$queue[]=array($full,$depth+1);continue;}
-                if(!$item->isFile()||realpath($full)!==$full||$item->getSize()<1||$item->getSize()>=65536||!preg_match('/\.(css|js|mjs)$/i',$relative,$m))continue;
-                $types=strtolower($m[1])==='css'?array('text/css'):array('text/javascript','application/javascript','application/x-javascript');
-                ++$requests;$original=self::request($source.'/'.$relative.'?wpi_probe=before-'.$token);
-                if(!$original||$original['code']!==200||$original['body']===''||strlen($original['body'])>=65536||!in_array(trim(explode(';',$original['type'])[0]),$types,true))continue;
-                // Reject an already claimed URL before changing the marker.
-                $before=self::request($entry['path'].'/'.$relative.'?wpi_probe=before-'.$token);
-                if(!$before||$before['code']!==404)return null;
-                // Existing public asset is the unchanged control; no new probe file.
-                return array('control'=>$source.'/'.$relative.'?wpi_probe=after-'.$token,'body'=>$original['body'],'test'=>$entry['path'].'/'.$relative.'?wpi_probe='.$token,'expect'=>'match','compare'=>$original['body'],'sibling'=>'','types'=>$types);
-            }
+        $files=self::pluginCandidates($dir);
+        if(!$files)return array('error'=>'asset_discovery');
+        $requests=0;
+        foreach($files as $relative=>$types){
+            if(++$requests>6)break;
+            $original=self::request($source.'/'.$relative.'?wpi_probe=before-'.$token);
+            if(!$original||$original['code']!==200||$original['body']===''||strlen($original['body'])>=65536||!in_array(trim(explode(';',$original['type'])[0]),$types,true))continue;
+            // Do not take over a URL already serving content or a denied route.
+            $before=self::request($entry['path'].'/'.$relative.'?wpi_probe=before-'.$token);
+            if(!$before)return array('error'=>'alias_preflight_network');
+            if($before['code']!==404)return array('error'=>'alias_preflight_claimed');
+            return array('control'=>$source.'/'.$relative.'?wpi_probe=after-'.$token,'body'=>$original['body'],'test'=>$entry['path'].'/'.$relative.'?wpi_probe='.$token,'expect'=>'match','compare'=>$original['body'],'sibling'=>'','types'=>$types);
         }
-        return null;
+        return array('error'=>'asset_original_unverified');
     }
     private static function plan(string $id,array $next): ?array
     {
@@ -303,7 +345,7 @@ final class ServerRules
         $path=self::path();if($path===null)return 'restricted';
         $raw=self::read($path);if($raw===null)return 'restricted';
         $rest=self::strip($raw,$old);
-        if($rest===null&&!$next['managed']&&!$next['plugin_paths']&&strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false)return 'saved';
+        if($rest===null&&!Policy::hasServerBlock($next)&&strpos($raw,self::BEGIN)===false&&strpos($raw,self::END)===false)return 'saved';
         if($rest===null)return 'drift';
         $updated=self::block($next).$rest;
         if($updated===$raw)return 'saved';
@@ -312,11 +354,12 @@ final class ServerRules
         try{
             $plan=$enable?self::plan($id,$next):null;
             if($enable&&!$plan)return 'probe_preflight';
+            if($enable&&isset($plan['error']))return $plan['error'];
             self::$pending=array($path,$raw,$updated);
             if(!self::replace($path,$raw,$updated)){
                 return self::rollback()?'rule_write':'recovery';
             }
-            // Removing our exact rules restores the original directives even if HTTP is unavailable.
+            // Staging comments or removing active rules requires no HTTP.
             if(!$enable)return 'saved';
             // LiteSpeed/Apache may observe a rewritten .htaccess after a short
             // delay. Only retry bounded, anonymous GET verification, never the
@@ -354,7 +397,7 @@ final class ServerRules
     /** Lifecycle removal is local only, no live probes or resetting third-party rules. */
     public static function deactivate(array $state): bool
     {
-        if(!$state['managed']&&!$state['plugin_paths'])return true;
+        if(!Policy::hasServerBlock($state))return true;
         // Lifecycle can be CLI/non-HTTPS; limit to the exact known root marker.
         $root=realpath(ABSPATH);if($root===false)return false;
         $path=$root.'/.htaccess';$raw=self::read($path);if($raw===null)return false;
