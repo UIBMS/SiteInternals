@@ -8,17 +8,19 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM asset paths — v0.0.99 stages named, commented server rules on preference save; demo installed |
-| Main / demo branch plugin version | 0.0.99 / 0.0.99; identical pinned product tree `be1979893195f21b2f51407d97e2892a5cd5baf0` |
-| Software PRs | [#306](https://github.com/UIBMS/SiteInternals/pull/306) main; [#307](https://github.com/UIBMS/SiteInternals/pull/307) demo |
-| Applicable validation | No CI suite. Exact source comparison, deployment Python/PHP syntax, package/recovery and read-only demo acceptance passed; live path interaction not exercised. |
-| Live demo | v0.0.99 installed and active, read-only verified at 18:52:30 UTC ([run 50873462817](https://github.com/UIBMS/SiteInternals/actions/runs/50873462817)); saved plugin path names/switch states, all 25 Security choices and existing settings preserved. Owner interaction review pending. |
+| Latest software batch | PM/SD asset paths — v0.0.100 extends staged named rewrite rules to global WordPress paths and labels original/custom URLs |
+| Main / demo branch plugin version | 0.0.100 / 0.0.100; identical pinned product tree `5eb4934f906079a7808f36285a6bc08d551e14b0` |
+| Software PRs | [#310](https://github.com/UIBMS/SiteInternals/pull/310) main; [#311](https://github.com/UIBMS/SiteInternals/pull/311) demo |
+| Applicable validation | No CI suite. Exact source review, deployment Python/PHP syntax, package/recovery and read-only demo acceptance passed; live path interaction not exercised. |
+| Live demo | v0.0.100 installed and active at 19:08:31 UTC ([run 50876411484](https://github.com/UIBMS/SiteInternals/actions/runs/50876411484)); all 25 Security choices, original path labels, saved plugin/global custom paths and existing settings preserved; owner interaction review pending. |
 | Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
 | Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — source audit complete; owner approved engine proof; execution blocked (PHP/Composer unavailable). No product changes. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is PCI-02 runtime isolation/parity proof in disposable PHP environment. |
 
 ## Working state
+
+- PM/SD asset path correction v0.0.100: global Security path preference saves now prepare named, commented static rewrite directives in the same exact managed marker; enable uses explicit verification, failure restores staged comments, and disable retains the path. Original and custom public URL paths shown beside one another with plain-language file labels. Legacy server rules unchanged on installation; explicit global path change prepares the new section. Existing plugin management remains unchanged. See consolidated handover; active live route acceptance remains pending.
 
 - PM asset path correction v0.0.99: path preference saves atomically prepare named, commented static rewrite directives in the managed server block; switches enable only after validation and successful route verification. Disable retains the prepared rule as comments; clearing removes it. Legacy existing active rules remain unchanged until an explicit plugin-path operation. Bounded asset discovery prioritizes public asset folders and distinguishes discovery/original verification from write/alias failures. Owner reported RoxyPlayer working and WooCommerce failing; WooCommerce runtime acceptance and exact cause remain pending. No CI suite or active live alias diagnostics. See handover.
 
