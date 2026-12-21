@@ -29,11 +29,11 @@ final class SecurityView
                 'login_errors'=>array(__('Generic login errors','site-internals'),__('Return a generic message for native login errors without identifying which credentials failed.','site-internals'),'shield')
             ),
             __('URL customization','site-internals')=>array(
-                'content'=>array(__('Content assets','site-internals'),__('Alias eligible public content assets outside the separately controlled plugin, theme and upload directories.','site-internals'),'folder'),
-                'plugins'=>array(__('Plugin assets','site-internals'),__('Alias eligible public plugin assets; executable endpoints and directory URLs are unchanged.','site-internals'),'folder'),
-                'themes'=>array(__('Theme assets','site-internals'),__('Alias eligible public theme assets; executable endpoints and directory URLs are unchanged.','site-internals'),'folder'),
-                'uploads'=>array(__('Media assets','site-internals'),__('Alias eligible local media URLs; stored content and original files are unchanged.','site-internals'),'folder'),
-                'includes'=>array(__('Core assets','site-internals'),__('Alias eligible public wp-includes assets; core files and executable routes are unchanged.','site-internals'),'folder')
+                'content'=>array(__('WordPress content','site-internals'),__('Change public URLs for static content files outside the plugin, theme and media directories.','site-internals'),'folder'),
+                'plugins'=>array(__('Plugin files','site-internals'),__('Change public URLs for plugin stylesheets, scripts, images and other eligible static files. Executable files and folders are unchanged.','site-internals'),'folder'),
+                'themes'=>array(__('Theme files','site-internals'),__('Change public URLs for theme stylesheets, scripts, images and other eligible static files. Executable files and folders are unchanged.','site-internals'),'folder'),
+                'uploads'=>array(__('Media uploads','site-internals'),__('Change public URLs for eligible uploaded images, documents and media. Stored content and original files are unchanged.','site-internals'),'folder'),
+                'includes'=>array(__('WordPress core files','site-internals'),__('Change public URLs for eligible static WordPress library files. Core files and executable routes are unchanged.','site-internals'),'folder')
             ),
             __('Information exposure','site-internals')=>array(
                 'generator'=>array(__('Remove generator metadata','site-internals'),__('Remove the native WordPress generator tag and feed generator output.','site-internals'),'info'),
@@ -96,9 +96,12 @@ final class SecurityView
         if (isset(Policy::ALIASES[$id])||in_array($id,Policy::HOST,true)) {
             $status=ServerRules::status($id,$state);
             if ($status!=='available') return self::serverMessage($status);
-            if (isset(Policy::ALIASES[$id])) return sprintf(
-                    /* translators: Configured virtual static asset path segment. */
-                    __('Static alias: /%s/. Original URLs stay available.','site-internals'),$state['paths'][$id]);
+            if (isset(Policy::ALIASES[$id])) {
+                if(in_array($id,$state['managed'],true))return __('Original URLs stay available.','site-internals');
+                return in_array($id,$state['alias_path_staged'],true)
+                    ?__('Rule prepared but inactive. Original URLs stay available.','site-internals')
+                    :__('No rule prepared yet. Save a path or turn on the switch to prepare it.','site-internals');
+            }
             return __('Site Internals installs and checks its own reversible server rule on activation. Verification covers a limited synthetic request.','site-internals');
         }
         if ($id==='rate'||$id==='lockout') return __('Select a trusted client address source below. Limits fail open if the address, bounded counter or database lock is unavailable.','site-internals');
@@ -123,7 +126,7 @@ final class SecurityView
             <p data-security-save-status role="status" aria-live="polite" class="wpi-muted"><?php esc_html_e('Automatic saving requires JavaScript.','site-internals'); ?></p>
             <?php if (is_string($result)&&isset($messages[$result])&&!in_array($itemResult,Policy::IDS,true)): ?><div class="wpi-notice" role="status" <?php if ($result==='saved'): ?>data-wpi-success<?php endif; ?>><p><?php echo esc_html($messages[$result]); ?></p></div><?php endif; ?>
             <?php if (Policy::bypass()||($configured&&!$valid)): ?><p class="wpi-notice"><?php esc_html_e('WordPress security runtime is bypassed or site identity changed. Managed server rules may remain in effect. Restore defaults or review recovery.','site-internals'); ?></p><?php endif; ?>
-            <?php if ($state['managed']&&!$intact): ?><p class="wpi-notice"><?php esc_html_e('Managed server rules cannot be confirmed. Review recovery before changing these controls.','site-internals'); ?></p><?php endif; ?>
+            <?php if (Policy::hasServerBlock($state)&&!$intact): ?><p class="wpi-notice"><?php esc_html_e('Managed server rules cannot be confirmed. Review recovery before changing these controls.','site-internals'); ?></p><?php endif; ?>
             <div class="wpi-opt-summary"><section class="panel"><span class="wpi-module-icon"><?php $icon('settings'); ?></span><div><p><?php esc_html_e('Security controls','site-internals'); ?></p><strong><?php echo esc_html((string)count(Policy::IDS)); ?></strong></div></section><section class="panel"><span class="wpi-module-icon"><?php $icon('check'); ?></span><div><p><?php esc_html_e('Enabled controls','site-internals'); ?></p><strong><?php echo esc_html((string)$enabled); ?></strong></div></section></div>
             <?php $index=0;foreach (self::catalogue() as $heading=>$items): $index++; ?>
                 <details id="wpi-security-group-<?php echo esc_attr((string)$index); ?>" class="panel wpi-opt-group wpi-security-group" <?php if ($index<=2): ?>open<?php endif; ?>>
@@ -147,9 +150,10 @@ final class SecurityView
                         <?php if (isset(Policy::ALIASES[$id])): ?>
                             <form method="post" class="wpi-security-login" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-security-slug>
                                 <?php self::fields($state,'alias_path',$id); ?>
-                                <label for="wpi-security-path-<?php echo esc_attr($id); ?>"><?php esc_html_e('Custom path','site-internals'); ?></label>
-                                <span>/</span><input id="wpi-security-path-<?php echo esc_attr($id); ?>" name="wpi_security_slug" type="text" value="<?php echo esc_attr($state['paths'][$id]); ?>" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" required data-security-path <?php disabled($on||Policy::bypass()); ?>><span>/</span>
-                                <?php if (!$on&&!Policy::bypass()): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><span class="wpi-muted"><?php esc_html_e('Save your path, then enable the switch to verify the mapping.','site-internals'); ?></span><?php else: ?><span class="wpi-muted"><?php esc_html_e('Turn off the switch before editing the path.','site-internals'); ?></span><?php endif; ?>
+                                <span class="wpi-muted"><?php esc_html_e('Original path','site-internals'); ?></span><code id="wpi-security-original-<?php echo esc_attr($id); ?>" data-security-original-path="<?php echo esc_attr('/'.Policy::ALIASES[$id].'/'); ?>"><?php echo esc_html('/'.Policy::ALIASES[$id].'/'); ?></code><span aria-hidden="true">→</span>
+                                <label for="wpi-security-path-<?php echo esc_attr($id); ?>"><?php esc_html_e('Custom public path','site-internals'); ?></label>
+                                <span aria-hidden="true">/</span><input id="wpi-security-path-<?php echo esc_attr($id); ?>" name="wpi_security_slug" type="text" value="<?php echo esc_attr($state['paths'][$id]); ?>" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" required data-security-path <?php disabled($on||Policy::bypass()); ?>><span aria-hidden="true">/</span>
+                                <?php if (!$on&&!Policy::bypass()): ?><noscript><button type="submit"><?php esc_html_e('Apply','site-internals'); ?></button></noscript><span class="wpi-muted"><?php esc_html_e('Saving prepares the inactive rule. Enable the switch to verify and activate it.','site-internals'); ?></span><?php else: ?><span class="wpi-muted"><?php esc_html_e('Turn off the switch before editing the path.','site-internals'); ?></span><?php endif; ?>
                             </form>
                         <?php endif; ?>
                         <?php if ($id==='lockout'): ?>
@@ -173,7 +177,7 @@ final class SecurityView
                 <p><?php esc_html_e('Use Restore defaults to turn off all Site Internals security options and remove its exact managed server-rule block. If you cannot log in, use your hosting panel to deactivate the plugin. Normal WordPress deactivation removes its managed server rules; filesystem-only deactivation may leave them in place.','site-internals'); ?></p>
                 <p><?php esc_html_e('If automatic removal is unavailable, use your hosting file manager to remove only the Site Internals Security marker block from the root .htaccess, preserving every other directive. Browser HSTS may remain cached until it expires.','site-internals'); ?></p>
                 <p><?php esc_html_e('Automatic server rules require a standard HTTPS single-site layout and compatible Apache/LiteSpeed configuration. Nginx-only, OpenLiteSpeed and restricted hosts require server-level support. No wp-config.php edit is needed.','site-internals'); ?></p>
-                <p><?php esc_html_e('Static aliases apply to eligible native asset URLs only. Original URLs, stored content and files remain unchanged. Review compatibility and clear affected caches after changing aliases. Custom locations and handlers may still require host configuration.','site-internals'); ?></p>
+                <p><?php esc_html_e('Custom public paths apply to eligible static files in the standard WordPress directories shown above. Original URLs, stored content and physical files remain unchanged. Saved inactive rules are comments only. Review compatibility and clear affected caches after changing paths. Custom locations and handlers may still require host configuration.','site-internals'); ?></p>
                 <p><?php esc_html_e('Review diagnostic evidence in WordPress, Plugins & Themes and Site Health. Full Site Report includes configuration only; it does not expose the login slug, aliases or client identifiers.','site-internals'); ?></p>
             </details>
             <p class="wpi-muted"><a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_security')); ?>"><?php esc_html_e('Security configuration diagnostics','site-internals'); ?></a> · <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_vulnerabilities')); ?>"><?php esc_html_e('Known vulnerabilities','site-internals'); ?></a> · <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_integrity')); ?>"><?php esc_html_e('Core integrity','site-internals'); ?></a> · <a href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=report')); ?>"><?php esc_html_e('Full Site Report','site-internals'); ?></a></p>

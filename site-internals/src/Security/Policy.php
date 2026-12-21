@@ -13,7 +13,7 @@ final class Policy
     const HOST=array('directory_listing','upload_execution','sensitive_files');
 
     public static function bypass(): bool {return defined('UIBMS_WPI_SECURITY_BYPASS')&&UIBMS_WPI_SECURITY_BYPASS;}
-    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array(),'plugin_path_drafts'=>array(),'plugin_path_format'=>'0');}
+    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array(),'plugin_path_drafts'=>array(),'plugin_path_format'=>'0','alias_path_staged'=>array());}
     public static function context(): string {return hash('sha256',(string)get_option('home').'|'.(string)get_option('siteurl'));}
     public static function allowed(): bool {return !is_multisite()&&current_user_can('manage_options')&&current_user_can('view_site_health_checks');}
     public static function slug($value): bool
@@ -67,12 +67,18 @@ final class Policy
             $drafts[$folder]=array('file'=>$entry['file'],'path'=>$entry['path']);
         }
         ksort($drafts,SORT_STRING);
-        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths,'plugin_path_drafts'=>$drafts,'plugin_path_format'=>($raw['plugin_path_format']??null)==='1'?'1':'0');
+        // Only explicitly prepared global paths own commented sections. Legacy
+        // markers keep their exact bytes until an authorized global path change.
+        $staged=array();
+        if(is_array($raw['alias_path_staged']??null))foreach($raw['alias_path_staged'] as $id)
+            if(is_string($id)&&isset(self::ALIASES[$id]))$staged[]=$id;
+        $staged=array_values(array_unique($staged));sort($staged,SORT_STRING);
+        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths,'plugin_path_drafts'=>$drafts,'plugin_path_format'=>($raw['plugin_path_format']??null)==='1'?'1':'0','alias_path_staged'=>$staged);
     }
     /** Whether this exact state owns a server marker, including staged comments. */
     public static function hasServerBlock(array $state): bool
     {
-        return (bool)($state['managed']||$state['plugin_paths']||(($state['plugin_path_format']??'0')==='1'&&!empty($state['plugin_path_drafts'])));
+        return (bool)($state['managed']||$state['plugin_paths']||!empty($state['alias_path_staged'])||(($state['plugin_path_format']??'0')==='1'&&!empty($state['plugin_path_drafts'])));
     }
     public static function read(): array {return self::normalize(get_option(self::OPTION,array()));}
     /** Administrative state must reflect the same storage read as mutation, not a stale persistent cache. */
@@ -247,7 +253,13 @@ final class Policy
                 if (!$old['rules']&&!$old['plugin_paths']) $next['context']=self::context();
             } elseif ($operation==='alias_path'&&isset(self::ALIASES[$id])) {
                 if(self::bypass()||isset($old['rules'][$id])||!self::pathEligible($id,$slug,$old))return 'path_conflict';
+                if(($old['rules']||$old['plugin_paths'])&&!self::valid($old))return 'review';
                 $next['paths'][$id]=$slug;
+                $next=self::stageAlias($next,$id);
+                require_once __DIR__.'/ServerRules.php';
+                $status=ServerRules::status($id,$next,$old);
+                if($status!=='available')return $status;
+                $serverChange=true;
             } elseif ($operation==='toggle'&&in_array($id,self::IDS,true)&&in_array($enabled,array('0','1'),true)) {
                 $server=isset(self::ALIASES[$id])||in_array($id,self::HOST,true);
                 if ($enabled==='1') {
@@ -256,15 +268,28 @@ final class Policy
                         if($server){require_once __DIR__.'/ServerRules.php';$status=ServerRules::status($id,$old);return $status==='available'?'review':$status;}
                         return 'review';
                     }
+                    // Old saved preferences may not yet have a prepared rule. Stage
+                    // before activation, so a failed route check keeps the draft.
+                    if(isset(self::ALIASES[$id])&&!in_array($id,$old['managed'],true)&&!in_array($id,$old['alias_path_staged'],true)){
+                        $prepared=self::stageAlias($old,$id);
+                        $staged=self::commitServerState($old,$prepared,$id,false);
+                        if($staged!=='saved')return $staged;
+                        $old=$prepared;$next=$prepared;
+                    }
                     $next['rules'][$id]='1';$next['context']=self::context();
                     if($server&&!in_array($id,$old['managed'],true)){$next['managed'][]=$id;if(isset(self::ALIASES[$id]))$next['absolute'][]=$id;$serverChange=true;$enable=true;}
                 } else {
                     unset($next['rules'][$id]);
-                    if($server&&in_array($id,$old['managed'],true)){$next['managed']=array_values(array_diff($old['managed'],array($id)));$next['absolute']=array_values(array_diff($old['absolute'],array($id)));$serverChange=true;}
+                    if($server&&in_array($id,$old['managed'],true)){
+                        $next['managed']=array_values(array_diff($old['managed'],array($id)));
+                        $next['absolute']=array_values(array_diff($old['absolute'],array($id)));
+                        if(isset(self::ALIASES[$id]))$next=self::stageAlias($next,$id);
+                        $serverChange=true;
+                    }
                 }
             } else return 'invalid';
             ksort($next['rules'],SORT_STRING);sort($next['managed'],SORT_STRING);sort($next['absolute'],SORT_STRING);
-            if($old===$next)return 'saved';
+            if($old===$next&&!$serverChange)return 'saved';
             if($serverChange){
                 require_once __DIR__.'/ServerRules.php';
                 $changed=ServerRules::change($old,$next,$id,$enable);
@@ -285,11 +310,17 @@ final class Policy
         });
         return is_string($result)?$result:'busy';
     }
+    private static function stageAlias(array $state,string $id): array
+    {
+        $state['alias_path_staged']=array_values(array_unique(array_merge($state['alias_path_staged'],array($id))));
+        sort($state['alias_path_staged'],SORT_STRING);
+        return $state;
+    }
     /** Commit the exact candidate marker and its option together, using the
      * existing serialized transaction and rollback. Staging never probes. */
-    private static function commitPluginPath(array $old,array $next,string $folder,bool $enable): string
+    private static function commitServerState(array $old,array $next,string $id,bool $enable): string
     {
-        $changed=ServerRules::change($old,$next,'plugin:'.$folder,$enable);
+        $changed=ServerRules::change($old,$next,$id,$enable);
         if($changed!=='saved')return $changed;
         $written=false;
         try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
@@ -337,7 +368,7 @@ final class Policy
                 // commented section remains, without changing active routes.
                 if($old['plugin_path_format']!=='1'){
                     $prepared=$old;$prepared['plugin_path_format']='1';
-                    $staged=self::commitPluginPath($old,$prepared,$folder,false);
+                    $staged=self::commitServerState($old,$prepared,'plugin:'.$folder,false);
                     if($staged!=='saved')return $staged;
                     $old=$prepared;$next=$prepared;
                 }
@@ -354,7 +385,7 @@ final class Policy
             // Even a previously saved preference is only confirmed if its
             // exact managed marker can be read back. No HTTP on staging.
             if($next===$old&&!self::hasServerBlock($next))return 'saved';
-            return self::commitPluginPath($old,$next,$folder,$enable);
+            return self::commitServerState($old,$next,'plugin:'.$folder,$enable);
         });
         return is_string($result)?$result:'busy';
     }
@@ -381,7 +412,7 @@ final class Policy
                 update_option(self::OPTION,$state,true);delete_option(self::ATTEMPTS);return;
             }
         }
-        if ($state['rules']||$state['plugin_paths']||$state['plugin_path_drafts']||$state['client']['mode']!=='none'||$state['paths']!==self::DEFAULT_PATHS) update_option(self::OPTION,self::blank(),true);
+        if ($state['rules']||$state['plugin_paths']||$state['plugin_path_drafts']||$state['client']['mode']!=='none'||$state['paths']!==self::DEFAULT_PATHS||$state['alias_path_staged']) update_option(self::OPTION,self::blank(),true);
         delete_option(self::ATTEMPTS);
     }
 }
