@@ -58,6 +58,27 @@ Owner approved the Option D Core settings and separate JavaScript, CSS, Resource
 
 Supersedes DIA-08.01/03 for retained optimization scope: ten opt-in native Core controls only. Retire JavaScript, CSS, Resource Optimization and Asset Manager as mutation engines and interfaces. Keep read-only frontend asset diagnostics and recommendations; the plugin is an intelligence and diagnostics product, not a general asset optimizer. Retain all other diagnostic and maintenance milestones. No CI tests; explicit release validation remains required. Original milestone count is 8/12.
 
+## MOD — administrator-controlled modularity (owner requirement, 2026-12-21)
+
+Extend DEC-04 / ENG-003 with explicit admin-level activation and deactivation of functional modules in the single installable plugin. Prioritize this foundation before commercial editions, entitlements and license-server work. This is a roadmap requirement, not an implementation or release authorization. Retain the original DIA milestones and outstanding acceptance/safety blockers.
+
+Proposed batch sequence (detailed scope and module boundaries to be reviewed before implementation):
+
+| Batch | Deliverable | Acceptance focus |
+|---|---|---|
+| MOD-01 | Read-only module inventory and dependency audit | Map every existing feature, route, endpoint, hook, schedule, storage dependency and persistent side effect; identify always-on core services and safe transitions. |
+| MOD-02 | Central module registry and persisted state | Stable IDs, explicit dependencies, local administrator permissions, compatibility/multisite scope and independent module state; no cloud dependency. |
+| MOD-03 | Admin module manager | Proposed Settings > Modules; enable/disable available modules individually, consistent existing AJAX navigation, confirmation for consequential transitions, clear state and dependency feedback. |
+| MOD-04 | Runtime enforcement | Disabled modules hide their navigation and do not load module-specific assets or register/execute diagnostic, mutation, scheduled, monitoring or frontend work; reject direct routes/actions, AJAX, CLI and job invocation server-side as applicable. Shared core services remain available. |
+| MOD-05 | Safe module lifecycle | Suspend owned schedules and in-flight work safely, preserve configuration/history, handle dependencies and reversible security/optimization cleanup without lockout or unintentional site changes; fail safely if cleanup cannot be verified. Reactivation must not silently run scans, send mail, re-enable restricted schedules or reapply risky policies. Explain any irreversible prior changes. |
+| MOD-06 | Migration and acceptance | Preserve behavior and existing authorized settings on upgrade; opt-in runtime behavior for new installations. Verify permissions, dependencies, direct access, activation/deactivation, native lifecycle, disabled-module overhead and ordinary shared hosting compatibility. Preserve existing compatibility identifiers. |
+| MOD-07 | Future edition entitlements | Separate commercial access eligibility from administrator activation; only entitled, installed and enabled modules may execute. Edition allocation and packaging require separate owner approval. |
+| MOD-08 | Future licensing integration | License lifecycle, activation limits, pricing and billing; separate approval, local-first operation and no blocking frontend network calls. |
+
+Candidate admin groups (not individually approved): Site Information, Server Information, WordPress Diagnostics, PHP Diagnostics, Database Diagnostics, Component Intelligence, Frontend Diagnostics, Basic Optimization, Database Optimization, WordPress Hardening, Performance Monitoring, Historical Intelligence, Automation and Full Site Reporting. Inventory existing features separately from proposed capabilities; do not infer implementation from this list. Automation must only target available enabled modules, and reports must respect available/authorized evidence. Registry, shared diagnostic engine, storage, permissions and administration remain core services where needed.
+
+No additional feature scope, code changes, new live scans, settings changes, mail, CI dispatch, deployment or commercial release authorized by this roadmap update. Detailed implementation requires separate scope approval; the existing DIA-08/DIA-10 acceptance and security alias blocker remain open.
+
 ## Scope discipline
 
 Return to original DIA sequence. Prioritize explanation, optimization and safe remediation over expanding scanner breadth. [WPDI-06 proposal #56](https://github.com/UIBMS/WPInternals/pull/56) is deferred without implementation approval. Keep existing basic URL/HTTPS diagnostics; reconsider only relevant, bounded public routing or mixed-content observations as part of the future DIA-07 scope. SEO/canonical auditing, unrestricted crawling, heavier malware scanning, expanded infrastructure adapters (INF-006 onward), and scheduled/history extensions are not current alpha blockers. No previously approved functionality is removed by this decision. [Owner-approved refocus](handovers/DIA-05-refocus-2026-12-04.md). Specific later scope requires separate approval; do not silently revive a deferred proposal.
