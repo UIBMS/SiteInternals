@@ -8,17 +8,19 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PM/SD asset paths — v0.0.100 extends staged named rewrite rules to global WordPress paths and labels original/custom URLs |
-| Main / demo branch plugin version | 0.0.100 / 0.0.100; identical pinned product tree `5eb4934f906079a7808f36285a6bc08d551e14b0` |
-| Software PRs | [#310](https://github.com/UIBMS/SiteInternals/pull/310) main; [#311](https://github.com/UIBMS/SiteInternals/pull/311) demo |
-| Applicable validation | No CI suite. Exact source review, deployment Python/PHP syntax, package/recovery and read-only demo acceptance passed; live path interaction not exercised. |
-| Live demo | v0.0.100 installed and active at 19:08:31 UTC ([run 50876411484](https://github.com/UIBMS/SiteInternals/actions/runs/50876411484)); all 25 Security choices, original path labels, saved plugin/global custom paths and existing settings preserved; owner interaction review pending. |
+| Latest software batch | PM/SD asset paths — v0.0.101 marker-scoped .htaccess writes coexist with other writers |
+| Main / demo branch plugin version | 0.0.101 / 0.0.101; identical pinned product tree `bd89f876b4f2bb0564d248789f56d485894f4b61` |
+| Software PRs | [#313](https://github.com/UIBMS/SiteInternals/pull/313) main; [#314](https://github.com/UIBMS/SiteInternals/pull/314) demo |
+| Applicable validation | No CI suite. Exact source review, deployment Python/PHP syntax, package/recovery and read-only demo acceptance passed; live marker save/rollback not exercised. |
+| Live demo | v0.0.101 installed and active at 19:23:32 UTC ([run 50879287704](https://github.com/UIBMS/SiteInternals/actions/runs/50879287704)); all Security choices, original path labels, saved plugin/global custom paths and existing settings preserved; owner retry pending. |
 | Latest software handover | [PM asset paths](handovers/PM-ASSET-PATH-2026-12-21.md) — grouped updates, verified public asset aliases and version correction |
 | Current Plugin Inspector work | [PCI-01/02](handovers/PCI-01-02-2026-12-21.md) — source audit complete; owner approved engine proof; execution blocked (PHP/Composer unavailable). No product changes. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work; next action is PCI-02 runtime isolation/parity proof in disposable PHP environment. |
 
 ## Working state
+
+- PM/SD v0.0.101: owner reported drift refusal after editing .htaccess and approved removing exact byte/prefix restriction on updates. Marker-scoped explicit writes regenerate only the owned section in place, preserving external WordPress/cache/third-party bytes and order. Missing complete markers can be recreated on explicit save; ambiguous markers/foreign nested sections remain protected. Separate active directive evidence comparison and activation verification/rollback retained; no automatic file rewrite on deployment. Owner live retry pending; see consolidated handover.
 
 - PM/SD asset path correction v0.0.100: global Security path preference saves now prepare named, commented static rewrite directives in the same exact managed marker; enable uses explicit verification, failure restores staged comments, and disable retains the path. Original and custom public URL paths shown beside one another with plain-language file labels. Legacy server rules unchanged on installation; explicit global path change prepares the new section. Existing plugin management remains unchanged. See consolidated handover; active live route acceptance remains pending.
 
