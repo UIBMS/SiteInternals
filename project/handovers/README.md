@@ -4,6 +4,8 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-21 | PCI-04/05 | [Official ruleset worker and paginated inline Plugin Inspector](PCI-04-05-2026-12-21.md) |
+| 2026-12-21 | PCI-03 | [Plugin inspection controller](PCI-03-2026-12-21.md) |
 | 2026-12-21 | PCI-01/02 | [Official Plugin Inspector engine audit and proof checkpoint](PCI-01-02-2026-12-21.md) |
 | 2026-12-21 | PM asset paths | [Grouped updates and custom public asset paths](PM-ASSET-PATH-2026-12-21.md) |
 | 2026-12-21 | PM feedback | [Inline plugin maintenance feedback](PM-FEEDBACK-2026-12-21.md) |
