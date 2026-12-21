@@ -13,7 +13,7 @@ final class Policy
     const HOST=array('directory_listing','upload_execution','sensitive_files');
 
     public static function bypass(): bool {return defined('UIBMS_WPI_SECURITY_BYPASS')&&UIBMS_WPI_SECURITY_BYPASS;}
-    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array());}
+    public static function blank(): array {return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array(),'plugin_path_drafts'=>array());}
     public static function context(): string {return hash('sha256',(string)get_option('home').'|'.(string)get_option('siteurl'));}
     public static function allowed(): bool {return !is_multisite()&&current_user_can('manage_options')&&current_user_can('view_site_health_checks');}
     public static function slug($value): bool
@@ -57,7 +57,17 @@ final class Policy
             $pluginPaths[$folder]=array('file'=>$entry['file'],'path'=>$entry['path']);
         }
         ksort($pluginPaths,SORT_STRING);
-        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths);
+        // Inactive preferences are never part of the server marker or runtime aliases.
+        // Old active entries need no migration or server write.
+        $drafts=array();$rawDrafts=$raw['plugin_path_drafts']??array();
+        if(is_array($rawDrafts)&&count($rawDrafts)<=32)foreach($rawDrafts as $folder=>$entry){
+            if(count($pluginPaths)+count($drafts)>=32)break;
+            if(isset($pluginPaths[$folder])||!is_array($entry)||$folder===''||
+                self::pluginFolder($entry['file']??'')!==$folder||!self::slug($entry['path']??null))continue;
+            $drafts[$folder]=array('file'=>$entry['file'],'path'=>$entry['path']);
+        }
+        ksort($drafts,SORT_STRING);
+        return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths,'plugin_path_drafts'=>$drafts);
     }
     public static function read(): array {return self::normalize(get_option(self::OPTION,array()));}
     /** Administrative state must reflect the same storage read as mutation, not a stale persistent cache. */
@@ -270,11 +280,12 @@ final class Policy
         });
         return is_string($result)?$result:'busy';
     }
-    /** Individual public asset mapping; shares the security settings lock and marker. */
-    public static function mutatePluginPath(string $revision,string $file,string $version,string $slug,bool $enable): string
+    /** Configure an inactive path separately from enabling its server mapping.
+     * Both actions share the security revision, lock and exact managed marker. */
+    public static function mutatePluginPath(string $revision,string $file,string $version,string $operation,string $slug,string $enabled): string
     {
         if(!self::allowed()||self::bypass()||!current_user_can('activate_plugins'))return 'restricted';
-        $result=self::locked('settings',static function()use($revision,$file,$version,$slug,$enable){
+        $result=self::locked('settings',static function()use($revision,$file,$version,$operation,$slug,$enabled){
             $raw=self::fresh(self::OPTION);if(!is_array($raw))return 'unconfirmed';
             $old=self::normalize($raw);$next=$old;
             if(!hash_equals(self::revision($old),$revision))return 'stale';
@@ -283,26 +294,54 @@ final class Policy
             $plugins=get_plugins();
             if(($plugins[$file]['Version']??null)!==$version)return 'stale';
             $entry=$old['plugin_paths'][$folder]??null;
-            if($entry&&$entry['file']!==$file)return 'restricted';
+            $draft=$old['plugin_path_drafts'][$folder]??null;
+            if(($entry&&$entry['file']!==$file)||($draft&&$draft['file']!==$file))return 'restricted';
+            $serverChange=false;$enable=false;
             require_once __DIR__.'/ServerRules.php';
-            if($enable){
+            if($operation==='path'){
+                if($entry)return 'review';
+                // Clearing a disabled field releases its preference; no host file or HTTP access.
+                if($slug==='')unset($next['plugin_path_drafts'][$folder]);
+                else{
+                    if(!self::pluginPathEligible($folder,$slug,$old))return 'path_conflict';
+                    if(!$draft&&count($old['plugin_paths'])+count($old['plugin_path_drafts'])>=32)return 'restricted';
+                    if(!ServerRules::pluginSource($file,$plugins))return 'asset_layout';
+                    $next['plugin_path_drafts'][$folder]=array('file'=>$file,'path'=>$slug);
+                }
+            }elseif($operation==='toggle'&&$enabled==='1'){
+                if($entry)return 'saved';
+                if(!$draft)return 'path_required';
                 if(($old['rules']||$old['plugin_paths'])&&!self::valid($old))return 'review';
-                if(!self::pluginPathEligible($folder,$slug,$old))return 'path_conflict';
-                if(!$entry&&count($old['plugin_paths'])>=32)return 'restricted';
+                // Recheck the previously stored preference, never activate a posted unsaved slug.
+                if(!self::pluginPathEligible($folder,$draft['path'],$old))return 'path_conflict';
                 if(!ServerRules::pluginSource($file,$plugins))return 'asset_layout';
-                $next['plugin_paths'][$folder]=array('file'=>$file,'path'=>$slug);
-                $next['context']=self::context();
-            }else unset($next['plugin_paths'][$folder]);
-            ksort($next['plugin_paths'],SORT_STRING);
+                $next['plugin_paths'][$folder]=$draft;
+                unset($next['plugin_path_drafts'][$folder]);
+                $next['context']=self::context();$serverChange=true;$enable=true;
+            }elseif($operation==='toggle'&&$enabled==='0'){
+                if(!$entry)return 'saved';
+                $next['plugin_path_drafts'][$folder]=$entry;
+                unset($next['plugin_paths'][$folder]);
+                $serverChange=true;
+            }else return 'invalid';
+            ksort($next['plugin_paths'],SORT_STRING);ksort($next['plugin_path_drafts'],SORT_STRING);
             if($next===$old)return 'saved';
-            $changed=ServerRules::change($old,$next,'plugin:'.$folder,$enable);
-            if($changed!=='saved')return $changed;
+            if($serverChange){
+                $changed=ServerRules::change($old,$next,'plugin:'.$folder,$enable);
+                if($changed!=='saved')return $changed;
+            }
             $written=false;
             try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
-            if($written){ServerRules::commit();return 'saved';}
-            $restored=ServerRules::rollback();
-            $optionRestored=self::write(self::OPTION,$old,true);
-            return $restored&&$optionRestored?'unconfirmed':'recovery';
+            if($written){
+                if($serverChange)ServerRules::commit();
+                return 'saved';
+            }
+            if($serverChange){
+                $restored=ServerRules::rollback();
+                $optionRestored=self::write(self::OPTION,$old,true);
+                return $restored&&$optionRestored?'unconfirmed':'recovery';
+            }
+            return 'unconfirmed';
         });
         return is_string($result)?$result:'busy';
     }
@@ -329,7 +368,7 @@ final class Policy
                 update_option(self::OPTION,$state,true);delete_option(self::ATTEMPTS);return;
             }
         }
-        if ($state['rules']||$state['plugin_paths']||$state['client']['mode']!=='none'||$state['paths']!==self::DEFAULT_PATHS) update_option(self::OPTION,self::blank(),true);
+        if ($state['rules']||$state['plugin_paths']||$state['plugin_path_drafts']||$state['client']['mode']!=='none'||$state['paths']!==self::DEFAULT_PATHS) update_option(self::OPTION,self::blank(),true);
         delete_option(self::ATTEMPTS);
     }
 }
