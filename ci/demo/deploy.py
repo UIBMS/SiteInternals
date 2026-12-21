@@ -1143,16 +1143,25 @@ def main():
 
     def identities():
         global PLUGIN
+        # The owner deleted the retired package. Absence is acceptable only on
+        # a recognized, complete native installed-plugin inventory, not on a
+        # filtered search or a partial/paginated view. Active legacy stays fatal.
+        page = Page(c.request("/wp-admin/plugins.php?plugin_status=all",
+                              stage="Read-only complete native plugin inventory"))
+        require("the-list" in page.ids and not any(
+            set(link.get("class","").split()) & {"next-page","prev-page","first-page","last-page"}
+            for link in page.links), "Complete native plugin inventory not confirmed.")
         PLUGIN = LEGACY_PLUGIN
         try:
-            legacy = c.plugin_state()
+            legacy = state(page)
         finally:
             PLUGIN = NEW_PLUGIN
-        current = c.plugin_state()
-        require(legacy and not legacy["active"] and legacy["version"] == "0.0.64",
-                "Legacy identity not confirmed inactive; stop.")
+        current = state(page)
+        require(legacy is None or (not legacy["active"] and legacy["version"] == "0.0.64"),
+                "Legacy identity neither absent nor confirmed inactive; stop.")
         require(current and current["active"] and current["version"] in (*prior_versions, TARGET),
                 "Current identity or activation unexpected; stop without toggling.")
+        print("PASS: exact current plugin active; retired identity "+("absent" if legacy is None else "inactive")+".",flush=True)
         return current
 
     def observe(version, expected_assets, capture=False):
