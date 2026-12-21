@@ -184,7 +184,7 @@ def checked_zip(path, version, digest):
         require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", z.read(plugin)),
                 "Unexpected plugin version in ZIP.")
         require(z.testzip() is None, "ZIP integrity failed.")
-        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js",root+"assets/js/optimization-selectors.js",root+"assets/js/optimization-policies.js")}
+        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest() for n in names if (n.startswith(root+"assets/css/") and n.endswith(".css")) or n in (root+"assets/js/infrastructure.js",root+"assets/js/core-scan.js",root+"assets/js/component-advisory.js",root+"assets/js/navigation.js",root+"assets/js/php-performance.js",root+"assets/js/database-performance.js",root+"assets/js/frontend-inventory.js",root+"assets/js/optimization-selectors.js",root+"assets/js/optimization-policies.js",root+"assets/js/plugin-inspector.js")}
     return raw, assets
 
 def multipart(fields, filename, data):
@@ -1170,8 +1170,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.101", "Expected shared marker compatibility release.")
-    prior_versions = ("0.0.100",)
+    require(TARGET == "0.0.102", "Expected Plugin Inspector release.")
+    prior_versions = ("0.0.101",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1403,8 +1403,21 @@ def main():
                                 "Native-layout Plugin switch unavailable.")
                     require("wpi-plugin-vulnerability-"+key in p.ids,"Plugin vulnerability control unavailable.")
                     inspector=p.ids.get("wpi-plugin-inspect-"+key,{})
-                    require(inspector.get("type")=="button" and "disabled" in inspector,
-                            "Planned Inspector must remain disabled.")
+                    if version == TARGET:
+                        require(inspector.get("type")=="button" and "data-wpi-inspect-start" in inspector,
+                                "Explicit Inspector control unavailable.")
+                        results=p.ids.get("wpi-plugin-inspection-results-"+key,{})
+                        require("hidden" in results and "data-wpi-inspect-results" in results,
+                                "Inspector must not show unexecuted findings.")
+                        options=p.selects.get("wpi-inspect-size-"+key,{}).get("options",[])
+                        require([o.get("value") for o in options]==["5","10","20","50"],
+                                "Approved findings page sizes missing.")
+                        require(all(body.count(('data-wpi-inspect-filter="'+f+'"').encode())==len(groups)
+                                    for f in ("all","error","warning")),
+                                "Inspector severity filters missing.")
+                    else:
+                        require(inspector.get("type")=="button" and "disabled" in inspector,
+                                "Prior planned Inspector must remain disabled.")
                     for prefix in ("wpi-plugin-updates-","wpi-plugin-custom-path-"):
                         item=p.ids.get(prefix+key,{})
                         require("wpi-plugin-subsection" in item.get("class","").split() and "open" not in item,
@@ -1417,6 +1430,11 @@ def main():
                 return found,path_values
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
             plugin_state=plugin_snapshot(plugin_raw)
+            if version == TARGET:
+                inspector_page=Page(plugin_raw)
+                eligible=sum("disabled" not in inspector_page.ids.get("wpi-plugin-inspect-"+k,{}) for k in plugin_state[0])
+                print("PASS: Inspector inline controls, hidden initial results, severity filters and 5/10/20/50 page sizes; "+
+                      str(eligible)+"/"+str(len(plugin_state[0]))+" installed plugins eligible for isolated-worker attempt (no scan performed).",flush=True)
             if capture:
                 c.plugin_path_baseline=plugin_state
             else:
@@ -1518,7 +1536,10 @@ def main():
                 require(core_snapshot(frag, html) == (visible,revision), "Old route not mapped to identical saved Core configuration.")
             print("PASS: ten Core controls, existing switch/value/scope/pause state, autosave markup and retired route fallback; GET only.", flush=True)
         # Verify all existing live presentation scripts without executing them.
-        for filename in ("database-performance.js", "infrastructure.js", "php-performance.js"):
+        presentation_scripts=("database-performance.js", "infrastructure.js", "php-performance.js")
+        if version == TARGET:
+            presentation_scripts+=("plugin-inspector.js",)
+        for filename in presentation_scripts:
             target = "/wp-content/plugins/site-internals/assets/js/" + filename + "?ver=" + version
             require(hashlib.sha256(c.request(target)).hexdigest() == expected_assets[filename], "Deployed live presentation script differs from reviewed archive.")
         # 0.0.72 does not change these native controls; use the v0.0.65 shape verifier.
