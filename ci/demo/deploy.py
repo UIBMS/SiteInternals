@@ -1170,8 +1170,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.99", "Expected staged plugin path rules release.")
-    prior_versions = ("0.0.98",)
+    require(TARGET == "0.0.100", "Expected staged global WordPress paths release.")
+    prior_versions = ("0.0.99",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1329,6 +1329,12 @@ def main():
                         and b'UIBMS_WPI_SECURITY_ALIASES' not in body
                         and b'UIBMS_WPI_SECURITY_SERVER_CONTROLS' not in body,
                         "Five native editable alias paths or host status not confirmed.")
+            if version == TARGET:
+                originals = {"content":"/wp-content/","plugins":"/wp-content/plugins/",
+                             "themes":"/wp-content/themes/","uploads":"/wp-content/uploads/",
+                             "includes":"/wp-includes/"}
+                require(all(p.ids.get("wpi-security-original-"+k,{}).get("data-security-original-path")==v
+                            for k,v in originals.items()), "Original WordPress URL path labels unavailable.")
             slug = p.ids.get("wpi-security-slug",{}).get("value")
             require(isinstance(slug,str) and bool(slug),"Login route setting unavailable.")
             return sorted((k,"checked" in v,"disabled" in v) for k,v in switches.items()),slug,mode[0],paths
@@ -1346,7 +1352,7 @@ def main():
             fragment = packet["data"].get("html","").encode("utf-8")
             require(b"<script" not in fragment.lower() and security_snapshot(Page(fragment),fragment)==(baseline,slug,mode,paths),
                     "Security settings or fragment changed on read.")
-            print("PASS: all 25 security choices, login selection and client source preserved; five editable alias paths and AJAX fragment verified.",flush=True)
+            print("PASS: all 25 security choices, login selection and client source preserved; five editable custom paths, original URL path labels and AJAX fragment verified.",flush=True)
         # Compare the same native plugin controls and saved path values before
         # and after replacement; never submit a plugin action.
         if version in (*prior_versions,TARGET):
