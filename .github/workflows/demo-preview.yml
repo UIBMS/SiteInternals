@@ -35,6 +35,8 @@ jobs:
           test "$(git rev-parse HEAD:site-internals)" = "$expected"
           test "$(git rev-parse "$source_commit:site-internals")" = "$expected"
           test "$(bash scripts/version.sh)" = "$version"
+          grep -Fq "const VERSION = '$version';" site-internals/src/Admin/Menu.php
+          grep -Fxq "Stable tag: $version" site-internals/readme.txt
           # Local PHP unavailable: essential packaging syntax preflight, not automated test suite.
           find site-internals -name '*.php' -print0 | xargs -0 -n1 php -l
           mkdir -p dist
