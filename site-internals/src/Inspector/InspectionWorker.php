@@ -23,12 +23,13 @@ interface InspectionWorker
     /**
      * Inspect only the exact expected manifest, recheck it after processing.
      * Return digest, after_digest, files, bytes, findings, not_evaluated,
-     * truncated and complete. Findings are transient until PCI-06.
+     * truncated, complete and php_files; findings may name both official
+     * profiles when an identical diagnostic occurs in both. Findings are transient until PCI-06.
      */
     public function inspect(array $target, string $profile, array $manifest, array $limits): array;
 }
 
-/** No verified production worker is bundled in PCI-03. No unsafe fallback. */
+/** Fail-closed sentinel for unavailable workers; no unsafe fallback. */
 final class UnavailableWorker implements InspectionWorker
 {
     public function available(): bool { return false; }

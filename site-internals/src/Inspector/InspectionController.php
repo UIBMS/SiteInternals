@@ -11,7 +11,7 @@ require_once __DIR__.'/InspectionJobStore.php';
  * WordPress request authorization belongs to PluginInspection::handle(). */
 final class InspectionController
 {
-    const PROFILES=array('wpcs','plugin_check');
+    const PROFILES=array('wpcs','plugin_check','combined');
     const OPERATIONS=array('start','advance','status','cancel');
     const TTL=900;
     const MAX_FILES=1000;
@@ -94,14 +94,21 @@ final class InspectionController
             !is_int($row['severity']??null)||$row['severity']<1||$row['severity']>10||
             !is_string($row['message']??null)||$row['message']===''||strlen($row['message'])>4096||
             preg_match('//u',$row['message'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$row['message']))return null;
-        return array('file'=>$file,'line'=>$row['line'],'column'=>$row['column'],'code'=>$row['code'],
+        $finding=array('file'=>$file,'line'=>$row['line'],'column'=>$row['column'],'code'=>$row['code'],
             'type'=>$row['type'],'severity'=>$row['severity'],'message'=>$row['message']);
+        if(array_key_exists('profiles',$row)){
+            if(!is_array($row['profiles'])||count($row['profiles'])<1||count($row['profiles'])>2)return null;
+            foreach($row['profiles'] as $profile)if(!in_array($profile,array('wpcs','plugin_check'),true))return null;
+            $finding['profiles']=array_values(array_unique($row['profiles']));
+        }
+        return $finding;
     }
 
     private static function report(array $raw,array $expected): ?array
     {
         if(self::manifest($raw)!==$expected||!self::digest($raw['after_digest']??null)||
             !hash_equals($expected['digest'],$raw['after_digest'])||!is_bool($raw['complete']??null)||
+            (!is_int($raw['php_files']??null)||$raw['php_files']<1||$raw['php_files']>$expected['files'])||
             !is_bool($raw['truncated']??null)||!is_array($raw['findings']??null)||count($raw['findings'])>self::MAX_FINDINGS||
             !is_array($raw['not_evaluated']??null)||count($raw['not_evaluated'])>64)return null;
         $findings=array();$errors=0;$warnings=0;
@@ -113,7 +120,7 @@ final class InspectionController
         $omitted=array();
         foreach($raw['not_evaluated'] as $rule){if(!self::rule($rule))return null;$omitted[]=$rule;}
         $report=array('complete'=>$raw['complete']&&!$raw['truncated']&&!$omitted,'truncated'=>$raw['truncated'],
-            'errors'=>$errors,'warnings'=>$warnings,'findings'=>$findings,'not_evaluated'=>array_values(array_unique($omitted)));
+            'php_files'=>$raw['php_files'],'errors'=>$errors,'warnings'=>$warnings,'findings'=>$findings,'not_evaluated'=>array_values(array_unique($omitted)));
         $encoded=json_encode($report,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
         return is_string($encoded)&&strlen($encoded)<=self::MAX_REPORT_BYTES-4096?$report:null;
     }
@@ -144,7 +151,10 @@ final class InspectionController
                         'version'=>$version,'profile'=>$profile,'state'=>'preparing','created'=>$now,'expires'=>$now+self::TTL,'manifest'=>null);
                     $this->store->write($job);
                     $start=hrtime(true);
-                    try{$manifest=self::manifest($this->worker->snapshot($target,self::limits()));}catch(\Throwable $e){$manifest=null;}
+                    $reason='failed';
+                    try{$manifest=self::manifest($this->worker->snapshot($target,self::limits()));}
+                    catch(InspectionWorkerFailure $e){$manifest=null;$reason=$e->reason();}
+                    catch(\Throwable $e){$manifest=null;}
                     if($manifest===null||(hrtime(true)-$start)/1000000000>self::HARD_SECONDS){
                         $job=$this->changed($job,'failed');
                     }elseif($this->now()>=$job['expires']){
@@ -152,7 +162,9 @@ final class InspectionController
                     }else{
                         $job['manifest']=$manifest;$job=$this->changed($job,'ready');
                     }
-                    $response=array('code'=>$job['state'],'job'=>self::publicJob($job));return $job['state'];
+                    $response=array('code'=>$job['state'],'job'=>self::publicJob($job));
+                    if($job['state']==='failed')$response['reason']=$reason;
+                    return $job['state'];
                 }
                 if($job===null||$job['actor']!==$actor||$job['site']!==$site||$job['file']!==$file||
                     $job['version']!==$version||$job['profile']!==$profile||!hash_equals($job['token'],$token))return 'restricted';
@@ -173,7 +185,7 @@ final class InspectionController
                 }
                 // Crash or disconnection cannot result in a repeat of an unconfirmed run.
                 $job=$this->changed($job,'running');$start=hrtime(true);
-                $report=null;$state='failed';
+                $report=null;$state='failed';$reason='failed';
                 try{
                     $raw=$this->worker->inspect($target,$profile,$job['manifest'],self::limits());
                     if(!self::digest($raw['digest']??null)||!self::digest($raw['after_digest']??null))$state='failed';
@@ -184,11 +196,13 @@ final class InspectionController
                         $report=self::report($raw,$job['manifest']);
                         $state=$report===null?'failed':($report['complete']?'complete':'incomplete');
                     }
-                }catch(\Throwable $e){$report=null;$state='failed';}
+                }catch(InspectionWorkerFailure $e){$report=null;$state='failed';$reason=$e->reason();}
+                catch(\Throwable $e){$report=null;$state='failed';}
                 if((hrtime(true)-$start)/1000000000>self::HARD_SECONDS){$state='failed';$report=null;}
                 if($this->now()>=$job['expires']){$state='expired';$report=null;}
                 $job=$this->changed($job,$state);
                 $response=array('code'=>$state,'job'=>self::publicJob($job));
+                if($state==='failed')$response['reason']=$reason;
                 if($report!==null&&in_array($state,array('complete','incomplete'),true))$response['report']=$report;
                 return $state;
             });

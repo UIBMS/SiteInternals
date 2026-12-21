@@ -33,6 +33,6 @@ final class InspectionTarget
         if(!$single&&FS::root($scope)!==$scope)return null;
         // Metadata checks are not a race-proof snapshot; the isolated worker
         // must independently bind the exact header/identity and reject ambiguous scopes.
-        return array('file'=>$file,'version'=>$version,'main'=>$path,'scope'=>$scope,'single'=>$single);
+        return array('file'=>$file,'version'=>$version,'root'=>$root,'main'=>$path,'scope'=>$scope,'single'=>$single);
     }
 }

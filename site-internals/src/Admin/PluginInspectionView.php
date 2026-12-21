@@ -1,0 +1,106 @@
+<?php
+namespace UIBMS\WPInternals\Admin;
+
+if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/PluginInspection.php';
+
+use UIBMS\WPInternals\Inspector\InspectionController;
+use UIBMS\WPInternals\Inspector\LocalInspectionWorker;
+
+/** Existing plugin disclosure; lazy user-initiated read-only analysis only. */
+final class PluginInspectionView
+{
+    public static function supported(): bool
+    {
+        return !is_multisite()&&(new LocalInspectionWorker())->available();
+    }
+
+    public static function render(string $key,string $file,string $version,bool $supported,callable $icon): void
+    {
+        $profile='combined';
+        $eligible=$supported&&InspectionController::validRequest('start',$file,$version,$profile,'');
+        ?>
+        <section class="wpi-plugin-inspection" data-wpi-inspection
+            data-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+            data-file="<?php echo esc_attr($file); ?>" data-version="<?php echo esc_attr($version); ?>"
+            data-profile="<?php echo esc_attr($profile); ?>"
+            data-nonce="<?php echo esc_attr($eligible?wp_create_nonce(PluginInspection::nonce('start',$file,$version,$profile)):''); ?>">
+            <div class="wpi-plugin-action">
+                <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
+                <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php esc_html_e('Inspect plugin','site-internals'); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?__('Not inspected','site-internals'):($supported?__('Plugin identity unsupported','site-internals'):__('Isolated worker unavailable','site-internals'))); ?></small></div>
+            </div>
+            <p class="wpi-plugin-inspection-unavailable wpi-muted" <?php if($eligible)echo 'hidden'; ?>><?php esc_html_e('Inspection requires a supported local isolated worker and a regular plugin with an exact version. No inspection was performed.','site-internals'); ?></p>
+            <noscript><p class="wpi-plugin-inspection-unavailable wpi-muted"><?php esc_html_e('Inspection requires JavaScript.','site-internals'); ?></p></noscript>
+            <div id="wpi-plugin-inspection-results-<?php echo esc_attr($key); ?>" class="wpi-plugin-inspection-results" data-wpi-inspect-results hidden>
+                <div class="wpi-inspect-result-head">
+                    <div class="wpi-inspect-result-source"><span class="wpi-inspect-status-pill" data-wpi-inspect-summary></span><strong><?php esc_html_e('WordPress Coding Standards · Plugin Check (static)','site-internals'); ?></strong></div>
+                    <span class="wpi-muted" data-wpi-inspect-identity></span>
+                </div>
+                <div class="wpi-inspect-metrics">
+                    <div class="wpi-inspect-metric"><span><?php esc_html_e('PHP files submitted','site-internals'); ?></span><strong data-wpi-inspect-files>—</strong></div>
+                    <div class="wpi-inspect-metric" data-tone="danger"><span><?php esc_html_e('Errors','site-internals'); ?></span><strong data-wpi-inspect-errors>—</strong></div>
+                    <div class="wpi-inspect-metric" data-tone="warning"><span><?php esc_html_e('Warnings','site-internals'); ?></span><strong data-wpi-inspect-warnings>—</strong></div>
+                    <div class="wpi-inspect-metric"><span><?php esc_html_e('Inspection status','site-internals'); ?></span><strong class="wpi-inspect-metric-text" data-wpi-inspect-result-state>—</strong></div>
+                </div>
+                <p class="wpi-muted wpi-inspect-note"><?php esc_html_e('Coding-standard findings are not confirmed vulnerabilities. No source files are modified.','site-internals'); ?></p>
+                <p class="wpi-inspect-coverage" data-wpi-inspect-coverage hidden></p>
+                <div class="wpi-inspect-findings-heading">
+                    <h3><?php esc_html_e('Findings','site-internals'); ?></h3>
+                    <div class="wpi-inspect-filters" role="group" aria-label="<?php esc_attr_e('Filter findings','site-internals'); ?>">
+                        <button type="button" data-wpi-inspect-filter="all" aria-pressed="true"><?php esc_html_e('All','site-internals'); ?></button>
+                        <button type="button" data-wpi-inspect-filter="error" aria-pressed="false"><?php esc_html_e('Errors','site-internals'); ?></button>
+                        <button type="button" data-wpi-inspect-filter="warning" aria-pressed="false"><?php esc_html_e('Warnings','site-internals'); ?></button>
+                    </div>
+                </div>
+                <div class="wpi-inspect-table-wrap"><table class="wpi-inspect-table">
+                    <thead><tr><th scope="col"><?php esc_html_e('Severity','site-internals'); ?></th><th scope="col"><?php esc_html_e('Finding','site-internals'); ?></th><th scope="col"><?php esc_html_e('File / line','site-internals'); ?></th></tr></thead>
+                    <tbody data-wpi-inspect-rows></tbody>
+                </table></div>
+                <div class="wpi-inspect-pagination">
+                    <span class="wpi-muted" data-wpi-inspect-range role="status" aria-live="polite"></span>
+                    <div class="wpi-inspect-paging-controls">
+                        <label for="wpi-inspect-size-<?php echo esc_attr($key); ?>"><?php esc_html_e('Items per page','site-internals'); ?></label>
+                        <select id="wpi-inspect-size-<?php echo esc_attr($key); ?>" data-wpi-inspect-size>
+                            <option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option>
+                        </select>
+                        <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="-1"><?php esc_html_e('Previous','site-internals'); ?></button>
+                        <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="1"><?php esc_html_e('Next','site-internals'); ?></button>
+                    </div>
+                </div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · results available for this view','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Report integration planned','site-internals'); ?></span></div>
+            </div>
+        </section>
+        <?php
+    }
+
+    public static function strings(): array
+    {
+        return array(
+            'starting'=>__('Preparing isolated inspection…','site-internals'),
+            'running'=>__('Inspecting plugin…','site-internals'),
+            'again'=>__('Inspect again','site-internals'),
+            'inspect'=>__('Inspect plugin','site-internals'),
+            'wait'=>__('Another inspection is in progress.','site-internals'),
+            'complete'=>__('Complete','site-internals'),
+            'incomplete'=>__('Limited coverage','site-internals'),
+            'review'=>__('Review recommended','site-internals'),
+            'clear'=>__('No findings in evaluated checks','site-internals'),
+            'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),
+            'error'=>__('Error','site-internals'),'warning'=>__('Warning','site-internals'),
+            'empty'=>__('No findings match this filter.','site-internals'),
+            'unavailable'=>__('A safe isolated worker is unavailable on this host. No result was produced.','site-internals'),
+            'limited'=>__('The inspection reached a resource limit. No complete result was produced.','site-internals'),
+            'unsupported'=>__('This plugin contains an unsupported file layout. No result was produced.','site-internals'),
+            'stale'=>__('Plugin files or version changed. Reload the page before inspecting again.','site-internals'),
+            'busy'=>__('An inspection is already in progress. Wait for it to finish or expire.','site-internals'),
+            'expired'=>__('Inspection expired. Start a new inspection.','site-internals'),
+            'failed'=>__('Inspection could not be completed. No result was produced.','site-internals'),
+            'truncated'=>__('Results were truncated at the inspection limit.','site-internals'),
+            'omitted'=>__('Not evaluated:','site-internals'),
+            'version'=>__('Version','site-internals'),
+            /* translators: %1$s first item, %2$s last item, %3$s total items. */
+            'range'=>__('%1$s–%2$s of %3$s findings','site-internals'),
+            'zero'=>__('0 findings','site-internals')
+        );
+    }
+}

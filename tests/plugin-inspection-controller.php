@@ -14,7 +14,7 @@ final class Worker implements InspectionWorker {
  public function __construct(){$this->digest=$this->after=str_repeat('a',64);}
  public function available(): bool{return true;}
  public function snapshot(array $target,array $limits): array{return ['digest'=>$this->digest,'files'=>1,'bytes'=>123];}
- public function inspect(array $target,string $profile,array $manifest,array $limits): array{++$this->calls;return $this->snapshot($target,$limits)+['after_digest'=>$this->after,'findings'=>$this->findings,'not_evaluated'=>$this->omit,'complete'=>true,'truncated'=>false];}
+ public function inspect(array $target,string $profile,array $manifest,array $limits): array{++$this->calls;return $this->snapshot($target,$limits)+['after_digest'=>$this->after,'php_files'=>1,'findings'=>$this->findings,'not_evaluated'=>$this->omit,'complete'=>true,'truncated'=>false];}
 }
 $n=0; function check($actual,$expected){global $n;++$n;if($actual!==$expected)throw new RuntimeException('check '.$n.': '.var_export($actual,true).' expected '.var_export($expected,true));}
 $store=new Store();$w=new Worker();$now=1000;$exists=true;
