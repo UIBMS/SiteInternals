@@ -2651,3 +2651,84 @@
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-switch[aria-checked="true"] .wpi-opt-switch { background:Highlight; border-color:Highlight; }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-switch[aria-checked="true"] .wpi-opt-switch::after { background:HighlightText; }
 }
+
+/* PM integrity design: all new geometry and evidence presentation stay in Plugins. */
+#wpi-dashboard[data-wpi-view="plugins"] { --wpi-plugin-success:var(--color-success,#16803c); --wpi-plugin-danger:var(--color-danger,#b91c1c); --wpi-plugin-warning:var(--color-warning,#a16207); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-native-link { display:inline-flex; align-items:center; gap:.45rem; color:var(--wpi-ink); background:var(--wpi-panel); padding:.5rem .85rem; border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius); min-block-size:var(--wpi-target); font-weight:550; text-decoration:none; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-native-link:hover { border-color:var(--wpi-ink); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta { grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); padding-block:.4rem 0; border:0; gap:0 var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta > div { grid-template-columns:1.75rem minmax(0,1fr); grid-template-rows:auto auto; column-gap:.5rem; align-items:center; padding:.2rem .45rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta > div + div { border-inline-start:var(--wpi-border) solid var(--wpi-line); padding-inline-start:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta > div > svg { grid-column:1; grid-row:1 / 3; inline-size:1.25rem; block-size:1.25rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta dt,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta dd { grid-column:2; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action { margin-inline:var(--wpi-space); padding-inline:calc(var(--wpi-space)*.35); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title { display:flex; align-items:center; gap:var(--wpi-space); min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title > .wpi-icon { flex:none; inline-size:1.4rem; block-size:1.4rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title > div { min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title strong { font-weight:650; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title p { font-size:.8125rem; line-height:1.45; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action > form,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { flex:0 1 19rem; justify-content:flex-start; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-planned { display:inline-block; color:var(--wpi-muted); background:var(--wpi-subtle); padding:.15rem .5rem; font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerabilities { position:relative; border-block-start:var(--wpi-border) solid var(--wpi-line); padding:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,auto); align-items:center; gap:var(--wpi-space); padding-inline-end:1.8rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading .wpi-plugin-action-title[data-tone="danger"] > svg { color:var(--wpi-plugin-danger); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading form { margin:0; }
+#wpi-dashboard[data-wpi-view="plugins"] :is(.wpi-plugin-vulnerability-pill,.wpi-plugin-severity) { --wpi-plugin-state:var(--wpi-muted); display:inline-flex; align-items:center; gap:.35rem; padding:.18rem .55rem; font-size:.8125rem; font-weight:600; color:var(--wpi-plugin-state); background:var(--wpi-subtle); background:color-mix(in srgb,var(--wpi-panel) 90%,var(--wpi-plugin-state)); border:var(--wpi-border) solid var(--wpi-line); border-color:color-mix(in srgb,var(--wpi-panel) 65%,var(--wpi-plugin-state)); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-pill { border-radius:999px; padding:.35rem .65rem; justify-self:start; line-height:1.35; }
+#wpi-dashboard[data-wpi-view="plugins"] :is(.wpi-plugin-vulnerability-pill,.wpi-plugin-severity)[data-tone="success"] { --wpi-plugin-state:var(--wpi-plugin-success); }
+#wpi-dashboard[data-wpi-view="plugins"] :is(.wpi-plugin-vulnerability-pill,.wpi-plugin-severity)[data-tone="danger"] { --wpi-plugin-state:var(--wpi-plugin-danger); }
+#wpi-dashboard[data-wpi-view="plugins"] :is(.wpi-plugin-vulnerability-pill,.wpi-plugin-severity)[data-tone="warning"] { --wpi-plugin-state:var(--wpi-plugin-warning); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-severity { border-radius:var(--wpi-inner-radius); font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-details { display:block; margin-block-start:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-details > summary { position:absolute; inset-inline-end:var(--wpi-space); inset-block-start:var(--wpi-space); min-block-size:var(--wpi-target); inline-size:1.55rem; display:grid; place-items:center; cursor:pointer; padding:0; list-style:none; background:transparent; color:var(--wpi-ink); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-details > summary::-webkit-details-marker { display:none; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-details > summary::after { content:""; inline-size:.5rem; block-size:.5rem; border-block-end:2px solid currentColor; border-inline-end:2px solid currentColor; transform:rotate(45deg); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-details[open] > summary::after { transform:rotate(225deg); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table { overflow-x:auto; border:var(--wpi-border) solid var(--wpi-line); border-color:color-mix(in srgb,var(--wpi-panel) 78%,var(--wpi-plugin-danger)); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table table { inline-size:100%; min-inline-size:53rem; font-size:.8125rem; line-height:1.45; border-collapse:collapse; text-align:start; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table th,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table td { text-align:start; padding:.55rem .65rem; vertical-align:middle; border-block-end:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table thead th { background:var(--wpi-subtle); background:color-mix(in srgb,var(--wpi-panel) 93%,var(--wpi-plugin-danger)); font-weight:650; white-space:nowrap; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table tbody tr { background:var(--wpi-panel); background:color-mix(in srgb,var(--wpi-panel) 96%,var(--wpi-plugin-danger)); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table tbody tr:last-child > * { border-block-end:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table tbody th { min-inline-size:11rem; font-weight:550; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-table small { display:block; font-size:.75rem; color:var(--wpi-muted); font-weight:400; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-references { display:flex; flex-wrap:wrap; column-gap:.55rem; row-gap:.2rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-references a { white-space:normal; overflow-wrap:anywhere; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-references svg { width:.85em; height:.85em; vertical-align:middle; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-advisory-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-small-action { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-block-size:2rem; border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius); padding:.2rem .55rem; color:var(--wpi-ink); background:var(--wpi-panel); font-size:.75rem; font-weight:550; text-decoration:none; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-small-action:hover { border-color:var(--wpi-ink); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-small-action svg { inline-size:.95rem; block-size:.95rem; flex:none; }
+#wpi-dashboard[data-wpi-view="plugins"] button.wpi-plugin-copy { display:inline-flex; align-items:center; justify-content:center; inline-size:2rem; min-block-size:2rem; padding:.25rem; border:0; background:transparent; box-shadow:none; color:var(--wpi-ink); flex:none; cursor:pointer; }
+#wpi-dashboard[data-wpi-view="plugins"] button.wpi-plugin-copy:hover { background:var(--wpi-subtle); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-copy .wpi-icon { inline-size:1rem; block-size:1rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--wpi-space); margin-block:calc(var(--wpi-space)*.75) 0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid > div { min-inline-size:0; display:flex; align-items:center; gap:.65rem; padding:.55rem .75rem; background:var(--wpi-subtle); border:var(--wpi-border) solid var(--wpi-line); border-radius:var(--wpi-inner-radius); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid > div > svg { inline-size:1.5rem; block-size:1.5rem; flex:none; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid > div > span { flex:1; min-inline-size:0; font-size:.8125rem; line-height:1.45; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid strong,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid code { display:block; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid code { background:none; padding:0; font:inherit; overflow-wrap:anywhere; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid div[data-tone="success"] > svg,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid div[data-tone="success"] > span > span { color:var(--wpi-plugin-success); font-weight:600; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid div[data-tone="danger"] > svg,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid div[data-tone="danger"] > span > span { color:var(--wpi-plugin-danger); font-weight:600; }
+#wpi-dashboard[data-wpi-view="plugins"] :is(.wpi-plugin-disclosure-note,.wpi-plugin-integrity-help,.wpi-plugin-advisory-note,.wpi-plugin-copy-status) { font-size:.75rem; color:var(--wpi-muted); margin-block-start:.35rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-copy-status:empty { margin:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-evidence-meta { display:flex; flex-wrap:wrap; gap:.5rem var(--wpi-space); margin-block-start:var(--wpi-space); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-evidence-meta > span { display:flex; align-items:flex-start; gap:.5rem; flex:1 1 12rem; font-size:.8125rem; line-height:1.5; min-inline-size:0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-evidence-meta > span > svg { flex:none; inline-size:1.1rem; block-size:1.1rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-evidence-meta small { display:block; font-size:.75rem; color:var(--wpi-muted); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-previous-evidence { margin-block-start:.6rem; padding-block-start:.5rem; border-block-start:var(--wpi-border) solid var(--wpi-line); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-previous-evidence > summary { cursor:pointer; font-size:.8125rem; }
+@container wpi-opt (max-width: 59rem) {
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading { grid-template-columns:minmax(0,1fr) auto; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading .wpi-plugin-vulnerability-pill { grid-row:2; grid-column:1; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading form { grid-row:1 / 3; grid-column:2; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-meta > div + div { border-inline-start:0; padding-inline-start:.45rem; }
+}
+@container wpi-opt (max-width: 36rem) {
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading { grid-template-columns:minmax(0,1fr); }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading form { grid-row:3; grid-column:1; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action > form,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { flex-basis:auto; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-integrity-grid { grid-template-columns:minmax(0,1fr); }
+}

@@ -210,7 +210,7 @@ final class CoreIntelligence
         if(self::componentWpvIssue($response,$kind,$slug,$version)!==null)return null;
         return self::parseWpvRows($response,$version,$scanId,true);
     }
-    public static function queryComponent(string $kind,string $slug,string $version): array
+    public static function queryComponent(string $kind,string $slug,string $version,bool $retainEvidence=false): array
     {
         require_once __DIR__.'/ComponentInventory.php';
         if(!in_array($kind,array('plugin','theme'),true)||!preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D',$slug)||!ComponentInventory::stable($version))return array('unverified',null);
@@ -222,7 +222,11 @@ final class CoreIntelligence
         list($reason,$data)=self::decodeProviderBody(wp_remote_retrieve_body($response));
         if($reason!==null)return array('unverified',null);
         $reason=self::componentWpvIssue($data,$kind,$slug,$version);
-        if($reason!==null)return array($reason==='null_advisory_list'?'no_advisory_list':'unverified',null);
+        if($reason!==null){
+            // Preserve a confirmed response timestamp without inventing an empty advisory list.
+            if($retainEvidence&&$reason==='null_advisory_list')return array('no_advisory_list',array('source_updated'=>(int)$data['updated'],'advisories'=>array()));
+            return array($reason==='null_advisory_list'?'no_advisory_list':'unverified',null);
+        }
         $report=self::parseComponentVulnerabilities($data,$kind,$slug,$version,bin2hex(random_bytes(16)));
         if(!$report)return array('unverified',null);
         return array(!$report['fresh']?'stale':($report['malformed']||$report['partial']?'partial':'recorded'),$report);
