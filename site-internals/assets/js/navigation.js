@@ -441,6 +441,21 @@
             if(queuedPop){const target=queuedPop;queuedPop=null;navigate(target,'pop');}
         }
     }
+    root.addEventListener('click',async event=>{
+        if(root.dataset.wpiView!=='plugins')return;
+        const button=event.target.closest('button[data-wpi-plugin-copy]');
+        if(!button||!root.contains(button))return;
+        event.preventDefault();
+        const value=button.dataset.wpiPluginCopy,status=button.closest('.wpi-plugin-vulnerabilities')?.querySelector('.wpi-plugin-copy-status');
+        let copied=false;
+        try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(value);copied=true;}}catch(_){}
+        if(!copied){
+            const field=document.createElement('textarea');field.value=value;field.readOnly=true;
+            field.style.position='fixed';field.style.insetInlineStart='-9999px';document.body.append(field);
+            field.select();try{copied=document.execCommand('copy');}catch(_){}finally{field.remove();button.focus({preventScroll:true});}
+        }
+        if(status){status.textContent=copied?button.dataset.copyOk:button.dataset.copyFailed;setTimeout(()=>{if(status.isConnected)status.textContent='';},5000);}
+    });
     root.addEventListener('click',event=>{
         if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
         const a=event.target.closest('a[href]');
