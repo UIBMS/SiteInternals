@@ -3,7 +3,7 @@
     "version": "0.0.97",
     "source_commit": "e853ee30e43ebf4a9fc8416e8bce17c202bafa81",
     "plugin_tree": "f9e1dd359e25e20568491258c935fd5df2ee4e15",
-    "sha256": null
+    "sha256": "2c0f287d1b14054d7f74ff68c67fdb332f5c906619a64d5ae7f939a85084113d"
   },
   "recovery": {
     "0.0.6": "0ec57e95b05e7630b579577166199e96119dc34fac4a3f39fcc5314e7274a60e",

@@ -67,6 +67,8 @@ jobs:
           WP_LOGIN_USER: ${{ secrets.USER_NAME }}
           WP_LOGIN_PASSWORD: ${{ secrets.USER_PASSWORD }}
           WP_LOGIN_EMAIL: ${{ secrets.USER_EMAIL }}
+          # Explicit names only. A non-secret variable can select the existing secret by name.
+          WP_LOGIN_ROUTE: ${{ secrets[vars.WP_LOGIN_SECRET_NAME] || secrets.WP_LOGIN_URL || secrets.LOGIN_URL || secrets.USER_LOGIN_URL || secrets.WP_LOGIN_PATH || secrets.LOGIN_PATH || secrets.USER_LOGIN_PATH || secrets.WP_LOGIN_SLUG || secrets.LOGIN_SLUG || secrets.USER_LOGIN_SLUG || secrets.WP_LOGIN_PAGE || secrets.LOGIN_PAGE || secrets.USER_LOGIN_PAGE || secrets.ADMIN_LOGIN_URL || secrets.WP_ADMIN_LOGIN_URL }}
           TARGET_PATH: ${{ steps.package.outputs.path }}
           TARGET_SHA: ${{ steps.package.outputs.sha }}
         run: python3 ci/demo/deploy.py --target "$TARGET_PATH" --target-sha "$TARGET_SHA" --recovery-dir ci/demo/recovery
