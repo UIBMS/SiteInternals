@@ -118,7 +118,7 @@ final class Policy
         $state=self::read();
         if(!self::valid($state)||!$state['managed'])return array();
         require_once __DIR__.'/ServerRules.php';
-        return ServerRules::matches($state)?array_values(array_intersect(self::HOST,$state['managed'])):array();
+        return ServerRules::matches($state,false)?array_values(array_intersect(self::HOST,$state['managed'])):array();
     }
     public static function loginEligible(string $slug,?array $state=null): bool
     {
@@ -257,7 +257,7 @@ final class Policy
                 $next['paths'][$id]=$slug;
                 $next=self::stageAlias($next,$id);
                 require_once __DIR__.'/ServerRules.php';
-                $status=ServerRules::status($id,$next,$old);
+                $status=ServerRules::status($id,$next);
                 if($status!=='available')return $status;
                 $serverChange=true;
             } elseif ($operation==='toggle'&&in_array($id,self::IDS,true)&&in_array($enabled,array('0','1'),true)) {
