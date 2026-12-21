@@ -24,8 +24,8 @@ final class LocalInspectionWorker implements InspectionWorker
 
     private static function native(string $path): bool
     {
-        $real=realpath($path);
-        if(!is_string($real)||strpos($real,'/usr/')!==0||!is_file($real)||!is_executable($real))return false;
+        $real=@realpath($path);
+        if(!is_string($real)||strpos($real,'/usr/')!==0||!@is_file($real)||!@is_executable($real))return false;
         $mode=@fileperms($real);
         return @fileowner($real)===0&&is_int($mode)&&($mode&0022)===0;
     }
@@ -34,11 +34,11 @@ final class LocalInspectionWorker implements InspectionWorker
 
     public function available(): bool
     {
-        if(PHP_OS_FAMILY!=='Linux'||!in_array(php_uname('m'),array('x86_64','aarch64'),true))return false;
+        if(PHP_OS_FAMILY!=='Linux'||!is_callable('php_uname')||!in_array(php_uname('m'),array('x86_64','aarch64'),true))return false;
         foreach(array('proc_open','proc_get_status','proc_terminate','proc_close','stream_select') as $function)
             if(!is_callable($function))return false;
         foreach(array(self::PYTHON,self::BWRAP,self::PHP) as $path)if(!self::native($path))return false;
-        return is_readable(self::enginePath().'/worker.py')&&is_readable(self::enginePath().'/official-sources.tar.gz');
+        return @is_readable(self::enginePath().'/worker.py')&&@is_readable(self::enginePath().'/official-sources.tar.gz');
     }
 
     /**
