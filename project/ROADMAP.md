@@ -79,6 +79,25 @@ Candidate admin groups (not individually approved): Site Information, Server Inf
 
 No additional feature scope, code changes, new live scans, settings changes, mail, CI dispatch, deployment or commercial release authorized by this roadmap update. Detailed implementation requires separate scope approval; the existing DIA-08/DIA-10 acceptance and security alias blocker remain open.
 
+## SQC — optional SQLite persistent object caching (owner roadmap request, 2026-12-21)
+
+Plan an independently activatable local SQLite object-cache provider for shared hosting without Redis or Memcached, after MOD-01–06. This is a proposed specific exception to the existing read-only cache scope, not implementation authorization or permission to replace existing caching engines. Preserve native WordPress fallback and existing third-party drop-ins. No page caching, CDN caching or image optimization.
+
+| Batch | Deliverable |
+|---|---|
+| SQC-01 | SQLite compatibility and architecture audit, including existing alternatives and filesystem suitability |
+| SQC-02 | Native WordPress Object Cache API semantics and provider contract |
+| SQC-03 | Private local persistent storage and request-local cache |
+| SQC-04 | Bounded concurrency, lock contention, resource protection and graceful fallback |
+| SQC-05 | Safe object-cache.php drop-in ownership, conflict detection, activation/deactivation and recovery |
+| SQC-06 | Expiration, bounded storage including journal files, cleanup and site isolation |
+| SQC-07 | Admin module controls and explicit opt-in |
+| SQC-08 | Scoped cache statistics and diagnostics |
+| SQC-09 | Benchmark against native cache and existing alternatives on representative shared hosting |
+| SQC-10 | Unified provider integration with Redis, Valkey and Memcached; distinguish inspection of existing providers from replacement |
+
+Require private non-web-accessible storage, supported local filesystem, SQLite availability, bounded operations, multisite isolation, no automatic activation or overwrite of third-party drop-ins, safe fallback and no unmanaged drop-in on disable. WAL only where supported and validated. Preserve WordPress cache semantics; do not claim performance improvements without evidence. Basic SQLite caching in Free and advanced controls in paid editions are proposed, not finalized. No implementation, deployment, live changes or CI dispatch authorized by this roadmap entry; detailed scope and safety acceptance require separate approval.
+
 ## Scope discipline
 
 Return to original DIA sequence. Prioritize explanation, optimization and safe remediation over expanding scanner breadth. [WPDI-06 proposal #56](https://github.com/UIBMS/WPInternals/pull/56) is deferred without implementation approval. Keep existing basic URL/HTTPS diagnostics; reconsider only relevant, bounded public routing or mixed-content observations as part of the future DIA-07 scope. SEO/canonical auditing, unrestricted crawling, heavier malware scanning, expanded infrastructure adapters (INF-006 onward), and scheduled/history extensions are not current alpha blockers. No previously approved functionality is removed by this decision. [Owner-approved refocus](handovers/DIA-05-refocus-2026-12-04.md). Specific later scope requires separate approval; do not silently revive a deferred proposal.
