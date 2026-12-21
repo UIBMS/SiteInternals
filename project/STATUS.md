@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -8,16 +8,18 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | SD correction — editable security paths and switch save feedback v0.0.88; source and demo promotion merged, active installation verified; alias verification/restoration unresolved |
-| Main / demo branch plugin version | 0.0.88 / 0.0.88; identical pinned product tree `84d2be4d504532e86082d60607cb12cb52334c9f` under site-internals |
-| Software PRs | [#262](https://github.com/UIBMS/SiteInternals/pull/262) main; [#263](https://github.com/UIBMS/SiteInternals/pull/263) demo merged; [#264](https://github.com/UIBMS/SiteInternals/pull/264) and [#265](https://github.com/UIBMS/SiteInternals/pull/265) demo-only restoration guards |
-| Applicable validation | No CI suite. Node/Python and package PHP syntax, exact source/ZIP/recovery, pre/post read-only settings verified. Owner-authorized Generic login errors save and restoration passed; one alias path saved but activation returned HTTP 404 and rolled back. Original temporary path restoration not confirmed; later owner state drift stopped follow-up before mutation. |
-| Live demo | v0.0.88 installed verified 2026-12-20 18:47:58 UTC, [run 50665223905](https://github.com/UIBMS/SiteInternals/actions/runs/50665223905), attempt 1, job 156336760309. Overall run failed alias acceptance. [Run 50665888591](https://github.com/UIBMS/SiteInternals/actions/runs/50665888591) observed Plugin assets on at 18:53:41 UTC and stopped before POST; owner confirmation requested. |
-| Latest software handover | [SD correction](handovers/SD-custom-paths-2026-12-20.md) — Editable security paths and confirmed save checks |
+| Latest software batch | PM — dedicated WordPress Plugins management and permission correction, v0.0.90; installed and read-only demo verification complete; owner visual and active interaction review pending |
+| Main / demo branch plugin version | 0.0.90 / 0.0.90; identical pinned product tree `b17113fabd2c9992a317671f8fdf1e641d37c2a8` under site-internals |
+| Software PRs | [#271](https://github.com/UIBMS/SiteInternals/pull/271) and [#273](https://github.com/UIBMS/SiteInternals/pull/273) main; [#272](https://github.com/UIBMS/SiteInternals/pull/272) and [#274](https://github.com/UIBMS/SiteInternals/pull/274) demo |
+| Applicable validation | No CI suite. Exact source/product tree review, Node and Python syntax, essential PHP package syntax, pinned archive/recovery and read-only normal/AJAX page and settings preservation passed. No plugin activation/deactivation, update check or auto-update change submitted. |
+| Live demo | v0.0.90 installed at 2026-12-21 10:35:19 UTC; verified active and unchanged visible settings at 10:36:17 UTC, [run 50781365947](https://github.com/UIBMS/SiteInternals/actions/runs/50781365947), job 156708308770. v0.0.89 intermediate verified in [run 50780743421](https://github.com/UIBMS/SiteInternals/actions/runs/50780743421). |
+| Latest software handover | [PM](handovers/PM-2026-12-21.md) — WordPress Plugins management and permission boundary |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner functional review of security, report and Core Optimizer; DIA-09 safe remediation remains pending |
+| Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PM v0.0.90: owner-approved dedicated Plugins submenu under WordPress, Security-style accordion per installed regular plugin, native active state and author/version/description/site/directory metadata, cached official artwork or fallback, existing AJAX navigation, guarded native activation/deactivation/update preference and update-check actions. Inspector is disabled/planned only. Same installation-wide ComponentAccess gate and native dependency safeguards; multisite read-only for permitted installation administrators, self/legacy identity protected. Existing Plugins & Themes diagnostics and other screen layouts preserved. Demo read-only GET/fragment acceptance complete; interactive mutation and rendered visual acceptance pending.
 
 - SD correction v0.0.88: five independent editable unique static paths using native input controls like custom login, fresh option readback/cache consistency, explicit switch serialization and row-level outcome; classified automatic host/verification failures and preserve existing v0.0.87 marker format. UIBMS tokens/other views preserved. Actual demo v0.0.88 installed; read-only 25 original states and login/client choices confirmed, generic login errors AJAX change and restoration verified. Authorized temporary plugin alias path saved but resource returned 404, installation rolled back and switch remained off at initial check; original path restore returned busy. Follow-up restoration stopped before POST due unavailable host status, then because the switch now appeared on. Owner decision required before further settings mutation; actual alias enforcement not established.
 
@@ -110,7 +112,7 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Owner reviews Full Site Report and explicit export formats on demo; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner reviews the dedicated Plugins view on demo, including layout and controls; actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Plugin Inspector remains separate planned PCI work; no inspection engine implemented. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 
