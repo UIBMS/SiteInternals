@@ -17,6 +17,10 @@ Snapshot: 2026-12-20. Canonical on `main`. Verify live GitHub state before actin
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner functional review of security, report and Core Optimizer; DIA-09 safe remediation remains pending |
 
+## Next owner-approved workstream (2026-12-21)
+
+**PCI-01 — Official Plugin Check Engine Integration Audit** is next; read-only audit pending. See [handover](handovers/PCI-01-2026-12-21.md) and [roadmap](ROADMAP.md). Existing acceptance and security blockers remain open; MOD remains a prerequisite for module lifecycle integration. No implementation or live actions authorized. Owner also requested a less bloated administration interface; detailed redesign remains to be reviewed.
+
 ## Working state
 
 - SD correction v0.0.88: five independent editable unique static paths using native input controls like custom login, fresh option readback/cache consistency, explicit switch serialization and row-level outcome; classified automatic host/verification failures and preserve existing v0.0.87 marker format. UIBMS tokens/other views preserved. Actual demo v0.0.88 installed; read-only 25 original states and login/client choices confirmed, generic login errors AJAX change and restoration verified. Authorized temporary plugin alias path saved but resource returned 404, installation rolled back and switch remained off at initial check; original path restore returned busy. Follow-up restoration stopped before POST due unavailable host status, then because the switch now appeared on. Owner decision required before further settings mutation; actual alias enforcement not established.
