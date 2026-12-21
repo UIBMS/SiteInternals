@@ -85,16 +85,28 @@ final class PluginManagement
         }
         wp_nonce_field(self::nonce($file,$version,$op,$before),'wpi_plugin_nonce',false);
     }
-    private static function result(string $result): string
+    /** Only the explicitly completed operation receives maintenance feedback. */
+    private static function feedback(string $key,string $row,string $operation,string $result): void
     {
+        $scope=in_array($operation,array('activate','deactivate'),true)?'activation':$operation;
+        if($scope!==$row)return;
         $messages=array(
-            'saved'=>__('Change saved and confirmed.','site-internals'),
-            'requested'=>__('Native update check requested. Review the cached result below; an unavailable response is not proof of no updates.','site-internals'),
-            'restricted'=>__('Not applied. Check permissions, dependencies, compatibility and the current plugin state.','site-internals'),
-            'busy'=>__('Another maintenance operation is active or storage is unavailable. Nothing was confirmed.','site-internals'),
-            'failed'=>__('The operation was not confirmed. Review the current plugin state before retrying.','site-internals')
+            'saved'=>$operation==='activate'?__('Plugin activated.','site-internals'):($operation==='deactivate'?__('Plugin deactivated.','site-internals'):__('Auto-update preference saved.','site-internals')),
+            'requested'=>__('Update check requested.','site-internals'),
+            'restricted'=>__('Not applied. Check permissions, dependencies and current state.','site-internals'),
+            'busy'=>__('Another operation is active. Try again shortly.','site-internals'),
+            'failed'=>__('Not confirmed. Review the current state before retrying.','site-internals'),
+            'cached'=>__('Using the cached update response.','site-internals'),
+            'unreachable'=>__('Update provider unavailable.','site-internals'),
+            'rate_limited'=>__('Check temporarily limited. Try again later.','site-internals')
         );
-        return $messages[$result]??'';
+        if(!isset($messages[$result]))return;
+        if(($result==='requested'||$result==='cached')&&$row!=='refresh')return;
+        if($result==='saved'&&$row==='refresh')return;
+        $success=$result==='saved'||$result==='requested'||$result==='cached';
+        ?>
+        <small id="wpi-plugin-feedback-<?php echo esc_attr($key.'-'.$row); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo esc_attr($result==='saved'?'success':($success?'neutral':'warning')); ?>" <?php if($success): ?>data-wpi-success<?php endif; ?>><?php echo esc_html($messages[$result]); ?></small>
+        <?php
     }
 
     public static function render(callable $icon): void
@@ -119,7 +131,12 @@ final class PluginManagement
         $page=min($pages,self::page(RequestInput::get('wpi_plugin_page','1')));
         $target=RequestInput::get('wpi_plugin_item','');
         $result=RequestInput::get('wpi_plugin_result','');
-        $message=is_string($result)?self::result($result):'';
+        $feedbackOp=RequestInput::get('wpi_plugin_feedback','');
+        if(!in_array($feedbackOp,array('activate','deactivate','auto','refresh'),true)){
+            // Older requested-result URLs are unambiguously update checks.
+            $feedbackOp=$result==='requested'?'refresh':'';
+        }
+        $feedbackResult=is_string($result)?$result:'';
         ?>
         <section id="wpi-plugin-management" class="wpi-opt-workspace" aria-labelledby="wpi-plugins-heading">
             <header class="wpi-opt-heading">
@@ -181,21 +198,21 @@ final class PluginManagement
                     </div>
                     <div class="wpi-plugin-action">
                         <div class="wpi-plugin-action-title"><?php $icon('power'); ?><div><strong><?php esc_html_e('Activation','site-internals'); ?></strong><p class="wpi-muted"><?php echo esc_html(self::selfPlugin($file)?__('Site Internals and its previous package are protected here.','site-internals'):__('Activation changes may affect site functionality.','site-internals')); ?></p></div></div>
-                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-wpi-plugin-confirm="<?php echo esc_attr($confirmation); ?>">
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="wpi-plugin-action-form" data-wpi-plugin-confirm="<?php echo esc_attr($confirmation); ?>">
                             <?php self::formFields($file,$version,$op,$active?'1':'0',$page); ?>
                             <?php if($canActivate): ?><noscript><label class="wpi-plugin-confirm"><input type="checkbox" name="wpi_plugin_confirm" value="1"><?php esc_html_e('Confirm change','site-internals'); ?></label></noscript><?php endif; ?>
-                            <button id="wpi-plugin-activation-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $active?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Activation','site-internals').' — '.$name); ?>" <?php disabled(!$canActivate); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($active?__('On','site-internals'):__('Off','site-internals')); ?></span></button>
+                            <button id="wpi-plugin-activation-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $active?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Activation','site-internals').' — '.$name); ?>" <?php disabled(!$canActivate); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($active?__('On','site-internals'):__('Off','site-internals')); ?></span></button><?php if($target===$key)self::feedback($key,'activation',$feedbackOp,$feedbackResult); ?>
                         </form>
                     </div>
                     <div class="wpi-plugin-action">
                         <div class="wpi-plugin-action-title"><?php $icon('refresh'); ?><div><strong><?php esc_html_e('Auto-update','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Hosting or WordPress policies may override this preference.','site-internals'); ?></p></div></div>
-                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'auto',$auto?'1':'0',$page); ?>
-                            <button id="wpi-plugin-auto-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $auto?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Auto-update','site-internals').' — '.$name); ?>" <?php disabled(!$canAuto); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($prefs===null?__('Not verified','site-internals'):($auto?__('On','site-internals'):__('Off','site-internals'))); ?></span></button>
+                        <form class="wpi-plugin-action-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'auto',$auto?'1':'0',$page); ?>
+                            <button id="wpi-plugin-auto-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $auto?'true':'false'; ?>" aria-label="<?php echo esc_attr(__('Auto-update','site-internals').' — '.$name); ?>" <?php disabled(!$canAuto); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-plugin-switch-label"><?php echo esc_html($prefs===null?__('Not verified','site-internals'):($auto?__('On','site-internals'):__('Off','site-internals'))); ?></span></button><?php if($target===$key)self::feedback($key,'auto',$feedbackOp,$feedbackResult); ?>
                         </form>
                     </div>
                     <div class="wpi-plugin-action">
                         <div class="wpi-plugin-action-title"><?php $icon('download'); ?><div><strong><?php esc_html_e('Updates','site-internals'); ?></strong><p class="wpi-muted"><?php echo esc_html($offer?sprintf(/* translators: %s: offered version. */__('Cached update offer: %s','site-internals'),$latest):($record&&$latest!==''?__('No newer version in the cached response.','site-internals'):__('No verified update result.','site-internals'))); ?></p><p class="wpi-muted wpi-plugin-update-meta"><?php esc_html_e('Checks all installed plugins.','site-internals'); ?><?php if(is_object($cache)&&isset($cache->last_checked)&&is_numeric($cache->last_checked)&&(int)$cache->last_checked>0): ?> <span aria-hidden="true">·</span> <?php echo esc_html(sprintf(/* translators: %s: last attempted native update check time. */__('Last attempted: %s','site-internals'),wp_date(get_option('date_format').' '.get_option('time_format'),(int)$cache->last_checked))); ?><?php endif; ?></p></div></div>
-                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'refresh','0',$page); ?><button id="wpi-plugin-refresh-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-command" <?php disabled(!$canUpdate); ?>><?php $icon('refresh'); esc_html_e('Check for updates','site-internals'); ?></button></form>
+                        <form class="wpi-plugin-action-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'refresh','0',$page); ?><button id="wpi-plugin-refresh-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-command" <?php disabled(!$canUpdate); ?>><?php $icon('refresh'); esc_html_e('Check for updates','site-internals'); ?></button><?php if($target===$key)self::feedback($key,'refresh',$feedbackOp,$feedbackResult); ?></form>
                     </div>
                     <div class="wpi-plugin-action">
                         <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
@@ -205,7 +222,6 @@ final class PluginManagement
                         $target===$key&&is_string($result)?$result:'',static function()use($file,$version,$page,$key,$advisorySlug,$icon){ ?>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'vulnerability','0',$page); ?><button id="wpi-plugin-vulnerability-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-command" <?php disabled($advisorySlug===null); ?>><?php $icon('shield'); esc_html_e('Check vulnerabilities','site-internals'); ?></button></form>
                     <?php },$icon); ?>
-                    <?php if($target===$key&&$message!==''): ?><div class="wpi-notice wpi-plugin-result" role="status" <?php if($result==='saved'): ?>data-wpi-success<?php endif; ?>><?php echo esc_html($message); ?></div><?php endif; ?>
                 </details>
             <?php endforeach; ?>
             <?php if($pages>1): ?><nav class="wpi-plugin-pagination" aria-label="<?php esc_attr_e('Plugin pages','site-internals'); ?>">
@@ -247,6 +263,8 @@ final class PluginManagement
         if(!in_array($result,array('saved','requested','restricted','busy','failed','cached','unreachable','rate_limited'),true))$result='failed';
         if($op==='vulnerability')$result='advisory_'.$result;
         require_once __DIR__.'/Navigation.php';
-        Navigation::complete(self::url(array('wpi_plugin_page'=>$page,'wpi_plugin_item'=>self::key($file),'wpi_plugin_result'=>$result)));
+        $destination=array('wpi_plugin_page'=>$page,'wpi_plugin_item'=>self::key($file),'wpi_plugin_result'=>$result);
+        if($op!=='vulnerability')$destination['wpi_plugin_feedback']=$op;
+        Navigation::complete(self::url($destination));
     }
 }
