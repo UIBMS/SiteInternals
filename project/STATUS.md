@@ -8,16 +8,18 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PC-12 — v0.0.92; owner-provided Plugin Check report correction; source and pinned demo promotion merged; live deployment blocked before authentication |
-| Main / demo branch plugin version | 0.0.92 / 0.0.92; identical pinned product tree `f03fa3f13b89c24651b56e2a23cb6157ead62ef8` under site-internals |
-| Software PRs | [#279](https://github.com/UIBMS/SiteInternals/pull/279) main; [#280](https://github.com/UIBMS/SiteInternals/pull/280) demo |
-| Applicable validation | No CI suite. Exact 16-file product review, Python syntax, all PHP syntax, pinned archive/recovery and ZIP integrity passed. Fresh Plugin Check scan and authenticated read-only v0.0.92 verification pending. No settings mutation. |
-| Live demo | Last verified v0.0.91 active (2026-12-21 11:34:26 UTC). v0.0.92 [run 50808279957](https://github.com/UIBMS/SiteInternals/actions/runs/50808279957) stopped twice before credentials/upload: native login form absent; no replacement attempted. Jobs 156799517990 and 156799977893. |
-| Latest software handover | [PC-12](handovers/PC-12-2026-12-21.md) — reported Plugin Check findings and deployment blocker |
+| Latest software batch | PM advisory — v0.0.93; owner-approved vulnerability check mockup, traceable advisory evidence and check integrity |
+| Main / demo branch plugin version | 0.0.93 / 0.0.93; identical pinned product tree `9e44603b80c1e2dd498e726b8f77bb4a0a6fe6d4` under site-internals |
+| Software PRs | [#282](https://github.com/UIBMS/SiteInternals/pull/282) main; [#283](https://github.com/UIBMS/SiteInternals/pull/283) demo |
+| Applicable validation | No CI suite. Exact 11-file source review, JavaScript/Python syntax, PHP packaging syntax, pinned archive/recovery and ZIP integrity, authenticated read-only Plugins GET/fragment plus preservation verification passed. Fresh Plugin Check and interactive/rendered acceptance pending. |
+| Live demo | v0.0.93 active, deployment verified 2026-12-21 14:06:43 UTC. [Run 50817766126](https://github.com/UIBMS/SiteInternals/actions/runs/50817766126), job 156832120381 succeeded; existing settings preserved; no active plugin management actions submitted. |
+| Latest software handover | [PM advisory](handovers/PM-ADVISORY-2026-12-21.md) — vulnerability findings, references and check integrity |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner visual/functional review of Plugins, Security, Full Site Report and Core Optimizer; DIA-09 remains pending. Plugin Inspector (PCI) is separate work, not implemented. |
 
 ## Working state
+
+- PM advisory v0.0.93: owner-approved vulnerability section follows Plugin Inspector, compact status pills, real advisory references and supported version boundaries, confidential WordPress reporting guidance, per-check CIID, SHA-256 local consistency verification, copy actions and source/engine metadata. Only exact identity/version and actual retained WPVulnerability aggregate evidence; never infer a complete clean result if unavailable, never auto-report. Existing records remain readable, recheck for new integrity metadata. UIBMS tokens and all other pages retained. Live demo replacement and read-only verification succeeded; no CI, active check, setting mutation, public release, or pixel-level/interaction acceptance. PCI remains planned.
 
 - PC-12: owner supplied matching JSON and Markdown Plugin Check reports (38 errors, 18 warnings in 14 PHP files) against v0.0.91. Corrected 27 occurrences (21 translator comments, four validated server metadata accesses, two WordPress writability helpers), reviewed 29 narrowly scoped findings with documented reasons for required atomic filesystem/probe operations, CSV stream, optimizer data key, fresh option/advisory-lock SQL, explicit public-debug control and presence-only nonce gate. No broad suppressions, redesign or settings changes. v0.0.92 source and pinned demo tree merged; essential syntax/archive checks passed twice. Existing native login unavailable before credentials/upload on both attempts; no live replacement or read-only verification of the new version. Fresh Plugin Check scan pending; do not claim clean scan. Owner may provide legitimate authentication route or restore normal login before retry.
 
