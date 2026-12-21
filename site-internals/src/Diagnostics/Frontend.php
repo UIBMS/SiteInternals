@@ -130,7 +130,9 @@ final class Frontend
         $signature='';
         if ($kind==='stylesheet') {
             if (preg_match('/\A\s*:root\s*\{/',$sample)) $signature=__('Root CSS variables','site-internals');
-            elseif (preg_match('/\A\s*((?:[.#][A-Za-z_][A-Za-z0-9_-]{0,64}|body|html))\s*[{,]/',$sample,$match)) $signature=sprintf(__('Selector %s','site-internals'),$match[1]);
+            elseif (preg_match('/\A\s*((?:[.#][A-Za-z_][A-Za-z0-9_-]{0,64}|body|html))\s*[{,]/',$sample,$match)) $signature=sprintf(
+                    /* translators: Recognized CSS selector from an inline style block. */
+                    __('Selector %s','site-internals'),$match[1]);
         } else {
             if ($type==='application/ld+json') $label=__('Structured data (JSON-LD)','site-internals');
             elseif ($type==='application/json') $label=__('Embedded JSON data','site-internals');

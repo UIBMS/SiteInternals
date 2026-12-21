@@ -159,7 +159,11 @@ final class PluginManagement
                 $previous=$advisoryReports['usable'][$advisoryKey]??null;
                 if($advisorySlug===null||($advisory['slug']??null)!==$advisorySlug)$advisory=null;
                 if($advisorySlug===null||($previous['slug']??null)!==$advisorySlug||($previous['at']??0)===($advisory['at']??0))$previous=null;
-                $confirmation=$active?sprintf(__('Deactivate %s? This can affect site functionality.','site-internals'),$name):sprintf(__('Activate %s? This can affect site functionality.','site-internals'),$name);
+                $confirmation=$active?sprintf(
+                    /* translators: Display name of the plugin to deactivate. */
+                    __('Deactivate %s? This can affect site functionality.','site-internals'),$name):sprintf(
+                    /* translators: Display name of the plugin to activate. */
+                    __('Activate %s? This can affect site functionality.','site-internals'),$name);
                 ?>
                 <details id="wpi-plugin-<?php echo esc_attr($key); ?>" class="panel wpi-opt-group wpi-plugin-group" <?php if($target===$key): ?>open<?php endif; ?>>
                     <summary class="wpi-security-summary wpi-plugin-summary"><span class="wpi-plugin-title"><?php $icon('plugins'); ?><span><?php echo esc_html($name); ?></span></span><span class="wpi-plugin-chip" data-active="<?php echo $active?'1':'0'; ?>"><?php echo esc_html($network?__('Network active','site-internals'):($active?__('Active','site-internals'):__('Inactive','site-internals'))); ?></span></summary>

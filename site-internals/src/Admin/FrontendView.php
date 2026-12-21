@@ -43,7 +43,9 @@ final class FrontendView
             <div class="wpi-frontend-toolbar" data-frontend-combo>
                 <span id="wpi-frontend-content-label" class="wpi-frontend-content-label"><?php esc_html_e('Public content','site-internals'); ?></span>
                 <details class="wpi-frontend-combo" <?php if ($result===null&&($search!==''||$type!=='all'||$number>1)): ?>open<?php endif; ?>>
-                    <summary aria-labelledby="wpi-frontend-content-label wpi-frontend-current-label"><span id="wpi-frontend-current-label" data-frontend-current><?php self::e($selectedPost?($selectedPost->post_title?:sprintf(__('Untitled (%d)','site-internals'),$selectedPost->ID)):__('Homepage','site-internals')); ?></span></summary>
+                    <summary aria-labelledby="wpi-frontend-content-label wpi-frontend-current-label"><span id="wpi-frontend-current-label" data-frontend-current><?php self::e($selectedPost?($selectedPost->post_title?:sprintf(
+                    /* translators: WordPress post ID of a published item without a title. */
+                    __('Untitled (%d)','site-internals'),$selectedPost->ID)):__('Homepage','site-internals')); ?></span></summary>
                     <div class="wpi-frontend-combo-panel">
                 <form method="get" class="wpi-frontend-content-search" data-frontend-combo-search action="<?php echo esc_url(admin_url('admin.php')); ?>">
                     <input type="hidden" name="page" value="wp-internals"><input type="hidden" name="wpi_view" value="frontend">
@@ -65,7 +67,9 @@ final class FrontendView
                             if (!$group) continue; ?>
                             <optgroup label="<?php echo esc_attr($label); ?>">
                             <?php foreach ($group as $post): ?>
-                                <option value="<?php echo esc_attr((string)$post->ID); ?>" <?php selected($choice,(string)$post->ID); ?>><?php self::e($post->post_title?:sprintf(__('Untitled (%d)','site-internals'),$post->ID)); ?></option>
+                                <option value="<?php echo esc_attr((string)$post->ID); ?>" <?php selected($choice,(string)$post->ID); ?>><?php self::e($post->post_title?:sprintf(
+                    /* translators: WordPress post ID of a published item without a title. */
+                    __('Untitled (%d)','site-internals'),$post->ID)); ?></option>
                             <?php endforeach; ?>
                             </optgroup>
                         <?php endforeach; ?>
@@ -74,7 +78,9 @@ final class FrontendView
                     <div class="wpi-frontend-content-paging" data-frontend-combo-pages>
                     <?php if ($number>1): ?><a href="<?php echo esc_url(add_query_arg('wpi_frontend_content_page',$number-1,$pickerUrl)); ?>"><?php esc_html_e('Previous','site-internals'); ?></a><?php endif; ?>
                     <?php if ($more&&$number<1000): ?><a href="<?php echo esc_url(add_query_arg('wpi_frontend_content_page',$number+1,$pickerUrl)); ?>"><?php esc_html_e('Next','site-internals'); ?></a><?php endif; ?>
-                    <?php if ($number>1||$more): ?><span class="wpi-muted"><?php echo esc_html(sprintf(__('Results page %d','site-internals'),$number)); ?></span><?php endif; ?>
+                    <?php if ($number>1||$more): ?><span class="wpi-muted"><?php echo esc_html(sprintf(
+                    /* translators: Current page number in content search results. */
+                    __('Results page %d','site-internals'),$number)); ?></span><?php endif; ?>
                     <?php if (!$options): ?><span class="wpi-muted"><?php esc_html_e('No matching published content. Homepage remains available.','site-internals'); ?></span><?php endif; ?>
                     </div>
                         <p class="wpi-muted wpi-frontend-combo-status" data-frontend-combo-status role="status" hidden></p>
@@ -141,8 +147,12 @@ final class FrontendView
             </div>
             <section class="wpi-frontend-card wpi-frontend-advisor">
                 <h3><?php esc_html_e('Optimization advisor','site-internals'); ?></h3>
-                <?php if ($r['unknown']): self::advice(__('Unverified asset sizes','site-internals'),__('Review','site-internals'),sprintf(__('%s declarations have no verified file size.','site-internals'),number_format_i18n($r['unknown'])),__('Inspect unverified or external resources in browser developer tools before drawing size or performance conclusions.','site-internals'),'attention'); endif; ?>
-                <?php if ($r['duplicates']): self::advice(__('Repeated declarations','site-internals'),__('Review','site-internals'),sprintf(__('%s repeated resource declarations observed.','site-internals'),number_format_i18n($r['duplicates'])),__('Review repeated identical resource URLs and verify whether the owning component enqueues them more than once.','site-internals'),'attention');
+                <?php if ($r['unknown']): self::advice(__('Unverified asset sizes','site-internals'),__('Review','site-internals'),sprintf(
+                    /* translators: Localized number of resource declarations without a verified size. */
+                    __('%s declarations have no verified file size.','site-internals'),number_format_i18n($r['unknown'])),__('Inspect unverified or external resources in browser developer tools before drawing size or performance conclusions.','site-internals'),'attention'); endif; ?>
+                <?php if ($r['duplicates']): self::advice(__('Repeated declarations','site-internals'),__('Review','site-internals'),sprintf(
+                    /* translators: Localized number of repeated resource declarations. */
+                    __('%s repeated resource declarations observed.','site-internals'),number_format_i18n($r['duplicates'])),__('Review repeated identical resource URLs and verify whether the owning component enqueues them more than once.','site-internals'),'attention');
                 else: self::advice(__('Repeated declarations','site-internals'),__('Observation','site-internals'),__('No repeated resource URLs observed in the inspected declarations.','site-internals'),__('A declaration inventory does not establish whether requests are deduplicated by the browser.','site-internals'),'neutral'); endif; ?>
                 <?php if ($r['html_bytes']>262144): self::advice(__('HTML response size','site-internals'),__('Review','site-internals'),self::summarySize($r['html_bytes']),__('Review the large HTML response and unnecessary inline content. This is a review threshold, not a speed score.','site-internals'),'attention'); endif; ?>
                 <?php self::advice(__('Inline asset composition','site-internals'),__('Information','site-internals'),self::summarySize($r['inline_bytes']),__('Inspect the largest inline declarations where relevant. Inline content alone is not evidence of a performance issue.','site-internals'),'information');
@@ -223,11 +233,17 @@ final class FrontendView
                     <tbody>
                     <?php foreach ($rows as $i=>$row):
                         $identity=$row['identity']??array();
-                        $name=$row['label']!==''?$row['label']:($row['handle']!==''?$row['handle']:sprintf(__('Unidentified asset %d','site-internals'),$i+1));
-                        if ($row['source']==='inline') $name=($identity['title']??__('Inline asset','site-internals')).' — '.($row['handle']!==''?$row['handle']:(($identity['signature']??'')!==''?$identity['signature']:sprintf(__('Block %d','site-internals'),$i+1)));
+                        $name=$row['label']!==''?$row['label']:($row['handle']!==''?$row['handle']:sprintf(
+                    /* translators: Sequential asset number in the current inventory. */
+                    __('Unidentified asset %d','site-internals'),$i+1));
+                        if ($row['source']==='inline') $name=($identity['title']??__('Inline asset','site-internals')).' — '.($row['handle']!==''?$row['handle']:(($identity['signature']??'')!==''?$identity['signature']:sprintf(
+                    /* translators: Sequential inventory row number used when an inline block has no other identifier. */
+                    __('Block %d','site-internals'),$i+1)));
                         ?>
                         <tr data-frontend-row data-order="<?php echo esc_attr((string)($i+1)); ?>" data-kind="<?php echo esc_attr($row['kind']); ?>" data-source="<?php echo esc_attr($row['source']); ?>" data-bytes="<?php echo esc_attr(is_int($row['bytes'])?(string)$row['bytes']:''); ?>" data-duplicate="<?php echo $row['duplicate']?'1':'0'; ?>">
-                            <td class="wpi-frontend-disclosure"><button type="button" class="wpi-frontend-disclosure-button" data-frontend-disclosure hidden aria-expanded="true" aria-controls="wpi-frontend-detail-<?php echo esc_attr((string)($i+1)); ?>" aria-label="<?php echo esc_attr(sprintf(__('Asset details: %s','site-internals'),$name)); ?>"><span aria-hidden="true"></span></button></td>
+                            <td class="wpi-frontend-disclosure"><button type="button" class="wpi-frontend-disclosure-button" data-frontend-disclosure hidden aria-expanded="true" aria-controls="wpi-frontend-detail-<?php echo esc_attr((string)($i+1)); ?>" aria-label="<?php echo esc_attr(sprintf(
+                    /* translators: Name of the asset whose details the disclosure button opens. */
+                    __('Asset details: %s','site-internals'),$name)); ?>"><span aria-hidden="true"></span></button></td>
                             <td><?php self::e(number_format_i18n($i+1)); ?></td>
                             <td><span class="wpi-frontend-chip" data-kind="<?php echo esc_attr($row['kind']); ?>"><?php self::e($row['kind']==='script'?__('Script','site-internals'):__('CSS','site-internals')); ?></span></td>
                             <td class="wpi-frontend-asset"><?php self::e($name); ?><?php if ($row['duplicate']): ?><span class="wpi-frontend-chip" data-tone="attention"><?php esc_html_e('Repeated URL','site-internals'); ?></span><?php endif; ?></td>

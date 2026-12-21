@@ -19,6 +19,7 @@ final class OptimizationScopeView {
     }
     public static function render(string $prefix,array $config,bool $core=false): void {
         $legacy=!isset($config['scope'])&&$config['page']>0;
+        // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Stored optimizer scope, not a WP_Query parameter.
         $scope=$config['scope']??array('mode'=>$legacy?'legacy':($core?'global':''),'include'=>'','exclude'=>'');
         $rows=OptimizationResources::pages();
         foreach (array_merge(Scope::ids($scope['include'])??array(),Scope::ids($scope['exclude'])??array()) as $id) {
@@ -28,12 +29,20 @@ final class OptimizationScopeView {
         <details class="panel wpi-opt-scope" <?php if (!$core||$legacy): ?>open<?php endif; ?>><summary><?php esc_html_e('Optimization scope','site-internals'); ?><?php if ($core&&!$legacy): ?> · <?php esc_html_e('Global by default','site-internals'); ?><?php endif; ?></summary>
             <div class="wpi-opt-page-tools"><label><?php esc_html_e('Apply to','site-internals'); ?><select name="<?php echo esc_attr($prefix.'scope'); ?>" data-opt-scope-mode>
                 <option value=""><?php esc_html_e('Choose scope','site-internals'); ?></option>
-                <?php if ($legacy): ?><option value="legacy" <?php selected($scope['mode'],'legacy'); ?>><?php echo esc_html(sprintf(__('Existing selected page (%d)','site-internals'),$config['page'])); ?></option><?php endif; ?>
-                <?php $modes=array('global'=>__('Entire eligible website','site-internals'),'home'=>__('Homepage','site-internals'),'selected'=>__('Selected content','site-internals'),'archives'=>__('Archives and blog index','site-internals'));foreach (Scope::types() as $type) $modes['type:'.$type]=sprintf(__('All %s','site-internals'),get_post_type_object($type)->labels->name);
-                foreach (get_categories(array('hide_empty'=>false,'number'=>50)) as $term) $modes['category:'.$term->term_id]=sprintf(__('Category: %s','site-internals'),$term->name);
+                <?php if ($legacy): ?><option value="legacy" <?php selected($scope['mode'],'legacy'); ?>><?php echo esc_html(sprintf(
+                    /* translators: WordPress post ID of the previously selected page. */
+                    __('Existing selected page (%d)','site-internals'),$config['page'])); ?></option><?php endif; ?>
+                <?php $modes=array('global'=>__('Entire eligible website','site-internals'),'home'=>__('Homepage','site-internals'),'selected'=>__('Selected content','site-internals'),'archives'=>__('Archives and blog index','site-internals'));foreach (Scope::types() as $type) $modes['type:'.$type]=sprintf(
+                    /* translators: Plural label of the selected public post type. */
+                    __('All %s','site-internals'),get_post_type_object($type)->labels->name);
+                foreach (get_categories(array('hide_empty'=>false,'number'=>50)) as $term) $modes['category:'.$term->term_id]=sprintf(
+                    /* translators: Name of the selected category. */
+                    __('Category: %s','site-internals'),$term->name);
                 foreach ($modes as $value=>$label): ?><option value="<?php echo esc_attr($value); ?>" <?php selected($scope['mode'],$value); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?>
             </select></label>
-            <?php foreach (array('include'=>__('Included content','site-internals'),'exclude'=>__('Excluded content','site-internals')) as $key=>$label): ?>
+            <?php
+            // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Local form field labels, not a query.
+            foreach (array('include'=>__('Included content','site-internals'),'exclude'=>__('Excluded content','site-internals')) as $key=>$label): ?>
                 <label data-opt-scope-list="<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?><select multiple size="4" data-opt-scope-select="<?php echo esc_attr($key); ?>"><?php foreach ($rows as $row): ?><option value="<?php echo esc_attr($row['value']); ?>" <?php selected(in_array((int)$row['value'],Scope::ids($scope[$key])??array(),true)); ?>><?php echo esc_html($row['label']); ?></option><?php endforeach; ?></select></label>
                 <input type="hidden" name="<?php echo esc_attr($prefix.$key); ?>" value="<?php echo esc_attr($scope[$key]); ?>">
             <?php endforeach; ?>
