@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.111", "Expected optimized four-category Inspector release.")
-    prior_versions = ("0.0.109",)
+    require(TARGET == "0.0.112", "Expected six-category Plugin Quality Index 3.0 release.")
+    prior_versions = ("0.0.111",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1430,9 +1430,17 @@ def main():
                         options=p.selects.get("wpi-inspect-size-"+key,{}).get("options",[])
                         require([o.get("value") for o in options]==["5","10","20","50"],
                                 "Approved findings page sizes missing.")
-                        require(all(body.count(('data-wpi-inspect-filter="'+f+'"').encode())==len(groups)
-                                    for f in ("all","error","warning")),
-                                "Inspector severity filters missing.")
+                        if version == TARGET:
+                            require(all(body.count(('data-wpi-inspect-filter="'+f+'"').encode())==len(groups)
+                                        for f in ("all","status_confirmed","status_review","status_exception"))
+                                    and body.count(b"data-wpi-inspect-class-filter")==len(groups)
+                                    and all(body.count(('value="'+f+'"').encode())>=len(groups)
+                                            for f in ("category_security","category_wordpress","category_performance","category_maintainability","category_conventions","category_compatibility","category_php_validation","severity_critical","severity_high","severity_moderate","severity_low","severity_informational")),
+                                    "Inspector semantic status, category or severity filters missing.")
+                        else:
+                            require(all(body.count(('data-wpi-inspect-filter="'+f+'"').encode())==len(groups)
+                                        for f in ("all","error","warning")),
+                                    "Inspector severity filters missing.")
                     else:
                         require(inspector.get("type")=="button" and "disabled" in inspector,
                                 "Prior planned Inspector must remain disabled.")
@@ -1447,7 +1455,7 @@ def main():
                 if version==TARGET:
                     require(body.count(b"data-wpi-inspect-export-format")==len(groups)
                             and body.count(b"data-wpi-inspect-export disabled")==len(groups)
-                            and all(body.count(('value="'+fmt+'"').encode())>=len(groups) for fmt in ("csv","json","markdown")),
+                            and all(body.count(('value="'+fmt+'"').encode())>=len(groups) for fmt in ("csv","json","markdown","html")),
                             "Inspector export format controls unavailable.")
                 require(set(path_values)==groups,"Plugin path preferences missing.")
                 return found,path_values
@@ -1455,16 +1463,19 @@ def main():
             plugin_state=plugin_snapshot(plugin_raw)
             if version == TARGET:
                 require(plugin_raw.count(b'data-quality-summary')==len(plugin_state[0])
-                        and plugin_raw.count(b'data-quality-key=')==4*len(plugin_state[0])
+                        and plugin_raw.count(b'data-quality-key=')==6*len(plugin_state[0])
+                        and all(plugin_raw.count(('data-quality-key="'+k+'"').encode())==len(plugin_state[0])
+                                for k in ("security","wordpress","performance","maintainability","conventions","compatibility"))
+                        and plugin_raw.count(b'data-quality-coverage')==len(plugin_state[0])
                         and plugin_raw.count(b'data-quality-validation')==len(plugin_state[0]),
                         "Quality summaries or category breakdown missing.")
                 native_quality=c.request("/wp-admin/plugins.php?plugin_status=all",stage="Read-only native quality column")
                 require(b'uibms_wpi_quality' in native_quality and b'wpi_plugin_item=' in native_quality,
                         "Native quality column or link missing.")
-                print("PASS: quality summaries, four categories, PHP validation and native Plugins links verified without scanning.",flush=True)
+                print("PASS: quality summaries, six categories, coverage, PHP validation and native Plugins links verified without scanning.",flush=True)
                 inspector_page=Page(plugin_raw)
                 eligible=sum("disabled" not in inspector_page.ids.get("wpi-plugin-inspect-"+k,{}) for k in plugin_state[0])
-                print("PASS: Inspector inline controls, hidden initial results, severity filters and 5/10/20/50 page sizes; "+
+                print("PASS: Inspector inline controls, hidden initial results, status/category/severity filters, HTML export and 5/10/20/50 page sizes; "+
                       str(eligible)+"/"+str(len(plugin_state[0]))+" installed plugins eligible for inspection.",flush=True)
                 require(eligible>0,"No plugins eligible for the native Inspector.")
             if capture:

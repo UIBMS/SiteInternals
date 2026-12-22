@@ -40,7 +40,7 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     }
     private function spool(string $token): InspectionFindingFiles
     {
-        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==6)throw new \RuntimeException('Report job mismatch');
+        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==7)throw new \RuntimeException('Report job mismatch');
         if($this->spool===null)$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);
         return $this->spool;
     }
@@ -83,7 +83,7 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
         $this->guard();
         if($this->spool!==null){
             if(($this->job['token']??null)!==$job['token'])throw new \RuntimeException('Report job changed');
-            $job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings']);
+            $job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings'],$job['filter_counts']);
         }
         $this->core->write($job);$this->job=$job;
     }
@@ -119,7 +119,7 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     }
     public function findings(string $token,string $filter,int $offset,int $size): array
     {
-        if(!in_array($filter,array('all','error','warning'),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new \RuntimeException('Invalid page');
+        if(!in_array($filter,FindingAssessment::filters(),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new \RuntimeException('Invalid page');
         return $this->spool($token)->page($filter,$offset,$size);
     }
 }

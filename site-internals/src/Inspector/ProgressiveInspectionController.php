@@ -15,12 +15,14 @@ final class ProgressiveInspectionController
     {$this->store=$store;$this->worker=$worker;$this->resolve=$resolve;$this->clock=$clock??static function(){return time();};}
     public static function validJob(array $j): bool
     {
-        if(($j['schema']??null)!==6||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
+        if(($j['schema']??null)!==7||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
             !is_string($j['file']??null)||!is_string($j['version']??null)||!InspectionTarget::valid($j['file'],$j['version'])||
             !in_array($j['state']??null,array('ready','incomplete','cancelled','stale','failed'),true)||
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
         foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation','report_bytes','php_discovered','dirs_pending','scan_ms','cache_hits') as $k)
             if(!is_int($j[$k]??null)||$j[$k]<0)return false;
+        if(!is_array($j['filter_counts']??null)||array_keys($j['filter_counts'])!==array_keys(FindingAssessment::counts()))return false;
+        foreach($j['filter_counts'] as $n)if(!is_int($n)||$n<0||$n>$j['errors']+$j['warnings'])return false;
         return $j['actor']>0&&$j['site']>0&&$j['created']>0&&$j['expires']>=$j['created']&&($j['state']!=='incomplete'||$j['phase']==='done');
     }
     private static function same(array $j,int $actor,int $site,string $file,string $version): bool
@@ -30,21 +32,22 @@ final class ProgressiveInspectionController
     {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes','php_discovered','dirs_pending','scan_ms','cache_hits')));}
     private function report(array $j,string $filter,int $page,int $size): array
     {
-        $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:$j['warnings']);
+        $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:($filter==='warning'?$j['warnings']:$j['filter_counts'][$filter]));
         $page=min($page,max(1,(int)ceil($total/$size)));$offset=($page-1)*$size;
         $rows=$this->store->findings($j['token'],$filter,$offset,$size);
         if(count($rows)!==min($size,max(0,$total-$offset)))throw new \RuntimeException('Inconsistent findings page');
         foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
-            !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true))throw new \RuntimeException('Invalid finding');
-        $omitted=array_merge(ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
+            !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||
+            !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new \RuntimeException('Invalid finding');
+        $omitted=array_merge(['Compatibility.cross_version'],ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
         if($j['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
         return array('assessment'=>$j['assessment']??null,'paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
-            'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
+            'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'filter_counts'=>$j['filter_counts'],'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
     }
     public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $token='',int $generation=0,string $filter='all',int $page=1,int $size=InspectionPagination::DEFAULT_SIZE): array
     {
         if($actor<1||$site<1||!InspectionController::validRequest($op,$file,$version,'native',$token)||$generation<0||$page<1||
-            !InspectionPagination::valid($size)||!in_array($filter,array('all','error','warning'),true))return array('code'=>'restricted');
+            !InspectionPagination::valid($size)||!in_array($filter,FindingAssessment::filters(),true))return array('code'=>'restricted');
         if(!$this->worker->available())return array('code'=>'unavailable');
         $response=array('code'=>'restricted');
         try{
@@ -56,7 +59,7 @@ final class ProgressiveInspectionController
                     if(InspectionController::active($j)&&$j['expires']>$now)return 'busy';$j=null;
                 }
                 // Earlier work tables contain findings; start a fresh model-aware scan, then remove legacy rows.
-                if($j!==null&&in_array($j['schema']??null,[2,3,4,5],true)){if($op!=='start')return 'expired';$j=null;}
+                if($j!==null&&in_array($j['schema']??null,[2,3,4,5,6],true)){if($op!=='start')return 'expired';$j=null;}
                 if($j!==null&&!self::validJob($j))return 'restricted';
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
@@ -66,10 +69,10 @@ final class ProgressiveInspectionController
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
-                    $j=array('schema'=>6,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
+                    $j=array('schema'=>7,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
                         'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
-                        'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false);
+                        'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'restricted';
                     if($j['expires']<=$now)return 'expired';
