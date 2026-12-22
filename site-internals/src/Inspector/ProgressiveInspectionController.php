@@ -6,7 +6,7 @@ require_once __DIR__.'/ProgressivePortableWorker.php';
 require_once dirname(__DIR__).'/Support/InspectionPagination.php';
 use UIBMS\WPInternals\Support\InspectionPagination;
 
-/** Portable inspection lifecycle. One shared site claim; transactional cursors and findings. */
+/** Portable inspection lifecycle. Independent per-plugin claims; transactional cursors and findings. */
 final class ProgressiveInspectionController
 {
     const SCHEMA=8;
@@ -68,7 +68,7 @@ final class ProgressiveInspectionController
                 }
                 if($j!==null&&!self::validJob($j))return 'restricted';
                 if($op==='start'){
-                    if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
+                    if($j!==null&&$j['state']==='ready'&&($j['expires']>$now||self::same($j,$actor,$site,$file,$version))){
                         if(!self::same($j,$actor,$site,$file,$version))return 'busy';
                         // Explicit restart on same plugin resumes the last committed batch, not a replay.
                         $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
@@ -81,8 +81,8 @@ final class ProgressiveInspectionController
                         'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'restricted';
-                    if($j['expires']<=$now)return 'expired';
-                    if($op==='status'){$response=array('code'=>$j['state'],'job'=>self::publicJob($j));return $j['state'];}
+                    if($j['expires']<=$now&&$j['state']!=='ready')return 'expired';
+                    if($op==='status'){$j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));return $j['state'];}
                     if($op==='page'){
                         if($j['state']!=='incomplete')return 'restricted';
                         $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'incomplete','job'=>self::publicJob($j),'report'=>$this->report($j,$filter,$page,$size));return 'incomplete';

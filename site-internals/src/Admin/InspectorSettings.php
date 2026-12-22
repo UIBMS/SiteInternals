@@ -27,7 +27,7 @@ final class InspectorSettings
                     $receipt=RequestInput::get('wpi_inspector_reset_receipt','');
                     $messages=[
                         'reset'=>__('All plugin ratings, inspection history, temporary findings and Inspector analysis cache were cleared. No scan was started.','site-internals'),
-                        'busy'=>__('An inspection is active or paused with an unexpired claim. Finish it or wait for its claim to expire before resetting.','site-internals'),
+                        'busy'=>__('At least one inspection is active or has an unexpired claim. Finish it or wait for inactivity expiry before resetting.','site-internals'),
                         'partial'=>__('Ratings were invalidated, but temporary storage cleanup is incomplete. Select Reset all ratings again to finish. New inspections are blocked until cleanup succeeds.','site-internals'),
                         'restricted'=>__('The reset could not be confirmed. Review the current state before retrying.','site-internals'),
                     ];
@@ -61,8 +61,9 @@ final class InspectorSettings
         }
         if(!RequestInput::checkPostNonce(self::ACTION,'wpi_inspector_reset_nonce'))return;
         require_once dirname(__DIR__).'/Inspector/ProgressiveInspectionController.php';
+        require_once dirname(__DIR__).'/Inspector/ParallelInspectionStore.php';
         global $wpdb;
-        try{$result=(new \UIBMS\WPInternals\Inspector\NativeProgressiveStore($wpdb))->resetRatings();}
+        try{$result=(new \UIBMS\WPInternals\Inspector\ParallelInspectionStore($wpdb))->resetRatings();}
         catch(\Throwable $e){$result='restricted';}
         if(!in_array($result,['reset','busy','partial','restricted'],true))$result='restricted';
         require_once __DIR__.'/Navigation.php';
