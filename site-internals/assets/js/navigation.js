@@ -1,3 +1,18 @@
+/* Shared personal success-feedback presentation; missing legacy markup retains
+ * the original five-second default. Fade duration is a CSS transition contract. */
+(function(){
+    'use strict';
+    const defaultNoticeSeconds=5,noticeFadeMs=150;
+    function noticeDelay(root){
+        const raw=root.querySelector(':scope > .wpi-footer')?.dataset.wpiSuccessNoticeSeconds;
+        const seconds=Number(raw);
+        return (raw===String(seconds)&&Number.isInteger(seconds)&&seconds>=5&&seconds<=30?seconds:defaultNoticeSeconds)*1000;
+    }
+    function syncNoticePreference(footer,next){
+        const value=next.querySelector(':scope > .wpi-footer')?.dataset.wpiSuccessNoticeSeconds;
+        if(value===undefined)delete footer.dataset.wpiSuccessNoticeSeconds;
+        else footer.dataset.wpiSuccessNoticeSeconds=value;
+    }
 /* UI-023: native PHP fragments, same-origin authenticated navigation.
  * Never replay a mutation, never intercept a foreign WordPress screen. */
 (function(){
@@ -150,7 +165,7 @@
             clearTimeout(timers.get(id));timers.delete(id);
             node.textContent=kind?t[kind]:'';
             node.dataset.tone=kind||'';
-            if(kind==='active'||kind==='disabled')timers.set(id,setTimeout(()=>{node.textContent='';node.dataset.tone='';timers.delete(id);},5000));
+            if(kind==='active'||kind==='disabled')timers.set(id,setTimeout(()=>{node.textContent='';node.dataset.tone='';timers.delete(id);},noticeDelay(root)));
         }
         const rule=(draft,id)=>draft.rules.find(row=>row[0]===id);
         const changed=(a,b,id)=>JSON.stringify(rule(a,id))!==JSON.stringify(rule(b,id))||
@@ -185,7 +200,9 @@
             if(!nextForm||typeof expected!=='string'||!expected||nextForm.elements.namedItem(revision)?.value!==expected)throw Error('saved configuration changed');
             const currentFields=form.elements;
             for(const name of [revision,prefix+'nonce'])currentFields.namedItem(name).value=nextForm.elements.namedItem(name).value;
-            root.dataset.wpiNavNonce=doc.querySelector('#wpi-dashboard').dataset.wpiNavNonce;
+            const nextRoot=doc.querySelector('#wpi-dashboard');
+            root.dataset.wpiNavNonce=nextRoot.dataset.wpiNavNonce;
+            syncNoticePreference(footer,nextRoot);
             for(const selector of ['.wpi-opt-actions','.wpi-opt-summary','.wpi-opt-history']){
                 const old=workspace.querySelector(selector),fresh=next.querySelector(selector);
                 if(old&&fresh){const node=document.importNode(fresh,true);if(old.tagName==='DETAILS')node.open=old.open;old.replaceWith(node);}
@@ -279,7 +296,7 @@
         if(root.dataset.wpiView==='security'){
             const info=root.querySelector('[data-security-save-status]');
             if(info)info.textContent=window.wpiSecurityUI?.ready||'Changes save automatically.';
-            for(const notice of root.querySelectorAll('[data-wpi-security-success]'))setTimeout(()=>{if(notice.isConnected)notice.textContent='';},5000);
+            for(const notice of root.querySelectorAll('[data-wpi-security-success]'))setTimeout(()=>{if(notice.isConnected)notice.textContent='';},noticeDelay(root));
         }
         const key=moduleKey(),generation=mountGeneration;
         if(!key)return;
@@ -349,6 +366,7 @@
         if(oldView==='runtime'&&!root.querySelector('#wpi-php-performance[data-php-nonce]:not([data-php-nonce=""])'))runtimeSnapshot=null;
         unmount();
         for(const child of [...root.children])if(child!==header&&child!==footer&&child!==status)child.remove();
+        syncNoticePreference(footer,next);
         footer.before(...children);
         for(const e of root.querySelectorAll('details')){
             if(openDetails.has(e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')))e.open=true;
@@ -447,6 +465,7 @@
     root.addEventListener('error',event=>{
         if(root.dataset.wpiView==='plugins'&&event.target instanceof HTMLImageElement&&event.target.matches('.wpi-plugin-logo img'))event.target.hidden=true;
     },true);
+    const copyTimers=new WeakMap();
     root.addEventListener('click',async event=>{
         if(root.dataset.wpiView!=='plugins')return;
         const button=event.target.closest('button[data-wpi-plugin-copy]');
@@ -460,7 +479,11 @@
             field.style.position='fixed';field.style.insetInlineStart='-9999px';document.body.append(field);
             field.select();try{copied=document.execCommand('copy');}catch(_){}finally{field.remove();button.focus({preventScroll:true});}
         }
-        if(status){status.textContent=copied?button.dataset.copyOk:button.dataset.copyFailed;setTimeout(()=>{if(status.isConnected)status.textContent='';},5000);}
+        if(status){
+            clearTimeout(copyTimers.get(status));copyTimers.delete(status);
+            status.textContent=copied?button.dataset.copyOk:button.dataset.copyFailed;
+            if(copied)copyTimers.set(status,setTimeout(()=>{if(status.isConnected)status.textContent='';copyTimers.delete(status);},noticeDelay(root)));
+        }
     });
     root.addEventListener('click',event=>{
         if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -662,13 +685,12 @@
         for(const notice of root.querySelectorAll('[data-wpi-success]')){
             if(seen.has(notice))continue;
             seen.add(notice);
-            if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(()=>{if(notice.isConnected)notice.classList.add('wpi-notice-fading');},4850);
-            setTimeout(()=>{if(notice.isConnected)notice.remove();},5000);
+            const delay=noticeDelay(root);
+            if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(()=>{if(notice.isConnected)notice.classList.add('wpi-notice-fading');},delay-noticeFadeMs);
+            setTimeout(()=>{if(notice.isConnected)notice.remove();},delay);
         }
     }
     arm();
     if(window.MutationObserver)new MutationObserver(arm).observe(root,{childList:true,subtree:true});
 })();
-
-
-
+})();

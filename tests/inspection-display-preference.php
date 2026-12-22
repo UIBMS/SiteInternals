@@ -25,27 +25,70 @@ function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 require ABSPATH.'site-internals/src/Admin/TextCatalog.php';
 require ABSPATH.'site-internals/src/Admin/InfrastructureSettings.php';
 require ABSPATH.'site-internals/src/Admin/PluginInspectionView.php';
+require ABSPATH.'site-internals/src/Admin/PluginManagement.php';
 use UIBMS\WPInternals\Admin\MonitoringPreferences as M;
 use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 use UIBMS\WPInternals\Admin\PluginInspectionView as V;
+use UIBMS\WPInternals\Admin\PluginManagement as G;
 use UIBMS\WPInternals\Support\InspectionPagination as P;
 function screen($post=null){$_GET=array('wpi_settings_category'=>'display');$_SERVER['REQUEST_METHOD']=$post===null?'GET':'POST';$_POST=$post??array();$_REQUEST=$_POST;ob_start();try{S::render();return ob_get_contents();}finally{ob_end_clean();}}
+function selected($html,$key,$value){
+    return preg_match('/<select[^>]* name="wpi_'.preg_quote($key,'/').'"[^>]*>(.*?)<\/select>/s',$html,$matches)
+        &&strpos($matches[1],'value="'.$value.'" selected>')!==false;
+}
 $legacy=$stored;
 $base=array('wpi_settings_action'=>'save','wpi_settings_category'=>'display','wpi_settings_nonce'=>'valid','wpi_duration_hours'=>'00','wpi_duration_minutes'=>'00','wpi_duration_seconds'=>'27','wpi_missing_open'=>'1');
-check(M::read()['inspector_page_size']===5,'Legacy default');
-check(strpos(screen(),'name="wpi_inspector_page_size"')!==false&&$writes===0,'GET read-only');
+$initial=screen();
+foreach(M::DISPLAY_OPTIONS as $key=>$option){
+    check(M::read()[$key]===$option['default']&&selected($initial,$key,$option['default']),'Legacy default and read-only markup: '.$key);
+}
+check($writes===0,'GET read-only');
 foreach(P::SIZES as $size){
     $html=screen($base+array('wpi_inspector_page_size'=>(string)$size));
-    check(M::read()['inspector_page_size']===$size&&strpos($html,'value="'.$size.'" selected>'.$size.'</option>')!==false,'Save and render');
+    check(M::read()['inspector_page_size']===$size&&selected($html,'inspector_page_size',$size),'Save and render');
     check(M::infrastructure(M::read())===array('live'=>false,'interval'=>27,'missing_open'=>true)&&M::read()['php']===$legacy['php'],'Preserve monitoring and PHP');
     ob_start();V::render('demo','demo/demo.php','1.0',false,static function(){},M::read()['inspector_page_size']);$view=ob_get_clean();
     check(strpos($view,'value="'.$size.'" selected>'.$size.'</option>')!==false,'Inspector initial selection');
 }
+foreach(array('success_notice_seconds','plugin_inventory_page_size') as $key){
+    foreach(M::DISPLAY_OPTIONS[$key]['choices'] as $value){
+        $other=M::read();
+        $html=screen($base+array('wpi_'.$key=>(string)$value));
+        $other[$key]=$value;
+        check(M::read()===$other&&selected($html,$key,$value),'Save preserves other preferences: '.$key);
+        check(selected(screen(),$key,$value),'Fresh GET reads saved choice: '.$key);
+    }
+}
+$plugins=array();
+for($i=0;$i<113;++$i)$plugins['fixture-'.$i.'/main.php']=array('Name'=>'Fixture '.$i);
+$window=new ReflectionMethod(G::class,'pageWindow');$window->setAccessible(true);
+foreach(M::DISPLAY_OPTIONS['plugin_inventory_page_size']['choices'] as $size){
+    $html=screen($base+array('wpi_plugin_inventory_page_size'=>(string)$size));
+    $size=M::read()['plugin_inventory_page_size'];
+    $first=$window->invoke(null,$plugins,$size,1);
+    $last=$window->invoke(null,$plugins,$size,999999);
+    $pages=(int)ceil(count($plugins)/$size);
+    check($first['page']===1&&$first['pages']===$pages&&$first['plugins']===array_slice($plugins,0,$size,true),'First page');
+    check($last['page']===$pages&&$last['plugins']===array_slice($plugins,($pages-1)*$size,$size,true),'Last page clamped');
+    $file='fixture-72/main.php';
+    $feedback=$window->invoke(null,$plugins,$size,1,hash('sha256',$file));
+    check($feedback['page']===intdiv(72,$size)+1&&isset($feedback['plugins'][$file]),'Feedback remains visible');
+    check($window->invoke(null,$plugins,$size,1,hash('sha256','missing'))===$first,'Missing target retains requested page');
+    check($window->invoke(null,array(),$size,500)===array('page'=>1,'pages'=>1,'plugins'=>array()),'Empty inventory');
+}
 $before=$stored;$n=$writes;
-foreach(array('0','100','050','20.0',array('20')) as $bad){screen($base+array('wpi_inspector_page_size'=>$bad));check($writes===$n&&$stored===$before,'Invalid input rejected');}
+foreach(M::DISPLAY_OPTIONS as $key=>$option){
+    foreach(array('0','100','050','20.0','-1','1e1',array('20')) as $bad){
+        screen($base+array('wpi_'.$key=>$bad));
+        check($writes===$n&&$stored===$before,'Invalid input rejected: '.$key);
+    }
+    check(M::normalize(array($key=>(string)$option['default']))[$key]===$option['default'],'Malformed stored value normalized');
+}
+screen($base+array('wpi_success_notice_seconds'=>'10','wpi_plugin_inventory_page_size'=>'100'));
+check($stored===$before&&$writes===$n,'Malformed field rejects entire save');
 screen($base);check($stored===$before,'Old form preserves new preference');
-screen(array_replace($base,array('wpi_settings_nonce'=>'bad','wpi_inspector_page_size'=>'5')));check($stored===$before,'Invalid nonce rejected');
-$allowed=false;screen($base+array('wpi_inspector_page_size'=>'5'));check($stored===$before,'Denied capability');$allowed=true;
+screen(array_replace($base,array('wpi_settings_nonce'=>'bad','wpi_inspector_page_size'=>'5','wpi_success_notice_seconds'=>'10','wpi_plugin_inventory_page_size'=>'5')));check($stored===$before,'Invalid nonce rejected');
+$allowed=false;screen($base+array('wpi_inspector_page_size'=>'5','wpi_success_notice_seconds'=>'10','wpi_plugin_inventory_page_size'=>'5'));check($stored===$before,'Denied capability');$allowed=true;
 screen(array('wpi_settings_action'=>'restore','wpi_settings_nonce'=>'valid','wpi_settings_category'=>'display'));check(M::read()===M::defaults(),'Restore defaults');
 check(M::normalize(array('inspector_page_size'=>'50'))['inspector_page_size']===5,'Malformed stored value normalized');
-echo "PASS: legacy preference, all four sizes, settings persistence/readback, inspector selection, invalid values, nonce, capability, legacy form and restore.\n";
+echo "PASS: all personal display choices, legacy defaults, fresh GET/readback, inventory windows and feedback, preserved profiles, atomic validation, nonce, capability and restore.\n";

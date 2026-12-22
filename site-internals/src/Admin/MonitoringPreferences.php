@@ -13,14 +13,21 @@ final class MonitoringPreferences
     const KEY='wpi_infrastructure_preferences';
     const MAX_HOURS=99;
     const MAX_INTERVAL=359999;
+    const DISPLAY_OPTIONS=array(
+        'inspector_page_size'=>array('default'=>InspectionPagination::DEFAULT_SIZE,'choices'=>InspectionPagination::SIZES),
+        'success_notice_seconds'=>array('default'=>5,'choices'=>array(5,10,15,30)),
+        'plugin_inventory_page_size'=>array('default'=>50,'choices'=>array(5,10,20,50))
+    );
 
     private static function t(string $s): string {return TextCatalog::get($s);}
     private static function e($s): void {echo esc_html((string)$s);}
 
     public static function defaults(): array
     {
-        return array('live'=>true,'interval'=>30,'missing_open'=>false,'inspector_page_size'=>InspectionPagination::DEFAULT_SIZE,
-            'php'=>array('live'=>false,'interval'=>30));
+        $display=array();
+        foreach(self::DISPLAY_OPTIONS as $key=>$option)$display[$key]=$option['default'];
+        return array('live'=>true,'interval'=>30,'missing_open'=>false)+$display+
+            array('php'=>array('live'=>false,'interval'=>30));
     }
 
     public static function validInterval($n): bool
@@ -32,7 +39,7 @@ final class MonitoringPreferences
         foreach ($defaults as $key=>$v) {
             if (is_bool($v)&&is_bool($value[$key]??null)) $defaults[$key]=$value[$key];
             if ($key==='interval'&&self::validInterval($value[$key]??null)) $defaults[$key]=$value[$key];
-            if ($key==='inspector_page_size'&&InspectionPagination::valid($value[$key]??null)) $defaults[$key]=$value[$key];
+            if (isset(self::DISPLAY_OPTIONS[$key])&&in_array($value[$key]??null,self::DISPLAY_OPTIONS[$key]['choices'],true)) $defaults[$key]=$value[$key];
         }
         return $defaults;
     }
@@ -47,7 +54,7 @@ final class MonitoringPreferences
 
     public static function infrastructure($saved): array
     {
-        $d=self::normalize($saved);unset($d['php'],$d['inspector_page_size']);return $d;
+        return array_intersect_key(self::normalize($saved),array('live'=>true,'interval'=>true,'missing_open'=>true));
     }
 
     public static function read(): array
@@ -86,11 +93,15 @@ final class MonitoringPreferences
         if($infra===null)return null;
         $current=self::normalize($current);
         $php=$current['php'];
-        $size=$current['inspector_page_size'];
-        if(array_key_exists('wpi_inspector_page_size',$post)){
-            $raw=$post['wpi_inspector_page_size'];
-            if(!is_string($raw)||!in_array($raw,array_map('strval',InspectionPagination::SIZES),true))return null;
-            $size=(int)$raw;
+        $display=array();
+        foreach(self::DISPLAY_OPTIONS as $key=>$option){
+            $field='wpi_'.$key;
+            $display[$key]=$current[$key];
+            if(array_key_exists($field,$post)){
+                $raw=$post[$field];
+                if(!is_string($raw)||!in_array($raw,array_map('strval',$option['choices']),true))return null;
+                $display[$key]=(int)$raw;
+            }
         }
         $hasPhp=false;
         foreach(array('wpi_php_duration_hours','wpi_php_duration_minutes','wpi_php_duration_seconds','wpi_php_default_live') as $key)
@@ -99,7 +110,7 @@ final class MonitoringPreferences
             $php=self::parseProfile($post,'wpi_php_duration_','wpi_php_default_live');
             if($php===null)return null;
         }
-        return $infra+array('inspector_page_size'=>$size,'php'=>$php);
+        return $infra+$display+array('php'=>$php);
     }
 
     public static function durationText(int $seconds): string

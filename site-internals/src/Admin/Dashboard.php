@@ -5,6 +5,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 require_once __DIR__.'/DateDisplay.php';
+require_once __DIR__.'/MonitoringPreferences.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -454,7 +455,7 @@ final class Dashboard
                     <?php self::findings($records, __('Recent findings', 'site-internals'), __('Choose a diagnostic area to collect your first findings.', 'site-internals')); ?>
                 <?php endif; ?>
                 <?php if(in_array($active,array('core','database','health'),true)): ?><a class="wpi-text-action" href="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area='.$active)); ?>"><?php esc_html_e('Review recorded history','site-internals'); ?></a><?php endif; ?>
-                <footer class="wpi-footer"><span><?php self::icon('shield'); ?><?php esc_html_e('Site Internals by UIBMS', 'site-internals'); ?></span><details><summary><?php esc_html_e('About diagnostic data', 'site-internals'); ?></summary><p><?php esc_html_e('Your first run initializes two dedicated database tables. Results stay local to this site. Up to 500 findings are retained. The latest attempt and last usable observation per check are protected from routine pruning; older history has 30-day retention. Detailed core reports use separate bounded storage. Scheduled diagnostics are opt-in and stored separately. History captures only authorized committed observations, with bounded retention and context-specific comparisons. No automatic optimizer or repairs are active.', 'site-internals'); ?></p></details></footer>
+                <footer class="wpi-footer" data-wpi-success-notice-seconds="<?php echo esc_attr((string)MonitoringPreferences::read()['success_notice_seconds']); ?>"><span><?php self::icon('shield'); ?><?php esc_html_e('Site Internals by UIBMS', 'site-internals'); ?></span><details><summary><?php esc_html_e('About diagnostic data', 'site-internals'); ?></summary><p><?php esc_html_e('Your first run initializes two dedicated database tables. Results stay local to this site. Up to 500 findings are retained. The latest attempt and last usable observation per check are protected from routine pruning; older history has 30-day retention. Detailed core reports use separate bounded storage. Scheduled diagnostics are opt-in and stored separately. History captures only authorized committed observations, with bounded retention and context-specific comparisons. No automatic optimizer or repairs are active.', 'site-internals'); ?></p></details></footer>
             </div>
         </div>
         <?php
