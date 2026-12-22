@@ -1,0 +1,59 @@
+<?php
+namespace UIBMS\WPInternals\Inspector;
+
+if (!defined('ABSPATH')) exit;
+
+/** Trusted private local files, outside WordPress and the document root. */
+final class InspectionScratch
+{
+    public static function canonical(string $path): string
+    { return str_replace('\\','/',$path); }
+
+    public static function root(string $scope): string
+    {
+        if(!preg_match('/\A[a-f0-9]{64}\z/D',$scope))throw new \RuntimeException('Invalid scratch scope');
+        $temp=realpath(sys_get_temp_dir());
+        if(!is_string($temp)||!is_dir($temp))throw new \RuntimeException('Private temporary storage unavailable');
+        $temp=rtrim(self::canonical($temp),'/');
+        foreach([ABSPATH,$_SERVER['DOCUMENT_ROOT']??''] as $web){
+            $web=is_string($web)&&$web!==''?realpath($web):false;
+            if($web!==false){
+                $web=rtrim(self::canonical($web),'/');
+                if(DIRECTORY_SEPARATOR==='\\'){$web=strtolower($web);$check=strtolower($temp);}else $check=$temp;
+                if($check===$web||strpos($check,$web.'/')===0)throw new \RuntimeException('Public temporary storage');
+            }
+        }
+        return self::directory($temp.'/uibms-wpi-private-'.$scope);
+    }
+
+    public static function directory(string $path,bool $create=true): string
+    {
+        clearstatcache(true,$path);
+        if(!file_exists($path)&&!is_link($path)&&$create){if(!@mkdir($path,0700)&&!is_dir($path))throw new \RuntimeException('Private directory unavailable');}
+        $stat=@lstat($path);$real=realpath($path);
+        if(!$stat||($stat['mode']&0170000)!==0040000||is_link($path)||!is_string($real)||self::canonical($real)!==self::canonical($path)||
+            (DIRECTORY_SEPARATOR!=='\\'&&($stat['mode']&0077)!==0))throw new \RuntimeException('Unsafe private directory');
+        return self::canonical($real);
+    }
+
+    /** Existing regular files only, or an exclusive creation inside a verified private directory. */
+    public static function open(string $path,bool $create)
+    {
+        clearstatcache(true,$path);$stat=@lstat($path);
+        if($stat===false){
+            if(!$create||is_link($path))throw new \RuntimeException('Missing private file');
+            $old=umask(0077);try{$handle=@fopen($path,'x+b');}finally{umask($old);}
+        }else{
+            if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||is_link($path)||
+                (DIRECTORY_SEPARATOR!=='\\'&&($stat['mode']&0077)!==0))throw new \RuntimeException('Unsafe private file');
+            $handle=@fopen($path,'r+b');
+        }
+        if(!is_resource($handle))throw new \RuntimeException('Private file unavailable');
+        $actual=fstat($handle);clearstatcache(true,$path);$current=@lstat($path);
+        if(!$actual||!$current||($current['mode']&0170000)!==0100000||$current['nlink']!==1||
+            $actual['dev']!==$current['dev']||$actual['ino']!==$current['ino']||is_link($path)){
+            fclose($handle);throw new \RuntimeException('Private file changed');
+        }
+        return $handle;
+    }
+}

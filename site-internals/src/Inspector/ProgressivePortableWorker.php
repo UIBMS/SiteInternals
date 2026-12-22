@@ -16,7 +16,7 @@ final class ProgressivePortableWorker
     public function available(): bool
     {
         foreach(array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f)if(!is_callable($f))return false;
-        return NativeStandards::available();
+        return PHP_INT_SIZE>=8&&NativeStandards::available();
     }
     private static function need(bool $ok,string $why): void{if(!$ok)throw new InspectionWorkerFailure($why);}
     public static function relative(string $path): bool
@@ -59,12 +59,13 @@ final class ProgressivePortableWorker
                 if(!self::relative($relative)){++$job['unsafe'];continue;}
                 $stat=FS::stat($p.'/'.$name);self::need($stat!==null,'stale');$kind=FS::kind($stat);
                 if($stat['dev']!==$job['device']||!in_array($kind,array('directory','file'),true)||($kind==='file'&&$stat['nlink']!==1)){++$job['unsafe'];continue;}
-                if($kind==='directory'||strtolower(substr($name,-4))==='.php')$entries[]=self::entry($relative,$kind,$stat);
+                if($kind==='directory'){++$job['dirs_pending'];$entries[]=self::entry($relative,$kind,$stat);}
+                elseif(strtolower(substr($name,-4))==='.php'){++$job['php_discovered'];$entries[]=self::entry($relative,$kind,$stat);}
                 // Non-PHP media and other assets are never opened or counted against source coverage.
             }
         }finally{closedir($dir);}
         self::need(self::canonical($p)&&($s=FS::stat($p))!==null&&self::meta($s)===$e['meta'],'stale');
-        $e['digest']=$digest;$store->append($job['token'],1,$entries);return $done;
+        $e['digest']=$digest;$store->append($job['token'],1,$entries);if($done)--$job['dirs_pending'];return $done;
     }
     private static function memoryLimit(): int
     {
@@ -99,7 +100,6 @@ final class ProgressivePortableWorker
     }
     private function file(array $target,array &$e,array &$job,ProgressiveWorkStore $store): bool
     {
-        try{NativeStandards::prepare();}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
         $fits=self::fits($e['meta']['size']);$data=self::read($target,$e,$fits);
         if(strpos($e['path'],'/')===false&&self::header($data,'Plugin Name')!==''){
             self::need($e['path']===basename($target['main'])&&self::header($data,'Version')===$target['version'],'stale');$job['main_seen']=true;
@@ -109,13 +109,22 @@ final class ProgressivePortableWorker
             self::need($e['cursor']===null,'limited');$e['omitted']=true;++$job['skipped'];return true;
         }
         $digest=hash('sha256',$data);self::need($e['digest']===null||hash_equals($e['digest'],$digest),'stale');$e['digest']=$digest;
-        // A single PHP file is the atomic work unit for upstream static rules.
-        try{
-            $facts=[];
-            $findings=QualityRules::inspect($data,$e['path'],$facts);
-            if(!$facts['syntax'])$findings=array_merge($findings,NativeStandards::inspect($data,$e['path']));
+        // Reuse only an authenticated, unexpired analysis for this exact path, source and engine.
+        $cache=$store instanceof NativeProgressiveStore?$store->analysisCache():null;
+        $key=InspectionAnalysisCache::key($job['file'],$e['path'],$digest);
+        $cached=$cache?$cache->get($key,$e['path']):null;
+        if($cached!==null){$facts=$cached['facts'];$findings=$cached['rows'];++$job['cache_hits'];}
+        else{
+            try{NativeStandards::prepare($store instanceof NativeProgressiveStore?$store->libraryRoot():null);}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
+            if(!self::fits($e['meta']['size'])){$e['omitted']=true;++$job['skipped'];return true;}
+            // A single PHP file is the atomic unit for upstream static rules.
+            try{
+                $facts=[];
+                $findings=QualityRules::inspect($data,$e['path'],$facts);
+                if(!$facts['syntax'])$findings=array_merge($findings,NativeStandards::inspect($data,$e['path']));
+            }catch(\Throwable $exception){$e['omitted']=true;++$job['skipped'];return true;}
+            if($cache)$cache->put($key,$facts,$findings);
         }
-        catch(\Throwable $exception){$e['omitted']=true;++$job['skipped'];return true;}
         QualityScore::collect($job,$facts,$findings,$e['path'],$digest);
         $store->append($job['token'],2,$findings);
         foreach($findings as $f){if($f['type']==='error')++$job['errors'];else ++$job['warnings'];}
@@ -149,20 +158,25 @@ final class ProgressivePortableWorker
     }
     public function advance(array $target,array &$job,ProgressiveWorkStore $store): void
     {
+        // Report active PHP scan time, excluding pauses, cleanup and final verification.
+        $started=hrtime(true);$scanning=$job['phase']==='scan';
+        try{
         // Request budget, not a scan lifetime/size limit. Commit each bounded unit.
-        $this->until=hrtime(true)+1800000000;
+        $seconds=(int)ini_get('max_execution_time');
+        $budget=$seconds>0?min(4.0,max(0.5,$seconds*0.15)):4.0;
+        $this->until=hrtime(true)+(int)($budget*1000000000);
         if($job['phase']==='cleanup'){
             for($i=0;;++$i){if($store->cleanup($job['token']))break;if($i>=5||!$this->remaining())return;}
             $root=$this->root($target);self::need($root['meta']===$job['root_meta'],'stale');
             $store->append($job['token'],1,array($root));$job['phase']='scan';return;
         }
         self::need($this->root($target)['meta']===$job['root_meta'],'stale');
-        $initialFindings=$job['errors']+$job['warnings'];
-        for($n=0;$n<96&&($n===0||($this->remaining()&&$job['errors']+$job['warnings']-$initialFindings<800));++$n){
+        // Time and per-file memory bound the request. Finding count no longer drives SQL work.
+        for($n=0;$n<256&&($n===0||$this->remaining());++$n){
             $verify=$job['phase']==='verify';$r=$store->next($job['token'],$verify,$verify?$job['verify_after']:0);
             if($r===null){
                 if(!$verify){self::need($job['main_seen'],'stale');$job['phase']='verify';return;}
-                $job['assessment']=QualityScore::finish($job,time());
+                $job['assessment']=QualityScore::finish($job,time());unset($job['quality']);
                 $job['phase']='done';$job['state']='incomplete';return;
             }
             $e=$r['entry'];$p=self::path($target,$e['path']);$stat=FS::stat($p);self::need($stat!==null&&self::meta($stat)===$e['meta'],'stale');
@@ -175,6 +189,7 @@ final class ProgressivePortableWorker
             $done=$e['type']==='directory'?$this->directory($target,$e,$job,$store):$this->file($target,$e,$job,$store);
             $store->update($job['token'],$r['id'],$e,$done);
         }
+        }finally{if($scanning)$job['scan_ms']+=(int)round((hrtime(true)-$started)/1000000);}
     }
 }
 
