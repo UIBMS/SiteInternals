@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | Inspector performance optimization batches 1 and 2, v0.0.111 |
-| Main / demo branch plugin version | 0.0.111 on both branches. Pinned product tree `b7cb7fdaa4a783eeed3b54672bb88f2a57cb93e0` |
-| Software PRs | [#347](https://github.com/UIBMS/SiteInternals/pull/347), [#348](https://github.com/UIBMS/SiteInternals/pull/348), demo [#349](https://github.com/UIBMS/SiteInternals/pull/349) |
-| Applicable validation | Exact changed files; local PHP 7.4 lint/native/storage/cache/legacy-mark proof, JS syntax/DOM fixture and small synthetic benchmark; no routine CI or live scan. |
-| Live demo | [Deployment](https://github.com/UIBMS/SiteInternals/actions/runs/51065731212) confirmed 0.0.111 active at 13:12:29 UTC, settings preserved, four categories, PHP validation, native column links and 15/15 eligible. No live scan. |
-| Latest software handover | [Private reports](handovers/PCI-OPTIMIZE-1-2026-12-22.md) and [four-category model and demo](handovers/PCI-OPTIMIZE-2-2026-12-22.md) |
-| Current Plugin Inspector work | Owner's v0.0.109 Forminator scan completed. v0.0.111 uses four marks, separate PHP syntax validation, private temporary findings, verified library reuse and bounded incremental analysis. Owner to inspect manually and measure actual host speed. Legacy SQL findings removed on next explicit inspection. |
+| Latest software batch | PCI-ADV-01, v0.0.112 — semantic findings and Plugin Quality Index 3.0 |
+| Main / demo branch plugin version | 0.0.112 on both branches. Pinned product tree `3e8d025ffc7da885194d08e3bf1efd4e908b3171` |
+| Software PRs | [#351](https://github.com/UIBMS/SiteInternals/pull/351), demo [#352](https://github.com/UIBMS/SiteInternals/pull/352) |
+| Applicable validation | Exact 19 changed blobs; PHP 7.4/8.4 syntax/model proof, PHP 8.4 upstream/progressive/private storage/cache proof, JS syntax/13,411-row semantic progressive fixture; deployment-only preflight. Legacy UI fixture baseline failure documented; no routine CI or live scan. |
+| Live demo | [Workflow run 51079975797](https://github.com/UIBMS/SiteInternals/actions/runs/51079975797) confirmed 0.0.112 active at 14:19:48 UTC, settings preserved, six categories, coverage, semantic filters, HTML export, native links, 15/15 eligible. No live scan. |
+| Latest software handover | [PCI-ADV-01](handovers/PCI-ADV-01-2026-12-22.md) |
+| Current Plugin Inspector work | Six weighted quality marks with separate PHP parser validation, status/severity/category indicators, independent local exceptions and deduplicated retained evidence, coverage and HTML export. Static scores provisional upper bounds, not public rankings. Old marks historical until explicit reinspection. Owner to inspect manually and measure host speed. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-03 (monitoring/task-manager display defaults); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-ADV-01 v0.0.112: owner-approved six-category 3.0 model, semantic status/severity, retained upstream evidence, deduplication and narrow locally proven exceptions; no silent suppressions. Add HTML alongside existing exports; coverage separate from provisional score. Historic marks require new inspection, never retrospectively recomputed. See [handover](handovers/PCI-ADV-01-2026-12-22.md).
 
 - CFG-02 v0.0.108 main merged: Settings > Information display adds success notice duration (5/10/15/30 seconds, default 5) and installed plugins per page (5/10/20/50, default 50). Existing native personal site option and Save/Restore reused; strict validation, retained prior values, confirmed AJAX fragment preference, warnings not timed away by this setting. No demo promotion or live actions. [CFG-02](handovers/CFG-02-2026-12-22.md).
 
@@ -129,7 +131,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 - Native WordPress, scoped UIBMS/GEO-002 and authorized on-demand diagnostics; infrastructure monitoring remains scoped to its approved visible workspace. Existing database/PHP/Core, component, Infrastructure, Site Health and Findings capabilities retained.
 - WPDI-11 Core/multisite acceptance, WPDI-07 opt-in scheduling/notifications, WPDI-08 historical diagnostics and Settings > Automation complete. UI-021 through UI-025 and POL-01–03 deployed; POL-04 validated/merged/deployed. Five clickable parents and four dropdowns with native fallback and two Findings entry points; success notices expire after five seconds, warnings remain. Six clickable Overview cards and compact versions bar use retained evidence and existing bounded PHP report; last permitted native observations retained only in current AJAX document, no extra background monitor. Owner screenshot after v0.0.49 installation showed Deep scan finished 8/8 stages, 56 saved steps, two unavailable stages; not a new assistant-initiated test.
 - PHP Task Manager reads stored bounded aggregate observations and permitted native runtime status, automatically refreshing its visible display. Persistent PHP collection is separately site-opt-in; disabled at v0.0.48 initial deployment, saved rate verified unchanged during v0.0.49 through v0.0.61 replacements. Personal display interval and legacy preference preserved; seven PHP diagnostic checks retained. No raw request history, synthetic collection, scheduled collection or frontend assets. Selected observations use an isolated native database connection. See POL-03 for measurements and restrictions.
-- Latest authenticated live verification: all three Automation profiles disabled, default intervals, email digest disabled; existing preferences/inbox controls unchanged. These are observed values, not required deployment defaults; preserve any existing owner-authorized settings.
+- Latest authenticated live verification (v0.0.112): three valid Automation profiles, one already enabled, default intervals, email digest disabled; existing preferences/inbox controls unchanged. These are observed values, not required deployment defaults; preserve any existing owner-authorized settings.
 - No new live database monitoring, PHP sampling, scans, maintenance actions, schedule enablement, email, public release or production changes authorized by this record.
 
 ## Open limitations
@@ -149,7 +151,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 Resume CFG-03 from the [CFG-02 checkpoint](handovers/CFG-02-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
 
-Owner reviews the updated Plugins page, reruns Forminator manually to evaluate the four marks and speed, and checks saved marks and manual export on demo; no assistant-initiated live scan. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner reviews the updated Plugins page, reruns Forminator or RoxyPlayer manually to evaluate the six-category model, review classifications and speed, and checks saved marks and manual export on demo; no assistant-initiated live scan. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 
