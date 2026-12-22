@@ -1,5 +1,5 @@
 <?php
-/** Local-only model 3 and private report contract regression. */
+/** Local-only model 3.1 and private report contract regression. */
 define('ABSPATH',dirname(__DIR__).'/wordpress-fixture/');
 require dirname(__DIR__).'/site-internals/src/Inspector/QualityScore.php';
 require dirname(__DIR__).'/site-internals/src/Inspector/NativeStandards.php';
@@ -38,15 +38,31 @@ $job=['file'=>'fixture.php','version'=>'1','php_files'=>1,'php_discovered'=>1,'s
 $facts=['unknown'=>0,'syntax'=>false,'lines'=>15,'security'=>true,'performance'=>false];
 Q::collect($job,$facts,$rows,'fixture.php',hash('sha256',$source));
 $a=Q::finish($job,100);
-check($a['score']===100&&$a['grade']==='A+'&&$a['provisional']&&$a['score_is_upper_bound']&&$a['review'],'upper bound must remain provisional');
+check($a['score']===79&&$a['grade']==='C'&&$a['provisional']&&!$a['score_is_upper_bound']&&$a['review'],'high unresolved security cap and provisional estimate');
 check($a['coverage']===57&&$a['file_coverage']===100&&$a['marks']['compatibility']===null&&$a['duplicates']===1,'coverage or duplicate totals');
-// The cap requires confirmed evidence. Review flags alone must not invent an exploit.
+// Confirmed security findings have stricter caps than unresolved observations.
 $confirmed=$rows[1];$confirmed['status']='confirmed';$confirmed['level']='high';
 Q::collect($job,$facts,[$confirmed],'second.php',hash('sha256','second'));
 $a=Q::finish($job,100);check($a['score']===69&&$a['grade']==='D'&&$a['cap']===69,'high security cap');
 $confirmed['level']='critical';Q::collect($job,$facts,[$confirmed],'third.php',hash('sha256','third'));
 $a=Q::finish($job,100);check($a['score']===39&&$a['grade']==='F'&&$a['cap']===39,'critical security cap');
 $broken=$job;$broken['quality']['syntax']=1;check(Q::finish($broken,100)['score']===null,'parser rejection must withhold overall grade');
+$criticalReview=$rows[1];$criticalReview['level']='critical';
+$pending=$job;Q::collect($pending,$facts,[$criticalReview],'fourth.php',hash('sha256','fourth'));
+check(Q::finish($pending,100)['score']===null&&Q::finish($pending,100)['critical_review'],'critical review must withhold overall grade');
+// Review deductions are capped by category, justified exceptions do not count.
+$actual=['file'=>'roxy/roxy.php','version'=>'1.0.6','php_files'=>21,'php_discovered'=>21,'skipped'=>0,'unsafe'=>0,'errors'=>30,'warnings'=>125];
+$observations=[];
+foreach([['security','high',30],['security','moderate',17],['performance','low',99],['wordpress','low',5]] as $set){
+    [$category,$level,$n]=$set;for($i=0;$i<$n;$i++)$observations[]=array_replace($rows[1],['category'=>$category,'level'=>$level,'status'=>'review']);
+}
+for($i=0;$i<4;$i++)$observations[]=array_replace($rows[0],['category'=>'wordpress']);
+Q::collect($actual,$facts,$observations,'fixture.php',hash('sha256','fixture'));
+$mark=Q::finish($actual,100);
+check($mark['score']===79&&$mark['grade']==='C'&&$mark['marks']===['security'=>70,'wordpress'=>97,'performance'=>70,'maintainability'=>100,'conventions'=>100,'compatibility'=>null]&&$mark['review_deductions']['wordpress']===2.5,'review deductions, category cap and rounding');
+$low=['file'=>'low.php','version'=>'1','php_files'=>1,'skipped'=>0,'unsafe'=>0];
+Q::collect($low,$facts,[array_replace($rows[1],['category'=>'conventions','level'=>'low','status'=>'review'])],'low.php',hash('sha256','low'));
+check(Q::finish($low,100)['score']===99,'even a half-point review must not round to 100');
 // New indexes: no SQL findings, exact filter pages and interrupted append recovery.
 $root=InspectionScratch::root(hash('sha256',random_bytes(16)));$token=hash('sha256','advanced-report');
 $j=['errors'=>0,'warnings'=>0,'report_bytes'=>0,'filter_counts'=>F::counts()];

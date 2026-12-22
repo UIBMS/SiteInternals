@@ -1,0 +1,16 @@
+/* Shared grade presentation, only enqueued in Site Internals and Installed Plugins. */
+.wpi-grade-box {display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;border-radius:4px;background:#59636e;color:#fff;}
+.wpi-grade-box[hidden],.wpi-grade-score[hidden]{display:none!important;}
+.wpi-grade-box[data-grade="A+"]{background:#006837}
+.wpi-grade-box[data-grade="A"]{background:#15803d}
+.wpi-grade-box[data-grade="B"]{background:#4d7c0f}
+.wpi-grade-box[data-grade="C"]{background:#b45309}
+.wpi-grade-box[data-grade="D"]{background:#c2410c}
+.wpi-grade-box[data-grade="E"]{background:#dc2626}
+.wpi-grade-box[data-grade="F"]{background:#991b1b}
+.wpi-grade-compact{width:2.1rem;height:2.1rem;font-size:.95rem;}
+.wpi-grade-large{width:4.75rem;height:4.75rem;font-size:2rem;}
+.wpi-grade-score{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.wpi-grade-status{font-size:.75rem;line-height:1.35;font-weight:500;overflow-wrap:anywhere;}
+.plugins-php .column-uibms_wpi_quality .wpi-native-quality{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;text-decoration:none}
+.plugins-php .column-uibms_wpi_quality .wpi-native-quality .wpi-grade-status{flex-basis:100%;}

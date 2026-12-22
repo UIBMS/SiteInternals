@@ -67,6 +67,20 @@ final class InspectionAnalysisCache
         }catch(\Throwable $e){}
         finally{if(is_resource($h))fclose($h);}
     }
+    /** Explicit reset: only known disposable cache slots. Reject unsafe paths. */
+    public function clear(): void
+    {
+        $entries=scandir($this->dir);
+        if(!is_array($entries))throw new \RuntimeException('Analysis cache reset unavailable');
+        foreach($entries as $name){
+            if(!preg_match('/\A[a-f0-9]{3}\.json\z/D',$name))continue;
+            $path=$this->dir.'/'.$name;
+            $h=InspectionScratch::open($path,false);fclose($h);
+            if(!unlink($path))throw new \RuntimeException('Analysis cache reset failed');
+        }
+        $entries=scandir($this->dir);
+        if(!is_array($entries)||preg_grep('/\A[a-f0-9]{3}\.json\z/D',$entries))throw new \RuntimeException('Analysis cache reset unconfirmed');
+    }
     /** Expired entries are removed during an explicit scan. Slot collisions are normal misses. */
     public function prune(): bool
     {

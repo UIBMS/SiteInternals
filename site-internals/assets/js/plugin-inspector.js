@@ -9,7 +9,7 @@
     const q=(p,selector)=>p.querySelector(selector);
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
     const messages={};
-    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
+    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
     function endpoint(panel){
         const url=new URL(panel.dataset.endpoint,location.href);
         if(url.origin!==location.origin||!url.pathname.endsWith('/admin-post.php')||url.username||url.password||url.search||url.hash)throw Error('failed');
@@ -113,7 +113,11 @@
         state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false});
         const quality=q(panel,'[data-wpi-quality]'),a=r.assessment,d=r.display;
         if(quality&&a&&d){
-            set(quality,'[data-quality-overall]',d.overall);
+            const grade=['A+','A','B','C','D','E','F'].includes(d.grade)?d.grade:'';
+            const gradeBox=q(quality,'[data-quality-grade]');
+            if(gradeBox){gradeBox.dataset.grade=grade;gradeBox.textContent=grade||'—';}
+            set(quality,'[data-quality-overall]',d.score_text||'—');
+            set(quality,'[data-quality-rating-status]',d.rating_status||'');
             set(quality,'[data-quality-stamp]',d.stamp);
             set(quality,'[data-quality-validation]',d.validation||'');
             set(quality,'[data-quality-coverage]',d.coverage||'');
@@ -124,10 +128,15 @@
                 const score=a.marks[line.dataset.qualityKey],meter=q(line,'meter');
                 const rated=Number.isInteger(score)&&score>=0&&score<=100;
                 meter.hidden=!rated;meter.value=rated?score:0;
-                set(line,'strong',rated?score+'/100':'—');
+                set(line,'strong',rated?score+'/100':(t.quality_na||'N/A'));
             }
             const group=panel.closest('.wpi-plugin-group');
-            if(group)set(group,'[data-quality-summary]',d.label);
+            if(group){
+                const badge=q(group,'[data-quality-compact-grade]'),score=q(group,'[data-quality-compact-score]');
+                if(badge){badge.dataset.grade=grade;badge.textContent=grade;badge.hidden=!grade;}
+                if(score){score.textContent=d.score_text||'';score.hidden=!d.score_text;}
+                set(group,'[data-quality-compact-status]',d.rating_status||'');
+            }
             quality.hidden=false;
         }
         set(panel,'[data-wpi-inspect-identity]',t.version+' '+j.version);
@@ -135,7 +144,7 @@
         const staticDone=r.paged===true&&!r.skipped&&!r.unsafe&&!r.truncated;
         
         const pill=q(panel,'[data-wpi-inspect-summary]');
-        const classified=r.filter_counts&&a&&a.model==='3.0';
+        const classified=r.filter_counts&&a&&a.model==='3.1';
         if(classified){
             const confirmed=r.filter_counts.status_confirmed,review=r.filter_counts.status_review;
             pill.textContent=confirmed?t.confirmed_findings:review?t.review:t.no_confirmed;
@@ -209,7 +218,7 @@
             Object.assign(meta,{quality_model:a.model,assessed_at:new Date(a.time*1000).toISOString(),
                 php_version:a.php,source_fingerprint:a.fingerprint,standards_bundle:a.bundle,
                 grade:a.grade,score:a.score??'',security_review:a.review,unresolved:a.unknown,parser_rejections:a.syntax,
-                provisional:a.provisional??'',score_is_upper_bound:a.score_is_upper_bound??'',publishable:a.publishable??'',inspection_coverage:a.coverage??'',file_coverage:a.file_coverage??'',coverage_families:a.families||[],evaluated_families:a.evaluated_families||[],
+                provisional:a.provisional??'',score_is_upper_bound:a.score_is_upper_bound??'',critical_security_review:a.critical_review??false,review_deductions:a.review_deductions||{},publishable:a.publishable??'',inspection_coverage:a.coverage??'',file_coverage:a.file_coverage??'',coverage_families:a.families||[],evaluated_families:a.evaluated_families||[],
                 raw_profile_observations:a.raw_findings??'',duplicates_consolidated:a.duplicates??'',documented_observations:a.documented??'',rating_cap:a.cap??'',finding_counts:a.counts||{}});
             for(const [key,value] of Object.entries(a.marks))meta['quality_'+key]=value??'';
         }
