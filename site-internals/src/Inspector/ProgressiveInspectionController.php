@@ -1,0 +1,98 @@
+<?php
+namespace UIBMS\WPInternals\Inspector;
+
+if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/ProgressivePortableWorker.php';
+
+/** Portable inspection lifecycle. One shared site claim; transactional cursors and findings. */
+final class ProgressiveInspectionController
+{
+    const TTL=900; // Inactivity only, refreshed after each acknowledged batch or report page.
+    private $store,$worker,$resolve,$clock;
+    public function __construct(ProgressiveWorkStore $store,ProgressivePortableWorker $worker,callable $resolve,?callable $clock=null)
+    {$this->store=$store;$this->worker=$worker;$this->resolve=$resolve;$this->clock=$clock??static function(){return time();};}
+    public static function validJob(array $j): bool
+    {
+        if(($j['schema']??null)!==2||($j['profile']??null)!=='portable'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
+            !is_string($j['file']??null)||!is_string($j['version']??null)||!InspectionTarget::valid($j['file'],$j['version'])||
+            !in_array($j['state']??null,array('ready','incomplete','cancelled','stale','failed'),true)||
+            !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
+        foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation') as $k)
+            if(!is_int($j[$k]??null)||$j[$k]<0)return false;
+        return $j['actor']>0&&$j['site']>0&&$j['created']>0&&$j['expires']>=$j['created']&&($j['state']!=='incomplete'||$j['phase']==='done');
+    }
+    private static function same(array $j,int $actor,int $site,string $file,string $version): bool
+    {return $j['actor']===$actor&&$j['site']===$site&&$j['file']===$file&&$j['version']===$version&&$j['profile']==='portable';}
+    private function now(): int{return (int)call_user_func($this->clock);}
+    private static function publicJob(array $j): array
+    {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes')));}
+    private function report(array $j,string $filter,int $page,int $size): array
+    {
+        $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:$j['warnings']);
+        $page=min($page,max(1,(int)ceil($total/$size)));$offset=($page-1)*$size;
+        $rows=$this->store->findings($j['token'],$filter,$offset,$size);
+        if(count($rows)!==min($size,max(0,$total-$offset)))throw new \RuntimeException('Inconsistent findings page');
+        foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
+            !is_string($row['code']??null)||strpos($row['code'],'Portable.')!==0||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true))throw new \RuntimeException('Invalid finding');
+        $omitted=ProgressivePortableWorker::OMITTED;
+        if($j['skipped'])$omitted[]='PHP.files_exceeding_available_tokenizer_memory';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
+        return array('paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
+            'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
+    }
+    public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $token='',int $generation=0,string $filter='all',int $page=1,int $size=10): array
+    {
+        if($actor<1||$site<1||!InspectionController::validRequest($op,$file,$version,'portable',$token)||$generation<0||$page<1||
+            !in_array($size,array(5,10,20,50),true)||!in_array($filter,array('all','error','warning'),true))return array('code'=>'restricted');
+        if(!$this->worker->available())return array('code'=>'unavailable');
+        $response=array('code'=>'restricted');
+        try{
+            $code=$this->store->exclusive(function()use($actor,$site,$op,$file,$version,$token,$generation,$filter,$page,$size,&$response){
+                $j=$this->store->read();$now=$this->now();
+                if($j!==null&&($j['schema']??null)===1){
+                    if(!InspectionController::validJob($j))return 'restricted';
+                    if($op!=='start')return 'restricted';
+                    if(InspectionController::active($j)&&$j['expires']>$now)return 'busy';$j=null;
+                }
+                if($j!==null&&!self::validJob($j))return 'restricted';
+                if($op==='start'){
+                    if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
+                        if(!self::same($j,$actor,$site,$file,$version))return 'busy';
+                        // Explicit restart on same plugin resumes the last committed batch, not a replay.
+                        $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
+                    }
+                    $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
+                    try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
+                    $j=array('schema'=>2,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'portable',
+                        'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
+                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'main_seen'=>false);
+                }else{
+                    if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'restricted';
+                    if($j['expires']<=$now)return 'expired';
+                    if($op==='status'){$response=array('code'=>$j['state'],'job'=>self::publicJob($j));return $j['state'];}
+                    if($op==='page'){
+                        if($j['state']!=='incomplete')return 'restricted';
+                        $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'incomplete','job'=>self::publicJob($j),'report'=>$this->report($j,$filter,$page,$size));return 'incomplete';
+                    }
+                    if($j['state']!=='ready')return 'restricted';
+                    if($op==='cancel'){$j['state']='cancelled';}
+                    elseif($generation!==$j['generation']){
+                        // A replay of an already committed request returns the current cursor, never processes another slice.
+                        $response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
+                    }else{
+                        $target=call_user_func($this->resolve,$file,$version);
+                        if(!is_array($target)){$j['state']='stale';}
+                        else{
+                            // Worker and storage writes share one transaction. Any thrown failure rolls back the whole slice.
+                            $this->worker->advance($target,$j,$this->store);++$j['generation'];
+                        }
+                    }
+                }
+                $j['expires']=$this->now()+self::TTL;$this->store->write($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));
+                if($j['state']==='incomplete')$response['report']=$this->report($j,'all',1,$size);
+                return $j['state'];
+            });
+            return $code===$response['code']?$response:array('code'=>in_array($code,array('busy','stale','expired','failed'),true)?$code:'restricted');
+        }catch(InspectionWorkerFailure $e){return array('code'=>'failed','reason'=>$e->reason());}
+        catch(\Throwable $e){return array('code'=>'restricted');}
+    }
+}

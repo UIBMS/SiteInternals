@@ -71,12 +71,4 @@ jobs:
           WP_LOGIN_ROUTE: ${{ secrets[vars.WP_LOGIN_SECRET_NAME] || secrets.WP_LOGIN_URL || secrets.LOGIN_URL || secrets.USER_LOGIN_URL || secrets.WP_LOGIN_PATH || secrets.LOGIN_PATH || secrets.USER_LOGIN_PATH || secrets.WP_LOGIN_SLUG || secrets.LOGIN_SLUG || secrets.USER_LOGIN_SLUG || secrets.WP_LOGIN_PAGE || secrets.LOGIN_PAGE || secrets.USER_LOGIN_PAGE || secrets.ADMIN_LOGIN_URL || secrets.WP_ADMIN_LOGIN_URL }}
           TARGET_PATH: ${{ steps.package.outputs.path }}
           TARGET_SHA: ${{ steps.package.outputs.sha }}
-          VERIFY_INSPECTOR_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-inspector-once]') }}
-        run: |
-          args=()
-          if [[ "$VERIFY_INSPECTOR_ONLY" == "true" ]]; then
-            args+=(--verify-inspector-only)
-            # Native login form confirmed on the demo. Respect any configured secret.
-            export WP_LOGIN_ROUTE="${WP_LOGIN_ROUTE:-/wp-login.php}"
-          fi
-          python3 ci/demo/deploy.py --target "$TARGET_PATH" --target-sha "$TARGET_SHA" --recovery-dir ci/demo/recovery "${args[@]}"
+        run: python3 ci/demo/deploy.py --target "$TARGET_PATH" --target-sha "$TARGET_SHA" --recovery-dir ci/demo/recovery

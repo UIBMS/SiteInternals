@@ -30,7 +30,7 @@ final class PluginInspectionView
     {
         $portable=$supported&&(new PortableInspectionWorker())->available();
         $official=$supported&&self::official();
-        $profile=$official?'combined':'portable';
+        $profile=$portable?'portable':'combined';
         $eligible=$supported&&InspectionController::validRequest('start',$file,$version,$profile,'');
         ?>
         <section class="wpi-plugin-inspection" data-wpi-inspection
@@ -46,11 +46,11 @@ final class PluginInspectionView
             </div>
             <?php if($eligible&&$portable&&$official): ?>
                 <p class="wpi-muted"><label><?php esc_html_e('Inspection mode','site-internals'); ?>
-                    <select data-wpi-inspect-mode><option value="portable"><?php esc_html_e('Portable static checks','site-internals'); ?></option><option value="combined" selected><?php esc_html_e('Official rulesets (isolated)','site-internals'); ?></option></select>
+                    <select data-wpi-inspect-mode><option value="portable" selected><?php esc_html_e('Portable static checks','site-internals'); ?></option><option value="combined"><?php esc_html_e('Official rulesets (isolated)','site-internals'); ?></option></select>
                 </label></p>
             <?php endif; ?>
             <?php if($eligible&&$portable): ?>
-                <p class="wpi-muted" data-wpi-inspect-mode-note><?php echo esc_html($official?__('Official ruleset mode requires a working OS-isolated worker.','site-internals'):__('Portable mode checks selected WordPress standards references without server dependencies; broader official ruleset analysis requires the isolated worker.','site-internals')); ?></p>
+                <p class="wpi-muted" data-wpi-inspect-mode-note><?php echo esc_html(__('Portable mode checks selected WordPress standards references in progressive batches without server dependencies; broader official ruleset analysis requires the isolated worker and retains its separate safety limits.','site-internals')); ?></p>
             <?php endif; ?>
             <p class="wpi-plugin-inspection-unavailable wpi-muted" <?php if($eligible)echo 'hidden'; ?>><?php esc_html_e('Inspection requires native PHP tokenization or a supported isolated worker, and a regular plugin with an exact version. No inspection was performed.','site-internals'); ?></p>
             <noscript><p class="wpi-plugin-inspection-unavailable wpi-muted"><?php esc_html_e('Inspection requires JavaScript.','site-internals'); ?></p></noscript>
@@ -90,7 +90,7 @@ final class PluginInspectionView
                         <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="1"><?php esc_html_e('Next','site-internals'); ?></button>
                     </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · results available for this view','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · portable results available until the next inspection','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -101,6 +101,14 @@ final class PluginInspectionView
         return array(
             'starting'=>__('Preparing inspection…','site-internals'),
             'running'=>__('Inspecting plugin…','site-internals'),
+            /* translators: %1$s number of evaluated PHP files, %2$s number of findings. */
+            'progress'=>__('Inspecting… %1$s PHP files · %2$s findings','site-internals'),
+            'verifying'=>__('Verifying inspected source…','site-internals'),
+            'paused'=>__('Inspection paused. Select Inspect plugin to resume the last saved batch.','site-internals'),
+            'replaced'=>__('Another inspection has replaced these temporary results.','site-internals'),
+            'page_failed'=>__('Findings page unavailable. Select Inspect plugin to start again.','site-internals'),
+            /* translators: %1$s individual PHP files omitted, %2$s unsafe or unsupported directory entries. */
+            'skipped'=>__('%1$s PHP files and %2$s unsupported filesystem entries were not evaluated.','site-internals'),
             'again'=>__('Inspect again','site-internals'),
             'inspect'=>__('Inspect plugin','site-internals'),
             'wait'=>__('Another inspection is in progress.','site-internals'),
@@ -112,7 +120,7 @@ final class PluginInspectionView
             'error'=>__('Error','site-internals'),'warning'=>__('Warning','site-internals'),
             'empty'=>__('No findings match this filter.','site-internals'),
             'unavailable'=>__('The selected inspection mode is unavailable on this host. No result was produced.','site-internals'),
-            'limited'=>__('The inspection reached a resource limit. No complete result was produced.','site-internals'),
+            'limited'=>__('The host could not complete this inspection step. No complete result was produced.','site-internals'),
             'unsupported'=>__('This plugin contains an unsupported file layout. No result was produced.','site-internals'),
             'stale'=>__('Plugin files or version changed. Reload the page before inspecting again.','site-internals'),
             'busy'=>__('An inspection is already in progress. Wait for it to finish or expire.','site-internals'),
@@ -123,7 +131,7 @@ final class PluginInspectionView
             'version'=>__('Version','site-internals'),
             'portable_source'=>__('Portable checks · selected WordPress standards references','site-internals'),
             'official_source'=>__('WordPress Coding Standards · Plugin Check (static)','site-internals'),
-            'portable_note'=>__('Portable mode checks selected WordPress standards references without server dependencies; broader official ruleset analysis requires the isolated worker.','site-internals'),
+            'portable_note'=>__('Portable mode checks selected WordPress standards references in progressive batches without server dependencies; broader official ruleset analysis requires the isolated worker and retains its separate safety limits.','site-internals'),
             'official_note'=>__('Official ruleset mode requires a working OS-isolated worker.','site-internals'),
             'not_inspected'=>__('Not inspected','site-internals'),
             /* translators: %1$s first item, %2$s last item, %3$s total items. */
