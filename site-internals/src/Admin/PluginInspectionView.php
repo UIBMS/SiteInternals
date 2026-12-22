@@ -90,7 +90,7 @@ final class PluginInspectionView
                         <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
                     </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. Detailed findings use private temporary files and expire or are replaced by the next inspection.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. Detailed findings use private temporary files and expire or are replaced by the next inspection of this plugin.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -126,7 +126,7 @@ final class PluginInspectionView
             /* translators: %1$s number of evaluated PHP files, %2$s number of findings. */
             'progress'=>__('Inspecting… %1$s PHP files · %2$s findings','site-internals'),
             'verifying'=>__('Verifying inspected source…','site-internals'),
-            'preparing_storage'=>__('Preparing inspection and removing prior temporary records…','site-internals'),
+            'preparing_storage'=>__('Preparing this plugin’s inspection…','site-internals'),
             /* translators: %1$s processed files, %2$s total discovered PHP files (only when known), %3$s findings. */
             'progress_total'=>__('Inspecting… %1$s / %2$s PHP files · %3$s findings','site-internals'),
             /* translators: %1$s number of seconds of active PHP scanning, %2$s processed files per second. */
@@ -135,16 +135,23 @@ final class PluginInspectionView
             'progress_eta'=>__('Approx. %1$s s of scanning remaining','site-internals'),
             /* translators: %1$s: number of reused cached file results. */
             'progress_reused'=>__('%1$s cached file results reused','site-internals'),
-            'paused'=>__('Inspection paused. Select Inspect plugin to resume the last saved batch.','site-internals'),
+            'paused'=>__('Inspection interrupted. Select Inspect plugin to resume the last committed batch.','site-internals'),
+            'reconnecting'=>__('Reconnecting to the saved inspection…','site-internals'),
+            'network'=>__('Connection interrupted. The last committed inspection progress is retained.','site-internals'),
+            'gateway'=>__('Server temporarily unavailable. The inspection will reconnect.','site-internals'),
+            'invalid_response'=>__('The inspection endpoint returned an unexpected response. Reload and select Inspect plugin to resume.','site-internals'),
+            'nonce'=>__('The inspection session needs fresh authentication. Reload the page and inspect again.','site-internals'),
+            'restricted'=>__('Inspection storage, permission or session verification failed. The last committed progress is retained.','site-internals'),
+            'invalid'=>__('The inspection request was invalid. Reload the page before resuming.','site-internals'),
             'quality_na'=>__('N/A','site-internals'),
             'reset_pending'=>__('Ratings reset is incomplete. Finish it in Settings → Plugin Inspector before inspecting again.','site-internals'),
-            'replaced'=>__('Another inspection has replaced these temporary results.','site-internals'),
+            'replaced'=>__('A new inspection of this plugin has replaced these temporary results.','site-internals'),
             'page_failed'=>__('Findings page unavailable. Select Inspect plugin to start again.','site-internals'),
             /* translators: %1$s individual PHP files omitted, %2$s unsafe or unsupported directory entries. */
             'skipped'=>__('%1$s PHP files and %2$s unsupported filesystem entries were not evaluated.','site-internals'),
             'again'=>__('Inspect again','site-internals'),
             'inspect'=>__('Inspect plugin','site-internals'),
-            'wait'=>__('Another inspection is in progress.','site-internals'),
+            'wait'=>__('This plugin already has an inspection in progress.','site-internals'),
             'complete'=>__('Complete','site-internals'),
             'incomplete'=>__('Partial static scan','site-internals'),
             'static_complete'=>__('Static scan completed','site-internals'),
@@ -158,7 +165,7 @@ final class PluginInspectionView
             'limited'=>__('The host could not complete this inspection step. No complete result was produced.','site-internals'),
             'unsupported'=>__('This plugin contains an unsupported file layout. No result was produced.','site-internals'),
             'stale'=>__('Plugin files or version changed. Reload the page before inspecting again.','site-internals'),
-            'busy'=>__('An inspection is already in progress. Wait for it to finish or expire.','site-internals'),
+            'busy'=>__('This plugin is already being inspected or its session is temporarily busy.','site-internals'),
             'expired'=>__('Inspection expired. Start a new inspection.','site-internals'),
             'failed'=>__('Inspection could not be completed. No result was produced.','site-internals'),
             'truncated'=>__('Results were truncated at the inspection limit.','site-internals'),

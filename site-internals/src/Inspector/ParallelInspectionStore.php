@@ -1,0 +1,246 @@
+<?php
+namespace UIBMS\WPInternals\Inspector;
+
+if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/ProgressiveInspectionStore.php';
+require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
+use UIBMS\WPInternals\Diagnostics\ComponentAccess;
+
+/**
+ * Independent plugin claims and work rows. The site gate is a shared row lock
+ * during ordinary batches, exclusive only for an explicitly confirmed reset.
+ * Findings stay in separate private files. The existing rating index is locked
+ * briefly only when a completed assessment is saved.
+ */
+final class ParallelInspectionStore implements ProgressiveWorkStore
+{
+    private $db,$table,$sessions,$scores,$key,$lock,$siteScope,$root,$job,$spool,$cache,$cacheSecret;
+    private const GATE='0000000000000000000000000000000000000000000000000000000000000000';
+    private const READY='{"state":"ready"}';
+    private const PENDING='{"state":"reset_pending"}';
+
+    public function __construct($db,string $file='')
+    {
+        $prefix=$db->prefix;
+        if(!is_string($prefix)||!preg_match('/\A[A-Za-z0-9_]+\z/D',$prefix)||strlen($prefix.'uibms_wpi_inspect_sessions')>64)throw new \RuntimeException('Unsupported prefix');
+        $this->db=$db;$this->table=$prefix.'uibms_wpi_inspect_work';$this->sessions=$prefix.'uibms_wpi_inspect_sessions';$this->scores=$prefix.'uibms_wpi_inspect';
+        $this->key=$file===''?self::GATE:hash('sha256',$file);
+        $this->lock='wpxp:'.substr(hash('sha256',DB_NAME.':'.$prefix.':'.$this->key),0,59);
+        $salt=wp_salt('auth');$this->siteScope=hash_hmac('sha256',DB_NAME.':'.$prefix.':'.ABSPATH,$salt);
+        $this->cacheSecret=hash_hmac('sha256','inspection-cache:'.$this->siteScope.':'.$this->key,$salt);
+    }
+    private function allowed(): bool
+    {return !is_multisite()&&ComponentAccess::allowed('components.plugins');}
+    private function siteRoot(): string
+    {return InspectionScratch::root($this->siteScope);}
+    private function root(): string
+    {
+        if($this->key===self::GATE)throw new \RuntimeException('Plugin scope required');
+        if($this->root===null)$this->root=InspectionScratch::directory($this->siteRoot().'/plugin-'.$this->key);
+        return $this->root;
+    }
+    public function analysisCache(): ?InspectionAnalysisCache
+    {
+        if($this->cache===null){try{$this->cache=new InspectionAnalysisCache($this->root(),$this->cacheSecret);}catch(\Throwable $e){return null;}}
+        return $this->cache;
+    }
+    private function spool(string $token): InspectionFindingFiles
+    {
+        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==ProgressiveInspectionController::SCHEMA)throw new \RuntimeException('Report job mismatch');
+        if($this->spool===null)$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);
+        return $this->spool;
+    }
+    private function query(string $sql): int
+    {$r=$this->db->query($sql);if($r===false||$this->db->last_error!=='')throw new \RuntimeException('Inspector storage unavailable');return (int)$r;}
+    private function rows(string $sql): array
+    {$r=$this->db->get_results($sql,ARRAY_A);if(!is_array($r)||$this->db->last_error!=='')throw new \RuntimeException('Inspector storage unavailable');return $r;}
+    private function scalar(string $sql)
+    {$r=$this->db->get_var($sql);if($this->db->last_error!=='')throw new \RuntimeException('Inspector storage unavailable');return $r;}
+    private function guard(): void
+    {if((string)$this->scalar($this->db->prepare('SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock))!=='1'||!$this->allowed())throw new \RuntimeException('Inspector lock lost');}
+    private function acquire(): bool
+    {return (string)$this->scalar($this->db->prepare('SELECT GET_LOCK(%s,0)',$this->lock))==='1';}
+    private function release(): void
+    {$this->db->get_var($this->db->prepare('SELECT RELEASE_LOCK(%s)',$this->lock));}
+
+    /** Create only missing tables; DDL must never run inside the work transaction. */
+    private function ensureTable(string $name,string $definition,array $fields,array $types,array $expectedKeys): void
+    {
+        $t="\x60$name\x60";$charset=$this->db->get_charset_collate();
+        $status=$this->rows($this->db->prepare('SHOW TABLE STATUS LIKE %s',$this->db->esc_like($name)));
+        if(!$status){
+            $this->query("CREATE TABLE IF NOT EXISTS $t ($definition) ENGINE=InnoDB $charset");
+            $status=$this->rows($this->db->prepare('SHOW TABLE STATUS LIKE %s',$this->db->esc_like($name)));
+        }
+        $columns=$this->rows("SHOW COLUMNS FROM $t");$indexes=$this->rows("SHOW INDEX FROM $t");
+        $actual=array_map(static function($v){return preg_replace('/\(\d+\)(?= unsigned$)/','',strtolower($v));},array_column($columns,'Type'));
+        $keys=[];foreach($indexes as $index)$keys[$index['Key_name']][(int)$index['Seq_in_index']]=$index['Column_name'];
+        foreach($keys as &$key){ksort($key);$key=array_values($key);}unset($key);ksort($keys);ksort($expectedKeys);
+        if(count($status)!==1||$status[0]['Name']!==$name||strcasecmp((string)$status[0]['Engine'],'InnoDB')!==0||
+            array_column($columns,'Field')!==$fields||$actual!==$types||array_column($columns,'Null')!==array_fill(0,count($fields),'NO')||$keys!==$expectedKeys)
+            throw new \RuntimeException('Unexpected Inspector storage schema');
+    }
+    private function ensure(): void
+    {
+        $this->ensureTable($this->scores,'report_key varchar(32) NOT NULL, payload mediumtext NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY (report_key)',
+            ['report_key','payload','updated_at'],['varchar(32)','mediumtext','datetime'],['PRIMARY'=>['report_key']]);
+        $this->ensureTable($this->sessions,'plugin_key char(64) NOT NULL, payload mediumtext NOT NULL, PRIMARY KEY (plugin_key)',
+            ['plugin_key','payload'],['char(64)','mediumtext'],['PRIMARY'=>['plugin_key']]);
+        $this->ensureTable($this->table,'row_id bigint unsigned NOT NULL AUTO_INCREMENT, plugin_key char(64) NOT NULL, job_token char(64) NOT NULL, kind tinyint unsigned NOT NULL, state tinyint unsigned NOT NULL, severity tinyint unsigned NOT NULL, payload mediumtext NOT NULL, PRIMARY KEY (row_id), KEY plugin_work (plugin_key,job_token,kind,state,row_id), KEY plugin_entry (plugin_key,job_token,kind,row_id)',
+            ['row_id','plugin_key','job_token','kind','state','severity','payload'],['bigint unsigned','char(64)','char(64)','tinyint unsigned','tinyint unsigned','tinyint unsigned','mediumtext'],
+            ['PRIMARY'=>['row_id'],'plugin_work'=>['plugin_key','job_token','kind','state','row_id'],'plugin_entry'=>['plugin_key','job_token','kind','row_id']]);
+        // A missing gate/index is initialized once, not locked exclusively on each scan.
+        if($this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s",self::GATE))===null)
+            $this->query($this->db->prepare("INSERT IGNORE INTO \x60{$this->sessions}\x60 (plugin_key,payload) VALUES (%s,%s)",self::GATE,self::READY));
+    }
+    private function begin(): void
+    {$this->query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');$this->query('START TRANSACTION');}
+    private function gate(bool $exclusive): string
+    {
+        $suffix=$exclusive?' FOR UPDATE':' LOCK IN SHARE MODE';
+        $state=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s",self::GATE).$suffix);
+        if(!in_array($state,[self::READY,self::PENDING],true))throw new \RuntimeException('Inspector reset gate unavailable');
+        return $state;
+    }
+    private function jobData($payload): ?array
+    {
+        if($payload===null)return null;
+        if(!is_string($payload)||strlen($payload)>32768)throw new \RuntimeException('Invalid job state');
+        $j=json_decode($payload,true,16);
+        if(!is_array($j)||!ProgressiveInspectionController::validJob($j))throw new \RuntimeException('Invalid job state');
+        return $j;
+    }
+    public function exclusive(callable $work): string
+    {
+        if($this->key===self::GATE||!$this->allowed())return 'restricted';
+        $previous=$this->db->suppress_errors(true);$locked=false;$transaction=false;
+        try{
+            if(!$this->acquire())return 'busy';$locked=true;$this->ensure();$this->guard();
+            $this->begin();$transaction=true;
+            if($this->gate(false)===self::PENDING){$this->query('COMMIT');$transaction=false;return 'reset_pending';}
+            // Honor a pending pre-upgrade reset as well.
+            $legacy=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s",'inspection_job'));
+            if(is_string($legacy)&&((json_decode($legacy,true)['state']??null)==='reset_pending')){$this->query('COMMIT');$transaction=false;return 'reset_pending';}
+            $result=$work($this);$this->guard();$this->query('COMMIT');$transaction=false;
+            return $result;
+        }catch(\Throwable $e){if($transaction)$this->db->query('ROLLBACK');throw $e;}
+        finally{
+            if($this->spool!==null){$this->spool->close();$this->spool=null;}
+            if($locked)$this->release();$this->db->suppress_errors($previous);
+        }
+    }
+    public function read(): ?array
+    {
+        $this->guard();$payload=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s FOR UPDATE",$this->key));
+        $this->job=$this->jobData($payload);
+        if($this->job!==null&&!hash_equals($this->key,hash('sha256',$this->job['file'])))throw new \RuntimeException('Job scope mismatch');
+        return $this->job;
+    }
+    private function remember(array $assessment): void
+    {
+        // Serialize only competing completed ratings; ordinary scanning never locks the index.
+        $this->query($this->db->prepare("INSERT IGNORE INTO \x60{$this->scores}\x60 (report_key,payload,updated_at) VALUES (%s,%s,%s)",'quality_index','[]',gmdate('Y-m-d H:i:s')));
+        $payload=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s FOR UPDATE",'quality_index'));
+        if(!is_string($payload)||strlen($payload)>2097152)throw new \RuntimeException('Rating index unavailable');
+        $index=json_decode($payload,true,16);if(!is_array($index))throw new \RuntimeException('Invalid rating index');
+        $new=json_encode(QualityScore::remember($index,$assessment),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
+        if(!is_string($new)||strlen($new)>2097152)throw new \RuntimeException('Rating index too large');
+        $this->guard();
+        $this->query($this->db->prepare("UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s",$new,gmdate('Y-m-d H:i:s'),'quality_index'));
+        if($this->scalar($this->db->prepare("SELECT SHA2(payload,256) FROM \x60{$this->scores}\x60 WHERE report_key=%s",'quality_index'))!==hash('sha256',$new))throw new \RuntimeException('Rating write unconfirmed');
+    }
+    public function write(array $job): void
+    {
+        $this->guard();
+        if(!ProgressiveInspectionController::validJob($job)||!hash_equals($this->key,hash('sha256',$job['file'])))throw new \RuntimeException('Job scope mismatch');
+        if($this->spool!==null){
+            if(($this->job['token']??null)!==$job['token'])throw new \RuntimeException('Report job changed');
+            $job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings'],$job['filter_counts']);
+        }
+        if(isset($job['assessment'])&&$job['state']==='incomplete'&&($this->job['state']??null)==='ready')$this->remember($job['assessment']);
+        $payload=json_encode($job,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
+        if(!is_string($payload)||strlen($payload)>32768)throw new \RuntimeException('Invalid job state');
+        $this->guard();
+        $this->query($this->db->prepare("INSERT INTO \x60{$this->sessions}\x60 (plugin_key,payload) VALUES (%s,%s) ON DUPLICATE KEY UPDATE payload=VALUES(payload)",$this->key,$payload));
+        if($this->scalar($this->db->prepare("SELECT SHA2(payload,256) FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s",$this->key))!==hash('sha256',$payload))throw new \RuntimeException('Job write unconfirmed');
+        $this->job=$job;
+    }
+
+    /** Explicit reset: take the exclusive gate, then preserve the pending marker throughout cleanup. */
+    public function resetRatings(): string
+    {
+        if($this->key!==self::GATE||!$this->allowed())return 'restricted';
+        $previous=$this->db->suppress_errors(true);$locked=false;$transaction=false;
+        try{
+            if(!$this->acquire())return 'busy';$locked=true;$this->ensure();$this->guard();
+            $this->begin();$transaction=true;$gate=$this->gate(true);
+            if($gate===self::READY){
+                $rows=$this->rows($this->db->prepare("SELECT plugin_key,payload FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s",self::GATE));
+                foreach($rows as $row){
+                    $j=$this->jobData($row['payload']);
+                    if(!$j||!hash_equals($row['plugin_key'],hash('sha256',$j['file'])))throw new \RuntimeException('Invalid job scope');
+                    if(NativeProgressiveStore::resetBlocked($j,time())){$this->query('COMMIT');$transaction=false;return 'busy';}
+                }
+                $legacy=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s",'inspection_job'));
+                if(is_string($legacy)&&NativeProgressiveStore::resetBlocked(json_decode($legacy,true),time())){$this->query('COMMIT');$transaction=false;return 'busy';}
+                $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s",self::PENDING,self::GATE));
+                $this->query($this->db->prepare("UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s",'[]',gmdate('Y-m-d H:i:s'),'quality_index'));
+            }
+            $this->guard();$this->query('COMMIT');$transaction=false;
+            // Existing explicit reset clears the old singleton, its work rows and private files.
+            // No new plugin batch can begin while the new gate is pending.
+            if((new NativeProgressiveStore($this->db))->resetRatings()!=='reset')return 'partial';
+            $this->guard();$this->begin();$transaction=true;
+            if($this->gate(true)!==self::PENDING)throw new \RuntimeException('Reset gate changed');
+            $root=$this->siteRoot();$entries=scandir($root);if(!is_array($entries))throw new \RuntimeException('Private reset unavailable');
+            foreach($entries as $name){
+                if(!preg_match('/\Aplugin-[a-f0-9]{64}\z/D',$name))continue;
+                $dir=InspectionScratch::directory($root.'/'.$name,false);
+                $done=false;for($i=0;$i<64;++$i)if(InspectionFindingFiles::cleanup($dir,'')){$done=true;break;}
+                if(!$done)throw new \RuntimeException('Report reset incomplete');
+                (new InspectionAnalysisCache($dir,''))->clear();
+            }
+            $this->guard();$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE IS_USED_LOCK(%s)=CONNECTION_ID()",$this->lock));
+            $this->query($this->db->prepare("DELETE FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s",self::GATE));
+            $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s",self::READY,self::GATE));
+            $this->guard();$this->query('COMMIT');$transaction=false;return 'reset';
+        }catch(\Throwable $e){if($transaction)$this->db->query('ROLLBACK');return 'partial';}
+        finally{if($locked)$this->release();$this->db->suppress_errors($previous);}
+    }
+    private function payload(array $row): string
+    {$p=json_encode($row,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);if(!is_string($p)||strlen($p)>32768)throw new \RuntimeException('Invalid work row');return $p;}
+    private function decode(string $p): array
+    {$r=json_decode($p,true,16);if(!is_array($r)||strlen($p)>32768)throw new \RuntimeException('Invalid work row');return $r;}
+    public function cleanup(string $token): bool
+    {
+        $this->guard();$n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token<>%s ORDER BY row_id LIMIT 10000",$this->key,$token));$this->guard();
+        $cache=$this->analysisCache();$pruned=$cache===null||$cache->prune();
+        return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;
+    }
+    public function append(string $token,int $kind,array $rows): void
+    {
+        if($kind===2){$this->spool($token)->append($rows);return;}
+        if($kind!==1)throw new \RuntimeException('Invalid work kind');
+        // Only file/directory traversal metadata is written to the work table.
+        foreach(array_chunk($rows,64) as $chunk){
+            $params=array();$values=array();foreach($chunk as $r){$values[]='(%s,%s,%d,0,%d,%s)';array_push($params,$this->key,$token,$kind,0,$this->payload($r));}
+            $this->guard();$n=$this->query($this->db->prepare("INSERT INTO \x60{$this->table}\x60 (plugin_key,job_token,kind,state,severity,payload) VALUES ".implode(',',$values),$params));
+            if($n!==count($chunk))throw new \RuntimeException('Inspector row write unconfirmed');$this->guard();
+        }
+    }
+    public function next(string $token,bool $verify,int $after=0): ?array
+    {
+        $sql=$verify?"SELECT row_id,payload FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token=%s AND kind=1 AND row_id>%d ORDER BY row_id LIMIT 1":"SELECT row_id,payload FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token=%s AND kind=1 AND state=0 AND row_id>%d ORDER BY row_id LIMIT 1";
+        $r=$this->rows($this->db->prepare($sql,$this->key,$token,$after));return $r?array('id'=>(int)$r[0]['row_id'],'entry'=>$this->decode($r[0]['payload'])):null;
+    }
+    public function update(string $token,int $id,array $entry,bool $done): void
+    {
+        $this->guard();$n=$this->query($this->db->prepare("UPDATE \x60{$this->table}\x60 SET payload=%s,state=%d WHERE plugin_key=%s AND job_token=%s AND kind=1 AND row_id=%d",$this->payload($entry),$done?1:0,$this->key,$token,$id));
+        if($n!==1)throw new \RuntimeException('Inspector cursor write unconfirmed');$this->guard();
+    }
+    public function findings(string $token,string $filter,int $offset,int $size): array
+    {
+        if(!in_array($filter,FindingAssessment::filters(),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new \RuntimeException('Invalid page');
+        return $this->spool($token)->page($filter,$offset,$size);
+    }
+}
