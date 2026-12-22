@@ -11,7 +11,7 @@ require_once __DIR__.'/InspectionJobStore.php';
  * WordPress request authorization belongs to PluginInspection::handle(). */
 final class InspectionController
 {
-    const PROFILES=array('wpcs','plugin_check','combined');
+    const PROFILES=array('wpcs','plugin_check','combined','portable');
     const OPERATIONS=array('start','advance','status','cancel');
     const TTL=900;
     const MAX_FILES=1000;
