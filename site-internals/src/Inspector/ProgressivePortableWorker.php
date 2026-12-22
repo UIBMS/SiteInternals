@@ -122,6 +122,7 @@ final class ProgressivePortableWorker
                 $facts=[];
                 $findings=QualityRules::inspect($data,$e['path'],$facts);
                 if(!$facts['syntax'])$findings=array_merge($findings,NativeStandards::inspect($data,$e['path']));
+                $findings=FindingAssessment::classify($data,$findings);
             }catch(\Throwable $exception){$e['omitted']=true;++$job['skipped'];return true;}
             if($cache)$cache->put($key,$facts,$findings);
         }
