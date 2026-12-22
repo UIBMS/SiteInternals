@@ -139,7 +139,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     private function remember(array $assessment): void
     {
         // Serialize only competing completed ratings; ordinary scanning never locks the index.
-        $this->query($this->db->prepare("INSERT IGNORE INTO \x60{$this->scores}\x60 (report_key,payload,updated_at) VALUES (%s,%s,%s)",'quality_index','[]',gmdate('Y-m-d H:i:s')));
+        $this->query($this->db->prepare("INSERT INTO \x60{$this->scores}\x60 (report_key,payload,updated_at) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE report_key=VALUES(report_key)",'quality_index','[]',gmdate('Y-m-d H:i:s')));
         $payload=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s FOR UPDATE",'quality_index'));
         if(!is_string($payload)||strlen($payload)>2097152)throw new \RuntimeException('Rating index unavailable');
         $index=json_decode($payload,true,16);if(!is_array($index))throw new \RuntimeException('Invalid rating index');
