@@ -9,13 +9,14 @@ use UIBMS\WPInternals\Support\InspectionPagination;
 /** Portable inspection lifecycle. One shared site claim; transactional cursors and findings. */
 final class ProgressiveInspectionController
 {
+    const SCHEMA=8;
     const TTL=900; // Inactivity only, refreshed after each acknowledged batch or report page.
     private $store,$worker,$resolve,$clock;
     public function __construct(ProgressiveWorkStore $store,ProgressivePortableWorker $worker,callable $resolve,?callable $clock=null)
     {$this->store=$store;$this->worker=$worker;$this->resolve=$resolve;$this->clock=$clock??static function(){return time();};}
     public static function validJob(array $j): bool
     {
-        if(($j['schema']??null)!==7||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
+        if(($j['schema']??null)!==self::SCHEMA||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
             !is_string($j['file']??null)||!is_string($j['version']??null)||!InspectionTarget::valid($j['file'],$j['version'])||
             !in_array($j['state']??null,array('ready','incomplete','cancelled','stale','failed'),true)||
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
@@ -53,13 +54,18 @@ final class ProgressiveInspectionController
         try{
             $code=$this->store->exclusive(function()use($actor,$site,$op,$file,$version,$token,$generation,$filter,$page,$size,&$response){
                 $j=$this->store->read();$now=$this->now();
+                if($j!==null&&($j['state']??null)==='reset_pending')return 'reset_pending';
                 if($j!==null&&($j['schema']??null)===1){
                     if(!InspectionController::validJob($j))return 'restricted';
                     if($op!=='start')return 'restricted';
                     if(InspectionController::active($j)&&$j['expires']>$now)return 'busy';$j=null;
                 }
                 // Earlier work tables contain findings; start a fresh model-aware scan, then remove legacy rows.
-                if($j!==null&&in_array($j['schema']??null,[2,3,4,5,6],true)){if($op!=='start')return 'expired';$j=null;}
+                if($j!==null&&in_array($j['schema']??null,[2,3,4,5,6,7],true)){
+                    if($op!=='start')return 'expired';
+                    if(in_array($j['state']??null,['preparing','ready','running'],true)&&($j['expires']??0)>$now)return 'busy';
+                    $j=null;
+                }
                 if($j!==null&&!self::validJob($j))return 'restricted';
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
@@ -69,7 +75,7 @@ final class ProgressiveInspectionController
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
-                    $j=array('schema'=>7,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
+                    $j=array('schema'=>self::SCHEMA,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
                         'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
                         'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
@@ -99,7 +105,7 @@ final class ProgressiveInspectionController
                 if($j['state']==='incomplete')$response['report']=$this->report($j,'all',1,$size);
                 return $j['state'];
             });
-            return $code===$response['code']?$response:array('code'=>in_array($code,array('busy','stale','expired','failed'),true)?$code:'restricted');
+            return $code===$response['code']?$response:array('code'=>in_array($code,array('busy','stale','expired','failed','reset_pending'),true)?$code:'restricted');
         }catch(InspectionWorkerFailure $e){return array('code'=>'failed','reason'=>$e->reason());}
         catch(\Throwable $e){return array('code'=>'restricted');}
     }

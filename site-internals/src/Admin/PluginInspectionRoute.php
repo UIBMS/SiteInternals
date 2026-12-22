@@ -7,3 +7,9 @@ add_action('admin_post_wpi_plugin_inspect',static function(){
     require_once __DIR__.'/PluginInspection.php';
     PluginInspection::handle();
 });
+
+// Explicit Inspector-only reset; no unauthenticated route.
+add_action('admin_post_wpi_inspector_reset',static function(){
+    require_once __DIR__.'/InspectorSettings.php';
+    InspectorSettings::handle();
+});

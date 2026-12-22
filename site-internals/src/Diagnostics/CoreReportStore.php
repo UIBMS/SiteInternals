@@ -183,6 +183,15 @@ final class CoreReportStore
         $stored=$this->scalar($this->db->prepare("SELECT SHA2(payload,256) FROM \x60$table\x60 WHERE report_key=%s",$key));
         if (!is_string($stored)||!hash_equals(hash('sha256',$payload),strtolower($stored))) throw new \RuntimeException('Report verification failed');
     }
+    /** Only the Inspector's two fixed slots, under its existing verified site lock. */
+    public function clearInspection(): void
+    {
+        if(!$this->inspectionOnly||!$this->locked||!$this->componentAllowed())throw new \RuntimeException('Inspector reset requires lock');
+        $this->query($this->db->prepare("DELETE FROM \x60{$this->inspectionTable}\x60 WHERE report_key IN (%s,%s) AND IS_USED_LOCK(%s)=CONNECTION_ID()",
+            'inspection_job','quality_index',$this->lock));
+        if((string)$this->scalar($this->db->prepare('SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock))!=='1'||
+            (int)$this->scalar("SELECT COUNT(*) FROM \x60{$this->inspectionTable}\x60")!==0)throw new \RuntimeException('Inspector reset unconfirmed');
+    }
     public function rotate(string $key,array $data): void
     {
         if (!in_array($key,array('integrity','vulnerabilities'),true)) throw new \InvalidArgumentException('Unknown rotating report');

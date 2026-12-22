@@ -59,7 +59,7 @@ function get_current_blog_id(){return 1;}
 $db=new class {public $prefix='wp_fixture_';public function query($sql){throw new LogicException('Finding written to SQL');}};
 $native=new NativeProgressiveStore($db);
 $ref=new ReflectionClass($native);
-foreach(['root'=>$root,'job'=>['schema'=>7,'token'=>$token,'report_bytes'=>0,'errors'=>0,'warnings'=>0,'filter_counts'=>FindingAssessment::counts()]] as $key=>$value){
+foreach(['root'=>$root,'job'=>['schema'=>\UIBMS\WPInternals\Inspector\ProgressiveInspectionController::SCHEMA,'token'=>$token,'report_bytes'=>0,'errors'=>0,'warnings'=>0,'filter_counts'=>FindingAssessment::counts()]] as $key=>$value){
     $property=$ref->getProperty($key);$property->setAccessible(true);$property->setValue($native,$value);
 }
 $classified=array_map(static function($r){return $r+['category'=>'security','status'=>'review','level'=>'high'];},[$rows[0],$rows[1]]);
