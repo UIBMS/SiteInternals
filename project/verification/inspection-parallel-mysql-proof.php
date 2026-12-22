@@ -12,18 +12,20 @@ function is_multisite(){return false;}
 require dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionController.php';
 require dirname(__DIR__,2).'/site-internals/src/Inspector/ProgressiveInspectionController.php';
 require dirname(__DIR__,2).'/site-internals/src/Inspector/ParallelInspectionStore.php';
-use UIBMS\WPInternals\Inspector\{ParallelInspectionStore,ProgressiveInspectionController,NativeProgressiveStore,FindingAssessment,QualityScore,InspectionScratch};
+use UIBMS\WPInternals\Inspector\{ParallelInspectionStore,ProgressiveInspectionController,NativeProgressiveStore,FindingAssessment,QualityScore,InspectionScratch,InspectionStorageFailure,ProgressivePortableWorker};
 function proof($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 final class FixtureDb {
     public $prefix='wp_fixture_',$last_error='';
-    private $conn;
-    function __construct(int $port){
-        mysqli_report(MYSQLI_REPORT_OFF);
-        $this->conn=new mysqli('127.0.0.1','root','',DB_NAME,$port);
+    private $conn,$port,$replay;
+    function __construct(int $port){$this->port=$port;mysqli_report(MYSQLI_REPORT_OFF);$this->connect();}
+    private function connect(){
+        $this->conn=new mysqli('127.0.0.1','root','',DB_NAME,$this->port);
         proof(!$this->conn->connect_errno,'disposable database inaccessible');
         $this->conn->set_charset('utf8mb4');
-        $this->query('SET SESSION innodb_lock_wait_timeout=3');
+        $this->conn->query('SET SESSION innodb_lock_wait_timeout=3');
     }
+    function reconnectOn(string $prefix,bool $after=false){$this->replay=[$prefix,$after];}
+    private function reconnect(){ $this->conn->close();$this->connect(); }
     function suppress_errors($v){return false;}
     function get_charset_collate(){return 'DEFAULT CHARACTER SET utf8mb4';}
     function esc_like($s){return addcslashes($s,'_%\\');}
@@ -34,6 +36,13 @@ final class FixtureDb {
         proof($i===count($a),'placeholder mismatch');return $out;
     }
     function query($sql){
+        if($this->replay!==null&&strpos($sql,$this->replay[0])===0){
+            $after=$this->replay[1];$this->replay=null;
+            // WordPress can reconnect and replay a query. Simulate both a
+            // lost transaction and a successful commit with lost acknowledgement.
+            if($after)proof($this->conn->query($sql)!==false,'pre-reconnect query failed');
+            $this->reconnect();
+        }
         $r=$this->conn->query($sql);$this->last_error=$this->conn->error;
         if($r===false)return false;if($r instanceof mysqli_result){$n=$r->num_rows;$r->free();return $n;}return $this->conn->affected_rows;
     }
@@ -93,3 +102,77 @@ proof(!$dbC->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work"),'
 proof((int)$dbC->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_sessions")===1,'session rows remain');
 proof(!$dbC->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key='quality_index'"),'saved rating remains');
 echo "PASS: real MySQL independent concurrent transactions, duplicate-claim refusal, scoped work and reports, both scores retained, replacement isolation and guarded site reset.\n";
+
+function expectStorage(callable $work,string $reason): void {
+    try{$work();}catch(InspectionStorageFailure $e){proof($e->reason()===$reason,'wrong storage classification: '.$e->reason());return;}
+    throw new RuntimeException('Expected storage failure was not raised');
+}
+function readyStore(FixtureDb $db,string $file): ParallelInspectionStore {return new ParallelInspectionStore($db,$file);}
+$file='recovery/recovery.php';$token=hash('sha256','recovery');
+proof(readyStore($dbA,$file)->exclusive(function($store)use($file,$token){
+    $store->write(job($file,$token));$store->append($token,1,[['path'=>'initial.php']]);return 'ready';
+})==='ready','recovery start');
+$read=function(int $generation,int $rows)use($dbB,$file,$token){
+    proof(readyStore($dbB,$file)->exclusive(function($store)use($generation,$rows,$token){
+        $j=$store->read();proof($j['generation']===$generation&&$j['errors']===$rows,'committed cursor changed after connection loss');
+        proof(count($store->findings($token,'all',0,5))===$rows,'uncommitted findings became visible');
+        return 'ready';
+    })==='ready','status read failed');
+};
+$add=function(string $message)use($dbA,$file){
+    return readyStore($dbA,$file)->exclusive(function($store)use($message){appendFinding($store,$store->read(),$message);return 'ready';});
+};
+$read(0,0);
+// A replayed mutation must not insert metadata outside its original transaction.
+$dbA->reconnectOn('INSERT INTO `wp_fixture_uibms_wpi_inspect_work`');
+expectStorage(function()use($dbA,$file,$token){readyStore($dbA,$file)->exclusive(function($store)use($token){$store->read();$store->append($token,1,[['path'=>'must-not-commit.php']]);return 'ready';});},'storage_retry');
+proof((int)$dbB->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===1,'replayed work inserted without claim');
+$dbA->reconnectOn('INSERT INTO `wp_fixture_uibms_wpi_inspect_sessions`');
+expectStorage(function()use($add){$add('first');},'storage_retry');
+$read(0,0);
+proof($add('first')==='ready','failed to resume after guarded session replay');$read(1,1);
+$dbA->reconnectOn('COMMIT');
+expectStorage(function()use($add){$add('second');},'storage_retry');
+$read(1,1);
+proof($add('second')==='ready','failed to resume after lost commit');$read(2,2);
+$dbA->reconnectOn('COMMIT',true);
+expectStorage(function()use($add){$add('third');},'storage_retry');
+$read(3,3);
+$controller=new ProgressiveInspectionController(readyStore($dbA,$file),new ProgressivePortableWorker(),static function(){throw new RuntimeException('status must not resolve source');});
+$dbA->reconnectOn('INSERT INTO `wp_fixture_uibms_wpi_inspect_sessions`');
+$result=$controller->dispatch(1,1,'status',$file,'1.0',$token,3);
+proof($result['code']==='storage_retry','controller failed to expose recoverable storage code');
+$result=$controller->dispatch(1,1,'status',$file,'1.0',$token,3);
+proof($result['code']==='ready'&&$result['job']['generation']===3,'status failed to reconcile committed generation');
+expectStorage(function()use($dbA,$file){readyStore($dbA,$file)->exclusive(function($store){$j=$store->read();$GLOBALS['allowed']=false;$store->write($j);return 'ready';});},'storage_permission');
+$GLOBALS['allowed']=true;
+$read(3,3);
+proof(InspectionStorageFailure::database('Lock wait timeout exceeded; try restarting transaction')->reason()==='storage_retry','lock wait not recoverable');
+proof(InspectionStorageFailure::database('Deadlock found when trying to get lock')->reason()==='storage_retry','deadlock not recoverable');
+proof(InspectionStorageFailure::database('Access denied for user')->reason()==='storage_database','permission SQL failure must not retry');
+proof(InspectionStorageFailure::database('Table does not exist')->reason()==='storage_database','missing table must not retry');
+$finish=function()use($dbA,$file,$token){return readyStore($dbA,$file)->exclusive(function($store)use($token){
+    $j=$store->read();$rows=$store->findings($token,'all',0,5);
+    proof(array_column($rows,'message')===['first','second','third'],'findings lost or duplicated after replay');
+    $j['assessment']=QualityScore::finish($j,time());unset($j['quality']);$j['phase']='done';$j['state']='incomplete';$store->write($j);return 'incomplete';
+});};
+// Hold the shared score slot through another real connection until the
+// finalization request gets a real InnoDB lock wait timeout.
+$dbC->query('START TRANSACTION');
+proof($dbC->query("INSERT INTO wp_fixture_uibms_wpi_inspect (report_key,payload,updated_at) VALUES ('quality_index','[]',NOW())")===1,'fixture score lock failed');
+try{expectStorage($finish,'storage_retry');}finally{$dbC->query('ROLLBACK');}
+$read(3,3);
+$dbA->reconnectOn('COMMIT');
+expectStorage($finish,'storage_retry');
+$read(3,3);
+proof(!$dbB->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key='quality_index'"),'uncommitted quality score became visible');
+$dbA->reconnectOn('COMMIT',true);
+expectStorage($finish,'storage_retry');
+$controller=new ProgressiveInspectionController(readyStore($dbA,$file),new ProgressivePortableWorker(),static function(){throw new RuntimeException('status must not resolve source');});
+$result=$controller->dispatch(1,1,'status',$file,'1.0',$token,3);
+proof($result['code']==='incomplete','completed cursor was not recovered after final acknowledgement loss');
+$result=$controller->dispatch(1,1,'page',$file,'1.0',$token,3);
+proof($result['code']==='incomplete'&&count($result['report']['findings'])===3,'committed result could not be recovered');
+$index=json_decode($dbB->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key='quality_index'"),true);
+proof(count($index[hash('sha256',$file)])===1,'recovered score duplicated');
+echo "PASS: real MySQL reconnect/replay, guarded mutations, lost commit and lost acknowledgement, committed findings and rating, transient/permanent classification.\n";

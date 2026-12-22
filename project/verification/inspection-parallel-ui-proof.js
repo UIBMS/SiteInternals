@@ -1,7 +1,7 @@
 /* Deterministic two-panel and lost-response proof; no live WordPress requests. */
-async function proof(source) {
+async function proof(source,mode='network') {
     const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
-    const callbacks={},requests=[],waiters=new Map();
+    const callbacks={},requests=[],waiters=new Map(),delays=[];
     class Element {
         constructor(tag='div',panel=null){this.tag=tag;this.panel=panel;this.attrs={};this.dataset={};this.children=[];this.hidden=true;this.disabled=false;this.isConnected=true;}
         closest(s){if(s==='button')return this.tag==='button'?this:null;if(s==='[data-wpi-inspection]')return this.panel;if(s.startsWith('#wpi-dashboard'))return dashboard;return null;}
@@ -26,14 +26,18 @@ async function proof(source) {
     const token=file=>(file[0]==='a'?'a':'b').repeat(64);
     const job=(file,generation)=>({file,version:'1.0',profile:'native',token:token(file),generation,phase:'scan',php_files:generation,errors:0,warnings:0});
     const reply=data=>({ok:true,status:200,text:async()=>JSON.stringify({success:true,data})});
+    const failure=code=>({ok:false,status:code==='storage_retry'?503:403,text:async()=>JSON.stringify({success:false,data:{code}})});
     const report={paged:true,php_files:2,errors:0,warnings:0,skipped:0,unsafe:0,findings:[],not_evaluated:[],total:0,size:5,page:1,filter:'all'};
     const fetch=async(url,{body})=>{
         const file=body.get('wpi_plugin_file'),op=body.get('wpi_inspect_operation'),gen=Number(body.get('wpi_inspect_generation'));
         requests.push({file,op,gen});
         if(op==='start')return reply({code:'ready',job:job(file,0),nonces:nonce});
         assert(body.get('wpi_inspect_token')===token(file),'cross-plugin token');
-        if(op==='status'){assert(file==='a/a.php','wrong recovery scope');return reply({code:'ready',job:job(file,1),nonces:nonce});}
+        if(op==='status'){assert(file==='a/a.php','wrong recovery scope');return reply({code:'ready',job:job(file,mode==='database'?0:1),nonces:nonce});}
         if(op==='advance'&&gen===0){
+            const count=requests.filter(r=>r.file===file&&r.op==='advance'&&r.gen===0).length;
+            if(mode==='database'&&file==='a/a.php'&&count===2)return failure('storage_retry');
+            if(mode==='database'&&file==='a/a.php'&&count===3)return reply({code:'ready',job:job(file,1),nonces:nonce});
             // Both initial advances wait, so a global browser claim would fail.
             return await new Promise((resolve,reject)=>waiters.set(file,{resolve,reject}));
         }
@@ -41,9 +45,9 @@ async function proof(source) {
         return reply({code:'incomplete',job:job(file,2),nonces:nonce,report});
     };
     const document={addEventListener:(k,fn)=>callbacks[k]=fn,createElement:t=>new Element(t),createDocumentFragment:()=>new Element('fragment')};
-    const window={fetch:true,wpiInspectorUI:{running:'Running',starting:'Starting',reconnecting:'Reconnecting',failed:'Failed',progress:'Inspecting %1$s · %2$s',static_complete:'Completed',again:'Again',version:'Version',range:'%1$s–%2$s of %3$s',zero:'0',empty:'No findings',clear:'Clear',wait:'Busy'}};
+    const window={fetch:true,wpiInspectorUI:{running:'Running',starting:'Starting',reconnecting:'Reconnecting',failed:'Failed',progress:'Inspecting %1$s · %2$s',static_complete:'Completed',again:'Again',version:'Version',range:'%1$s–%2$s of %3$s',zero:'0',empty:'No findings',clear:'Clear',wait:'Busy',storage_retry:'Database interrupted',storage_permission:'Permission denied'}};
     // The test adapter supplies only the standard browser primitives used above.
-    new Function('window','document','Element','HTMLSelectElement','URL','URLSearchParams','location','fetch','setTimeout',source)(window,document,Element,HTMLSelectElement,FixtureURL,FixtureParams,{href:'https://example.test/wp-admin/admin.php',origin:'https://example.test'},fetch,fn=>Promise.resolve().then(fn));
+    new Function('window','document','Element','HTMLSelectElement','URL','URLSearchParams','location','fetch','setTimeout',source)(window,document,Element,HTMLSelectElement,FixtureURL,FixtureParams,{href:'https://example.test/wp-admin/admin.php',origin:'https://example.test'},fetch,(fn,ms)=>{delays.push(ms);return Promise.resolve().then(fn);});
     const click=p=>callbacks.click({target:p.start,preventDefault(){}});
     const ticks=async()=>{for(let i=0;i<60;i++)await Promise.resolve();};
     click(a);click(b);await ticks();
@@ -51,15 +55,29 @@ async function proof(source) {
     waiters.get('b/b.php').resolve(reply({code:'ready',job:job('b/b.php',1),nonces:nonce}));await ticks();
     assert(b.els['[data-wpi-inspect-results]'].hidden===false,'second result not rendered');
     // Simulate server committed generation 1 but response lost.
-    waiters.get('a/a.php').reject(Error('connection interrupted'));await ticks();
+    if(mode==='network')waiters.get('a/a.php').reject(Error('connection interrupted'));
+    else if(mode==='database')waiters.get('a/a.php').resolve(failure('storage_retry'));
+    else waiters.get('a/a.php').resolve(failure('storage_permission'));
+    await ticks();
     assert(!a.start.disabled&&!b.start.disabled,'scan buttons did not recover');
+    if(mode==='permanent'){
+        assert(a.els['[data-wpi-inspect-status]'].textContent==='Permission denied','permanent fault did not display exact category');
+        assert(!requests.some(r=>r.file==='a/a.php'&&r.op==='status'),'permanent permission fault retried');
+        assert(b.els['[data-wpi-inspect-results]'].hidden===false,'permanent fault affected another plugin');return 'PASS: permanent permission fault stops only the affected plugin.';
+    }
     assert(a.els['[data-wpi-inspect-results]'].hidden===false&&b.els['[data-wpi-inspect-results]'].hidden===false,'one result replaced the other');
-    assert(requests.filter(r=>r.file==='a/a.php'&&r.op==='advance'&&r.gen===0).length===1,'uncertain generation repeated');
+    assert(requests.filter(r=>r.file==='a/a.php'&&r.op==='advance'&&r.gen===0).length===(mode==='database'?3:1),'uncertain generation repeated without a status check');
+    if(mode==='database'){
+        const sequence=requests.filter(r=>r.file==='a/a.php').map(r=>r.op+':'+r.gen).join(',');
+        assert(sequence==='start:NaN,advance:0,status:NaN,advance:0,status:NaN,advance:0,advance:1','database recovery did not reconcile each retry');
+        assert(delays[0]===500&&delays[1]===1000,'database retry did not back off');
+    }
     assert(requests.some(r=>r.file==='a/a.php'&&r.op==='status'),'committed status was not read');
     assert(requests.some(r=>r.file==='a/a.php'&&r.op==='advance'&&r.gen===1),'resume cursor was not used');
-    return 'PASS: independent browser runs, retained results, exact per-plugin tokens and automatic committed-cursor recovery.';
+    return 'PASS: '+mode+' recovery, independent browser runs and exact committed cursors.';
 }
 if(typeof require==='function'&&typeof module!=='undefined'&&require.main===module){
     const fs=require('node:fs'),path=require('node:path');
-    proof(fs.readFileSync(path.join(__dirname,'../../site-internals/assets/js/plugin-inspector.js'),'utf8')).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
+    const source=fs.readFileSync(path.join(__dirname,'../../site-internals/assets/js/plugin-inspector.js'),'utf8');
+    (async()=>{for(const mode of ['network','database','permanent'])console.log(await proof(source,mode));})().catch(e=>{console.error(e);process.exitCode=1;});
 }
