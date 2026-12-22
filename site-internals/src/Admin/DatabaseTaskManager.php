@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 if(!defined('ABSPATH'))exit;
 require_once __DIR__.'/DateDisplay.php';
+require_once __DIR__.'/MonitoringPreferences.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -54,8 +55,9 @@ final class DatabaseTaskManager
     public static function render(): void
     {
         $allowed=self::permitted()&&function_exists('wp_create_nonce');
+        $chartSamples=($allowed?MonitoringPreferences::read():MonitoringPreferences::defaults())['database_chart_samples'];
         ?>
-        <section class="panel wpi-db-monitor" id="wpi-db-monitor" data-database-nonce="<?php echo esc_html($allowed?wp_create_nonce(self::NONCE):''); ?>" data-endpoint="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=database')); ?>">
+        <section class="panel wpi-db-monitor" id="wpi-db-monitor" data-database-nonce="<?php echo esc_html($allowed?wp_create_nonce(self::NONCE):''); ?>" data-endpoint="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=database')); ?>" data-chart-samples="<?php echo esc_html((string)$chartSamples); ?>">
             <header class="wpi-db-head"><div><h2><?php self::e('Database Task Manager'); ?></h2><p class="wpi-muted"><?php self::e('Live read-only observations of the current database connection and permitted shared server counters.'); ?></p></div>
                 <?php if($allowed): ?><div class="wpi-db-actions" hidden><button type="button" class="primary" data-db-start><?php self::e('Start monitoring'); ?></button><button type="button" data-db-stop disabled><?php self::e('Stop'); ?></button></div><?php endif; ?>
             </header>

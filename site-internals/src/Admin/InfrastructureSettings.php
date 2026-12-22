@@ -133,6 +133,12 @@ final class InfrastructureSettings
                 <?php self::displaySelect($prefs,'plugin_inventory_page_size',__('Installed plugins per page','site-internals'),__('Controls how many installed plugins appear on each Plugins page.','site-internals')); ?>
                 <?php self::displaySelect($prefs,'inspector_page_size',__('Default findings per page','site-internals'),__('Applies when opening the Plugins page. You can still change page size in each inspection report.','site-internals')); ?>
             </section>
+            <section class="panel wpi-infra-settings-card">
+                <header class="wpi-infra-settings-section-head"><h3><?php self::e(__('Monitoring workspaces','site-internals')); ?></h3><p class="wpi-muted"><?php self::e(__('Personal chart defaults. Collection, polling safeguards and stored aggregation remain unchanged.','site-internals')); ?></p></header>
+                <?php self::displaySelect($prefs,'infrastructure_trend_samples',__('Infrastructure trend length','site-internals'),__('Maximum readings retained in the current browser page. Leaving or reloading still clears the trend.','site-internals'),false,array(6=>'6 samples',12=>'12 samples',24=>'24 samples',60=>'60 samples')); ?>
+                <?php self::displaySelect($prefs,'php_report_window',__('PHP report window','site-internals'),__('Initial five-minute aggregate window. You can still change it temporarily on the PHP page.','site-internals'),false,array(3=>'Last 15 minutes',6=>'Last 30 minutes',12=>'Last 60 minutes')); ?>
+                <?php self::displaySelect($prefs,'database_chart_samples',__('Database chart window','site-internals'),__('Maximum observations retained while explicitly monitoring the visible Database page.','site-internals'),false,array(12=>'2 minutes / 12 samples',30=>'5 minutes / 30 samples',60=>'10 minutes / 60 samples')); ?>
+            </section>
             <?php self::policies('Information structure','Measurement, value, scope and explanation.',array(array('Technical table · Available first','Responsive stacked rows on narrow screens.','Always enabled'))); ?>
         </section>
         <section class="wpi-infra-settings-pane" id="wpi-settings-pane-privacy">
@@ -159,10 +165,10 @@ final class InfrastructureSettings
         <section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e(__('Defaults: Infrastructure on · PHP display 30 seconds · site collection changed separately', 'site-internals')); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e(__('Restore defaults', 'site-internals')); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e(__('Save preferences', 'site-internals')); ?></button></div></section>
         </form><?php
     }
-    private static function displaySelect(array $prefs,string $key,string $label,string $description,bool $seconds=false): void
+    private static function displaySelect(array $prefs,string $key,string $label,string $description,bool $seconds=false,array $labels=array()): void
     {
         $id='wpi-'.str_replace('_','-',$key);
-        ?><div class="wpi-infra-setting-row"><div><label for="<?php self::e($id); ?>"><strong><?php self::e($label); ?></strong></label><p><?php self::e($description); ?></p></div><div class="wpi-infra-setting-control"><select id="<?php self::e($id); ?>" name="<?php self::e('wpi_'.$key); ?>"><?php foreach(MonitoringPreferences::DISPLAY_OPTIONS[$key]['choices'] as $value): ?><option value="<?php self::e($value); ?>"<?php if($prefs[$key]===$value)echo ' selected'; ?>><?php self::e($seconds?MonitoringPreferences::durationText($value):$value); ?></option><?php endforeach; ?></select></div></div><?php
+        ?><div class="wpi-infra-setting-row"><div><label for="<?php self::e($id); ?>"><strong><?php self::e($label); ?></strong></label><p><?php self::e($description); ?></p></div><div class="wpi-infra-setting-control"><select id="<?php self::e($id); ?>" name="<?php self::e('wpi_'.$key); ?>"><?php foreach(MonitoringPreferences::DISPLAY_OPTIONS[$key]['choices'] as $value): ?><option value="<?php self::e($value); ?>"<?php if($prefs[$key]===$value)echo ' selected'; ?>><?php self::e(TextCatalog::get($labels[$value]??($seconds?MonitoringPreferences::durationText($value):$value))); ?></option><?php endforeach; ?></select></div></div><?php
     }
 
     private static function monitoringCard(string $name,array $profile,string $liveKey,string $prefix,string $fieldPrefix,string $description): void

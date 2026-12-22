@@ -13,6 +13,7 @@
         const label=$('[data-db-empty]').textContent;
         const ns='http://www.w3.org/2000/svg',int=v=>Number.isSafeInteger(v)&&v>=0;
         const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER;
+        const chartSamples=[12,30,60].includes(Number(root.dataset.chartSamples))?Number(root.dataset.chartSamples):60;
         const integerKeys=['questions','slow_queries','threads_connected','threads_running','innodb_buffer_pool_pages_total','innodb_buffer_pool_pages_free','innodb_buffer_pool_read_requests','innodb_buffer_pool_reads','innodb_row_lock_current_waits','innodb_row_lock_waits','created_tmp_tables','created_tmp_disk_tables','aborted_connects','innodb_data_read','innodb_data_written','uptime','uptime_since_flush_status'];
         let timer=null,request=null,enabled=false,disposed=false,generation=0,previous=null,history=[],limits={},selected='latency',nextAt=0;
         function checked(s){
@@ -137,7 +138,7 @@
                 if(s.state==='unsupported'||s.state==='unavailable'){halt(s.state);return;}
                 if(previous&&s.time<=previous.time){history=[];previous=null;}
                 history.push({time:s.time,timeLabel:s.timeLabel,clockLabel:s.clockLabel,values:values(s)});
-                history=history.filter(x=>x.time>=s.time-600).slice(-60);
+                history=history.filter(x=>x.time>=s.time-600).slice(-chartSamples);
                 limits=s.limits;previous=s;render();status(s.state,s.time);
             }catch(_){if(own===generation&&active())halt('unavailable');}
             finally{clearTimeout(timeout);if(request===controller)request=null;controls();schedule();}
