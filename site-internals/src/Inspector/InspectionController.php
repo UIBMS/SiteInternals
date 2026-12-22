@@ -48,7 +48,7 @@ final class InspectionController
 
     public static function validRequest(string $op,string $file,string $version,string $profile,string $token): bool
     {
-        return in_array($op,self::OPERATIONS,true)&&InspectionTarget::valid($file,$version)
+        return (in_array($op,self::OPERATIONS,true)||($op==='page'&&$profile==='portable'))&&InspectionTarget::valid($file,$version)
             &&in_array($profile,self::PROFILES,true)&&($op==='start'?$token==='':self::digest($token));
     }
 
@@ -59,7 +59,7 @@ final class InspectionController
         return array('digest'=>$raw['digest'],'files'=>$raw['files'],'bytes'=>$raw['bytes']);
     }
 
-    private static function validJob(array $job): bool
+    public static function validJob(array $job): bool
     {
         return ($job['schema']??null)===1&&self::digest($job['token']??null)&&is_int($job['actor']??null)&&$job['actor']>0
             &&is_int($job['site']??null)&&$job['site']>0&&is_string($job['file']??null)&&is_string($job['version']??null)
@@ -70,7 +70,7 @@ final class InspectionController
             &&(!in_array($job['state'],array('ready','running','complete','incomplete'),true)||$job['manifest']!==null);
     }
 
-    private static function active(array $job): bool
+    public static function active(array $job): bool
     {return in_array($job['state'],array('preparing','ready','running'),true);}
 
     private static function publicJob(array $job): array
@@ -135,13 +135,18 @@ final class InspectionController
      */
     public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $profile,string $token=''): array
     {
-        if($actor<1||$site<1||!self::validRequest($op,$file,$version,$profile,$token))return array('code'=>'restricted');
+        if($actor<1||$site<1||$op==='page'||!self::validRequest($op,$file,$version,$profile,$token))return array('code'=>'restricted');
         // Fail closed BEFORE native inventory, job storage or scanner loading.
         try{if(!$this->worker->available())return array('code'=>'unavailable');}catch(\Throwable $e){return array('code'=>'unavailable');}
         $response=array('code'=>'restricted');
         try{
             $result=$this->store->exclusive(function()use($actor,$site,$op,$file,$version,$profile,$token,&$response){
                 $job=$this->store->read();$now=$this->now();
+                if($job!==null&&($job['schema']??null)===2){
+                    require_once __DIR__.'/ProgressiveInspectionController.php';
+                    if(!ProgressiveInspectionController::validJob($job)||$op!=='start')return 'restricted';
+                    if($job['state']==='ready'&&$job['expires']>$now)return 'busy';$job=null;
+                }
                 if($job!==null&&!self::validJob($job))return 'restricted';
                 if($op==='start'){
                     if($job!==null&&self::active($job)&&$job['expires']>$now)return 'busy';
