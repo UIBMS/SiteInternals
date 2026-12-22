@@ -12,7 +12,7 @@ class HTMLSelectElement extends Element{}
 const dashboard=new Element(),panel=new Element(), els={},listeners={};panel.dataset={endpoint:'https://example.test/wp-admin/admin-post.php',file:'demo/demo.php',version:'1.0',profile:'portable',nonce:'sample'};
 function make(key,tag='div'){const el=tag==='select'?new HTMLSelectElement(tag):new Element(tag);els[key]=el;return el;}
 for(const k of ['results','rows','status','summary','label','files','errors','warnings','identity','result-state','coverage','range'])make('[data-wpi-inspect-'+k+']');
-const select=make('[data-wpi-inspect-size]','select');select.value='10';select.attrs['data-wpi-inspect-size']='';
+const select=make('[data-wpi-inspect-size]','select');select.value='20';select.attrs['data-wpi-inspect-size']='';
 const previous=make('[data-wpi-inspect-page="-1"]','button'),next=make('[data-wpi-inspect-page="1"]','button');
 for(const [el,d] of [[previous,'-1'],[next,'1']]){el.attrs['data-wpi-inspect-page']='';el.dataset.wpiInspectPage=d;}
 const filters=['all','error','warning'].map(k=>{const el=new Element('button');el.attrs['data-wpi-inspect-filter']='';el.dataset.wpiInspectFilter=k;return el;});
@@ -31,9 +31,10 @@ Element,HTMLSelectElement,URL,URLSearchParams,location:{href:'https://example.te
     if(calls===1){assert.equal(op,'start');return {ok:true,text:async()=>JSON.stringify({success:true,data:{code:'ready',job:{...job,generation:0,phase:'cleanup',php_files:0,errors:0,warnings:0},nonces:nonce}})};}
     if(op==='advance'){
         assert.equal(options.body.get('wpi_inspect_token'),token);assert.equal(options.body.get('wpi_inspect_nonce'),'next');
+        assert.equal(options.body.get('wpi_inspect_size'),'20');
         const gen=Number(options.body.get('wpi_inspect_generation'));assert.equal(gen,calls-2);
         if(gen<2)return {ok:true,text:async()=>JSON.stringify({success:true,data:{code:'ready',job:{...job,generation:gen+1,phase:'scan',php_files:gen*50,errors:gen,warnings:0},nonces:nonce}})};
-        return {ok:true,text:async()=>JSON.stringify({success:true,data:{code:'incomplete',job,report:page('all',10,1),nonces:nonce}})};
+        return {ok:true,text:async()=>JSON.stringify({success:true,data:{code:'incomplete',job,report:page('all',20,1),nonces:nonce}})};
     }
     assert.equal(op,'page');assert.equal(options.body.get('wpi_inspect_token'),token);assert.equal(options.body.get('wpi_inspect_nonce'),'page');
     const r=page(options.body.get('wpi_inspect_filter'),Number(options.body.get('wpi_inspect_size')),Number(options.body.get('wpi_inspect_page')));
@@ -46,7 +47,7 @@ const range=()=>els['[data-wpi-inspect-range]'].textContent;
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  assert.equal(calls,0);click(start);await tick();assert.equal(calls,4);
- assert.equal(rows().length,10);assert.equal(range(),'1–10 of 13411 findings');
+ assert.equal(rows().length,20);assert.equal(range(),'1–20 of 13411 findings');
  for(const size of [5,10,20,50]){select.value=String(size);listeners.change({target:select});await tick();assert.equal(rows().length,size);assert.equal(previous.disabled,true);}
  click(next);await tick();assert.equal(rows().length,50);assert.equal(range(),'51–100 of 13411 findings');
  click(filters[1]);await tick();assert.equal(rows().length,50);assert.equal(range(),'1–50 of 1205 findings');

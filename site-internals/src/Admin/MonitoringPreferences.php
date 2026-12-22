@@ -2,6 +2,8 @@
 namespace UIBMS\WPInternals\Admin;
 if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/Settings.php';
+require_once dirname(__DIR__).'/Support/InspectionPagination.php';
+use UIBMS\WPInternals\Support\InspectionPagination;
 
 /** POL-02: one personal, site-scoped preference record, independent profiles.
  * Keep the original Infrastructure option and flat keys readable by older builds.
@@ -17,7 +19,7 @@ final class MonitoringPreferences
 
     public static function defaults(): array
     {
-        return array('live'=>true,'interval'=>30,'missing_open'=>false,
+        return array('live'=>true,'interval'=>30,'missing_open'=>false,'inspector_page_size'=>InspectionPagination::DEFAULT_SIZE,
             'php'=>array('live'=>false,'interval'=>30));
     }
 
@@ -30,6 +32,7 @@ final class MonitoringPreferences
         foreach ($defaults as $key=>$v) {
             if (is_bool($v)&&is_bool($value[$key]??null)) $defaults[$key]=$value[$key];
             if ($key==='interval'&&self::validInterval($value[$key]??null)) $defaults[$key]=$value[$key];
+            if ($key==='inspector_page_size'&&InspectionPagination::valid($value[$key]??null)) $defaults[$key]=$value[$key];
         }
         return $defaults;
     }
@@ -44,7 +47,7 @@ final class MonitoringPreferences
 
     public static function infrastructure($saved): array
     {
-        $d=self::normalize($saved);unset($d['php']);return $d;
+        $d=self::normalize($saved);unset($d['php'],$d['inspector_page_size']);return $d;
     }
 
     public static function read(): array
@@ -81,7 +84,14 @@ final class MonitoringPreferences
     {
         $infra=self::parseInfrastructure($post);
         if($infra===null)return null;
-        $php=self::normalize($current)['php'];
+        $current=self::normalize($current);
+        $php=$current['php'];
+        $size=$current['inspector_page_size'];
+        if(array_key_exists('wpi_inspector_page_size',$post)){
+            $raw=$post['wpi_inspector_page_size'];
+            if(!is_string($raw)||!in_array($raw,array_map('strval',InspectionPagination::SIZES),true))return null;
+            $size=(int)$raw;
+        }
         $hasPhp=false;
         foreach(array('wpi_php_duration_hours','wpi_php_duration_minutes','wpi_php_duration_seconds','wpi_php_default_live') as $key)
             if(array_key_exists($key,$post))$hasPhp=true;
@@ -89,7 +99,7 @@ final class MonitoringPreferences
             $php=self::parseProfile($post,'wpi_php_duration_','wpi_php_default_live');
             if($php===null)return null;
         }
-        return $infra+array('php'=>$php);
+        return $infra+array('inspector_page_size'=>$size,'php'=>$php);
     }
 
     public static function durationText(int $seconds): string

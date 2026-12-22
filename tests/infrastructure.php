@@ -83,7 +83,7 @@ $x=$p;$x['wpi_default_live']=array('1');expect(S::parse($x)===null,'Reject forge
 expect(S::normalize(array('live'=>'false','interval'=>0,'missing_open'=>3))===S::defaults(),'Invalid stored preferences fall back');
 $mp='UIBMS\\WPInternals\\Admin\\MonitoringPreferences';
 expect($mp::defaults()['php']===array('live'=>false,'interval'=>30),'PHP opt-in defaults');
-expect($mp::normalize(array('live'=>false,'interval'=>27,'missing_open'=>true))===array('live'=>false,'interval'=>27,'missing_open'=>true,'php'=>array('live'=>false,'interval'=>30)),'Legacy settings preserved without migration');
+expect($mp::normalize(array('live'=>false,'interval'=>27,'missing_open'=>true))===array('live'=>false,'interval'=>27,'missing_open'=>true,'inspector_page_size'=>10,'php'=>array('live'=>false,'interval'=>30)),'Legacy settings preserved without migration');
 expect($mp::normalize(array('php'=>array('live'=>'1','interval'=>0)))===$mp::defaults(),'Invalid PHP persisted profile fails closed');
 $_SERVER['REQUEST_METHOD']='GET';$_POST=array();ob_start();S::render();$settings=ob_get_clean();expect($writes===0&&strpos($settings,'wpi-settings-heading')!==false,'Settings GET no write');
 $_SERVER['REQUEST_METHOD']='POST';$_POST=$p+array('wpi_settings_action'=>'save');
