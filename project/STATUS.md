@@ -8,19 +8,21 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | CFG-01 — v0.0.105 personal Plugin Inspector default findings per page; first recurring hard-coded cleanup batch |
-| Main / demo branch plugin version | 0.0.105 / 0.0.104; main product tree `b9fc52a259403a63b580e60a4fad693b491d90cb` pending separate owner-approved promotion |
-| Software PRs | [#333](https://github.com/UIBMS/SiteInternals/pull/333) main; no demo promotion |
-| Applicable validation | No CI suite. PHP 7.4 and 8.4 syntax, focused mocked settings persistence and authorization/render checks, original/progressive JS pagination fixtures, local ZIP byte integrity. Historical Infrastructure fixture lacks wp_unslash stub; real WordPress DB/interaction not verified. |
-| Live demo | [Run 51009729862 attempt 2](https://github.com/UIBMS/SiteInternals/actions/runs/51009729862/attempts/2): v0.0.104 active on btcy.eu at 08:26:05 UTC; exact pinned archive, settings preserved, 15/15 eligible; no live scan. Attempt 1 stopped before credential submission/upload: configured login form absent. Owner live progressive acceptance pending. |
-| Latest software handover | [CFG-01](handovers/CFG-01-2026-12-22.md) — configurable Inspector default and ordered cleanup backlog |
+| Latest software batch | PCI UI — v0.0.106 Inspector mode description and selector spacing; includes CFG-01 v0.0.105 |
+| Main / demo branch plugin version | 0.0.106 / 0.0.106; exact product tree `d37f6bfd785489e42b7cfa4228e46d70e309593f` |
+| Software PRs | [#335](https://github.com/UIBMS/SiteInternals/pull/335) main; [#336](https://github.com/UIBMS/SiteInternals/pull/336) demo |
+| Applicable validation | Exact CSS diff reviewed; deployment PHP syntax, pinned archive/recovery and read-only live activation/settings verification passed. No CI suite; rendered spacing not independently verified. Prior CFG-01 local fixtures documented separately. |
+| Live demo | [Run 51035008108](https://github.com/UIBMS/SiteInternals/actions/runs/51035008108): v0.0.106 active on btcy.eu at 10:34:48 UTC; exact pinned archive, settings preserved, 15/15 eligible; no live scan. |
+| Latest software handover | [Inspector spacing](handovers/PCI-UI-2026-12-22.md) — cosmetic update and owner-approved CFG-01 promotion |
 | Current Plugin Inspector work | PCI-01/02 audit and proof, PCI-03 controller, PCI-04/05 official isolated profiles and inline UI, PCI-05.1 portable coverage, PCI-05.2 progressive default portable mode. Portable coverage is explicitly limited; isolated official mode retains its own original limits. PCI-06/07/08 remain separate. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-02 (personal display defaults); latest demo v0.0.104 owner scan acceptance remains pending; separate authorization for v0.0.105 promotion. PCI-06/07/08 and DIA-09 remain separate. |
+| Next proposed original milestone | Recurring cleanup CFG-02 (personal display defaults); demo v0.0.106 visual and progressive scan acceptance remains with owner. PCI-06/07/08 and DIA-09 remain separate. |
 
 ## Working state
 
-- CFG-01 v0.0.105 main merged: Settings > Information display > Inspector default page size (10 default; 5/10/20/50). Reuses personal site preference record and existing save/restore; no demo promotion. [Cleanup backlog and acceptance](handovers/CFG-01-2026-12-22.md).
+- PCI UI v0.0.106: mode text and optional select aligned with results panel inner content using UIBMS spacing tokens; no inspection engine changes. [Inspector spacing](handovers/PCI-UI-2026-12-22.md).
+
+- CFG-01 v0.0.105 main merged: Settings > Information display > Inspector default page size (10 default; 5/10/20/50). Reuses personal site preference record and existing save/restore; included in owner-approved v0.0.106 demo promotion. [Cleanup backlog and acceptance](handovers/CFG-01-2026-12-22.md).
 
 - PCI-05.2 v0.0.104: progressive source-as-data portable scan with transactional database cursor/findings, real progress, explicit resume, server-side filtered pagination and no fixed aggregate caps; bounded slices and adaptive single-file safety still apply. No full official coverage claim, no live scan or CI suite. See [PCI-05.2](handovers/PCI-05-2-2026-12-22.md).
 
@@ -143,7 +145,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 Resume CFG-02 from the [cleanup backlog](handovers/CFG-01-2026-12-22.md). No autonomous demo promotion.
 
-Owner reviews the v0.0.104 Plugins page on demo and explicitly inspects the formerly failing plugin himself now that deployment is confirmed; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner reviews the v0.0.106 Plugins page on demo and explicitly inspects the formerly failing plugin himself now that deployment is confirmed; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 
