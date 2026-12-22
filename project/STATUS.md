@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI UI — v0.0.106 Inspector mode description and selector spacing; includes CFG-01 v0.0.105 |
-| Main / demo branch plugin version | 0.0.106 / 0.0.106; exact product tree `d37f6bfd785489e42b7cfa4228e46d70e309593f` |
-| Software PRs | [#335](https://github.com/UIBMS/SiteInternals/pull/335) main; [#336](https://github.com/UIBMS/SiteInternals/pull/336) demo |
-| Applicable validation | Exact CSS diff reviewed; deployment PHP syntax, pinned archive/recovery and read-only live activation/settings verification passed. No CI suite; rendered spacing not independently verified. Prior CFG-01 local fixtures documented separately. |
-| Live demo | [Run 51035008108](https://github.com/UIBMS/SiteInternals/actions/runs/51035008108): v0.0.106 active on btcy.eu at 10:34:48 UTC; exact pinned archive, settings preserved, 15/15 eligible; no live scan. |
-| Latest software handover | [Inspector spacing](handovers/PCI-UI-2026-12-22.md) — cosmetic update and owner-approved CFG-01 promotion |
+| Latest software batch | PCI export — v0.0.107 standalone Inspector CSV/JSON/Markdown, five-item default |
+| Main / demo branch plugin version | 0.0.107 / 0.0.107; exact product tree `a3a76e39155aa9e040f2d51f9a0cdb4ad39e9375` |
+| Software PRs | [#338](https://github.com/UIBMS/SiteInternals/pull/338) main; [#339](https://github.com/UIBMS/SiteInternals/pull/339) demo |
+| Applicable validation | Exact diff, JS syntax, focused mocked multi-page export and stale/empty report checks; package PHP syntax, recovery and read-only live activation/markup/settings verification. No CI suite or live export/scan. |
+| Live demo | [Run 51038477602](https://github.com/UIBMS/SiteInternals/actions/runs/51038477602): v0.0.107 active on btcy.eu at 10:52:37 UTC; exact pinned archive, settings preserved, export controls present, 15/15 eligible; no live scan/export. |
+| Latest software handover | [Inspector exports](handovers/PCI-EXPORT-2026-12-22.md) — standalone downloads and default size |
 | Current Plugin Inspector work | PCI-01/02 audit and proof, PCI-03 controller, PCI-04/05 official isolated profiles and inline UI, PCI-05.1 portable coverage, PCI-05.2 progressive default portable mode. Portable coverage is explicitly limited; isolated official mode retains its own original limits. PCI-06/07/08 remain separate. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-02 (personal display defaults); demo v0.0.106 visual and progressive scan acceptance remains with owner. PCI-06/07/08 and DIA-09 remain separate. |
+| Next proposed original milestone | Recurring cleanup CFG-02 (personal display defaults); demo v0.0.107 visual, progressive scan and download acceptance remains with owner. PCI-06/07/08 and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI export v0.0.107: default 5; saved choices preserved. CSV/JSON/Markdown standalone downloads of all recorded findings via existing nonce-bound pages or held official report; no source export/scan, no persistence, 64 MiB per-download browser safety guard. [Inspector exports](handovers/PCI-EXPORT-2026-12-22.md). Full Site Report integration remains separate.
 
 - PCI UI v0.0.106: mode text and optional select aligned with results panel inner content using UIBMS spacing tokens; no inspection engine changes. [Inspector spacing](handovers/PCI-UI-2026-12-22.md).
 
@@ -145,7 +147,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 Resume CFG-02 from the [cleanup backlog](handovers/CFG-01-2026-12-22.md). No autonomous demo promotion.
 
-Owner reviews the v0.0.106 Plugins page on demo and explicitly inspects the formerly failing plugin himself now that deployment is confirmed; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner reviews the v0.0.107 Plugins page and manual export on demo and explicitly inspects the formerly failing plugin himself now that deployment is confirmed; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 
