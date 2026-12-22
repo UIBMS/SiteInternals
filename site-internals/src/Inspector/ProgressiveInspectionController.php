@@ -36,10 +36,10 @@ final class ProgressiveInspectionController
         $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:($filter==='warning'?$j['warnings']:$j['filter_counts'][$filter]));
         $page=min($page,max(1,(int)ceil($total/$size)));$offset=($page-1)*$size;
         $rows=$this->store->findings($j['token'],$filter,$offset,$size);
-        if(count($rows)!==min($size,max(0,$total-$offset)))throw new \RuntimeException('Inconsistent findings page');
+        if(count($rows)!==min($size,max(0,$total-$offset)))throw new InspectionStorageFailure('storage_report');
         foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
             !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||
-            !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new \RuntimeException('Invalid finding');
+            !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new InspectionStorageFailure('storage_report');
         $omitted=array_merge(['Compatibility.cross_version'],ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
         if($j['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
         return array('assessment'=>$j['assessment']??null,'paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
@@ -66,7 +66,7 @@ final class ProgressiveInspectionController
                     if(in_array($j['state']??null,['preparing','ready','running'],true)&&($j['expires']??0)>$now)return 'busy';
                     $j=null;
                 }
-                if($j!==null&&!self::validJob($j))return 'restricted';
+                if($j!==null&&!self::validJob($j))return 'storage_session';
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&($j['expires']>$now||self::same($j,$actor,$site,$file,$version))){
                         if(!self::same($j,$actor,$site,$file,$version))return 'busy';
@@ -80,7 +80,7 @@ final class ProgressiveInspectionController
                         'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
                         'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
                 }else{
-                    if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'restricted';
+                    if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'storage_session';
                     if($j['expires']<=$now&&$j['state']!=='ready')return 'expired';
                     if($op==='status'){$j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));return $j['state'];}
                     if($op==='page'){
@@ -105,9 +105,10 @@ final class ProgressiveInspectionController
                 if($j['state']==='incomplete')$response['report']=$this->report($j,'all',1,$size);
                 return $j['state'];
             });
-            return $code===$response['code']?$response:array('code'=>in_array($code,array('busy','stale','expired','failed','reset_pending'),true)?$code:'restricted');
+            return $code===$response['code']?$response:array('code'=>in_array($code,array('busy','stale','expired','failed','reset_pending','storage_session','storage_permission'),true)?$code:'restricted');
         }catch(InspectionWorkerFailure $e){return array('code'=>'failed','reason'=>$e->reason());}
-        catch(\Throwable $e){return array('code'=>'restricted');}
+        catch(InspectionStorageFailure $e){return array('code'=>$e->reason());}
+        catch(\Throwable $e){return array('code'=>'inspection_internal');}
     }
 }
 

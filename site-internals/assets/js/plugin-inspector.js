@@ -7,13 +7,13 @@
     const state=new WeakMap(),sizes=new Set([5,10,20,50]);
     const active=new Map(),exporting=new WeakSet();
     const runKey=panel=>panel.dataset.file+'\n'+panel.dataset.version;
-    const recoverable=new Set(['network','gateway','busy']);
+    const recoverable=new Set(['network','gateway','busy','storage_retry']);
     const retryDelay=attempt=>Math.min(15000,500*Math.pow(2,Math.min(5,attempt)));
     const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const q=(p,selector)=>p.querySelector(selector);
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
     const messages={};
-    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
+    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid','storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_rating','storage_permission','storage_cursor','inspection_internal'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
     function endpoint(panel){
         const url=new URL(panel.dataset.endpoint,location.href);
         if(url.origin!==location.origin||!url.pathname.endsWith('/admin-post.php')||url.username||url.password||url.search||url.hash)throw Error('failed');
@@ -319,7 +319,7 @@
             try{return await request(panel,operation,token,nonce,extra);}
             catch(error){
                 if(!recoverable.has(error.message))throw error;
-                set(panel,'[data-wpi-inspect-status]',t.reconnecting||t.running);
+                set(panel,'[data-wpi-inspect-status]',error.message==='storage_retry'?(t.storage_retry||t.reconnecting||t.running):(t.reconnecting||t.running));
                 await delay(retryDelay(attempt++));
             }
         }
@@ -327,19 +327,25 @@
     // A lost response is ambiguous. Read the committed cursor before retrying,
     // and recover the final report via paging if the last batch already finished.
     async function advanceSafely(panel,token,nonces,j,size){
-        try{return await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});}
-        catch(error){
-            if(!recoverable.has(error.message)||typeof nonces.status!=='string')throw error;
-            set(panel,'[data-wpi-inspect-status]',t.reconnecting||t.running);
-            await delay(retryDelay(0));
-            const status=await recoverRequest(panel,'status',token,nonces.status);
-            const current=status.job;
-            if(!current||current.token!==token||current.file!==panel.dataset.file||current.version!==panel.dataset.version||
-                !Number.isSafeInteger(current.generation)||current.generation<j.generation)throw Error('restricted');
-            const next=status.nonces||nonces;
-            if(status.code==='incomplete')return recoverRequest(panel,'page',token,next.page,{wpi_inspect_filter:'all',wpi_inspect_page:'1',wpi_inspect_size:String(size)});
-            if(status.code!=='ready')throw Error('restricted');
-            return {...status,recovered:true};
+        let attempt=0;
+        for(;;){
+            try{return await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});}
+            catch(error){
+                if(!recoverable.has(error.message)||typeof nonces.status!=='string')throw error;
+                set(panel,'[data-wpi-inspect-status]',error.message==='storage_retry'?(t.storage_retry||t.reconnecting||t.running):(t.reconnecting||t.running));
+                await delay(retryDelay(attempt++));
+                const status=await recoverRequest(panel,'status',token,nonces.status);
+                const current=status.job;
+                if(!current||current.token!==token||current.file!==panel.dataset.file||current.version!==panel.dataset.version||current.profile!==panel.dataset.profile||
+                    !Number.isSafeInteger(current.generation)||current.generation<j.generation)throw Error('storage_session');
+                const next=status.nonces||nonces;
+                if(status.code==='incomplete')return recoverRequest(panel,'page',token,next.page,{wpi_inspect_filter:'all',wpi_inspect_page:'1',wpi_inspect_size:String(size)});
+                if(status.code!=='ready')throw Error('storage_session');
+                if(current.generation!==j.generation)return {...status,recovered:true};
+                // The transaction did not commit. Only now may this generation
+                // be retried, with fresh nonces and increasing retry delay.
+                nonces=next;
+            }
         }
     }
     async function start(panel,button){

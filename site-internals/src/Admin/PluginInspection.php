@@ -16,6 +16,7 @@ use UIBMS\WPInternals\Inspector\InspectionTarget;
 use UIBMS\WPInternals\Inspector\ProgressiveInspectionController;
 use UIBMS\WPInternals\Inspector\ProgressivePortableWorker;
 use UIBMS\WPInternals\Inspector\ParallelInspectionStore;
+use UIBMS\WPInternals\Inspector\InspectionStorageFailure;
 require_once dirname(__DIR__).'/Inspector/ParallelInspectionStore.php';
 
 /** Separate JSON endpoint; no maintenance mutation, page redesign or UI injection. */
@@ -28,7 +29,7 @@ final class PluginInspection
     {
         nocache_headers();
         if(!ComponentAccess::allowed('components.plugins')||is_multisite()||get_current_user_id()<1){
-            wp_send_json_error(array('code'=>'restricted'),403);return;
+            wp_send_json_error(array('code'=>'storage_permission'),403);return;
         }
         if(RequestInput::server('REQUEST_METHOD','')!=='POST'){
             wp_send_json_error(array('code'=>'method'),405);return;
@@ -56,11 +57,12 @@ final class PluginInspection
         try{
             $generation=RequestInput::post('wpi_inspect_generation','0');$page=RequestInput::post('wpi_inspect_page','1');
             $size=RequestInput::post('wpi_inspect_size',(string)InspectionPagination::DEFAULT_SIZE);$filter=RequestInput::post('wpi_inspect_filter','all');
-            foreach(array($generation,$page,$size) as $number)if(!is_string($number)||!preg_match('/\A[0-9]{1,14}\z/D',$number)||((string)(int)$number!==$number))throw new \RuntimeException('Invalid number');
-            if(!is_string($filter))throw new \RuntimeException('Invalid filter');
+            foreach(array($generation,$page,$size) as $number)if(!is_string($number)||!preg_match('/\A[0-9]{1,14}\z/D',$number)||((string)(int)$number!==$number)){wp_send_json_error(array('code'=>'invalid'),400);return;}
+            if(!is_string($filter)){wp_send_json_error(array('code'=>'invalid'),400);return;}
             $controller=new ProgressiveInspectionController(new ParallelInspectionStore($wpdb,$file),$worker,array(InspectionTarget::class,'resolve'));
             $result=$controller->dispatch((int)get_current_user_id(),(int)get_current_blog_id(),$op,$file,$version,$token,(int)$generation,$filter,(int)$page,(int)$size);
-        }catch(\Throwable $e){$result=array('code'=>'restricted');}
+        }catch(InspectionStorageFailure $e){$result=array('code'=>$e->reason());}
+        catch(\Throwable $e){$result=array('code'=>'inspection_internal');}
         $code=$result['code'];
         if(isset($result['report']['assessment'])) {
             $result['report']['display']=PluginQuality::fields($result['report']['assessment'],$version);
@@ -72,7 +74,7 @@ final class PluginInspection
                 $result['nonces'][$next]=wp_create_nonce(self::nonce($next,$file,$version,$profile,$jobToken));
         }
         if(in_array($code,array('ready','complete','incomplete','cancelled','preparing','running'),true)){wp_send_json_success($result);return;}
-        $status=$code==='busy'?409:($code==='unavailable'?503:($code==='expired'?410:($code==='stale'?409:($code==='failed'?422:403))));
+        $status=in_array($code,['busy','stale','storage_session'],true)?409:(in_array($code,['unavailable','storage_retry'],true)?503:($code==='expired'?410:($code==='failed'?422:(in_array($code,['restricted','storage_permission'],true)?403:500))));
         wp_send_json_error($result,$status);
     }
 }
