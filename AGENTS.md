@@ -13,7 +13,7 @@ Use the canonical **main** branch even when working on a demo or feature branch.
 
 The user approves product decisions; do not invent approvals. Preserve the lightweight, native-first, evidence-driven and safe architecture. PHP 7.4 and shared hosting compatibility remain required targets. No own caching engine, remote executable code, mandatory cloud dependency, or default-mode frontend diagnostic queries/assets/network blocking. Work on a batch branch and review exact changes. Owner-approved 2026-12-18: routine GitHub CI suspended; use essential local syntax/static/safety checks, package and deployment verification. Preserve test infrastructure for explicit manual release validation. Disclose unrun checks.
 
-For approved software batches continue through pinned demo promotion, verified installation/activation and settings preservation. Do not authorize new live tests, repairs, schedule enablement, mail or public release implicitly. Report blockers and actual evidence.
+For approved software batches continue through pinned demo promotion, verified installation/activation and settings preservation. Do not authorize new live tests, repairs, schedule enablement, mail or public release implicitly. Report blockers and actual evidence. Owner clarified on 2026-12-22: always deploy approved, reviewed software batches to btcy.eu via the existing GitHub Actions credentials, including previously approved changes in combined releases, unless explicitly held; no separate deployment prompt is required. Existing safeguards and blockers still apply.
 
 ## Keep documentation clean
 
