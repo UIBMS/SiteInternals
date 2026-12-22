@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/PluginQuality.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
 require_once dirname(__DIR__).'/Inspector/InspectionController.php';
@@ -60,6 +61,9 @@ final class PluginInspection
             $result=$controller->dispatch((int)get_current_user_id(),(int)get_current_blog_id(),$op,$file,$version,$token,(int)$generation,$filter,(int)$page,(int)$size);
         }catch(\Throwable $e){$result=array('code'=>'restricted');}
         $code=$result['code'];
+        if(isset($result['report']['assessment'])) {
+            $result['report']['display']=PluginQuality::fields($result['report']['assessment'],$version);
+        }
         // The random lease token is server-created, so subsequent nonces must be issued here.
         if(($code==='ready'||$code==='incomplete')&&is_string($result['job']['token']??null)){
             $jobToken=$result['job']['token'];

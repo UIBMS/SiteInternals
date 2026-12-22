@@ -102,3 +102,41 @@ checkQuality($f['syntax'] && $r[0]['code']==='UIBMS.PHP.Syntax');
 $r=QualityRules::inspect('<?php wp_cache_set(1,2,3,5*MINUTE_IN_SECONDS); $a=[["x"=>1],["x"=>2]];','ok.php',$f);
 checkQuality(!$r);
 echo "Native quality fixtures passed.".PHP_EOL;
+
+use UIBMS\WPInternals\Admin\PluginQuality;
+foreach (['site-internals','src/Admin/Menu','src/Admin/PluginInspection','src/Admin/PluginInspectionView','src/Admin/PluginManagement','src/Admin/PluginQuality'] as $name) {
+    token_get_all(file_get_contents(dirname(__DIR__,2).'/site-internals/'.$name.'.php'), TOKEN_PARSE);
+}
+require_once dirname(__DIR__,2).'/site-internals/src/Admin/PluginQuality.php';
+define('DB_NAME','fixture');
+function get_current_blog_id(){return 1;}
+function current_user_can($permission){return !empty($GLOBALS['access']);}
+function is_multisite(){return false;}
+function __($s,$domain){return $s;}
+function get_option($s){return 'Y';}
+function wp_date($format,$stamp){return gmdate($format,$stamp);}
+function esc_html($s){return htmlspecialchars($s,ENT_QUOTES);}
+function esc_attr($s){return esc_html($s);}
+function esc_html_e($s,$domain){echo esc_html($s);}
+function add_action($name,$function){$GLOBALS['hooks'][$name]=$function;}
+function add_filter($name,$function){add_action($name,$function);}
+function add_query_arg($args,$url){return $url.'?'.http_build_query($args);}
+function admin_url($path){return '/wp-admin/'.$path;}
+function esc_url($url){return esc_html($url);}
+$wpdb=new class {
+    public $prefix='wp_',$last_error='',$reads=0;
+    public function suppress_errors($flag){return false;}
+    public function prepare($sql,...$args){return $sql;}
+    public function get_var($sql){++$this->reads;return json_encode($GLOBALS['history']);}
+};
+$access=true;
+$stored=PluginQuality::read('x.php');
+checkQuality( $stored==$a && PluginQuality::read('other.php')===null && $wpdb->reads===1);
+checkQuality(!PluginQuality::stale($stored,'1') && PluginQuality::stale($stored,'2'));
+ob_start();PluginQuality::render($stored,'1');$html=ob_get_clean();
+checkQuality(substr_count($html,'data-quality-key=')===5 && strpos($html,'Saved ')!==false);
+PluginQuality::register();
+ob_start();$hooks['manage_plugins_custom_column']('uibms_wpi_quality','x.php',['Version'=>'2']);$link=ob_get_clean();
+checkQuality(strpos($link,'Outdated')!==false && strpos($link,'#wpi-plugin-'.hash('sha256','x.php'))!==false);
+$access=false;checkQuality(PluginQuality::read('x.php')===null);
+echo "Saved marks, scoped read, native link and five-category rendering passed.".PHP_EOL;
