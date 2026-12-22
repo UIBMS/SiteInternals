@@ -32,7 +32,6 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     }
     private function root(): string
     {if($this->root===null)$this->root=InspectionScratch::root($this->scope);return $this->root;}
-    public function libraryRoot(): string{return $this->root();}
     public function analysisCache(): ?InspectionAnalysisCache
     {
         if($this->cache===null){try{$this->cache=new InspectionAnalysisCache($this->root(),$this->cacheSecret);}catch(\Throwable $e){return null;}}

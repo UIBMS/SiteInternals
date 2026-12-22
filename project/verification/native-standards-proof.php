@@ -1,6 +1,7 @@
 <?php
 // One-time disposable compatibility proof. No WordPress site or secrets.
-define('ABSPATH', dirname(__DIR__,2).'/wordpress-fixture/');
+define('ABSPATH', dirname(__DIR__,2).'/site-internals/');
+function wp_unslash($value){return stripslashes($value);}
 require dirname(__DIR__,2).'/site-internals/src/Inspector/NativeStandards.php';
 use UIBMS\WPInternals\Inspector\NativeStandards;
 if(!NativeStandards::available())throw new RuntimeException('Missing PHP extension');

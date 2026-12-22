@@ -15,13 +15,16 @@ final class InspectionScratch
         $temp=realpath(sys_get_temp_dir());
         if(!is_string($temp)||!is_dir($temp))throw new \RuntimeException('Private temporary storage unavailable');
         $temp=rtrim(self::canonical($temp),'/');
-        foreach([ABSPATH,$_SERVER['DOCUMENT_ROOT']??''] as $web){
-            $web=is_string($web)&&$web!==''?realpath($web):false;
-            if($web!==false){
-                $web=rtrim(self::canonical($web),'/');
-                if(DIRECTORY_SEPARATOR==='\\'){$web=strtolower($web);$check=strtolower($temp);}else $check=$temp;
-                if($check===$web||strpos($check,$web.'/')===0)throw new \RuntimeException('Public temporary storage');
-            }
+        // The server path must retain its exact bytes. Resolve and validate it, rather than altering a filesystem path with text sanitization.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server-provided path, unslashed and validated by realpath below.
+        $documentRoot=isset($_SERVER['DOCUMENT_ROOT'])&&is_string($_SERVER['DOCUMENT_ROOT'])?wp_unslash($_SERVER['DOCUMENT_ROOT']):'';
+        foreach([ABSPATH,$documentRoot] as $web){
+            if($web==='')continue;
+            $web=realpath($web);
+            if($web===false||!is_dir($web))throw new \RuntimeException('Private temporary storage cannot be verified');
+            $web=rtrim(self::canonical($web),'/');
+            if(DIRECTORY_SEPARATOR==='\\'){$web=strtolower($web);$check=strtolower($temp);}else $check=$temp;
+            if($check===$web||strpos($check,$web.'/')===0)throw new \RuntimeException('Public temporary storage');
         }
         return self::directory($temp.'/uibms-wpi-private-'.$scope);
     }
@@ -29,6 +32,7 @@ final class InspectionScratch
     public static function directory(string $path,bool $create=true): string
     {
         clearstatcache(true,$path);
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create the private local directory atomically with mode 0700 before validating it.
         if(!file_exists($path)&&!is_link($path)&&$create){if(!@mkdir($path,0700)&&!is_dir($path))throw new \RuntimeException('Private directory unavailable');}
         $stat=@lstat($path);$real=realpath($path);
         if(!$stat||($stat['mode']&0170000)!==0040000||is_link($path)||!is_string($real)||self::canonical($real)!==self::canonical($path)||
@@ -42,16 +46,19 @@ final class InspectionScratch
         clearstatcache(true,$path);$stat=@lstat($path);
         if($stat===false){
             if(!$create||is_link($path))throw new \RuntimeException('Missing private file');
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
             $old=umask(0077);try{$handle=@fopen($path,'x+b');}finally{umask($old);}
         }else{
             if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||is_link($path)||
                 (DIRECTORY_SEPARATOR!=='\\'&&($stat['mode']&0077)!==0))throw new \RuntimeException('Unsafe private file');
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
             $handle=@fopen($path,'r+b');
         }
         if(!is_resource($handle))throw new \RuntimeException('Private file unavailable');
         $actual=fstat($handle);clearstatcache(true,$path);$current=@lstat($path);
         if(!$actual||!$current||($current['mode']&0170000)!==0100000||$current['nlink']!==1||
             $actual['dev']!==$current['dev']||$actual['ino']!==$current['ino']||is_link($path)){
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
             fclose($handle);throw new \RuntimeException('Private file changed');
         }
         return $handle;

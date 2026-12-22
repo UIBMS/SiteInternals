@@ -1,25 +1,20 @@
-Site Internals - isolated static inspection engine (development build)
-=====================================================================
+Site Internals - pinned native static inspection library
+========================================================
 
-The original PHPCS engine remains a separately invoked process, never an
-in-process WordPress library or bootstrap. No runtime Composer or downloads.
-Since v0.0.103, native portable static checks are available without system
-dependencies and are the default on hosts without the original worker. They tokenize bounded PHP source as data using fixed local
-rule references, not PHPCS or the upstream standalone Plugin Check. They
-never execute target code or configure the original engine; every finding
-has a Portable. prefix and every result is explicitly limited coverage.
-The optional original PHPCS mode fails closed when prerequisites are absent.
-Native Linux prerequisites for the original engine: root-owned Python 3,
-bubblewrap, libseccomp and PHP CLI >=7.4 with the required XML/tokenizer,
-POSIX/sockets and pcntl capabilities, user/PID/IPC/UTS isolation and seccomp.
-The web server user must be non-root. A probe checks the actual restriction
-before any source capture and again before analysis. No external service.
-Use PHP 8.x supported by the host for real deployments; PHP 7.4 is a
-compatibility target only.
+This distribution uses PHP_CodeSniffer library APIs in native PHP requests.
+The inspected plugin is source data only; its code, configuration, autoloaders,
+and suppression annotations are never executed or loaded. No runtime Composer,
+downloads, archive extraction, shell commands, cron or OS changes are required.
+The optional historical isolated worker is not the native inspector.
 
-official-sources.tar.gz - original upstream source files, including licenses,
-package composer manifests and upstream lock. SHA-256:
+The installed upstream/ directory contains 606 ordinary runtime PHP, XML and
+JSON files, verified against this SHA-256 digest of sorted path/hash records:
+21f9c109686b52311bd240c31c18ef867741bdcefc41623e8070097f68028dfb
+The original development archive SHA-256 (retained as the dependency identity):
 01f957603bb212e329f11ecd8dbb06a94533bd5739fc5e56d5f74e4e76c165f5
+No compressed archives are distributed inside the plugin. Exact upstream
+licenses are distributed separately in licenses/. No upstream runtime file
+was changed; archive scripts, tests and documentation are not runtime files.
 
 Plugin Check release 2.2.0, 6991fc474cefbc9867470ae272596be4ae9d1cbd,
 https://github.com/WordPress/plugin-check/tree/2.2.0 (GPL-2.0-or-later).
@@ -33,37 +28,25 @@ The PHP_CodeSniffer static dependency closure is taken from its pinned lock:
 - sirbrillig/phpcs-variable-analysis 2.13.0 a15e970b8a0bf64cfa5e86d941f5e6b08855f369 BSD-2-Clause
 - plugin-check/phpcs-sniffs 86ba78de0727e4f998716b720da3919b7c14b68c GPL-2.0-or-later
 
-Build recipe (development only):
-Obtain the exact upstream release and composer.lock, run composer install
---no-dev --no-plugins --no-scripts --prefer-dist, retain only the seven
-complete source package directories above and the original two upstream
-rulesets, LICENSE and composer.lock (renamed UPSTREAM-composer.lock). Remove
-generated CodeSniffer.conf if present; never modify the upstream packages.
-Archive the tree with tar --sort=name --mtime='UTC 1970-01-01' --owner=0
---group=0 --numeric-owner --format=ustar, pipe to gzip -n -9.
-Independent source and license files are in the archive and can be unpacked
-for review or replacement/rebuilding of the free libraries. The pin protects
-against unexpected runtime changes; it is not an assertion of public release
-license clearance. Public distribution review remains pending.
+Build recipe (development only): obtain the exact upstream release and lock,
+run composer install --no-dev --no-plugins --no-scripts --prefer-dist, retain
+only the seven runtime dependency packages and the original two upstream
+rulesets. Select regular PHP, XML and JSON files from vendor/ and
+phpcs-rulesets/, excluding Tests, tests, Docs, docs and TestUtils directories.
+Keep original licenses separately. Remove generated configuration and verify
+the pinned file count and tree digest before inclusion. Public distribution
+license review remains pending.
 
-Coverage: strict explicit PHP paths, ignore target suppression annotations and
-target configuration. WPCS full WordPress ruleset except Generic.PHP.Syntax
-(the original sniff launches a shell). Plugin Check's official PHPCS review
-ruleset, with its native exclusions, is separate from the full Plugin Check
-WordPress plugin (standalone static and runtime checks not evaluated). The
-combined UI removes exact duplicate findings only. All omitted checks are
-reported as limited coverage. No certification, repairs or malware detection.
+Coverage: native WPCS and Plugin Check review rules with six unsafe upstream
+sniffs and cosmetic-only rules excluded, plus local static quality rules.
+Standalone/runtime Plugin Check and advanced cross-file dataflow are not
+evaluated. Incomplete evidence is disclosed. Findings are not confirmed
+vulnerabilities. No inspected plugin code or settings are written.
 
-Portable mode: selected lexical rules derived from WPCS 3.4.1 and Plugin
-Check 2.2.0 review rules with original notices in the archive above. Local
-rule references are not an assertion of exact original message, severity,
-position or coverage. No shell, external services, Python, CLI or OS
-changes required. Tokenizer support plus stable readable regular paths
-required; symlinks, hardlinks, special files, device changes, path/metadata
-drift and inconsistent content hashes are refused. PHP cannot provide
-atomic descriptor-relative no-follow opens; the mode is not an OS sandbox,
-and does not analyze an actively hostile or mutating filesystem. 128 KiB
-per tokenized file; 1 MiB per manifest file, 1,000 entries, 20 MiB source,
-2,000 findings, bounded report, cooperative deadline and memory checks.
-Larger files are counted in the manifest but not tokenized; limited results
-are never represented as a clean full inspection. No code or settings writes.
+Private local report and analysis-cache streams are outside WordPress and the
+document root; verified regular file descriptors, atomic exclusive creation,
+bounded reads/writes, committed offsets, and exact non-recursive cleanup are
+required. WP_Filesystem does not offer these stream or inode guarantees.
+Narrow code annotations document these intentional native operations. PHP
+cannot provide atomic descriptor-relative no-follow opens; the inspector is
+not an OS sandbox and does not analyze actively mutating or hostile filesystems.

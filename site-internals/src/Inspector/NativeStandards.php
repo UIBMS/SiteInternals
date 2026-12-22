@@ -5,7 +5,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/InspectionScratch.php';
 
 /**
- * The pinned upstream PHP standards bundle is data until its checksum matches.
+ * The installed upstream PHP standards library is verified against its pinned tree digest before loading.
  * Never loads an inspected plugin's PHP, config, autoloader or executable path.
  * PHPCS's library APIs operate on in-memory file content, not a CLI Runner.
  */
@@ -79,42 +79,30 @@ final class NativeStandards
         'WordPress.WhiteSpace.OperatorSpacing'
     );
     private const TREE_SHA256='21f9c109686b52311bd240c31c18ef867741bdcefc41623e8070097f68028dfb';
-    private static $cacheRoot;
     private static $root;
     private static $profiles;
     private static $failure=false;
 
-    private static function archive(): string
-    {return dirname(__DIR__,2).'/inspector-engine/official-sources.tar.gz';}
+    private static function bundled(): string
+    {return InspectionScratch::canonical(dirname(__DIR__,2).'/inspector-engine/upstream');}
 
     public static function available(): bool
     {
-        foreach(array('tokenizer','SimpleXML','xmlwriter','zlib') as $extension)
+        foreach(array('tokenizer','SimpleXML','xmlwriter') as $extension)
             if(!extension_loaded($extension))return false;
-        return is_file(self::archive())&&is_callable('hash_file')&&is_callable('random_bytes');
+        return is_file(self::bundled().'/vendor/squizlabs/php_codesniffer/autoload.php')&&is_callable('hash_file');
     }
 
-    private static function remove(string $dir): void
-    {
-        if(!is_dir($dir)||is_link($dir))return;
-        try{
-            $files=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::CHILD_FIRST);
-            foreach($files as $file){
-                $path=$file->getPathname();
-                if($file->isDir()&&!$file->isLink())@rmdir($path);else @unlink($path);
-            }
-            @rmdir($dir);
-        }catch(\Throwable $e){}
-    }
-
-    /** Every cached runtime file is verified against the pinned archive-derived tree digest. */
+    /** Verify every bundled runtime file before any upstream PHP is loaded. */
     private static function verifyTree(string $dir): void
     {
-        $dir=InspectionScratch::directory($dir,false);
+        $real=realpath($dir);
+        if(!is_string($real)||!is_dir($dir)||is_link($dir)||InspectionScratch::canonical($real)!==$dir)
+            throw new \RuntimeException('Unsafe bundled library');
         $files=[];
         $iter=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
         foreach($iter as $entry){
-            if($entry->isLink())throw new \RuntimeException('Unsafe cached library');
+            if($entry->isLink())throw new \RuntimeException('Unsafe bundled library');
             if($entry->isDir())continue;
             $path=InspectionScratch::canonical($entry->getPathname());
             $st=lstat($path);
@@ -126,95 +114,7 @@ final class NativeStandards
         }
         ksort($files,SORT_STRING);
         $ctx=hash_init('sha256');foreach($files as $rel=>$digest)hash_update($ctx,$rel."\0".$digest."\n");
-        if(count($files)!==606||!hash_equals(self::TREE_SHA256,hash_final($ctx)))throw new \RuntimeException('Cached library digest mismatch');
-    }
-
-    private static function cached(): string
-    {
-        $root=InspectionScratch::directory(self::$cacheRoot,false);
-        $path=$root.'/library-'.self::ARCHIVE_SHA256;
-        if(!is_dir($path)){
-            if(is_link($path)||file_exists($path))throw new \RuntimeException('Unsafe cached library path');
-            $stage=$root.'/library-build-'.bin2hex(random_bytes(12));
-            InspectionScratch::directory($stage);
-            try{
-                $archive=self::archive();
-                if(!self::available()||!hash_equals(self::ARCHIVE_SHA256,(string)hash_file('sha256',$archive)))throw new \RuntimeException('Standards bundle unavailable');
-                self::unpack($archive,$stage);
-                self::verifyTree($stage);
-                if(!rename($stage,$path))throw new \RuntimeException('Library publication failed');
-            }catch(\Throwable $e){self::remove($stage);throw $e;}
-        }
-        self::verifyTree($path);
-        return $path;
-    }
-
-    private static function extract(): string
-    {
-        if(self::$cacheRoot!==null)return self::cached();
-        $archive=self::archive();
-        if(!self::available()||!hash_equals(self::ARCHIVE_SHA256,(string)hash_file('sha256',$archive)))throw new \RuntimeException('Standards bundle unavailable');
-        $temp=realpath(sys_get_temp_dir());
-        if(!is_string($temp)||!is_dir($temp)||!is_writable($temp))throw new \RuntimeException('Private temporary storage unavailable');
-        // No extracted PHP in the public document tree, or within the WordPress installation.
-        $roots=array(ABSPATH,$_SERVER['DOCUMENT_ROOT']??'');
-        foreach($roots as $web){
-            $web=is_string($web)&&$web!==''?realpath($web):false;
-            if(is_string($web)&&($temp===$web||strpos($temp,rtrim($web,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)===0))throw new \RuntimeException('Private temporary storage unavailable');
-        }
-        $dir=$temp.DIRECTORY_SEPARATOR.'uibms-wpi-'.bin2hex(random_bytes(24));
-        if(!mkdir($dir,0700))throw new \RuntimeException('Private temporary storage unavailable');
-        register_shutdown_function(static function()use($dir){self::remove($dir);});
-        try{
-            self::unpack($archive,$dir);
-        }catch(\Throwable $e){self::remove($dir);throw $e;}
-        return $dir;
-    }
-
-    /** Read the pinned regular-file USTAR archive without Phar or external executables. */
-    private static function unpack(string $archive,string $dir): void
-    {
-        $stream=gzopen($archive,'rb');
-        if(!is_resource($stream))throw new \RuntimeException('Standards archive unavailable');
-        $read=static function(int $length)use($stream): string{
-            $bytes='';
-            while(strlen($bytes)<$length){
-                $part=gzread($stream,min(65536,$length-strlen($bytes)));
-                if(!is_string($part)||$part==='')throw new \RuntimeException('Incomplete standards archive');
-                $bytes.=$part;
-            }
-            return $bytes;
-        };
-        try{
-            for(;;){
-                $header=$read(512);
-                if($header===str_repeat("\0",512))break;
-                $name=rtrim(substr($header,0,100),"\0");
-                $prefix=rtrim(substr($header,345,155),"\0");
-                if($prefix!=='')$name=$prefix.'/'.$name;
-                if(substr($name,0,2)==='./')$name=substr($name,2);
-                $name=rtrim($name,'/');
-                $type=$header[156];$size=rtrim(substr($header,124,12)," \0");
-                if(!preg_match('/\A[0-7]+\z/D',$size)||!in_array($type,array('0',"\0",'5'),true))throw new \RuntimeException('Unsupported archive entry');
-                $length=(int)octdec($size);
-                if($length<0||$length>filesize($archive)*8)throw new \RuntimeException('Unsupported archive entry size');
-                if($name===''||$name==='.'){
-                    if($type!=='5'||$length!==0)throw new \RuntimeException('Unexpected archive root');
-                    continue;
-                }
-                if(!preg_match('/\A[A-Za-z0-9_.\/+ -]+\z/D',$name)||array_intersect(explode('/',$name),array('','.','..')))throw new \RuntimeException('Unsafe archive entry');
-                if($type==='5'){if($length!==0)throw new \RuntimeException('Unexpected directory content');continue;}
-                $data=$read($length);
-                $padding=(512-($length%512))%512;if($padding)$read($padding);
-                // Only trusted runtime source is needed; no upstream test/fixture PHP is written.
-                if(preg_match('~/(?:Tests|tests|Docs|docs|TestUtils)/~',$name))continue;
-                if(!preg_match('~\A(?:vendor/|phpcs-rulesets/)~',$name))continue;
-                if(!preg_match('/\.(?:php|xml|json)\z/i',$name))continue;
-                $path=$dir.'/'.$name;$parent=dirname($path);
-                if(!is_dir($parent)&&!mkdir($parent,0700,true))throw new \RuntimeException('Standards directory unavailable');
-                if(file_exists($path)||file_put_contents($path,$data,LOCK_EX)!==$length)throw new \RuntimeException('Standards file write failed');
-            }
-        }finally{gzclose($stream);}
+        if(count($files)!==606||!hash_equals(self::TREE_SHA256,hash_final($ctx)))throw new \RuntimeException('Bundled library digest mismatch');
     }
 
     private static function boot(): void
@@ -229,7 +129,9 @@ final class NativeStandards
         }
         if(defined('PHP_CODESNIFFER_IN_TESTS')||defined('PHP_CODESNIFFER_CBF')||defined('PHP_CODESNIFFER_VERBOSITY')||defined('T_OPEN_SHORT_ARRAY'))
             throw new \RuntimeException('Another standards library is already loaded');
-        self::$root=self::extract();
+        if(!self::available())throw new \RuntimeException('Standards bundle unavailable');
+        self::$root=self::bundled();
+        self::verifyTree(self::$root);
         $vendor=self::$root.'/vendor/';
         define('PHP_CODESNIFFER_VERBOSITY',0);
         define('PHP_CODESNIFFER_CBF',false);
@@ -271,13 +173,14 @@ final class NativeStandards
     }
 
     /** Load rules before reading an inspected file; no target data participates in setup. */
-    public static function prepare(?string $cacheRoot=null): void
+    public static function prepare(): void
     {
-        if(self::$profiles===null)self::$cacheRoot=$cacheRoot;
         $level=ob_get_level();ob_start();
+        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently.
         $errors=error_reporting();$libxml=libxml_use_internal_errors(true);
         try{self::boot();}
         finally{
+            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Restore the host reporting level even when the upstream library throws.
             error_reporting($errors);libxml_clear_errors();libxml_use_internal_errors($libxml);
             while(ob_get_level()>$level)ob_end_clean();
         }
@@ -289,6 +192,7 @@ final class NativeStandards
         if($relative===''||strpos($relative,'\\')!==false||preg_match('/[\x00-\x1f\x7f]/',$relative)||array_intersect(explode('/',$relative),array('','.','..')))
             throw new \RuntimeException('Invalid relative path');
         $level=ob_get_level();ob_start();
+        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently.
         $errors=error_reporting();$libxml=libxml_use_internal_errors(true);
         try{
             self::boot();
@@ -317,6 +221,7 @@ final class NativeStandards
             }
             return array_values($results);
         }finally{
+            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Restore the host reporting level even when the upstream library throws.
             error_reporting($errors);libxml_clear_errors();libxml_use_internal_errors($libxml);
             while(ob_get_level()>$level)ob_end_clean();
         }
