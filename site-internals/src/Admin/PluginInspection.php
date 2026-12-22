@@ -15,7 +15,8 @@ use UIBMS\WPInternals\Inspector\InspectionController;
 use UIBMS\WPInternals\Inspector\InspectionTarget;
 use UIBMS\WPInternals\Inspector\ProgressiveInspectionController;
 use UIBMS\WPInternals\Inspector\ProgressivePortableWorker;
-use UIBMS\WPInternals\Inspector\NativeProgressiveStore;
+use UIBMS\WPInternals\Inspector\ParallelInspectionStore;
+require_once dirname(__DIR__).'/Inspector/ParallelInspectionStore.php';
 
 /** Separate JSON endpoint; no maintenance mutation, page redesign or UI injection. */
 final class PluginInspection
@@ -57,7 +58,7 @@ final class PluginInspection
             $size=RequestInput::post('wpi_inspect_size',(string)InspectionPagination::DEFAULT_SIZE);$filter=RequestInput::post('wpi_inspect_filter','all');
             foreach(array($generation,$page,$size) as $number)if(!is_string($number)||!preg_match('/\A[0-9]{1,14}\z/D',$number)||((string)(int)$number!==$number))throw new \RuntimeException('Invalid number');
             if(!is_string($filter))throw new \RuntimeException('Invalid filter');
-            $controller=new ProgressiveInspectionController(new NativeProgressiveStore($wpdb),$worker,array(InspectionTarget::class,'resolve'));
+            $controller=new ProgressiveInspectionController(new ParallelInspectionStore($wpdb,$file),$worker,array(InspectionTarget::class,'resolve'));
             $result=$controller->dispatch((int)get_current_user_id(),(int)get_current_blog_id(),$op,$file,$version,$token,(int)$generation,$filter,(int)$page,(int)$size);
         }catch(\Throwable $e){$result=array('code'=>'restricted');}
         $code=$result['code'];

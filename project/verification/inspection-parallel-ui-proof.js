@@ -1,0 +1,65 @@
+/* Deterministic two-panel and lost-response proof; no live WordPress requests. */
+async function proof(source) {
+    const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
+    const callbacks={},requests=[],waiters=new Map();
+    class Element {
+        constructor(tag='div',panel=null){this.tag=tag;this.panel=panel;this.attrs={};this.dataset={};this.children=[];this.hidden=true;this.disabled=false;this.isConnected=true;}
+        closest(s){if(s==='button')return this.tag==='button'?this:null;if(s==='[data-wpi-inspection]')return this.panel;if(s.startsWith('#wpi-dashboard'))return dashboard;return null;}
+        hasAttribute(k){return Object.prototype.hasOwnProperty.call(this.attrs,k);}
+        setAttribute(k,v){this.attrs[k]=v;}
+        append(...nodes){this.children.push(...nodes);}
+        replaceChildren(...nodes){this.children=nodes;}
+    }
+    class HTMLSelectElement extends Element{}
+    class FixtureURL {constructor(s){assert(s==='https://example.test/wp-admin/admin-post.php','unexpected endpoint');this.origin='https://example.test';this.pathname='/wp-admin/admin-post.php';this.username=this.password=this.search=this.hash='';}}
+    class FixtureParams {constructor(obj){this.obj=obj;}get(k){return this.obj[k];}}
+    const dashboard=new Element(),panels={};
+    function makePanel(file){
+        const p=new Element();p.dataset={file,version:'1.0',profile:'native',nonce:'start',endpoint:'https://example.test/wp-admin/admin-post.php'};
+        const els={};for(const k of ['results','rows','status','summary','label','identity','coverage','range'])els['[data-wpi-inspect-'+k+']']=new Element();
+        els['[data-wpi-inspect-size]']=new HTMLSelectElement();els['[data-wpi-inspect-size]'].value='5';
+        els['[data-wpi-inspect-page="-1"]']=new Element('button');els['[data-wpi-inspect-page="1"]']=new Element('button');
+        p.querySelector=k=>els[k];p.querySelectorAll=()=>[];p.start=new Element('button',p);p.start.attrs['data-wpi-inspect-start']='';p.els=els;panels[file]=p;return p;
+    }
+    const a=makePanel('a/a.php'),b=makePanel('b/b.php');
+    const nonce={advance:'advance',status:'status',page:'page',cancel:'cancel'};
+    const token=file=>(file[0]==='a'?'a':'b').repeat(64);
+    const job=(file,generation)=>({file,version:'1.0',profile:'native',token:token(file),generation,phase:'scan',php_files:generation,errors:0,warnings:0});
+    const reply=data=>({ok:true,status:200,text:async()=>JSON.stringify({success:true,data})});
+    const report={paged:true,php_files:2,errors:0,warnings:0,skipped:0,unsafe:0,findings:[],not_evaluated:[],total:0,size:5,page:1,filter:'all'};
+    const fetch=async(url,{body})=>{
+        const file=body.get('wpi_plugin_file'),op=body.get('wpi_inspect_operation'),gen=Number(body.get('wpi_inspect_generation'));
+        requests.push({file,op,gen});
+        if(op==='start')return reply({code:'ready',job:job(file,0),nonces:nonce});
+        assert(body.get('wpi_inspect_token')===token(file),'cross-plugin token');
+        if(op==='status'){assert(file==='a/a.php','wrong recovery scope');return reply({code:'ready',job:job(file,1),nonces:nonce});}
+        if(op==='advance'&&gen===0){
+            // Both initial advances wait, so a global browser claim would fail.
+            return await new Promise((resolve,reject)=>waiters.set(file,{resolve,reject}));
+        }
+        assert(op==='advance'&&gen===1,'unexpected replay or operation');
+        return reply({code:'incomplete',job:job(file,2),nonces:nonce,report});
+    };
+    const document={addEventListener:(k,fn)=>callbacks[k]=fn,createElement:t=>new Element(t),createDocumentFragment:()=>new Element('fragment')};
+    const window={fetch:true,wpiInspectorUI:{running:'Running',starting:'Starting',reconnecting:'Reconnecting',failed:'Failed',progress:'Inspecting %1$s · %2$s',static_complete:'Completed',again:'Again',version:'Version',range:'%1$s–%2$s of %3$s',zero:'0',empty:'No findings',clear:'Clear',wait:'Busy'}};
+    // The test adapter supplies only the standard browser primitives used above.
+    new Function('window','document','Element','HTMLSelectElement','URL','URLSearchParams','location','fetch','setTimeout',source)(window,document,Element,HTMLSelectElement,FixtureURL,FixtureParams,{href:'https://example.test/wp-admin/admin.php',origin:'https://example.test'},fetch,fn=>Promise.resolve().then(fn));
+    const click=p=>callbacks.click({target:p.start,preventDefault(){}});
+    const ticks=async()=>{for(let i=0;i<60;i++)await Promise.resolve();};
+    click(a);click(b);await ticks();
+    assert(waiters.size===2,'second plugin was blocked');assert(a.start.disabled&&b.start.disabled,'both scans not active');
+    waiters.get('b/b.php').resolve(reply({code:'ready',job:job('b/b.php',1),nonces:nonce}));await ticks();
+    assert(b.els['[data-wpi-inspect-results]'].hidden===false,'second result not rendered');
+    // Simulate server committed generation 1 but response lost.
+    waiters.get('a/a.php').reject(Error('connection interrupted'));await ticks();
+    assert(!a.start.disabled&&!b.start.disabled,'scan buttons did not recover');
+    assert(a.els['[data-wpi-inspect-results]'].hidden===false&&b.els['[data-wpi-inspect-results]'].hidden===false,'one result replaced the other');
+    assert(requests.filter(r=>r.file==='a/a.php'&&r.op==='advance'&&r.gen===0).length===1,'uncertain generation repeated');
+    assert(requests.some(r=>r.file==='a/a.php'&&r.op==='status'),'committed status was not read');
+    assert(requests.some(r=>r.file==='a/a.php'&&r.op==='advance'&&r.gen===1),'resume cursor was not used');
+    return 'PASS: independent browser runs, retained results, exact per-plugin tokens and automatic committed-cursor recovery.';
+}
+if(typeof require==='function'&&typeof module!=='undefined'&&require.main===module){
+    const fs=require('node:fs'),path=require('node:path');
+    proof(fs.readFileSync(path.join(__dirname,'../../site-internals/assets/js/plugin-inspector.js'),'utf8')).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
+}
