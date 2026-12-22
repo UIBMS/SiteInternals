@@ -5,6 +5,7 @@ $allowed=true;$stored=array('live'=>false,'interval'=>27,'missing_open'=>true,'p
 function current_user_can($cap){return $GLOBALS['allowed'];}
 function is_multisite(){return false;}
 function get_current_user_id(){return 42;}
+function get_current_blog_id(){return 1;}
 function get_user_option($key){check($key==='wpi_infrastructure_preferences','Existing option');return $GLOBALS['stored'];}
 function update_user_option($user,$key,$record,$global){check($user===42&&$key==='wpi_infrastructure_preferences'&&$global===false,'Personal site-scoped write');$GLOBALS['stored']=$record;++$GLOBALS['writes'];return true;}
 function wp_unslash($s){return stripslashes($s);}
@@ -16,7 +17,10 @@ function __($s,$d){return $s;}
 function esc_html__($s,$d){return esc_html($s);}
 function esc_html_e($s,$d){echo esc_html($s);}
 function esc_attr_e($s,$d){echo esc_attr($s);}
+function number_format_i18n($n,$decimals=0){return number_format((float)$n,$decimals);}
+function size_format($n,$decimals=0){return number_format((float)$n,$decimals).' B';}
 function admin_url($s){return 'https://example.invalid/wp-admin/'.$s;}
+function wp_create_nonce($action){return 'nonce-'.$action;}
 function wp_nonce_field(...$args){}
 function check_admin_referer($action,$key){check($action==='wpi_infrastructure_settings'&&$key==='wpi_settings_nonce','Scoped verification');return $_POST[$key]==='valid';}
 function wp_die(...$args){throw new RuntimeException('Request denied');}
@@ -26,10 +30,16 @@ require ABSPATH.'site-internals/src/Admin/TextCatalog.php';
 require ABSPATH.'site-internals/src/Admin/InfrastructureSettings.php';
 require ABSPATH.'site-internals/src/Admin/PluginInspectionView.php';
 require ABSPATH.'site-internals/src/Admin/PluginManagement.php';
+require ABSPATH.'site-internals/src/Admin/Infrastructure.php';
+require ABSPATH.'site-internals/src/Admin/PhpTaskManager.php';
+require ABSPATH.'site-internals/src/Admin/DatabaseTaskManager.php';
 use UIBMS\WPInternals\Admin\MonitoringPreferences as M;
 use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 use UIBMS\WPInternals\Admin\PluginInspectionView as V;
 use UIBMS\WPInternals\Admin\PluginManagement as G;
+use UIBMS\WPInternals\Admin\Infrastructure as I;
+use UIBMS\WPInternals\Admin\PhpTaskManager as T;
+use UIBMS\WPInternals\Admin\DatabaseTaskManager as D;
 use UIBMS\WPInternals\Support\InspectionPagination as P;
 function screen($post=null){$_GET=array('wpi_settings_category'=>'display');$_SERVER['REQUEST_METHOD']=$post===null?'GET':'POST';$_POST=$post??array();$_REQUEST=$_POST;ob_start();try{S::render();return ob_get_contents();}finally{ob_end_clean();}}
 function selected($html,$key,$value){
@@ -50,7 +60,7 @@ foreach(P::SIZES as $size){
     ob_start();V::render('demo','demo/demo.php','1.0',false,static function(){},M::read()['inspector_page_size']);$view=ob_get_clean();
     check(strpos($view,'value="'.$size.'" selected>'.$size.'</option>')!==false,'Inspector initial selection');
 }
-foreach(array('success_notice_seconds','plugin_inventory_page_size') as $key){
+foreach(array('success_notice_seconds','plugin_inventory_page_size','infrastructure_trend_samples','php_report_window','database_chart_samples') as $key){
     foreach(M::DISPLAY_OPTIONS[$key]['choices'] as $value){
         $other=M::read();
         $html=screen($base+array('wpi_'.$key=>(string)$value));
@@ -58,6 +68,21 @@ foreach(array('success_notice_seconds','plugin_inventory_page_size') as $key){
         check(M::read()===$other&&selected($html,$key,$value),'Save preserves other preferences: '.$key);
         check(selected(screen(),$key,$value),'Fresh GET reads saved choice: '.$key);
     }
+}
+foreach(M::DISPLAY_OPTIONS['infrastructure_trend_samples']['choices'] as $value){
+    screen($base+array('wpi_infrastructure_trend_samples'=>(string)$value));
+    ob_start();I::workspace(array(),'history',true,M::read());$html=ob_get_clean();
+    check(strpos($html,'data-trend-samples="'.$value.'"')!==false&&strpos($html,'Up to '.$value.' samples')!==false&&strpos($html,'>'.$value.' browser-page samples<')!==false,'Infrastructure runtime value');
+}
+foreach(M::DISPLAY_OPTIONS['php_report_window']['choices'] as $value){
+    screen($base+array('wpi_php_report_window'=>(string)$value));
+    ob_start();T::render(true,static function(){},M::read()['php_report_window']);$html=ob_get_clean();
+    check(preg_match('/<option value="'.$value.'" selected>/', $html)===1,'PHP runtime value');
+}
+foreach(M::DISPLAY_OPTIONS['database_chart_samples']['choices'] as $value){
+    screen($base+array('wpi_database_chart_samples'=>(string)$value));
+    ob_start();D::render();$html=ob_get_clean();
+    check(strpos($html,'data-chart-samples="'.$value.'"')!==false,'Database runtime value');
 }
 $plugins=array();
 for($i=0;$i<113;++$i)$plugins['fixture-'.$i.'/main.php']=array('Name'=>'Fixture '.$i);
@@ -91,4 +116,4 @@ screen(array_replace($base,array('wpi_settings_nonce'=>'bad','wpi_inspector_page
 $allowed=false;screen($base+array('wpi_inspector_page_size'=>'5','wpi_success_notice_seconds'=>'10','wpi_plugin_inventory_page_size'=>'5'));check($stored===$before,'Denied capability');$allowed=true;
 screen(array('wpi_settings_action'=>'restore','wpi_settings_nonce'=>'valid','wpi_settings_category'=>'display'));check(M::read()===M::defaults(),'Restore defaults');
 check(M::normalize(array('inspector_page_size'=>'50'))['inspector_page_size']===5,'Malformed stored value normalized');
-echo "PASS: all personal display choices, legacy defaults, fresh GET/readback, inventory windows and feedback, preserved profiles, atomic validation, nonce, capability and restore.\n";
+echo "PASS: all personal display choices, legacy defaults, fresh GET/readback, monitoring runtime windows, inventory feedback, preserved profiles, atomic validation, nonce, capability and restore.\n";
