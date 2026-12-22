@@ -5,7 +5,6 @@ if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
-use UIBMS\WPInternals\Support\InspectionPagination;
 
 
 require_once __DIR__.'/Settings.php';
@@ -127,10 +126,12 @@ final class InfrastructureSettings
                 <div class="wpi-infra-setting-row"><div><strong><?php self::e(__('Unavailable readings', 'site-internals')); ?></strong><p><?php self::e(__('Available measurements appear first in every expanded card. Unavailable readings retain their scope and explanation.', 'site-internals')); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
                 <label><input type="radio" name="wpi_missing_open" value="0"<?php if(!$prefs['missing_open'])echo ' checked'; ?>><span><?php self::e(__('Collapsed by default', 'site-internals')); ?><small><?php self::e(__('Keep unavailable readings behind a secondary disclosure.', 'site-internals')); ?></small></span></label>
                 <label><input type="radio" name="wpi_missing_open" value="1"<?php if($prefs['missing_open'])echo ' checked'; ?>><span><?php self::e(__('Show details by default', 'site-internals')); ?><small><?php self::e(__('Display the full secondary table when opening a card.', 'site-internals')); ?></small></span></label></div></div>
+                <?php self::displaySelect($prefs,'success_notice_seconds',__('Success notice duration','site-internals'),__('Time before confirmed success messages disappear. Does not shorten warning or error messages.','site-internals'),true); ?>
             </section>
             <section class="panel wpi-infra-settings-card">
-                <header class="wpi-infra-settings-section-head"><h3><?php self::e(__('Plugin Inspector','site-internals')); ?></h3><p class="wpi-muted"><?php self::e(__('Personal display preferences.','site-internals')); ?></p></header>
-                <div class="wpi-infra-setting-row"><div><label for="wpi-inspector-page-size"><strong><?php self::e(__('Default findings per page','site-internals')); ?></strong></label><p><?php self::e(__('Applies when opening the Plugins page. You can still change page size in each inspection report.','site-internals')); ?></p></div><div class="wpi-infra-setting-control"><select id="wpi-inspector-page-size" name="wpi_inspector_page_size"><?php foreach(InspectionPagination::SIZES as $size): ?><option value="<?php self::e($size); ?>"<?php if($prefs['inspector_page_size']===$size)echo ' selected'; ?>><?php self::e($size); ?></option><?php endforeach; ?></select></div></div>
+                <header class="wpi-infra-settings-section-head"><h3><?php self::e(__('Plugins and Inspector','site-internals')); ?></h3><p class="wpi-muted"><?php self::e(__('Personal display preferences.','site-internals')); ?></p></header>
+                <?php self::displaySelect($prefs,'plugin_inventory_page_size',__('Installed plugins per page','site-internals'),__('Controls how many installed plugins appear on each Plugins page.','site-internals')); ?>
+                <?php self::displaySelect($prefs,'inspector_page_size',__('Default findings per page','site-internals'),__('Applies when opening the Plugins page. You can still change page size in each inspection report.','site-internals')); ?>
             </section>
             <?php self::policies('Information structure','Measurement, value, scope and explanation.',array(array('Technical table · Available first','Responsive stacked rows on narrow screens.','Always enabled'))); ?>
         </section>
@@ -158,6 +159,12 @@ final class InfrastructureSettings
         <section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e(__('Defaults: Infrastructure on · PHP display 30 seconds · site collection changed separately', 'site-internals')); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e(__('Restore defaults', 'site-internals')); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e(__('Save preferences', 'site-internals')); ?></button></div></section>
         </form><?php
     }
+    private static function displaySelect(array $prefs,string $key,string $label,string $description,bool $seconds=false): void
+    {
+        $id='wpi-'.str_replace('_','-',$key);
+        ?><div class="wpi-infra-setting-row"><div><label for="<?php self::e($id); ?>"><strong><?php self::e($label); ?></strong></label><p><?php self::e($description); ?></p></div><div class="wpi-infra-setting-control"><select id="<?php self::e($id); ?>" name="<?php self::e('wpi_'.$key); ?>"><?php foreach(MonitoringPreferences::DISPLAY_OPTIONS[$key]['choices'] as $value): ?><option value="<?php self::e($value); ?>"<?php if($prefs[$key]===$value)echo ' selected'; ?>><?php self::e($seconds?MonitoringPreferences::durationText($value):$value); ?></option><?php endforeach; ?></select></div></div><?php
+    }
+
     private static function monitoringCard(string $name,array $profile,string $liveKey,string $prefix,string $fieldPrefix,string $description): void
     {
         ?><section class="panel wpi-infra-settings-card" id="<?php self::e('wpi-monitoring-'.strtolower($name)); ?>">
