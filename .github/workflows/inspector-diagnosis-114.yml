@@ -1,0 +1,27 @@
+name: One-shot owner-authorized Inspector diagnosis
+on:
+  push:
+    branches: ['demo/btcy-eu']
+    paths: ['.github/workflows/inspector-diagnosis-114.yml']
+permissions:
+  contents: read
+concurrency:
+  group: demo-btcy-eu
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/demo/btcy-eu' && github.event.repository.full_name == 'UIBMS/SiteInternals'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: btcy.eu
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reproduce exactly one Site Internals inspection
+        env:
+          WP_LOGIN_USER: ${{ secrets.USER_NAME }}
+          WP_LOGIN_PASSWORD: ${{ secrets.USER_PASSWORD }}
+          WP_LOGIN_EMAIL: ${{ secrets.USER_EMAIL }}
+          WP_LOGIN_ROUTE: ${{ secrets[vars.WP_LOGIN_SECRET_NAME] || secrets.WP_LOGIN_URL || secrets.LOGIN_URL || secrets.USER_LOGIN_URL || secrets.WP_LOGIN_PATH || secrets.LOGIN_PATH || secrets.USER_LOGIN_PATH || secrets.WP_LOGIN_SLUG || secrets.LOGIN_SLUG || secrets.WP_LOGIN_PAGE || secrets.LOGIN_PAGE || secrets.USER_LOGIN_PAGE || secrets.ADMIN_LOGIN_URL || secrets.WP_ADMIN_LOGIN_URL }}
+        run: python3 .github/diagnostics/inspect-114.py
