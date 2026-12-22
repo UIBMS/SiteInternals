@@ -1,6 +1,7 @@
 <?php
 /** Disposable PHP-only proof; no WordPress server, live plugin or CI. */
-define('ABSPATH',dirname(__DIR__,2).'/wordpress-fixture/');
+define('ABSPATH',dirname(__DIR__,2).'/site-internals/');
+function wp_unslash($value){return stripslashes($value);}
 require dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionController.php';
 require dirname(__DIR__,2).'/site-internals/src/Inspector/ProgressiveInspectionController.php';
 use UIBMS\WPInternals\Inspector\{InspectionScratch,InspectionFindingFiles,NativeStandards,NativeProgressiveStore,FindingAssessment};
@@ -10,18 +11,18 @@ $root=InspectionScratch::root($scope);
 $mode=$argv[2]??'report';
 if($mode==='library'){
     $start=microtime(true);
-    NativeStandards::prepare($root);
+    NativeStandards::prepare();
     $elapsed=microtime(true)-$start;
     $code="<?php\nfunction fixture( \$x ) {\n echo \$_GET['x'];  \n\n}\n";
     $rows=NativeStandards::inspect($code,'fixture.php');
     requireProof((bool)preg_grep('/^WordPress\.Security\./',array_column($rows,'code')),'security checks retained');
     foreach($rows as $row)foreach(NativeStandards::COSMETIC as $rule)
         requireProof(strpos($row['code'],$rule.'.')!==0,'cosmetic rule executed');
-    echo 'Verified cached library setup '.round($elapsed,3).'s; '.count($rows)." findings\n";exit;
+    echo 'Verified bundled library setup '.round($elapsed,3).'s; '.count($rows)." findings\n";exit;
 }
 if($mode==='reject'){
-    try{NativeStandards::prepare($root);}catch(Throwable $e){echo "Modified library rejected before loading.\n";exit;}
-    throw new RuntimeException('Modified cached library was accepted');
+    try{NativeStandards::prepare();}catch(Throwable $e){echo "Modified library rejected before loading.\n";exit;}
+    throw new RuntimeException('Modified bundled library was accepted');
 }
 $token=hash('sha256','report-test');
 $job=['token'=>$token,'schema'=>6,'errors'=>0,'warnings'=>0,'report_bytes'=>0];

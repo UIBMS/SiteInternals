@@ -1,6 +1,7 @@
 <?php
 /** Disposable PHP-only safety proof with isolated fake database and real private scratch files. */
-define('ABSPATH',dirname(__DIR__,2).'/wordpress-fixture/');
+define('ABSPATH',dirname(__DIR__,2).'/site-internals/');
+function wp_unslash($value){return stripslashes($value);}
 define('DB_NAME','fixture-'.bin2hex(random_bytes(6)));
 define('ARRAY_A','ARRAY_A');
 function get_current_blog_id(){return 1;}
@@ -65,17 +66,21 @@ proof($store->resetRatings()==='busy'&&count($db->slots)===2&&$db->rows===2&&!$d
 $allowed=false;proof($store->resetRatings()==='restricted'&&count($db->slots)===2,'unauthorized reset');$allowed=true;
 $db->forcedBusy=true;proof($store->resetRatings()==='busy'&&!$db->deleted,'concurrent lock bypassed');$db->forcedBusy=false;
 $job['expires']=time()-1;$db->slots['inspection_job']=json_encode($job);
-$root=$store->libraryRoot();$cache=$store->analysisCache();$key=hash('sha256','cache');$cache->put($key,['lines'=>1,'unknown'=>0,'syntax'=>false,'security'=>false,'performance'=>false],[]);
+$rootMethod=new ReflectionMethod(NativeProgressiveStore::class,'root');$rootMethod->setAccessible(true);$root=$rootMethod->invoke($store);$cache=$store->analysisCache();$key=hash('sha256','cache');$cache->put($key,['lines'=>1,'unknown'=>0,'syntax'=>false,'security'=>false,'performance'=>false],[]);
 $report=$root.'/report-'.hash('sha256','report');InspectionScratch::directory($report);$h=InspectionScratch::open($report.'/rows',true);fwrite($h,"fixture");fclose($h);
 $other=$root.'/sentinel';$h=InspectionScratch::open($other,true);fwrite($h,'untouched');fclose($h);
-$bad=$root.'/analysis-cache/000.json';symlink($other,$bad);
+$bad=$root.'/analysis-cache/000.json';$linked=@symlink($other,$bad);
+if(!$linked){$linked=@link($other,$bad);}
+$directoryFixture=!$linked&&DIRECTORY_SEPARATOR==='\\';
+if($directoryFixture)proof(mkdir($bad,0700),'cannot create unsafe directory fixture');
+else proof($linked,'cannot create unsafe link fixture');
 proof($store->resetRatings()==='partial','unsafe cache entry did not fail closed');
 proof(json_decode($db->slots['inspection_job'],true)['state']==='reset_pending'&&json_decode($db->slots['quality_index'],true)===[],'reset marker not retained');
-proof(file_get_contents($other)==='untouched'&&is_link($bad)&&$db->rows===0,'unsafe path touched');
+proof(file_get_contents($other)==='untouched'&&(is_link($bad)||lstat($bad)['nlink']>1||($directoryFixture&&is_dir($bad)))&&$db->rows===0,'unsafe path touched');
 $controller=new ProgressiveInspectionController(new NativeProgressiveStore($db),new ProgressivePortableWorker(),static function(){throw new LogicException('pending reset resolved source');});
 proof($controller->dispatch(1,1,'start','fixture/fixture.php','1')['code']==='reset_pending','new scan allowed during pending reset');
-unlink($bad);
+if($directoryFixture)rmdir($bad);else unlink($bad);
 proof((new NativeProgressiveStore($db))->resetRatings()==='reset'&&$db->slots===[]&&$db->rows===0,'retry did not reset slots');
 proof(!is_dir($report)&&$cache->get($key,'fixture.php')===null&&file_get_contents($other)==='untouched','reset scope or cache');
 unlink($other);rmdir($root.'/analysis-cache');rmdir($root);
-echo "PASS: active/concurrent/unauthorized reset refusal, committed reset marker, unsafe-link refusal, retry, scoped reports, cache and rating deletion.\n";
+echo "PASS: active/concurrent/unauthorized reset refusal, committed reset marker, unsafe entry refusal (".($directoryFixture?'directory; link permission unavailable':'link')."), retry, scoped reports, cache and rating deletion.\n";

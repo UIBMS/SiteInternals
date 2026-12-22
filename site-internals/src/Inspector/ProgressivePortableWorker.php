@@ -18,7 +18,17 @@ final class ProgressivePortableWorker
         foreach(array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f)if(!is_callable($f))return false;
         return PHP_INT_SIZE>=8&&NativeStandards::available();
     }
-    private static function need(bool $ok,string $why): void{if(!$ok)throw new InspectionWorkerFailure($why);}
+    private static function need(bool $ok,string $why): void
+    {
+        if($ok)return;
+        switch($why){
+            case 'stale': throw new InspectionWorkerFailure('stale');
+            case 'unsupported': throw new InspectionWorkerFailure('unsupported');
+            case 'limited': throw new InspectionWorkerFailure('limited');
+            case 'unavailable': throw new InspectionWorkerFailure('unavailable');
+            default: throw new InspectionWorkerFailure('failed');
+        }
+    }
     public static function relative(string $path): bool
     {
         return $path!==''&&strlen($path)<=4096&&preg_match('//u',$path)===1&&!preg_match('/[\x00-\x1f\x7f\\\\]/',$path)
@@ -84,12 +94,15 @@ final class ProgressivePortableWorker
     {
         $p=self::path($target,$e['path']);$st=FS::stat($p);
         self::need($st!==null&&FS::kind($st)==='file'&&$st['nlink']===1&&self::meta($st)===$e['meta'],'stale');
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
         $handle=@fopen($p,'rb');self::need(is_resource($handle),'unsupported');
         try{
             $start=fstat($handle);self::need(is_array($start)&&self::meta($start)===$e['meta'],'stale');
             $size=$full?$e['meta']['size']:min($e['meta']['size'],8192);$data='';
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
             while(strlen($data)<$size){$x=fread($handle,min(65536,$size-strlen($data)));self::need(is_string($x)&&$x!=='','stale');$data.=$x;}
             $end=fstat($handle);self::need(is_array($end)&&self::meta($end)===$e['meta'],'stale');
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
         }finally{fclose($handle);}
         self::need(self::canonical($p)&&($s=FS::stat($p))!==null&&self::meta($s)===$e['meta'],'stale');return $data;
     }
@@ -115,7 +128,7 @@ final class ProgressivePortableWorker
         $cached=$cache?$cache->get($key,$e['path']):null;
         if($cached!==null){$facts=$cached['facts'];$findings=$cached['rows'];++$job['cache_hits'];}
         else{
-            try{NativeStandards::prepare($store instanceof NativeProgressiveStore?$store->libraryRoot():null);}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
+            try{NativeStandards::prepare();}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
             if(!self::fits($e['meta']['size'])){$e['omitted']=true;++$job['skipped'];return true;}
             // A single PHP file is the atomic unit for upstream static rules.
             try{
