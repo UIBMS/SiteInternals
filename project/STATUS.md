@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-04/05 — v0.0.102 isolated official PHPCS rulesets and approved inline paginated Plugin Inspector |
-| Main / demo branch plugin version | 0.0.102 / 0.0.102; identical pinned product tree `204c38759376ddc903a9330b5361a52318fa397d` |
-| Software PRs | [#319](https://github.com/UIBMS/SiteInternals/pull/319) main; [#320](https://github.com/UIBMS/SiteInternals/pull/320) demo |
-| Applicable validation | No CI suite. Exact remote source, local PHP 7.4/8.4 controller and syntax, isolated PHP 8.4 fixture, 5/10/20/50 and severity pagination contract; exact package/recovery and read-only demo acceptance passed. Real host worker and live scan not verified. |
-| Live demo | v0.0.102 active at 22:14:24 UTC ([run 50911545443](https://github.com/UIBMS/SiteInternals/actions/runs/50911545443)); existing settings preserved; inline Inspector and filters verified; **0/15 eligible for safe worker attempt**, no scan performed. On 2026-12-22 a direct read-only cPanel terminal inspection confirmed bubblewrap absent/unavailable, user namespace limit 0, fixed PHP binary is CGI rather than CLI; browser refresh confirmed v0.0.102. |
-| Latest software handover | [PCI-04/05](handovers/PCI-04-05-2026-12-21.md) — official ruleset closure, isolated engine, inline UI, local evidence and live host readiness blocker |
-| Current Plugin Inspector work | PCI-01/02 [audit and local proof](handovers/PCI-01-02-2026-12-21.md), PCI-03 [controller](handovers/PCI-03-2026-12-21.md); PCI-04/05 [implemented and deployed](handovers/PCI-04-05-2026-12-21.md), limited official profile coverage, no supported worker confirmed on demo; production acceptance pending. |
+| Latest software batch | PCI-05.1 — v0.0.103 native portable static inspection for restricted shared hosting; optional isolated official profiles retained |
+| Main / demo branch plugin version | 0.0.103 / 0.0.103; identical pinned product tree `1795be8db7301886883c9dfbbdc825c94a1c7da5` (branch versions are not live installation evidence) |
+| Software PRs | [#323](https://github.com/UIBMS/SiteInternals/pull/323) main; [#324](https://github.com/UIBMS/SiteInternals/pull/324) demo |
+| Applicable validation | No CI suite. PHP 7.4.33 and 8.4.27 local lint, 16 portable fixtures per version with subprocess functions disabled, 32 controller checks per version, JS syntax and existing 63-finding pagination contract. Exact pinned product and recovery archives verified; Live acceptance blocked by the login route. Do not retry until native login is confirmed; no security settings changed. |
+| Live demo | [Run 50993415319](https://github.com/UIBMS/SiteInternals/actions/runs/50993415319): v0.0.103 packaging verified; deployment stopped before credentials/upload because the existing WordPress login route returned HTTP 200 without a native login form, on both attempts. Last confirmed active version v0.0.102; no scan performed. |
+| Latest software handover | [PCI-05.1](handovers/PCI-05-1-2026-12-22.md) — portable source-as-data mode and verification evidence |
+| Current Plugin Inspector work | PCI-01/02 audit and local proof, PCI-03 controller, PCI-04/05 official isolated profiles and inline UI, PCI-05.1 portable coverage correction. Portable results are always limited, not full WPCS/Plugin Check output. PCI-06/07/08 remain separate. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner decision required: hosting provider must make a trusted sandbox available (and correct CLI discovery), or approve a revised shared-host-compatible isolation design. Do not weaken isolation or require root access for the general plugin. Verify native DB, sandbox and explicit single-plugin live scan before production acceptance. PCI-06 storage and PCI-07 Full Site Report remain separate; DIA-09 remains pending. |
+| Next proposed original milestone | Live acceptance blocked by the login route. Do not retry until native login is confirmed; no security settings changed. PCI-06 storage, PCI-07 Full Site Report and PCI-08 comprehensive release acceptance are separate; DIA-09 remains pending. |
 
 ## Working state
+
+- PCI-05.1 v0.0.103: shared-host-first correction; native PHP source-as-data scan with fixed selected lexical rules and explicit limited coverage; optional isolated official engine unchanged. No shell, PHP CLI, Python, OS sandbox or Composer needed for portable mode. Existing approved disclosure and filters retained. v0.0.103 packaging verified; deployment stopped before credentials/upload because the existing WordPress login route returned HTTP 200 without a native login form, on both attempts. Last confirmed active version v0.0.102; no scan performed. See current handover.
 
 - PCI-04/05 v0.0.102: owner-approved inline mockup and severity/5/10/20/50 pagination; pinned isolated rulesets, transient findings, explicit unsupported-host state. Demo active, no eligible worker, no live scan. Real shared hosting prerequisite evidence recorded in handover. See current handover.
 
