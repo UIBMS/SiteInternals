@@ -8,15 +8,15 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | CFG-02 — v0.0.108 personal success notice duration and installed-plugin page size |
-| Main / demo branch plugin version | 0.0.108 / 0.0.107; main product tree `5c453e53e45703381795657e6ba81f02f527aebe`; demo product tree `a3a76e39155aa9e040f2d51f9a0cdb4ad39e9375` |
-| Software PRs | [#341](https://github.com/UIBMS/SiteInternals/pull/341) main merged; last owner-approved demo [#339](https://github.com/UIBMS/SiteInternals/pull/339) |
-| Applicable validation | Exact diff, PHP 7.4.33/8.4.27 syntax and focused mock preference persistence/pagination; JS syntax and mocked notice clock/preference sync, exact local ZIP. No CI, actual WordPress save/browser acceptance or demo promotion for CFG-02. |
-| Live demo | [Run 51038477602](https://github.com/UIBMS/SiteInternals/actions/runs/51038477602): v0.0.107 active on btcy.eu at 10:52:37 UTC; exact pinned archive, settings preserved, export controls present, 15/15 eligible; no live scan/export. |
-| Latest software handover | [CFG-02](handovers/CFG-02-2026-12-22.md) — display defaults and sequential backlog checkpoint |
-| Current Plugin Inspector work | PCI-01/02 audit and proof, PCI-03 controller, PCI-04/05 official isolated profiles and inline UI, PCI-05.1 portable coverage, PCI-05.2 progressive default portable mode. Portable coverage is explicitly limited; isolated official mode retains its own original limits. PCI-06/07/08 remain separate. |
+| Latest software batch | Inspector quality batches 1 and 2, v0.0.109 |
+| Main / demo branch plugin version | 0.0.109 on both branches. Pinned product tree `c8e08b5c9cf589a4c7845c6355753ac7fb065464` |
+| Software PRs | [#343](https://github.com/UIBMS/SiteInternals/pull/343), [#344](https://github.com/UIBMS/SiteInternals/pull/344), demo [#345](https://github.com/UIBMS/SiteInternals/pull/345) |
+| Applicable validation | Exact changed files, isolated PHP 7.4/8.3 fixtures, JS syntax and simulated rendering. No routine CI, live scan or download. |
+| Live demo | [Deployment](https://github.com/UIBMS/SiteInternals/actions/runs/51055247938/attempts/2) confirmed 0.0.109 active at 12:20:47 UTC with settings preserved, both quality views and 15/15 eligible. No live scan. |
+| Latest software handover | [Quality display](handovers/PCI-QUALITY-2-2026-12-22.md) and [model](handovers/PCI-QUALITY-1-2026-12-22.md) |
+| Current Plugin Inspector work | Saved quality summaries and native column. Detailed findings remain transient. Owner to evaluate scoring and large plugins. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-03 (monitoring/task-manager display defaults); demo v0.0.107 visual, progressive scan and download acceptance remains with owner. PCI-06/07/08 and DIA-09 remain separate. |
+| Next proposed original milestone | Recurring cleanup CFG-03 (monitoring/task-manager display defaults); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
 
@@ -149,7 +149,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 Resume CFG-03 from the [CFG-02 checkpoint](handovers/CFG-02-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
 
-Owner reviews the v0.0.107 Plugins page and manual export on demo and explicitly inspects the formerly failing plugin himself now that deployment is confirmed; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner reviews the updated Plugins page and manual export on demo and explicitly inspects the formerly failing plugin himself after deployment; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 

@@ -4,6 +4,8 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-22 | PCI quality 2 | [Plugin quality presentation and promotion](PCI-QUALITY-2-2026-12-22.md) |
+| 2026-12-22 | PCI quality 1 | [PHP analysis, model and summary storage](PCI-QUALITY-1-2026-12-22.md) |
 | 2026-12-22 | CFG-02 | [Personal success notices and plugin inventory pagination](CFG-02-2026-12-22.md) |
 | 2026-12-22 | PCI export | [Standalone Inspector exports and five-item default](PCI-EXPORT-2026-12-22.md) |
 | 2026-12-22 | PCI UI | [Inspector mode spacing and CFG-01 demo promotion](PCI-UI-2026-12-22.md) |
