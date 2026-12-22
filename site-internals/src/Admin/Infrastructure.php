@@ -16,6 +16,7 @@ require_once __DIR__.'/InfrastructureSettings.php';
 final class Infrastructure
 {
     private static $missingOpen=false;
+    private static $trendSamples=12;
     const SECTIONS = array(
         'overview'=>array('Overview','Resource snapshot','activity','Native resource measurements and available infrastructure.'),
         'system'=>array('System resources','CPU, memory, swap','cpu','Processor, physical memory and workload information.'),
@@ -527,8 +528,12 @@ final class Infrastructure
             self::head($id,'Monitoring',__('Session only', 'site-internals'));
             ?><section class="panel wpi-infra-list"><div class="wpi-infra-section-head"><h3><?php self::e(__('Resource trend', 'site-internals')); ?></h3><p id="wpi-infra-history-count"><?php self::e(__('No saved history', 'site-internals')); ?></p></div>
             <div id="wpi-infra-history"><div class="wpi-infra-empty"><?php self::e(__('Enable live view to see a short trend from actual readings. No history is stored on the server.', 'site-internals')); ?></div></div>
-            <p class="wpi-infra-note"><?php self::e(__('Up to 12 samples in this browser page only. Different scopes are not combined. Missing readings remain gaps. Reloading or leaving the page clears the trend.', 'site-internals')); ?></p></section><?php
-            self::listPanel('Monitoring policy','Read-only',array(array('Default mode',__('Live view enabled by default', 'site-internals')),array('Live sampling',__('Personal duration · visible dashboard only', 'site-internals')),array('Historical collection',__('No server persistence', 'site-internals')),array('Unavailable readings',__('Gaps, not zero', 'site-internals')),array('Retention',__('12 browser-page samples', 'site-internals'))));
+            <p class="wpi-infra-note"><?php self::e(sprintf(
+                /* translators: %d: configured number of session-only chart samples. */
+                __('Up to %d samples in this browser page only. Different scopes are not combined. Missing readings remain gaps. Reloading or leaving the page clears the trend.', 'site-internals'),self::$trendSamples)); ?></p></section><?php
+            self::listPanel('Monitoring policy','Read-only',array(array('Default mode',__('Live view enabled by default', 'site-internals')),array('Live sampling',__('Personal duration · visible dashboard only', 'site-internals')),array('Historical collection',__('No server persistence', 'site-internals')),array('Unavailable readings',__('Gaps, not zero', 'site-internals')),array('Retention',sprintf(
+                /* translators: %d: configured number of session-only chart samples. */
+                __('%d browser-page samples', 'site-internals'),self::$trendSamples))));
             break;
         }
     }
@@ -544,17 +549,18 @@ final class Infrastructure
             try { $data=Collector::collect($action==='storage'); } catch (\Throwable $error) { $data=array(); }
             if ($action==='storage') $selected='storage';
         }
-        self::workspace($data,$selected,$allowed,$allowed?InfrastructureSettings::read():InfrastructureSettings::defaults());
+        self::workspace($data,$selected,$allowed,$allowed?MonitoringPreferences::read():MonitoringPreferences::defaults());
     }
 
     /** Public rendering helper also used by isolated fixture tests; no request-driven data injection. */
     public static function workspace(array $data,string $selected='overview',bool $allowed=true,array $prefs=array()): void
     {
-        $prefs=InfrastructureSettings::normalize($prefs);
+        $prefs=MonitoringPreferences::normalize($prefs);
         self::$missingOpen=$prefs['missing_open'];
+        self::$trendSamples=$prefs['infrastructure_trend_samples'];
         ?><section class="panel wpi-infra-header" aria-labelledby="wpi-infra-heading">
         <div class="wpi-infra-head-copy"><?php self::icon('server'); ?><div><h2 id="wpi-infra-heading"><?php self::e(__('Infrastructure', 'site-internals')); ?></h2><p class="wpi-muted"><?php self::e(__('Understand hosting resources, capacity and existing services.', 'site-internals')); ?></p></div></div>
-        <?php if($allowed): ?><div class="wpi-infra-controls"><form id="wpi-infra-refresh" class="wpi-infra-actions" method="post" action="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=infrastructure')); ?>" data-sample-url="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-interval="<?php self::e($prefs['interval']); ?>" data-live-default="<?php self::e($prefs['live']?'1':'0'); ?>">
+        <?php if($allowed): ?><div class="wpi-infra-controls"><form id="wpi-infra-refresh" class="wpi-infra-actions" method="post" action="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=infrastructure')); ?>" data-sample-url="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-interval="<?php self::e($prefs['interval']); ?>" data-live-default="<?php self::e($prefs['live']?'1':'0'); ?>" data-trend-samples="<?php self::e($prefs['infrastructure_trend_samples']); ?>">
         <?php wp_nonce_field('wpi_infra_snapshot','wpi_infra_nonce',false); ?><input type="hidden" name="wpi_infra_section" value="<?php self::e($selected); ?>">
         <label class="wpi-infra-live" hidden><input type="checkbox" id="wpi-infra-live"<?php if($prefs['live'])echo ' checked'; ?>><?php self::e(__('Live view', 'site-internals')); ?></label>
         <details id="wpi-infra-interval" class="wpi-infra-quick-duration" hidden><summary aria-label="<?php self::e(__('Change refresh interval', 'site-internals')); ?>"><span id="wpi-infra-interval-label"><?php self::e(InfrastructureSettings::durationText($prefs['interval'])); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary>
@@ -577,7 +583,9 @@ final class Infrastructure
 
     private static function panes(array $data,array $prefs): void
     {
+        $prefs=MonitoringPreferences::normalize($prefs);
         self::$missingOpen=$prefs['missing_open'];
+        self::$trendSamples=$prefs['infrastructure_trend_samples'];
         ?><div class="wpi-infra-panes" id="wpi-infra-panes"><?php foreach(self::SECTIONS as $id=>$d): ?><section class="wpi-infra-pane" id="wpi-infra-pane-<?php self::e($id); ?>" aria-labelledby="wpi-infra-title-<?php self::e($id); ?>"><?php self::pane($id,$data); ?></section><?php endforeach; ?></div><?php
     }
 
@@ -616,7 +624,7 @@ final class Infrastructure
         try {
             // No settings read, disk survey, cache inspection or network/I/O sampling for fast compute-only requests.
             $data=Collector::collect($mode==='storage',$mode==='fast');
-            $payload=self::payload($data,$mode,$mode==='fast'?InfrastructureSettings::defaults():InfrastructureSettings::read());
+            $payload=self::payload($data,$mode,$mode==='fast'?MonitoringPreferences::defaults():MonitoringPreferences::read());
             if (!$payload) { wp_send_json_error(array('code'=>'unavailable'),503);return; }
         } catch (\Throwable $e) { wp_send_json_error(array('code'=>'unavailable'),503);return; }
         wp_send_json_success($payload);
