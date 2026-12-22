@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/InspectionScratch.php';
 
 /**
  * The pinned upstream PHP standards bundle is data until its checksum matches.
@@ -16,6 +17,69 @@ final class NativeStandards
     public const EXCLUDED=array('Generic.PHP.Syntax','WordPress.WP.CronInterval',
         'Universal.Arrays.DuplicateArrayKey','Universal.Arrays.MixedArrayKeyTypes',
         'Universal.Arrays.MixedKeyedUnkeyedArray','WordPressVIPMinimum.Performance.LowExpiryCacheTime');
+    // Cosmetic-only formatting sniffs, excluded from the administrator's quality assessment.
+    public const COSMETIC=array(
+        'NormalizedArrays.Arrays.ArrayBraceSpacing',
+        'Universal.Attributes.BracketSpacing',
+        'Universal.Operators.TypeSeparatorSpacing',
+        'Universal.UseStatements.KeywordSpacing',
+        'Universal.WhiteSpace.AnonClassKeywordSpacing',
+        'Universal.WhiteSpace.CommaSpacing',
+        'Universal.WhiteSpace.DisallowInlineTabs',
+        'Universal.WhiteSpace.FirstClassCallableSpacing',
+        'Universal.WhiteSpace.PrecisionAlignment',
+        'Generic.Arrays.ArrayIndent',
+        'Generic.Classes.OpeningBraceSameLine',
+        'Generic.Files.LineEndings',
+        'Generic.Formatting.MultipleStatementAlignment',
+        'Generic.Functions.FunctionCallArgumentSpacing',
+        'Generic.Functions.OpeningFunctionBraceBsdAllman',
+        'Generic.Functions.OpeningFunctionBraceKernighanRitchie',
+        'Generic.WhiteSpace.ArbitraryParenthesesSpacing',
+        'Generic.WhiteSpace.DisallowSpaceIndent',
+        'Generic.WhiteSpace.DisallowTabIndent',
+        'Generic.WhiteSpace.IncrementDecrementSpacing',
+        'Generic.WhiteSpace.LanguageConstructSpacing',
+        'Generic.WhiteSpace.ScopeIndent',
+        'Generic.WhiteSpace.SpreadOperatorSpacingAfter',
+        'PEAR.WhiteSpace.ObjectOperatorIndent',
+        'PEAR.WhiteSpace.ScopeClosingBrace',
+        'PEAR.WhiteSpace.ScopeIndent',
+        'PSR12.Classes.ClosingBrace',
+        'PSR12.Classes.OpeningBraceSpace',
+        'PSR12.ControlStructures.ControlStructureSpacing',
+        'PSR12.Operators.OperatorSpacing',
+        'PSR2.ControlStructures.ControlStructureSpacing',
+        'PSR2.Methods.FunctionClosingBrace',
+        'Squiz.Arrays.ArrayBracketSpacing',
+        'Squiz.Functions.FunctionDeclarationArgumentSpacing',
+        'Squiz.Strings.ConcatenationSpacing',
+        'Squiz.WhiteSpace.CastSpacing',
+        'Squiz.WhiteSpace.ControlStructureSpacing',
+        'Squiz.WhiteSpace.FunctionClosingBraceSpace',
+        'Squiz.WhiteSpace.FunctionOpeningBraceSpace',
+        'Squiz.WhiteSpace.FunctionSpacing',
+        'Squiz.WhiteSpace.LanguageConstructSpacing',
+        'Squiz.WhiteSpace.LogicalOperatorSpacing',
+        'Squiz.WhiteSpace.MemberVarSpacing',
+        'Squiz.WhiteSpace.ObjectOperatorSpacing',
+        'Squiz.WhiteSpace.OperatorSpacing',
+        'Squiz.WhiteSpace.PropertyLabelSpacing',
+        'Squiz.WhiteSpace.ScopeClosingBrace',
+        'Squiz.WhiteSpace.ScopeKeywordSpacing',
+        'Squiz.WhiteSpace.SemicolonSpacing',
+        'Squiz.WhiteSpace.SuperfluousWhitespace',
+        'WordPress.Arrays.ArrayDeclarationSpacing',
+        'WordPress.Arrays.ArrayIndentation',
+        'WordPress.Arrays.ArrayKeySpacingRestrictions',
+        'WordPress.Arrays.MultipleStatementAlignment',
+        'WordPress.WhiteSpace.CastStructureSpacing',
+        'WordPress.WhiteSpace.ControlStructureSpacing',
+        'WordPress.WhiteSpace.ObjectOperatorSpacing',
+        'WordPress.WhiteSpace.OperatorSpacing'
+    );
+    private const TREE_SHA256='21f9c109686b52311bd240c31c18ef867741bdcefc41623e8070097f68028dfb';
+    private static $cacheRoot;
     private static $root;
     private static $profiles;
     private static $failure=false;
@@ -27,7 +91,7 @@ final class NativeStandards
     {
         foreach(array('tokenizer','SimpleXML','xmlwriter','zlib') as $extension)
             if(!extension_loaded($extension))return false;
-        return is_readable(self::archive())&&is_callable('hash_file')&&is_callable('random_bytes');
+        return is_file(self::archive())&&is_callable('hash_file')&&is_callable('random_bytes');
     }
 
     private static function remove(string $dir): void
@@ -43,8 +107,51 @@ final class NativeStandards
         }catch(\Throwable $e){}
     }
 
+    /** Every cached runtime file is verified against the pinned archive-derived tree digest. */
+    private static function verifyTree(string $dir): void
+    {
+        $dir=InspectionScratch::directory($dir,false);
+        $files=[];
+        $iter=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
+        foreach($iter as $entry){
+            if($entry->isLink())throw new \RuntimeException('Unsafe cached library');
+            if($entry->isDir())continue;
+            $path=InspectionScratch::canonical($entry->getPathname());
+            $st=lstat($path);
+            if(!$entry->isFile()||!$st||$st['nlink']!==1||count($files)>=606)throw new \RuntimeException('Unexpected library entry');
+            $rel=substr($path,strlen($dir)+1);
+            $hash=hash_file('sha256',$path);
+            if(!is_string($hash))throw new \RuntimeException('Library digest unavailable');
+            $files[$rel]=$hash;
+        }
+        ksort($files,SORT_STRING);
+        $ctx=hash_init('sha256');foreach($files as $rel=>$digest)hash_update($ctx,$rel."\0".$digest."\n");
+        if(count($files)!==606||!hash_equals(self::TREE_SHA256,hash_final($ctx)))throw new \RuntimeException('Cached library digest mismatch');
+    }
+
+    private static function cached(): string
+    {
+        $root=InspectionScratch::directory(self::$cacheRoot,false);
+        $path=$root.'/library-'.self::ARCHIVE_SHA256;
+        if(!is_dir($path)){
+            if(is_link($path)||file_exists($path))throw new \RuntimeException('Unsafe cached library path');
+            $stage=$root.'/library-build-'.bin2hex(random_bytes(12));
+            InspectionScratch::directory($stage);
+            try{
+                $archive=self::archive();
+                if(!self::available()||!hash_equals(self::ARCHIVE_SHA256,(string)hash_file('sha256',$archive)))throw new \RuntimeException('Standards bundle unavailable');
+                self::unpack($archive,$stage);
+                self::verifyTree($stage);
+                if(!rename($stage,$path))throw new \RuntimeException('Library publication failed');
+            }catch(\Throwable $e){self::remove($stage);throw $e;}
+        }
+        self::verifyTree($path);
+        return $path;
+    }
+
     private static function extract(): string
     {
+        if(self::$cacheRoot!==null)return self::cached();
         $archive=self::archive();
         if(!self::available()||!hash_equals(self::ARCHIVE_SHA256,(string)hash_file('sha256',$archive)))throw new \RuntimeException('Standards bundle unavailable');
         $temp=realpath(sys_get_temp_dir());
@@ -148,7 +255,7 @@ final class NativeStandards
             $config->dieOnUnknownArg=false;
             $config->restoreDefaults();
             $config->standards=array($standard);
-            $config->exclude=self::EXCLUDED;
+            $config->exclude=array_merge(self::EXCLUDED,self::COSMETIC);
             $config->annotations=false;
             $config->cache=false;
             $config->parallel=1;
@@ -157,15 +264,16 @@ final class NativeStandards
             $config->errorSeverity=1;
             $config->warningSeverity=1;
             $rules=new \PHP_CodeSniffer\Ruleset($config);
-            if(!$rules->sniffCodes||array_intersect(self::EXCLUDED,array_keys($rules->sniffCodes)))throw new \RuntimeException('Ruleset safety policy not applied');
+            if(!$rules->sniffCodes||array_intersect($config->exclude,array_keys($rules->sniffCodes)))throw new \RuntimeException('Ruleset safety policy not applied');
             $profiles[$name]=array($config,$rules);
         }
         self::$profiles=$profiles;self::$failure=false;
     }
 
     /** Load rules before reading an inspected file; no target data participates in setup. */
-    public static function prepare(): void
+    public static function prepare(?string $cacheRoot=null): void
     {
+        if(self::$profiles===null)self::$cacheRoot=$cacheRoot;
         $level=ob_get_level();ob_start();
         $errors=error_reporting();$libxml=libxml_use_internal_errors(true);
         try{self::boot();}

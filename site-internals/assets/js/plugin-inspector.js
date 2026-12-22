@@ -84,6 +84,7 @@
         if(quality&&a&&d){
             set(quality,'[data-quality-overall]',d.overall);
             set(quality,'[data-quality-stamp]',d.stamp);
+            set(quality,'[data-quality-validation]',d.validation||'');
             set(quality,'[data-quality-notice]',d.notice);
             q(quality,'[data-quality-notice]').hidden=!d.notice;
             for(const line of quality.querySelectorAll('[data-quality-key]')){
@@ -271,7 +272,18 @@
                     const j=current.job;
                     if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='native'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
-                    set(panel,'[data-wpi-inspect-status]',j.phase==='verify'?t.verifying:(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings)));
+                    let progress=(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings));
+                    if(j.phase==='cleanup')progress=t.preparing_storage||t.running;
+                    else if(j.phase==='verify')progress=t.verifying;
+                    else if(Number.isSafeInteger(j.php_discovered)&&Number.isSafeInteger(j.dirs_pending)&&Number.isSafeInteger(j.scan_ms)&&Number.isSafeInteger(j.skipped)){
+                        const processed=j.php_files+j.skipped,totalKnown=j.dirs_pending===0,seconds=j.scan_ms/1000;
+                        const rate=seconds>0?processed/seconds:0;
+                        if(totalKnown&&t.progress_total)progress=t.progress_total.replace('%1$s',String(processed)).replace('%2$s',String(j.php_discovered)).replace('%3$s',String(j.errors+j.warnings));
+                        if(seconds>0&&rate>0&&t.progress_rate)progress+=' · '+t.progress_rate.replace('%1$s',String(Math.round(seconds))).replace('%2$s',rate.toFixed(1));
+                        if(totalKnown&&rate>0&&processed<j.php_discovered&&t.progress_eta)progress+=' · '+t.progress_eta.replace('%1$s',String(Math.ceil((j.php_discovered-processed)/rate)));
+                        if(Number.isSafeInteger(j.cache_hits)&&j.cache_hits>0&&t.progress_reused)progress+=' · '+t.progress_reused.replace('%1$s',String(j.cache_hits));
+                    }
+                    set(panel,'[data-wpi-inspect-status]',progress);
                     data=await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});
                     if(!panel.isConnected)return;
                     if(data.code==='incomplete')break;

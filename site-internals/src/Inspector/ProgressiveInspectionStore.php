@@ -3,6 +3,8 @@ namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/InspectionJobStore.php';
+require_once __DIR__.'/InspectionFindingFiles.php';
+require_once __DIR__.'/InspectionAnalysisCache.php';
 
 /** Private per-inspection work rows. No source bytes or retained report history. */
 interface ProgressiveWorkStore extends InspectionJobStore
@@ -16,7 +18,7 @@ interface ProgressiveWorkStore extends InspectionJobStore
 
 final class NativeProgressiveStore implements ProgressiveWorkStore
 {
-    private $core,$db,$table,$lock;
+    private $core,$db,$table,$lock,$scope,$root,$job,$spool,$cache,$cacheSecret;
     public function __construct($db)
     {
         $prefix=$db->prefix;
@@ -24,6 +26,23 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
         $this->db=$db;$this->table=$prefix.'uibms_wpi_inspect_rows';
         $this->lock='wpx:'.substr(hash('sha256',DB_NAME.':'.$prefix),0,60);
         $this->core=new NativeInspectionJobStore($db);
+        $salt=wp_salt('auth');
+        $this->scope=hash_hmac('sha256',DB_NAME.':'.$prefix.':'.ABSPATH,$salt);
+        $this->cacheSecret=hash_hmac('sha256','inspection-cache:'.$this->scope,$salt);
+    }
+    private function root(): string
+    {if($this->root===null)$this->root=InspectionScratch::root($this->scope);return $this->root;}
+    public function libraryRoot(): string{return $this->root();}
+    public function analysisCache(): ?InspectionAnalysisCache
+    {
+        if($this->cache===null){try{$this->cache=new InspectionAnalysisCache($this->root(),$this->cacheSecret);}catch(\Throwable $e){return null;}}
+        return $this->cache;
+    }
+    private function spool(string $token): InspectionFindingFiles
+    {
+        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==6)throw new \RuntimeException('Report job mismatch');
+        if($this->spool===null)$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);
+        return $this->spool;
     }
     private function query(string $sql): int
     {$r=$this->db->query($sql);if($r===false||$this->db->last_error!=='')throw new \RuntimeException('Inspector storage unavailable');return (int)$r;}
@@ -55,23 +74,35 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
             try{$result=$work($this);$this->guard();$this->query('COMMIT');return $result;}
             catch(\Throwable $e){$this->db->query('ROLLBACK');$failure=$e;return 'restricted';}
         });
+        if($this->spool!==null){$this->spool->close();$this->spool=null;}
         if($failure!==null)throw $failure;return $result;
     }
-    public function read(): ?array{return $this->core->read();}
-    public function write(array $job): void{$this->guard();$this->core->write($job);}
+    public function read(): ?array{$this->job=$this->core->read();return $this->job;}
+    public function write(array $job): void
+    {
+        $this->guard();
+        if($this->spool!==null){
+            if(($this->job['token']??null)!==$job['token'])throw new \RuntimeException('Report job changed');
+            $job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings']);
+        }
+        $this->core->write($job);$this->job=$job;
+    }
     private function payload(array $row): string
     {$p=json_encode($row,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);if(!is_string($p)||strlen($p)>32768)throw new \RuntimeException('Invalid work row');return $p;}
     private function decode(string $p): array
     {$r=json_decode($p,true,16);if(!is_array($r)||strlen($p)>32768)throw new \RuntimeException('Invalid work row');return $r;}
     public function cleanup(string $token): bool
     {
-        $this->guard();$n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE job_token<>%s ORDER BY row_id LIMIT 1000",$token));$this->guard();return $n<1000;
+        $this->guard();$n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE job_token<>%s ORDER BY row_id LIMIT 10000",$token));$this->guard();$cache=$this->analysisCache();$pruned=$cache===null||$cache->prune();
+        return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;
     }
     public function append(string $token,int $kind,array $rows): void
     {
-        // Bound each SQL packet, never the number of rows across the scan.
-        foreach(array_chunk($rows,32) as $chunk){
-            $params=array();$values=array();foreach($chunk as $r){$values[]='(%s,%d,0,%d,%s)';array_push($params,$token,$kind,$kind===2?($r['type']==='error'?1:2):0,$this->payload($r));}
+        if($kind===2){$this->spool($token)->append($rows);return;}
+        if($kind!==1)throw new \RuntimeException('Invalid work kind');
+        // Only file/directory traversal metadata is written to the work table.
+        foreach(array_chunk($rows,64) as $chunk){
+            $params=array();$values=array();foreach($chunk as $r){$values[]='(%s,%d,0,%d,%s)';array_push($params,$token,$kind,0,$this->payload($r));}
             $this->guard();$n=$this->query($this->db->prepare("INSERT INTO \x60{$this->table}\x60 (job_token,kind,state,severity,payload) VALUES ".implode(',',$values),$params));
             if($n!==count($chunk))throw new \RuntimeException('Inspector row write unconfirmed');$this->guard();
         }
@@ -89,9 +120,6 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     public function findings(string $token,string $filter,int $offset,int $size): array
     {
         if(!in_array($filter,array('all','error','warning'),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new \RuntimeException('Invalid page');
-        $sql="SELECT payload FROM \x60{$this->table}\x60 WHERE job_token=%s AND kind=2";
-        $params=array($token);if($filter!=='all'){$sql.=' AND severity=%d';$params[]=$filter==='error'?1:2;}
-        $sql.=' ORDER BY row_id LIMIT %d OFFSET %d';$params[]=$size;$params[]=$offset;
-        return array_map(function($r){return $this->decode($r['payload']);},$this->rows($this->db->prepare($sql,$params)));
+        return $this->spool($token)->page($filter,$offset,$size);
     }
 }
