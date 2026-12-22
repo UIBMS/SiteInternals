@@ -1,9 +1,15 @@
 Site Internals - isolated static inspection engine (development build)
 =====================================================================
 
-The engine is a separately invoked process, never an in-process WordPress
-library or bootstrap. No runtime Composer or downloads. On unsupported hosts
-the Inspector fails closed. Native Linux prerequisites: root-owned Python 3,
+The original PHPCS engine remains a separately invoked process, never an
+in-process WordPress library or bootstrap. No runtime Composer or downloads.
+Since v0.0.103, native portable static checks are available without system
+dependencies and are the default on hosts without the original worker. They tokenize bounded PHP source as data using fixed local
+rule references, not PHPCS or the upstream standalone Plugin Check. They
+never execute target code or configure the original engine; every finding
+has a Portable. prefix and every result is explicitly limited coverage.
+The optional original PHPCS mode fails closed when prerequisites are absent.
+Native Linux prerequisites for the original engine: root-owned Python 3,
 bubblewrap, libseccomp and PHP CLI >=7.4 with the required XML/tokenizer,
 POSIX/sockets and pcntl capabilities, user/PID/IPC/UTS isolation and seccomp.
 The web server user must be non-root. A probe checks the actual restriction
@@ -47,3 +53,17 @@ ruleset, with its native exclusions, is separate from the full Plugin Check
 WordPress plugin (standalone static and runtime checks not evaluated). The
 combined UI removes exact duplicate findings only. All omitted checks are
 reported as limited coverage. No certification, repairs or malware detection.
+
+Portable mode: selected lexical rules derived from WPCS 3.4.1 and Plugin
+Check 2.2.0 review rules with original notices in the archive above. Local
+rule references are not an assertion of exact original message, severity,
+position or coverage. No shell, external services, Python, CLI or OS
+changes required. Tokenizer support plus stable readable regular paths
+required; symlinks, hardlinks, special files, device changes, path/metadata
+drift and inconsistent content hashes are refused. PHP cannot provide
+atomic descriptor-relative no-follow opens; the mode is not an OS sandbox,
+and does not analyze an actively hostile or mutating filesystem. 128 KiB
+per tokenized file; 1 MiB per manifest file, 1,000 entries, 20 MiB source,
+2,000 findings, bounded report, cooperative deadline and memory checks.
+Larger files are counted in the manifest but not tokenized; limited results
+are never represented as a clean full inspection. No code or settings writes.

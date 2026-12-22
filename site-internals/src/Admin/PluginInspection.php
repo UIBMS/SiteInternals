@@ -6,6 +6,7 @@ require_once dirname(__DIR__).'/Support/RequestInput.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
 require_once dirname(__DIR__).'/Inspector/InspectionController.php';
 require_once dirname(__DIR__).'/Inspector/LocalInspectionWorker.php';
+require_once dirname(__DIR__).'/Inspector/PortableInspectionWorker.php';
 
 use UIBMS\WPInternals\Diagnostics\ComponentAccess;
 use UIBMS\WPInternals\Support\RequestInput;
@@ -13,6 +14,7 @@ use UIBMS\WPInternals\Inspector\InspectionController;
 use UIBMS\WPInternals\Inspector\InspectionTarget;
 use UIBMS\WPInternals\Inspector\NativeInspectionJobStore;
 use UIBMS\WPInternals\Inspector\LocalInspectionWorker;
+use UIBMS\WPInternals\Inspector\PortableInspectionWorker;
 
 /** Separate JSON endpoint; no maintenance mutation, page redesign or UI injection. */
 final class PluginInspection
@@ -46,7 +48,7 @@ final class PluginInspection
             wp_send_json_error(array('code'=>'nonce'),403);return;
         }
         // Unsupported hosting fails closed before storage or source resolution.
-        $worker=new LocalInspectionWorker();
+        $worker=$profile==='portable'?new PortableInspectionWorker():new LocalInspectionWorker();
         if(!$worker->available()){wp_send_json_error(array('code'=>'unavailable'),503);return;}
         global $wpdb;
         try{
