@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-22 | PCI-ADV-02 | [Provisional rating model 3.1, grade boxes and reset](PCI-ADV-02-2026-12-22.md) |
 | 2026-12-22 | PCI-ADV-01 | [Semantic findings and Plugin Quality Index 3.0](PCI-ADV-01-2026-12-22.md) |
 | 2026-12-22 | PCI optimization 2 | [Four-category model, incremental analysis and demo](PCI-OPTIMIZE-2-2026-12-22.md) |
 | 2026-12-22 | PCI optimization 1 | [Private reports and native rule efficiency](PCI-OPTIMIZE-1-2026-12-22.md) |
