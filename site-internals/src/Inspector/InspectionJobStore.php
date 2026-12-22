@@ -21,5 +21,14 @@ final class NativeInspectionJobStore implements InspectionJobStore
     public function exclusive(callable $work): string
     { return $this->store->exclusive(function()use($work){return $work($this);}); }
     public function read(): ?array { return $this->store->get('inspection_job'); }
-    public function write(array $job): void { $this->store->put('inspection_job',$job); }
+    public function write(array $job): void {
+        if (isset($job['assessment']) && $job['state']==='incomplete') {
+            $prior=$this->store->get('inspection_job');
+            if (($prior['token']??'')!==$job['token'] || ($prior['state']??'')==='ready') {
+                $index=$this->store->get('quality_index')??[];
+                $this->store->put('quality_index',QualityScore::remember($index,$job['assessment']));
+            }
+        }
+        $this->store->put('inspection_job',$job);
+    }
 }
