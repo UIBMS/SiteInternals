@@ -78,7 +78,8 @@
             (r.paged===true?(!Number.isSafeInteger(r.total)||r.total<0||r.findings.length!==Math.min(r.size,r.total)||!sizes.has(r.size)||r.page!==1||r.filter!=='all'||r.total!==r.errors+r.warnings||!nonces||typeof nonces.page!=='string'):(r.findings.length>2000||r.errors+r.warnings!==r.findings.length)))throw Error('failed');
         for(const f of r.findings)if(!f||!['error','warning'].includes(f.type)||typeof f.message!=='string'||typeof f.file!=='string'||typeof f.code!=='string')throw Error('failed');
         const size=Number(q(panel,'[data-wpi-inspect-size]').value);
-        state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:(sizes.has(size)?size:10),token:j.token,nonces,loading:false});
+        if(!r.paged&&!sizes.has(size))throw Error('failed');
+        state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,nonces,loading:false});
         set(panel,'[data-wpi-inspect-files]',r.php_files);
         set(panel,'[data-wpi-inspect-errors]',r.errors);
         set(panel,'[data-wpi-inspect-warnings]',r.warnings);
@@ -148,12 +149,13 @@
             if(panel.dataset.profile==='portable'){
                 let current=ready;
                 const size=Number(q(panel,'[data-wpi-inspect-size]').value);
+                if(!sizes.has(size))throw Error('failed');
                 while(panel.isConnected){
                     const j=current.job;
                     if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='portable'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
                     set(panel,'[data-wpi-inspect-status]',j.phase==='verify'?t.verifying:(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings)));
-                    data=await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(sizes.has(size)?size:10)});
+                    data=await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});
                     if(!panel.isConnected)return;
                     if(data.code==='incomplete')break;
                     if(data.code!=='ready'||!data.job||data.job.generation<=j.generation)throw Error('failed');
