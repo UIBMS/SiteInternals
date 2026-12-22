@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | CFG-03, v0.0.116 — personal monitoring display windows with fixed runtime safeguards |
-| Main / demo branch plugin version | 0.0.116 on `main`; demo remains 0.0.115. Main product tree `e32f79652af9760b5d0d46566bf55b317ba95d1f` |
-| Software PRs | [#365](https://github.com/UIBMS/SiteInternals/pull/365); demo unchanged at [#363](https://github.com/UIBMS/SiteInternals/pull/363) |
-| Applicable validation | PHP 7.4 and 8.4 syntax for 116 first-party product PHP files; focused preference persistence/runtime fixture on both PHP versions; affected JavaScript syntax, display-window safety fixture and existing notice-preference fixture; exact local 944-entry package/source comparison. No routine CI, live settings change, live scan or demo deployment. |
+| Latest software batch | PCI-RECOVERY, v0.0.117 — transaction reconnection recovery and specific failure categories |
+| Main / demo branch plugin version | 0.0.117 on `main`; demo remains 0.0.115. Main product tree `f53ae4fbffe2a4f013e329e4a19ad9966da3fd00`; includes merged CFG-03 v0.0.116. |
+| Software PRs | [#367](https://github.com/UIBMS/SiteInternals/pull/367); demo promotion staged as [draft #368](https://github.com/UIBMS/SiteInternals/pull/368), pending owner confirmation of combined CFG-03 release. |
+| Applicable validation | Local real MySQL 8.0.31 concurrency and reconnect/replay proof including actual InnoDB lock timeout, lost commits and acknowledgements at final score save; browser network/database recovery and permanent permission classification; PHP 7.4 syntax of seven changed runtime files and pinned Plugin Check review of 116 first-party PHP files (0 errors, 0 warnings). No routine CI, new live scan or reset. |
 | Live demo | [Workflow run 51125676462, attempt 2](https://github.com/UIBMS/SiteInternals/actions/runs/51125676462) verified v0.0.115 exclusively active at 17:44:04 UTC, settings preserved, rating markup/timestamps and 15/15 eligible; GET only. Attempt 1 stopped before credentials/upload because the configured route returned no native login form. |
-| Latest software handover | [CFG-03](handovers/CFG-03-2026-12-22.md) |
+| Latest software handover | [PCI-RECOVERY](handovers/PCI-RECOVERY-2026-12-22.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-RECOVERY v0.0.117: owner reported a generic storage/permission/session error around file 115 on demo v0.0.115. Local v0.0.115 completed 116 first-party files and crossed 238 files of the full package; exact live cause remains unconfirmed. Guard each SQL work/session/rating mutation against wpdb reconnect replay, verify original named claim after COMMIT, classify only known transient database failures for automatic committed-generation recovery/backoff; distinct permanent error categories without raw database detail. No rating reset or schema migration. [Handover](handovers/PCI-RECOVERY-2026-12-22.md). Demo draft is prepared, not deployed; owner confirmation requested because CFG-03 was previously intentionally not promoted.
 
 - CFG-03 v0.0.116: Settings > Information display adds personal Infrastructure trend samples (6/12/24/60; default 12), PHP report window (15/30/60 minutes; default 60) and Database chart window (2/5/10 minutes; default 10). Existing preference storage, authorization, nonce, save/readback and restore paths reused. Missing legacy fields retain prior behavior. Polling, timeouts, query bounds, server aggregation, storage and retention safeguards remain fixed. No demo promotion or live actions. [CFG-03](handovers/CFG-03-2026-12-22.md).
 
