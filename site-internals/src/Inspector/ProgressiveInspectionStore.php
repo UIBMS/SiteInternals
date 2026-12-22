@@ -4,6 +4,7 @@ namespace UIBMS\WPInternals\Inspector;
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/InspectionJobStore.php';
 require_once __DIR__.'/InspectionFindingFiles.php';
+require_once __DIR__.'/InspectionAnalysisCache.php';
 
 /** Private per-inspection work rows. No source bytes or retained report history. */
 interface ProgressiveWorkStore extends InspectionJobStore
@@ -17,7 +18,7 @@ interface ProgressiveWorkStore extends InspectionJobStore
 
 final class NativeProgressiveStore implements ProgressiveWorkStore
 {
-    private $core,$db,$table,$lock,$scope,$root,$job,$spool;
+    private $core,$db,$table,$lock,$scope,$root,$job,$spool,$cache,$cacheSecret;
     public function __construct($db)
     {
         $prefix=$db->prefix;
@@ -25,14 +26,21 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
         $this->db=$db;$this->table=$prefix.'uibms_wpi_inspect_rows';
         $this->lock='wpx:'.substr(hash('sha256',DB_NAME.':'.$prefix),0,60);
         $this->core=new NativeInspectionJobStore($db);
-        $this->scope=hash_hmac('sha256',DB_NAME.':'.$prefix.':'.ABSPATH,wp_salt('auth'));
+        $salt=wp_salt('auth');
+        $this->scope=hash_hmac('sha256',DB_NAME.':'.$prefix.':'.ABSPATH,$salt);
+        $this->cacheSecret=hash_hmac('sha256','inspection-cache:'.$this->scope,$salt);
     }
     private function root(): string
     {if($this->root===null)$this->root=InspectionScratch::root($this->scope);return $this->root;}
     public function libraryRoot(): string{return $this->root();}
+    public function analysisCache(): ?InspectionAnalysisCache
+    {
+        if($this->cache===null){try{$this->cache=new InspectionAnalysisCache($this->root(),$this->cacheSecret);}catch(\Throwable $e){return null;}}
+        return $this->cache;
+    }
     private function spool(string $token): InspectionFindingFiles
     {
-        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==5)throw new \RuntimeException('Report job mismatch');
+        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==6)throw new \RuntimeException('Report job mismatch');
         if($this->spool===null)$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);
         return $this->spool;
     }
@@ -85,7 +93,8 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     {$r=json_decode($p,true,16);if(!is_array($r)||strlen($p)>32768)throw new \RuntimeException('Invalid work row');return $r;}
     public function cleanup(string $token): bool
     {
-        $this->guard();$n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE job_token<>%s ORDER BY row_id LIMIT 10000",$token));$this->guard();return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000;
+        $this->guard();$n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE job_token<>%s ORDER BY row_id LIMIT 10000",$token));$this->guard();$cache=$this->analysisCache();$pruned=$cache===null||$cache->prune();
+        return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;
     }
     public function append(string $token,int $kind,array $rows): void
     {

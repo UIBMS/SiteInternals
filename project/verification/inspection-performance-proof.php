@@ -24,7 +24,7 @@ if($mode==='reject'){
     throw new RuntimeException('Modified cached library was accepted');
 }
 $token=hash('sha256','report-test');
-$job=['token'=>$token,'schema'=>5,'errors'=>0,'warnings'=>0,'report_bytes'=>0];
+$job=['token'=>$token,'schema'=>6,'errors'=>0,'warnings'=>0,'report_bytes'=>0];
 $rows=[];
 for($i=0;$i<5000;$i++)$rows[]=['type'=>$i%2?'error':'warning','file'=>'a.php','code'=>'Fixture.Rule','line'=>$i+1,'message'=>'Evidence '.$i];
 $start=microtime(true);
@@ -59,7 +59,7 @@ function get_current_blog_id(){return 1;}
 $db=new class {public $prefix='wp_fixture_';public function query($sql){throw new LogicException('Finding written to SQL');}};
 $native=new NativeProgressiveStore($db);
 $ref=new ReflectionClass($native);
-foreach(['root'=>$root,'job'=>['schema'=>5,'token'=>$token,'report_bytes'=>0,'errors'=>0,'warnings'=>0]] as $key=>$value){
+foreach(['root'=>$root,'job'=>['schema'=>6,'token'=>$token,'report_bytes'=>0,'errors'=>0,'warnings'=>0]] as $key=>$value){
     $property=$ref->getProperty($key);$property->setAccessible(true);$property->setValue($native,$value);
 }
 $native->append($token,2,[$rows[0],$rows[1]]);
@@ -68,3 +68,18 @@ requireProof($spool->checkpoint(1,1)>0&&count($native->findings($token,'all',0,5
 $spool->close();
 InspectionFindingFiles::cleanup($root,str_repeat('0',64));
 echo "Native store dispatch writes findings to files without SQL.\n";
+
+use UIBMS\WPInternals\Inspector\InspectionAnalysisCache;
+$cache=new InspectionAnalysisCache($root,'fixture-cache-key');
+$key=InspectionAnalysisCache::key('fixture/fixture.php','a.php',hash('sha256','source-a'));
+$cacheRow=['type'=>'error','file'=>'a.php','code'=>'Fixture.Rule','line'=>1,'column'=>1,'severity'=>5,'message'=>'Evidence','profiles'=>['wpcs']];
+$facts=['lines'=>1,'unknown'=>0,'syntax'=>false,'security'=>false,'performance'=>false];
+$cache->put($key,$facts,[$cacheRow]);
+requireProof($cache->get($key,'a.php')===['facts'=>$facts,'rows'=>[$cacheRow]],'cache hit');
+requireProof($cache->get(InspectionAnalysisCache::key('fixture/fixture.php','a.php',hash('sha256','source-b')),'a.php')===null,'modified code cache hit');
+requireProof($cache->get($key,'b.php')===null,'different path cache hit');
+$slot=$root.'/analysis-cache/'.substr($key,0,3).'.json';
+file_put_contents($slot,'altered');requireProof($cache->get($key,'a.php')===null,'unauthenticated analysis accepted');
+$cache->put($key,$facts,[$cacheRow]);touch($slot,time()-InspectionAnalysisCache::TTL-10);
+requireProof($cache->prune()&&!file_exists($slot),'expired cache not cleaned');
+echo "Authenticated incremental cache, content/path invalidation and expiry cleanup passed.\n";

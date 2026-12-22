@@ -15,11 +15,11 @@ final class ProgressiveInspectionController
     {$this->store=$store;$this->worker=$worker;$this->resolve=$resolve;$this->clock=$clock??static function(){return time();};}
     public static function validJob(array $j): bool
     {
-        if(($j['schema']??null)!==5||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
+        if(($j['schema']??null)!==6||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
             !is_string($j['file']??null)||!is_string($j['version']??null)||!InspectionTarget::valid($j['file'],$j['version'])||
             !in_array($j['state']??null,array('ready','incomplete','cancelled','stale','failed'),true)||
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
-        foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation','report_bytes') as $k)
+        foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation','report_bytes','php_discovered','dirs_pending','scan_ms','cache_hits') as $k)
             if(!is_int($j[$k]??null)||$j[$k]<0)return false;
         return $j['actor']>0&&$j['site']>0&&$j['created']>0&&$j['expires']>=$j['created']&&($j['state']!=='incomplete'||$j['phase']==='done');
     }
@@ -27,7 +27,7 @@ final class ProgressiveInspectionController
     {return $j['actor']===$actor&&$j['site']===$site&&$j['file']===$file&&$j['version']===$version&&$j['profile']==='native';}
     private function now(): int{return (int)call_user_func($this->clock);}
     private static function publicJob(array $j): array
-    {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes')));}
+    {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes','php_discovered','dirs_pending','scan_ms','cache_hits')));}
     private function report(array $j,string $filter,int $page,int $size): array
     {
         $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:$j['warnings']);
@@ -56,7 +56,7 @@ final class ProgressiveInspectionController
                     if(InspectionController::active($j)&&$j['expires']>$now)return 'busy';$j=null;
                 }
                 // Earlier work tables contain findings; start a fresh model-aware scan, then remove legacy rows.
-                if($j!==null&&in_array($j['schema']??null,[2,3,4],true)){if($op!=='start')return 'expired';$j=null;}
+                if($j!==null&&in_array($j['schema']??null,[2,3,4,5],true)){if($op!=='start')return 'expired';$j=null;}
                 if($j!==null&&!self::validJob($j))return 'restricted';
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
@@ -66,9 +66,10 @@ final class ProgressiveInspectionController
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
-                    $j=array('schema'=>5,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
+                    $j=array('schema'=>6,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
-                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'main_seen'=>false);
+                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
+                        'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false);
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'restricted';
                     if($j['expires']<=$now)return 'expired';
