@@ -19,6 +19,7 @@ final class PluginInspectionView
     public static function render(string $key,string $file,string $version,bool $supported,callable $icon,int $pageSize=InspectionPagination::DEFAULT_SIZE): void
     {
         $profile='native';
+        $saved=PluginQuality::read($file);
         $eligible=$supported&&InspectionController::validRequest('start',$file,$version,$profile,'');
         ?>
         <section class="wpi-plugin-inspection" data-wpi-inspection
@@ -28,23 +29,18 @@ final class PluginInspectionView
             data-nonce="<?php echo esc_attr($eligible?wp_create_nonce(PluginInspection::nonce('start',$file,$version,$profile)):''); ?>">
             <div class="wpi-plugin-action">
                 <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
-                <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php esc_html_e('Inspect plugin','site-internals'); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?__('Not inspected','site-internals'):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small></div>
+                <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php echo esc_html($saved?__('Inspect again','site-internals'):__('Inspect plugin','site-internals')); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?($saved?PluginQuality::label($saved,$version):__('Not inspected','site-internals')):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small></div>
             </div>
             <?php if($eligible): ?>
                 <p class="wpi-muted" data-wpi-inspect-mode-note><?php esc_html_e('Native PHP analysis using the bundled WordPress Coding Standards and Plugin Check static rules. No plugin code is executed.','site-internals'); ?></p>
             <?php endif; ?>
             <p class="wpi-plugin-inspection-unavailable wpi-muted" <?php if($eligible)echo 'hidden'; ?>><?php esc_html_e('Inspection requires standard PHP tokenizer, XML and compression support, and a regular plugin with an exact version. No inspection was performed.','site-internals'); ?></p>
             <noscript><p class="wpi-plugin-inspection-unavailable wpi-muted"><?php esc_html_e('Inspection requires JavaScript.','site-internals'); ?></p></noscript>
+            <?php PluginQuality::render($saved,$version); ?>
             <div id="wpi-plugin-inspection-results-<?php echo esc_attr($key); ?>" class="wpi-plugin-inspection-results" data-wpi-inspect-results hidden>
                 <div class="wpi-inspect-result-head">
                     <div class="wpi-inspect-result-source"><span class="wpi-inspect-status-pill" data-wpi-inspect-summary></span><strong data-wpi-inspect-source><?php esc_html_e('WordPress Coding Standards · Plugin Check (static)','site-internals'); ?></strong></div>
                     <span class="wpi-muted" data-wpi-inspect-identity></span>
-                </div>
-                <div class="wpi-inspect-metrics">
-                    <div class="wpi-inspect-metric"><span><?php esc_html_e('PHP files evaluated/submitted','site-internals'); ?></span><strong data-wpi-inspect-files>—</strong></div>
-                    <div class="wpi-inspect-metric" data-tone="danger"><span><?php esc_html_e('Errors','site-internals'); ?></span><strong data-wpi-inspect-errors>—</strong></div>
-                    <div class="wpi-inspect-metric" data-tone="warning"><span><?php esc_html_e('Warnings','site-internals'); ?></span><strong data-wpi-inspect-warnings>—</strong></div>
-                    <div class="wpi-inspect-metric"><span><?php esc_html_e('Inspection status','site-internals'); ?></span><strong class="wpi-inspect-metric-text" data-wpi-inspect-result-state>—</strong></div>
                 </div>
                 <p class="wpi-muted wpi-inspect-note"><?php esc_html_e('Coding-standard findings are not confirmed vulnerabilities. No source files are modified.','site-internals'); ?></p>
                 <p class="wpi-inspect-coverage" data-wpi-inspect-coverage hidden></p>
@@ -81,7 +77,7 @@ final class PluginInspectionView
                         <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
                     </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · results available until the next inspection','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. Detailed findings expire or are replaced by the next inspection.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -106,7 +102,7 @@ final class PluginInspectionView
             'complete'=>__('Complete','site-internals'),
             'incomplete'=>__('Partial static scan','site-internals'),
             'static_complete'=>__('Static scan completed','site-internals'),
-            'static_scope'=>__('Static analysis excludes rules that require executing source expressions or external commands, runtime Plugin Check, and advanced cross-file analysis. Exact exclusions are recorded in the export.','site-internals'),
+            'static_scope'=>__('Six upstream rules are excluded. Local checks cover common cases. Runtime and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
             'review'=>__('Review recommended','site-internals'),
             'clear'=>__('No findings in evaluated checks','site-internals'),
             'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),
@@ -122,7 +118,7 @@ final class PluginInspectionView
             'truncated'=>__('Results were truncated at the inspection limit.','site-internals'),
             'omitted'=>__('Not evaluated:','site-internals'),
             'version'=>__('Version','site-internals'),
-            'native_source'=>__('WordPress Coding Standards · Plugin Check (native PHP)','site-internals'),
+            'native_source'=>__('WordPress Coding Standards · Plugin Check · UIBMS','site-internals'),
             'official_source'=>__('WordPress Coding Standards · Plugin Check (static)','site-internals'),
             'native_note'=>__('Native PHP analysis using the bundled WordPress Coding Standards and Plugin Check static rules.','site-internals'),
             'official_note'=>__('Native static rules do not execute plugin code.','site-internals'),
