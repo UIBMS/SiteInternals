@@ -8,13 +8,13 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | Inspector quality batches 1 and 2, v0.0.109 |
-| Main / demo branch plugin version | 0.0.109 on both branches. Pinned product tree `c8e08b5c9cf589a4c7845c6355753ac7fb065464` |
-| Software PRs | [#343](https://github.com/UIBMS/SiteInternals/pull/343), [#344](https://github.com/UIBMS/SiteInternals/pull/344), demo [#345](https://github.com/UIBMS/SiteInternals/pull/345) |
-| Applicable validation | Exact changed files, isolated PHP 7.4/8.3 fixtures, JS syntax and simulated rendering. No routine CI, live scan or download. |
-| Live demo | [Deployment](https://github.com/UIBMS/SiteInternals/actions/runs/51055247938/attempts/2) confirmed 0.0.109 active at 12:20:47 UTC with settings preserved, both quality views and 15/15 eligible. No live scan. |
-| Latest software handover | [Quality display](handovers/PCI-QUALITY-2-2026-12-22.md) and [model](handovers/PCI-QUALITY-1-2026-12-22.md) |
-| Current Plugin Inspector work | Saved quality summaries and native column. Detailed findings remain transient. Owner to evaluate scoring and large plugins. |
+| Latest software batch | Inspector performance optimization batches 1 and 2, v0.0.111 |
+| Main / demo branch plugin version | 0.0.111 on both branches. Pinned product tree `b7cb7fdaa4a783eeed3b54672bb88f2a57cb93e0` |
+| Software PRs | [#347](https://github.com/UIBMS/SiteInternals/pull/347), [#348](https://github.com/UIBMS/SiteInternals/pull/348), demo [#349](https://github.com/UIBMS/SiteInternals/pull/349) |
+| Applicable validation | Exact changed files; local PHP 7.4 lint/native/storage/cache/legacy-mark proof, JS syntax/DOM fixture and small synthetic benchmark; no routine CI or live scan. |
+| Live demo | [Deployment](https://github.com/UIBMS/SiteInternals/actions/runs/51065731212) confirmed 0.0.111 active at 13:12:29 UTC, settings preserved, four categories, PHP validation, native column links and 15/15 eligible. No live scan. |
+| Latest software handover | [Private reports](handovers/PCI-OPTIMIZE-1-2026-12-22.md) and [four-category model and demo](handovers/PCI-OPTIMIZE-2-2026-12-22.md) |
+| Current Plugin Inspector work | Owner's v0.0.109 Forminator scan completed. v0.0.111 uses four marks, separate PHP syntax validation, private temporary findings, verified library reuse and bounded incremental analysis. Owner to inspect manually and measure actual host speed. Legacy SQL findings removed on next explicit inspection. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-03 (monitoring/task-manager display defaults); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
@@ -149,7 +149,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 Resume CFG-03 from the [CFG-02 checkpoint](handovers/CFG-02-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
 
-Owner reviews the updated Plugins page and manual export on demo and explicitly inspects the formerly failing plugin himself after deployment; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner reviews the updated Plugins page, reruns Forminator manually to evaluate the four marks and speed, and checks saved marks and manual export on demo; no assistant-initiated live scan. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 

@@ -1,0 +1,15 @@
+# PCI optimization batch 1 — private reports and faster native rules
+
+Owner requested an optimized PHP inspector after the v0.0.109 Forminator assessment reported 2,476 PHP files, 410,874 findings (391,761 errors; 19,113 warnings), C · 77/100, and 4,353 unresolved expressions. The owner explicitly required no individual finding rows in MySQL. The observed inspection had no reliable elapsed-time measurement. The owner then approved four scored categories and the performance approach.
+
+[Software PR #347](https://github.com/UIBMS/SiteInternals/pull/347), head f37720d1a55fbe22f8352cda3560286d7be4d2fa, merged b22c1b9c649d94d14d6f35e121a60d1a5797950a. Intermediate source version 0.0.110/model 1.1; combined with batch 2 before demo promotion.
+
+- Private per-site report JSON lines and three fixed-offset indexes replace all individual finding INSERT statements. Existing short-lived SQL job/cursor and manifest rows coordinate a transactional checkpoint; the committed cursor determines visible report bytes and an interrupted append is truncated before a retry. The SQL work table is still used for traversal metadata. Private detail data is limited to 256 MiB plus indexes, not source content. A storage limitation fails closed. Reports expire logically at the existing 15-minute inactivity lease; expired/old files and legacy SQL finding rows are removed during the next explicit inspection, in bounded cleanup steps, not by opening a page or invoking cron.
+- Verified private library extraction is reused for scans on the same installation. Every library load checks all 606 expected runtime files against the pinned archive-derived content digest before any library PHP is loaded. Unexpected or modified files fail closed. Safe local PHP checks and the six execution-dependent upstream exclusions remain in place. Explicit cosmetic formatting sniffs are excluded. Both upstream profiles still run separately because differing sniff configurations cannot be assumed equivalent; identical findings remain deduplicated.
+- Scan slices use a cooperative adaptive 0.5–4-second budget, up to 256 work entries, based on host execution time; removed the former 800-finding batch throttle. Large individual PHP files and disk/database/host waits are still bounded conservatively or can interrupt a request; no hard real-time guarantee.
+
+## Focused evidence
+
+PHP 7.4.33 local lint and native proof passed. A private report fixture wrote and indexed 5,000 synthetic findings in about 0.009–0.023 seconds, verified all/error/warning pages, interrupted-tail recovery, missing committed data rejection and cleanup, and exercised actual native store dispatch against a DB mock that throws on any SQL query. Cached library setup on Windows measured 2.033 seconds cold and 0.729 seconds warm; modified autoload file rejected before execution. These are isolated fixtures, not a server benchmark. No CI suite or live inspection run. Exact changed files on the PR matched the reviewed candidate.
+
+See [batch 2](PCI-OPTIMIZE-2-2026-12-22.md) for merged four-category source and combined demo evidence.
