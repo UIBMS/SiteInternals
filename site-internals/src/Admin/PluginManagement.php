@@ -249,7 +249,7 @@ final class PluginManagement
                     __('Activate %s? This can affect site functionality.','site-internals'),$name);
                 ?>
                 <details id="wpi-plugin-<?php echo esc_attr($key); ?>" class="panel wpi-opt-group wpi-plugin-group" <?php if($target===$key): ?>open<?php endif; ?>>
-                    <summary class="wpi-security-summary wpi-plugin-summary"><span class="wpi-plugin-title"><?php $icon('plugins'); ?><span><?php echo esc_html($name); ?></span></span><span class="wpi-plugin-chip" data-active="<?php echo $active?'1':'0'; ?>"><?php echo esc_html($network?__('Network active','site-internals'):($active?__('Active','site-internals'):__('Inactive','site-internals'))); ?></span><?php if($single): ?><span class="wpi-quality-summary" data-quality-summary><?php echo esc_html(PluginQuality::label(PluginQuality::read($file),$version)); ?></span><?php endif; ?></summary>
+                    <summary class="wpi-security-summary wpi-plugin-summary"><span class="wpi-plugin-title"><?php $icon('plugins'); ?><span><?php echo esc_html($name); ?></span></span><span class="wpi-plugin-chip" data-active="<?php echo $active?'1':'0'; ?>"><?php echo esc_html($network?__('Network active','site-internals'):($active?__('Active','site-internals'):__('Inactive','site-internals'))); ?></span><?php if($single): ?><span class="wpi-quality-summary" data-quality-summary><?php PluginQuality::compact(PluginQuality::read($file),$version); ?></span><?php endif; ?></summary>
                     <div class="wpi-plugin-info">
                         <span class="wpi-plugin-logo">
                             <?php $icon('plugins'); ?>

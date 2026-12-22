@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.112", "Expected six-category Plugin Quality Index 3.0 release.")
-    prior_versions = ("0.0.111",)
+    require(TARGET == "0.0.113", "Expected revised Plugin Quality Index 3.1 release.")
+    prior_versions = ("0.0.112",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1430,7 +1430,7 @@ def main():
                         options=p.selects.get("wpi-inspect-size-"+key,{}).get("options",[])
                         require([o.get("value") for o in options]==["5","10","20","50"],
                                 "Approved findings page sizes missing.")
-                        if version == TARGET:
+                        if version in (*prior_versions,TARGET):
                             require(all(body.count(('data-wpi-inspect-filter="'+f+'"').encode())==len(groups)
                                         for f in ("all","status_confirmed","status_review","status_exception"))
                                     and body.count(b"data-wpi-inspect-class-filter")==len(groups)
@@ -1461,6 +1461,12 @@ def main():
                 return found,path_values
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
             plugin_state=plugin_snapshot(plugin_raw)
+            stamps=re.findall(rb'<small class="wpi-muted" data-quality-stamp>(.*?)</small>',plugin_raw,re.S)
+            require(len(stamps)==len(plugin_state[0]),"Saved rating timestamps unavailable.")
+            if capture:
+                c.quality_stamp_baseline=stamps
+            else:
+                require(c.quality_stamp_baseline==stamps,"Saved rating assessment timestamps changed; no reset was attempted.")
             if version == TARGET:
                 require(plugin_raw.count(b'data-quality-summary')==len(plugin_state[0])
                         and plugin_raw.count(b'data-quality-key=')==6*len(plugin_state[0])
@@ -1472,6 +1478,35 @@ def main():
                 native_quality=c.request("/wp-admin/plugins.php?plugin_status=all",stage="Read-only native quality column")
                 require(b'uibms_wpi_quality' in native_quality and b'wpi_plugin_item=' in native_quality,
                         "Native quality column or link missing.")
+                require(plugin_raw.count(b'data-quality-grade data-grade=')==len(plugin_state[0])
+                        and plugin_raw.count(b'data-quality-compact-grade')==len(plugin_state[0])
+                        and plugin_raw.count(b'data-quality-rating-status')==len(plugin_state[0])
+                        and b'wpi-grade-large' in plugin_raw and b'Provisional ceiling' not in plugin_raw
+                        and b'wpi-native-quality' in native_quality and b'wpi-grade-compact' in native_quality,
+                        "Grade boxes or revised rating presentation missing.")
+                for page in (Page(plugin_raw),Page(native_quality)):
+                    grade_style=url(page.ids.get("wp-internals-quality-grade-css",{}).get("href",""))
+                    require(urllib.parse.urlsplit(grade_style).path=="/wp-content/plugins/site-internals/assets/css/quality-grade.css"
+                            and hashlib.sha256(c.request(grade_style)).hexdigest()==expected_assets["quality-grade.css"],
+                            "Scoped grade stylesheet differs from reviewed source.")
+                settings_route=base+"&wpi_view=settings&wpi_settings_category=inspector"
+                def reset_form(html):
+                    page=Page(html)
+                    require(page.ids.get("wpi-dashboard",{}).get("data-wpi-version")==version
+                            and "wpi-inspector-reset" in page.ids,"Plugin Inspector settings missing.")
+                    forms=[f for f in page.forms if f["fields"].get("action",{}).get("value")=="wpi_inspector_reset"]
+                    require(len(forms)==1,"Expected one isolated reset form.")
+                    f=forms[0];fields=f["fields"];_,q=endpoint(f["attrs"].get("action",""),"/wp-admin/admin-post.php",{})
+                    require(not q and f["attrs"].get("method")=="post"
+                            and re.fullmatch(r"[a-zA-Z0-9]{10}",fields.get("wpi_inspector_reset_nonce",{}).get("value",""))
+                            and len([i for i in f["inputs"] if i.get("name")=="wpi_inspector_reset_confirm" and i.get("type")=="checkbox"
+                                     and i.get("value")=="1" and "required" in i and "checked" not in i])==1,
+                            "Inspector reset form lacks explicit unchecked confirmation or nonce.")
+                reset_form(c.request(settings_route,stage="Read-only Inspector Settings page"))
+                packet=json.loads(c.request(settings_route,nav_nonce=root.get("data-wpi-nav-nonce",""),stage="Read-only Inspector Settings navigation"))
+                require(packet.get("success") is True and packet.get("data",{}).get("version")==version,"Inspector Settings fragment unavailable.")
+                reset_form(packet["data"]["html"].encode())
+                print("PASS: revised grade boxes, exact scoped stylesheet, retained saved rating timestamps and nonce-protected confirmed Settings reset control; GET only, no reset or inspection.",flush=True)
                 print("PASS: quality summaries, six categories, coverage, PHP validation and native Plugins links verified without scanning.",flush=True)
                 inspector_page=Page(plugin_raw)
                 eligible=sum("disabled" not in inspector_page.ids.get("wpi-plugin-inspect-"+k,{}) for k in plugin_state[0])

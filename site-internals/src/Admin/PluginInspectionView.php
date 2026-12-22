@@ -30,7 +30,7 @@ final class PluginInspectionView
             data-nonce="<?php echo esc_attr($eligible?wp_create_nonce(PluginInspection::nonce('start',$file,$version,$profile)):''); ?>">
             <div class="wpi-plugin-action">
                 <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
-                <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php echo esc_html($saved?__('Inspect again','site-internals'):__('Inspect plugin','site-internals')); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?($saved?PluginQuality::label($saved,$version):__('Not inspected','site-internals')):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small></div>
+                <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php echo esc_html($saved?__('Inspect again','site-internals'):__('Inspect plugin','site-internals')); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?($saved?PluginQuality::rating($saved,$version)['rating_status']:__('Not inspected','site-internals')):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small></div>
             </div>
             <?php if($eligible): ?>
                 <p class="wpi-muted" data-wpi-inspect-mode-note><?php esc_html_e('Native PHP analysis using the bundled WordPress Coding Standards and Plugin Check static rules. No plugin code is executed.','site-internals'); ?></p>
@@ -133,6 +133,8 @@ final class PluginInspectionView
             'progress_eta'=>__('Approx. %1$s s of scanning remaining','site-internals'),
             'progress_reused'=>__('%1$s cached file results reused','site-internals'),
             'paused'=>__('Inspection paused. Select Inspect plugin to resume the last saved batch.','site-internals'),
+            'quality_na'=>__('N/A','site-internals'),
+            'reset_pending'=>__('Ratings reset is incomplete. Finish it in Settings → Plugin Inspector before inspecting again.','site-internals'),
             'replaced'=>__('Another inspection has replaced these temporary results.','site-internals'),
             'page_failed'=>__('Findings page unavailable. Select Inspect plugin to start again.','site-internals'),
             /* translators: %1$s individual PHP files omitted, %2$s unsafe or unsupported directory entries. */

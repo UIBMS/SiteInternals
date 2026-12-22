@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.112';
+    const VERSION = '0.0.113';
 
     public static function register($pluginFile)
     {
@@ -80,6 +80,7 @@ final class Menu
                 array('wp-internals-custom'),
                 self::VERSION
             );
+            wp_enqueue_style('wp-internals-quality-grade',plugins_url('assets/css/quality-grade.css',$pluginFile),array('wp-internals-admin'),self::VERSION);
             wp_enqueue_script('wp-internals-navigation',plugins_url('assets/js/navigation.js',$pluginFile),array(),self::VERSION,true);
             if(current_user_can('activate_plugins')&&!is_multisite()){
                 require_once __DIR__.'/PluginInspectionView.php';
