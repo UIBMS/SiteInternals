@@ -6,54 +6,34 @@ require_once __DIR__.'/PluginInspection.php';
 
 use UIBMS\WPInternals\Inspector\InspectionController;
 use UIBMS\WPInternals\Support\InspectionPagination;
-use UIBMS\WPInternals\Inspector\LocalInspectionWorker;
-use UIBMS\WPInternals\Inspector\PortableInspectionWorker;
+use UIBMS\WPInternals\Inspector\ProgressivePortableWorker;
 
 /** Existing plugin disclosure; lazy user-initiated read-only analysis only. */
 final class PluginInspectionView
 {
     public static function supported(): bool
     {
-        return !is_multisite()&&((new PortableInspectionWorker())->available()||self::official());
-    }
-
-    private static function official(): bool
-    {
-        static $available=null;
-        if($available===null){
-            try{$available=!is_multisite()&&(new LocalInspectionWorker())->available();}
-            catch(\Throwable $e){$available=false;}
-        }
-        return $available;
+        return !is_multisite()&&(new ProgressivePortableWorker())->available();
     }
 
     public static function render(string $key,string $file,string $version,bool $supported,callable $icon,int $pageSize=InspectionPagination::DEFAULT_SIZE): void
     {
-        $portable=$supported&&(new PortableInspectionWorker())->available();
-        $official=$supported&&self::official();
-        $profile=$portable?'portable':'combined';
+        $profile='native';
         $eligible=$supported&&InspectionController::validRequest('start',$file,$version,$profile,'');
         ?>
         <section class="wpi-plugin-inspection" data-wpi-inspection
             data-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>"
             data-file="<?php echo esc_attr($file); ?>" data-version="<?php echo esc_attr($version); ?>"
             data-profile="<?php echo esc_attr($profile); ?>"
-            data-portable-nonce="<?php echo esc_attr($portable?wp_create_nonce(PluginInspection::nonce('start',$file,$version,'portable')):''); ?>"
-            data-official-nonce="<?php echo esc_attr($official?wp_create_nonce(PluginInspection::nonce('start',$file,$version,'combined')):''); ?>"
             data-nonce="<?php echo esc_attr($eligible?wp_create_nonce(PluginInspection::nonce('start',$file,$version,$profile)):''); ?>">
             <div class="wpi-plugin-action">
                 <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
                 <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php esc_html_e('Inspect plugin','site-internals'); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?__('Not inspected','site-internals'):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small></div>
             </div>
-            <?php if($eligible&&$portable&&$official): ?>
-                <p class="wpi-muted"><label><?php esc_html_e('Inspection mode','site-internals'); ?>
-                    <select data-wpi-inspect-mode><option value="portable" selected><?php esc_html_e('Portable static checks','site-internals'); ?></option><option value="combined"><?php esc_html_e('Official rulesets (isolated)','site-internals'); ?></option></select>
-                </label></p>
+            <?php if($eligible): ?>
+                <p class="wpi-muted" data-wpi-inspect-mode-note><?php esc_html_e('Native PHP analysis using the bundled WordPress Coding Standards and Plugin Check static rules. No plugin code is executed.','site-internals'); ?></p>
             <?php endif; ?>
-            <?php if($eligible&&$portable): ?>
-                <p class="wpi-muted" data-wpi-inspect-mode-note><?php echo esc_html(__('Portable mode checks selected WordPress standards references in progressive batches without server dependencies; broader official ruleset analysis requires the isolated worker and retains its separate safety limits.','site-internals')); ?></p>
-            <?php endif; ?>
-            <p class="wpi-plugin-inspection-unavailable wpi-muted" <?php if($eligible)echo 'hidden'; ?>><?php esc_html_e('Inspection requires native PHP tokenization or a supported isolated worker, and a regular plugin with an exact version. No inspection was performed.','site-internals'); ?></p>
+            <p class="wpi-plugin-inspection-unavailable wpi-muted" <?php if($eligible)echo 'hidden'; ?>><?php esc_html_e('Inspection requires standard PHP tokenizer, XML and compression support, and a regular plugin with an exact version. No inspection was performed.','site-internals'); ?></p>
             <noscript><p class="wpi-plugin-inspection-unavailable wpi-muted"><?php esc_html_e('Inspection requires JavaScript.','site-internals'); ?></p></noscript>
             <div id="wpi-plugin-inspection-results-<?php echo esc_attr($key); ?>" class="wpi-plugin-inspection-results" data-wpi-inspect-results hidden>
                 <div class="wpi-inspect-result-head">
@@ -101,7 +81,7 @@ final class PluginInspectionView
                         <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
                     </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · portable results available until the next inspection','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · results available until the next inspection','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -124,7 +104,9 @@ final class PluginInspectionView
             'inspect'=>__('Inspect plugin','site-internals'),
             'wait'=>__('Another inspection is in progress.','site-internals'),
             'complete'=>__('Complete','site-internals'),
-            'incomplete'=>__('Limited coverage','site-internals'),
+            'incomplete'=>__('Partial static scan','site-internals'),
+            'static_complete'=>__('Static scan completed','site-internals'),
+            'static_scope'=>__('Static analysis excludes rules that require executing source expressions or external commands, runtime Plugin Check, and advanced cross-file analysis. Exact exclusions are recorded in the export.','site-internals'),
             'review'=>__('Review recommended','site-internals'),
             'clear'=>__('No findings in evaluated checks','site-internals'),
             'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),
@@ -140,10 +122,10 @@ final class PluginInspectionView
             'truncated'=>__('Results were truncated at the inspection limit.','site-internals'),
             'omitted'=>__('Not evaluated:','site-internals'),
             'version'=>__('Version','site-internals'),
-            'portable_source'=>__('Portable checks · selected WordPress standards references','site-internals'),
+            'native_source'=>__('WordPress Coding Standards · Plugin Check (native PHP)','site-internals'),
             'official_source'=>__('WordPress Coding Standards · Plugin Check (static)','site-internals'),
-            'portable_note'=>__('Portable mode checks selected WordPress standards references in progressive batches without server dependencies; broader official ruleset analysis requires the isolated worker and retains its separate safety limits.','site-internals'),
-            'official_note'=>__('Official ruleset mode requires a working OS-isolated worker.','site-internals'),
+            'native_note'=>__('Native PHP analysis using the bundled WordPress Coding Standards and Plugin Check static rules.','site-internals'),
+            'official_note'=>__('Native static rules do not execute plugin code.','site-internals'),
             'not_inspected'=>__('Not inspected','site-internals'),
             /* translators: %1$s first item, %2$s last item, %3$s total items. */
             'range'=>__('%1$s–%2$s of %3$s findings','site-internals'),
@@ -157,3 +139,4 @@ final class PluginInspectionView
         );
     }
 }
+

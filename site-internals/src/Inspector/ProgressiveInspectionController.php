@@ -15,7 +15,7 @@ final class ProgressiveInspectionController
     {$this->store=$store;$this->worker=$worker;$this->resolve=$resolve;$this->clock=$clock??static function(){return time();};}
     public static function validJob(array $j): bool
     {
-        if(($j['schema']??null)!==2||($j['profile']??null)!=='portable'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
+        if(($j['schema']??null)!==3||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
             !is_string($j['file']??null)||!is_string($j['version']??null)||!InspectionTarget::valid($j['file'],$j['version'])||
             !in_array($j['state']??null,array('ready','incomplete','cancelled','stale','failed'),true)||
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
@@ -24,7 +24,7 @@ final class ProgressiveInspectionController
         return $j['actor']>0&&$j['site']>0&&$j['created']>0&&$j['expires']>=$j['created']&&($j['state']!=='incomplete'||$j['phase']==='done');
     }
     private static function same(array $j,int $actor,int $site,string $file,string $version): bool
-    {return $j['actor']===$actor&&$j['site']===$site&&$j['file']===$file&&$j['version']===$version&&$j['profile']==='portable';}
+    {return $j['actor']===$actor&&$j['site']===$site&&$j['file']===$file&&$j['version']===$version&&$j['profile']==='native';}
     private function now(): int{return (int)call_user_func($this->clock);}
     private static function publicJob(array $j): array
     {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes')));}
@@ -35,15 +35,15 @@ final class ProgressiveInspectionController
         $rows=$this->store->findings($j['token'],$filter,$offset,$size);
         if(count($rows)!==min($size,max(0,$total-$offset)))throw new \RuntimeException('Inconsistent findings page');
         foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
-            !is_string($row['code']??null)||strpos($row['code'],'Portable.')!==0||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true))throw new \RuntimeException('Invalid finding');
-        $omitted=ProgressivePortableWorker::OMITTED;
-        if($j['skipped'])$omitted[]='PHP.files_exceeding_available_tokenizer_memory';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
+            !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true))throw new \RuntimeException('Invalid finding');
+        $omitted=array_merge(ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED);
+        if($j['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
         return array('paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
             'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
     }
     public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $token='',int $generation=0,string $filter='all',int $page=1,int $size=InspectionPagination::DEFAULT_SIZE): array
     {
-        if($actor<1||$site<1||!InspectionController::validRequest($op,$file,$version,'portable',$token)||$generation<0||$page<1||
+        if($actor<1||$site<1||!InspectionController::validRequest($op,$file,$version,'native',$token)||$generation<0||$page<1||
             !InspectionPagination::valid($size)||!in_array($filter,array('all','error','warning'),true))return array('code'=>'restricted');
         if(!$this->worker->available())return array('code'=>'unavailable');
         $response=array('code'=>'restricted');
@@ -55,6 +55,8 @@ final class ProgressiveInspectionController
                     if($op!=='start')return 'restricted';
                     if(InspectionController::active($j)&&$j['expires']>$now)return 'busy';$j=null;
                 }
+                // Previous lexical results cannot be resumed or labeled as native-rule findings.
+                if($j!==null&&($j['schema']??null)===2){if($op!=='start')return 'expired';$j=null;}
                 if($j!==null&&!self::validJob($j))return 'restricted';
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
@@ -64,7 +66,7 @@ final class ProgressiveInspectionController
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
-                    $j=array('schema'=>2,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'portable',
+                    $j=array('schema'=>3,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
                         'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'main_seen'=>false);
                 }else{
@@ -98,3 +100,4 @@ final class ProgressiveInspectionController
         catch(\Throwable $e){return array('code'=>'restricted');}
     }
 }
+

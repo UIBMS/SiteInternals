@@ -2,16 +2,21 @@
 namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
-require_once __DIR__.'/PortableInspectionWorker.php';
+require_once __DIR__.'/InspectionWorker.php';
+require_once __DIR__.'/NativeStandards.php';
 require_once __DIR__.'/ProgressiveInspectionStore.php';
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 
 /** Stable installed source as data. Each request stops at a committed work cursor. */
 final class ProgressivePortableWorker
 {
-    const OMITTED=array('Full.WPCS.ruleset','Full.PluginCheck.ruleset','PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow');
+    const OMITTED=array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow');
     private $until;
-    public function available(): bool{return (new PortableInspectionWorker())->available();}
+    public function available(): bool
+    {
+        foreach(array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f)if(!is_callable($f))return false;
+        return NativeStandards::available();
+    }
     private static function need(bool $ok,string $why): void{if(!$ok)throw new InspectionWorkerFailure($why);}
     public static function relative(string $path): bool
     {
@@ -71,7 +76,7 @@ final class ProgressivePortableWorker
     {
         $limit=self::memoryLimit();$free=$limit===PHP_INT_MAX?134217728:max(0,$limit-memory_get_usage(true));
         $headroom=max(0,$free-16777216);
-        return $headroom>=8388608&&$size>=0&&$size<=intdiv($headroom,256);
+        return $headroom>=8388608&&$size>=0&&$size<=intdiv($headroom,512);
     }
     private static function read(array $target,array $e,bool $full): string
     {
@@ -93,6 +98,7 @@ final class ProgressivePortableWorker
     }
     private function file(array $target,array &$e,array &$job,ProgressiveWorkStore $store): bool
     {
+        try{NativeStandards::prepare();}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
         $fits=self::fits($e['meta']['size']);$data=self::read($target,$e,$fits);
         if(strpos($e['path'],'/')===false&&self::header($data,'Plugin Name')!==''){
             self::need($e['path']===basename($target['main'])&&self::header($data,'Version')===$target['version'],'stale');$job['main_seen']=true;
@@ -102,17 +108,19 @@ final class ProgressivePortableWorker
             self::need($e['cursor']===null,'limited');$e['omitted']=true;++$job['skipped'];return true;
         }
         $digest=hash('sha256',$data);self::need($e['digest']===null||hash_equals($e['digest'],$digest),'stale');$e['digest']=$digest;
-        $findings=array();$ticks=0;
-        $e['cursor']=PortableRules::scan($data,$e['path'],static function(array $r)use(&$findings): bool{$findings[]=$r;return true;},static function(): void{},$e['cursor'],function()use(&$ticks,&$findings): bool{return ++$ticks>=8192||count($findings)>=200||!$this->remaining();});
-        $store->append($job['token'],2,$findings);foreach($findings as $f){if($f['type']==='error')++$job['errors'];else ++$job['warnings'];}
-        if($e['cursor']===null){++$job['php_files'];$job['bytes']+=$e['meta']['size'];return true;}
-        return false;
+        // A single PHP file is the atomic work unit for upstream static rules.
+        try{$findings=NativeStandards::inspect($data,$e['path']);}
+        catch(\Throwable $exception){$e['omitted']=true;++$job['skipped'];return true;}
+        $store->append($job['token'],2,$findings);
+        foreach($findings as $f){if($f['type']==='error')++$job['errors'];else ++$job['warnings'];}
+        ++$job['php_files'];$job['bytes']+=$e['meta']['size'];
+        return true;
     }
     private function validate(array $target,array &$e): bool
     {
         $p=self::path($target,$e['path']);$st=FS::stat($p);self::need($st!==null&&self::meta($st)===$e['meta'],'stale');
         if($e['type']==='file'){
-            if(!$e['omitted']){
+            if(!$e['omitted']||is_string($e['digest'])){
                 self::need(self::fits($e['meta']['size']),'limited');self::need(is_string($e['digest'])&&hash_equals($e['digest'],hash('sha256',self::read($target,$e,true))),'stale');
             }
             return true;
@@ -162,3 +170,4 @@ final class ProgressivePortableWorker
         }
     }
 }
+
