@@ -116,6 +116,7 @@ final class PluginInspectionView
                 'deterministic_static'=>__('Directly verifiable static observation.','site-internals'),
                 'documented_review'=>__('Documented exception; contextual verification is still required.','site-internals'),
                 'context_required'=>__('Contextual verification is required.','site-internals')],
+            /* translators: %1$s: unique observation count; %2$s: duplicate profile observations; %3$s: documented annotation count. */
             'counts'=>__('%1$s unique observations · %2$s duplicate profile observations consolidated · %3$s documented annotations (not all validated)','site-internals'),
             'raw'=>__('Original scanner evidence','site-internals'),
             'confirmed_findings'=>__('Confirmed static findings','site-internals'),
@@ -130,7 +131,9 @@ final class PluginInspectionView
             'progress_total'=>__('Inspecting… %1$s / %2$s PHP files · %3$s findings','site-internals'),
             /* translators: %1$s number of seconds of active PHP scanning, %2$s processed files per second. */
             'progress_rate'=>__('%1$s s active · %2$s files/s','site-internals'),
+            /* translators: %1$s: estimated remaining seconds. */
             'progress_eta'=>__('Approx. %1$s s of scanning remaining','site-internals'),
+            /* translators: %1$s: number of reused cached file results. */
             'progress_reused'=>__('%1$s cached file results reused','site-internals'),
             'paused'=>__('Inspection paused. Select Inspect plugin to resume the last saved batch.','site-internals'),
             'quality_na'=>__('N/A','site-internals'),
@@ -170,6 +173,7 @@ final class PluginInspectionView
             'range'=>__('%1$s–%2$s of %3$s findings','site-internals'),
             'zero'=>__('0 findings','site-internals'),
             'exporting'=>__('Preparing export…','site-internals'),
+            /* translators: %1$s: exported finding count; %2$s: total findings. */
             'export_progress'=>__('Exporting %1$s / %2$s findings…','site-internals'),
             'export_ready'=>__('Download prepared.','site-internals'),
             'export_failed'=>__('Export unavailable. The inspection may have expired or changed. No partial file was downloaded.','site-internals'),
