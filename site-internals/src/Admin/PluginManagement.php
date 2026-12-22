@@ -21,8 +21,6 @@ require_once dirname(__DIR__).'/Security/ServerRules.php';
  * Plugin Inspector is an explicit isolated static inspection, never a maintenance action. */
 final class PluginManagement
 {
-    const PER_PAGE=50;
-
     private static function url(array $args=array()): string
     {
         return add_query_arg(array('page'=>'wp-internals','wpi_view'=>'plugins')+$args,admin_url('admin.php'));
@@ -36,6 +34,20 @@ final class PluginManagement
     {return in_array($file,array(Work::SELF,'wp-internals/wp-internals.php'),true);}
     private static function page($value): int
     {return is_string($value)&&preg_match('/\A[1-9][0-9]{0,5}\z/D',$value)?(int)$value:1;}
+    /** Keep operation feedback visible when a saved page size or inventory changes. */
+    private static function pageWindow(array $plugins,int $size,int $requested,string $target=''): array
+    {
+        $pages=max(1,(int)ceil(count($plugins)/$size));
+        $page=min($pages,max(1,$requested));
+        if(preg_match('/\A[a-f0-9]{64}\z/D',$target)){
+            $index=0;
+            foreach(array_keys($plugins) as $file){
+                if(self::key($file)===$target){$page=intdiv($index,$size)+1;break;}
+                ++$index;
+            }
+        }
+        return array('page'=>$page,'pages'=>$pages,'plugins'=>array_slice($plugins,($page-1)*$size,$size,true));
+    }
     private static function installed(): array
     {
         require_once ABSPATH.'wp-admin/includes/plugin.php';
@@ -160,7 +172,8 @@ final class PluginManagement
         foreach(array_keys($plugins) as $file)if(is_plugin_active($file))++$activeCount;
         $single=!is_multisite();
         $inspectionSupported=$single&&PluginInspectionView::supported();
-        $inspectionPageSize=MonitoringPreferences::read()['inspector_page_size'];
+        $display=MonitoringPreferences::read();
+        $inspectionPageSize=$display['inspector_page_size'];
         $canUpdate=$single&&current_user_can('update_plugins');
         $prefs=$canUpdate?Work::prefs('plugin'):null;
         $autoAllowed=$canUpdate&&wp_is_auto_update_enabled_for_type('plugin');
@@ -168,10 +181,11 @@ final class PluginManagement
         $advisoryAllowed=$single&&ComponentAdvisory::allowed();
         $advisoryCache=$advisoryAllowed?Work::cache('plugin'):null;
         $advisoryReports=$advisoryAllowed?ComponentAdvisory::read(true):array('latest'=>array(),'usable'=>array());
-        $pages=max(1,(int)ceil(count($plugins)/self::PER_PAGE));
-        $page=min($pages,self::page(RequestInput::get('wpi_plugin_page','1')));
         $target=RequestInput::get('wpi_plugin_item','');
         $result=RequestInput::get('wpi_plugin_result','');
+        $window=self::pageWindow($plugins,$display['plugin_inventory_page_size'],self::page(RequestInput::get('wpi_plugin_page','1')),
+            is_string($target)&&is_string($result)&&$result!==''?$target:'');
+        $page=$window['page'];$pages=$window['pages'];
         $feedbackOp=RequestInput::get('wpi_plugin_feedback','');
         if(!in_array($feedbackOp,array('activate','deactivate','auto','refresh','custom_path','custom_path_toggle'),true)){
             // Older requested-result URLs are unambiguously update checks.
@@ -190,7 +204,7 @@ final class PluginManagement
             </div>
             <?php if(!$single): ?><p class="wpi-notice"><?php esc_html_e('Multisite inventory is read-only here. Manage plugins through native site or network administration.','site-internals'); ?></p><?php endif; ?>
             <?php if(!$plugins): ?><p class="panel"><?php esc_html_e('No installed regular plugins found.','site-internals'); ?></p><?php endif; ?>
-            <?php foreach(array_slice($plugins,($page-1)*self::PER_PAGE,self::PER_PAGE,true) as $file=>$data):
+            <?php foreach($window['plugins'] as $file=>$data):
                 $key=self::key($file);
                 $folder=Policy::pluginFolder($file);
                 $pathEntry=$security['plugin_paths'][$folder]??null;

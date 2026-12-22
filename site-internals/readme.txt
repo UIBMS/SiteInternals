@@ -71,7 +71,7 @@ Maintenance controls require explicit approval. Optional scheduled diagnostics a
 == Changelog ==
 
 = 0.0.108 =
-* Replace lexical and external-process Inspector modes with one progressive PHP-native scanner using bundled WordPress Coding Standards and Plugin Check static rules. Preserve filters, exports, native settings and source-as-data safety; disclose unsupported runtime checks and actual file omissions.
+* Add personal success notice duration and installed plugins page size to Settings > Information display; preserve existing defaults and safety limits.
 
 = 0.0.107 =
 * Default to five Inspector findings per page; preserve saved personal choices. Export recorded findings in CSV, JSON and Markdown without reinspection.
@@ -223,7 +223,6 @@ Maintenance controls require explicit approval. Optional scheduled diagnostics a
 
 = 0.0.60 =
 * Improve internationalization and use native WordPress URL and writability APIs where applicable.
-
 
 
 

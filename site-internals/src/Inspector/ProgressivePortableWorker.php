@@ -4,6 +4,7 @@ namespace UIBMS\WPInternals\Inspector;
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/InspectionWorker.php';
 require_once __DIR__.'/NativeStandards.php';
+require_once __DIR__.'/QualityScore.php';
 require_once __DIR__.'/ProgressiveInspectionStore.php';
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 
@@ -109,8 +110,13 @@ final class ProgressivePortableWorker
         }
         $digest=hash('sha256',$data);self::need($e['digest']===null||hash_equals($e['digest'],$digest),'stale');$e['digest']=$digest;
         // A single PHP file is the atomic work unit for upstream static rules.
-        try{$findings=NativeStandards::inspect($data,$e['path']);}
+        try{
+            $facts=[];
+            $findings=QualityRules::inspect($data,$e['path'],$facts);
+            if(!$facts['syntax'])$findings=array_merge($findings,NativeStandards::inspect($data,$e['path']));
+        }
         catch(\Throwable $exception){$e['omitted']=true;++$job['skipped'];return true;}
+        QualityScore::collect($job,$facts,$findings,$e['path'],$digest);
         $store->append($job['token'],2,$findings);
         foreach($findings as $f){if($f['type']==='error')++$job['errors'];else ++$job['warnings'];}
         ++$job['php_files'];$job['bytes']+=$e['meta']['size'];
@@ -156,6 +162,7 @@ final class ProgressivePortableWorker
             $verify=$job['phase']==='verify';$r=$store->next($job['token'],$verify,$verify?$job['verify_after']:0);
             if($r===null){
                 if(!$verify){self::need($job['main_seen'],'stale');$job['phase']='verify';return;}
+                $job['assessment']=QualityScore::finish($job,time());
                 $job['phase']='done';$job['state']='incomplete';return;
             }
             $e=$r['entry'];$p=self::path($target,$e['path']);$stat=FS::stat($p);self::need($stat!==null&&self::meta($stat)===$e['meta'],'stale');

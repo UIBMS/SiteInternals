@@ -49,7 +49,7 @@ final class MemoryProgress implements ProgressiveWorkStore {
 }
 
 
-$dir=sys_get_temp_dir().'/uibms-wpi-fixture-'.bin2hex(random_bytes(6));mkdir($dir,0700);mkdir($dir.'/a');
+$dir=str_replace(chr(92),'/',realpath(sys_get_temp_dir())).'/uibms-wpi-fixture-'.bin2hex(random_bytes(6));mkdir($dir,0700);mkdir($dir.'/a');
 $target=array('file'=>'a/a.php','version'=>'1.2','root'=>$dir,'scope'=>$dir.'/a','main'=>$dir.'/a/a.php','single'=>false);
 try{
     file_put_contents($target['main'],"<?php\n/*\nPlugin Name: Fixture\nVersion: 1.2\n*/\n".substr($source,5));
@@ -65,6 +65,7 @@ try{
     for($i=0;$r['code']==='ready'&&$i<30;++$i)$r=$call('advance',$token,$r['job']['generation']);
     if($r['code']!=='incomplete'||$r['report']['php_files']!==2||$r['report']['skipped']!==0||$r['report']['total']<5)
         throw new RuntimeException('Progressive native findings failed: '.json_encode($r));
+    if(empty($r['report']['assessment']['review']) || $r['report']['assessment']['score']>79 || !is_int($r['report']['assessment']['score']))throw new RuntimeException('Quality not bound to progressive report');
     $page=$call('page',$token,0,'all',1,5);
     if($page['report']['total']!==$r['report']['total']||count($page['report']['findings'])!==5||$page['job']['profile']!=='native')
         throw new RuntimeException('Paged native results failed');
@@ -76,3 +77,28 @@ try{
     rmdir($target['scope']);rmdir($dir);
 }
 
+
+use UIBMS\WPInternals\Inspector\{QualityRules,QualityScore};
+function checkQuality($test){if(!$test)throw new RuntimeException('Failed at '.debug_backtrace()[0]['line']);}
+$source= <<<'PHP'
+<?php
+$settings=['on'=>true,'on'=>false,2=>'x','a'];
+add_filter('cron_schedules', function($s){$s['fast']=['interval'=>2*MINUTE_IN_SECONDS];return $s;});
+wp_cache_set('a',$data,'group', (3+1)*60);
+wp_cache_set('b',$data,'group', custom_ttl());
+PHP;
+$f=[];$r=QualityRules::inspect($source,'x.php',$f);
+checkQuality(count(array_unique(array_column($r,'code')))===5 && $f['unknown']===1);
+$j=['file'=>'x.php','version'=>'1','skipped'=>0,'unsafe'=>0,'php_files'=>1];
+QualityScore::collect($j,$f,$r,'x.php',hash('sha256',$source));
+$a=QualityScore::finish($j,100);
+checkQuality($a['marks']['security']===null && $a['marks']['performance']<100 && $a['marks']['php']<100);
+$history=[];
+for($i=0;$i<5;$i++){$a['time']=$i;$history=QualityScore::remember($history,$a);}
+checkQuality(array_column(reset($history),'time')===[4,3,2]);
+$j['skipped']=1;checkQuality(QualityScore::finish($j,100)['score']===null);
+$r=QualityRules::inspect('<?php echo ;','broken.php',$f);
+checkQuality($f['syntax'] && $r[0]['code']==='UIBMS.PHP.Syntax');
+$r=QualityRules::inspect('<?php wp_cache_set(1,2,3,5*MINUTE_IN_SECONDS); $a=[["x"=>1],["x"=>2]];','ok.php',$f);
+checkQuality(!$r);
+echo "Native quality fixtures passed.".PHP_EOL;

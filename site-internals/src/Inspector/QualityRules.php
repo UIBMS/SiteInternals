@@ -1,0 +1,178 @@
+<?php
+namespace UIBMS\WPInternals\Inspector;
+
+if (!defined('ABSPATH')) exit;
+
+/** Parse source as data. Never load a target class, constant, expression or configuration. */
+final class QualityRules
+{
+    private const TIMES = [
+        'MINUTE_IN_SECONDS'=>60, 'HOUR_IN_SECONDS'=>3600, 'DAY_IN_SECONDS'=>86400,
+        'WEEK_IN_SECONDS'=>604800, 'MONTH_IN_SECONDS'=>2592000, 'YEAR_IN_SECONDS'=>31536000,
+    ];
+
+    /** Bounded arithmetic on numeric literals and known WordPress durations only. */
+    private static function number(array $tokens, int &$index, int $priority=0, int $depth=0): ?float
+    {
+        if ($depth>16 || !isset($tokens[$index])) return null;
+        $part=$tokens[$index++];
+        if ($part==='(') {
+            $value=self::number($tokens,$index,0,$depth+1);
+            if (($tokens[$index++]??null)!==')') return null;
+        } elseif (isset(self::TIMES[$part])) {
+            $value=self::TIMES[$part];
+        } elseif (preg_match('/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]+)?$/D',$part)) {
+            $value=(float)$part;
+        } else return null;
+        if ($value===null) return null;
+        $rank=['+'=>1,'-'=>1,'*'=>2,'/'=>2];
+        while (isset($tokens[$index]) && ($rank[$tokens[$index]]??0)>$priority) {
+            $op=$tokens[$index++];
+            $right=self::number($tokens,$index,$rank[$op],$depth+1);
+            if ($right===null || ($op==='/' && $right==0)) return null;
+            switch ($op) {
+                case '+': $value+=$right; break;
+                case '-': $value-=$right; break;
+                case '*': $value*=$right; break;
+                case '/': $value/=$right; break;
+            }
+            if (!is_finite($value) || abs($value)>1e12) return null;
+        }
+        return $value;
+    }
+
+    private static function duration(array $parts): ?float
+    {
+        if (count($parts)>48) return null;
+        $i=0;
+        $n=self::number($parts,$i);
+        return $i===count($parts)?$n:null;
+    }
+
+    private static function literal(array $parts)
+    {
+        if (count($parts)!==1) return null;
+        $s=$parts[0];
+        if (preg_match('/^(0|[1-9][0-9]{0,17})$/D',$s)) return (int)$s;
+        if (strlen($s)<2 || ($s[0]!=="'" && $s[0]!=='"') || substr($s,-1)!==$s[0] ||
+            strpos($s,'\\')!==false || strpos($s,'$')!==false) return null;
+        // Let PHP normalize decimal string keys using the host's actual array semantics.
+        return array_key_first([substr($s,1,-1)=>true]);
+    }
+
+    public static function inspect(string $code,string $file,array &$facts): array
+    {
+        $facts=['lines'=>0,'security'=>false,'performance'=>false,'unknown'=>0,'syntax'=>false];
+        $found=[];
+        $emit=static function($id,$message,$line,$error=false)use(&$found,$file){
+            $found[]=['file'=>$file,'line'=>$line,'column'=>0,'type'=>$error?'error':'warning',
+                'code'=>'UIBMS.'.$id,'severity'=>$error?8:3,'message'=>$message,'profiles'=>['uibms']];
+        };
+        try {
+            $raw=token_get_all($code,TOKEN_PARSE);
+        } catch (\ParseError $e) {
+            $facts['syntax']=true;
+            $emit('PHP.Syntax','The installed PHP parser rejected this file. Check syntax and PHP version requirements.',max(1,$e->getLine()),true);
+            return $found;
+        }
+        $parts=$lines=$ids=$matching=$stack=[];
+        $line=1;
+        foreach ($raw as $token) {
+            $id=is_array($token)?$token[0]:0;
+            $s=is_array($token)?$token[1]:$token;
+            $start=$line;
+            $line+=substr_count($s,"\n");
+            if (in_array($id,[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT,T_OPEN_TAG,T_CLOSE_TAG,T_INLINE_HTML],true)) continue;
+            $i=count($parts);
+            $parts[]=$s; $lines[]=$start; $ids[]=$id;
+            if ($id===T_CURLY_OPEN || $id===T_DOLLAR_OPEN_CURLY_BRACES || (defined('T_ATTRIBUTE') && $id===constant('T_ATTRIBUTE')) ||
+                (!$id && in_array($s,['(','[','{'],true))) $stack[]=$i;
+            elseif (!$id && in_array($s,[')',']','}'],true) && $stack) $matching[array_pop($stack)]=$i;
+            if (in_array($id,[T_ECHO,T_PRINT,T_OPEN_TAG_WITH_ECHO,T_EVAL],true) ||
+                ($id===T_VARIABLE && in_array($s,['$_REQUEST','$_GET','$_POST','$_COOKIE','$_FILES','$wpdb'],true))) $facts['security']=true;
+        }
+        unset($raw);
+        $facts['lines']=count(array_unique($lines));
+        $cronRanges=[];
+        $total=count($parts);
+        for ($i=0;$i<$total;++$i) {
+            if ($ids[$i]!==T_STRING || ($parts[$i+1]??'')!=='(' || !isset($matching[$i+1])) continue;
+            $fn=strtolower($parts[$i]);
+            if (in_array($parts[$i-1]??'',['->','::','?->','function'],true)) continue;
+            if (preg_match('/^(?:esc_|sanitize_|wp_verify_nonce|check_admin_referer|current_user_can|wp_kses)/',$fn)) $facts['security']=true;
+            if (in_array($fn,['get_posts','get_option','get_transient','set_transient','wp_remote_get','wp_remote_post','wp_cache_get','wp_schedule_event'],true)) $facts['performance']=true;
+            $cache=in_array($fn,['wp_cache_set','wp_cache_add','wp_cache_replace'],true);
+            if (!$cache && $fn!=='add_filter') continue;
+            $args=self::segments($parts,$matching,$i+1);
+            if ($cache) {
+                if (!isset($args[3])) continue;
+                [$a,$b]=$args[3];
+                $time=$b-$a>48?null:self::duration(array_slice($parts,$a,$b-$a));
+                if ($time===null) { ++$facts['unknown']; continue; }
+                $facts['performance']=true;
+                if ($time>0 && $time<300) $emit('Performance.CacheExpiry','Object cache expiry is below five minutes. Review the intended lifetime.',$lines[$a]);
+            } elseif (isset($args[1]) && in_array($parts[$i+2]??'',['"cron_schedules"',"'cron_schedules'"],true)) {
+                [$a,$b]=$args[1];
+                if (in_array($ids[$a]??0,[T_FUNCTION,T_FN],true) || (($ids[$a]??0)===T_STATIC && in_array($ids[$a+1]??0,[T_FUNCTION,T_FN],true))) {
+                    $cronRanges[$a]=$b;
+                } elseif ($b===$a+1 && is_string($name=self::literal([$parts[$a]])) && preg_match('/^\w+$/D',$name)) {
+                    $callbacks[strtolower($name)]=true;
+                } else ++$facts['unknown'];
+            }
+        }
+        if (!empty($callbacks)) {
+            foreach ($ids as $i=>$id) {
+                if ($id!==T_FUNCTION || !isset($callbacks[strtolower($parts[$i+1]??'')]) || !isset($matching[$i+2])) continue;
+                $open=$matching[$i+2]+1;
+                if (isset($matching[$open]) && $parts[$open]==='{') {
+                    $cronRanges[$open]=$matching[$open];
+                    unset($callbacks[strtolower($parts[$i+1])]);
+                }
+            }
+            $facts['unknown']+=count($callbacks);
+        }
+        foreach ($cronRanges as $start=>$end) {
+            for ($i=$start;$i<$end;++$i) {
+                if (!in_array($parts[$i],["'interval'",'"interval"'],true) || ($parts[$i+1]??'')!=='=>') continue;
+                $a=$i+2; $b=$a;
+                while ($b<$end && $b-$a<=48 && !in_array($parts[$b],[',',']',')',';'],true)) $b=($matching[$b]??$b)+1;
+                $time=$b-$a>48?null:self::duration(array_slice($parts,$a,$b-$a));
+                if ($time===null) { ++$facts['unknown']; continue; }
+                $facts['performance']=true;
+                if ($time<900) $emit('Performance.CronInterval','Custom schedule is shorter than 15 minutes. Review its frequency.',$lines[$i]);
+            }
+        }
+        foreach ($matching as $open=>$close) {
+            $prev=$parts[$open-1]??'';
+            if ($parts[$open]==='[') {
+                if (!in_array($prev,['','=', '(', '[', ',', '=>',';',':','?','??','return','yield','+'],true) || ($parts[$close+1]??'')==='=') continue;
+            } elseif ($parts[$open]!=='(' || ($ids[$open-1]??0)!==T_ARRAY) continue;
+            $keys=$types=[]; $plain=$keyed=false;
+            foreach (self::segments($parts,$matching,$open) as [$a,$b]) {
+                if ($a>=$b || $parts[$a]==='...') continue;
+                $arrow=$a;
+                while ($arrow<$b && $parts[$arrow]!=='=>') $arrow=($matching[$arrow]??$arrow)+1;
+                if ($arrow===$b || ($ids[$a]??0)===T_FN || (($ids[$a]??0)===T_STATIC && ($ids[$a+1]??0)===T_FN)) { $plain=true; continue; }
+                $keyed=true;
+                $key=$arrow===$a+1?self::literal([$parts[$a]]):null;
+                if ($key===null) { ++$facts['unknown']; continue; }
+                if (isset($keys[$key])) $emit('PHP.DuplicateArrayKey','Repeated literal array key overwrites an earlier value.',$lines[$a],true);
+                $keys[$key]=true; $types[gettype($key)]=true;
+            }
+            if ($plain && $keyed) $emit('Maintainability.MixedIndexes','Array mixes automatic and explicit keys.',$lines[$open]);
+            if (count($types)>1) $emit('Maintainability.MixedKeyTypes','Array mixes integer and string keys.',$lines[$open]);
+        }
+        return $found;
+    }
+
+    private static function segments(array &$parts,array &$matching,int $open): array
+    {
+        $out=[]; $a=$open+1; $end=$matching[$open];
+        for ($i=$a;$i<$end;++$i) {
+            if (isset($matching[$i])) { $i=$matching[$i]; continue; }
+            if ($parts[$i]===',') { $out[]=[$a,$i]; $a=$i+1; }
+        }
+        if ($a<$end) $out[]=[$a,$end];
+        return $out;
+    }
+}

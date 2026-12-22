@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) exit;
  */
 final class NativeStandards
 {
-    private const ARCHIVE_SHA256='01f957603bb212e329f11ecd8dbb06a94533bd5739fc5e56d5f74e4e76c165f5';
+    public const ARCHIVE_SHA256='01f957603bb212e329f11ecd8dbb06a94533bd5739fc5e56d5f74e4e76c165f5';
     // These official sniffs execute shell commands or evaluate source-derived expressions.
     // They must not be registered inside a WordPress request.
     public const EXCLUDED=array('Generic.PHP.Syntax','WordPress.WP.CronInterval',
