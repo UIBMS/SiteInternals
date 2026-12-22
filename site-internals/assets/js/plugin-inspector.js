@@ -5,7 +5,7 @@
     if(!window.fetch)return;
     const t=window.wpiInspectorUI||{};
     const state=new WeakMap(),sizes=new Set([5,10,20,50]);
-    let active=null,latestPortable=null;
+    let active=null,latestPortable=null,exporting=null;
     const q=(p,selector)=>p.querySelector(selector);
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
     const messages={};
@@ -79,7 +79,7 @@
         for(const f of r.findings)if(!f||!['error','warning'].includes(f.type)||typeof f.message!=='string'||typeof f.file!=='string'||typeof f.code!=='string')throw Error('failed');
         const size=Number(q(panel,'[data-wpi-inspect-size]').value);
         if(!r.paged&&!sizes.has(size))throw Error('failed');
-        state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,nonces,loading:false});
+        state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false});
         set(panel,'[data-wpi-inspect-files]',r.php_files);
         set(panel,'[data-wpi-inspect-errors]',r.errors);
         set(panel,'[data-wpi-inspect-warnings]',r.warnings);
@@ -94,6 +94,8 @@
         coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?t.omitted+' '+r.not_evaluated.join(', '):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
         coverage.hidden=!coverage.textContent;
         renderPage(panel);
+        const exportSelect=q(panel,'[data-wpi-inspect-export-format]'),exportButton=q(panel,'[data-wpi-inspect-export]');
+        if(exportSelect&&exportButton){exportSelect.value='';exportButton.disabled=true;set(panel,'[data-wpi-inspect-export-status]','');}
         q(panel,'[data-wpi-inspect-results]').hidden=false;
     }
     async function changePage(panel,filter,page,size){
@@ -116,6 +118,105 @@
         }catch(_){if(panel.isConnected&&state.get(panel)===s){q(panel,'[data-wpi-inspect-size]').value=String(s.size);renderPage(panel);set(panel,'[data-wpi-inspect-status]',t.page_failed||t.failed);}}
         finally{s.loading=false;}
     }
+    // Export only the completed, authorized result already held by this panel.
+    // Portable reports are read in existing bounded pages; no scan or new endpoint.
+    const exportFormats={csv:'text/csv;charset=utf-8',json:'application/json;charset=utf-8',markdown:'text/markdown;charset=utf-8'};
+    const exportLimit=64*1024*1024; // Browser download safety limit, not a scan cap.
+    function csvCell(value){
+        let s=String(value??'');
+        // Spreadsheet formula injection protection, including leading whitespace.
+        if(/^[\s\uFEFF]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;
+        return '"'+s.replace(/"/g,'""')+'"';
+    }
+    function mdCell(value){
+        return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/[\\|*_\x60\[\]#!~]/g,ch=>'\\'+ch).replace(/[\r\n]+/g,' ');
+    }
+    function exportFinding(f){
+        if(!f||!['error','warning'].includes(f.type)||typeof f.message!=='string'||typeof f.file!=='string'||typeof f.code!=='string'||
+            !Number.isSafeInteger(f.line)||f.line<0||!Number.isSafeInteger(f.column)||f.column<0)throw Error('failed');
+        return {type:f.type,code:f.code,message:f.message,file:f.file,line:f.line,column:f.column,
+            profiles:Array.isArray(f.profiles)?f.profiles.filter(p=>p==='wpcs'||p==='plugin_check'):[]};
+    }
+    async function exportReport(panel,button){
+        const s=state.get(panel),select=q(panel,'[data-wpi-inspect-export-format]');
+        const format=select&&select.value;
+        if(!s||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active||exporting)return;
+        const r=s.report,total=r.errors+r.warnings;
+        const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
+            complete:r.complete===true,truncated:r.truncated===true,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
+            skipped:r.skipped||0,unsafe:r.unsafe||0,not_evaluated:r.not_evaluated.slice()};
+        const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-mode],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));
+        const disabled=controls.map(el=>el.disabled);
+        s.loading=true;exporting=panel;controls.forEach(el=>{el.disabled=true;});
+        const status='[data-wpi-inspect-export-status]';
+        set(panel,status,t.exporting);
+        const parts=[];let bytes=0,count=0,errors=0;
+        function append(value){
+            const part=new Blob([value]);bytes+=part.size;
+            if(bytes>exportLimit)throw Error('export_large');
+            parts.push(part);
+        }
+        const metadataColumns=Object.keys(meta);
+        const metadataValues=metadataColumns.map(k=>Array.isArray(meta[k])?meta[k].join('; '):meta[k]);
+        const findingColumns=['type','code','message','file','line','column','profiles'];
+        const csvLine=a=>a.map(csvCell).join(',')+'\r\n';
+        function addRows(rows){
+            let chunk='';
+            for(const raw of rows){
+                const f=exportFinding(raw);
+                if(f.type==='error')++errors;
+                if(format==='json')chunk+=(count?',\n':'')+JSON.stringify(f);
+                else if(format==='csv')chunk+=csvLine(['finding',...metadataValues,...findingColumns.map(k=>Array.isArray(f[k])?f[k].join('; '):f[k])]);
+                else chunk+='| '+findingColumns.map(k=>mdCell(Array.isArray(f[k])?f[k].join('; '):f[k])).join(' | ')+' |\n';
+                ++count;
+            }
+            append(chunk);
+        }
+        function current(){
+            if(!panel.isConnected||state.get(panel)!==s||panel.dataset.file!==meta.plugin||panel.dataset.version!==meta.version||panel.dataset.profile!==meta.profile)throw Error('stale');
+        }
+        try{
+            if(format==='json')append(JSON.stringify(meta).slice(0,-1)+',"findings":[\n');
+            else if(format==='csv'){
+                append('\uFEFF'+csvLine(['record_type',...metadataColumns,...findingColumns]));
+                if(!total)append(csvLine(['summary',...metadataValues,...findingColumns.map(()=> '')]));
+            }else{
+                append('# Plugin inspection\n\n'+metadataColumns.map((k,i)=>'- '+mdCell(k)+': '+mdCell(metadataValues[i])).join('\n')+
+                    '\n\n## Findings\n\n| '+findingColumns.join(' | ')+' |\n| '+findingColumns.map(()=> '---').join(' | ')+' |\n');
+            }
+            if(r.paged===true){
+                const size=50,pages=Math.max(1,Math.ceil(total/size));
+                for(let page=1;page<=pages;++page){
+                    current();
+                    const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:'all',wpi_inspect_page:String(page),wpi_inspect_size:String(size)});
+                    current();
+                    const j=data.job,report=data.report;
+                    if(data.code!=='incomplete'||!j||j.token!==s.token||j.generation!==s.generation||j.file!==meta.plugin||j.version!==meta.version||j.profile!==meta.profile||
+                        !report||report.paged!==true||report.page!==page||report.size!==size||report.filter!=='all'||report.total!==total||
+                        report.php_files!==meta.php_files||report.errors!==meta.errors||report.warnings!==meta.warnings||
+                        report.complete!==meta.complete||report.truncated!==meta.truncated||report.skipped!==meta.skipped||report.unsafe!==meta.unsafe||
+                        JSON.stringify(report.not_evaluated)!==JSON.stringify(meta.not_evaluated)||!Array.isArray(report.findings)||
+                        report.findings.length!==Math.min(size,Math.max(0,total-(page-1)*size)))throw Error('failed');
+                    addRows(report.findings);
+                    set(panel,status,(t.export_progress||'%1$s / %2$s').replace('%1$s',String(count)).replace('%2$s',String(total)));
+                }
+            }else addRows(r.findings);
+            current();
+            if(count!==total||errors!==meta.errors)throw Error('failed');
+            if(format==='json')append('\n]}\n');
+            const blob=new Blob(parts,{type:exportFormats[format]});
+            const url=URL.createObjectURL(blob),link=document.createElement('a');
+            const name=(meta.plugin.replace(/\.php$/i,'').replace(/[^a-zA-Z0-9_-]+/g,'-')+'-'+meta.version.replace(/[^a-zA-Z0-9._-]/g,'-')).slice(0,150);
+            link.href=url;link.download=name+'-inspection.'+(format==='markdown'?'md':format);
+            try{document.body.append(link);link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+            set(panel,status,t.export_ready);
+        }catch(error){if(panel.isConnected&&state.get(panel)===s)set(panel,status,error.message==='export_large'?t.export_large:t.export_failed);}
+        finally{
+            s.loading=false;exporting=null;
+            if(panel.isConnected&&state.get(panel)===s)controls.forEach((el,i)=>{el.disabled=disabled[i];});
+        }
+    }
     function replacePrior(panel){
         if(latestPortable&&latestPortable!==panel&&latestPortable.isConnected){
             state.delete(latestPortable);q(latestPortable,'[data-wpi-inspect-results]').hidden=true;
@@ -125,7 +226,7 @@
     }
     async function start(panel,button){
         if(!panel.dataset.nonce||button.disabled)return;
-        if(active){set(panel,'[data-wpi-inspect-status]',t.wait);return;}
+        if(active||exporting){set(panel,'[data-wpi-inspect-status]',exporting?t.export_busy:t.wait);return;}
         active=panel;button.disabled=true;
         const mode=q(panel,'[data-wpi-inspect-mode]');if(mode)mode.disabled=true;
         const results=q(panel,'[data-wpi-inspect-results]');
@@ -190,6 +291,7 @@
         if(!panel||!panel.closest('#wpi-dashboard[data-wpi-view="plugins"]'))return;
         if(button.hasAttribute('data-wpi-inspect-start')){event.preventDefault();start(panel,button);return;}
         const s=state.get(panel);if(!s)return;
+        if(button.hasAttribute('data-wpi-inspect-export')){event.preventDefault();exportReport(panel,button);return;}
         if(button.hasAttribute('data-wpi-inspect-filter')){
             const filter=button.dataset.wpiInspectFilter;
             if(!['all','error','warning'].includes(filter))return;
@@ -204,7 +306,7 @@
         const el=event.target;
         if(!(el instanceof HTMLSelectElement))return;
         if(el.hasAttribute('data-wpi-inspect-mode')){
-            const panel=el.closest('[data-wpi-inspection]');if(!panel||active===panel)return;
+            const panel=el.closest('[data-wpi-inspection]');if(!panel||active===panel||exporting===panel)return;
             const mode=el.value,nonce=mode==='portable'?panel.dataset.portableNonce:mode==='combined'?panel.dataset.officialNonce:'';
             if(!nonce)return;
             panel.dataset.profile=mode;panel.dataset.nonce=nonce;
@@ -213,6 +315,11 @@
             set(panel,'[data-wpi-inspect-status]',t.not_inspected||'Not inspected');
             set(panel,'[data-wpi-inspect-label]',t.inspect);
             set(panel,'[data-wpi-inspect-mode-note]',mode==='portable'?t.portable_note:t.official_note);
+            return;
+        }
+        if(el.hasAttribute('data-wpi-inspect-export-format')){
+            const panel=el.closest('[data-wpi-inspection]'),button=panel&&q(panel,'[data-wpi-inspect-export]');
+            if(button)button.disabled=!Object.prototype.hasOwnProperty.call(exportFormats,el.value);
             return;
         }
         if(!el.hasAttribute('data-wpi-inspect-size'))return;
