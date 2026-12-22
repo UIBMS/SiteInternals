@@ -44,7 +44,7 @@ final class PortableRules
         return $token[0]===T_STRING||(defined('T_NAME_FULLY_QUALIFIED')&&$token[0]===constant('T_NAME_FULLY_QUALIFIED'));
     }
 
-    public static function scan(string $data,string $file,callable $emit,callable $budget): void
+    public static function scan(string $data,string $file,callable $emit,callable $budget,?array $cursor=null,?callable $pause=null): ?array
     {
         $tokens=token_get_all($data);
         $rules=array();
@@ -57,12 +57,19 @@ final class PortableRules
             return $emit(array('file'=>$file,'line'=>$line,'column'=>$column,'code'=>'Portable.'.$code,
                 'type'=>$type,'severity'=>$severity,'message'=>$message,'profiles'=>$profiles));
         };
-        if(substr($data,0,3)==="\xef\xbb\xbf"&&!$send('Generic.Files.ByteOrderMark.Found','error',7,
-            'The file contains a UTF-8 byte order mark (BOM).',array('wpcs','plugin_check'),1,1))return;
+        if($cursor===null&&substr($data,0,3)==="\xef\xbb\xbf"&&!$send('Generic.Files.ByteOrderMark.Found','error',7,
+            'The file contains a UTF-8 byte order mark (BOM).',array('wpcs','plugin_check'),1,1))return null;
         $line=1;$column=1;$previous=null;$previous2=null;$count=count($tokens);$attribute=0;$backtick=false;
+        $start=0;
+        if($cursor!==null){
+            $start=$cursor['i'];$line=$cursor['line'];$column=$cursor['column'];$previous=$cursor['previous'];
+            $previous2=$cursor['previous2'];$attribute=$cursor['attribute'];$backtick=$cursor['backtick'];
+        }
         $skipCall=array(T_FUNCTION,T_CONST,T_NEW,T_AS,T_OBJECT_OPERATOR,T_DOUBLE_COLON,T_PUBLIC,T_PROTECTED,T_PRIVATE,T_INSTEADOF,T_USE);
         if(defined('T_NULLSAFE_OBJECT_OPERATOR'))$skipCall[]=constant('T_NULLSAFE_OBJECT_OPERATOR');
-        for($i=0;$i<$count;++$i){
+        for($i=$start;$i<$count;++$i){
+            if($i>$start&&$pause!==null&&$pause())return array('i'=>$i,'line'=>$line,'column'=>$column,
+                'previous'=>$previous,'previous2'=>$previous2,'attribute'=>$attribute,'backtick'=>$backtick);
             if(($i&255)===0)$budget();
             $token=$tokens[$i];$kind=self::code($token);$value=is_array($token)?$token[1]:$token;
             $atLine=$line;$atColumn=$column;
@@ -73,14 +80,14 @@ final class PortableRules
             elseif($attribute&&$kind==='[')++$attribute;
             elseif($attribute&&$kind===']')--$attribute;
             elseif(!$attribute){
-                if($kind===T_EVAL&&!$send('Generic.PHP.ForbiddenFunctions.Found','error',7,'The use of function eval() is forbidden.',array('plugin_check'),$atLine,$atColumn))return;
-                if($kind===T_GOTO&&!$send('Generic.PHP.DiscourageGoto.Found','error',7,'The "goto" language construct should not be used.',array('wpcs','plugin_check'),$atLine,$atColumn))return;
+                if($kind===T_EVAL&&!$send('Generic.PHP.ForbiddenFunctions.Found','error',7,'The use of function eval() is forbidden.',array('plugin_check'),$atLine,$atColumn))return null;
+                if($kind===T_GOTO&&!$send('Generic.PHP.DiscourageGoto.Found','error',7,'The "goto" language construct should not be used.',array('wpcs','plugin_check'),$atLine,$atColumn))return null;
                 if($kind===chr(96)){
                     $backtick=!$backtick;
-                    if($backtick&&!$send('Generic.PHP.BacktickOperator.Found','error',7,'Use of the backtick operator is forbidden.',array('wpcs','plugin_check'),$atLine,$atColumn))return;
+                    if($backtick&&!$send('Generic.PHP.BacktickOperator.Found','error',7,'Use of the backtick operator is forbidden.',array('wpcs','plugin_check'),$atLine,$atColumn))return null;
                 }
-                if($kind===T_OPEN_TAG_WITH_ECHO&&!$send('Generic.PHP.DisallowShortOpenTag.EchoFound','error',7,'Short echo tags are discouraged by the WordPress coding standard.',array('wpcs','plugin_check'),$atLine,$atColumn))return;
-                if($kind===T_START_HEREDOC&&strpos($value,"<<<'")!==0&&!$send('PluginCheck.CodeAnalysis.Heredoc.NotAllowed','error',7,'Use of heredoc syntax (<<<) is not allowed; use standard strings or inline HTML instead.',array('plugin_check'),$atLine,$atColumn))return;
+                if($kind===T_OPEN_TAG_WITH_ECHO&&!$send('Generic.PHP.DisallowShortOpenTag.EchoFound','error',7,'Short echo tags are discouraged by the WordPress coding standard.',array('wpcs','plugin_check'),$atLine,$atColumn))return null;
+                if($kind===T_START_HEREDOC&&strpos($value,"<<<'")!==0&&!$send('PluginCheck.CodeAnalysis.Heredoc.NotAllowed','error',7,'Use of heredoc syntax (<<<) is not allowed; use standard strings or inline HTML instead.',array('plugin_check'),$atLine,$atColumn))return null;
                 if(self::isCallableToken($token)&&!in_array($previous,$skipCall,true)){
                     $name=strtolower(ltrim($value,'\\'));
                     if(strlen($name)>80||!preg_match('/\A[a-z_][a-z0-9_]*\z/D',$name)){$previous2=$previous;$previous=$kind;continue;}
@@ -97,11 +104,11 @@ final class PortableRules
                                 $ellipsis=$k<$count&&self::code($tokens[$k])===T_ELLIPSIS;
                                 if(!$ellipsis){
                                     foreach($rules[$name]??array() as $g)
-                                        if(!$send($g[0].'_'.$name,$g[1],$g[2],sprintf($g[4],$name),$g[5],$atLine,$atColumn))return;
-                                    if(isset($forbidden[$name])&&!$send('Generic.PHP.ForbiddenFunctions.Found','error',7,'The use of function '.$name.'() is forbidden.',array('plugin_check'),$atLine,$atColumn))return;
-                                    if(isset($discouraged[$name])&&!$send('Squiz.PHP.DiscouragedFunctions.Discouraged','warning',5,'The use of function '.$name.'() is discouraged.',array('plugin_check'),$atLine,$atColumn))return;
+                                        if(!$send($g[0].'_'.$name,$g[1],$g[2],sprintf($g[4],$name),$g[5],$atLine,$atColumn))return null;
+                                    if(isset($forbidden[$name])&&!$send('Generic.PHP.ForbiddenFunctions.Found','error',7,'The use of function '.$name.'() is forbidden.',array('plugin_check'),$atLine,$atColumn))return null;
+                                    if(isset($discouraged[$name])&&!$send('Squiz.PHP.DiscouragedFunctions.Discouraged','warning',5,'The use of function '.$name.'() is discouraged.',array('plugin_check'),$atLine,$atColumn))return null;
                                     if(isset($database[$name])&&
-                                        !$send('WordPress.DB.RestrictedFunctions.mysql_'.$name,'error',7,'Direct database function '.$name.'() found. Review the WordPress database abstraction API.',array('wpcs','plugin_check'),$atLine,$atColumn))return;
+                                        !$send('WordPress.DB.RestrictedFunctions.mysql_'.$name,'error',7,'Direct database function '.$name.'() found. Review the WordPress database abstraction API.',array('wpcs','plugin_check'),$atLine,$atColumn))return null;
                                 }
                             }
                         }
@@ -111,10 +118,11 @@ final class PortableRules
                     $j=$i+1;while($j<$count&&self::emptyToken($tokens[$j]))++$j;
                     if($j<$count&&$tokens[$j]==='('){++$j;while($j<$count&&self::emptyToken($tokens[$j]))++$j;}
                     if($j<$count&&self::code($tokens[$j])===T_VARIABLE&&in_array($tokens[$j][1],array('$_GET','$_POST','$_REQUEST','$_COOKIE','$_SERVER'),true)&&
-                        !$send('SiteInternals.DirectRequestOutputReview','warning',5,'Direct output of a request variable found. Review validation and context-appropriate escaping.',array('wpcs'),$atLine,$atColumn))return;
+                        !$send('SiteInternals.DirectRequestOutputReview','warning',5,'Direct output of a request variable found. Review validation and context-appropriate escaping.',array('wpcs'),$atLine,$atColumn))return null;
                 }
             }
             $previous2=$previous;$previous=$kind;
         }
+        return null;
     }
 }
