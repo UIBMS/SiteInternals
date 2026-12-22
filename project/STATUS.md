@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -12,15 +12,15 @@ Snapshot: 2026-12-21. Canonical on `main`. Verify live GitHub state before actin
 | Main / demo branch plugin version | 0.0.102 / 0.0.102; identical pinned product tree `204c38759376ddc903a9330b5361a52318fa397d` |
 | Software PRs | [#319](https://github.com/UIBMS/SiteInternals/pull/319) main; [#320](https://github.com/UIBMS/SiteInternals/pull/320) demo |
 | Applicable validation | No CI suite. Exact remote source, local PHP 7.4/8.4 controller and syntax, isolated PHP 8.4 fixture, 5/10/20/50 and severity pagination contract; exact package/recovery and read-only demo acceptance passed. Real host worker and live scan not verified. |
-| Live demo | v0.0.102 active at 22:14:24 UTC ([run 50911545443](https://github.com/UIBMS/SiteInternals/actions/runs/50911545443)); existing settings preserved; inline Inspector and filters verified; **0/15 eligible for safe worker attempt**, no scan performed. |
+| Live demo | v0.0.102 active at 22:14:24 UTC ([run 50911545443](https://github.com/UIBMS/SiteInternals/actions/runs/50911545443)); existing settings preserved; inline Inspector and filters verified; **0/15 eligible for safe worker attempt**, no scan performed. On 2026-12-22 a direct read-only cPanel terminal inspection confirmed bubblewrap absent/unavailable, user namespace limit 0, fixed PHP binary is CGI rather than CLI; browser refresh confirmed v0.0.102. |
 | Latest software handover | [PCI-04/05](handovers/PCI-04-05-2026-12-21.md) — official ruleset closure, isolated engine, inline UI, local evidence and live host readiness blocker |
 | Current Plugin Inspector work | PCI-01/02 [audit and local proof](handovers/PCI-01-02-2026-12-21.md), PCI-03 [controller](handovers/PCI-03-2026-12-21.md); PCI-04/05 [implemented and deployed](handovers/PCI-04-05-2026-12-21.md), limited official profile coverage, no supported worker confirmed on demo; production acceptance pending. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Identify and provision compatible demo host worker prerequisites with owner approval; verify native DB, sandbox and explicit single-plugin live scan before production acceptance. PCI-06 storage and PCI-07 Full Site Report remain separate; DIA-09 remains pending. |
+| Next proposed original milestone | Owner decision required: hosting provider must make a trusted sandbox available (and correct CLI discovery), or approve a revised shared-host-compatible isolation design. Do not weaken isolation or require root access for the general plugin. Verify native DB, sandbox and explicit single-plugin live scan before production acceptance. PCI-06 storage and PCI-07 Full Site Report remain separate; DIA-09 remains pending. |
 
 ## Working state
 
-- PCI-04/05 v0.0.102: owner-approved inline mockup and severity/5/10/20/50 pagination; pinned isolated rulesets, transient findings, explicit unsupported-host state. Demo active, no eligible worker, no live scan. See current handover.
+- PCI-04/05 v0.0.102: owner-approved inline mockup and severity/5/10/20/50 pagination; pinned isolated rulesets, transient findings, explicit unsupported-host state. Demo active, no eligible worker, no live scan. Real shared hosting prerequisite evidence recorded in handover. See current handover.
 
 - PM/SD v0.0.101: owner reported drift refusal after editing .htaccess and approved removing exact byte/prefix restriction on updates. Marker-scoped explicit writes regenerate only the owned section in place, preserving external WordPress/cache/third-party bytes and order. Missing complete markers can be recreated on explicit save; ambiguous markers/foreign nested sections remain protected. Separate active directive evidence comparison and activation verification/rollback retained; no automatic file rewrite on deployment. Owner live retry pending; see consolidated handover.
 
