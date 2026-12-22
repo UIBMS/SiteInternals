@@ -4,6 +4,8 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-22 | PCI optimization 2 | [Four-category model, incremental analysis and demo](PCI-OPTIMIZE-2-2026-12-22.md) |
+| 2026-12-22 | PCI optimization 1 | [Private reports and native rule efficiency](PCI-OPTIMIZE-1-2026-12-22.md) |
 | 2026-12-22 | PCI quality 2 | [Plugin quality presentation and promotion](PCI-QUALITY-2-2026-12-22.md) |
 | 2026-12-22 | PCI quality 1 | [PHP analysis, model and summary storage](PCI-QUALITY-1-2026-12-22.md) |
 | 2026-12-22 | CFG-02 | [Personal success notices and plugin inventory pagination](CFG-02-2026-12-22.md) |
