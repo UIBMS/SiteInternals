@@ -16,14 +16,16 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '7.4'
-          extensions: tokenizer, simplexml, xmlwriter, phar, zlib
+          extensions: tokenizer, simplexml, xmlwriter, zlib
           coverage: none
       - name: PHP 7.4 native library compatibility
         run: php -d memory_limit=128M -d disable_functions=exec,shell_exec,system,passthru,proc_open,popen,pcntl_exec project/verification/native-standards-proof.php
       - uses: shivammathur/setup-php@v2
+        if: always()
         with:
           php-version: '8.3'
-          extensions: tokenizer, simplexml, xmlwriter, phar, zlib
+          extensions: tokenizer, simplexml, xmlwriter, zlib
           coverage: none
       - name: PHP 8.3 native library compatibility
+        if: always()
         run: php -d memory_limit=128M -d disable_functions=exec,shell_exec,system,passthru,proc_open,popen,pcntl_exec project/verification/native-standards-proof.php

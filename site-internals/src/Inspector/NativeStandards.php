@@ -25,7 +25,7 @@ final class NativeStandards
 
     public static function available(): bool
     {
-        foreach(array('tokenizer','SimpleXML','xmlwriter','phar','zlib') as $extension)
+        foreach(array('tokenizer','SimpleXML','xmlwriter','zlib') as $extension)
             if(!extension_loaded($extension))return false;
         return is_readable(self::archive())&&is_callable('hash_file')&&is_callable('random_bytes');
     }
@@ -59,12 +59,55 @@ final class NativeStandards
         if(!mkdir($dir,0700))throw new \RuntimeException('Private temporary storage unavailable');
         register_shutdown_function(static function()use($dir){self::remove($dir);});
         try{
-            // The archive is immutable, checked against the exact upstream archive digest.
-            // Its entries were validated as ordinary files/directories before packaging.
-            $tar=new \PharData($archive);
-            if(!$tar->extractTo($dir))throw new \RuntimeException('Standards extraction failed');
+            self::unpack($archive,$dir);
         }catch(\Throwable $e){self::remove($dir);throw $e;}
         return $dir;
+    }
+
+    /** Read the pinned regular-file USTAR archive without Phar or external executables. */
+    private static function unpack(string $archive,string $dir): void
+    {
+        $stream=gzopen($archive,'rb');
+        if(!is_resource($stream))throw new \RuntimeException('Standards archive unavailable');
+        $read=static function(int $length)use($stream): string{
+            $bytes='';
+            while(strlen($bytes)<$length){
+                $part=gzread($stream,min(65536,$length-strlen($bytes)));
+                if(!is_string($part)||$part==='')throw new \RuntimeException('Incomplete standards archive');
+                $bytes.=$part;
+            }
+            return $bytes;
+        };
+        try{
+            for(;;){
+                $header=$read(512);
+                if($header===str_repeat("\0",512))break;
+                $name=rtrim(substr($header,0,100),"\0");
+                $prefix=rtrim(substr($header,345,155),"\0");
+                if($prefix!=='')$name=$prefix.'/'.$name;
+                if(substr($name,0,2)==='./')$name=substr($name,2);
+                $name=rtrim($name,'/');
+                $type=$header[156];$size=rtrim(substr($header,124,12)," \0");
+                if(!preg_match('/\A[0-7]+\z/D',$size)||!in_array($type,array('0',"\0",'5'),true))throw new \RuntimeException('Unsupported archive entry');
+                $length=(int)octdec($size);
+                if($length<0||$length>filesize($archive)*8)throw new \RuntimeException('Unsupported archive entry size');
+                if($name===''||$name==='.'){
+                    if($type!=='5'||$length!==0)throw new \RuntimeException('Unexpected archive root');
+                    continue;
+                }
+                if(!preg_match('/\A[A-Za-z0-9_.\/+ -]+\z/D',$name)||array_intersect(explode('/',$name),array('','.','..')))throw new \RuntimeException('Unsafe archive entry');
+                if($type==='5'){if($length!==0)throw new \RuntimeException('Unexpected directory content');continue;}
+                $data=$read($length);
+                $padding=(512-($length%512))%512;if($padding)$read($padding);
+                // Only trusted runtime source is needed; no upstream test/fixture PHP is written.
+                if(preg_match('~/(?:Tests|tests|Docs|docs|TestUtils)/~',$name))continue;
+                if(!preg_match('~\A(?:vendor/|phpcs-rulesets/)~',$name))continue;
+                if(!preg_match('/\.(?:php|xml|json)\z/i',$name))continue;
+                $path=$dir.'/'.$name;$parent=dirname($path);
+                if(!is_dir($parent)&&!mkdir($parent,0700,true))throw new \RuntimeException('Standards directory unavailable');
+                if(file_exists($path)||file_put_contents($path,$data,LOCK_EX)!==$length)throw new \RuntimeException('Standards file write failed');
+            }
+        }finally{gzclose($stream);}
     }
 
     private static function boot(): void
@@ -116,6 +159,18 @@ final class NativeStandards
             $profiles[$name]=array($config,$rules);
         }
         self::$profiles=$profiles;self::$failure=false;
+    }
+
+    /** Load rules before reading an inspected file; no target data participates in setup. */
+    public static function prepare(): void
+    {
+        $level=ob_get_level();ob_start();
+        $errors=error_reporting();$libxml=libxml_use_internal_errors(true);
+        try{self::boot();}
+        finally{
+            error_reporting($errors);libxml_clear_errors();libxml_use_internal_errors($libxml);
+            while(ob_get_level()>$level)ob_end_clean();
+        }
     }
 
     /** Inspect a PHP string with genuine upstream rule IDs and messages. */
