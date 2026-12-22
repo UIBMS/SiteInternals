@@ -19,7 +19,7 @@ final class CoreReportStore
     const COMPONENT_WORK_BYTES=524288;
     private $inspectionOnly;
     private $inspectionTable;
-    const INSPECTION_KEYS=array('inspection_job');
+    const INSPECTION_KEYS=array('inspection_job','quality_index');
     private $componentWorkOnly;
     private $componentWorkTable;
     private $componentOnly;
@@ -85,7 +85,7 @@ final class CoreReportStore
             ($this->inspectionOnly?(!is_multisite()&&ComponentAccess::allowed('components.plugins')):ComponentAccess::any());
     }
     private function limit(string $key): int
-    {if($this->inspectionOnly)return 16384;return $this->componentWorkOnly?($key==='maintenance'?16384:self::COMPONENT_WORK_BYTES):($this->componentOnly?(strpos($key,'inventory_')===0?131072:16384):($this->functionOnly?16384:($this->cronOnly?1024:self::MAX_BYTES)));}
+    {if($this->inspectionOnly)return $key==='quality_index'?2097152:16384;return $this->componentWorkOnly?($key==='maintenance'?16384:self::COMPONENT_WORK_BYTES):($this->componentOnly?(strpos($key,'inventory_')===0?131072:16384):($this->functionOnly?16384:($this->cronOnly?1024:self::MAX_BYTES)));}
     private function validKey(string $key): void
     { if (!in_array($key,$this->inspectionOnly?self::INSPECTION_KEYS:($this->componentWorkOnly?self::COMPONENT_WORK_KEYS:($this->componentOnly?self::COMPONENT_KEYS:($this->functionOnly?self::FUNCTION_KEYS:($this->cronOnly?self::CRON_KEYS:array_merge(self::KEYS,self::ADVISORY_KEYS,self::FILE_KEYS,self::RUN_KEYS,self::SECURITY_KEYS))))),true)) { throw new \InvalidArgumentException('Unknown report slot'); } }
     private function tableFor(string $key): string

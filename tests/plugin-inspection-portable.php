@@ -2,7 +2,7 @@
 // Synthetic disposable local source only, no WordPress runtime or CI.
 define('ABSPATH',__DIR__.'/');
 require __DIR__.'/../site-internals/src/Inspector/InspectionController.php';
-require __DIR__.'/../site-internals/src/Inspector/PortableInspectionWorker.php';
+require __DIR__.'/legacy-inspector/PortableInspectionWorker.php';
 use UIBMS\WPInternals\Inspector\{InspectionController,PortableInspectionWorker,InspectionWorkerFailure};
 $n=0;function yes($x,$label){global $n;++$n;if(!$x)throw new RuntimeException($label);}
 function fails(callable $fn,$reason){try{$fn();}catch(InspectionWorkerFailure $e){yes($e->reason()===$reason,'reason '.$e->reason().' expected '.$reason);return;}throw new RuntimeException('Unexpected success: '.$reason);}
@@ -55,3 +55,4 @@ try{
  $limits=$l;$limits['files']=1;fails(function()use($w,$target,$limits){$w->snapshot($target,$limits);},'limited');
  echo "$n portable source-as-data checks passed\n";
 }finally{foreach(scandir($root.'/a') as $f)if($f!=='.'&&$f!=='..')unlink($root.'/a/'.$f);rmdir($root.'/a');rmdir($root);}
+
