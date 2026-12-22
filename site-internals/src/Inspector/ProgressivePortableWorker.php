@@ -61,7 +61,7 @@ final class ProgressivePortableWorker
         $digest=$e['digest']??hash('sha256','directory');
         try{
             // PHP has no portable persistent directory cookie. Replay the stable directory cursor without retaining a full list.
-            for($i=0;$i<$old;++$i){self::need(readdir($dir)!==false,'stale');if(($i&4095)===0)self::need($this->remaining(),'limited');}
+            for($i=0;$i<$old;++$i){self::need(readdir($dir)!==false,'stale');}
             while($seen<64&&($seen===0||$this->remaining())){
                 $name=readdir($dir);if($name===false){$done=true;break;}++$e['offset'];++$seen;$digest=hash('sha256',$digest."\0".$name);
                 if($name==='.'||$name==='..')continue;
@@ -123,7 +123,7 @@ final class ProgressivePortableWorker
         }
         $digest=hash('sha256',$data);self::need($e['digest']===null||hash_equals($e['digest'],$digest),'stale');$e['digest']=$digest;
         // Reuse only an authenticated, unexpired analysis for this exact path, source and engine.
-        $cache=$store instanceof NativeProgressiveStore?$store->analysisCache():null;
+        $cache=($store instanceof NativeProgressiveStore||$store instanceof ParallelInspectionStore)?$store->analysisCache():null;
         $key=InspectionAnalysisCache::key($job['file'],$e['path'],$digest);
         $cached=$cache?$cache->get($key,$e['path']):null;
         if($cached!==null){$facts=$cached['facts'];$findings=$cached['rows'];++$job['cache_hits'];}
@@ -159,7 +159,7 @@ final class ProgressivePortableWorker
         $dir=@opendir($p);self::need(is_resource($dir),'unsupported');$done=false;
         $digest=$e['verify_digest']??hash('sha256','directory');
         try{
-            for($i=0;$i<$e['verify_offset'];++$i){self::need(readdir($dir)!==false,'stale');if(($i&4095)===0)self::need($this->remaining(),'limited');}
+            for($i=0;$i<$e['verify_offset'];++$i){self::need(readdir($dir)!==false,'stale');}
             for($n=0;$n<256&&($n===0||$this->remaining());++$n){
                 $name=readdir($dir);if($name===false){$done=true;break;}
                 ++$e['verify_offset'];self::need($e['verify_offset']<=$e['offset'],'stale');$digest=hash('sha256',$digest."\0".$name);
@@ -177,7 +177,8 @@ final class ProgressivePortableWorker
         try{
         // Request budget, not a scan lifetime/size limit. Commit each bounded unit.
         $seconds=(int)ini_get('max_execution_time');
-        $budget=$seconds>0?min(4.0,max(0.5,$seconds*0.15)):4.0;
+        // Size work to the host request window, not the total inspection duration.
+        $budget=$seconds>0?min(20.0,max(0.5,$seconds*0.65)):15.0;
         $this->until=hrtime(true)+(int)($budget*1000000000);
         if($job['phase']==='cleanup'){
             for($i=0;;++$i){if($store->cleanup($job['token']))break;if($i>=5||!$this->remaining())return;}

@@ -1,15 +1,19 @@
 /* PCI-05: explicit, transient per-plugin inspection; delegated events survive native fragment navigation.
- * No source execution, remote API, auto-start, replay, browser persistence or HTML from findings. */
+ * No source execution, remote API, auto-start, unsafe replay, browser persistence or HTML from findings. */
 (function(){
     'use strict';
     if(!window.fetch)return;
     const t=window.wpiInspectorUI||{};
     const state=new WeakMap(),sizes=new Set([5,10,20,50]);
-    let active=null,latestNative=null,exporting=null;
+    const active=new Map(),exporting=new WeakSet();
+    const runKey=panel=>panel.dataset.file+'\n'+panel.dataset.version;
+    const recoverable=new Set(['network','gateway','busy']);
+    const retryDelay=attempt=>Math.min(15000,500*Math.pow(2,Math.min(5,attempt)));
+    const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const q=(p,selector)=>p.querySelector(selector);
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
     const messages={};
-    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
+    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
     function endpoint(panel){
         const url=new URL(panel.dataset.endpoint,location.href);
         if(url.origin!==location.origin||!url.pathname.endsWith('/admin-post.php')||url.username||url.password||url.search||url.hash)throw Error('failed');
@@ -21,12 +25,22 @@
             wpi_plugin_version:panel.dataset.version,wpi_inspect_profile:panel.dataset.profile,
             wpi_inspect_token:token||'',wpi_inspect_nonce:nonce,...extra
         });
-        const response=await fetch(endpoint(panel),{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-            headers:{'Accept':'application/json'},body});
-        const text=await response.text();
+        const url=endpoint(panel);
+        let response,text;
+        try{
+            response=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'manual',
+                headers:{'Accept':'application/json'},body});
+            if(response.type==='opaqueredirect'||(response.status>=300&&response.status<400))throw Error('nonce');
+            text=await response.text();
+        }catch(error){throw Error(error.message==='nonce'?'nonce':'network');}
         if(text.length>2200000)throw Error('limited');
-        let packet;try{packet=JSON.parse(text);}catch(_){throw Error('failed');}
-        if(!packet||typeof packet.data!=='object'||!packet.data)throw Error('failed');
+        let packet;
+        try{packet=JSON.parse(text);}catch(_){
+            if([429,502,503,504].includes(response.status))throw Error('gateway');
+            if(response.status===401||response.status===403)throw Error('restricted');
+            throw Error('invalid_response');
+        }
+        if(!packet||typeof packet.data!=='object'||!packet.data)throw Error('invalid_response');
         if(!response.ok||packet.success!==true){
             const detail=packet.data.reason||packet.data.code;
             throw Error(Object.prototype.hasOwnProperty.call(messages,detail)?detail:'failed');
@@ -208,7 +222,7 @@
     async function exportReport(panel,button){
         const s=state.get(panel),select=q(panel,'[data-wpi-inspect-export-format]');
         const format=select&&select.value;
-        if(!s||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active||exporting)return;
+        if(!s||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active.has(runKey(panel))||exporting.has(panel))return;
         const r=s.report,total=r.errors+r.warnings;
         const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
             complete:r.complete===true,truncated:r.truncated===true,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
@@ -224,7 +238,7 @@
         }
         const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-class-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));
         const disabled=controls.map(el=>el.disabled);
-        s.loading=true;exporting=panel;controls.forEach(el=>{el.disabled=true;});
+        s.loading=true;exporting.add(panel);controls.forEach(el=>{el.disabled=true;});
         const status='[data-wpi-inspect-export-status]';
         set(panel,status,t.exporting);
         const parts=[];let bytes=0,count=0,errors=0;
@@ -295,41 +309,62 @@
             set(panel,status,t.export_ready);
         }catch(error){if(panel.isConnected&&state.get(panel)===s)set(panel,status,error.message==='export_large'?t.export_large:t.export_failed);}
         finally{
-            s.loading=false;exporting=null;
+            s.loading=false;exporting.delete(panel);
             if(panel.isConnected&&state.get(panel)===s)controls.forEach((el,i)=>{el.disabled=disabled[i];});
         }
     }
-    function replacePrior(panel){
-        if(latestNative&&latestNative!==panel&&latestNative.isConnected){
-            state.delete(latestNative);q(latestNative,'[data-wpi-inspect-results]').hidden=true;
-            q(latestNative,'[data-wpi-inspect-rows]').replaceChildren();set(latestNative,'[data-wpi-inspect-status]',t.replaced||t.not_inspected);set(latestNative,'[data-wpi-inspect-label]',t.again);
+    async function recoverRequest(panel,operation,token,nonce,extra={}){
+        let attempt=0;
+        for(;;){
+            try{return await request(panel,operation,token,nonce,extra);}
+            catch(error){
+                if(!recoverable.has(error.message))throw error;
+                set(panel,'[data-wpi-inspect-status]',t.reconnecting||t.running);
+                await delay(retryDelay(attempt++));
+            }
         }
-        latestNative=panel;
+    }
+    // A lost response is ambiguous. Read the committed cursor before retrying,
+    // and recover the final report via paging if the last batch already finished.
+    async function advanceSafely(panel,token,nonces,j,size){
+        try{return await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});}
+        catch(error){
+            if(!recoverable.has(error.message)||typeof nonces.status!=='string')throw error;
+            set(panel,'[data-wpi-inspect-status]',t.reconnecting||t.running);
+            await delay(retryDelay(0));
+            const status=await recoverRequest(panel,'status',token,nonces.status);
+            const current=status.job;
+            if(!current||current.token!==token||current.file!==panel.dataset.file||current.version!==panel.dataset.version||
+                !Number.isSafeInteger(current.generation)||current.generation<j.generation)throw Error('restricted');
+            const next=status.nonces||nonces;
+            if(status.code==='incomplete')return recoverRequest(panel,'page',token,next.page,{wpi_inspect_filter:'all',wpi_inspect_page:'1',wpi_inspect_size:String(size)});
+            if(status.code!=='ready')throw Error('restricted');
+            return {...status,recovered:true};
+        }
     }
     async function start(panel,button){
         if(!panel.dataset.nonce||button.disabled)return;
-        if(active||exporting){set(panel,'[data-wpi-inspect-status]',exporting?t.export_busy:t.wait);return;}
-        active=panel;button.disabled=true;
+        const key=runKey(panel);
+        if(active.has(key)||exporting.has(panel)){set(panel,'[data-wpi-inspect-status]',exporting.has(panel)?t.export_busy:t.wait);return;}
+        active.set(key,panel);button.disabled=true;
         const results=q(panel,'[data-wpi-inspect-results]');
         // Never retain an old result as if it were the new inspection.
         results.hidden=true;state.delete(panel);q(panel,'[data-wpi-inspect-rows]').replaceChildren();
         set(panel,'[data-wpi-inspect-status]',t.starting);
-        let token='',nonces=null,advanced=false;
+        let token='',nonces=null;
         try{
-            const ready=await request(panel,'start','',''+panel.dataset.nonce);
+            const ready=await recoverRequest(panel,'start','',''+panel.dataset.nonce);
             if(ready.code!=='ready'||!ready.job||!ready.nonces||typeof ready.nonces.advance!=='string'||
                 !/^[a-f0-9]{64}$/.test(ready.job.token)||ready.job.file!==panel.dataset.file||ready.job.version!==panel.dataset.version||ready.job.profile!==panel.dataset.profile)throw Error('failed');
-            token=ready.job.token;nonces=ready.nonces;replacePrior(panel);
-            // Do not advance an inspection for a fragment the user has left.
-            if(!panel.isConnected)return;
+            token=ready.job.token;nonces=ready.nonces;
+            // Keep the inspection alive across fragment navigation in the same document.
             set(panel,'[data-wpi-inspect-status]',t.running);
-            advanced=true;
             let data;
             {
                 let current=ready;
                 const size=Number(q(panel,'[data-wpi-inspect-size]').value);
                 if(!sizes.has(size))throw Error('failed');
-                while(panel.isConnected){
+                while(true){
                     const j=current.job;
                     if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='native'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
@@ -345,13 +380,11 @@
                         if(Number.isSafeInteger(j.cache_hits)&&j.cache_hits>0&&t.progress_reused)progress+=' · '+t.progress_reused.replace('%1$s',String(j.cache_hits));
                     }
                     set(panel,'[data-wpi-inspect-status]',progress);
-                    data=await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});
-                    if(!panel.isConnected)return;
+                    data=await advanceSafely(panel,token,nonces,j,size);
                     if(data.code==='incomplete')break;
-                    if(data.code!=='ready'||!data.job||data.job.generation<=j.generation)throw Error('failed');
+                    if(data.code!=='ready'||!data.job||(data.job.generation<j.generation||(data.job.generation===j.generation&&data.recovered!==true)))throw Error('failed');
                     current=data;if(data.nonces)nonces=data.nonces;
                 }
-                if(!panel.isConnected)return;
                 if(data&&data.nonces)nonces=data.nonces;
             }
             if(!panel.isConnected)return;
@@ -361,16 +394,16 @@
             set(panel,'[data-wpi-inspect-label]',t.again);
         }catch(error){
             if(panel.isConnected){
-                set(panel,'[data-wpi-inspect-status]',token&&advanced&&!['stale','unsupported','expired'].includes(error.message)?(t.paused||messages.failed):(messages[error.message]||messages.failed));
+                set(panel,'[data-wpi-inspect-status]',messages[error.message]||messages.failed);
                 set(panel,'[data-wpi-inspect-label]',t.inspect);
             }
-            // No retry or replay of an uncertain scan. A confirmed ready claim
-            // may be cancelled only before an advance has been attempted.
+            // A permanent source/layout error invalidates only this plugin's claim.
+            // Transient failures are reconciled through the committed status cursor.
             if(['stale','unsupported'].includes(error.message)&&token&&nonces&&typeof nonces.cancel==='string'){
                 try{await request(panel,'cancel',token,nonces.cancel);}catch(_){}
             }
         }finally{
-            active=null;button.disabled=false;
+            active.delete(key);button.disabled=false;
         }
     }
     document.addEventListener('click',event=>{
