@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.106", "Expected portable Plugin Inspector release.")
-    prior_versions = ("0.0.104",)
+    require(TARGET == "0.0.107", "Expected portable Plugin Inspector release.")
+    prior_versions = ("0.0.106",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1444,6 +1444,11 @@ def main():
                     require("wpi-plugin-vulnerability-details" in disclosure.get("class","").split()
                             and "open" not in disclosure,
                             "Vulnerability details must be present and collapsed by default.")
+                if version==TARGET:
+                    require(body.count(b"data-wpi-inspect-export-format")==len(groups)
+                            and body.count(b"data-wpi-inspect-export disabled")==len(groups)
+                            and all(body.count(('value="'+fmt+'"').encode())>=len(groups) for fmt in ("csv","json","markdown")),
+                            "Inspector export format controls unavailable.")
                 require(set(path_values)==groups,"Plugin path preferences missing.")
                 return found,path_values
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
