@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-22 | CFG-01 | [Configurable Inspector defaults and cleanup backlog](CFG-01-2026-12-22.md) |
 | 2026-12-22 | PCI-05.2 | [Progressive AJAX Plugin Inspector](PCI-05-2-2026-12-22.md) |
 | 2026-12-22 | PCI-05.1 | [Portable Plugin Inspector for shared hosting](PCI-05-1-2026-12-22.md) |
 | 2026-12-21 | PCI-04/05 | [Official ruleset worker and paginated inline Plugin Inspector](PCI-04-05-2026-12-21.md) |

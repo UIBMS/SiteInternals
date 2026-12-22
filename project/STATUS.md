@@ -8,19 +8,21 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-05.2 — v0.0.104 progressive AJAX portable inspection without fixed whole-package/total-findings caps |
-| Main / demo branch plugin version | 0.0.104 / 0.0.104; identical pinned product tree `3ec8d42dad388be95b2b0c09db8e9c2e84032e0f` (branch versions are not live installation evidence) |
-| Software PRs | [#330](https://github.com/UIBMS/SiteInternals/pull/330) main; [#331](https://github.com/UIBMS/SiteInternals/pull/331) demo |
-| Applicable validation | No CI suite. PHP 7.4.33 and 8.4.27 syntax and focused fixtures: 1,207 PHP files, 25 MiB asset, 13,411 exact findings; cross-request resume, replay, actor binding, source drift, idle lease and server pages. Original 32 controller and 16 portable checks per version, JS syntax and pagination fixtures, Python deployment syntax. Native WordPress DB runtime and v0.0.104 live scan not exercised; owner verifies the UI and live inspection. |
+| Latest software batch | CFG-01 — v0.0.105 personal Plugin Inspector default findings per page; first recurring hard-coded cleanup batch |
+| Main / demo branch plugin version | 0.0.105 / 0.0.104; main product tree `b9fc52a259403a63b580e60a4fad693b491d90cb` pending separate owner-approved promotion |
+| Software PRs | [#333](https://github.com/UIBMS/SiteInternals/pull/333) main; no demo promotion |
+| Applicable validation | No CI suite. PHP 7.4 and 8.4 syntax, focused mocked settings persistence and authorization/render checks, original/progressive JS pagination fixtures, local ZIP byte integrity. Historical Infrastructure fixture lacks wp_unslash stub; real WordPress DB/interaction not verified. |
 | Live demo | [Run 51009729862 attempt 2](https://github.com/UIBMS/SiteInternals/actions/runs/51009729862/attempts/2): v0.0.104 active on btcy.eu at 08:26:05 UTC; exact pinned archive, settings preserved, 15/15 eligible; no live scan. Attempt 1 stopped before credential submission/upload: configured login form absent. Owner live progressive acceptance pending. |
-| Latest software handover | [PCI-05.2](handovers/PCI-05-2-2026-12-22.md) — progressive portable inspection and delivery evidence |
+| Latest software handover | [CFG-01](handovers/CFG-01-2026-12-22.md) — configurable Inspector default and ordered cleanup backlog |
 | Current Plugin Inspector work | PCI-01/02 audit and proof, PCI-03 controller, PCI-04/05 official isolated profiles and inline UI, PCI-05.1 portable coverage, PCI-05.2 progressive default portable mode. Portable coverage is explicitly limited; isolated official mode retains its own original limits. PCI-06/07/08 remain separate. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner verifies v0.0.104 progressive Plugin Inspector in demo. PCI-06 history, PCI-07 Full Site Report and PCI-08 comprehensive release acceptance remain separate; DIA-09 remains pending. |
+| Next proposed original milestone | Recurring cleanup CFG-02 (personal display defaults); latest demo v0.0.104 owner scan acceptance remains pending; separate authorization for v0.0.105 promotion. PCI-06/07/08 and DIA-09 remain separate. |
 
 ## Working state
 
-- PCI-05.2 v0.0.104: progressive source-as-data portable scan with transactional database cursor/findings, real progress, explicit resume, server-side filtered pagination and no fixed aggregate caps; bounded slices and adaptive single-file safety still apply. No full official coverage claim, no live scan or CI suite. See current handover.
+- CFG-01 v0.0.105 main merged: Settings > Information display > Inspector default page size (10 default; 5/10/20/50). Reuses personal site preference record and existing save/restore; no demo promotion. [Cleanup backlog and acceptance](handovers/CFG-01-2026-12-22.md).
+
+- PCI-05.2 v0.0.104: progressive source-as-data portable scan with transactional database cursor/findings, real progress, explicit resume, server-side filtered pagination and no fixed aggregate caps; bounded slices and adaptive single-file safety still apply. No full official coverage claim, no live scan or CI suite. See [PCI-05.2](handovers/PCI-05-2-2026-12-22.md).
 
 - PCI-05.1 v0.0.103: shared-host-first correction; native PHP source-as-data scan with fixed selected lexical rules and explicit limited coverage; optional isolated official engine unchanged. No shell, PHP CLI, Python, OS sandbox or Composer needed for portable mode. Existing approved disclosure and filters retained. v0.0.103 active on btcy.eu at 06:52:18 UTC, [run 50993415319 attempt 3](https://github.com/UIBMS/SiteInternals/actions/runs/50993415319/attempts/3); settings preserved, 15/15 eligible; the deployment verifier did not scan because the fixed candidate did not match. Subsequent scan-only runs [50994864884](https://github.com/UIBMS/SiteInternals/actions/runs/50994864884) and [50995358254](https://github.com/UIBMS/SiteInternals/actions/runs/50995358254) stopped before credentials/scan (login form absent). Authorized browser scan subsequently succeeded (13 PHP files, 0 errors, 2 warnings; limited portable coverage). See [PCI-05.1](handovers/PCI-05-1-2026-12-22.md).
 
@@ -138,6 +140,8 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 - CI artifacts have seven-day intermediate retention. Account-level branch protection and measured CI billing savings remain unverified. GPL-2.0-or-later accepted; public release, naming clearance and support claims remain unresolved.
 
 ## Next exact action
+
+Resume CFG-02 from the [cleanup backlog](handovers/CFG-01-2026-12-22.md). No autonomous demo promotion.
 
 Owner reviews the v0.0.104 Plugins page on demo and explicitly inspects the formerly failing plugin himself now that deployment is confirmed; no assistant-initiated live scan. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
