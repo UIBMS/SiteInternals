@@ -7,6 +7,7 @@ require_once __DIR__.'/PluginInspection.php';
 use UIBMS\WPInternals\Inspector\InspectionController;
 use UIBMS\WPInternals\Support\InspectionPagination;
 use UIBMS\WPInternals\Inspector\ProgressivePortableWorker;
+use UIBMS\WPInternals\Inspector\FindingAssessment;
 
 /** Existing plugin disclosure; lazy user-initiated read-only analysis only. */
 final class PluginInspectionView
@@ -42,18 +43,29 @@ final class PluginInspectionView
                     <div class="wpi-inspect-result-source"><span class="wpi-inspect-status-pill" data-wpi-inspect-summary></span><strong data-wpi-inspect-source><?php esc_html_e('WordPress Coding Standards · Plugin Check (static)','site-internals'); ?></strong></div>
                     <span class="wpi-muted" data-wpi-inspect-identity></span>
                 </div>
-                <p class="wpi-muted wpi-inspect-note"><?php esc_html_e('Coding-standard findings are not confirmed vulnerabilities. No source files are modified.','site-internals'); ?></p>
+                <p class="wpi-muted wpi-inspect-note"><?php esc_html_e('Static observations are not automatically vulnerabilities. Documented exceptions remain reviewable; only verified local evidence is accepted. No source files are modified.','site-internals'); ?></p>
                 <p class="wpi-inspect-coverage" data-wpi-inspect-coverage hidden></p>
+                <p class="wpi-muted" data-wpi-inspect-counts></p>
                 <div class="wpi-inspect-findings-heading">
                     <h3><?php esc_html_e('Findings','site-internals'); ?></h3>
                     <div class="wpi-inspect-filters" role="group" aria-label="<?php esc_attr_e('Filter findings','site-internals'); ?>">
                         <button type="button" data-wpi-inspect-filter="all" aria-pressed="true"><?php esc_html_e('All','site-internals'); ?></button>
-                        <button type="button" data-wpi-inspect-filter="error" aria-pressed="false"><?php esc_html_e('Errors','site-internals'); ?></button>
-                        <button type="button" data-wpi-inspect-filter="warning" aria-pressed="false"><?php esc_html_e('Warnings','site-internals'); ?></button>
+                        <?php foreach(self::statusLabels() as $id=>$label): ?>
+                        <button type="button" data-wpi-inspect-filter="<?php echo esc_attr('status_'.$id); ?>" aria-pressed="false"><?php echo esc_html($label); ?></button>
+                        <?php endforeach; ?>
+                        <select data-wpi-inspect-class-filter aria-label="<?php esc_attr_e('Filter by category or severity','site-internals'); ?>">
+                            <option value="all"><?php esc_html_e('Category or severity','site-internals'); ?></option>
+                            <optgroup label="<?php esc_attr_e('Category','site-internals'); ?>">
+                                <?php foreach(self::categoryLabels() as $id=>$label): ?><option value="<?php echo esc_attr('category_'.$id); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?>
+                            </optgroup>
+                            <optgroup label="<?php esc_attr_e('Severity','site-internals'); ?>">
+                                <?php foreach(self::severityLabels() as $id=>$label): ?><option value="<?php echo esc_attr('severity_'.$id); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?>
+                            </optgroup>
+                        </select>
                     </div>
                 </div>
                 <div class="wpi-inspect-table-wrap"><table class="wpi-inspect-table">
-                    <thead><tr><th scope="col"><?php esc_html_e('Severity','site-internals'); ?></th><th scope="col"><?php esc_html_e('Finding','site-internals'); ?></th><th scope="col"><?php esc_html_e('File / line','site-internals'); ?></th></tr></thead>
+                    <thead><tr><th scope="col"><?php esc_html_e('Category / severity / status','site-internals'); ?></th><th scope="col"><?php esc_html_e('Finding','site-internals'); ?></th><th scope="col"><?php esc_html_e('File / line','site-internals'); ?></th></tr></thead>
                     <tbody data-wpi-inspect-rows></tbody>
                 </table></div>
                 <div class="wpi-inspect-pagination">
@@ -72,6 +84,7 @@ final class PluginInspectionView
                             <option value="csv">CSV</option>
                             <option value="json">JSON</option>
                             <option value="markdown">Markdown</option>
+                            <option value="html">HTML</option>
                         </select>
                         <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-export disabled><?php esc_html_e('Export','site-internals'); ?></button>
                         <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
@@ -83,9 +96,30 @@ final class PluginInspectionView
         <?php
     }
 
+    public static function categoryLabels(): array
+    {return PluginQuality::categories()+['php_validation'=>__('PHP syntax validation','site-internals')];}
+
+    public static function statusLabels(): array
+    {return ['confirmed'=>__('Confirmed','site-internals'),'review'=>__('Requires Review','site-internals'),'exception'=>__('Justified Exception','site-internals')];}
+
+    public static function severityLabels(): array
+    {return ['critical'=>__('Critical','site-internals'),'high'=>__('High','site-internals'),'moderate'=>__('Moderate','site-internals'),'low'=>__('Low','site-internals'),'informational'=>__('Informational','site-internals')];}
+
     public static function strings(): array
     {
         return array(
+             'categories'=>self::categoryLabels(),
+            'statuses'=>self::statusLabels(),
+            'levels'=>self::severityLabels(),
+            'basis'=>['hash_only_serialization'=>__('Serialized data is used directly as digest input. No deserialization at this location.','site-internals'),
+                'strict_binary_unpack'=>__('Strict base64 decoding directly into an unsigned byte array.','site-internals'),
+                'deterministic_static'=>__('Directly verifiable static observation.','site-internals'),
+                'documented_review'=>__('Documented exception; contextual verification is still required.','site-internals'),
+                'context_required'=>__('Contextual verification is required.','site-internals')],
+            'counts'=>__('%1$s unique observations · %2$s duplicate profile observations consolidated · %3$s documented annotations (not all validated)','site-internals'),
+            'raw'=>__('Original scanner evidence','site-internals'),
+            'confirmed_findings'=>__('Confirmed static findings','site-internals'),
+            'no_confirmed'=>__('No confirmed findings in evaluated checks','site-internals'),
             'starting'=>__('Preparing inspection…','site-internals'),
             'running'=>__('Inspecting plugin…','site-internals'),
             /* translators: %1$s number of evaluated PHP files, %2$s number of findings. */
@@ -109,7 +143,7 @@ final class PluginInspectionView
             'complete'=>__('Complete','site-internals'),
             'incomplete'=>__('Partial static scan','site-internals'),
             'static_complete'=>__('Static scan completed','site-internals'),
-            'static_scope'=>__('Six upstream rules are excluded; local checks cover common cases. Cosmetic formatting checks are excluded. Runtime and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
+            'static_scope'=>__('Six upstream rules are excluded; local checks cover common cases. Cosmetic formatting checks are excluded. Runtime, cross-version compatibility, and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
             'review'=>__('Review recommended','site-internals'),
             'clear'=>__('No findings in evaluated checks','site-internals'),
             'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),

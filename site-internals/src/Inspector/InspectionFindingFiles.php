@@ -3,6 +3,7 @@ namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/InspectionScratch.php';
+require_once __DIR__.'/FindingAssessment.php';
 
 /**
  * Private JSON lines plus fixed-width offset indexes. MySQL stores no finding rows.
@@ -12,7 +13,6 @@ require_once __DIR__.'/InspectionScratch.php';
 final class InspectionFindingFiles
 {
     const MAX_BYTES=268435456;
-    private const NAMES=['rows','all','error','warning'];
     private $folder,$handles=[],$cursor,$writable=false;
 
     public function __construct(string $root,string $token,array $job)
@@ -23,6 +23,13 @@ final class InspectionFindingFiles
         foreach([$errors,$warnings,$bytes] as $n)if(!is_int($n)||$n<0)throw new \RuntimeException('Invalid report cursor');
         if($bytes>self::MAX_BYTES||$errors+$warnings>intdiv(self::MAX_BYTES,8))throw new \RuntimeException('Invalid report extent');
         $this->cursor=['rows'=>$bytes,'all'=>8*($errors+$warnings),'error'=>8*$errors,'warning'=>8*$warnings];
+        if(isset($job['filter_counts'])){
+            if(array_keys($job['filter_counts'])!==array_keys(FindingAssessment::counts()))throw new \RuntimeException('Invalid filter cursor');
+            foreach($job['filter_counts'] as $name=>$n){
+                if(!is_int($n)||$n<0||$n>$errors+$warnings)throw new \RuntimeException('Invalid filter extent');
+                $this->cursor[$name]=8*$n;
+            }
+        }
     }
 
     private function open(bool $write): void
@@ -31,7 +38,7 @@ final class InspectionFindingFiles
         $this->writable=$write;
         InspectionScratch::directory($this->folder,$write);
         try{
-            foreach(self::NAMES as $name){
+            foreach(array_keys($this->cursor) as $name){
                 $h=InspectionScratch::open($this->folder.'/'.$name,$write&&$this->cursor[$name]===0);
                 $this->handles[$name]=$h;$stat=fstat($h);
                 if(!$stat||$stat['size']<$this->cursor[$name])throw new \RuntimeException('Committed finding bytes missing');
@@ -58,7 +65,7 @@ final class InspectionFindingFiles
         if(!$rows)return;
         $this->open(true);
         foreach(array_chunk($rows,64) as $group){
-            $data='';$indexes=['all'=>'','error'=>'','warning'=>''];
+            $data='';$indexes=array_fill_keys(array_slice(array_keys($this->cursor),1),'');
             foreach($group as $row){
                 $type=$row['type']??null;
                 if(!in_array($type,['error','warning'],true))throw new \RuntimeException('Invalid finding type');
@@ -66,7 +73,11 @@ final class InspectionFindingFiles
                 if(!is_string($encoded)||strlen($encoded)>32768)throw new \RuntimeException('Invalid finding payload');
                 $offset=$this->cursor['rows']+strlen($data);
                 $index=pack('J',$offset);
-                $indexes['all'].=$index;$indexes[$type].=$index;
+                $filters=count($this->cursor)>4?FindingAssessment::rowFilters($row):['all',$type];
+                foreach($filters as $filter){
+                    if(!array_key_exists($filter,$indexes))throw new \RuntimeException('Invalid finding filter');
+                    $indexes[$filter].=$index;
+                }
                 $data.=$encoded."\n";
             }
             if($this->cursor['rows']+strlen($data)>self::MAX_BYTES)throw new InspectionWorkerFailure('limited');
@@ -77,17 +88,18 @@ final class InspectionFindingFiles
         }
     }
 
-    public function checkpoint(int $errors,int $warnings): int
+    public function checkpoint(int $errors,int $warnings,array $counts=[]): int
     {
         if($this->cursor['error']!==8*$errors||$this->cursor['warning']!==8*$warnings||
             $this->cursor['all']!==8*($errors+$warnings))throw new \RuntimeException('Finding cursor mismatch');
+        foreach(array_slice($this->cursor,4,null,true) as $name=>$bytes)if(!isset($counts[$name])||8*$counts[$name]!==$bytes)throw new \RuntimeException('Filter cursor mismatch');
         foreach($this->handles as $h)if(!fflush($h))throw new \RuntimeException('Report flush failed');
         return $this->cursor['rows'];
     }
 
     public function page(string $filter,int $offset,int $size): array
     {
-        if(!in_array($filter,['all','error','warning'],true)||$offset<0||$size<1||$size>50)throw new \RuntimeException('Invalid page');
+        if($filter==='rows'||!array_key_exists($filter,$this->cursor)||$offset<0||$size<1||$size>50)throw new \RuntimeException('Invalid page');
         $count=min($size,max(0,intdiv($this->cursor[$filter],8)-$offset));
         if(!$count)return [];
         $this->open(false);
@@ -102,7 +114,7 @@ final class InspectionFindingFiles
             $line=fgets($data,32770);
             if(!is_string($line)||substr($line,-1)!=="\n"||ftell($data)>$this->cursor['rows'])throw new \RuntimeException('Incomplete report row');
             $row=json_decode($line,true,16);
-            if(!is_array($row)||($filter!=='all'&&($row['type']??null)!==$filter))throw new \RuntimeException('Invalid report row');
+            if(!is_array($row)||($filter!=='all'&&!in_array($filter,count($this->cursor)>4?FindingAssessment::rowFilters($row):[$row['type']??null],true)))throw new \RuntimeException('Invalid report row');
             $rows[]=$row;
         }
         return $rows;
@@ -123,7 +135,7 @@ final class InspectionFindingFiles
         foreach($entries as $name){
             if($name==='report-'.$keep||!preg_match('/\Areport-[a-f0-9]{64}\z/D',$name))continue;
             $dir=InspectionScratch::directory($root.'/'.$name,false);
-            foreach(self::NAMES as $file){
+            foreach(array_merge(['rows'],FindingAssessment::filters()) as $file){
                 $path=$dir.'/'.$file;
                 if(!file_exists($path)&&!is_link($path))continue;
                 $h=InspectionScratch::open($path,false);fclose($h);

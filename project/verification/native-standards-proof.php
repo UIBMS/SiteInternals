@@ -45,7 +45,7 @@ final class MemoryProgress implements ProgressiveWorkStore {
     function append(string $token,int $kind,array $rows): void{foreach($rows as $e)$this->rows[++$this->id]=array('token'=>$token,'kind'=>$kind,'done'=>false,'entry'=>$e);}
     function next(string $token,bool $verify,int $after=0): ?array{foreach($this->rows as $id=>$row)if($id>$after&&$row['token']===$token&&$row['kind']===1&&($verify||!$row['done']))return array('id'=>$id,'entry'=>$row['entry']);return null;}
     function update(string $token,int $id,array $entry,bool $done): void{if($this->rows[$id]['token']!==$token)throw new RuntimeException('Invalid token');$this->rows[$id]['entry']=$entry;$this->rows[$id]['done']=$done;}
-    function findings(string $token,string $filter,int $offset,int $size): array{$found=array();foreach($this->rows as $row)if($row['token']===$token&&$row['kind']===2&&($filter==='all'||$row['entry']['type']===$filter))$found[]=$row['entry'];return array_slice($found,$offset,$size);}
+    function findings(string $token,string $filter,int $offset,int $size): array{$found=array();foreach($this->rows as $row)if($row['token']===$token&&$row['kind']===2&&in_array($filter,\UIBMS\WPInternals\Inspector\FindingAssessment::rowFilters($row['entry']),true))$found[]=$row['entry'];return array_slice($found,$offset,$size);}
 }
 
 
@@ -66,7 +66,7 @@ try{
     if($r['code']!=='incomplete'||$r['report']['php_files']!==2||$r['report']['skipped']!==0||$r['report']['total']<5)
         throw new RuntimeException('Progressive native findings failed: '.json_encode($r));
     if($r['job']['php_discovered']!==2||$r['job']['dirs_pending']!==0||$r['job']['scan_ms']<0)throw new RuntimeException('Scan progress counters incorrect');
-    if(empty($r['report']['assessment']['review']) || $r['report']['assessment']['score']>79 || !is_int($r['report']['assessment']['score']))throw new RuntimeException('Quality not bound to progressive report');
+    if(empty($r['report']['assessment']['review']) || empty($r['report']['assessment']['provisional']) || !is_int($r['report']['assessment']['score']))throw new RuntimeException('Quality not bound to progressive report');
     $page=$call('page',$token,0,'all',1,5);
     if($page['report']['total']!==$r['report']['total']||count($page['report']['findings'])!==5||$page['job']['profile']!=='native')
         throw new RuntimeException('Paged native results failed');
@@ -91,16 +91,18 @@ PHP;
 $f=[];$r=QualityRules::inspect($source,'x.php',$f);
 checkQuality(count(array_unique(array_column($r,'code')))===5 && $f['unknown']===1);
 $j=['file'=>'x.php','version'=>'1','skipped'=>0,'unsafe'=>0,'php_files'=>1];
+$r=\UIBMS\WPInternals\Inspector\FindingAssessment::classify($source,$r);
 QualityScore::collect($j,$f,$r,'x.php',hash('sha256',$source));
 $a=QualityScore::finish($j,100);
-checkQuality($a['marks']['security']===null && $a['marks']['performance']<100 && $a['marks']['maintainability']<100);
+checkQuality($a['marks']['security']===100 && $a['marks']['performance']===100 && $a['marks']['maintainability']<100 && $a['marks']['conventions']<100 && $a['marks']['compatibility']===null);
 $history=[];
 for($i=0;$i<5;$i++){$a['time']=$i;$history=QualityScore::remember($history,$a);}
 checkQuality(array_column(reset($history),'time')===[4,3,2]);
-$j['skipped']=1;checkQuality(QualityScore::finish($j,100)['score']===null);
+$j['skipped']=1;checkQuality(QualityScore::finish($j,100)['partial']===true);
 $r=QualityRules::inspect('<?php echo ;','broken.php',$f);
 checkQuality($f['syntax'] && $r[0]['code']==='UIBMS.PHP.Syntax');
 $broken=['file'=>'broken.php','version'=>'1','skipped'=>0,'unsafe'=>0,'php_files'=>1];
+$r=\UIBMS\WPInternals\Inspector\FindingAssessment::classify('<?php echo ;',$r);
 QualityScore::collect($broken,$f,$r,'broken.php',hash('sha256','broken'));
 checkQuality($r[0]['category']==='php_validation'&&QualityScore::finish($broken,100)['score']===null);
 $r=QualityRules::inspect('<?php wp_cache_set(1,2,3,5*MINUTE_IN_SECONDS); $a=[["x"=>1],["x"=>2]];','ok.php',$f);
@@ -141,9 +143,9 @@ checkQuality( $stored==$a && PluginQuality::read('other.php')===null && $wpdb->r
 checkQuality(!PluginQuality::stale($stored,'1') && PluginQuality::stale($stored,'2'));
 checkQuality(PluginQuality::read('old.php')===$legacy&&PluginQuality::stale($legacy,'1')&&PluginQuality::label($legacy,'1')==='Outdated');
 ob_start();PluginQuality::render($stored,'1');$html=ob_get_clean();
-checkQuality(substr_count($html,'data-quality-key=')===4 && strpos($html,'Saved ')!==false);
+checkQuality(substr_count($html,'data-quality-key=')===6 && strpos($html,'Saved ')!==false);
 PluginQuality::register();
 ob_start();$hooks['manage_plugins_custom_column']('uibms_wpi_quality','x.php',['Version'=>'2']);$link=ob_get_clean();
 checkQuality(strpos($link,'Outdated')!==false && strpos($link,'#wpi-plugin-'.hash('sha256','x.php'))!==false);
 $access=false;checkQuality(PluginQuality::read('x.php')===null);
-echo "Saved marks, scoped read, native link and four-category rendering passed.".PHP_EOL;
+echo "Saved marks, scoped read, native link and six-category rendering passed.".PHP_EOL;

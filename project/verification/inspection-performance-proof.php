@@ -3,7 +3,7 @@
 define('ABSPATH',dirname(__DIR__,2).'/wordpress-fixture/');
 require dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionController.php';
 require dirname(__DIR__,2).'/site-internals/src/Inspector/ProgressiveInspectionController.php';
-use UIBMS\WPInternals\Inspector\{InspectionScratch,InspectionFindingFiles,NativeStandards,NativeProgressiveStore};
+use UIBMS\WPInternals\Inspector\{InspectionScratch,InspectionFindingFiles,NativeStandards,NativeProgressiveStore,FindingAssessment};
 function requireProof($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 $scope=$argv[1]??hash('sha256','disposable-performance-proof');
 $root=InspectionScratch::root($scope);
@@ -59,12 +59,14 @@ function get_current_blog_id(){return 1;}
 $db=new class {public $prefix='wp_fixture_';public function query($sql){throw new LogicException('Finding written to SQL');}};
 $native=new NativeProgressiveStore($db);
 $ref=new ReflectionClass($native);
-foreach(['root'=>$root,'job'=>['schema'=>6,'token'=>$token,'report_bytes'=>0,'errors'=>0,'warnings'=>0]] as $key=>$value){
+foreach(['root'=>$root,'job'=>['schema'=>7,'token'=>$token,'report_bytes'=>0,'errors'=>0,'warnings'=>0,'filter_counts'=>FindingAssessment::counts()]] as $key=>$value){
     $property=$ref->getProperty($key);$property->setAccessible(true);$property->setValue($native,$value);
 }
-$native->append($token,2,[$rows[0],$rows[1]]);
+$classified=array_map(static function($r){return $r+['category'=>'security','status'=>'review','level'=>'high'];},[$rows[0],$rows[1]]);
+$native->append($token,2,$classified);
+$counts=FindingAssessment::counts();$counts['category_security']=$counts['status_review']=$counts['severity_high']=2;
 $property=$ref->getProperty('spool');$property->setAccessible(true);$spool=$property->getValue($native);
-requireProof($spool->checkpoint(1,1)>0&&count($native->findings($token,'all',0,5))===2,'native file dispatch failed');
+requireProof($spool->checkpoint(1,1,$counts)>0&&count($native->findings($token,'all',0,5))===2,'native file dispatch failed');
 $spool->close();
 InspectionFindingFiles::cleanup($root,str_repeat('0',64));
 echo "Native store dispatch writes findings to files without SQL.\n";
@@ -73,6 +75,7 @@ use UIBMS\WPInternals\Inspector\InspectionAnalysisCache;
 $cache=new InspectionAnalysisCache($root,'fixture-cache-key');
 $key=InspectionAnalysisCache::key('fixture/fixture.php','a.php',hash('sha256','source-a'));
 $cacheRow=['type'=>'error','file'=>'a.php','code'=>'Fixture.Rule','line'=>1,'column'=>1,'severity'=>5,'message'=>'Evidence','profiles'=>['wpcs']];
+$cacheRow=FindingAssessment::classify('<?php echo 1;',[$cacheRow])[0];
 $facts=['lines'=>1,'unknown'=>0,'syntax'=>false,'security'=>false,'performance'=>false];
 $cache->put($key,$facts,[$cacheRow]);
 requireProof($cache->get($key,'a.php')===['facts'=>$facts,'rows'=>[$cacheRow]],'cache hit');

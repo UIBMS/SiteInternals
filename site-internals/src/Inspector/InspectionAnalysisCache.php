@@ -45,7 +45,9 @@ final class InspectionAnalysisCache
                 if(!is_array($row)||($row['file']??null)!==$relative||!in_array($row['type']??null,['error','warning'],true)||
                     !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||
                     !is_string($row['message']??null)||!is_int($row['severity']??null)||!is_int($row['line']??null)||!is_int($row['column']??null)||
-                    !is_array($row['profiles']??null))return null;
+                    !is_array($row['profiles']??null)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||
+                    !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true)||
+                    !is_bool($row['documented']??null)||!is_string($row['basis']??null)||!is_array($row['evidence']??null))return null;
             }
             return ['facts'=>$facts,'rows'=>$item['rows']];
         }catch(\Throwable $e){return null;}
