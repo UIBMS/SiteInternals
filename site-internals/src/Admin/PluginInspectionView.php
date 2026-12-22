@@ -91,6 +91,13 @@ final class PluginInspectionView
             /* translators: %1$s number of evaluated PHP files, %2$s number of findings. */
             'progress'=>__('Inspecting… %1$s PHP files · %2$s findings','site-internals'),
             'verifying'=>__('Verifying inspected source…','site-internals'),
+            'preparing_storage'=>__('Preparing inspection and removing prior temporary records…','site-internals'),
+            /* translators: %1$s processed files, %2$s total discovered PHP files (only when known), %3$s findings. */
+            'progress_total'=>__('Inspecting… %1$s / %2$s PHP files · %3$s findings','site-internals'),
+            /* translators: %1$s number of seconds of active PHP scanning, %2$s processed files per second. */
+            'progress_rate'=>__('%1$s s active · %2$s files/s','site-internals'),
+            'progress_eta'=>__('Approx. %1$s s of scanning remaining','site-internals'),
+            'progress_reused'=>__('%1$s cached file results reused','site-internals'),
             'paused'=>__('Inspection paused. Select Inspect plugin to resume the last saved batch.','site-internals'),
             'replaced'=>__('Another inspection has replaced these temporary results.','site-internals'),
             'page_failed'=>__('Findings page unavailable. Select Inspect plugin to start again.','site-internals'),
@@ -102,7 +109,7 @@ final class PluginInspectionView
             'complete'=>__('Complete','site-internals'),
             'incomplete'=>__('Partial static scan','site-internals'),
             'static_complete'=>__('Static scan completed','site-internals'),
-            'static_scope'=>__('Six upstream rules require safe local alternatives. Cosmetic formatting checks are excluded. Runtime and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
+            'static_scope'=>__('Six upstream rules are excluded; local checks cover common cases. Cosmetic formatting checks are excluded. Runtime and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
             'review'=>__('Review recommended','site-internals'),
             'clear'=>__('No findings in evaluated checks','site-internals'),
             'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),
