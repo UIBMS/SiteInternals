@@ -90,8 +90,18 @@ final class PluginInspectionView
                         <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="-1"><?php esc_html_e('Previous','site-internals'); ?></button>
                         <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="1"><?php esc_html_e('Next','site-internals'); ?></button>
                     </div>
+                    <div class="wpi-inspect-export-controls">
+                        <select data-wpi-inspect-export-format aria-label="<?php esc_attr_e('Export format','site-internals'); ?>">
+                            <option value=""><?php esc_html_e('Export as','site-internals'); ?></option>
+                            <option value="csv">CSV</option>
+                            <option value="json">JSON</option>
+                            <option value="markdown">Markdown</option>
+                        </select>
+                        <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-export disabled><?php esc_html_e('Export','site-internals'); ?></button>
+                        <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
+                    </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · portable results available until the next inspection','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Static analysis only · portable results available until the next inspection','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -137,7 +147,13 @@ final class PluginInspectionView
             'not_inspected'=>__('Not inspected','site-internals'),
             /* translators: %1$s first item, %2$s last item, %3$s total items. */
             'range'=>__('%1$s–%2$s of %3$s findings','site-internals'),
-            'zero'=>__('0 findings','site-internals')
+            'zero'=>__('0 findings','site-internals'),
+            'exporting'=>__('Preparing export…','site-internals'),
+            'export_progress'=>__('Exporting %1$s / %2$s findings…','site-internals'),
+            'export_ready'=>__('Download prepared.','site-internals'),
+            'export_failed'=>__('Export unavailable. The inspection may have expired or changed. No partial file was downloaded.','site-internals'),
+            'export_large'=>__('Export exceeds the 64 MiB browser download limit. No partial file was downloaded.','site-internals'),
+            'export_busy'=>__('An export is in progress.','site-internals')
         );
     }
 }
