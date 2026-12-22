@@ -213,7 +213,15 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     {$r=json_decode($p,true,16);if(!is_array($r)||strlen($p)>32768)throw new \RuntimeException('Invalid work row');return $r;}
     public function cleanup(string $token): bool
     {
-        $this->guard();$n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token<>%s ORDER BY row_id LIMIT 10000",$this->key,$token));$this->guard();
+        $this->guard();
+        // Select scoped row IDs without locking another plugin's work through a primary-index scan.
+        $rows=$this->rows($this->db->prepare("SELECT row_id FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token<>%s LIMIT 10000",$this->key,$token));
+        $n=count($rows);
+        foreach(array_chunk(array_column($rows,'row_id'),128) as $ids){
+            $this->guard();$params=array_merge($ids,[$this->key,$token]);
+            $this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE row_id IN (".implode(',',array_fill(0,count($ids),'%d')).") AND plugin_key=%s AND job_token<>%s",$params));
+        }
+        $this->guard();
         $cache=$this->analysisCache();$pruned=$cache===null||$cache->prune();
         return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;
     }
