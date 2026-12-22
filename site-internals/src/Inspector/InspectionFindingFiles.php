@@ -1,0 +1,137 @@
+<?php
+namespace UIBMS\WPInternals\Inspector;
+
+if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/InspectionScratch.php';
+
+/**
+ * Private JSON lines plus fixed-width offset indexes. MySQL stores no finding rows.
+ * The committed job's byte/count cursor is authoritative; interrupted appends are
+ * truncated before the next write, and report pages never read uncommitted tails.
+ */
+final class InspectionFindingFiles
+{
+    const MAX_BYTES=268435456;
+    private const NAMES=['rows','all','error','warning'];
+    private $folder,$handles=[],$cursor,$writable=false;
+
+    public function __construct(string $root,string $token,array $job)
+    {
+        if(PHP_INT_SIZE<8||!preg_match('/\A[a-f0-9]{64}\z/D',$token))throw new \RuntimeException('Unsupported finding files');
+        $this->folder=$root.'/report-'.$token;
+        $errors=$job['errors']??0;$warnings=$job['warnings']??0;$bytes=$job['report_bytes']??0;
+        foreach([$errors,$warnings,$bytes] as $n)if(!is_int($n)||$n<0)throw new \RuntimeException('Invalid report cursor');
+        if($bytes>self::MAX_BYTES||$errors+$warnings>intdiv(self::MAX_BYTES,8))throw new \RuntimeException('Invalid report extent');
+        $this->cursor=['rows'=>$bytes,'all'=>8*($errors+$warnings),'error'=>8*$errors,'warning'=>8*$warnings];
+    }
+
+    private function open(bool $write): void
+    {
+        if($this->handles){if($write&&!$this->writable)throw new \RuntimeException('Read-only report');return;}
+        $this->writable=$write;
+        InspectionScratch::directory($this->folder,$write);
+        try{
+            foreach(self::NAMES as $name){
+                $h=InspectionScratch::open($this->folder.'/'.$name,$write&&$this->cursor[$name]===0);
+                $this->handles[$name]=$h;$stat=fstat($h);
+                if(!$stat||$stat['size']<$this->cursor[$name])throw new \RuntimeException('Committed finding bytes missing');
+                if($write){
+                    if($stat['size']!==$this->cursor[$name]&&!ftruncate($h,$this->cursor[$name]))throw new \RuntimeException('Report recovery failed');
+                    if(fseek($h,$this->cursor[$name])!==0)throw new \RuntimeException('Report seek failed');
+                }
+            }
+        }catch(\Throwable $e){$this->close();throw $e;}
+    }
+
+    private static function write($h,string $data): void
+    {
+        $length=strlen($data);$offset=0;
+        while($offset<$length){
+            $n=fwrite($h,substr($data,$offset));
+            if(!is_int($n)||$n<=0)throw new \RuntimeException('Private report write failed');
+            $offset+=$n;
+        }
+    }
+
+    public function append(array $rows): void
+    {
+        if(!$rows)return;
+        $this->open(true);
+        foreach(array_chunk($rows,64) as $group){
+            $data='';$indexes=['all'=>'','error'=>'','warning'=>''];
+            foreach($group as $row){
+                $type=$row['type']??null;
+                if(!in_array($type,['error','warning'],true))throw new \RuntimeException('Invalid finding type');
+                $encoded=json_encode($row,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+                if(!is_string($encoded)||strlen($encoded)>32768)throw new \RuntimeException('Invalid finding payload');
+                $offset=$this->cursor['rows']+strlen($data);
+                $index=pack('J',$offset);
+                $indexes['all'].=$index;$indexes[$type].=$index;
+                $data.=$encoded."\n";
+            }
+            if($this->cursor['rows']+strlen($data)>self::MAX_BYTES)throw new InspectionWorkerFailure('limited');
+            self::write($this->handles['rows'],$data);$this->cursor['rows']+=strlen($data);
+            foreach($indexes as $type=>$bytes){
+                self::write($this->handles[$type],$bytes);$this->cursor[$type]+=strlen($bytes);
+            }
+        }
+    }
+
+    public function checkpoint(int $errors,int $warnings): int
+    {
+        if($this->cursor['error']!==8*$errors||$this->cursor['warning']!==8*$warnings||
+            $this->cursor['all']!==8*($errors+$warnings))throw new \RuntimeException('Finding cursor mismatch');
+        foreach($this->handles as $h)if(!fflush($h))throw new \RuntimeException('Report flush failed');
+        return $this->cursor['rows'];
+    }
+
+    public function page(string $filter,int $offset,int $size): array
+    {
+        if(!in_array($filter,['all','error','warning'],true)||$offset<0||$size<1||$size>50)throw new \RuntimeException('Invalid page');
+        $count=min($size,max(0,intdiv($this->cursor[$filter],8)-$offset));
+        if(!$count)return [];
+        $this->open(false);
+        $index=$this->handles[$filter];$data=$this->handles['rows'];
+        if(fseek($index,$offset*8)!==0)throw new \RuntimeException('Report index seek failed');
+        $rows=[];
+        for($i=0;$i<$count;++$i){
+            $raw=fread($index,8);
+            if(!is_string($raw)||strlen($raw)!==8)throw new \RuntimeException('Incomplete report index');
+            $at=unpack('Joffset',$raw)['offset'];
+            if(!is_int($at)||$at<0||$at>=$this->cursor['rows']||fseek($data,$at)!==0)throw new \RuntimeException('Invalid report offset');
+            $line=fgets($data,32770);
+            if(!is_string($line)||substr($line,-1)!=="\n"||ftell($data)>$this->cursor['rows'])throw new \RuntimeException('Incomplete report row');
+            $row=json_decode($line,true,16);
+            if(!is_array($row)||($filter!=='all'&&($row['type']??null)!==$filter))throw new \RuntimeException('Invalid report row');
+            $rows[]=$row;
+        }
+        return $rows;
+    }
+
+    public function close(): void
+    {
+        foreach($this->handles as $h)fclose($h);
+        $this->handles=[];
+    }
+    public function __destruct(){ $this->close(); }
+
+    /** Explicit inspection cleanup only. Never traverse arbitrary entries or symlinks. */
+    public static function cleanup(string $root,string $keep): bool
+    {
+        $entries=scandir($root);
+        if(!is_array($entries))throw new \RuntimeException('Private cleanup unavailable');
+        foreach($entries as $name){
+            if($name==='report-'.$keep||!preg_match('/\Areport-[a-f0-9]{64}\z/D',$name))continue;
+            $dir=InspectionScratch::directory($root.'/'.$name,false);
+            foreach(self::NAMES as $file){
+                $path=$dir.'/'.$file;
+                if(!file_exists($path)&&!is_link($path))continue;
+                $h=InspectionScratch::open($path,false);fclose($h);
+                if(!unlink($path))throw new \RuntimeException('Report cleanup failed');
+            }
+            if(!rmdir($dir))throw new \RuntimeException('Report cleanup failed');
+            return false;
+        }
+        return true;
+    }
+}

@@ -7,7 +7,7 @@ require_once __DIR__.'/QualityRules.php';
 /** Bounded, per-job counters. A mark is a density index, never a percentage of checks passed. */
 final class QualityScore
 {
-    const MODEL='1.0';
+    const MODEL='1.1';
     const WEIGHTS=['security'=>35,'wordpress'=>25,'php'=>20,'performance'=>10,'maintainability'=>10];
 
     public static function category(string $code): string

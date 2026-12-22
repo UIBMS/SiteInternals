@@ -15,11 +15,11 @@ final class ProgressiveInspectionController
     {$this->store=$store;$this->worker=$worker;$this->resolve=$resolve;$this->clock=$clock??static function(){return time();};}
     public static function validJob(array $j): bool
     {
-        if(($j['schema']??null)!==4||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
+        if(($j['schema']??null)!==5||($j['profile']??null)!=='native'||!is_string($j['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$j['token'])||
             !is_string($j['file']??null)||!is_string($j['version']??null)||!InspectionTarget::valid($j['file'],$j['version'])||
             !in_array($j['state']??null,array('ready','incomplete','cancelled','stale','failed'),true)||
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
-        foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation') as $k)
+        foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation','report_bytes') as $k)
             if(!is_int($j[$k]??null)||$j[$k]<0)return false;
         return $j['actor']>0&&$j['site']>0&&$j['created']>0&&$j['expires']>=$j['created']&&($j['state']!=='incomplete'||$j['phase']==='done');
     }
@@ -36,7 +36,7 @@ final class ProgressiveInspectionController
         if(count($rows)!==min($size,max(0,$total-$offset)))throw new \RuntimeException('Inconsistent findings page');
         foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
             !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true))throw new \RuntimeException('Invalid finding');
-        $omitted=array_merge(ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED);
+        $omitted=array_merge(ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
         if($j['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
         return array('assessment'=>$j['assessment']??null,'paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
             'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
@@ -55,8 +55,8 @@ final class ProgressiveInspectionController
                     if($op!=='start')return 'restricted';
                     if(InspectionController::active($j)&&$j['expires']>$now)return 'busy';$j=null;
                 }
-                // Previous lexical results cannot be resumed or labeled as native-rule findings.
-                if($j!==null&&in_array($j['schema']??null,[2,3],true)){if($op!=='start')return 'expired';$j=null;}
+                // Earlier work tables contain findings; start a fresh model-aware scan, then remove legacy rows.
+                if($j!==null&&in_array($j['schema']??null,[2,3,4],true)){if($op!=='start')return 'expired';$j=null;}
                 if($j!==null&&!self::validJob($j))return 'restricted';
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&$j['expires']>$now){
@@ -66,9 +66,9 @@ final class ProgressiveInspectionController
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
-                    $j=array('schema'=>4,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
+                    $j=array('schema'=>5,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
-                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'main_seen'=>false);
+                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'main_seen'=>false);
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'restricted';
                     if($j['expires']<=$now)return 'expired';
@@ -86,7 +86,7 @@ final class ProgressiveInspectionController
                         $target=call_user_func($this->resolve,$file,$version);
                         if(!is_array($target)){$j['state']='stale';}
                         else{
-                            // Worker and storage writes share one transaction. Any thrown failure rolls back the whole slice.
+                            // DB cursor commits the matching file checkpoint; uncommitted report tails are ignored or truncated.
                             $this->worker->advance($target,$j,$this->store);++$j['generation'];
                         }
                     }

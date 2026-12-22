@@ -16,7 +16,7 @@ final class ProgressivePortableWorker
     public function available(): bool
     {
         foreach(array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f)if(!is_callable($f))return false;
-        return NativeStandards::available();
+        return PHP_INT_SIZE>=8&&NativeStandards::available();
     }
     private static function need(bool $ok,string $why): void{if(!$ok)throw new InspectionWorkerFailure($why);}
     public static function relative(string $path): bool
@@ -99,7 +99,7 @@ final class ProgressivePortableWorker
     }
     private function file(array $target,array &$e,array &$job,ProgressiveWorkStore $store): bool
     {
-        try{NativeStandards::prepare();}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
+        try{NativeStandards::prepare($store instanceof NativeProgressiveStore?$store->libraryRoot():null);}catch(\Throwable $exception){throw new InspectionWorkerFailure('unavailable');}
         $fits=self::fits($e['meta']['size']);$data=self::read($target,$e,$fits);
         if(strpos($e['path'],'/')===false&&self::header($data,'Plugin Name')!==''){
             self::need($e['path']===basename($target['main'])&&self::header($data,'Version')===$target['version'],'stale');$job['main_seen']=true;
@@ -150,15 +150,17 @@ final class ProgressivePortableWorker
     public function advance(array $target,array &$job,ProgressiveWorkStore $store): void
     {
         // Request budget, not a scan lifetime/size limit. Commit each bounded unit.
-        $this->until=hrtime(true)+1800000000;
+        $seconds=(int)ini_get('max_execution_time');
+        $budget=$seconds>0?min(4.0,max(0.5,$seconds*0.15)):4.0;
+        $this->until=hrtime(true)+(int)($budget*1000000000);
         if($job['phase']==='cleanup'){
             for($i=0;;++$i){if($store->cleanup($job['token']))break;if($i>=5||!$this->remaining())return;}
             $root=$this->root($target);self::need($root['meta']===$job['root_meta'],'stale');
             $store->append($job['token'],1,array($root));$job['phase']='scan';return;
         }
         self::need($this->root($target)['meta']===$job['root_meta'],'stale');
-        $initialFindings=$job['errors']+$job['warnings'];
-        for($n=0;$n<96&&($n===0||($this->remaining()&&$job['errors']+$job['warnings']-$initialFindings<800));++$n){
+        // Time and per-file memory bound the request. Finding count no longer drives SQL work.
+        for($n=0;$n<256&&($n===0||$this->remaining());++$n){
             $verify=$job['phase']==='verify';$r=$store->next($job['token'],$verify,$verify?$job['verify_after']:0);
             if($r===null){
                 if(!$verify){self::need($job['main_seen'],'stale');$job['phase']='verify';return;}

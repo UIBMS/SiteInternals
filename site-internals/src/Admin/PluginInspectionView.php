@@ -77,7 +77,7 @@ final class PluginInspectionView
                         <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
                     </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. Detailed findings expire or are replaced by the next inspection.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. Detailed findings use private temporary files and expire or are replaced by the next inspection.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -102,7 +102,7 @@ final class PluginInspectionView
             'complete'=>__('Complete','site-internals'),
             'incomplete'=>__('Partial static scan','site-internals'),
             'static_complete'=>__('Static scan completed','site-internals'),
-            'static_scope'=>__('Six upstream rules are excluded. Local checks cover common cases. Runtime and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
+            'static_scope'=>__('Six upstream rules require safe local alternatives. Cosmetic formatting checks are excluded. Runtime and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
             'review'=>__('Review recommended','site-internals'),
             'clear'=>__('No findings in evaluated checks','site-internals'),
             'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),
