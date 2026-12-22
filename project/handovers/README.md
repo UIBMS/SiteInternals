@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-22 | PCI-05.1 | [Portable Plugin Inspector for shared hosting](PCI-05-1-2026-12-22.md) |
 | 2026-12-21 | PCI-04/05 | [Official ruleset worker and paginated inline Plugin Inspector](PCI-04-05-2026-12-21.md) |
 | 2026-12-21 | PCI-03 | [Plugin inspection controller](PCI-03-2026-12-21.md) |
 | 2026-12-21 | PCI-01/02 | [Official Plugin Inspector engine audit and proof checkpoint](PCI-01-02-2026-12-21.md) |
