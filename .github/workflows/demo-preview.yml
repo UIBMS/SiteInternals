@@ -74,5 +74,9 @@ jobs:
           VERIFY_INSPECTOR_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-inspector-once]') }}
         run: |
           args=()
-          if [[ "$VERIFY_INSPECTOR_ONLY" == "true" ]]; then args+=(--verify-inspector-only); fi
+          if [[ "$VERIFY_INSPECTOR_ONLY" == "true" ]]; then
+            args+=(--verify-inspector-only)
+            # Native login form confirmed on the demo. Respect any configured secret.
+            export WP_LOGIN_ROUTE="${WP_LOGIN_ROUTE:-/wp-login.php}"
+          fi
           python3 ci/demo/deploy.py --target "$TARGET_PATH" --target-sha "$TARGET_SHA" --recovery-dir ci/demo/recovery "${args[@]}"
