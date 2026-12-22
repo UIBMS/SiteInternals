@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-ADV-02, v0.0.113 — provisional rating model 3.1, grade boxes, site-scoped reset |
-| Main / demo branch plugin version | 0.0.113 on both branches. Pinned product tree `711931939000a63c8ab1784a2ba642671c7ec909` |
-| Software PRs | [#354](https://github.com/UIBMS/SiteInternals/pull/354), demo [#355](https://github.com/UIBMS/SiteInternals/pull/355) |
-| Applicable validation | Exact 25 changed blobs; PHP 7.4/8.4 syntax/model proof, PHP 8.4 upstream/progressive/private storage/cache/reset proof, JS syntax/13,411-row semantic progressive fixture. No routine CI, live scan or reset; old combined-profile UI fixture baseline failure previously documented. |
-| Live demo | [Workflow run 51084881288](https://github.com/UIBMS/SiteInternals/actions/runs/51084881288) confirmed v0.0.113 active at 14:42:34 UTC, existing settings and saved rating timestamps preserved; grade markup/CSS, reset confirmation, six categories and 15/15 eligible verified. No live scan/reset. |
-| Latest software handover | [PCI-ADV-02](handovers/PCI-ADV-02-2026-12-22.md) |
+| Latest software batch | PC-13, v0.0.114 — reported Plugin Check corrections and uncompressed pinned standards library |
+| Main / demo branch plugin version | 0.0.114 on both branches. Pinned product tree `beee774e466310fc0abe0dc1dccb0672723677b8` |
+| Software PRs | [#357](https://github.com/UIBMS/SiteInternals/pull/357), demo [#358](https://github.com/UIBMS/SiteInternals/pull/358) |
+| Applicable validation | Exact local and proposed blobs; 115 first-party PHP 7.4 syntax checks and pinned Plugin Check review, 0 errors/0 warnings; native library, progressive scans, report/cache and reset proof (Windows directory fixture; link capability unavailable); pinned 606-file digest and tamper rejection. No routine CI, live scan or reset; full installed Plugin Check validation pending owner recheck. |
+| Live demo | [Workflow run 51094262088](https://github.com/UIBMS/SiteInternals/actions/runs/51094262088) confirmed v0.0.114 exclusively active at 15:23:50 UTC; saved assessment timestamps, settings, grade markup/CSS, six categories and 15/15 eligible preserved/verified. No live scan/reset. |
+| Latest software handover | [PC-13](handovers/PC-13-2026-12-22.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-03 (monitoring/task-manager display defaults); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PC-13 v0.0.114: owner-reported Plugin Check 49 findings (37 errors, 12 warnings); corrected translation context, fixed exception codes, server path validation and compressed standards-library packaging; narrowly justified descriptor-bound I/O and reporting restoration. Verified exact runtime files and original licenses, unchanged rating model and UI. See [handover](handovers/PC-13-2026-12-22.md). Full installed Plugin Check recheck by owner remains the next acceptance step.
 
 - PCI-ADV-02 v0.0.113: owner-approved rating correction and distinct grade boxes; bounded unresolved-review deductions, high security review cap, critical security review withholds grade, conservative rounding and scoped, nonce/capability-protected Reset all ratings. No live reset or scan; see [handover](handovers/PCI-ADV-02-2026-12-22.md).
 - PCI-ADV-01 v0.0.112: owner-approved six-category 3.0 model, semantic status/severity, retained upstream evidence, deduplication and narrow locally proven exceptions; no silent suppressions. Add HTML alongside existing exports; coverage separate from provisional score. Historic marks require new inspection, never retrospectively recomputed. See [handover](handovers/PCI-ADV-01-2026-12-22.md).
@@ -150,7 +152,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Resume CFG-03 from the [CFG-02 checkpoint](handovers/CFG-02-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
+After owner confirms a fresh installed Plugin Check report, resume CFG-03 from the [CFG-02 checkpoint](handovers/CFG-02-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
 
 Owner reviews the updated Plugins page and grade boxes, optionally exports reports before resetting ratings in Settings > Plugin Inspector, and manually reruns Forminator or RoxyPlayer to evaluate model 3.1, review classifications and speed. No assistant-initiated live scan or reset. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
