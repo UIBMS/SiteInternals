@@ -5,6 +5,7 @@ if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/DateDisplay.php';
 require_once dirname(__DIR__).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\InspectionPagination;
 
 
 require_once __DIR__.'/Settings.php';
@@ -63,7 +64,7 @@ final class InfrastructureSettings
             if ((RequestInput::server('REQUEST_METHOD',''))==='POST'&&in_array($action,array('save','restore'),true)) {
                 if (!RequestInput::checkPostNonce('wpi_infrastructure_settings','wpi_settings_nonce')) return;
                 $new=$action==='restore'?MonitoringPreferences::defaults():MonitoringPreferences::parse(RequestInput::postFields(),$prefs);
-                if ($new===null) { $section='monitoring'; $notice='Enter a valid duration from 1 second to 99 hours, 59 minutes, 59 seconds. Preferences were not changed.'; }
+                if ($new===null) { $notice=__('Invalid monitoring or display preferences. Nothing was changed.','site-internals'); }
                 else {
                     if ($new!==$prefs) update_user_option(get_current_user_id(),self::KEY,$new,false);
                     $prefs=MonitoringPreferences::read();
@@ -126,6 +127,10 @@ final class InfrastructureSettings
                 <div class="wpi-infra-setting-row"><div><strong><?php self::e(__('Unavailable readings', 'site-internals')); ?></strong><p><?php self::e(__('Available measurements appear first in every expanded card. Unavailable readings retain their scope and explanation.', 'site-internals')); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
                 <label><input type="radio" name="wpi_missing_open" value="0"<?php if(!$prefs['missing_open'])echo ' checked'; ?>><span><?php self::e(__('Collapsed by default', 'site-internals')); ?><small><?php self::e(__('Keep unavailable readings behind a secondary disclosure.', 'site-internals')); ?></small></span></label>
                 <label><input type="radio" name="wpi_missing_open" value="1"<?php if($prefs['missing_open'])echo ' checked'; ?>><span><?php self::e(__('Show details by default', 'site-internals')); ?><small><?php self::e(__('Display the full secondary table when opening a card.', 'site-internals')); ?></small></span></label></div></div>
+            </section>
+            <section class="panel wpi-infra-settings-card">
+                <header class="wpi-infra-settings-section-head"><h3><?php self::e(__('Plugin Inspector','site-internals')); ?></h3><p class="wpi-muted"><?php self::e(__('Personal display preferences.','site-internals')); ?></p></header>
+                <div class="wpi-infra-setting-row"><div><label for="wpi-inspector-page-size"><strong><?php self::e(__('Default findings per page','site-internals')); ?></strong></label><p><?php self::e(__('Applies when opening the Plugins page. You can still change page size in each inspection report.','site-internals')); ?></p></div><div class="wpi-infra-setting-control"><select id="wpi-inspector-page-size" name="wpi_inspector_page_size"><?php foreach(InspectionPagination::SIZES as $size): ?><option value="<?php self::e($size); ?>"<?php if($prefs['inspector_page_size']===$size)echo ' selected'; ?>><?php self::e($size); ?></option><?php endforeach; ?></select></div></div>
             </section>
             <?php self::policies('Information structure','Measurement, value, scope and explanation.',array(array('Technical table · Available first','Responsive stacked rows on narrow screens.','Always enabled'))); ?>
         </section>

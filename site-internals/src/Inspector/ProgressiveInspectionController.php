@@ -3,6 +3,8 @@ namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/ProgressivePortableWorker.php';
+require_once dirname(__DIR__).'/Support/InspectionPagination.php';
+use UIBMS\WPInternals\Support\InspectionPagination;
 
 /** Portable inspection lifecycle. One shared site claim; transactional cursors and findings. */
 final class ProgressiveInspectionController
@@ -39,10 +41,10 @@ final class ProgressiveInspectionController
         return array('paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
             'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
     }
-    public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $token='',int $generation=0,string $filter='all',int $page=1,int $size=10): array
+    public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $token='',int $generation=0,string $filter='all',int $page=1,int $size=InspectionPagination::DEFAULT_SIZE): array
     {
         if($actor<1||$site<1||!InspectionController::validRequest($op,$file,$version,'portable',$token)||$generation<0||$page<1||
-            !in_array($size,array(5,10,20,50),true)||!in_array($filter,array('all','error','warning'),true))return array('code'=>'restricted');
+            !InspectionPagination::valid($size)||!in_array($filter,array('all','error','warning'),true))return array('code'=>'restricted');
         if(!$this->worker->available())return array('code'=>'unavailable');
         $response=array('code'=>'restricted');
         try{

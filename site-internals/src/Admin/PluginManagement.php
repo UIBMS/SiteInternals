@@ -8,6 +8,7 @@ require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';
 require_once __DIR__.'/PluginAdvisoryView.php';
 require_once __DIR__.'/PluginInspectionView.php';
+require_once __DIR__.'/MonitoringPreferences.php';
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Diagnostics\ComponentWork as Work;
 use UIBMS\WPInternals\Diagnostics\ComponentAccess;
@@ -159,6 +160,7 @@ final class PluginManagement
         foreach(array_keys($plugins) as $file)if(is_plugin_active($file))++$activeCount;
         $single=!is_multisite();
         $inspectionSupported=$single&&PluginInspectionView::supported();
+        $inspectionPageSize=MonitoringPreferences::read()['inspector_page_size'];
         $canUpdate=$single&&current_user_can('update_plugins');
         $prefs=$canUpdate?Work::prefs('plugin'):null;
         $autoAllowed=$canUpdate&&wp_is_auto_update_enabled_for_type('plugin');
@@ -304,7 +306,7 @@ final class PluginManagement
                             </form>
                         </div>
                     </details>
-                    <?php PluginInspectionView::render($key,$file,$version,$inspectionSupported,$icon); ?>
+                    <?php PluginInspectionView::render($key,$file,$version,$inspectionSupported,$icon,$inspectionPageSize); ?>
                     <?php PluginAdvisoryView::render($name,$advisoryKey,$key,$advisory,$previous,$advisorySlug!==null,$advisoryAllowed,
                         $target===$key&&is_string($result)?$result:'',static function()use($file,$version,$page,$key,$advisorySlug,$icon){ ?>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php self::formFields($file,$version,'vulnerability','0',$page); ?><button id="wpi-plugin-vulnerability-<?php echo esc_attr($key); ?>" type="submit" class="wpi-plugin-command" <?php disabled($advisorySlug===null); ?>><?php $icon('shield'); esc_html_e('Check vulnerabilities','site-internals'); ?></button></form>

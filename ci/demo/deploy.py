@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.104", "Expected portable Plugin Inspector release.")
-    prior_versions = ("0.0.103",)
+    require(TARGET == "0.0.106", "Expected portable Plugin Inspector release.")
+    prior_versions = ("0.0.104",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1421,7 +1421,7 @@ def main():
                                 "Native-layout Plugin switch unavailable.")
                     require("wpi-plugin-vulnerability-"+key in p.ids,"Plugin vulnerability control unavailable.")
                     inspector=p.ids.get("wpi-plugin-inspect-"+key,{})
-                    if version in ("0.0.103",TARGET):
+                    if version in (*prior_versions,TARGET):
                         require(inspector.get("type")=="button" and "data-wpi-inspect-start" in inspector,
                                 "Explicit Inspector control unavailable.")
                         results=p.ids.get("wpi-plugin-inspection-results-"+key,{})
