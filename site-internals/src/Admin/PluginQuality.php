@@ -83,12 +83,16 @@ final class PluginQuality
         if (!empty($r['critical_review'])) $notes[]=__('Unresolved critical security observations withhold the grade.','site-internals');
         elseif ($r['review']) $notes[]=__('Security findings require review.','site-internals');
         if ($r['syntax']) $notes[]=__('The host PHP parser rejected one or more files. Overall grade withheld.','site-internals');
+        /* translators: %1$d: skipped PHP files; %2$d: unsupported entries. */
         if ($r['partial']) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals'),$r['skipped'],$r['unsafe']);
         if(!empty($r['provisional'])&&!$stale)$notes[]=__('Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals');
+        /* translators: %d: unresolved dynamic expression count. */
         if ($r['unknown']) $notes[]=sprintf(__('Dynamic expressions not resolved by static checks: %d.','site-internals'),$r['unknown']);
         return self::rating($r,$version)+[
             'overall'=>self::rating($r,$version)['score_text'],
+            /* translators: %1$s: inspection coverage percentage; %2$s: PHP file coverage percentage. */
             'coverage'=>(($r['model']??'')===QualityScore::MODEL||is_int($r['coverage']??null))?sprintf(__('Inspection coverage: %1$s · PHP file coverage: %2$s (7 check families; equal weight per family/file)','site-internals'),is_int($r['coverage']??null)?$r['coverage'].'%':__('Unknown','site-internals'),is_int($r['file_coverage']??null)?$r['file_coverage'].'%':__('Unknown','site-internals')):__('Coverage not calculated by the previous model.','site-internals'),
+            /* translators: %1$s: saved date and time; %2$s: plugin version; %3$d: inspected PHP file count; %4$s: scoring model. */
             'stamp'=>sprintf(__('Saved %1$s · v%2$s · %3$d PHP files · Model %4$s','site-internals'),
                 wp_date(get_option('date_format').' '.get_option('time_format'),$r['time']),$r['version'],$r['files'],$r['model']),
             'notice'=>implode(' ',$notes),

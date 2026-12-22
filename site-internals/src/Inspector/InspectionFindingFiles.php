@@ -54,6 +54,7 @@ final class InspectionFindingFiles
     {
         $length=strlen($data);$offset=0;
         while($offset<$length){
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write to the verified native descriptor with the committed byte cursor; WP_Filesystem cannot append to a validated handle.
             $n=fwrite($h,substr($data,$offset));
             if(!is_int($n)||$n<=0)throw new \RuntimeException('Private report write failed');
             $offset+=$n;
@@ -107,6 +108,7 @@ final class InspectionFindingFiles
         if(fseek($index,$offset*8)!==0)throw new \RuntimeException('Report index seek failed');
         $rows=[];
         for($i=0;$i<$count;++$i){
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
             $raw=fread($index,8);
             if(!is_string($raw)||strlen($raw)!==8)throw new \RuntimeException('Incomplete report index');
             $at=unpack('Joffset',$raw)['offset'];
@@ -122,6 +124,7 @@ final class InspectionFindingFiles
 
     public function close(): void
     {
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
         foreach($this->handles as $h)fclose($h);
         $this->handles=[];
     }
@@ -138,9 +141,12 @@ final class InspectionFindingFiles
             foreach(array_merge(['rows'],FindingAssessment::filters()) as $file){
                 $path=$dir.'/'.$file;
                 if(!file_exists($path)&&!is_link($path))continue;
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
                 $h=InspectionScratch::open($path,false);fclose($h);
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
                 if(!unlink($path))throw new \RuntimeException('Report cleanup failed');
             }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only this verified empty private directory; recursive filesystem deletion is not permitted.
             if(!rmdir($dir))throw new \RuntimeException('Report cleanup failed');
             return false;
         }
