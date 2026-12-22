@@ -5,6 +5,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/PluginInspection.php';
 
 use UIBMS\WPInternals\Inspector\InspectionController;
+use UIBMS\WPInternals\Support\InspectionPagination;
 use UIBMS\WPInternals\Inspector\LocalInspectionWorker;
 use UIBMS\WPInternals\Inspector\PortableInspectionWorker;
 
@@ -26,7 +27,7 @@ final class PluginInspectionView
         return $available;
     }
 
-    public static function render(string $key,string $file,string $version,bool $supported,callable $icon): void
+    public static function render(string $key,string $file,string $version,bool $supported,callable $icon,int $pageSize=InspectionPagination::DEFAULT_SIZE): void
     {
         $portable=$supported&&(new PortableInspectionWorker())->available();
         $official=$supported&&self::official();
@@ -84,7 +85,7 @@ final class PluginInspectionView
                     <div class="wpi-inspect-paging-controls">
                         <label for="wpi-inspect-size-<?php echo esc_attr($key); ?>"><?php esc_html_e('Items per page','site-internals'); ?></label>
                         <select id="wpi-inspect-size-<?php echo esc_attr($key); ?>" data-wpi-inspect-size>
-                            <option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option>
+                            <?php foreach(InspectionPagination::SIZES as $size): ?><option value="<?php echo esc_attr((string)$size); ?>"<?php if(InspectionPagination::normalize($pageSize)===$size)echo ' selected'; ?>><?php echo esc_html((string)$size); ?></option><?php endforeach; ?>
                         </select>
                         <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="-1"><?php esc_html_e('Previous','site-internals'); ?></button>
                         <button class="wpi-plugin-small-action" type="button" data-wpi-inspect-page="1"><?php esc_html_e('Next','site-internals'); ?></button>

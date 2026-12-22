@@ -11,6 +11,7 @@ require_once dirname(__DIR__).'/Inspector/ProgressiveInspectionController.php';
 
 use UIBMS\WPInternals\Diagnostics\ComponentAccess;
 use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\InspectionPagination;
 use UIBMS\WPInternals\Inspector\InspectionController;
 use UIBMS\WPInternals\Inspector\InspectionTarget;
 use UIBMS\WPInternals\Inspector\NativeInspectionJobStore;
@@ -58,7 +59,7 @@ final class PluginInspection
         try{
             if($profile==='portable'){
                 $generation=RequestInput::post('wpi_inspect_generation','0');$page=RequestInput::post('wpi_inspect_page','1');
-                $size=RequestInput::post('wpi_inspect_size','10');$filter=RequestInput::post('wpi_inspect_filter','all');
+                $size=RequestInput::post('wpi_inspect_size',(string)InspectionPagination::DEFAULT_SIZE);$filter=RequestInput::post('wpi_inspect_filter','all');
                 foreach(array($generation,$page,$size) as $number)if(!is_string($number)||!preg_match('/\A[0-9]{1,14}\z/D',$number)||((string)(int)$number!==$number))throw new \RuntimeException('Invalid number');
                 if(!is_string($filter))throw new \RuntimeException('Invalid filter');
                 $controller=new ProgressiveInspectionController(new NativeProgressiveStore($wpdb),$worker,array(InspectionTarget::class,'resolve'));
