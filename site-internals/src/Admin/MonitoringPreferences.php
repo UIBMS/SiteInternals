@@ -16,7 +16,10 @@ final class MonitoringPreferences
     const DISPLAY_OPTIONS=array(
         'inspector_page_size'=>array('default'=>InspectionPagination::DEFAULT_SIZE,'choices'=>InspectionPagination::SIZES),
         'success_notice_seconds'=>array('default'=>5,'choices'=>array(5,10,15,30)),
-        'plugin_inventory_page_size'=>array('default'=>50,'choices'=>array(5,10,20,50))
+        'plugin_inventory_page_size'=>array('default'=>50,'choices'=>array(5,10,20,50)),
+        'infrastructure_trend_samples'=>array('default'=>12,'choices'=>array(6,12,24,60)),
+        'php_report_window'=>array('default'=>12,'choices'=>array(3,6,12)),
+        'database_chart_samples'=>array('default'=>60,'choices'=>array(12,30,60))
     );
 
     private static function t(string $s): string {return TextCatalog::get($s);}

@@ -14,7 +14,8 @@ function wpiInitInfrastructure() {
     if (!form||!toggle||!status||!picker||!intervalLabel||!apply||typeof fetch!=='function'||typeof AbortController!=='function') return;
     const endpoint=new URL(form.dataset.sampleUrl,location.href);
     if(endpoint.origin!==location.origin) return;
-    const TIMEOUT=10000, MAX_BODY=1024*1024, MAX_SAMPLES=12, MAX_INTERVAL=359999, DETAIL_INTERVAL=30000;
+    const TIMEOUT=10000, MAX_BODY=1024*1024, MAX_INTERVAL=359999, DETAIL_INTERVAL=30000;
+    const trendSamples=[6,12,24,60].includes(Number(form.dataset.trendSamples))?Number(form.dataset.trendSamples):12;
     const validInterval=v=>Number.isSafeInteger(v)&&v>=1&&v<=MAX_INTERVAL;
     const saved=validInterval(Number(form.dataset.interval))?Number(form.dataset.interval):30;
     let interval=saved, timer=null, request=null, stopped=false, pending=null, samples=[];
@@ -35,12 +36,12 @@ function wpiInitInfrastructure() {
             if(next.memory===null)next.memoryScope=last.memoryScope;
             if(next.time<last.time||(next.cpu!==null&&last.cpuScope&&last.cpuScope!==next.cpuScope)||(next.memory!==null&&last.memoryScope&&last.memoryScope!==next.memoryScope))samples=[];
         }
-        samples.push(next);if(samples.length>MAX_SAMPLES)samples.shift();
+        samples.push(next);if(samples.length>trendSamples)samples.shift();
     }
     function history(){
         const host=document.getElementById('wpi-infra-history'), count=document.getElementById('wpi-infra-history-count');
         if(!host||!count)return;
-        count.textContent=samples.length+' / '+MAX_SAMPLES+' samples · this page only';
+        count.textContent=samples.length+' / '+trendSamples+' samples · this page only';
         if(!samples.some(s=>s.cpu!==null||s.memory!==null))return;
         const ymax=Math.max(100,Math.ceil(Math.max(0,...samples.flatMap(s=>[s.cpu||0,s.memory||0]))/25)*25);
         const chart=svg('svg',{class:'wpi-infra-chart',viewBox:'0 0 760 205',role:'img','aria-label':'Measured CPU and memory snapshots; unavailable readings are gaps'});

@@ -141,11 +141,12 @@ final class PhpPerformance
         $allowed=self::permitted()&&function_exists('wp_create_nonce');
         $nonce=$allowed?wp_create_nonce(self::NONCE):'';
         require_once __DIR__.'/MonitoringPreferences.php';
-        $prefs=($allowed?MonitoringPreferences::read():MonitoringPreferences::defaults())['php'];
+        $allPrefs=$allowed?MonitoringPreferences::read():MonitoringPreferences::defaults();
+        $prefs=$allPrefs['php'];
         require_once __DIR__.'/PhpTaskManager.php';
         ?>
         <div class="wpi-php-shell"><section class="wpi-php layout design-c" id="wpi-php-performance" data-interval="<?php echo esc_html($prefs['interval']); ?>" data-live-default="<?php echo esc_html($prefs['live']?'1':'0'); ?>" data-php-nonce="<?php echo esc_html($nonce); ?>" data-report-url="<?php echo esc_url(admin_url('admin.php?page=wp-internals&wpi_view=runtime')); ?>">
-        <?php PhpTaskManager::render($allowed,$form); ?>
+        <?php PhpTaskManager::render($allowed,$form,$allPrefs['php_report_window']); ?>
         <div class="diagnostics"><div class="section-heading"><h2><?php esc_html_e('Recorded PHP diagnostics','site-internals'); ?></h2><small><?php echo esc_html(sprintf(TextCatalog::get('%d / 7 recorded checks'),count($records))); ?></small></div>
         <?php foreach(self::GROUPS as $key=>$group): ?><details class="panel disclosure" id="<?php echo esc_html('wpi-php-'.$key); ?>"<?php if($key==='runtime')echo ' open'; ?>><summary>
         <?php self::groupIcon($key); ?><span class="disclosure-title"><?php echo esc_html(TextCatalog::get($group[0])); ?></span><span class="disclosure-summary"><?php echo esc_html(self::summary($group[1],$records)); ?></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body"><?php foreach($group[1] as $id)self::record($id,$records,$status,$explain); ?>
