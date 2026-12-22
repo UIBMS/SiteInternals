@@ -32,7 +32,7 @@ use UIBMS\WPInternals\Support\InspectionPagination as P;
 function screen($post=null){$_GET=array('wpi_settings_category'=>'display');$_SERVER['REQUEST_METHOD']=$post===null?'GET':'POST';$_POST=$post??array();$_REQUEST=$_POST;ob_start();try{S::render();return ob_get_contents();}finally{ob_end_clean();}}
 $legacy=$stored;
 $base=array('wpi_settings_action'=>'save','wpi_settings_category'=>'display','wpi_settings_nonce'=>'valid','wpi_duration_hours'=>'00','wpi_duration_minutes'=>'00','wpi_duration_seconds'=>'27','wpi_missing_open'=>'1');
-check(M::read()['inspector_page_size']===10,'Legacy default');
+check(M::read()['inspector_page_size']===5,'Legacy default');
 check(strpos(screen(),'name="wpi_inspector_page_size"')!==false&&$writes===0,'GET read-only');
 foreach(P::SIZES as $size){
     $html=screen($base+array('wpi_inspector_page_size'=>(string)$size));
@@ -47,5 +47,5 @@ screen($base);check($stored===$before,'Old form preserves new preference');
 screen(array_replace($base,array('wpi_settings_nonce'=>'bad','wpi_inspector_page_size'=>'5')));check($stored===$before,'Invalid nonce rejected');
 $allowed=false;screen($base+array('wpi_inspector_page_size'=>'5'));check($stored===$before,'Denied capability');$allowed=true;
 screen(array('wpi_settings_action'=>'restore','wpi_settings_nonce'=>'valid','wpi_settings_category'=>'display'));check(M::read()===M::defaults(),'Restore defaults');
-check(M::normalize(array('inspector_page_size'=>'50'))['inspector_page_size']===10,'Malformed stored value normalized');
+check(M::normalize(array('inspector_page_size'=>'50'))['inspector_page_size']===5,'Malformed stored value normalized');
 echo "PASS: legacy preference, all four sizes, settings persistence/readback, inspector selection, invalid values, nonce, capability, legacy form and restore.\n";

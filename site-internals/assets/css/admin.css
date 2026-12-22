@@ -2836,3 +2836,17 @@
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-paging-controls {justify-content:flex-start;}
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-table {min-inline-size:27rem;}
 }
+
+/* Plugin Inspector export shares the compact, tokenized pagination row. */
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-export-controls {
+    display:flex;align-items:center;flex-wrap:wrap;gap:calc(var(--wpi-space)*.5);
+    min-inline-size:0;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-export-controls select {
+    min-block-size:var(--wpi-target);max-inline-size:100%;font:inherit;
+    padding:.25rem .4rem;color:var(--wpi-ink);border:var(--wpi-border) solid var(--wpi-line);background:var(--wpi-panel);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-export-controls button {min-block-size:var(--wpi-target);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-export-controls button:disabled {opacity:.55;cursor:not-allowed;}
+#wpi-dashboard[data-wpi-view="plugins"] [data-wpi-inspect-export-status] {flex-basis:100%;}
+#wpi-dashboard[data-wpi-view="plugins"] [data-wpi-inspect-export-status]:empty {display:none;}

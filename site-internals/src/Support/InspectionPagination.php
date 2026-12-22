@@ -5,7 +5,7 @@ if (!defined('ABSPATH')) exit;
 /** Presentation defaults and the server-side page-size contract. */
 final class InspectionPagination
 {
-    const DEFAULT_SIZE=10;
+    const DEFAULT_SIZE=5;
     const SIZES=array(5,10,20,50);
 
     public static function valid($size): bool
