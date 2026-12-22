@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import secrets
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -322,45 +323,50 @@ class Client:
         login_path = login_parts.path.rstrip("/")
 
         def attempt(account):
-            self.login_page_url = None
-            raw = self.request(login_url, stage="WordPress login page")
-            require(self.login_page_url, "Login response URL not confirmed.")
-            loaded = urllib.parse.urlsplit(self.login_page_url)
-            # When the owner-authorized admin root redirects, accept the
-            # server-provided native login endpoint or a single custom slug.
-            # Do not discover or probe alternative routes.
-            require(allowed_path(loaded.path) and
-                    (login_path == "/wp-admin" or loaded.path.rstrip("/") == login_path),
-                    "Unexpected login redirect; credentials not submitted.")
-            query = urllib.parse.parse_qs(loaded.query, keep_blank_values=True)
-            require(set(query) <= {"redirect_to", "reauth"} and
-                    all(len(values) == 1 for values in query.values()) and
-                    ("redirect_to" not in query or urllib.parse.urlsplit(url(query["redirect_to"][0])).path.rstrip("/") == "/wp-admin") and
-                    ("reauth" not in query or query["reauth"] == ["1"]),
-                    "Unexpected login redirect arguments; credentials not submitted.")
-            page = Page(raw)
-            forms = [f for f in page.forms if f["attrs"].get("id") == "loginform"]
-            if not (len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"])):
-                source = raw.decode("utf-8", errors="replace").lower()
-                # Fixed-name presence indicators only, not response excerpts.
-                markers = {
-                    "loginform_literal": "loginform" in source,
-                    "wordpress_login": "wp-login.php" in source,
-                    "wordpress_login_assets": "login.min.css" in source or "login.css" in source,
-                    "wordpress_content": "wp-content" in source,
-                    "cloudflare_challenge": "/cdn-cgi/challenge-platform/" in source or "cf-chl-" in source,
-                    "captcha": "captcha" in source,
-                    "wordfence_block": "wordfence" in source and ("blocked" in source or "forbidden" in source),
-                    "maintenance": "maintenance" in source,
-                    "javascript_required": "enable javascript" in source,
-                    "html_document": "<html" in source,
-                }
-                print("Login form diagnostics: " + json.dumps({
-                    "forms": len(page.forms), "loginform_count": len(forms),
-                    "native_fields_in_any_form": sum({"log", "pwd"} <= set(f["fields"]) for f in page.forms),
-                    "markers": markers}, sort_keys=True), flush=True)
-            require(len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"]),
-                    "Configured WordPress login unavailable or additional challenge required.")
+            for attempt_index in range(3):
+                self.login_page_url = None
+                raw = self.request(login_url, stage="WordPress login page")
+                require(self.login_page_url, "Login response URL not confirmed.")
+                loaded = urllib.parse.urlsplit(self.login_page_url)
+                # When the owner-authorized admin root redirects, accept the
+                # server-provided native login endpoint or a single custom slug.
+                # Do not discover or probe alternative routes.
+                require(allowed_path(loaded.path) and
+                        (login_path == "/wp-admin" or loaded.path.rstrip("/") == login_path),
+                        "Unexpected login redirect; credentials not submitted.")
+                query = urllib.parse.parse_qs(loaded.query, keep_blank_values=True)
+                require(set(query) <= {"redirect_to", "reauth"} and
+                        all(len(values) == 1 for values in query.values()) and
+                        ("redirect_to" not in query or urllib.parse.urlsplit(url(query["redirect_to"][0])).path.rstrip("/") == "/wp-admin") and
+                        ("reauth" not in query or query["reauth"] == ["1"]),
+                        "Unexpected login redirect arguments; credentials not submitted.")
+                page = Page(raw)
+                forms = [f for f in page.forms if f["attrs"].get("id") == "loginform"]
+                if not (len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"])):
+                    source = raw.decode("utf-8", errors="replace").lower()
+                    # Fixed-name presence indicators only, not response excerpts.
+                    markers = {
+                        "loginform_literal": "loginform" in source,
+                        "wordpress_login": "wp-login.php" in source,
+                        "wordpress_login_assets": "login.min.css" in source or "login.css" in source,
+                        "wordpress_content": "wp-content" in source,
+                        "cloudflare_challenge": "/cdn-cgi/challenge-platform/" in source or "cf-chl-" in source,
+                        "captcha": "captcha" in source,
+                        "wordfence_block": "wordfence" in source and ("blocked" in source or "forbidden" in source),
+                        "maintenance": "maintenance" in source,
+                        "javascript_required": "enable javascript" in source,
+                        "html_document": "<html" in source,
+                    }
+                    print("Login form diagnostics: " + json.dumps({
+                        "forms": len(page.forms), "loginform_count": len(forms),
+                        "native_fields_in_any_form": sum({"log", "pwd"} <= set(f["fields"]) for f in page.forms),
+                        "markers": markers}, sort_keys=True), flush=True)
+                if len(forms) == 1 and {"log", "pwd"} <= set(forms[0]["fields"]):
+                    break
+                require(attempt_index<2 and not page.forms and markers["html_document"] and not any(markers[k] for k in ("loginform_literal","wordpress_login","wordpress_login_assets","wordpress_content","cloudflare_challenge","captcha","wordfence_block","maintenance","javascript_required")),
+                        "Configured WordPress login unavailable or additional challenge required.")
+                print("Native form absent on configured login route; retrying same GET only (no credential submission).",flush=True)
+                time.sleep(2)
             form = forms[0]
             action = form["attrs"].get("action", "")
             require(action, "Login form action unavailable.")
@@ -1174,78 +1180,6 @@ class Client:
                 print("LIVE DEMO PROVIDER: "+provider+" verification_not_confirmed",flush=True)
 
 
-def verify_portable_inspector_once(c):
-    """Owner-approved single static read-only scan of a known small demo plugin.
-    Never retry a failed or uncertain request, inspect no other plugin, and log
-    only bounded counts, profile and status, not source, nonces or findings.
-    """
-    base="/wp-admin/admin.php?page=wp-internals&wpi_view=plugins"
-    page=Page(c.request(base,stage="Read-only Inspector acceptance page"))
-    # Resolve the selected identity from the actual native inventory, not guessed slugs.
-    inventory=Page(c.request("/wp-admin/plugins.php?plugin_status=all",stage="Read-only complete native plugin inventory"))
-    require("the-list" in inventory.ids and not any(set(link.get("class","").split()) &
-            {"next-page","prev-page","first-page","last-page"} for link in inventory.links),
-            "Complete native plugin inventory not confirmed.")
-    rows={}
-    for row in inventory.rows:
-        attrs=row["attrs"];file=attrs.get("data-plugin","")
-        classes=attrs.get("class","").split()
-        if not file or "plugin-update-tr" in classes or not (("active" in classes) != ("inactive" in classes)):
-            continue
-        require(file not in rows,"Ambiguous native installed-plugin identity.")
-        rows[file]=row
-    candidates=[]
-    for panel in page.inspections:
-        file=panel.get("data-file","");version=panel.get("data-version","")
-        nonce=panel.get("data-portable-nonce","")
-        if file not in rows or file in (NEW_PLUGIN,LEGACY_PLUGIN) or not re.fullmatch(r"[a-zA-Z0-9]{10}",nonce):continue
-        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)?\.php",file):continue
-        if not (0<len(version)<=200 and not re.search(r"[\x00-\x1f\x7f]",version)):continue
-        title=" ".join(" ".join(rows[file]["text"]).lower().split())
-        normal=re.sub(r"[^a-z0-9]+"," ",file.lower()+" "+title)
-        # Prefer observed single-purpose demo utilities, then a root PHP file,
-        # then a known lightweight native plugin; never select our own plugin.
-        if re.search(r"plugin check (?:nam(?:er|e|ing)|svn)",normal):rank=0
-        elif "/" not in file:rank=1
-        elif re.search(r"hello dolly|classic editor|duplicate post|disable comments|code snippets|wp crontrol|simple history",normal):rank=2
-        elif re.search(r"woocommerce|plugin check|elementor|wordfence|jetpack|yoast|site kit",normal):rank=4
-        else:rank=3
-        candidates.append((rank,file,version,nonce,panel))
-    require(candidates,"No exact native plugin identity matched a portable start nonce; no scan performed.")
-    require(len({x[1] for x in candidates})==len(candidates),"Ambiguous Inspector identity.")
-    _,file,version,start_nonce,candidate=min(candidates,key=lambda x:(x[0],x[1]))
-    print("Inspector acceptance target: "+file+"; exact native identity and portable nonce confirmed.",flush=True)
-    action,_=endpoint(candidate.get("data-endpoint",""),"/wp-admin/admin-post.php",{})
-    require(not urllib.parse.urlsplit(action).query,"Unexpected Inspector endpoint arguments.")
-    def post(op,token,nonce):
-        require(re.fullmatch(r"[a-zA-Z0-9]{10}",nonce) is not None,"Invalid live Inspector nonce.")
-        body=urllib.parse.urlencode({"action":"wpi_plugin_inspect","wpi_inspect_operation":op,
-                 "wpi_plugin_file":file,"wpi_plugin_version":version,"wpi_inspect_profile":"portable",
-                 "wpi_inspect_token":token,"wpi_inspect_nonce":nonce}).encode("ascii")
-        packet=json.loads(c.request(action,body,"application/x-www-form-urlencoded",referer=base,stage="Inspector live "+op))
-        require(isinstance(packet,dict) and packet.get("success") is True and isinstance(packet.get("data"),dict),
-                "Inspector response not confirmed.")
-        result=packet["data"];job=result.get("job",{})
-        require(job.get("file")==file and job.get("version")==version and job.get("profile")=="portable",
-                "Inspector report identity mismatch.")
-        return result
-    ready=post("start","",start_nonce)
-    token=ready.get("job",{}).get("token","")
-    require(ready.get("code")=="ready" and re.fullmatch(r"[a-f0-9]{64}",token) is not None,
-            "Inspector start did not establish exact ready lease.")
-    manifest=ready["job"].get("manifest",{})
-    require(re.fullmatch(r"[a-f0-9]{64}",manifest.get("digest","")) is not None and
-            0<manifest.get("files",0)<=1000 and 0<manifest.get("bytes",0)<=20971520,"Invalid inspection manifest.")
-    done=post("advance",token,ready.get("nonces",{}).get("advance",""))
-    r=done.get("report",{});findings=r.get("findings",[])
-    require(done.get("code")=="incomplete" and done["job"].get("manifest")==manifest and
-            r.get("complete") is False and 0<r.get("php_files",0)<=manifest["files"] and
-            isinstance(findings,list) and len(findings)<=2000 and r.get("errors",0)+r.get("warnings",0)==len(findings) and
-            all(isinstance(f,dict) and str(f.get("code","")).startswith("Portable.") and f.get("type") in ("error","warning")
-                for f in findings) and "Full.WPCS.ruleset" in r.get("not_evaluated",[]),"Portable inspection result not verified.")
-    print("LIVE INSPECTOR VERIFIED: portable static result; "+file.split("/")[0]+"; "+
-          str(r["php_files"])+" PHP files, "+str(r["errors"])+" errors, "+str(r["warnings"])+" warnings; limited coverage; no source or findings logged.",flush=True)
-
 def main():
     global PLUGIN
     parser = argparse.ArgumentParser()
@@ -1253,10 +1187,9 @@ def main():
     parser.add_argument("--target-sha", required=True)
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
-    parser.add_argument("--verify-inspector-only", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.103", "Expected portable Plugin Inspector release.")
-    prior_versions = ("0.0.102",)
+    require(TARGET == "0.0.104", "Expected portable Plugin Inspector release.")
+    prior_versions = ("0.0.103",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1488,7 +1421,7 @@ def main():
                                 "Native-layout Plugin switch unavailable.")
                     require("wpi-plugin-vulnerability-"+key in p.ids,"Plugin vulnerability control unavailable.")
                     inspector=p.ids.get("wpi-plugin-inspect-"+key,{})
-                    if version in ("0.0.102",TARGET):
+                    if version in ("0.0.103",TARGET):
                         require(inspector.get("type")=="button" and "data-wpi-inspect-start" in inspector,
                                 "Explicit Inspector control unavailable.")
                         results=p.ids.get("wpi-plugin-inspection-results-"+key,{})
@@ -1635,13 +1568,6 @@ def main():
 
     current = identities()
     prior = current["version"]
-    if args.verify_inspector_only:
-        require(not args.preflight and current["version"]==TARGET,"Verification-only mode requires exact active v0.0.103; no installation attempted.")
-        uri="/wp-content/plugins/site-internals/assets/js/plugin-inspector.js?ver="+TARGET
-        require(hashlib.sha256(c.request(uri)).hexdigest()==assets["plugin-inspector.js"],"Installed Inspector asset differs from the reviewed package.")
-        print("PASS: exact active v0.0.103 and Inspector script; verification-only, no upload or settings changes.",flush=True)
-        verify_portable_inspector_once(c)
-        return
     c.preflight()
     if current["version"] == TARGET:
         observe(TARGET, assets, capture=True)
@@ -1660,9 +1586,6 @@ def main():
     observe(TARGET, assets)
     require(identities()["version"] == TARGET, "Final active identity not confirmed.")
     print("DEPLOYMENT VERIFIED: btcy.eu Site Internals " + TARGET + "; in-place replacement; existing settings preserved; read-only Plugins verification.", flush=True)
-    # Explicit owner-requested correction acceptance; exactly one small source scan only.
-    if prior=="0.0.102" and TARGET=="0.0.103":
-        verify_portable_inspector_once(c)
 
 if __name__ == "__main__":
     try:
