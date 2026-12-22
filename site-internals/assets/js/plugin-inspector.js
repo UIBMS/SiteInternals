@@ -81,6 +81,7 @@
         set(panel,'[data-wpi-inspect-errors]',r.errors);
         set(panel,'[data-wpi-inspect-warnings]',r.warnings);
         set(panel,'[data-wpi-inspect-identity]',t.version+' '+j.version);
+        set(panel,'[data-wpi-inspect-source]',j.profile==='portable'?(t.portable_source||'Portable static checks'):(t.official_source||'WordPress Coding Standards · Plugin Check (static)'));
         set(panel,'[data-wpi-inspect-result-state]',r.complete?t.complete:t.incomplete);
         q(panel,'[data-wpi-inspect-result-state]').dataset.tone=r.complete?'success':'warning';
         const pill=q(panel,'[data-wpi-inspect-summary]');
@@ -96,6 +97,7 @@
         if(!panel.dataset.nonce||button.disabled)return;
         if(active){set(panel,'[data-wpi-inspect-status]',t.wait);return;}
         active=panel;button.disabled=true;
+        const mode=q(panel,'[data-wpi-inspect-mode]');if(mode)mode.disabled=true;
         const results=q(panel,'[data-wpi-inspect-results]');
         // Never retain an old result as if it were the new inspection.
         results.hidden=true;state.delete(panel);q(panel,'[data-wpi-inspect-rows]').replaceChildren();
@@ -130,7 +132,7 @@
                 try{await request(panel,'cancel',token,nonces.cancel);}catch(_){}
             }
         }finally{
-            active=null;button.disabled=false;
+            active=null;button.disabled=false;if(mode)mode.disabled=false;
         }
     }
     document.addEventListener('click',event=>{
@@ -152,7 +154,20 @@
     });
     document.addEventListener('change',event=>{
         const el=event.target;
-        if(!(el instanceof HTMLSelectElement)||!el.hasAttribute('data-wpi-inspect-size'))return;
+        if(!(el instanceof HTMLSelectElement))return;
+        if(el.hasAttribute('data-wpi-inspect-mode')){
+            const panel=el.closest('[data-wpi-inspection]');if(!panel||active===panel)return;
+            const mode=el.value,nonce=mode==='portable'?panel.dataset.portableNonce:mode==='combined'?panel.dataset.officialNonce:'';
+            if(!nonce)return;
+            panel.dataset.profile=mode;panel.dataset.nonce=nonce;
+            state.delete(panel);q(panel,'[data-wpi-inspect-results]').hidden=true;
+            q(panel,'[data-wpi-inspect-rows]').replaceChildren();
+            set(panel,'[data-wpi-inspect-status]',t.not_inspected||'Not inspected');
+            set(panel,'[data-wpi-inspect-label]',t.inspect);
+            set(panel,'[data-wpi-inspect-mode-note]',mode==='portable'?t.portable_note:t.official_note);
+            return;
+        }
+        if(!el.hasAttribute('data-wpi-inspect-size'))return;
         const panel=el.closest('[data-wpi-inspection]'),s=panel&&state.get(panel),size=Number(el.value);
         if(s&&sizes.has(size)){s.size=size;s.page=1;renderPage(panel);}
     });

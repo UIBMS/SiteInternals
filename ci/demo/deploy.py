@@ -63,6 +63,7 @@ class Page(HTMLParser):
     def __init__(self, data):
         super().__init__(convert_charrefs=True)
         self.forms, self.links, self.rows, self.ids = [], [], [], {}
+        self.inspections = []
         self.form = self.row = None
         self.selects, self.select = {}, None
         self.meta = False
@@ -71,6 +72,8 @@ class Page(HTMLParser):
         a = dict(attrs)
         if a.get("id"):
             self.ids[a["id"]] = a
+        if tag == "section" and "data-wpi-inspection" in a:
+            self.inspections.append(a)
         if tag == "form":
             self.form = {"attrs": a, "fields": {}, "inputs": []}
             self.forms.append(self.form)
@@ -252,6 +255,15 @@ class Client:
                 return body
         except urllib.error.HTTPError as error:
             detail = "request rejected"
+            if stage in ("Inspector live start", "Inspector live advance"):
+                try:
+                    data=json.loads(error.read(65536)).get("data",{})
+                    reason=data.get("reason",data.get("code"))
+                    if reason in ("unavailable","limited","unsupported","stale","busy","expired","failed","restricted","nonce","invalid"):
+                        detail="Inspector "+reason
+                except (ValueError,TypeError,AttributeError):
+                    pass
+                raise Stop("%s: HTTP %d (%s)." % (stage,error.code,detail)) from None
             if error.code == 403:
                 sample = error.read(131072).decode("utf-8", errors="replace").lower()
                 if "the link you followed has expired" in sample or "are you sure you want to do this" in sample:
@@ -1162,6 +1174,56 @@ class Client:
                 print("LIVE DEMO PROVIDER: "+provider+" verification_not_confirmed",flush=True)
 
 
+def verify_portable_inspector_once(c):
+    """Owner-approved single static read-only scan of a known small demo plugin.
+    Never retry a failed or uncertain request, inspect no other plugin, and log
+    only bounded counts, profile and status, not source, nonces or findings.
+    """
+    base="/wp-admin/admin.php?page=wp-internals&wpi_view=plugins"
+    page=Page(c.request(base,stage="Read-only Inspector acceptance page"))
+    # Select only an observed, known small demo plugin with an exact panel nonce.
+    choices=("plugin-check-namer/","plugin-check-namer-main/","plugin-check-svn-checker/","plugin-check-svn-checker-main/","hello.php","hello-dolly/")
+    candidate=None
+    for slug in choices:
+        matches=[a for a in page.inspections if (a.get("data-file","").startswith(slug) if slug.endswith("/") else a.get("data-file")==slug)
+                 and a.get("data-profile")=="portable" and re.fullmatch(r"[a-zA-Z0-9]{10}",a.get("data-nonce",""))]
+        if len(matches)==1:
+            candidate=matches[0];break
+    require(candidate is not None,"No allowlisted small demo plugin eligible for live portable acceptance; no scan performed.")
+    file=candidate["data-file"];version=candidate.get("data-version","")
+    require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)?\.php",file) is not None
+            and 0<len(version)<=200 and not re.search(r"[\x00-\x1f\x7f]",version),"Live Inspector identity invalid.")
+    action,_=endpoint(candidate.get("data-endpoint",""),"/wp-admin/admin-post.php",{})
+    require(not urllib.parse.urlsplit(action).query,"Unexpected Inspector endpoint arguments.")
+    def post(op,token,nonce):
+        require(re.fullmatch(r"[a-zA-Z0-9]{10}",nonce) is not None,"Invalid live Inspector nonce.")
+        body=urllib.parse.urlencode({"action":"wpi_plugin_inspect","wpi_inspect_operation":op,
+                 "wpi_plugin_file":file,"wpi_plugin_version":version,"wpi_inspect_profile":"portable",
+                 "wpi_inspect_token":token,"wpi_inspect_nonce":nonce}).encode("ascii")
+        packet=json.loads(c.request(action,body,"application/x-www-form-urlencoded",referer=base,stage="Inspector live "+op))
+        require(isinstance(packet,dict) and packet.get("success") is True and isinstance(packet.get("data"),dict),
+                "Inspector response not confirmed.")
+        result=packet["data"];job=result.get("job",{})
+        require(job.get("file")==file and job.get("version")==version and job.get("profile")=="portable",
+                "Inspector report identity mismatch.")
+        return result
+    ready=post("start","",candidate["data-nonce"])
+    token=ready.get("job",{}).get("token","")
+    require(ready.get("code")=="ready" and re.fullmatch(r"[a-f0-9]{64}",token) is not None,
+            "Inspector start did not establish exact ready lease.")
+    manifest=ready["job"].get("manifest",{})
+    require(re.fullmatch(r"[a-f0-9]{64}",manifest.get("digest","")) is not None and
+            0<manifest.get("files",0)<=1000 and 0<manifest.get("bytes",0)<=20971520,"Invalid inspection manifest.")
+    done=post("advance",token,ready.get("nonces",{}).get("advance",""))
+    r=done.get("report",{});findings=r.get("findings",[])
+    require(done.get("code")=="incomplete" and done["job"].get("manifest")==manifest and
+            r.get("complete") is False and 0<r.get("php_files",0)<=manifest["files"] and
+            isinstance(findings,list) and len(findings)<=2000 and r.get("errors",0)+r.get("warnings",0)==len(findings) and
+            all(isinstance(f,dict) and str(f.get("code","")).startswith("Portable.") and f.get("type") in ("error","warning")
+                for f in findings) and "Full.WPCS.ruleset" in r.get("not_evaluated",[]),"Portable inspection result not verified.")
+    print("LIVE INSPECTOR VERIFIED: portable static result; "+file.split("/")[0]+"; "+
+          str(r["php_files"])+" PHP files, "+str(r["errors"])+" errors, "+str(r["warnings"])+" warnings; limited coverage; no source or findings logged.",flush=True)
+
 def main():
     global PLUGIN
     parser = argparse.ArgumentParser()
@@ -1170,8 +1232,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.102", "Expected Plugin Inspector release.")
-    prior_versions = ("0.0.101",)
+    require(TARGET == "0.0.103", "Expected portable Plugin Inspector release.")
+    prior_versions = ("0.0.102",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1403,7 +1465,7 @@ def main():
                                 "Native-layout Plugin switch unavailable.")
                     require("wpi-plugin-vulnerability-"+key in p.ids,"Plugin vulnerability control unavailable.")
                     inspector=p.ids.get("wpi-plugin-inspect-"+key,{})
-                    if version == TARGET:
+                    if version in ("0.0.102",TARGET):
                         require(inspector.get("type")=="button" and "data-wpi-inspect-start" in inspector,
                                 "Explicit Inspector control unavailable.")
                         results=p.ids.get("wpi-plugin-inspection-results-"+key,{})
@@ -1434,7 +1496,8 @@ def main():
                 inspector_page=Page(plugin_raw)
                 eligible=sum("disabled" not in inspector_page.ids.get("wpi-plugin-inspect-"+k,{}) for k in plugin_state[0])
                 print("PASS: Inspector inline controls, hidden initial results, severity filters and 5/10/20/50 page sizes; "+
-                      str(eligible)+"/"+str(len(plugin_state[0]))+" installed plugins eligible for isolated-worker attempt (no scan performed).",flush=True)
+                      str(eligible)+"/"+str(len(plugin_state[0]))+" installed plugins eligible for inspection.",flush=True)
+                require(eligible>0,"No plugins eligible for the portable Inspector.")
             if capture:
                 c.plugin_path_baseline=plugin_state
             else:
@@ -1567,6 +1630,9 @@ def main():
     observe(TARGET, assets)
     require(identities()["version"] == TARGET, "Final active identity not confirmed.")
     print("DEPLOYMENT VERIFIED: btcy.eu Site Internals " + TARGET + "; in-place replacement; existing settings preserved; read-only Plugins verification.", flush=True)
+    # Explicit owner-requested correction acceptance; exactly one small source scan only.
+    if prior=="0.0.102" and TARGET=="0.0.103":
+        verify_portable_inspector_once(c)
 
 if __name__ == "__main__":
     try:
