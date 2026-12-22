@@ -120,13 +120,15 @@ final class NativeStandards
             if(preg_match('/\A(?:PHP_CodeSniffer|WordPressCS|PHPCSUtils|PHPCSExtra|PluginCheckCS|VariableAnalysis|WordPressVIPMinimum)\\\\/i',$class))
                 throw new \RuntimeException('Another standards library is already loaded');
         }
-        if(defined('PHP_CODESNIFFER_IN_TESTS')||defined('PHP_CODESNIFFER_CBF')||defined('PHP_CODESNIFFER_VERBOSITY'))
+        if(defined('PHP_CODESNIFFER_IN_TESTS')||defined('PHP_CODESNIFFER_CBF')||defined('PHP_CODESNIFFER_VERBOSITY')||defined('T_OPEN_SHORT_ARRAY'))
             throw new \RuntimeException('Another standards library is already loaded');
         self::$root=self::extract();
         $vendor=self::$root.'/vendor/';
         define('PHP_CODESNIFFER_VERBOSITY',0);
         define('PHP_CODESNIFFER_CBF',false);
         require_once $vendor.'squizlabs/php_codesniffer/autoload.php';
+        // Initialize PHPCS custom token constants before constructing any ruleset.
+        new \PHP_CodeSniffer\Util\Tokens();
         // All autoload paths below refer exclusively to the pinned package.
         $paths=array('wp-coding-standards/wpcs','phpcsstandards/phpcsutils','phpcsstandards/phpcsextra',
             'automattic/vipwpcs','sirbrillig/phpcs-variable-analysis','plugin-check/phpcs-sniffs');

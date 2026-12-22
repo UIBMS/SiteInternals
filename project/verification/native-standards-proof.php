@@ -17,6 +17,7 @@ echo uibms_secret_probe( $_GET['unsafe'] );
 SOURCE;
 $before=error_reporting();
 $start=microtime(true);
+NativeStandards::prepare();
 $findings=NativeStandards::inspect($source,'fixture.php');
 $codes=array_column($findings,'code');
 if(isset($GLOBALS['uibms_secret_probe'])||function_exists('uibms_secret_probe'))throw new RuntimeException('Inspected source was executed');
