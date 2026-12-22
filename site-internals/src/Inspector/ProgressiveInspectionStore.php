@@ -40,7 +40,7 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     }
     private function spool(string $token): InspectionFindingFiles
     {
-        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==7)throw new \RuntimeException('Report job mismatch');
+        if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==ProgressiveInspectionController::SCHEMA)throw new \RuntimeException('Report job mismatch');
         if($this->spool===null)$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);
         return $this->spool;
     }
@@ -76,6 +76,54 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
         });
         if($this->spool!==null){$this->spool->close();$this->spool=null;}
         if($failure!==null)throw $failure;return $result;
+    }
+    /** A claimed or paused unexpired scan must never be interrupted by reset. */
+    public static function resetBlocked(?array $job,int $now): bool
+    {
+        if($job===null||($job['state']??null)==='reset_pending')return false;
+        $state=$job['state']??null;
+        if(!in_array($state,['preparing','ready','running','complete','incomplete','cancelled','stale','failed','expired'],true)||
+            !is_int($job['expires']??null))throw new \RuntimeException('Inspector job state unavailable');
+        return in_array($state,['preparing','ready','running'],true)&&$job['expires']>$now;
+    }
+
+    /** Explicit site-only reset. Invalidate all ratings and leases before deleting
+     * temporary evidence. A committed reset_pending marker blocks subsequent
+     * inspections until cleanup succeeds, including after an interrupted request. */
+    public function resetRatings(): string
+    {
+        return $this->core->exclusive(function(){
+            $this->guard();
+            if(self::resetBlocked($this->core->read(),time()))return 'busy';
+            $this->ensure();$this->guard();
+            // Phase 1 atomically invalidates all saved grades and active report tokens.
+            $this->query('START TRANSACTION');
+            try{$this->core->beginReset();$this->guard();$this->query('COMMIT');}
+            catch(\Throwable $e){$this->db->query('ROLLBACK');throw $e;}
+            // Phase 2 removes only site-scoped Inspector traversal rows, report files
+            // and disposable analysis slots. Bounded work; retry explicitly if partial.
+            try{
+                $done=false;
+                for($i=0;$i<10;++$i){
+                    $this->guard();
+                    $n=$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ORDER BY row_id LIMIT 10000",$this->lock));
+                    $this->guard();if($n<10000){$done=true;break;}
+                }
+                if(!$done)return 'partial';
+                $root=$this->root();$done=false;
+                for($i=0;$i<64;++$i){
+                    $this->guard();
+                    if(InspectionFindingFiles::cleanup($root,'')){$done=true;break;}
+                }
+                if(!$done)return 'partial';
+                $this->guard();$cache=$this->analysisCache();
+                if($cache===null)return 'partial';
+                $cache->clear();$this->guard();
+                // Do not remove the marker until all cleanup is confirmed.
+                $this->core->finishReset();
+                return 'reset';
+            }catch(\Throwable $e){return 'partial';}
+        });
     }
     public function read(): ?array{$this->job=$this->core->read();return $this->job;}
     public function write(array $job): void

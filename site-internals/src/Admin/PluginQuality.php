@@ -48,15 +48,30 @@ final class PluginQuality
             ($r['bundle']??'')!==NativeStandards::ARCHIVE_SHA256 || ($r['php']??'')!==PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;
     }
 
-    public static function label(?array $r,string $version): string
+    /** Shared compact and expanded presentation; historical marks never masquerade as current. */
+    public static function rating(?array $r,string $version): array
     {
-        if (!$r) return __('Not rated','site-internals');
-        if (self::stale($r,$version)) return __('Outdated','site-internals');
-        if (!empty($r['syntax'])) return __('PHP review needed','site-internals');
-        if (!is_int($r['score']??null)) return __('Insufficient coverage','site-internals');
-        $label=$r['grade'].' · '.$r['score'].'/100';
-        if(!empty($r['provisional']))$label.=' · '.__('Provisional ceiling','site-internals');
-        return !empty($r['review'])?$label.' · '.__('Security review','site-internals'):$label;
+        $grade='';$score='';$status=__('Not rated','site-internals');
+        if($r){
+            if(self::stale($r,$version))$status=__('Outdated · inspect again','site-internals');
+            elseif(!empty($r['syntax']))$status=__('PHP review needed','site-internals');
+            elseif(!empty($r['critical_review']))$status=__('Critical security review · grade withheld','site-internals');
+            elseif(!is_int($r['score']??null))$status=__('Insufficient coverage','site-internals');
+            elseif(in_array($r['grade']??null,['A+','A','B','C','D','E','F'],true)){
+                $grade=$r['grade'];$score=$r['score'].'/100';
+                $status=!empty($r['review'])?__('Provisional · Security review','site-internals'):(!empty($r['counts']['status_review'])?__('Provisional · Review required','site-internals'):__('Provisional','site-internals'));
+            }
+        }
+        return ['grade'=>$grade,'score_text'=>$score,'rating_status'=>$status,'label'=>trim(implode(' · ',array_filter([$grade,$score,$status])))];
+    }
+
+    public static function label(?array $r,string $version): string
+    {return self::rating($r,$version)['label'];}
+
+    public static function compact(?array $r,string $version): void
+    {
+        $d=self::rating($r,$version);
+        ?><span class="wpi-grade-box wpi-grade-compact" data-grade="<?php echo esc_attr($d['grade']); ?>" data-quality-compact-grade <?php if($d['grade']==='')echo 'hidden'; ?>><?php echo esc_html($d['grade']); ?></span><span class="wpi-grade-score" data-quality-compact-score <?php if($d['score_text']==='')echo 'hidden'; ?>><?php echo esc_html($d['score_text']); ?></span><small class="wpi-grade-status" data-quality-compact-status><?php echo esc_html($d['rating_status']); ?></small><?php
     }
 
     public static function fields(array $r,string $version): array
@@ -65,15 +80,15 @@ final class PluginQuality
         $notes=[];
         if ($stale) $notes[]=__('Previous assessment. Inspect again for the current version and rules.','site-internals');
         if (($r['model']??'')!==QualityScore::MODEL) $notes[]=__('The previous grade used different weights and rules. It is not recalculated until a new inspection.','site-internals');
-        if ($r['review']) $notes[]=__('Review security practices in the findings.','site-internals');
+        if (!empty($r['critical_review'])) $notes[]=__('Unresolved critical security observations withhold the grade.','site-internals');
+        elseif ($r['review']) $notes[]=__('Security findings require review.','site-internals');
         if ($r['syntax']) $notes[]=__('The host PHP parser rejected one or more files. Overall grade withheld.','site-internals');
         if ($r['partial']) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals'),$r['skipped'],$r['unsafe']);
-        if(!empty($r['provisional']))$notes[]=__('Provisional score is an upper bound based only on confirmed static findings. Pending reviews or missing checks may lower it; not a publishable verified rating.','site-internals');
+        if(!empty($r['provisional'])&&!$stale)$notes[]=__('Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals');
         if ($r['unknown']) $notes[]=sprintf(__('Dynamic expressions not resolved by static checks: %d.','site-internals'),$r['unknown']);
-        return [
-            'label'=>self::label($r,$version),
-            'overall'=>is_int($r['score'])?$r['grade'].' · '.$r['score'].'/100'.(!empty($r['provisional'])?' · '.__('Provisional ceiling','site-internals'):''):__('Unrated','site-internals'),
-            'coverage'=>($r['model']??'')===QualityScore::MODEL?sprintf(__('Inspection coverage: %1$s · PHP file coverage: %2$s (7 check families; equal weight per family/file)','site-internals'),is_int($r['coverage']??null)?$r['coverage'].'%':__('Unknown','site-internals'),is_int($r['file_coverage']??null)?$r['file_coverage'].'%':__('Unknown','site-internals')):__('Coverage not calculated by the previous model.','site-internals'),
+        return self::rating($r,$version)+[
+            'overall'=>self::rating($r,$version)['score_text'],
+            'coverage'=>(($r['model']??'')===QualityScore::MODEL||is_int($r['coverage']??null))?sprintf(__('Inspection coverage: %1$s · PHP file coverage: %2$s (7 check families; equal weight per family/file)','site-internals'),is_int($r['coverage']??null)?$r['coverage'].'%':__('Unknown','site-internals'),is_int($r['file_coverage']??null)?$r['file_coverage'].'%':__('Unknown','site-internals')):__('Coverage not calculated by the previous model.','site-internals'),
             'stamp'=>sprintf(__('Saved %1$s · v%2$s · %3$d PHP files · Model %4$s','site-internals'),
                 wp_date(get_option('date_format').' '.get_option('time_format'),$r['time']),$r['version'],$r['files'],$r['model']),
             'notice'=>implode(' ',$notes),
@@ -95,18 +110,19 @@ final class PluginQuality
         <section class="wpi-quality" data-wpi-quality <?php if(!$r)echo 'hidden'; ?>>
             <div class="wpi-quality-head"><strong><?php esc_html_e('Plugin Quality Index','site-internals'); ?></strong>
             <small class="wpi-muted" data-quality-stamp><?php echo esc_html($display['stamp']??''); ?></small></div>
-            <p class="wpi-inspect-coverage" data-quality-notice <?php if(empty($display['notice']))echo 'hidden'; ?>><?php echo esc_html($display['notice']??''); ?></p>
-            <p class="wpi-muted" data-quality-coverage><?php echo esc_html($display['coverage']??''); ?></p>
-            <small class="wpi-muted" data-quality-validation><?php echo esc_html($display['validation']??''); ?></small>
             <div class="wpi-quality-grid">
-                <div class="wpi-quality-mark"><small><?php esc_html_e('Weighted score','site-internals'); ?></small>
-                <strong data-quality-overall><?php echo esc_html($display['overall']??''); ?></strong></div>
+                <div class="wpi-quality-mark">
+                    <span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr($display['grade']??''); ?>"><?php echo esc_html(($display['grade']??'')?:'—'); ?></span>
+                    <div class="wpi-quality-score-copy"><small><?php esc_html_e('Weighted score','site-internals'); ?></small>
+                    <strong data-quality-overall><?php echo esc_html(($display['score_text']??'')?:'—'); ?></strong>
+                    <small class="wpi-grade-status" data-quality-rating-status><?php echo esc_html($display['rating_status']??''); ?></small></div>
+                </div>
                 <div class="wpi-quality-categories">
                 <?php foreach (self::categories() as $key=>$name): $value=$r['marks'][$key]??null; ?>
                     <div class="wpi-quality-line" data-quality-key="<?php echo esc_attr($key); ?>">
                         <span><?php echo esc_html($name); ?></span>
                         <meter aria-label="<?php echo esc_attr($name); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr((string)($value??0)); ?>" <?php if($value===null)echo 'hidden'; ?>></meter>
-                        <strong><?php echo esc_html($value===null?'—':$value.'/100'); ?></strong>
+                        <strong><?php echo esc_html($value===null?__('N/A','site-internals'):$value.'/100'); ?></strong>
                     </div>
                 <?php endforeach; ?>
                     <?php if(isset($r['marks']['php'])): ?>
@@ -114,10 +130,13 @@ final class PluginQuality
                     <?php endif; ?>
                 </div>
             </div>
+            <div class="wpi-quality-evidence"><p class="wpi-muted" data-quality-coverage><?php echo esc_html($display['coverage']??''); ?></p>
+            <small class="wpi-muted" data-quality-validation><?php echo esc_html($display['validation']??''); ?></small>
+            <p class="wpi-inspect-coverage" data-quality-notice <?php if(empty($display['notice']))echo 'hidden'; ?>><?php echo esc_html($display['notice']??''); ?></p></div>
             <details class="wpi-quality-method"><summary><?php esc_html_e('How this score works','site-internals'); ?></summary>
-            <p><?php esc_html_e('Model 3.0: Security 35%, WordPress Compliance 20%, Performance 15%, Maintainability 10%, Coding Conventions 10%, Compatibility 10%. A dash means insufficient evidence; available category weights are normalized.','site-internals'); ?></p>
-            <p><?php esc_html_e('Confirmed unique findings deduct 40/20/8/2 points by critical/high/moderate/low severity in their own category, down to zero. Reviews, justified exceptions and duplicates do not deduct points. Confirmed critical/high security findings cap the score at 39/69. Grades: A+ 95, A 90, B 80, C 70, D 60, E 40, F below 40.','site-internals'); ?></p>
-            <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. The last three are not evaluated. Excluded upstream rules and formatting checks limit the static families. Parser rejection withholds the overall grade. Static scores are provisional upper bounds, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection.','site-internals'); ?></p>
+            <p><?php esc_html_e('Model 3.1: Security 35%, WordPress Compliance 20%, Performance 15%, Maintainability 10%, Coding Conventions 10%, Compatibility 10%. N/A means insufficient evidence; only available category weights are normalized. Whole-number marks and weighted scores round down; weighting uses the exact deductions.','site-internals'); ?></p>
+            <p><?php esc_html_e('Confirmed unique findings deduct 40/20/8/2 points by critical/high/moderate/low severity in their own category, down to zero. Unresolved reviews deduct 10/5/2/0.5 points by severity, limited to 30 points per category. Justified exceptions and duplicates do not deduct points. Confirmed critical/high security findings cap the score at 39/69. Unresolved high security findings cap the score at 79; unresolved critical security findings withhold the grade. Grades: A+ 95, A 90, B 80, C 70, D 60, E 40, F below 40.','site-internals'); ?></p>
+            <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. The last three are not evaluated. Excluded upstream rules and formatting checks limit the static families. Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection.','site-internals'); ?></p>
             </details>
         </section>
         <?php
@@ -135,7 +154,7 @@ final class PluginQuality
             $r=self::read($file);
             $key=hash('sha256',$file);
             $url=add_query_arg(['page'=>'wp-internals','wpi_view'=>'plugins','wpi_plugin_item'=>$key],admin_url('admin.php')).'#wpi-plugin-'.$key;
-            ?><a href="<?php echo esc_url($url); ?>"><?php echo esc_html(self::label($r,(string)($data['Version']??''))); ?></a><?php
+            ?><a class="wpi-native-quality" href="<?php echo esc_url($url); ?>"><?php self::compact($r,(string)($data['Version']??'')); ?></a><?php
             if ($r) { ?><br><small><?php echo esc_html(wp_date(get_option('date_format'),$r['time'])); ?></small><?php }
         },10,3);
     }

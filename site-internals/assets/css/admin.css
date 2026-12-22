@@ -2852,13 +2852,16 @@
 #wpi-dashboard[data-wpi-view="plugins"] [data-wpi-inspect-export-status]:empty {display:none;}
 
 /* PCI quality marks, confined to the existing plugin disclosure. */
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {float:inline-end;margin-inline-end:var(--wpi-space);color:var(--wpi-muted);font-size:.8125rem;font-weight:600;line-height:1.75;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {float:inline-end;margin-inline-end:var(--wpi-space);color:var(--wpi-muted);font-size:.8125rem;font-weight:600;line-height:1.35;display:inline-flex;gap:.45rem;align-items:center;flex-wrap:wrap;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-summary::after {display:block;clear:both;content:"";}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality:not([hidden]) {display:grid;gap:var(--wpi-space);padding:var(--wpi-space);border:var(--wpi-border) solid var(--wpi-line);background:var(--wpi-panel);}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-head {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.5rem;}
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-grid {display:grid;grid-template-columns:minmax(9rem,1fr) 3fr;gap:var(--wpi-space);}
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-mark {display:grid;align-content:center;justify-items:center;gap:.25rem;padding:var(--wpi-space);background:var(--wpi-subtle);}
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-mark strong {font-size:1.35rem;font-variant-numeric:tabular-nums;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-grid {display:grid;grid-template-columns:minmax(12rem,1fr) 3fr;gap:var(--wpi-space);align-items:center;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-mark {display:flex;align-items:center;gap:.8rem;padding:var(--wpi-space);min-width:0;background:var(--wpi-subtle);border:var(--wpi-border) solid var(--wpi-line);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-mark strong {font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-score-copy{display:grid;gap:.3rem;min-width:0;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-evidence{display:grid;gap:.25rem;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-evidence p{margin:0;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-categories {display:grid;gap:.4rem;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line {display:grid;grid-template-columns:minmax(9rem,1fr) 2fr 4rem;gap:.5rem;align-items:center;font-size:.875rem;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter {width:100%;height:.7rem;min-width:0;}
@@ -2870,7 +2873,7 @@
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line {grid-template-columns:minmax(0,1fr) 4rem;}
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line strong {grid-column:2;grid-row:1;}
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter {grid-column:1/-1;}
-    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {display:block;float:none;margin-inline-start:1.5rem;}
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {display:flex;float:none;margin-inline-start:1.5rem;margin-block-start:.4rem;}
 }
 
 /* PCI-ADV-01: semantic inspection classification, scoped to the existing results. */
@@ -2883,3 +2886,7 @@
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category[data-category="security"] .dashicons{color:var(--wpi-plugin-danger)}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category[data-category="performance"] .dashicons{color:var(--wpi-plugin-warning)}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category[data-category="wordpress"] .dashicons{color:var(--wpi-link)}
+
+#wpi-dashboard[data-wpi-view="settings"] .wpi-inspector-reset-form{display:grid;gap:.75rem;justify-items:start;}
+#wpi-dashboard[data-wpi-view="settings"] .wpi-inspector-reset-form label{display:flex;align-items:flex-start;gap:.5rem;}
+#wpi-dashboard[data-wpi-view="settings"] .wpi-inspector-reset-button{color:var(--wpi-plugin-danger,#b91c1c);border-color:currentColor;}

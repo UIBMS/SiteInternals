@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.112
+ * Version: 0.0.113
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -192,5 +192,10 @@ require_once __DIR__.'/src/Admin/PluginInspectionRoute.php';
 
 add_action('load-plugins.php',static function(){
     require_once __DIR__.'/src/Admin/PluginQuality.php';
+    require_once __DIR__.'/src/Admin/Menu.php';
     Admin\PluginQuality::register();
+    add_action('admin_enqueue_scripts',static function($hook){
+        if($hook==='plugins.php'&&!is_multisite()&&current_user_can('manage_options')&&current_user_can('activate_plugins'))
+            wp_enqueue_style('wp-internals-quality-grade',plugins_url('assets/css/quality-grade.css',__FILE__),array(),Admin\Menu::VERSION);
+    });
 });
