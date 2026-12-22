@@ -2,8 +2,8 @@
 namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
-require_once __DIR__.'/LocalInspectionWorker.php';
-require_once __DIR__.'/InspectionTarget.php';
+require_once dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionWorker.php';
+require_once dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionTarget.php';
 require_once __DIR__.'/PortableRules.php';
 
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
@@ -203,3 +203,4 @@ final class PortableInspectionWorker implements InspectionWorker
             'findings'=>$this->findings,'not_evaluated'=>$not,'complete'=>false,'truncated'=>$this->truncated);
     }
 }
+
