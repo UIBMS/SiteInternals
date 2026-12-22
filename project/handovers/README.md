@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-22 | CFG-03 | [Personal monitoring display windows](CFG-03-2026-12-22.md) |
 | 2026-12-22 | PCI-PARALLEL | [Independent plugin inspections and automatic recovery](PCI-PARALLEL-2026-12-22.md) |
 | 2026-12-22 | PC-13 | [Reported Plugin Check corrections and verified plain standards library](PC-13-2026-12-22.md) |
 | 2026-12-22 | PCI-ADV-02 | [Provisional rating model 3.1, grade boxes and reset](PCI-ADV-02-2026-12-22.md) |

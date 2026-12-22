@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-PARALLEL, v0.0.115 — independent per-plugin scans and automatic committed-cursor recovery |
-| Main / demo branch plugin version | 0.0.115 on both branches. Pinned product tree `59244640a23eae8a4f1313fa77cfcaf15c2b9128` |
-| Software PRs | [#362](https://github.com/UIBMS/SiteInternals/pull/362), demo [#363](https://github.com/UIBMS/SiteInternals/pull/363) |
-| Applicable validation | Local PHP 7.4 syntax (eight changed runtime PHP files), pinned Plugin Check review of 116 first-party PHP files (0 errors, 0 warnings), two independent browser panels with committed-cursor recovery, disposable MySQL 8.0.31 concurrency/reset proof. No routine CI, no new live scan or rating reset. Installed official Plugin Check recheck and end-to-end live scan acceptance pending. |
+| Latest software batch | CFG-03, v0.0.116 — personal monitoring display windows with fixed runtime safeguards |
+| Main / demo branch plugin version | 0.0.116 on `main`; demo remains 0.0.115. Main product tree `e32f79652af9760b5d0d46566bf55b317ba95d1f` |
+| Software PRs | [#365](https://github.com/UIBMS/SiteInternals/pull/365); demo unchanged at [#363](https://github.com/UIBMS/SiteInternals/pull/363) |
+| Applicable validation | PHP 7.4 and 8.4 syntax for 116 first-party product PHP files; focused preference persistence/runtime fixture on both PHP versions; affected JavaScript syntax, display-window safety fixture and existing notice-preference fixture; exact local 944-entry package/source comparison. No routine CI, live settings change, live scan or demo deployment. |
 | Live demo | [Workflow run 51125676462, attempt 2](https://github.com/UIBMS/SiteInternals/actions/runs/51125676462) verified v0.0.115 exclusively active at 17:44:04 UTC, settings preserved, rating markup/timestamps and 15/15 eligible; GET only. Attempt 1 stopped before credentials/upload because the configured route returned no native login form. |
-| Latest software handover | [PCI-PARALLEL](handovers/PCI-PARALLEL-2026-12-22.md) |
+| Latest software handover | [CFG-03](handovers/CFG-03-2026-12-22.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-03 (monitoring/task-manager display defaults); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
+| Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- CFG-03 v0.0.116: Settings > Information display adds personal Infrastructure trend samples (6/12/24/60; default 12), PHP report window (15/30/60 minutes; default 60) and Database chart window (2/5/10 minutes; default 10). Existing preference storage, authorization, nonce, save/readback and restore paths reused. Missing legacy fields retain prior behavior. Polling, timeouts, query bounds, server aggregation, storage and retention safeguards remain fixed. No demo promotion or live actions. [CFG-03](handovers/CFG-03-2026-12-22.md).
 
 - PCI-PARALLEL v0.0.115: independent plugin-keyed claims, temporary work rows, private report/cache directories, guarded rating index transactions, adaptive request slices, automatic recovery from transient AJAX interruptions using committed cursor. No fixed site-wide concurrency or overall scan duration cap. Same-plugin duplicate protection remains. Site reset remains explicit and blocked during active jobs; owner reset before promotion. Old singleton temporary sessions are not migrated. PHP Compatibility remains a separate outstanding ruleset enhancement (declared minimum through supported PHP 8.5); live scan performance and owner acceptance not yet proven. See [handover](handovers/PCI-PARALLEL-2026-12-22.md).
 
@@ -154,7 +156,7 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-After owner confirms a fresh installed Plugin Check report, resume CFG-03 from the [CFG-02 checkpoint](handovers/CFG-02-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
+Resume exactly one CFG-04 retention/history review from the [CFG-03 checkpoint](handovers/CFG-03-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Preserve existing records and fixed safety ceilings; any setting that could delete existing history or permit unsafe storage growth requires explicit owner approval. Re-read latest main; do not overlap an unfinished batch. No autonomous demo promotion.
 
 Owner reviews the updated Plugins page and grade boxes, optionally exports reports before resetting ratings in Settings > Plugin Inspector, and manually reruns Forminator or RoxyPlayer to evaluate model 3.1, review classifications and speed. No assistant-initiated live scan or reset. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
