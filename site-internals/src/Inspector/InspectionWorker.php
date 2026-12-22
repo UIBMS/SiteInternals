@@ -6,11 +6,11 @@ if (!defined('ABSPATH')) exit;
 /**
  * Internal trusted worker boundary, not a WordPress extension point.
  *
- * A real implementation must enforce the supplied ceilings independently,
- * prove a read-only sandbox, use a no-follow immutable private snapshot (no
- * target configuration, code execution, writes or network), and verify the
- * source manifest again after inspection. Neither the controller nor PHP
- * pathname checks can substitute for that isolation. Never accept a command,
+ * Every implementation enforces independent ceilings and rechecks the manifest.
+ * The original executable PHPCS engine requires its proven OS sandbox. The
+ * separately named portable lexical worker never loads upstream engine or
+ * target code/configuration; read-only PHP path/stat checks are not atomic
+ * openat isolation. Neither mode may run target code, writes or network. Never accept a command,
  * executable, arbitrary path or worker from the HTTP request.
  */
 interface InspectionWorker
