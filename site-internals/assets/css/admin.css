@@ -2872,3 +2872,14 @@
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter {grid-column:1/-1;}
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {display:block;float:none;margin-inline-start:1.5rem;}
 }
+
+/* PCI-ADV-01: semantic inspection classification, scoped to the existing results. */
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category{display:flex;align-items:center;gap:var(--wpi-space);font-weight:600;line-height:1.35;margin-bottom:.25rem}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category .dashicons{font-size:16px;width:16px;height:16px;flex-shrink:0}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-table td:first-child .wpi-plugin-severity{display:inline-flex;margin:.125rem .25rem .125rem 0;white-space:normal}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-filters select{max-width:100%;min-width:0}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-table details summary{cursor:pointer;margin-top:.25rem}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-table details small{display:block;overflow-wrap:anywhere}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category[data-category="security"] .dashicons{color:var(--wpi-plugin-danger)}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category[data-category="performance"] .dashicons{color:var(--wpi-plugin-warning)}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-category[data-category="wordpress"] .dashicons{color:var(--wpi-link)}

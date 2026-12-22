@@ -3,55 +3,46 @@ namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/QualityRules.php';
+require_once __DIR__.'/FindingAssessment.php';
 
-/** Bounded, per-job counters. A mark is a density index, never a percentage of checks passed. */
+/** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore
 {
-    const MODEL='2.0';
-    const WEIGHTS=['security'=>40,'wordpress'=>30,'performance'=>15,'maintainability'=>15];
+    const MODEL='3.0';
+    const WEIGHTS=['security'=>35,'wordpress'=>20,'performance'=>15,'maintainability'=>10,'conventions'=>10,'compatibility'=>10];
+    const DEDUCTIONS=['critical'=>40,'high'=>20,'moderate'=>8,'low'=>2,'informational'=>0];
+    const FAMILIES=['php_parser','wpcs_static','plugin_check_static','local_static','plugin_check_runtime','advanced_dataflow','cross_version_compatibility'];
+    const EVALUATED=['php_parser','wpcs_static','plugin_check_static','local_static'];
 
     public static function category(string $code): string
-    {
-        if ($code==='UIBMS.PHP.Syntax') return 'php_validation';
-        if (preg_match('/Security|Nonce|Sanitiz|EscapeOutput|PreparedSQL|Unescaped|ValidatedInput|Unsafe|Unserializ|RestrictedFunction|ForbiddenFunctions|DisallowRequest/i',$code)) return 'security';
-        if (preg_match('/Performance|CronInterval|Cache|DirectDatabaseQuery|SlowDB|PostsPerPage|NoPaging|RemoteRequest/i',$code)) return 'performance';
-        if (preg_match('/^UIBMS\.PHP\.|^PHPCompatibility|Deprecated|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError/i',$code)) return 'maintainability';
-        if (preg_match('/Maintainability|Commenting|Documentation|Complexity|Nesting|LineLength|FunctionLength|NamingConventions|DeadCode|Mixed.*Key/i',$code)) return 'maintainability';
-        return 'wordpress';
-    }
+    {return FindingAssessment::category($code);}
 
-    public static function collect(array &$job,array $facts,array &$rows,string $path,string $digest): void
+    public static function collect(array &$job,array $facts,array $rows,string $path,string $digest): void
     {
         if (!isset($job['quality'])) {
             $zero=array_fill_keys(array_keys(self::WEIGHTS),0);
-            $job['quality']=['lines'=>$zero,'points'=>$zero,'unknown'=>0,
-                'syntax'=>0,'review'=>false,'fingerprint'=>hash('sha256','UIBMS-PHP-1')];
+            $job['quality']=['points'=>$zero,'unknown'=>0,'syntax'=>0,'review'=>false,'cap'=>100,'duplicates'=>0,
+                'raw'=>0,'documented'=>0,'fingerprint'=>hash('sha256','UIBMS-PHP-1')];
         }
+        if(!isset($job['filter_counts']))$job['filter_counts']=FindingAssessment::counts();
         $q=&$job['quality'];
         $q['fingerprint']=hash('sha256',$q['fingerprint']."\0".$path."\0".$digest);
-        $q['unknown']+=$facts['unknown'];
-        $q['syntax']+=(int)$facts['syntax'];
-        $applicable=['wordpress'=>!$facts['syntax'],'maintainability'=>!$facts['syntax'],
-            'performance'=>$facts['performance'],'security'=>$facts['security']];
-        $seen=[];
-        foreach ($rows as &$row) {
-            $code=$row['code'];
-            $category=self::category($code);
-            $row['category']=$category;
-            if ($category==='php_validation') continue;
-            $applicable[$category]=true;
-            $severity=max(1,min(10,(int)$row['severity']));
-            $weight=($row['type']==='error'?2:1)*$severity/5;
-            // Naming/filename conventions matter, but carry less practical risk than functional findings.
-            if ($category!=='security' && preg_match('/FileName|NamingConventions|LineLength/i',$code)) $weight*=0.25;
-            if ($category==='security' && $row['type']==='error') $q['review']=true;
-            $seen[$code]=1+($seen[$code]??0);
-            // Within one file the nth instance contributes the increment in sqrt(n).
-            $q['points'][$category]+=$weight*(sqrt($seen[$code])-sqrt($seen[$code]-1));
-        }
-        unset($row);
-        foreach ($applicable as $key=>$applies) {
-            if ($applies && $facts['lines']) $q['lines'][$key]+=$facts['lines'];
+        $q['unknown']+=$facts['unknown'];$q['syntax']+=(int)$facts['syntax'];
+        foreach ($rows as $row) {
+            $category=$row['category'];$status=$row['status'];$level=$row['level'];
+            foreach(array_slice(FindingAssessment::rowFilters($row),2) as $filter)++$job['filter_counts'][$filter];
+            $observations=0;
+            foreach($row['evidence'] as $entry)$observations+=count($entry['profiles']);
+            $q['raw']+=$observations;$q['duplicates']+=max(0,$observations-1);
+            if($row['documented'])++$q['documented'];
+            if($category==='security'&&$status==='review')$q['review']=true;
+            if($status!=='confirmed'||!isset(self::WEIGHTS[$category]))continue;
+            $q['points'][$category]=min(100,$q['points'][$category]+self::DEDUCTIONS[$level]);
+            // Only confirmed security findings can impose a hard score cap.
+            if($category==='security'){
+                if($level==='critical')$q['cap']=min(39,$q['cap']);
+                elseif($level==='high')$q['cap']=min(69,$q['cap']);
+            }
         }
     }
 
@@ -61,31 +52,33 @@ final class QualityScore
         $partial=!$q || $job['skipped'] || $job['unsafe'] || !$job['php_files'];
         $sum=$weights=0; $marks=[];
         foreach (self::WEIGHTS as $key=>$weight) {
-            $lines=$q['lines'][$key]??0;
             $marks[$key]=null;
-            if (!$lines || $partial) continue;
-            $points=$q['points'][$key];
-            $mark=(int)round(100/(1+$points*4/max(40,$lines)));
-            if ($points>0) $mark=min(99,$mark);
-            $marks[$key]=$mark;
-            $sum+=$mark*$weight; $weights+=$weight;
+            // Do not assume compatibility across PHP/WordPress versions from a single host parser.
+            // Static compatibility evidence can lower its mark if there is a confirmed observation.
+            if(!$q||!$job['php_files']||($key==='compatibility'&&!$q['points'][$key]))continue;
+            $marks[$key]=100-$q['points'][$key];
+            $sum+=$marks[$key]*$weight;$weights+=$weight;
         }
-        $score=$weights && !$q['syntax']?(int)round($sum/$weights):null;
-        if ($score!==null && $q['review']) $score=min(79,$score);
-        $grade=$score===null?'':($score>=90?'A':($score>=80?'B':($score>=70?'C':($score>=50?'D':'F'))));
+        $score=$weights&&!$q['syntax']?(int)round($sum/$weights):null;
+        if ($score!==null) $score=min($q['cap'],$score);
+        $grade=$score===null?'':($score>=95?'A+':($score>=90?'A':($score>=80?'B':($score>=70?'C':($score>=60?'D':($score>=40?'E':'F'))))));
+        $files=$job['php_files'];$discovered=$job['php_discovered']??($files+$job['skipped']);
+        $coverage=$discovered>0&&!$job['unsafe']?(int)round(100*($files+3*max(0,$files-($q['syntax']??0)))/(count(self::FAMILIES)*$discovered)):null;
+        $fileCoverage=$discovered>0&&!$job['unsafe']?(int)round(100*$files/$discovered):null;
         return ['model'=>self::MODEL,'bundle'=>NativeStandards::ARCHIVE_SHA256,'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,
-            'file'=>$job['file'],'version'=>$job['version'],'time'=>$now,'files'=>$job['php_files'],
+            'file'=>$job['file'],'version'=>$job['version'],'time'=>$now,'files'=>$files,
             'skipped'=>$job['skipped'],'unsafe'=>$job['unsafe'],'partial'=>(bool)$partial,
             'fingerprint'=>$q['fingerprint']??'','unknown'=>$q['unknown']??0,'syntax'=>$q['syntax']??0,
-            'review'=>$q['review']??false,
-            'marks'=>$marks,'score'=>$score,'grade'=>$grade];
+            'review'=>$q['review']??false,'provisional'=>true,'score_is_upper_bound'=>true,'publishable'=>false,'cap'=>$q['cap']??100,'coverage'=>$coverage,'file_coverage'=>$fileCoverage,
+            'discovered'=>$discovered,'families'=>self::FAMILIES,'evaluated_families'=>self::EVALUATED,
+            'counts'=>$job['filter_counts']??FindingAssessment::counts(),'raw_findings'=>$q['raw']??0,'duplicates'=>$q['duplicates']??0,
+            'documented'=>$q['documented']??0,'marks'=>$marks,'score'=>$score,'grade'=>$grade];
     }
 
     /** Keep the newest three records per plugin. No finding text, absolute paths or source. */
     public static function remember(array $index,array $record): array
     {
-        // Keep only grading/coverage metadata from legacy summaries; no per-rule totals or line counters.
-        foreach($index as &$records){if(!is_array($records))continue;foreach($records as &$prior)if(is_array($prior))unset($prior['counts'],$prior['lines']);unset($prior);}
+        foreach($index as &$records){if(!is_array($records))continue;foreach($records as &$prior)if(is_array($prior)&&($prior['model']??'')!==self::MODEL)unset($prior['counts'],$prior['lines']);unset($prior);}
         unset($records,$prior);
         $key=hash('sha256',$record['file']);
         $history=array_slice($index[$key]??[],0,2);
