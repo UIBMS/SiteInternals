@@ -1181,18 +1181,40 @@ def verify_portable_inspector_once(c):
     """
     base="/wp-admin/admin.php?page=wp-internals&wpi_view=plugins"
     page=Page(c.request(base,stage="Read-only Inspector acceptance page"))
-    # Select only an observed, known small demo plugin with an exact panel nonce.
-    choices=("plugin-check-namer/","plugin-check-namer-main/","plugin-check-svn-checker/","plugin-check-svn-checker-main/","hello.php","hello-dolly/")
-    candidate=None
-    for slug in choices:
-        matches=[a for a in page.inspections if (a.get("data-file","").startswith(slug) if slug.endswith("/") else a.get("data-file")==slug)
-                 and a.get("data-profile")=="portable" and re.fullmatch(r"[a-zA-Z0-9]{10}",a.get("data-nonce",""))]
-        if len(matches)==1:
-            candidate=matches[0];break
-    require(candidate is not None,"No allowlisted small demo plugin eligible for live portable acceptance; no scan performed.")
-    file=candidate["data-file"];version=candidate.get("data-version","")
-    require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)?\.php",file) is not None
-            and 0<len(version)<=200 and not re.search(r"[\x00-\x1f\x7f]",version),"Live Inspector identity invalid.")
+    # Resolve the selected identity from the actual native inventory, not guessed slugs.
+    inventory=Page(c.request("/wp-admin/plugins.php?plugin_status=all",stage="Read-only complete native plugin inventory"))
+    require("the-list" in inventory.ids and not any(set(link.get("class","").split()) &
+            {"next-page","prev-page","first-page","last-page"} for link in inventory.links),
+            "Complete native plugin inventory not confirmed.")
+    rows={}
+    for row in inventory.rows:
+        attrs=row["attrs"];file=attrs.get("data-plugin","")
+        classes=attrs.get("class","").split()
+        if not file or "plugin-update-tr" in classes or not (("active" in classes) != ("inactive" in classes)):
+            continue
+        require(file not in rows,"Ambiguous native installed-plugin identity.")
+        rows[file]=row
+    candidates=[]
+    for panel in page.inspections:
+        file=panel.get("data-file","");version=panel.get("data-version","")
+        nonce=panel.get("data-portable-nonce","")
+        if file not in rows or file in (NEW_PLUGIN,LEGACY_PLUGIN) or not re.fullmatch(r"[a-zA-Z0-9]{10}",nonce):continue
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)?\.php",file):continue
+        if not (0<len(version)<=200 and not re.search(r"[\x00-\x1f\x7f]",version)):continue
+        title=" ".join(" ".join(rows[file]["text"]).lower().split())
+        normal=re.sub(r"[^a-z0-9]+"," ",file.lower()+" "+title)
+        # Prefer observed single-purpose demo utilities, then a root PHP file,
+        # then a known lightweight native plugin; never select our own plugin.
+        if re.search(r"plugin check (?:nam(?:er|e|ing)|svn)",normal):rank=0
+        elif "/" not in file:rank=1
+        elif re.search(r"hello dolly|classic editor|duplicate post|disable comments|code snippets|wp crontrol|simple history",normal):rank=2
+        elif re.search(r"woocommerce|plugin check|elementor|wordfence|jetpack|yoast|site kit",normal):rank=4
+        else:rank=3
+        candidates.append((rank,file,version,nonce,panel))
+    require(candidates,"No exact native plugin identity matched a portable start nonce; no scan performed.")
+    require(len({x[1] for x in candidates})==len(candidates),"Ambiguous Inspector identity.")
+    _,file,version,start_nonce,candidate=min(candidates,key=lambda x:(x[0],x[1]))
+    print("Inspector acceptance target: "+file+"; exact native identity and portable nonce confirmed.",flush=True)
     action,_=endpoint(candidate.get("data-endpoint",""),"/wp-admin/admin-post.php",{})
     require(not urllib.parse.urlsplit(action).query,"Unexpected Inspector endpoint arguments.")
     def post(op,token,nonce):
@@ -1207,7 +1229,7 @@ def verify_portable_inspector_once(c):
         require(job.get("file")==file and job.get("version")==version and job.get("profile")=="portable",
                 "Inspector report identity mismatch.")
         return result
-    ready=post("start","",candidate["data-nonce"])
+    ready=post("start","",start_nonce)
     token=ready.get("job",{}).get("token","")
     require(ready.get("code")=="ready" and re.fullmatch(r"[a-f0-9]{64}",token) is not None,
             "Inspector start did not establish exact ready lease.")
@@ -1231,6 +1253,7 @@ def main():
     parser.add_argument("--target-sha", required=True)
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--verify-inspector-only", action="store_true")
     args = parser.parse_args()
     require(TARGET == "0.0.103", "Expected portable Plugin Inspector release.")
     prior_versions = ("0.0.102",)
@@ -1612,6 +1635,13 @@ def main():
 
     current = identities()
     prior = current["version"]
+    if args.verify_inspector_only:
+        require(not args.preflight and current["version"]==TARGET,"Verification-only mode requires exact active v0.0.103; no installation attempted.")
+        uri="/wp-content/plugins/site-internals/assets/js/plugin-inspector.js?ver="+TARGET
+        require(hashlib.sha256(c.request(uri)).hexdigest()==assets["plugin-inspector.js"],"Installed Inspector asset differs from the reviewed package.")
+        print("PASS: exact active v0.0.103 and Inspector script; verification-only, no upload or settings changes.",flush=True)
+        verify_portable_inspector_once(c)
+        return
     c.preflight()
     if current["version"] == TARGET:
         observe(TARGET, assets, capture=True)
