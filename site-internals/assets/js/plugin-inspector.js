@@ -5,7 +5,7 @@
     if(!window.fetch)return;
     const t=window.wpiInspectorUI||{};
     const state=new WeakMap(),sizes=new Set([5,10,20,50]);
-    let active=null,latestPortable=null,exporting=null;
+    let active=null,latestNative=null,exporting=null;
     const q=(p,selector)=>p.querySelector(selector);
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
     const messages={};
@@ -51,7 +51,7 @@
             pill.textContent=finding.type==='error'?t.error:t.warning;severity.append(pill);row.append(severity);
             const desc=document.createElement('td'),message=document.createElement('strong'),source=document.createElement('small');
             message.textContent=finding.message;
-            const profiles=Array.isArray(finding.profiles)?finding.profiles.map(p=>p==='wpcs'?'WPCS':p==='plugin_check'?'Plugin Check':'').filter(Boolean):[];
+            const profiles=Array.isArray(finding.profiles)?finding.profiles.map(p=>p==='wpcs'?'WPCS':p==='plugin_check'?'Plugin Check':p==='uibms'?'UIBMS':'').filter(Boolean):[];
             source.textContent=finding.code+(profiles.length?' · '+profiles.join(' / '):'');desc.append(message,source);row.append(desc);
             const where=document.createElement('td'),code=document.createElement('code');
             code.textContent=finding.file+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
@@ -80,18 +80,31 @@
         const size=Number(q(panel,'[data-wpi-inspect-size]').value);
         if(!r.paged&&!sizes.has(size))throw Error('failed');
         state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false});
-        set(panel,'[data-wpi-inspect-files]',r.php_files);
-        set(panel,'[data-wpi-inspect-errors]',r.errors);
-        set(panel,'[data-wpi-inspect-warnings]',r.warnings);
+        const quality=q(panel,'[data-wpi-quality]'),a=r.assessment,d=r.display;
+        if(quality&&a&&d){
+            set(quality,'[data-quality-overall]',d.overall);
+            set(quality,'[data-quality-stamp]',d.stamp);
+            set(quality,'[data-quality-notice]',d.notice);
+            q(quality,'[data-quality-notice]').hidden=!d.notice;
+            for(const line of quality.querySelectorAll('[data-quality-key]')){
+                const score=a.marks[line.dataset.qualityKey],meter=q(line,'meter');
+                const rated=Number.isInteger(score)&&score>=0&&score<=100;
+                meter.hidden=!rated;meter.value=rated?score:0;
+                set(line,'strong',rated?score+'/100':'—');
+            }
+            const group=panel.closest('.wpi-plugin-group');
+            if(group)set(group,'[data-quality-summary]',d.label);
+            quality.hidden=false;
+        }
         set(panel,'[data-wpi-inspect-identity]',t.version+' '+j.version);
-        set(panel,'[data-wpi-inspect-source]',j.profile==='portable'?(t.portable_source||'Portable static checks'):(t.official_source||'WordPress Coding Standards · Plugin Check (static)'));
-        set(panel,'[data-wpi-inspect-result-state]',r.complete?t.complete:t.incomplete);
-        q(panel,'[data-wpi-inspect-result-state]').dataset.tone=r.complete?'success':'warning';
+        set(panel,'[data-wpi-inspect-source]',j.profile==='native'?(t.native_source||'Native WordPress standards'):(t.official_source||'WordPress Coding Standards · Plugin Check (static)'));
+        const staticDone=r.paged===true&&!r.skipped&&!r.unsafe&&!r.truncated;
+        
         const pill=q(panel,'[data-wpi-inspect-summary]');
-        pill.textContent=r.errors+r.warnings?t.review:(r.complete?t.clear:t.incomplete);
-        pill.dataset.tone=r.errors+r.warnings||!r.complete?'warning':'success';
+        pill.textContent=r.errors+r.warnings?t.review:(r.complete||staticDone?t.clear:t.incomplete);
+        pill.dataset.tone=r.errors+r.warnings||(!r.complete&&!staticDone)?'warning':'success';
         const coverage=q(panel,'[data-wpi-inspect-coverage]');
-        coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?t.omitted+' '+r.not_evaluated.join(', '):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
+        coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?(r.paged===true?t.static_scope:t.omitted+' '+r.not_evaluated.join(', ')):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
         coverage.hidden=!coverage.textContent;
         renderPage(panel);
         const exportSelect=q(panel,'[data-wpi-inspect-export-format]'),exportButton=q(panel,'[data-wpi-inspect-export]');
@@ -119,7 +132,7 @@
         finally{s.loading=false;}
     }
     // Export only the completed, authorized result already held by this panel.
-    // Portable reports are read in existing bounded pages; no scan or new endpoint.
+    // Native reports are read in existing bounded pages; no scan or new endpoint.
     const exportFormats={csv:'text/csv;charset=utf-8',json:'application/json;charset=utf-8',markdown:'text/markdown;charset=utf-8'};
     const exportLimit=64*1024*1024; // Browser download safety limit, not a scan cap.
     function csvCell(value){
@@ -135,8 +148,8 @@
     function exportFinding(f){
         if(!f||!['error','warning'].includes(f.type)||typeof f.message!=='string'||typeof f.file!=='string'||typeof f.code!=='string'||
             !Number.isSafeInteger(f.line)||f.line<0||!Number.isSafeInteger(f.column)||f.column<0)throw Error('failed');
-        return {type:f.type,code:f.code,message:f.message,file:f.file,line:f.line,column:f.column,
-            profiles:Array.isArray(f.profiles)?f.profiles.filter(p=>p==='wpcs'||p==='plugin_check'):[]};
+        return {category:f.category||'',type:f.type,code:f.code,message:f.message,file:f.file,line:f.line,column:f.column,
+            profiles:Array.isArray(f.profiles)?f.profiles.filter(p=>p==='wpcs'||p==='plugin_check'||p==='uibms'):[]};
     }
     async function exportReport(panel,button){
         const s=state.get(panel),select=q(panel,'[data-wpi-inspect-export-format]');
@@ -146,7 +159,14 @@
         const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
             complete:r.complete===true,truncated:r.truncated===true,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
             skipped:r.skipped||0,unsafe:r.unsafe||0,not_evaluated:r.not_evaluated.slice()};
-        const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-mode],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));
+        if(r.assessment){
+            const a=r.assessment;
+            Object.assign(meta,{quality_model:a.model,assessed_at:new Date(a.time*1000).toISOString(),
+                php_version:a.php,source_fingerprint:a.fingerprint,standards_bundle:a.bundle,
+                grade:a.grade,score:a.score??'',security_review:a.review,unresolved:a.unknown,parser_rejections:a.syntax});
+            for(const [key,value] of Object.entries(a.marks))meta['quality_'+key]=value??'';
+        }
+        const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));
         const disabled=controls.map(el=>el.disabled);
         s.loading=true;exporting=panel;controls.forEach(el=>{el.disabled=true;});
         const status='[data-wpi-inspect-export-status]';
@@ -159,7 +179,7 @@
         }
         const metadataColumns=Object.keys(meta);
         const metadataValues=metadataColumns.map(k=>Array.isArray(meta[k])?meta[k].join('; '):meta[k]);
-        const findingColumns=['type','code','message','file','line','column','profiles'];
+        const findingColumns=['category','type','code','message','file','line','column','profiles'];
         const csvLine=a=>a.map(csvCell).join(',')+'\r\n';
         function addRows(rows){
             let chunk='';
@@ -218,17 +238,16 @@
         }
     }
     function replacePrior(panel){
-        if(latestPortable&&latestPortable!==panel&&latestPortable.isConnected){
-            state.delete(latestPortable);q(latestPortable,'[data-wpi-inspect-results]').hidden=true;
-            q(latestPortable,'[data-wpi-inspect-rows]').replaceChildren();set(latestPortable,'[data-wpi-inspect-status]',t.replaced||t.not_inspected);set(latestPortable,'[data-wpi-inspect-label]',t.inspect);
+        if(latestNative&&latestNative!==panel&&latestNative.isConnected){
+            state.delete(latestNative);q(latestNative,'[data-wpi-inspect-results]').hidden=true;
+            q(latestNative,'[data-wpi-inspect-rows]').replaceChildren();set(latestNative,'[data-wpi-inspect-status]',t.replaced||t.not_inspected);set(latestNative,'[data-wpi-inspect-label]',t.again);
         }
-        latestPortable=panel.dataset.profile==='portable'?panel:null;
+        latestNative=panel;
     }
     async function start(panel,button){
         if(!panel.dataset.nonce||button.disabled)return;
         if(active||exporting){set(panel,'[data-wpi-inspect-status]',exporting?t.export_busy:t.wait);return;}
         active=panel;button.disabled=true;
-        const mode=q(panel,'[data-wpi-inspect-mode]');if(mode)mode.disabled=true;
         const results=q(panel,'[data-wpi-inspect-results]');
         // Never retain an old result as if it were the new inspection.
         results.hidden=true;state.delete(panel);q(panel,'[data-wpi-inspect-rows]').replaceChildren();
@@ -240,20 +259,17 @@
                 !/^[a-f0-9]{64}$/.test(ready.job.token)||ready.job.file!==panel.dataset.file||ready.job.version!==panel.dataset.version||ready.job.profile!==panel.dataset.profile)throw Error('failed');
             token=ready.job.token;nonces=ready.nonces;replacePrior(panel);
             // Do not advance an inspection for a fragment the user has left.
-            if(!panel.isConnected){
-                if(panel.dataset.profile!=='portable'&&typeof nonces.cancel==='string')await request(panel,'cancel',token,nonces.cancel);
-                return;
-            }
+            if(!panel.isConnected)return;
             set(panel,'[data-wpi-inspect-status]',t.running);
             advanced=true;
             let data;
-            if(panel.dataset.profile==='portable'){
+            {
                 let current=ready;
                 const size=Number(q(panel,'[data-wpi-inspect-size]').value);
                 if(!sizes.has(size))throw Error('failed');
                 while(panel.isConnected){
                     const j=current.job;
-                    if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='portable'||
+                    if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='native'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
                     set(panel,'[data-wpi-inspect-status]',j.phase==='verify'?t.verifying:(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings)));
                     data=await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});
@@ -264,24 +280,24 @@
                 }
                 if(!panel.isConnected)return;
                 if(data&&data.nonces)nonces=data.nonces;
-            }else data=await request(panel,'advance',token,nonces.advance);
+            }
             if(!panel.isConnected)return;
             if(!data||(data.code!=='complete'&&data.code!=='incomplete'))throw Error('failed');
             renderReport(panel,data,nonces);
-            set(panel,'[data-wpi-inspect-status]',data.code==='complete'?t.complete:t.incomplete);
+            set(panel,'[data-wpi-inspect-status]',data.report&&data.report.paged===true&&!data.report.skipped&&!data.report.unsafe&&!data.report.truncated?t.static_complete:data.code==='complete'?t.complete:t.incomplete);
             set(panel,'[data-wpi-inspect-label]',t.again);
         }catch(error){
             if(panel.isConnected){
-                set(panel,'[data-wpi-inspect-status]',panel.dataset.profile==='portable'&&token&&advanced&&!['stale','unsupported','expired'].includes(error.message)?(t.paused||messages.failed):(messages[error.message]||messages.failed));
+                set(panel,'[data-wpi-inspect-status]',token&&advanced&&!['stale','unsupported','expired'].includes(error.message)?(t.paused||messages.failed):(messages[error.message]||messages.failed));
                 set(panel,'[data-wpi-inspect-label]',t.inspect);
             }
             // No retry or replay of an uncertain scan. A confirmed ready claim
             // may be cancelled only before an advance has been attempted.
-            if((panel.dataset.profile!=='portable'&&!advanced||panel.dataset.profile==='portable'&&['stale','unsupported'].includes(error.message))&&token&&nonces&&typeof nonces.cancel==='string'){
+            if(['stale','unsupported'].includes(error.message)&&token&&nonces&&typeof nonces.cancel==='string'){
                 try{await request(panel,'cancel',token,nonces.cancel);}catch(_){}
             }
         }finally{
-            active=null;button.disabled=false;if(mode)mode.disabled=false;
+            active=null;button.disabled=false;
         }
     }
     document.addEventListener('click',event=>{
@@ -305,18 +321,6 @@
     document.addEventListener('change',event=>{
         const el=event.target;
         if(!(el instanceof HTMLSelectElement))return;
-        if(el.hasAttribute('data-wpi-inspect-mode')){
-            const panel=el.closest('[data-wpi-inspection]');if(!panel||active===panel||exporting===panel)return;
-            const mode=el.value,nonce=mode==='portable'?panel.dataset.portableNonce:mode==='combined'?panel.dataset.officialNonce:'';
-            if(!nonce)return;
-            panel.dataset.profile=mode;panel.dataset.nonce=nonce;
-            state.delete(panel);q(panel,'[data-wpi-inspect-results]').hidden=true;
-            q(panel,'[data-wpi-inspect-rows]').replaceChildren();
-            set(panel,'[data-wpi-inspect-status]',t.not_inspected||'Not inspected');
-            set(panel,'[data-wpi-inspect-label]',t.inspect);
-            set(panel,'[data-wpi-inspect-mode-note]',mode==='portable'?t.portable_note:t.official_note);
-            return;
-        }
         if(el.hasAttribute('data-wpi-inspect-export-format')){
             const panel=el.closest('[data-wpi-inspection]'),button=panel&&q(panel,'[data-wpi-inspect-export]');
             if(button)button.disabled=!Object.prototype.hasOwnProperty.call(exportFormats,el.value);
@@ -327,3 +331,4 @@
         if(s&&sizes.has(size))changePage(panel,s.filter,1,size);
     });
 })();
+

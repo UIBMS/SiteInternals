@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.107", "Expected portable Plugin Inspector release.")
-    prior_versions = ("0.0.106",)
+    require(TARGET == "0.0.109", "Expected native quality Inspector release.")
+    prior_versions = ("0.0.107",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1454,11 +1454,18 @@ def main():
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")
             plugin_state=plugin_snapshot(plugin_raw)
             if version == TARGET:
+                require(plugin_raw.count(b'data-quality-summary')==len(plugin_state[0])
+                        and plugin_raw.count(b'data-quality-key=')==5*len(plugin_state[0]),
+                        "Quality summaries or category breakdown missing.")
+                native_quality=c.request("/wp-admin/plugins.php?plugin_status=all",stage="Read-only native quality column")
+                require(b'uibms_wpi_quality' in native_quality and b'wpi_plugin_item=' in native_quality,
+                        "Native quality column or link missing.")
+                print("PASS: quality summaries, five categories and native Plugins links verified without scanning.",flush=True)
                 inspector_page=Page(plugin_raw)
                 eligible=sum("disabled" not in inspector_page.ids.get("wpi-plugin-inspect-"+k,{}) for k in plugin_state[0])
                 print("PASS: Inspector inline controls, hidden initial results, severity filters and 5/10/20/50 page sizes; "+
                       str(eligible)+"/"+str(len(plugin_state[0]))+" installed plugins eligible for inspection.",flush=True)
-                require(eligible>0,"No plugins eligible for the portable Inspector.")
+                require(eligible>0,"No plugins eligible for the native Inspector.")
             if capture:
                 c.plugin_path_baseline=plugin_state
             else:

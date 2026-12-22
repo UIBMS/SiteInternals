@@ -11,7 +11,7 @@ require_once __DIR__.'/InspectionJobStore.php';
  * WordPress request authorization belongs to PluginInspection::handle(). */
 final class InspectionController
 {
-    const PROFILES=array('wpcs','plugin_check','combined','portable');
+    const PROFILES=array('wpcs','plugin_check','combined','portable','native');
     const OPERATIONS=array('start','advance','status','cancel');
     const TTL=900;
     const MAX_FILES=1000;
@@ -48,7 +48,7 @@ final class InspectionController
 
     public static function validRequest(string $op,string $file,string $version,string $profile,string $token): bool
     {
-        return (in_array($op,self::OPERATIONS,true)||($op==='page'&&$profile==='portable'))&&InspectionTarget::valid($file,$version)
+        return (in_array($op,self::OPERATIONS,true)||($op==='page'&&in_array($profile,array('portable','native'),true)))&&InspectionTarget::valid($file,$version)
             &&in_array($profile,self::PROFILES,true)&&($op==='start'?$token==='':self::digest($token));
     }
 
@@ -135,7 +135,7 @@ final class InspectionController
      */
     public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $profile,string $token=''): array
     {
-        if($actor<1||$site<1||$op==='page'||!self::validRequest($op,$file,$version,$profile,$token))return array('code'=>'restricted');
+        if($actor<1||$site<1||$op==='page'||$profile==='native'||!self::validRequest($op,$file,$version,$profile,$token))return array('code'=>'restricted');
         // Fail closed BEFORE native inventory, job storage or scanner loading.
         try{if(!$this->worker->available())return array('code'=>'unavailable');}catch(\Throwable $e){return array('code'=>'unavailable');}
         $response=array('code'=>'restricted');
@@ -216,3 +216,4 @@ final class InspectionController
         }catch(\Throwable $e){return array('code'=>'restricted');}
     }
 }
+

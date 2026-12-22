@@ -2850,3 +2850,25 @@
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-export-controls button:disabled {opacity:.55;cursor:not-allowed;}
 #wpi-dashboard[data-wpi-view="plugins"] [data-wpi-inspect-export-status] {flex-basis:100%;}
 #wpi-dashboard[data-wpi-view="plugins"] [data-wpi-inspect-export-status]:empty {display:none;}
+
+/* PCI quality marks, confined to the existing plugin disclosure. */
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {float:inline-end;margin-inline-end:var(--wpi-space);color:var(--wpi-muted);font-size:.8125rem;font-weight:600;line-height:1.75;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-summary::after {display:block;clear:both;content:"";}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality:not([hidden]) {display:grid;gap:var(--wpi-space);padding:var(--wpi-space);border:var(--wpi-border) solid var(--wpi-line);background:var(--wpi-panel);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-head {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.5rem;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-grid {display:grid;grid-template-columns:minmax(9rem,1fr) 3fr;gap:var(--wpi-space);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-mark {display:grid;align-content:center;justify-items:center;gap:.25rem;padding:var(--wpi-space);background:var(--wpi-subtle);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-mark strong {font-size:1.35rem;font-variant-numeric:tabular-nums;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-categories {display:grid;gap:.4rem;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line {display:grid;grid-template-columns:minmax(9rem,1fr) 2fr 4rem;gap:.5rem;align-items:center;font-size:.875rem;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter {width:100%;height:.7rem;min-width:0;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line strong {grid-column:3;text-align:end;font-variant-numeric:tabular-nums;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-method {font-size:.8125rem;color:var(--wpi-muted);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-method summary {cursor:pointer;}
+@media(max-width:782px){
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-grid {grid-template-columns:minmax(0,1fr);}
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line {grid-template-columns:minmax(0,1fr) 4rem;}
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line strong {grid-column:2;grid-row:1;}
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter {grid-column:1/-1;}
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-summary {display:block;float:none;margin-inline-start:1.5rem;}
+}
