@@ -9,7 +9,7 @@ final class InspectionScratch
     public static function canonical(string $path): string
     { return str_replace('\\','/',$path); }
 
-    public static function root(string $scope): string
+    public static function root(string $scope,bool $create=true): ?string
     {
         if(!preg_match('/\A[a-f0-9]{64}\z/D',$scope))throw new \RuntimeException('Invalid scratch scope');
         $temp=realpath(sys_get_temp_dir());
@@ -24,9 +24,26 @@ final class InspectionScratch
             if($web===false||!is_dir($web))throw new \RuntimeException('Private temporary storage cannot be verified');
             $web=rtrim(self::canonical($web),'/');
             if(DIRECTORY_SEPARATOR==='\\'){$web=strtolower($web);$check=strtolower($temp);}else $check=$temp;
-            if($check===$web||strpos($check,$web.'/')===0)throw new \RuntimeException('Public temporary storage');
+            if($check===$web||strpos($check,$web.'/')===0){
+                if(!$create)return null; // No safe Inspector storage can be used here.
+                throw new \RuntimeException('Public temporary storage');
+            }
         }
-        return self::directory($temp.'/uibms-wpi-private-'.$scope);
+        $path=$temp.'/uibms-wpi-private-'.$scope;
+        return $create?self::directory($path):self::resetDirectory($path);
+    }
+
+    /** Reset never creates a directory or touches a regular-file name collision.
+     * A listed but unreadable entry or a symlink is not proof of empty storage. */
+    public static function resetDirectory(string $path,bool $listed=false): ?string
+    {
+        clearstatcache(true,$path);$stat=@lstat($path);
+        if($stat===false){
+            if(!$listed&&!file_exists($path)&&!is_link($path))return null;
+            throw new \RuntimeException('Private reset entry unavailable');
+        }
+        if(($stat['mode']&0170000)===0100000&&!is_link($path))return null;
+        return self::directory($path,false);
     }
 
     public static function directory(string $path,bool $create=true): string
