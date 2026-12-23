@@ -159,10 +159,33 @@ $otherJob=json_decode($db->get_var("SELECT payload FROM wp_fixture_uibms_wpi_ins
 proof($otherJob['report_location']==='wp-temp','Failed candidate was reused instead of verified fallback');
 for($i=0;$i<30&&$r['code']==='ready';$i++)$r=$otherRun('advance',$r['job']['token'],$r['job']['generation']);
 proof($r['code']==='incomplete'&&$r['report']['retained']&&file_get_contents($blocked)==='fixture','Fallback report failure or unsafe path modified');
-unlink($blocked);
 echo "PASS: unusable preferred root safely falls back to another private directory.\n";
+$otherPath=UIBMS\WPInternals\Inspector\InspectionReportStorage::pluginRoot($scope,$otherKey,'wp-temp',false).'/report-'.$otherJob['token'].'.jsonl';
+proof(is_file($otherPath),'Fallback report missing before reset');
+// The regression: the preferred candidate is still a non-directory collision.
+$rootCollision=str_replace('\\','/',realpath(sys_get_temp_dir())).'/.uibms-wpi-reports-'.$scope;
+proof(!file_exists($rootCollision)&&!is_link($rootCollision),'Fixture root collision already exists');
+file_put_contents($rootCollision,'unrelated fixture root');
+$allowed=false;proof((new ParallelInspectionStore($db))->resetRatings()==='restricted'&&is_file($otherPath),'Unauthorized reset changed report');$allowed=true;
+$active=$run('start');$beforeBusy=$score();
+proof($active['code']==='ready'&&(new ParallelInspectionStore($db))->resetRatings()==='busy'&&$score()===$beforeBusy&&is_file($otherPath),'Active inspection reset guard failed');
+proof($run('cancel',$active['job']['token'],$active['job']['generation'])['code']==='cancelled','Could not cancel isolated fixture claim');
 $reset=(new ParallelInspectionStore($db))->resetRatings();
 proof($reset==='reset','Explicit isolated reset did not clean up JSONL reports: '.$reset);
+proof(is_file($blocked)&&file_get_contents($blocked)==='fixture'&&file_get_contents($rootCollision)==='unrelated fixture root','Unrelated candidate collision modified');
+unlink($blocked);unlink($rootCollision);
+proof(!file_exists($otherPath)&&!file_exists($partialPath),'Completed JSONL report survived reset');
 proof($otherRun('saved')['code']==='expired','Report available after reset');
-echo "PASS: explicit isolated reset removes saved report references and files.\n";
+proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===0&&
+    (int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_sessions")===1,'Reset left traversal or lease rows');
+echo "PASS: reset clears real fallback/partial JSONL files, ratings and work rows; unrelated root/plugin collisions untouched; authorization and active-claim guards retained.\n";
+$next=$finish($run('start'));$nextPath=$path($job());
+proof($next['report']['retained']&&is_file($nextPath),'New inspection did not work after reset');
+// A malformed entry at an actual report filename must never be traversed or deleted.
+$unsafe=dirname($nextPath).'/report-'.str_repeat('f',64).'.jsonl';mkdir($unsafe);
+proof((new ParallelInspectionStore($db))->resetRatings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
+proof($run('start')['code']==='reset_pending','Incomplete verified cleanup did not retain reset gate');
+rmdir($unsafe);
+proof((new ParallelInspectionStore($db))->resetRatings()==='reset'&&(new ParallelInspectionStore($db))->resetRatings()==='reset','Interrupted or repeated reset failed');
+echo "PASS: unsafe report entry preserved; other verified reports removed; pending reset recovers and is idempotent.\n";
 

@@ -28,7 +28,7 @@ final class InspectorSettings
                     $messages=[
                         'reset'=>__('All plugin ratings, inspection history, temporary findings and Inspector analysis cache were cleared. No scan was started.','site-internals'),
                         'busy'=>__('At least one inspection is active or has an unexpired claim. Finish it or wait for inactivity expiry before resetting.','site-internals'),
-                        'partial'=>__('Ratings were invalidated, but temporary storage cleanup is incomplete. Select Reset all ratings again to finish. New inspections are blocked until cleanup succeeds.','site-internals'),
+                        'partial'=>__('Ratings were invalidated, but one or more private reports or cache entries could not be safely removed. Check filesystem permissions and select Reset all ratings again to finish. New inspections are blocked until cleanup succeeds.','site-internals'),
                         'restricted'=>__('The reset could not be confirmed. Review the current state before retrying.','site-internals'),
                     ];
                     if(is_string($result)&&isset($messages[$result])&&is_string($receipt)&&wp_verify_nonce($receipt,self::ACTION.'_result_'.$result)):

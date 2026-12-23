@@ -131,15 +131,19 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
                     $this->guard();if($n<10000){$done=true;break;}
                 }
                 if(!$done)return 'partial';
-                $root=$this->root();$done=false;
-                for($i=0;$i<64;++$i){
+                $root=InspectionScratch::root($this->scope,false);
+                if($root!==null){
+                    $done=false;
+                    for($i=0;$i<64;++$i){
+                        $this->guard();
+                        if(InspectionFindingFiles::cleanup($root,'')){$done=true;break;}
+                    }
+                    if(!$done)return 'partial';
                     $this->guard();
-                    if(InspectionFindingFiles::cleanup($root,'')){$done=true;break;}
+                    if(InspectionScratch::resetDirectory($root.'/analysis-cache')!==null)
+                        (new InspectionAnalysisCache($root,$this->cacheSecret))->clear();
                 }
-                if(!$done)return 'partial';
-                $this->guard();$cache=$this->analysisCache();
-                if($cache===null)return 'partial';
-                $cache->clear();$this->guard();
+                $this->guard();
                 // Do not remove the marker until all cleanup is confirmed.
                 $this->core->finishReset();
                 return 'reset';
