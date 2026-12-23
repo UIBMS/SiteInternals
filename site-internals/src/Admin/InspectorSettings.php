@@ -29,7 +29,13 @@ final class InspectorSettings
                         'reset'=>__('All plugin ratings, inspection history, temporary findings and Inspector analysis cache were cleared. No scan was started.','site-internals'),
                         'busy'=>__('At least one inspection is active or has an unexpired claim. Finish it or wait for inactivity expiry before resetting.','site-internals'),
                         'partial'=>__('Ratings were invalidated, but one or more private reports or cache entries could not be safely removed. Check filesystem permissions and select Reset all ratings again to finish. New inspections are blocked until cleanup succeeds.','site-internals'),
-                        'restricted'=>__('The reset could not be confirmed. Review the current state before retrying.','site-internals'),
+                        'restricted'=>__('The reset is restricted. No successful reset was confirmed.','site-internals'),
+                        'storage_schema'=>__('Reset could not verify the Inspector database tables. Saved ratings have not been intentionally cleared.','site-internals'),
+                        'storage_database'=>__('The database rejected the reset operation. Saved ratings have not been intentionally cleared.','site-internals'),
+                        'storage_retry'=>__('The database connection or lock was interrupted. Retry reset.','site-internals'),
+                        'storage_session'=>__('The Inspector reset coordination state could not be verified. No successful reset was confirmed.','site-internals'),
+                        'storage_permission'=>__('Your current session is not permitted to reset the Inspector.','site-internals'),
+                        'inspection_internal'=>__('An unexpected error prevented the reset. No successful reset was confirmed.','site-internals'),
                     ];
                     if(is_string($result)&&isset($messages[$result])&&is_string($receipt)&&wp_verify_nonce($receipt,self::ACTION.'_result_'.$result)):
                         ?><p class="panel wpi-infra-settings-notice" role="status"<?php if($result==='reset')echo ' data-wpi-success'; ?>><?php echo esc_html($messages[$result]); ?></p><?php
@@ -64,8 +70,9 @@ final class InspectorSettings
         require_once dirname(__DIR__).'/Inspector/ParallelInspectionStore.php';
         global $wpdb;
         try{$result=(new \UIBMS\WPInternals\Inspector\ParallelInspectionStore($wpdb))->resetRatings();}
-        catch(\Throwable $e){$result='restricted';}
-        if(!in_array($result,['reset','busy','partial','restricted'],true))$result='restricted';
+        catch(\UIBMS\WPInternals\Inspector\InspectionStorageFailure $e){$result=$e->reason();}
+        catch(\Throwable $e){$result='inspection_internal';}
+        if(!in_array($result,['reset','busy','partial','restricted','storage_schema','storage_database','storage_retry','storage_session','storage_permission','inspection_internal'],true))$result='inspection_internal';
         require_once __DIR__.'/Navigation.php';
         Navigation::complete(add_query_arg([
             'wpi_inspector_reset_result'=>$result,

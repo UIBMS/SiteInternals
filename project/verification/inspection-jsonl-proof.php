@@ -170,6 +170,14 @@ $allowed=false;proof((new ParallelInspectionStore($db))->resetRatings()==='restr
 $active=$run('start');$beforeBusy=$score();
 proof($active['code']==='ready'&&(new ParallelInspectionStore($db))->resetRatings()==='busy'&&$score()===$beforeBusy&&is_file($otherPath),'Active inspection reset guard failed');
 proof($run('cancel',$active['job']['token'],$active['job']['generation'])['code']==='cancelled','Could not cancel isolated fixture claim');
+$historicKey=hash('sha256','historic/fixture.php');
+$malformedKey=hash('sha256','malformed/fixture.php');
+$historic=['schema'=>1,'state'=>'ready','expires'=>time()+60];
+proof($db->query($db->prepare("INSERT INTO wp_fixture_uibms_wpi_inspect_sessions (plugin_key,payload) VALUES (%s,%s)",$historicKey,json_encode($historic)))===1,'Could not create historical lease');
+proof((new ParallelInspectionStore($db))->resetRatings()==='busy'&&is_file($otherPath),'Recognizable historical active lease lost');
+$historic['expires']=time()-1;
+proof($db->query($db->prepare("UPDATE wp_fixture_uibms_wpi_inspect_sessions SET payload=%s WHERE plugin_key=%s",json_encode($historic),$historicKey))===1,'Could not expire historical lease');
+proof($db->query($db->prepare("INSERT INTO wp_fixture_uibms_wpi_inspect_sessions (plugin_key,payload) VALUES (%s,%s)",$malformedKey,'not a resumable cursor'))===1,'Could not create invalid historical cursor');
 $reset=(new ParallelInspectionStore($db))->resetRatings();
 proof($reset==='reset','Explicit isolated reset did not clean up JSONL reports: '.$reset);
 proof(is_file($blocked)&&file_get_contents($blocked)==='fixture'&&file_get_contents($rootCollision)==='unrelated fixture root','Unrelated candidate collision modified');
@@ -178,7 +186,7 @@ proof(!file_exists($otherPath)&&!file_exists($partialPath),'Completed JSONL repo
 proof($otherRun('saved')['code']==='expired','Report available after reset');
 proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===0&&
     (int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_sessions")===1,'Reset left traversal or lease rows');
-echo "PASS: reset clears real fallback/partial JSONL files, ratings and work rows; unrelated root/plugin collisions untouched; authorization and active-claim guards retained.\n";
+echo "PASS: reset clears real fallback/partial JSONL files, ratings and work rows; unrelated root/plugin collisions untouched; expired historical and malformed cursors cleared; authorization and current/historical active-claim guards retained.\n";
 $next=$finish($run('start'));$nextPath=$path($job());
 proof($next['report']['retained']&&is_file($nextPath),'New inspection did not work after reset');
 // A malformed entry at an actual report filename must never be traversed or deleted.
