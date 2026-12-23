@@ -1,0 +1,44 @@
+name: Isolated Inspector historical reset proof
+on:
+  push:
+    branches: ['verify/inspector-historical-reset-124']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      mysql:
+        image: mysql:8.0.31
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 33992:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: mysqli, mbstring, xml, zip, tokenizer
+          coverage: none
+      - name: PHP syntax and disposable MySQL regression
+        run: |
+          set -euo pipefail
+          php -v
+          php -l site-internals/src/Inspector/ParallelInspectionStore.php
+          php -l site-internals/src/Inspector/ProgressiveInspectionStore.php
+          php -l site-internals/src/Admin/InspectorSettings.php
+          php -l site-internals/src/Admin/Menu.php
+          php -l site-internals/site-internals.php
+          php -l project/verification/inspection-jsonl-proof.php
+          php -r '$db = new mysqli("127.0.0.1","root","","",33992); if ($db->connect_errno || !$db->query("CREATE DATABASE inspector_report_recovery_fixture124proof")) exit(1);'
+          php project/verification/inspection-jsonl-proof.php 33992 124proof
