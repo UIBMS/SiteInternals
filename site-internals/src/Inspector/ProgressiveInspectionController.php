@@ -36,10 +36,10 @@ final class ProgressiveInspectionController
         $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:($filter==='warning'?$j['warnings']:$j['filter_counts'][$filter]));
         $page=min($page,max(1,(int)ceil($total/$size)));$offset=($page-1)*$size;
         $rows=$this->store->findings($j['token'],$filter,$offset,$size);
-        if(count($rows)!==min($size,max(0,$total-$offset)))throw new InspectionStorageFailure('storage_report');
+        if(count($rows)!==min($size,max(0,$total-$offset)))throw new InspectionStorageFailure('storage_report_data');
         foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
             !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||
-            !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new InspectionStorageFailure('storage_report');
+            !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new InspectionStorageFailure('storage_report_data');
         $omitted=array_merge(['Compatibility.cross_version'],ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
         if($j['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
         return array('assessment'=>$j['assessment']??null,'paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
@@ -53,7 +53,7 @@ final class ProgressiveInspectionController
         $response=array('code'=>'restricted');
         try{
             $code=$this->store->exclusive(function()use($actor,$site,$op,$file,$version,$token,$generation,$filter,$page,$size,&$response){
-                $j=$this->store->read();$now=$this->now();
+                $j=$this->store->read();$now=$this->now();$rebuilding=false;
                 if($j!==null&&($j['state']??null)==='reset_pending')return 'reset_pending';
                 if($j!==null&&($j['schema']??null)===1){
                     if(!InspectionController::validJob($j))return 'restricted';
@@ -70,8 +70,16 @@ final class ProgressiveInspectionController
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&($j['expires']>$now||self::same($j,$actor,$site,$file,$version))){
                         if(!self::same($j,$actor,$site,$file,$version))return 'busy';
-                        // Explicit restart on same plugin resumes the last committed batch, not a replay.
-                        $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
+                        // Resume only when the committed private findings still exist. If the host
+                        // removed them, rebuild this plugin under a fresh token; never reuse counts
+                        // with missing evidence or touch any previously completed rating.
+                        try{
+                            if($this->store instanceof ParallelInspectionStore)$this->store->checkReport($j);
+                            $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
+                        }catch(InspectionStorageFailure $e){
+                            if($e->reason()!=='storage_report_lost')throw $e;
+                            $rebuilding=true;
+                        }
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
@@ -102,6 +110,7 @@ final class ProgressiveInspectionController
                     }
                 }
                 $j['expires']=$this->now()+self::TTL;$this->store->write($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));
+                if($rebuilding)$response['rebuilding_report']=true;
                 if($j['state']==='incomplete')$response['report']=$this->report($j,'all',1,$size);
                 return $j['state'];
             });
