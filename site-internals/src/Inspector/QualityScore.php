@@ -95,6 +95,7 @@ final class QualityScore
         unset($records,$prior);
         $key=hash('sha256',$record['file']);
         $history=array_slice($index[$key]??[],0,2);
+        foreach($history as &$previous)if(is_array($previous))unset($previous['report_ref']);unset($previous);
         array_unshift($history,$record);
         unset($index[$key]);
         $index=[$key=>$history]+$index;

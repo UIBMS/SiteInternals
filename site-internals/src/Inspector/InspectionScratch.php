@@ -41,22 +41,23 @@ final class InspectionScratch
     }
 
     /** Existing regular files only, or an exclusive creation inside a verified private directory. */
-    public static function open(string $path,bool $create)
+    public static function open(string $path,bool $create,bool $write=true,bool $exclusive=false)
     {
         clearstatcache(true,$path);$stat=@lstat($path);
         if($stat===false){
-            if(!$create||is_link($path))throw new \RuntimeException('Missing private file');
+            if(!$create||!$write||is_link($path))throw new \RuntimeException('Missing private file');
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
             $old=umask(0077);try{$handle=@fopen($path,'x+b');}finally{umask($old);}
         }else{
+            if($exclusive)throw new \RuntimeException('Private file already exists');
             if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||is_link($path)||
                 (DIRECTORY_SEPARATOR!=='\\'&&($stat['mode']&0077)!==0))throw new \RuntimeException('Unsafe private file');
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
-            $handle=@fopen($path,'r+b');
+            $handle=@fopen($path,$write?'r+b':'rb');
         }
         if(!is_resource($handle))throw new \RuntimeException('Private file unavailable');
         $actual=fstat($handle);clearstatcache(true,$path);$current=@lstat($path);
-        if(!$actual||!$current||($current['mode']&0170000)!==0100000||$current['nlink']!==1||
+        if(!$actual||!$current||($current['mode']&0170000)!==0100000||$current['nlink']!==1||(DIRECTORY_SEPARATOR!=='\\'&&($current['mode']&0077)!==0)||
             $actual['dev']!==$current['dev']||$actual['ino']!==$current['ino']||is_link($path)){
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
             fclose($handle);throw new \RuntimeException('Private file changed');
