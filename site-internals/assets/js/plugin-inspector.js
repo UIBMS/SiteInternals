@@ -7,13 +7,13 @@
     const state=new WeakMap(),sizes=new Set([5,10,20,50]);
     const active=new Map(),exporting=new WeakSet();
     const runKey=panel=>panel.dataset.file+'\n'+panel.dataset.version;
-    const recoverable=new Set(['network','gateway','busy','storage_retry']);
+    const recoverable=new Set(['network','gateway','busy','storage_retry','storage_report_io']);
     const retryDelay=attempt=>Math.min(15000,500*Math.pow(2,Math.min(5,attempt)));
     const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const q=(p,selector)=>p.querySelector(selector);
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
     const messages={};
-    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid','storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_rating','storage_permission','storage_cursor','inspection_internal'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
+    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid','storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_rating','storage_permission','storage_cursor','inspection_internal'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
     function endpoint(panel){
         const url=new URL(panel.dataset.endpoint,location.href);
         if(url.origin!==location.origin||!url.pathname.endsWith('/admin-post.php')||url.username||url.password||url.search||url.hash)throw Error('failed');
@@ -314,12 +314,12 @@
         }
     }
     async function recoverRequest(panel,operation,token,nonce,extra={}){
-        let attempt=0;
+        let attempt=0,reportIoAttempts=0;
         for(;;){
             try{return await request(panel,operation,token,nonce,extra);}
             catch(error){
-                if(!recoverable.has(error.message))throw error;
-                set(panel,'[data-wpi-inspect-status]',error.message==='storage_retry'?(t.storage_retry||t.reconnecting||t.running):(t.reconnecting||t.running));
+                if(!recoverable.has(error.message)||error.message==='storage_report_io'&&++reportIoAttempts>3)throw error;
+                set(panel,'[data-wpi-inspect-status]',error.message==='storage_report_io'?(t.report_retry||t.reconnecting||t.running):error.message==='storage_retry'?(t.storage_retry||t.reconnecting||t.running):(t.reconnecting||t.running));
                 await delay(retryDelay(attempt++));
             }
         }
@@ -327,12 +327,12 @@
     // A lost response is ambiguous. Read the committed cursor before retrying,
     // and recover the final report via paging if the last batch already finished.
     async function advanceSafely(panel,token,nonces,j,size){
-        let attempt=0;
+        let attempt=0,reportIoAttempts=0;
         for(;;){
             try{return await request(panel,'advance',token,nonces.advance,{wpi_inspect_generation:String(j.generation),wpi_inspect_size:String(size)});}
             catch(error){
-                if(!recoverable.has(error.message)||typeof nonces.status!=='string')throw error;
-                set(panel,'[data-wpi-inspect-status]',error.message==='storage_retry'?(t.storage_retry||t.reconnecting||t.running):(t.reconnecting||t.running));
+                if(!recoverable.has(error.message)||typeof nonces.status!=='string'||error.message==='storage_report_io'&&++reportIoAttempts>3)throw error;
+                set(panel,'[data-wpi-inspect-status]',error.message==='storage_report_io'?(t.report_retry||t.reconnecting||t.running):error.message==='storage_retry'?(t.storage_retry||t.reconnecting||t.running):(t.reconnecting||t.running));
                 await delay(retryDelay(attempt++));
                 const status=await recoverRequest(panel,'status',token,nonces.status);
                 const current=status.job;
@@ -357,12 +357,17 @@
         // Never retain an old result as if it were the new inspection.
         results.hidden=true;state.delete(panel);q(panel,'[data-wpi-inspect-rows]').replaceChildren();
         set(panel,'[data-wpi-inspect-status]',t.starting);
-        let token='',nonces=null;
-        try{
+        let token='',nonces=null,reportRecovery=false;
+        async function beginOrResume(){
             const ready=await recoverRequest(panel,'start','',''+panel.dataset.nonce);
             if(ready.code!=='ready'||!ready.job||!ready.nonces||typeof ready.nonces.advance!=='string'||
                 !/^[a-f0-9]{64}$/.test(ready.job.token)||ready.job.file!==panel.dataset.file||ready.job.version!==panel.dataset.version||ready.job.profile!==panel.dataset.profile)throw Error('failed');
             token=ready.job.token;nonces=ready.nonces;
+            if(ready.rebuilding_report===true)reportRecovery=true;
+            return ready;
+        }
+        try{
+            const ready=await beginOrResume();
             // Keep the inspection alive across fragment navigation in the same document.
             set(panel,'[data-wpi-inspect-status]',t.running);
             let data;
@@ -375,7 +380,7 @@
                     if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='native'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
                     let progress=(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings));
-                    if(j.phase==='cleanup')progress=t.preparing_storage||t.running;
+                    if(j.phase==='cleanup')progress=reportRecovery?(t.report_rebuilding||t.preparing_storage||t.running):(t.preparing_storage||t.running);
                     else if(j.phase==='verify')progress=t.verifying;
                     else if(Number.isSafeInteger(j.php_discovered)&&Number.isSafeInteger(j.dirs_pending)&&Number.isSafeInteger(j.scan_ms)&&Number.isSafeInteger(j.skipped)){
                         const processed=j.php_files+j.skipped,totalKnown=j.dirs_pending===0,seconds=j.scan_ms/1000;
@@ -386,7 +391,16 @@
                         if(Number.isSafeInteger(j.cache_hits)&&j.cache_hits>0&&t.progress_reused)progress+=' · '+t.progress_reused.replace('%1$s',String(j.cache_hits));
                     }
                     set(panel,'[data-wpi-inspect-status]',progress);
-                    data=await advanceSafely(panel,token,nonces,j,size);
+                    try{data=await advanceSafely(panel,token,nonces,j,size);}
+                    catch(error){
+                        if(error.message!=='storage_report_lost'||reportRecovery)throw error;
+                        // The server verifies the committed report on start, and rotates the
+                        // lease only if its evidence really vanished. No blind replay/reset.
+                        reportRecovery=true;
+                        set(panel,'[data-wpi-inspect-status]',t.report_rebuilding||t.running);
+                        current=await beginOrResume();
+                        continue;
+                    }
                     if(data.code==='incomplete')break;
                     if(data.code!=='ready'||!data.job||(data.job.generation<j.generation||(data.job.generation===j.generation&&data.recovered!==true)))throw Error('failed');
                     current=data;if(data.nonces)nonces=data.nonces;
