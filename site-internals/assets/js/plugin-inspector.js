@@ -115,6 +115,13 @@
         q(panel,'[data-wpi-inspect-page="-1"]').disabled=s.page<=1;
         q(panel,'[data-wpi-inspect-page="1"]').disabled=s.page>=pages;
     }
+    const cursorKey=(filter,size,page)=>filter+'|'+size+'|'+page;
+    const validCursor=value=>typeof value==='string'&&/^[0-9]{1,14}\.[0-9]{1,14}\.[a-f0-9]{64}$/.test(value);
+    function rememberCursor(s,r){
+        if(!validCursor(r.next_cursor))return;
+        if(s.cursors.size>=256)s.cursors.delete(s.cursors.keys().next().value);
+        s.cursors.set(cursorKey(r.filter,r.size,r.page+1),r.next_cursor);
+    }
     function renderReport(panel,data,nonces){
         const r=data.report,j=data.job,withoutDetails=r&&r.report_available===false;
         if(!r||!j||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!==panel.dataset.profile||
@@ -125,7 +132,9 @@
         for(const f of r.findings)if(!validFinding(f))throw Error('failed');
         const size=Number(q(panel,'[data-wpi-inspect-size]').value);
         if(!r.paged&&!sizes.has(size))throw Error('failed');
-        state.set(panel,{report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false});
+        const current={report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false,cursors:new Map()};
+        rememberCursor(current,r);state.set(panel,current);
+        const saved=q(panel,'[data-wpi-inspect-saved]');if(saved)saved.hidden=r.retained!==true;
         const quality=q(panel,'[data-wpi-quality]'),a=r.assessment,d=r.display;
         if(quality&&a&&d){
             const grade=['A+','A','B','C','D','E','F'].includes(d.grade)?d.grade:'';
@@ -180,7 +189,7 @@
         if(!withoutDetails)renderPage(panel);
         else q(panel,'[data-wpi-inspect-rows]').replaceChildren();
         const exportSelect=q(panel,'[data-wpi-inspect-export-format]'),exportButton=q(panel,'[data-wpi-inspect-export]');
-        if(exportSelect&&exportButton){exportSelect.value='';exportSelect.disabled=withoutDetails;exportButton.disabled=true;set(panel,'[data-wpi-inspect-export-status]','');}
+        if(exportSelect&&exportButton){const jsonl=q(exportSelect,'[value="jsonl"]');if(jsonl)jsonl.hidden=r.retained!==true||typeof nonces.download!=='string';exportSelect.value='';exportSelect.disabled=withoutDetails;exportButton.disabled=true;set(panel,'[data-wpi-inspect-export-status]','');}
         q(panel,'[data-wpi-inspect-results]').hidden=false;
     }
     async function changePage(panel,filter,page,size){
@@ -190,7 +199,7 @@
         const previous=q(panel,'[data-wpi-inspect-page="-1"]'),next=q(panel,'[data-wpi-inspect-page="1"]');
         previous.disabled=true;next.disabled=true;
         try{
-            const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:filter,wpi_inspect_page:String(Math.max(1,page)),wpi_inspect_size:String(size)});
+            const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:filter,wpi_inspect_page:String(Math.max(1,page)),wpi_inspect_size:String(size),wpi_inspect_cursor:s.cursors.get(cursorKey(filter,size,page))||''});
             if(!panel.isConnected||state.get(panel)!==s)return;
             const r=data.report,j=data.job;
             if(data.code==='incomplete'&&j&&j.token===s.token&&j.generation===s.generation&&r&&r.report_available===false&&
@@ -203,7 +212,7 @@
                 !Number.isSafeInteger(r.page)||r.page<1||!Number.isSafeInteger(r.total)||r.total!==filterTotal(r,filter)||JSON.stringify(r.filter_counts||{})!==JSON.stringify(s.report.filter_counts||{})||
                 !Array.isArray(r.findings)||r.findings.length!==Math.min(size,Math.max(0,r.total-(r.page-1)*size)))throw Error('failed');
             for(const f of r.findings)if(!validFinding(f))throw Error('failed');
-            s.report=r;s.filter=filter;s.page=r.page;s.size=size;
+            s.report=r;s.filter=filter;s.page=r.page;s.size=size;rememberCursor(s,r);
             q(panel,'[data-wpi-inspect-size]').value=String(size);renderPage(panel);
         }catch(_){if(panel.isConnected&&state.get(panel)===s){q(panel,'[data-wpi-inspect-size]').value=String(s.size);renderPage(panel);set(panel,'[data-wpi-inspect-status]',t.page_failed||t.failed);}}
         finally{s.loading=false;}
@@ -229,9 +238,17 @@
             evidence:Array.isArray(f.evidence)?f.evidence:[],
             profiles:Array.isArray(f.profiles)?f.profiles.filter(p=>p==='wpcs'||p==='plugin_check'||p==='uibms'):[]};
     }
+    function downloadJsonl(panel,s){
+        if(!s||s.report.retained!==true||typeof s.nonces.download!=='string')return;
+        const form=document.createElement('form');form.method='POST';form.action=endpoint(panel).href;form.target='_blank';form.rel='noopener';form.hidden=true;
+        const fields={action:'wpi_plugin_inspect',wpi_inspect_operation:'download',wpi_plugin_file:panel.dataset.file,wpi_plugin_version:panel.dataset.version,wpi_inspect_profile:panel.dataset.profile,wpi_inspect_token:s.token,wpi_inspect_nonce:s.nonces.download};
+        for(const [name,value] of Object.entries(fields)){const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);}
+        document.body.append(form);try{form.submit();}finally{form.remove();}
+    }
     async function exportReport(panel,button){
         const s=state.get(panel),select=q(panel,'[data-wpi-inspect-export-format]');
         const format=select&&select.value;
+        if(format==='jsonl'&&s&&!s.loading&&!active.has(runKey(panel))&&!exporting.has(panel)){downloadJsonl(panel,s);return;}
         if(!s||s.report.report_available===false||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active.has(runKey(panel))||exporting.has(panel))return;
         const r=s.report,total=r.errors+r.warnings;
         const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
@@ -291,10 +308,10 @@
                     '\n\n## Findings\n\n| '+findingColumns.join(' | ')+' |\n| '+findingColumns.map(()=> '---').join(' | ')+' |\n');
             }
             if(r.paged===true){
-                const size=50,pages=Math.max(1,Math.ceil(total/size));
+                const size=50,pages=Math.max(1,Math.ceil(total/size));let cursor='';
                 for(let page=1;page<=pages;++page){
                     current();
-                    const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:'all',wpi_inspect_page:String(page),wpi_inspect_size:String(size)});
+                    const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:'all',wpi_inspect_page:String(page),wpi_inspect_size:String(size),wpi_inspect_cursor:cursor});
                     current();
                     const j=data.job,report=data.report;
                     if(data.code==='incomplete'&&j&&j.token===s.token&&j.generation===s.generation&&report&&report.report_available===false&&
@@ -308,6 +325,7 @@
                         report.complete!==meta.complete||report.truncated!==meta.truncated||report.skipped!==meta.skipped||report.unsafe!==meta.unsafe||
                         JSON.stringify(report.not_evaluated)!==JSON.stringify(meta.not_evaluated)||!Array.isArray(report.findings)||
                         report.findings.length!==Math.min(size,Math.max(0,total-(page-1)*size)))throw Error('failed');
+                    cursor=validCursor(report.next_cursor)?report.next_cursor:'';
                     addRows(report.findings);
                     set(panel,status,(t.export_progress||'%1$s / %2$s').replace('%1$s',String(count)).replace('%2$s',String(total)));
                 }
@@ -362,6 +380,22 @@
                 nonces=next;
             }
         }
+    }
+    async function loadSaved(panel,button){
+        if(!panel.dataset.savedNonce||button.disabled||active.has(runKey(panel))||exporting.has(panel))return;
+        const key=runKey(panel),size=Number(q(panel,'[data-wpi-inspect-size]').value);
+        if(!sizes.has(size))return;
+        active.set(key,panel);button.disabled=true;
+        const startButton=q(panel,'[data-wpi-inspect-start]'),priorDisabled=startButton.disabled;
+        startButton.disabled=true;
+        try{
+            const data=await request(panel,'saved','',panel.dataset.savedNonce,{wpi_inspect_size:String(size)});
+            if(!panel.isConnected)return;
+            if(data.code!=='incomplete')throw Error('failed');
+            renderReport(panel,data,data.nonces);
+            set(panel,'[data-wpi-inspect-status]',data.report.report_available===false?(t.report_unavailable_complete||t.static_complete):t.saved_report);
+        }catch(error){if(panel.isConnected)set(panel,'[data-wpi-inspect-status]',messages[error.message]||messages.failed);}
+        finally{active.delete(key);button.disabled=false;startButton.disabled=priorDisabled;}
     }
     async function start(panel,button){
         if(!panel.dataset.nonce||button.disabled)return;
@@ -438,6 +472,7 @@
         const panel=button&&button.closest('[data-wpi-inspection]');
         if(!panel||!panel.closest('#wpi-dashboard[data-wpi-view="plugins"]'))return;
         if(button.hasAttribute('data-wpi-inspect-start')){event.preventDefault();start(panel,button);return;}
+        if(button.hasAttribute('data-wpi-inspect-saved')){event.preventDefault();loadSaved(panel,button);return;}
         const s=state.get(panel);if(!s)return;
         if(button.hasAttribute('data-wpi-inspect-export')){event.preventDefault();exportReport(panel,button);return;}
         if(button.hasAttribute('data-wpi-inspect-filter')){
@@ -455,7 +490,7 @@
         if(!(el instanceof HTMLSelectElement))return;
         if(el.hasAttribute('data-wpi-inspect-export-format')){
             const panel=el.closest('[data-wpi-inspection]'),button=panel&&q(panel,'[data-wpi-inspect-export]');
-            if(button)button.disabled=!Object.prototype.hasOwnProperty.call(exportFormats,el.value);
+            if(button)button.disabled=el.value!=='jsonl'&&!Object.prototype.hasOwnProperty.call(exportFormats,el.value);
             return;
         }
         if(el.hasAttribute('data-wpi-inspect-class-filter')){const panel=el.closest('[data-wpi-inspection]'),s=panel&&state.get(panel);if(s&&validFilter(el.value))changePage(panel,el.value,1,s.size);return;}

@@ -3,6 +3,7 @@ namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/ProgressiveInspectionStore.php';
+require_once __DIR__.'/InspectionJsonlReport.php';
 require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
 use UIBMS\WPInternals\Diagnostics\ComponentAccess;
 
@@ -15,7 +16,7 @@ use UIBMS\WPInternals\Diagnostics\ComponentAccess;
 final class ParallelInspectionStore implements ProgressiveWorkStore
 {
     private $db,$table,$sessions,$scores,$key,$lock,$siteScope,$root,$job,$spool,$cache,$cacheSecret;
-    private $reportFailed=false;
+    private $reportFailed=false,$completedReport=false;
     private const GATE='0000000000000000000000000000000000000000000000000000000000000000';
     private const READY='{"state":"ready"}';
     private const PENDING='{"state":"reset_pending"}';
@@ -46,11 +47,74 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         if($this->cache===null){try{$this->cache=new InspectionAnalysisCache($this->root(),$this->cacheSecret);}catch(\Throwable $e){return null;}}
         return $this->cache;
     }
-    private function spool(string $token): InspectionFindingFiles
+    private function spool(string $token)
     {
         if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==ProgressiveInspectionController::SCHEMA)throw new InspectionStorageFailure('storage_session');
-        if($this->spool===null){try{$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}}
+        if($this->spool===null){try{$this->spool=$this->jsonlJob($this->job)?$this->jsonl($this->job):new InspectionFindingFiles($this->root(),$token,$this->job);}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}}
         return $this->spool;
+    }
+    private function jsonlJob(array $job): bool
+    {return ($job['report_format']??null)===InspectionJsonlReport::FORMAT;}
+    private function jsonl(array $job,bool $create=false): InspectionJsonlReport
+    {
+        $root=InspectionReportStorage::pluginRoot($this->siteScope,$this->key,$job['report_location'],$create);
+        if($root===null)throw new InspectionReportFailure('storage_report_path');
+        return new InspectionJsonlReport($root,$job);
+    }
+    public function prepareReport(array &$job): void
+    {
+        $this->guard();
+        $job['report_format']=InspectionJsonlReport::FORMAT;
+        foreach(InspectionReportStorage::LOCATIONS as $location){
+            $job['report_location']=$location;
+            try{$this->jsonl($job,true)->initialize();return;}catch(\Throwable $e){/* Try next verified private location. */}
+        }
+        $job['report_location']='';$job['report_available']=false;
+    }
+    /** The saved record is site scoped and can be reopened by any authorized plugin administrator. */
+    public function savedReport(string $file,string $version,int $site,string $token=''): ?array
+    {
+        $this->guard();
+        $payload=$this->scalar($this->db->prepare("SELECT payload FROM `{$this->scores}` WHERE report_key=%s",'quality_index'));
+        if(!is_string($payload)||strlen($payload)>2097152)return null;
+        $index=json_decode($payload,true,16);$score=$index[$this->key][0]??null;
+        $ref=$score['report_ref']??null;
+        if(!is_array($score)||!is_array($ref)||($score['file']??null)!==$file||($score['version']??null)!==$version||
+            ($ref['site']??null)!==$site||($ref['format']??null)!==InspectionJsonlReport::FORMAT||
+            !in_array($ref['location']??null,InspectionReportStorage::LOCATIONS,true)||
+            !is_string($ref['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$ref['token'])||($token!==''&&!hash_equals($ref['token'],$token)))return null;
+        foreach(['bytes','generation','errors','warnings'] as $k)if(!is_int($ref[$k]??null)||$ref[$k]<0)return null;
+        if($ref['bytes']>InspectionJsonlReport::MAX_BYTES||!is_array($score['counts']??null)||array_keys($score['counts'])!==array_keys(FindingAssessment::counts()))return null;
+        foreach($score['counts'] as $n)if(!is_int($n)||$n<0||$n>$ref['errors']+$ref['warnings'])return null;
+        foreach(['files','time','skipped','unsafe'] as $k)if(!is_int($score[$k]??null)||$score[$k]<0)return null;
+        unset($score['report_ref']);
+        return ['token'=>$ref['token'],'file'=>$file,'version'=>$version,'profile'=>'native','state'=>'incomplete','phase'=>'done','created'=>$score['time'],'expires'=>0,
+            'generation'=>$ref['generation'],'php_files'=>$score['files'],'errors'=>$ref['errors'],'warnings'=>$ref['warnings'],
+            'skipped'=>$score['skipped'],'unsafe'=>$score['unsafe'],'report_bytes'=>$ref['bytes'],'report_format'=>$ref['format'],'report_location'=>$ref['location'],
+            'report_available'=>true,'filter_counts'=>$score['counts'],'assessment'=>$score];
+    }
+    public function reportPage(array $job,string $filter,int $offset,int $size,string $cursor): array
+    {
+        $this->guard();
+        if(!$this->jsonlJob($job))return ['rows'=>$this->findings($job['token'],$filter,$offset,$size),'next_cursor'=>''];
+        try{return $this->jsonl($job)->slice($filter,$offset,$size,$cursor);}
+        catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
+    }
+    public function downloadReport(array $job): array
+    {
+        $this->guard();
+        try{return $this->jsonl($job)->download();}
+        catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
+    }
+    private function pruneJsonl(array $keep): void
+    {
+        $seen=[];
+        foreach(InspectionReportStorage::LOCATIONS as $location){
+            try{
+                $root=InspectionReportStorage::pluginRoot($this->siteScope,$this->key,$location,false);
+                if($root!==null&&!isset($seen[$root])){$seen[$root]=true;InspectionJsonlReport::cleanup($root,$keep);}
+            }catch(\Throwable $e){/* The committed assessment must survive an inaccessible old report. */}
+        }
     }
     /** Optional report failure is sticky for this job only. Never use an unsafe path or partial report. */
     public function discardReport(): void
@@ -69,8 +133,8 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     {
         $this->guard();
         if($this->reportFailed||($job['report_available']??true)===false)return;
-        if(($job['report_bytes']??0)===0&&($job['errors']??0)===0&&($job['warnings']??0)===0)return;
-        try{(new InspectionFindingFiles($this->root(),$job['token'],$job))->checkCommitted();}
+        if(!$this->jsonlJob($job)&&($job['report_bytes']??0)===0&&($job['errors']??0)===0&&($job['warnings']??0)===0)return;
+        try{($this->jsonlJob($job)?$this->jsonl($job):new InspectionFindingFiles($this->root(),$job['token'],$job))->checkCommitted();}
         catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport();}
         catch(InspectionReportFailure $e){$this->discardReport();}
     }
@@ -179,6 +243,10 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             $legacy=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s",'inspection_job'));
             if(is_string($legacy)&&((json_decode($legacy,true)['state']??null)==='reset_pending')){$this->commit();$transaction=false;return 'reset_pending';}
             $result=$work($this);$this->commit();$transaction=false;
+            if($this->completedReport&&$this->job!==null){
+                if($this->spool!==null){$this->spool->close();$this->spool=null;}
+                $this->pruneJsonl($this->job['report_available']?[$this->job['token']]:[]);
+            }
             return $result;
         }catch(\Throwable $e){if($transaction)$this->rollback();throw $e;}
         finally{
@@ -220,7 +288,15 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         // The aggregate counters and source verification are authoritative, not the optional findings spool.
         $job['report_available']=($job['report_available']??true)&&!$this->reportFailed;
         if(!$job['report_available'])$job['report_bytes']=0;
-        if($finished)$this->remember($job['assessment']);
+        if($finished){
+            $assessment=$job['assessment'];
+            if($job['report_available']&&$this->jsonlJob($job)){
+                $assessment['report_ref']=['format'=>$job['report_format'],'location'=>$job['report_location'],'token'=>$job['token'],
+                    'site'=>$job['site'],'bytes'=>$job['report_bytes'],'generation'=>$job['generation'],'errors'=>$job['errors'],'warnings'=>$job['warnings']];
+                $this->completedReport=true;
+            }
+            $this->remember($assessment);
+        }
         $payload=json_encode($job,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
         if(!is_string($payload)||strlen($payload)>32768)throw new InspectionStorageFailure('storage_session');
         $this->guard();
@@ -263,6 +339,15 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
                 if(!$done)throw new \RuntimeException('Report reset incomplete');
                 (new InspectionAnalysisCache($dir,''))->clear();
             }
+            foreach(InspectionReportStorage::LOCATIONS as $location){
+                $reportRoot=InspectionReportStorage::siteRoot($this->siteScope,$location,false);
+                if($reportRoot===null)continue;
+                $entries=@scandir($reportRoot);if(!is_array($entries))throw new \RuntimeException('Private reset unavailable');
+                foreach($entries as $name)if(preg_match('/\Aplugin-[a-f0-9]{64}\z/D',$name)){
+                    $dir=InspectionScratch::directory($reportRoot.'/'.$name,false);
+                    InspectionJsonlReport::cleanup($dir,[],true);
+                }
+            }
             $this->guard();$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE IS_USED_LOCK(%s)=CONNECTION_ID()",$this->lock));
             $this->query($this->db->prepare("DELETE FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::GATE,$this->lock));
             $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::READY,self::GATE,$this->lock));
@@ -287,6 +372,10 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         $this->guard();
         if($this->reportFailed||($this->job['report_available']??true)===false)return $n<10000;
         $cache=$this->analysisCache();$pruned=$cache===null||$cache->prune();
+        if($this->jsonlJob($this->job)){
+            try{InspectionFindingFiles::cleanup($this->root(),$token);}catch(\Throwable $e){/* Legacy temporary files are independent of the JSONL report. */}
+            return $n<10000;
+        }
         try{return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;}
         catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport();}
         catch(\Throwable $e){$this->discardReport();}
@@ -323,6 +412,6 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     public function findings(string $token,string $filter,int $offset,int $size): array
     {
         if(!in_array($filter,FindingAssessment::filters(),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new InspectionStorageFailure('storage_report_data');
-        try{return $this->spool($token)->page($filter,$offset,$size);}catch(InspectionWorkerFailure $e){throw $e;}catch(InspectionStorageFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
+        try{$spool=$this->spool($token);return $spool instanceof InspectionJsonlReport?$spool->slice($filter,$offset,$size)['rows']:$spool->page($filter,$offset,$size);}catch(InspectionWorkerFailure $e){throw $e;}catch(InspectionStorageFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
     }
 }

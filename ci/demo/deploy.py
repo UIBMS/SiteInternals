@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.120", "Expected Inspector optional report release.")
-    prior_versions = ("0.0.119",)
+    require(TARGET == "0.0.121", "Expected Inspector retained JSONL release.")
+    prior_versions = ("0.0.120",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1455,8 +1455,10 @@ def main():
                 if version==TARGET:
                     require(body.count(b"data-wpi-inspect-export-format")==len(groups)
                             and body.count(b"data-wpi-inspect-export disabled")==len(groups)
-                            and all(body.count(('value="'+fmt+'"').encode())>=len(groups) for fmt in ("csv","json","markdown","html")),
+                            and all(body.count(('value="'+fmt+'"').encode())>=len(groups) for fmt in ("jsonl","csv","json","markdown","html")),
                             "Inspector export format controls unavailable.")
+                    require(body.count(b"data-wpi-inspect-saved")==len(groups) and body.count(b"data-saved-nonce=")==len(groups),
+                            "Saved report control or scoped nonce missing.")
                 require(set(path_values)==groups,"Plugin path preferences missing.")
                 return found,path_values
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")

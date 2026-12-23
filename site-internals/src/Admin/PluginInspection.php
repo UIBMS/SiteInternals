@@ -25,6 +25,48 @@ final class PluginInspection
     public static function nonce(string $op,string $file,string $version,string $profile,string $token=''): string
     {return 'wpi_plugin_inspect_'.hash('sha256',implode("\n",array($op,$file,$version,$profile,$token)));}
 
+    /** Authenticated attachment, never a public filesystem URL. */
+    private static function download(string $file,string $version,string $token): void
+    {
+        global $wpdb;
+        $stream=null;
+        try{
+            $store=new ParallelInspectionStore($wpdb,$file);
+            $result=$store->exclusive(function()use($store,$file,$version,$token,&$stream){
+                $job=$store->savedReport($file,$version,(int)get_current_blog_id(),$token);
+                if(!$job||!is_array(InspectionTarget::resolve($file,$version)))return 'expired';
+                $stream=$store->downloadReport($job);
+                return 'ready';
+            });
+            if($result!=='ready'||!is_array($stream)){wp_send_json_error(['code'=>$result],409);return;}
+        }catch(\Throwable $e){
+            if(is_resource($stream['handle']??null)){
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native stream.
+                fclose($stream['handle']);
+            }
+            wp_send_json_error(['code'=>$e instanceof InspectionStorageFailure?$e->reason():'inspection_internal'],503);return;
+        }
+        // Fixed safe filename; the plugin identity/version are validated by the request and do not enter headers.
+        header('Content-Type: application/x-ndjson; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="plugin-inspection.jsonl"');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: '.(string)$stream['bytes']);
+        $left=$stream['bytes'];$handle=$stream['handle'];
+        try{
+            while($left>0&&!connection_aborted()){
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Bounded reads of the verified private descriptor.
+                $chunk=@fread($handle,min($left,65536));
+                if(!is_string($chunk)||$chunk==='')break;$left-=strlen($chunk);
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Raw JSONL attachment with fixed media type and no HTML execution.
+                echo $chunk;
+            }
+        }finally{
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified stream.
+            fclose($handle);
+        }
+        exit;
+    }
+
     public static function handle(): void
     {
         nocache_headers();
@@ -50,17 +92,19 @@ final class PluginInspection
         if($nonce===''||!wp_verify_nonce($nonce,self::nonce($op,$file,$version,$profile,$token))){
             wp_send_json_error(array('code'=>'nonce'),403);return;
         }
+        if($op==='download'){self::download($file,$version,$token);return;}
         // Unsupported hosting fails closed before storage or source resolution.
         $worker=new ProgressivePortableWorker();
-        if(!$worker->available()){wp_send_json_error(array('code'=>'unavailable'),503);return;}
+        if(!in_array($op,['saved','page'],true)&&!$worker->available()){wp_send_json_error(array('code'=>'unavailable'),503);return;}
         global $wpdb;
         try{
             $generation=RequestInput::post('wpi_inspect_generation','0');$page=RequestInput::post('wpi_inspect_page','1');
             $size=RequestInput::post('wpi_inspect_size',(string)InspectionPagination::DEFAULT_SIZE);$filter=RequestInput::post('wpi_inspect_filter','all');
             foreach(array($generation,$page,$size) as $number)if(!is_string($number)||!preg_match('/\A[0-9]{1,14}\z/D',$number)||((string)(int)$number!==$number)){wp_send_json_error(array('code'=>'invalid'),400);return;}
-            if(!is_string($filter)){wp_send_json_error(array('code'=>'invalid'),400);return;}
+            $cursor=RequestInput::post('wpi_inspect_cursor','');
+            if(!is_string($filter)||!is_string($cursor)||strlen($cursor)>100){wp_send_json_error(array('code'=>'invalid'),400);return;}
             $controller=new ProgressiveInspectionController(new ParallelInspectionStore($wpdb,$file),$worker,array(InspectionTarget::class,'resolve'));
-            $result=$controller->dispatch((int)get_current_user_id(),(int)get_current_blog_id(),$op,$file,$version,$token,(int)$generation,$filter,(int)$page,(int)$size);
+            $result=$controller->dispatch((int)get_current_user_id(),(int)get_current_blog_id(),$op,$file,$version,$token,(int)$generation,$filter,(int)$page,(int)$size,$cursor);
         }catch(InspectionStorageFailure $e){$result=array('code'=>$e->reason());}
         catch(\Throwable $e){$result=array('code'=>'inspection_internal');}
         $code=$result['code'];
@@ -70,7 +114,7 @@ final class PluginInspection
         // The random lease token is server-created, so subsequent nonces must be issued here.
         if(($code==='ready'||$code==='incomplete')&&is_string($result['job']['token']??null)){
             $jobToken=$result['job']['token'];
-            foreach(array('advance','status','cancel','page') as $next)
+            foreach(array('advance','status','cancel','page','download') as $next)
                 $result['nonces'][$next]=wp_create_nonce(self::nonce($next,$file,$version,$profile,$jobToken));
         }
         if(in_array($code,array('ready','complete','incomplete','cancelled','preparing','running'),true)){wp_send_json_success($result);return;}

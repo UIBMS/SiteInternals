@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.120
+Stable tag: 0.0.121
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.121 =
+* Retain a single private JSONL finding report per completed plugin inspection; verify candidate storage, reopen reports without a scan, and stream authenticated JSONL downloads. Only aggregate ratings, traversal state and report metadata are saved in MySQL.
 
 = 0.0.120 =
 * Continue code quality inspection when optional private detailed-report storage fails; preserve complete assessment counters and disclose unavailable findings/export.
