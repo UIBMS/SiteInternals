@@ -14,3 +14,22 @@
 .wpi-grade-status{font-size:.75rem;line-height:1.35;font-weight:500;overflow-wrap:anywhere;}
 .plugins-php .column-uibms_wpi_quality .wpi-native-quality{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;text-decoration:none}
 .plugins-php .column-uibms_wpi_quality .wpi-native-quality .wpi-grade-status{flex-basis:100%;}
+
+/* Inspector-only progress dialog and report controls; the surrounding admin layout is unchanged. */
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-report-actions {display:flex;justify-content:flex-end;align-items:center;gap:var(--wpi-space);padding:0 var(--wpi-space);flex-wrap:wrap;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-report-actions:has(> :not([hidden])) {padding-block:var(--wpi-space);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-report-actions button[hidden],
+#wpi-dashboard[data-wpi-view="plugins"] [data-wpi-inspect-progress][hidden] {display:none!important;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector {justify-content:end;justify-items:end;min-inline-size:0;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog {box-sizing:border-box;inline-size:min(44rem,calc(100% - 2rem));max-block-size:calc(100% - 2rem);padding:0;border:var(--wpi-border) solid var(--wpi-line);border-radius:var(--radius,0px);background:var(--wpi-panel);color:var(--wpi-ink);box-shadow:0 12px 40px rgb(0 0 0 / 18%);overflow:auto;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog:not([open]) {display:none;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog::backdrop {background:rgb(0 0 0 / 35%);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog-header {display:flex;align-items:flex-start;justify-content:space-between;gap:var(--wpi-space);padding:var(--wpi-space);border-block-end:var(--wpi-border) solid var(--wpi-line);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog-header h2 {margin:0 0 .4rem;font-size:1.15rem;color:var(--wpi-ink);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog-header strong {overflow-wrap:anywhere;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog-body {display:grid;gap:var(--wpi-space);padding:var(--wpi-space);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog-body p {margin:0;overflow-wrap:anywhere;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-dialog progress {inline-size:100%;block-size:.7rem;accent-color:var(--wpi-accent);}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-inspect-log {box-sizing:border-box;block-size:clamp(8rem,35vh,21rem);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--wpi-subtle);border:var(--wpi-border) solid var(--wpi-line);padding:var(--wpi-space);font: .78rem/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;}
+
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector [data-wpi-inspect-status] {max-inline-size:min(100%,22rem);}
