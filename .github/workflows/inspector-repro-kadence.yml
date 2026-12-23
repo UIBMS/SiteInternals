@@ -1,0 +1,28 @@
+name: One authorized Kadence Blocks inspection diagnostic
+on:
+  push:
+    branches: ['demo/btcy-eu']
+    paths: ['.github/workflows/inspector-repro-kadence.yml']
+permissions:
+  contents: read
+concurrency:
+  group: demo-btcy-eu
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/demo/btcy-eu' && github.event.repository.full_name == 'UIBMS/SiteInternals' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: btcy.eu
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: One owner-authorized diagnostic inspection
+        env:
+          WP_LOGIN_USER: ${{ secrets.USER_NAME }}
+          WP_LOGIN_PASSWORD: ${{ secrets.USER_PASSWORD }}
+          WP_LOGIN_EMAIL: ${{ secrets.USER_EMAIL }}
+          # Explicit names only. A non-secret variable can select the existing secret by name.
+          WP_LOGIN_ROUTE: ${{ secrets[vars.WP_LOGIN_SECRET_NAME] || secrets.WP_LOGIN_URL || secrets.LOGIN_URL || secrets.USER_LOGIN_URL || secrets.WP_LOGIN_PATH || secrets.LOGIN_PATH || secrets.USER_LOGIN_PATH || secrets.WP_LOGIN_SLUG || secrets.LOGIN_SLUG || secrets.USER_LOGIN_SLUG || secrets.WP_LOGIN_PAGE || secrets.LOGIN_PAGE || secrets.USER_LOGIN_PAGE || secrets.ADMIN_LOGIN_URL || secrets.WP_ADMIN_LOGIN_URL }}
+        run: python3 .github/scripts/inspector-repro-kadence.py
