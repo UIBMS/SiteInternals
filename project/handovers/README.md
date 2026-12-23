@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-23 | PCI-MODAL | [Themed inspection progress dialog and retained report recovery](PCI-MODAL-2026-12-23.md) |
 | 2026-12-23 | PCI-JSONL | [Retained single private JSONL report and authenticated export](PCI-JSONL-2026-12-23.md) |
 | 2026-12-23 | PCI-OPTIONAL | [Inspector quality score independent of optional detail storage](PCI-OPTIONAL-2026-12-23.md) |
 | 2026-12-23 | PCI-REPORT | [Private inspection report recovery](PCI-REPORT-2026-12-23.md) |
