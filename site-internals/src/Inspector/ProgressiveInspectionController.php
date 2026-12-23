@@ -22,6 +22,8 @@ final class ProgressiveInspectionController
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
         foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation','report_bytes','php_discovered','dirs_pending','scan_ms','cache_hits') as $k)
             if(!is_int($j[$k]??null)||$j[$k]<0)return false;
+        if(array_key_exists('report_available',$j)&&!is_bool($j['report_available']))return false;
+        if(($j['report_available']??true)===false&&$j['report_bytes']!==0)return false;
         if(!is_array($j['filter_counts']??null)||array_keys($j['filter_counts'])!==array_keys(FindingAssessment::counts()))return false;
         foreach($j['filter_counts'] as $n)if(!is_int($n)||$n<0||$n>$j['errors']+$j['warnings'])return false;
         return $j['actor']>0&&$j['site']>0&&$j['created']>0&&$j['expires']>=$j['created']&&($j['state']!=='incomplete'||$j['phase']==='done');
@@ -30,19 +32,36 @@ final class ProgressiveInspectionController
     {return $j['actor']===$actor&&$j['site']===$site&&$j['file']===$file&&$j['version']===$version&&$j['profile']==='native';}
     private function now(): int{return (int)call_user_func($this->clock);}
     private static function publicJob(array $j): array
-    {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes','php_discovered','dirs_pending','scan_ms','cache_hits')));}
-    private function report(array $j,string $filter,int $page,int $size): array
+    {return array_intersect_key($j,array_flip(array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes','php_discovered','dirs_pending','scan_ms','cache_hits','report_available')));}
+    private function save(array &$j): void
+    {
+        $this->store->write($j);
+        if($this->store instanceof ParallelInspectionStore)$j=$this->store->writtenJob();
+    }
+    private function report(array &$j,string $filter,int $page,int $size): array
     {
         $total=$filter==='all'?$j['errors']+$j['warnings']:($filter==='error'?$j['errors']:($filter==='warning'?$j['warnings']:$j['filter_counts'][$filter]));
         $page=min($page,max(1,(int)ceil($total/$size)));$offset=($page-1)*$size;
-        $rows=$this->store->findings($j['token'],$filter,$offset,$size);
-        if(count($rows)!==min($size,max(0,$total-$offset)))throw new InspectionStorageFailure('storage_report_data');
-        foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
-            !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||
-            !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new InspectionStorageFailure('storage_report_data');
+        $rows=[];
+        if(($j['report_available']??true)!==false){
+            try{
+                $rows=$this->store->findings($j['token'],$filter,$offset,$size);
+                if(count($rows)!==min($size,max(0,$total-$offset)))throw new InspectionStorageFailure('storage_report_data');
+                foreach($rows as $row)if(!is_array($row)||!is_string($row['file']??null)||!ProgressivePortableWorker::relative($row['file'])||
+                    !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||!is_string($row['message']??null)||!in_array($row['type']??null,array('error','warning'),true)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||
+                    !in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))throw new InspectionStorageFailure('storage_report_data');
+            }catch(InspectionStorageFailure $e){
+                if(!($this->store instanceof ParallelInspectionStore)||!ParallelInspectionStore::isReportFailure($e))throw $e;
+                // The aggregate was calculated from the actual findings. A missing page
+                // invalidates only the detail report, never the source-verified score.
+                $this->store->discardReport();$this->save($j);
+                $rows=[];
+            }
+        }
+        if(($j['report_available']??true)===false){$filter='all';$page=1;$total=$j['errors']+$j['warnings'];}
         $omitted=array_merge(['Compatibility.cross_version'],ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
         if($j['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($j['unsafe'])$omitted[]='Filesystem.unsupported_entries';
-        return array('assessment'=>$j['assessment']??null,'paged'=>true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
+        return array('assessment'=>$j['assessment']??null,'paged'=>true,'report_available'=>$j['report_available']??true,'complete'=>false,'truncated'=>false,'php_files'=>$j['php_files'],'errors'=>$j['errors'],'warnings'=>$j['warnings'],
             'skipped'=>$j['skipped'],'unsafe'=>$j['unsafe'],'findings'=>$rows,'filter_counts'=>$j['filter_counts'],'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
     }
     public function dispatch(int $actor,int $site,string $op,string $file,string $version,string $token='',int $generation=0,string $filter='all',int $page=1,int $size=InspectionPagination::DEFAULT_SIZE): array
@@ -53,7 +72,7 @@ final class ProgressiveInspectionController
         $response=array('code'=>'restricted');
         try{
             $code=$this->store->exclusive(function()use($actor,$site,$op,$file,$version,$token,$generation,$filter,$page,$size,&$response){
-                $j=$this->store->read();$now=$this->now();$rebuilding=false;
+                $j=$this->store->read();$now=$this->now();
                 if($j!==null&&($j['state']??null)==='reset_pending')return 'reset_pending';
                 if($j!==null&&($j['schema']??null)===1){
                     if(!InspectionController::validJob($j))return 'restricted';
@@ -70,30 +89,23 @@ final class ProgressiveInspectionController
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&($j['expires']>$now||self::same($j,$actor,$site,$file,$version))){
                         if(!self::same($j,$actor,$site,$file,$version))return 'busy';
-                        // Resume only when the committed private findings still exist. If the host
-                        // removed them, rebuild this plugin under a fresh token; never reuse counts
-                        // with missing evidence or touch any previously completed rating.
-                        try{
-                            if($this->store instanceof ParallelInspectionStore)$this->store->checkReport($j);
-                            $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
-                        }catch(InspectionStorageFailure $e){
-                            if($e->reason()!=='storage_report_lost')throw $e;
-                            $rebuilding=true;
-                        }
+                        // Preserve the committed scan cursor even if optional detail files were lost.
+                        if($this->store instanceof ParallelInspectionStore)$this->store->checkReport($j);
+                        $j['expires']=$now+self::TTL;$this->save($j);$response=array('code'=>'ready','job'=>self::publicJob($j));return 'ready';
                     }
                     $target=call_user_func($this->resolve,$file,$version);if(!is_array($target))return 'stale';
                     try{$root=$this->worker->root($target);}catch(InspectionWorkerFailure $e){$response=array('code'=>'failed','reason'=>$e->reason());return 'failed';}
                     $j=array('schema'=>self::SCHEMA,'token'=>bin2hex(random_bytes(32)),'actor'=>$actor,'site'=>$site,'file'=>$file,'version'=>$version,'profile'=>'native',
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
-                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
+                        'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'report_available'=>true,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
                         'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'storage_session';
                     if($j['expires']<=$now&&$j['state']!=='ready')return 'expired';
-                    if($op==='status'){$j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));return $j['state'];}
+                    if($op==='status'){$j['expires']=$now+self::TTL;$this->save($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));return $j['state'];}
                     if($op==='page'){
                         if($j['state']!=='incomplete')return 'restricted';
-                        $j['expires']=$now+self::TTL;$this->store->write($j);$response=array('code'=>'incomplete','job'=>self::publicJob($j),'report'=>$this->report($j,$filter,$page,$size));return 'incomplete';
+                        $j['expires']=$now+self::TTL;$this->save($j);$report=$this->report($j,$filter,$page,$size);$response=array('code'=>'incomplete','job'=>self::publicJob($j),'report'=>$report);return 'incomplete';
                     }
                     if($j['state']!=='ready')return 'restricted';
                     if($op==='cancel'){$j['state']='cancelled';}
@@ -109,9 +121,10 @@ final class ProgressiveInspectionController
                         }
                     }
                 }
-                $j['expires']=$this->now()+self::TTL;$this->store->write($j);$response=array('code'=>$j['state'],'job'=>self::publicJob($j));
-                if($rebuilding)$response['rebuilding_report']=true;
-                if($j['state']==='incomplete')$response['report']=$this->report($j,'all',1,$size);
+                $j['expires']=$this->now()+self::TTL;$this->save($j);
+                $report=$j['state']==='incomplete'?$this->report($j,'all',1,$size):null;
+                $response=array('code'=>$j['state'],'job'=>self::publicJob($j));
+                if($report!==null)$response['report']=$report;
                 return $j['state'];
             });
             return $code===$response['code']?$response:array('code'=>in_array($code,array('busy','stale','expired','failed','reset_pending','storage_session','storage_permission'),true)?$code:'restricted');

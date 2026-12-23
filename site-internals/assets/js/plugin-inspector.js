@@ -116,11 +116,12 @@
         q(panel,'[data-wpi-inspect-page="1"]').disabled=s.page>=pages;
     }
     function renderReport(panel,data,nonces){
-        const r=data.report,j=data.job;
+        const r=data.report,j=data.job,withoutDetails=r&&r.report_available===false;
         if(!r||!j||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!==panel.dataset.profile||
             !Array.isArray(r.findings)||!Array.isArray(r.not_evaluated)||
             !Number.isSafeInteger(r.php_files)||r.php_files<0||!Number.isSafeInteger(r.errors)||r.errors<0||!Number.isSafeInteger(r.warnings)||r.warnings<0||
-            (r.paged===true?(!Number.isSafeInteger(r.total)||r.total<0||r.findings.length!==Math.min(r.size,r.total)||!sizes.has(r.size)||r.page!==1||r.filter!=='all'||r.total!==r.errors+r.warnings||!nonces||typeof nonces.page!=='string'):(r.findings.length>2000||r.errors+r.warnings!==r.findings.length)))throw Error('failed');
+            (r.paged===true?(!Number.isSafeInteger(r.total)||r.total<0||r.findings.length!==(withoutDetails?0:Math.min(r.size,r.total))||!sizes.has(r.size)||r.page!==1||r.filter!=='all'||r.total!==r.errors+r.warnings||!nonces||typeof nonces.page!=='string'):(r.findings.length>2000||r.errors+r.warnings!==r.findings.length)))throw Error('failed');
+        if(withoutDetails&&(j.report_available!==false||r.paged!==true||!r.assessment))throw Error('failed');
         for(const f of r.findings)if(!validFinding(f))throw Error('failed');
         const size=Number(q(panel,'[data-wpi-inspect-size]').value);
         if(!r.paged&&!sizes.has(size))throw Error('failed');
@@ -171,15 +172,19 @@
             pill.dataset.tone=r.errors+r.warnings||(!r.complete&&!staticDone)?'warning':'success';
         }
         const coverage=q(panel,'[data-wpi-inspect-coverage]');
-        coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?(r.paged===true?t.static_scope:t.omitted+' '+r.not_evaluated.join(', ')):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
+        coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?(r.paged===true?(withoutDetails?(t.static_scope_summary||t.static_scope):t.static_scope):t.omitted+' '+r.not_evaluated.join(', ')):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
         coverage.hidden=!coverage.textContent;
-        renderPage(panel);
+        for(const section of panel.querySelectorAll('[data-wpi-inspect-detail]'))section.hidden=withoutDetails;
+        const unavailable=q(panel,'[data-wpi-inspect-report-unavailable]');
+        if(unavailable)unavailable.hidden=!withoutDetails;
+        if(!withoutDetails)renderPage(panel);
+        else q(panel,'[data-wpi-inspect-rows]').replaceChildren();
         const exportSelect=q(panel,'[data-wpi-inspect-export-format]'),exportButton=q(panel,'[data-wpi-inspect-export]');
-        if(exportSelect&&exportButton){exportSelect.value='';exportButton.disabled=true;set(panel,'[data-wpi-inspect-export-status]','');}
+        if(exportSelect&&exportButton){exportSelect.value='';exportSelect.disabled=withoutDetails;exportButton.disabled=true;set(panel,'[data-wpi-inspect-export-status]','');}
         q(panel,'[data-wpi-inspect-results]').hidden=false;
     }
     async function changePage(panel,filter,page,size){
-        const s=state.get(panel);if(!s||s.loading)return;
+        const s=state.get(panel);if(!s||s.loading||s.report.report_available===false)return;
         if(!s.report.paged){s.filter=filter;s.page=page;s.size=size;renderPage(panel);return;}
         s.loading=true;
         const previous=q(panel,'[data-wpi-inspect-page="-1"]'),next=q(panel,'[data-wpi-inspect-page="1"]');
@@ -188,6 +193,11 @@
             const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:filter,wpi_inspect_page:String(Math.max(1,page)),wpi_inspect_size:String(size)});
             if(!panel.isConnected||state.get(panel)!==s)return;
             const r=data.report,j=data.job;
+            if(data.code==='incomplete'&&j&&j.token===s.token&&j.generation===s.generation&&r&&r.report_available===false&&
+                r.errors===s.report.errors&&r.warnings===s.report.warnings&&r.php_files===s.report.php_files){
+                renderReport(panel,data,data.nonces||s.nonces);
+                set(panel,'[data-wpi-inspect-status]',(r.skipped||r.unsafe?t.report_unavailable_partial:t.report_unavailable_complete)||t.static_complete);return;
+            }
             if(data.code!=='incomplete'||!j||j.token!==s.token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!==panel.dataset.profile||
                 !r||r.paged!==true||r.errors!==s.report.errors||r.warnings!==s.report.warnings||r.php_files!==s.report.php_files||r.filter!==filter||r.size!==size||
                 !Number.isSafeInteger(r.page)||r.page<1||!Number.isSafeInteger(r.total)||r.total!==filterTotal(r,filter)||JSON.stringify(r.filter_counts||{})!==JSON.stringify(s.report.filter_counts||{})||
@@ -222,7 +232,7 @@
     async function exportReport(panel,button){
         const s=state.get(panel),select=q(panel,'[data-wpi-inspect-export-format]');
         const format=select&&select.value;
-        if(!s||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active.has(runKey(panel))||exporting.has(panel))return;
+        if(!s||s.report.report_available===false||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active.has(runKey(panel))||exporting.has(panel))return;
         const r=s.report,total=r.errors+r.warnings;
         const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
             complete:r.complete===true,truncated:r.truncated===true,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
@@ -287,6 +297,11 @@
                     const data=await request(panel,'page',s.token,s.nonces.page,{wpi_inspect_filter:'all',wpi_inspect_page:String(page),wpi_inspect_size:String(size)});
                     current();
                     const j=data.job,report=data.report;
+                    if(data.code==='incomplete'&&j&&j.token===s.token&&j.generation===s.generation&&report&&report.report_available===false&&
+                        report.errors===meta.errors&&report.warnings===meta.warnings&&report.php_files===meta.php_files){
+                        renderReport(panel,data,data.nonces||s.nonces);
+                        set(panel,'[data-wpi-inspect-status]',(report.skipped||report.unsafe?t.report_unavailable_partial:t.report_unavailable_complete)||t.static_complete);throw Error('failed');
+                    }
                     if(data.code!=='incomplete'||!j||j.token!==s.token||j.generation!==s.generation||j.file!==meta.plugin||j.version!==meta.version||j.profile!==meta.profile||
                         !report||report.paged!==true||report.page!==page||report.size!==size||report.filter!=='all'||report.total!==total||
                         report.php_files!==meta.php_files||report.errors!==meta.errors||report.warnings!==meta.warnings||
@@ -357,13 +372,12 @@
         // Never retain an old result as if it were the new inspection.
         results.hidden=true;state.delete(panel);q(panel,'[data-wpi-inspect-rows]').replaceChildren();
         set(panel,'[data-wpi-inspect-status]',t.starting);
-        let token='',nonces=null,reportRecovery=false;
+        let token='',nonces=null;
         async function beginOrResume(){
             const ready=await recoverRequest(panel,'start','',''+panel.dataset.nonce);
             if(ready.code!=='ready'||!ready.job||!ready.nonces||typeof ready.nonces.advance!=='string'||
                 !/^[a-f0-9]{64}$/.test(ready.job.token)||ready.job.file!==panel.dataset.file||ready.job.version!==panel.dataset.version||ready.job.profile!==panel.dataset.profile)throw Error('failed');
             token=ready.job.token;nonces=ready.nonces;
-            if(ready.rebuilding_report===true)reportRecovery=true;
             return ready;
         }
         try{
@@ -380,7 +394,7 @@
                     if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='native'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
                     let progress=(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings));
-                    if(j.phase==='cleanup')progress=reportRecovery?(t.report_rebuilding||t.preparing_storage||t.running):(t.preparing_storage||t.running);
+                    if(j.phase==='cleanup')progress=t.preparing_storage||t.running;
                     else if(j.phase==='verify')progress=t.verifying;
                     else if(Number.isSafeInteger(j.php_discovered)&&Number.isSafeInteger(j.dirs_pending)&&Number.isSafeInteger(j.scan_ms)&&Number.isSafeInteger(j.skipped)){
                         const processed=j.php_files+j.skipped,totalKnown=j.dirs_pending===0,seconds=j.scan_ms/1000;
@@ -390,17 +404,9 @@
                         if(totalKnown&&rate>0&&processed<j.php_discovered&&t.progress_eta)progress+=' · '+t.progress_eta.replace('%1$s',String(Math.ceil((j.php_discovered-processed)/rate)));
                         if(Number.isSafeInteger(j.cache_hits)&&j.cache_hits>0&&t.progress_reused)progress+=' · '+t.progress_reused.replace('%1$s',String(j.cache_hits));
                     }
+                    if(j.report_available===false&&t.report_unavailable_running)progress+=' · '+t.report_unavailable_running;
                     set(panel,'[data-wpi-inspect-status]',progress);
-                    try{data=await advanceSafely(panel,token,nonces,j,size);}
-                    catch(error){
-                        if(error.message!=='storage_report_lost'||reportRecovery)throw error;
-                        // The server verifies the committed report on start, and rotates the
-                        // lease only if its evidence really vanished. No blind replay/reset.
-                        reportRecovery=true;
-                        set(panel,'[data-wpi-inspect-status]',t.report_rebuilding||t.running);
-                        current=await beginOrResume();
-                        continue;
-                    }
+                    data=await advanceSafely(panel,token,nonces,j,size);
                     if(data.code==='incomplete')break;
                     if(data.code!=='ready'||!data.job||(data.job.generation<j.generation||(data.job.generation===j.generation&&data.recovered!==true)))throw Error('failed');
                     current=data;if(data.nonces)nonces=data.nonces;
@@ -410,7 +416,7 @@
             if(!panel.isConnected)return;
             if(!data||(data.code!=='complete'&&data.code!=='incomplete'))throw Error('failed');
             renderReport(panel,data,nonces);
-            set(panel,'[data-wpi-inspect-status]',data.report&&data.report.paged===true&&!data.report.skipped&&!data.report.unsafe&&!data.report.truncated?t.static_complete:data.code==='complete'?t.complete:t.incomplete);
+            set(panel,'[data-wpi-inspect-status]',data.report&&data.report.report_available===false?(data.report.skipped||data.report.unsafe?t.report_unavailable_partial:t.report_unavailable_complete):data.report&&data.report.paged===true&&!data.report.skipped&&!data.report.unsafe&&!data.report.truncated?t.static_complete:data.code==='complete'?t.complete:t.incomplete);
             set(panel,'[data-wpi-inspect-label]',t.again);
         }catch(error){
             if(panel.isConnected){
