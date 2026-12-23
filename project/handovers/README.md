@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-23 | PCI-REPORT | [Private inspection report recovery](PCI-REPORT-2026-12-23.md) |
 | 2026-12-23 | PCI-ALIGN | [Inspector command alignment](PCI-ALIGN-2026-12-23.md) |
 | 2026-12-22 | PCI-RECOVERY | [Database reconnect recovery and precise inspection failures](PCI-RECOVERY-2026-12-22.md) |
 | 2026-12-22 | CFG-03 | [Personal monitoring display windows](CFG-03-2026-12-22.md) |
