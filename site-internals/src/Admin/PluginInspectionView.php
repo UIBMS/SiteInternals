@@ -46,7 +46,8 @@ final class PluginInspectionView
                 <p class="wpi-muted wpi-inspect-note"><?php esc_html_e('Static observations are not automatically vulnerabilities. Documented exceptions remain reviewable; only verified local evidence is accepted. No source files are modified.','site-internals'); ?></p>
                 <p class="wpi-inspect-coverage" data-wpi-inspect-coverage hidden></p>
                 <p class="wpi-muted" data-wpi-inspect-counts></p>
-                <div class="wpi-inspect-findings-heading">
+                <p class="wpi-inspect-coverage" data-wpi-inspect-report-unavailable hidden><?php esc_html_e('The quality assessment was calculated from the inspection findings. Detailed findings and export are unavailable because private report storage could not be used.','site-internals'); ?></p>
+                <div class="wpi-inspect-findings-heading" data-wpi-inspect-detail>
                     <h3><?php esc_html_e('Findings','site-internals'); ?></h3>
                     <div class="wpi-inspect-filters" role="group" aria-label="<?php esc_attr_e('Filter findings','site-internals'); ?>">
                         <button type="button" data-wpi-inspect-filter="all" aria-pressed="true"><?php esc_html_e('All','site-internals'); ?></button>
@@ -64,11 +65,11 @@ final class PluginInspectionView
                         </select>
                     </div>
                 </div>
-                <div class="wpi-inspect-table-wrap"><table class="wpi-inspect-table">
+                <div class="wpi-inspect-table-wrap" data-wpi-inspect-detail><table class="wpi-inspect-table">
                     <thead><tr><th scope="col"><?php esc_html_e('Category / severity / status','site-internals'); ?></th><th scope="col"><?php esc_html_e('Finding','site-internals'); ?></th><th scope="col"><?php esc_html_e('File / line','site-internals'); ?></th></tr></thead>
                     <tbody data-wpi-inspect-rows></tbody>
                 </table></div>
-                <div class="wpi-inspect-pagination">
+                <div class="wpi-inspect-pagination" data-wpi-inspect-detail>
                     <span class="wpi-muted" data-wpi-inspect-range role="status" aria-live="polite"></span>
                     <div class="wpi-inspect-paging-controls">
                         <label for="wpi-inspect-size-<?php echo esc_attr($key); ?>"><?php esc_html_e('Items per page','site-internals'); ?></label>
@@ -152,7 +153,9 @@ final class PluginInspectionView
             'storage_report_io'=>__('Private report storage repeatedly rejected a read or write. Check available disk space and filesystem access, then inspect again.','site-internals'),
             'storage_report_data'=>__('The inspection report could not be validated. Previous saved ratings are retained.','site-internals'),
             'report_retry'=>__('Reconnecting after a private report read or write interruption.','site-internals'),
-            'report_rebuilding'=>__('Temporary report files were lost. Rebuilding this inspection automatically.','site-internals'),
+            'report_unavailable_running'=>__('Continuing without detailed report storage','site-internals'),
+            'report_unavailable_complete'=>__('Inspection finished. Assessment saved; detailed report unavailable.','site-internals'),
+            'report_unavailable_partial'=>__('Limited coverage. Assessment saved; detailed report unavailable.','site-internals'),
             'storage_rating'=>__('The saved quality rating could not be verified. The last committed progress is retained.','site-internals'),
             'storage_permission'=>__('Your current session is not permitted to inspect this plugin.','site-internals'),
             'storage_cursor'=>__('The saved inspection work cursor could not be verified. The last committed progress is retained.','site-internals'),
@@ -171,6 +174,7 @@ final class PluginInspectionView
             'incomplete'=>__('Partial static scan','site-internals'),
             'static_complete'=>__('Static scan completed','site-internals'),
             'static_scope'=>__('Six upstream rules are excluded; local checks cover common cases. Cosmetic formatting checks are excluded. Runtime, cross-version compatibility, and advanced cross-file checks are unavailable. See export for exclusions.','site-internals'),
+            'static_scope_summary'=>__('Six upstream rules are excluded; local checks cover common cases. Cosmetic formatting checks are excluded. Runtime, cross-version compatibility, and advanced cross-file checks are unavailable.','site-internals'),
             'review'=>__('Review recommended','site-internals'),
             'clear'=>__('No findings in evaluated checks','site-internals'),
             'all'=>__('All','site-internals'),'errors'=>__('Errors','site-internals'),'warnings'=>__('Warnings','site-internals'),
