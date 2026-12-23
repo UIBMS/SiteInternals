@@ -73,3 +73,17 @@ with zipfile.ZipFile(path) as archive:
     if len(names)!=len(set(names)) or set(names)!=expected or any(archive.read(name)!=subprocess.check_output(["git","show",previous+":"+name]) for name in names):
         raise SystemExit("Recovery archive differs from exact Git source.")
 print("PASS: verified previous v0.0.121 recovery digest and exact source.")
+
+# Materialize the last verified v0.0.122 recovery archive as well.
+previous = "814b49174cc678bb6f378e5301de8b6e12acbcce"
+digest = "3a4a5856cbab2c844db01d3bd4b0db6519097ee4fed7ce231b0722ffa204a3fb"
+path = Path("ci/demo/recovery/site-internals-0.0.122.zip")
+subprocess.run(["git","archive","--format=zip","--output="+str(path),previous,"site-internals"],check=True)
+if hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+    raise SystemExit("Previous verified recovery archive digest mismatch.")
+with zipfile.ZipFile(path) as archive:
+    names=[entry.filename for entry in archive.infolist() if not entry.is_dir()]
+    expected=set(subprocess.check_output(["git","ls-tree","-r","--name-only",previous,"site-internals"],text=True).splitlines())
+    if len(names)!=len(set(names)) or set(names)!=expected or any(archive.read(name)!=subprocess.check_output(["git","show",previous+":"+name]) for name in names):
+        raise SystemExit("Recovery archive differs from exact Git source.")
+print("PASS: verified previous v0.0.122 recovery digest and exact source.")

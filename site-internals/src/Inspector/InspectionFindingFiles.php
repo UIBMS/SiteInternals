@@ -196,7 +196,8 @@ final class InspectionFindingFiles
         foreach($entries as $name){
             if($name==='report-'.$keep||!preg_match('/\Areport-[a-f0-9]{64}\z/D',$name))continue;
             if(self::absent($root,$name))continue;
-            $dir=InspectionScratch::directory($root.'/'.$name,false);
+            $dir=$keep===''?InspectionScratch::resetDirectory($root.'/'.$name,true):InspectionScratch::directory($root.'/'.$name,false);
+            if($dir===null)continue; // A regular file is not a legacy report directory.
             foreach(array_merge(['rows'],FindingAssessment::filters()) as $file){
                 $path=$dir.'/'.$file;
                 if(!file_exists($path)&&!is_link($path))continue;

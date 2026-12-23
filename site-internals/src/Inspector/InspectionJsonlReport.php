@@ -41,7 +41,7 @@ final class InspectionReportStorage
         }
         return $real;
     }
-    public static function siteRoot(string $scope,string $location,bool $create): ?string
+    public static function siteRoot(string $scope,string $location,bool $create,bool $reset=false): ?string
     {
         if(!preg_match('/\A[a-f0-9]{64}\z/D',$scope)||!in_array($location,self::LOCATIONS,true))
             throw new InspectionReportFailure('storage_report_path');
@@ -49,7 +49,7 @@ final class InspectionReportStorage
         $path=$base.'/.uibms-wpi-reports-'.$scope;
         clearstatcache(true,$path);
         if(!$create&&!file_exists($path)&&!is_link($path))return null;
-        try{return InspectionScratch::directory($path,$create);}
+        try{return $reset?InspectionScratch::resetDirectory($path):InspectionScratch::directory($path,$create);}
         catch(\Throwable $e){throw new InspectionReportFailure('storage_report_path');}
     }
     public static function pluginRoot(string $scope,string $plugin,string $location,bool $create): ?string
@@ -233,6 +233,7 @@ final class InspectionJsonlReport
     {
         $entries=@scandir($root);
         if(!is_array($entries))throw new InspectionReportFailure('storage_report_path');
+        $failed=false;
         foreach($entries as $name){
             if(!preg_match('/\Areport-([a-f0-9]{64})\.jsonl\z/D',$name,$m)||in_array($m[1],$keep,true))continue;
             $path=$root.'/'.$name;
@@ -243,7 +244,8 @@ final class InspectionJsonlReport
                 @fclose($h);
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only this verified plugin report file; no filtered path or recursive removal.
                 if(!@unlink($path)&&file_exists($path))throw new InspectionReportFailure('storage_report_io');
-            }catch(\Throwable $e){if($strict)throw new InspectionReportFailure('storage_report_path');}
+            }catch(\Throwable $e){$failed=true;}
         }
+        if($strict&&$failed)throw new InspectionReportFailure('storage_report_path');
     }
 }

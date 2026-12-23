@@ -343,7 +343,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     public function resetRatings(): string
     {
         if($this->key!==self::GATE||!$this->allowed())return 'restricted';
-        $previous=$this->db->suppress_errors(true);$locked=false;$transaction=false;
+        $previous=$this->db->suppress_errors(true);$locked=false;$transaction=false;$invalidated=false;
         try{
             if(!$this->acquire())return 'busy';$locked=true;$this->ensure();$this->guard();
             $transaction=true;$this->begin();$gate=$this->gate(true);
@@ -359,34 +359,56 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
                 $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::PENDING,self::GATE,$this->lock));
                 $this->query($this->db->prepare("UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",'[]',gmdate('Y-m-d H:i:s'),'quality_index',$this->lock));
             }
-            $this->commit();$transaction=false;
+            $this->commit();$transaction=false;$invalidated=true;
             // Existing explicit reset clears the old singleton, its work rows and private files.
             // No new plugin batch can begin while the new gate is pending.
-            if((new NativeProgressiveStore($this->db))->resetRatings()!=='reset')return 'partial';
+            $clean=true;
+            try{if((new NativeProgressiveStore($this->db))->resetRatings()!=='reset')$clean=false;}
+            catch(\Throwable $e){$clean=false;}
             $this->guard();$transaction=true;$this->begin();
             if($this->gate(true)!==self::PENDING)throw new \RuntimeException('Reset gate changed');
-            $root=$this->siteRoot();$entries=scandir($root);if(!is_array($entries))throw new \RuntimeException('Private reset unavailable');
-            foreach($entries as $name){
-                if(!preg_match('/\Aplugin-[a-f0-9]{64}\z/D',$name))continue;
-                $dir=InspectionScratch::directory($root.'/'.$name,false);
-                $done=false;for($i=0;$i<64;++$i)if(InspectionFindingFiles::cleanup($dir,'')){$done=true;break;}
-                if(!$done)throw new \RuntimeException('Report reset incomplete');
-                (new InspectionAnalysisCache($dir,''))->clear();
-            }
-            foreach(InspectionReportStorage::LOCATIONS as $location){
-                $reportRoot=InspectionReportStorage::siteRoot($this->siteScope,$location,false);
-                if($reportRoot===null)continue;
-                $entries=@scandir($reportRoot);if(!is_array($entries))throw new \RuntimeException('Private reset unavailable');
-                foreach($entries as $name)if(preg_match('/\Aplugin-[a-f0-9]{64}\z/D',$name)){
-                    $dir=InspectionScratch::directory($reportRoot.'/'.$name,false);
-                    InspectionJsonlReport::cleanup($dir,[],true);
+            // Verify current private roots without creating missing legacy/cache directories.
+            // One unusable candidate must not prevent cleanup of other verified reports.
+            try{
+                $root=InspectionScratch::root($this->siteScope,false);
+                if($root!==null){
+                    $entries=@scandir($root);if(!is_array($entries))throw new \RuntimeException('Private reset unavailable');
+                    foreach($entries as $name){
+                        if(!preg_match('/\Aplugin-[a-f0-9]{64}\z/D',$name))continue;
+                        $this->guard();
+                        try{
+                            $dir=InspectionScratch::resetDirectory($root.'/'.$name,true);if($dir===null)continue;
+                            $done=false;for($i=0;$i<64;++$i)if(InspectionFindingFiles::cleanup($dir,'')){$done=true;break;}
+                            if(!$done)throw new \RuntimeException('Report reset incomplete');
+                            if(InspectionScratch::resetDirectory($dir.'/analysis-cache')!==null)
+                                (new InspectionAnalysisCache($dir,''))->clear();
+                        }catch(\Throwable $e){$clean=false;}
+                    }
                 }
+            }catch(\Throwable $e){$clean=false;}
+            $seen=[];
+            foreach(InspectionReportStorage::LOCATIONS as $location){
+                $this->guard();
+                try{
+                    $reportRoot=InspectionReportStorage::siteRoot($this->siteScope,$location,false,true);
+                    if($reportRoot===null||isset($seen[$reportRoot]))continue;
+                    $seen[$reportRoot]=true;
+                    $entries=@scandir($reportRoot);if(!is_array($entries))throw new \RuntimeException('Private reset unavailable');
+                    foreach($entries as $name)if(preg_match('/\Aplugin-[a-f0-9]{64}\z/D',$name)){
+                        $this->guard();
+                        try{
+                            $dir=InspectionScratch::resetDirectory($reportRoot.'/'.$name,true);
+                            if($dir!==null)InspectionJsonlReport::cleanup($dir,[],true);
+                        }catch(\Throwable $e){$clean=false;}
+                    }
+                }catch(\Throwable $e){$clean=false;}
             }
+            if(!$clean)throw new \RuntimeException('Private reset incomplete');
             $this->guard();$this->query($this->db->prepare("DELETE FROM \x60{$this->table}\x60 WHERE IS_USED_LOCK(%s)=CONNECTION_ID()",$this->lock));
             $this->query($this->db->prepare("DELETE FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::GATE,$this->lock));
             $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::READY,self::GATE,$this->lock));
             $this->commit();$transaction=false;return 'reset';
-        }catch(\Throwable $e){if($transaction)$this->rollback();return 'partial';}
+        }catch(\Throwable $e){if($transaction)$this->rollback();return $invalidated?'partial':'restricted';}
         finally{if($locked)$this->release();$this->db->suppress_errors($previous);}
     }
     private function payload(array $row): string
