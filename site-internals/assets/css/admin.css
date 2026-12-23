@@ -2671,8 +2671,9 @@
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title strong { font-size:.875rem; line-height:1.35; font-weight:650; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action-title p { font-size:.8125rem; line-height:1.4; margin-block:0; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-action > form,#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { flex:0 0 auto; justify-content:flex-end; margin-inline-start:auto; max-inline-size:100%; }
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { display:grid; justify-items:center; gap:.15rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector { display:grid; justify-items:end; gap:.15rem; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-planned { color:var(--wpi-muted); font-size:.75rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-inspector [data-wpi-inspect-status] { max-inline-size:100%; min-inline-size:0; text-align:end; overflow-wrap:anywhere; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerabilities { position:relative; margin-inline:var(--wpi-space); border-block-start:var(--wpi-border) solid var(--wpi-line); padding:.45rem calc(var(--wpi-space)*.35); }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) auto; align-items:center; gap:var(--wpi-space); }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-vulnerability-heading .wpi-plugin-action-title { padding-inline-start:calc(1.4rem + var(--wpi-space)); min-block-size:var(--wpi-target); }
