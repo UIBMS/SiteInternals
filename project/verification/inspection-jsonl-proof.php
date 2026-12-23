@@ -124,6 +124,25 @@ $r=$run('start');proof($r['code']==='ready'&&!$r['job']['report_available'],'Mis
 $r=$finish($r);proof($r['code']==='incomplete'&&!$r['report']['report_available']&&$r['report']['total']===$first['report']['total'],'Report loss changed scan outcome');
 $a=$r['report']['assessment'];$b=$first['report']['assessment'];unset($a['time'],$b['time']);proof($a===$b,'Report loss changed quality rating');
 echo "PASS: actual report disappearance does not interrupt or distort the source-verified score.\n";
+$r=$verify($run('start'));$full=$job();$partialPath=$path($full);
+// Simulate a later batch's irreversible write error with an actual previously
+// committed prefix. The synthetic earlier cursor contains only three rows.
+$prefixRows=array_slice($rows,0,3);
+$prefixBytes=strlen(implode("\n",array_slice($lines,0,3))."\n");
+$checkpoint=$full;$checkpoint['errors']=0;$checkpoint['warnings']=0;$checkpoint['report_bytes']=$prefixBytes;$checkpoint['filter_counts']=FindingAssessment::counts();
+foreach($prefixRows as $row){if($row['type']==='error')++$checkpoint['errors'];else ++$checkpoint['warnings'];foreach(array_slice(FindingAssessment::rowFilters($row),2) as $f)++$checkpoint['filter_counts'][$f];}
+$db->query($db->prepare("UPDATE wp_fixture_uibms_wpi_inspect_sessions SET payload=%s WHERE plugin_key=%s",json_encode($checkpoint,JSON_UNESCAPED_SLASHES),$key));
+$store=new ParallelInspectionStore($db,$file);
+proof($store->exclusive(function()use($store,$full){$store->read();$store->discardReport('storage_report_io');$store->write($full);return 'ready';})==='ready','Simulated report failure could not be committed');
+$r=$finish($r);
+proof($r['report']['retained']&&$r['report']['report_partial']&&$r['report']['observed_total']===count($rows)&&$r['report']['findings']===$prefixRows,'Partial prefix not displayed');
+$saved=$run('saved');proof($saved['report']['report_partial']&&$saved['report']['findings']===$prefixRows,'Partial prefix not retained after reload');
+$stream=null;$store=new ParallelInspectionStore($db,$file);
+proof($store->exclusive(function()use($store,$file,&$stream){$ref=$store->savedReport($file,'1.0',1);$stream=$store->downloadReport($ref);return 'ready';})==='ready','Partial download unavailable');
+proof($stream['partial']&&$stream['bytes']===$prefixBytes&&stream_get_contents($stream['handle'],$stream['bytes'])===substr(file_get_contents($partialPath),0,$prefixBytes),'Partial download did not match committed prefix');
+fclose($stream['handle']);
+$a=$r['report']['assessment'];$b=$first['report']['assessment'];unset($a['time'],$b['time']);proof($a===$b,'Partial report changed the rating');
+echo "PASS: verified prefix survives a simulated persistent write failure, reopens and exports exact bytes; full assessment unchanged.\n";
 $allowed=false;proof($run('saved')['code']==='storage_permission','Permission bypass');$allowed=true;
 echo "PASS: real permission boundary retained.\n";
 
@@ -146,3 +165,4 @@ $reset=(new ParallelInspectionStore($db))->resetRatings();
 proof($reset==='reset','Explicit isolated reset did not clean up JSONL reports: '.$reset);
 proof($otherRun('saved')['code']==='expired','Report available after reset');
 echo "PASS: explicit isolated reset removes saved report references and files.\n";
+

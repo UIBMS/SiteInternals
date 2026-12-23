@@ -11,7 +11,35 @@
     const retryDelay=attempt=>Math.min(15000,500*Math.pow(2,Math.min(5,attempt)));
     const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const q=(p,selector)=>p.querySelector(selector);
-    const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);};
+    const dialogs=new WeakMap();
+    function modalStatus(panel,message){
+        const d=dialogs.get(panel);if(!d||!d.running||d.last===message)return;
+        d.last=message;d.status.textContent=message;
+        const follow=d.log.scrollHeight-d.log.scrollTop-d.log.clientHeight<48;
+        const line=document.createElement('div');line.textContent=new Date().toLocaleTimeString()+'  '+message;d.log.append(line);
+        // Only the visible activity history is bounded; findings and scan work are not.
+        while(d.log.childElementCount>1000)d.log.firstElementChild.remove();
+        if(follow)d.log.scrollTop=d.log.scrollHeight;
+    }
+    function openModal(panel){
+        const dialog=q(panel,'[data-wpi-inspect-dialog]');if(!dialog||typeof dialog.showModal!=='function')return;
+        const d={dialog,log:q(dialog,'[data-wpi-inspect-log]'),status:q(dialog,'[data-wpi-inspect-dialog-status]'),meter:q(dialog,'[data-wpi-inspect-meter]'),counts:q(dialog,'[data-wpi-inspect-dialog-counts]'),control:q(dialog,'[data-wpi-inspect-minimize]'),running:true,last:''};
+        d.log.replaceChildren();d.meter.hidden=false;d.meter.removeAttribute('value');d.counts.textContent='';d.control.textContent=t.dialog_minimize||'Minimize';
+        dialog.oncancel=event=>event.preventDefault();
+        try{dialog.showModal();dialogs.set(panel,d);}catch(_){dialogs.delete(panel);}
+    }
+    function modalProgress(panel,j){
+        const d=dialogs.get(panel);if(!d)return;
+        if(j.phase==='scan'&&j.dirs_pending===0&&j.php_discovered>0){d.meter.value=Math.min(100,100*(j.php_files+(j.skipped||0))/j.php_discovered);}
+        else d.meter.removeAttribute('value');
+        d.counts.textContent=(t.progress||'%1$s PHP files · %2$s findings').replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings));
+    }
+    function finishModal(panel){
+        const d=dialogs.get(panel);if(!d)return;
+        d.running=false;d.meter.removeAttribute('value');d.meter.hidden=true;d.control.textContent=t.dialog_close||'Close';
+        const reopen=q(panel,'[data-wpi-inspect-progress]');if(reopen)reopen.hidden=true;
+    }
+    const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);if(selector==='[data-wpi-inspect-status]')modalStatus(p,String(value));};
     const messages={};
     for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid','storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_rating','storage_permission','storage_cursor','inspection_internal'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
     function endpoint(panel){
@@ -136,6 +164,8 @@
         rememberCursor(current,r);state.set(panel,current);
         const saved=q(panel,'[data-wpi-inspect-saved]');if(saved)saved.hidden=r.retained!==true;
         const quality=q(panel,'[data-wpi-quality]'),a=r.assessment,d=r.display;
+        const summary=q(panel,'[data-wpi-summary-export]');if(summary&&a){summary.dataset.summary=JSON.stringify(a);summary.hidden=false;}
+        const partial=q(panel,'[data-wpi-inspect-partial]');if(partial){partial.hidden=!r.report_partial;partial.textContent=r.report_partial?(t.partial_report||'Partial report: %1$s / %2$s observations').replace('%1$s',String(r.errors+r.warnings)).replace('%2$s',String(r.observed_total)):'';}
         if(quality&&a&&d){
             const grade=['A+','A','B','C','D','E','F'].includes(d.grade)?d.grade:'';
             const gradeBox=q(quality,'[data-quality-grade]');
@@ -174,7 +204,7 @@
             pill.textContent=confirmed?t.confirmed_findings:review?t.review:t.no_confirmed;
             pill.dataset.tone=confirmed||review?'warning':'neutral';
             const counts=(t.counts||'%1$s observations · %2$s duplicates · %3$s documented')
-                .replace('%1$s',String(r.errors+r.warnings)).replace('%2$s',String(a.duplicates)).replace('%3$s',String(a.documented));
+                .replace('%1$s',String(r.observed_total??r.errors+r.warnings)).replace('%2$s',String(a.duplicates)).replace('%3$s',String(a.documented));
             set(panel,'[data-wpi-inspect-counts]',counts);
         }else{
             pill.textContent=r.errors+r.warnings?t.review:(r.complete||staticDone?t.clear:t.incomplete);
@@ -185,7 +215,7 @@
         coverage.hidden=!coverage.textContent;
         for(const section of panel.querySelectorAll('[data-wpi-inspect-detail]'))section.hidden=withoutDetails;
         const unavailable=q(panel,'[data-wpi-inspect-report-unavailable]');
-        if(unavailable)unavailable.hidden=!withoutDetails;
+        if(unavailable){unavailable.hidden=!withoutDetails;if(withoutDetails&&r.report_fault)unavailable.textContent=(t.report_unavailable_complete||'Detailed report unavailable')+' ('+r.report_fault+'). '+(t.assessment_export_note||'Export assessment remains available.');}
         if(!withoutDetails)renderPage(panel);
         else q(panel,'[data-wpi-inspect-rows]').replaceChildren();
         const exportSelect=q(panel,'[data-wpi-inspect-export-format]'),exportButton=q(panel,'[data-wpi-inspect-export]');
@@ -252,7 +282,7 @@
         if(!s||s.report.report_available===false||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active.has(runKey(panel))||exporting.has(panel))return;
         const r=s.report,total=r.errors+r.warnings;
         const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
-            complete:r.complete===true,truncated:r.truncated===true,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
+            complete:r.complete===true,truncated:r.truncated===true,report_partial:r.report_partial===true,observed_total:r.observed_total??total,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
             skipped:r.skipped||0,unsafe:r.unsafe||0,not_evaluated:r.not_evaluated.slice()};
         if(r.assessment){
             const a=r.assessment;
@@ -405,7 +435,7 @@
         const results=q(panel,'[data-wpi-inspect-results]');
         // Never retain an old result as if it were the new inspection.
         results.hidden=true;state.delete(panel);q(panel,'[data-wpi-inspect-rows]').replaceChildren();
-        set(panel,'[data-wpi-inspect-status]',t.starting);
+        openModal(panel);set(panel,'[data-wpi-inspect-status]',t.starting);
         let token='',nonces=null;
         async function beginOrResume(){
             const ready=await recoverRequest(panel,'start','',''+panel.dataset.nonce);
@@ -438,8 +468,10 @@
                         if(totalKnown&&rate>0&&processed<j.php_discovered&&t.progress_eta)progress+=' · '+t.progress_eta.replace('%1$s',String(Math.ceil((j.php_discovered-processed)/rate)));
                         if(Number.isSafeInteger(j.cache_hits)&&j.cache_hits>0&&t.progress_reused)progress+=' · '+t.progress_reused.replace('%1$s',String(j.cache_hits));
                     }
-                    if(j.report_available===false&&t.report_unavailable_running)progress+=' · '+t.report_unavailable_running;
-                    set(panel,'[data-wpi-inspect-status]',progress);
+                    if(j.report_available===false&&t.report_unavailable_running)progress+=' · '+t.report_unavailable_running+(j.report_fault?' ('+j.report_fault+')':'');
+                    modalProgress(panel,j);
+                    if(dialogs.has(panel)){modalStatus(panel,progress);const status=q(panel,'[data-wpi-inspect-status]');if(status)status.textContent=t.running;}
+                    else set(panel,'[data-wpi-inspect-status]',progress);
                     data=await advanceSafely(panel,token,nonces,j,size);
                     if(data.code==='incomplete')break;
                     if(data.code!=='ready'||!data.job||(data.job.generation<j.generation||(data.job.generation===j.generation&&data.recovered!==true)))throw Error('failed');
@@ -450,7 +482,7 @@
             if(!panel.isConnected)return;
             if(!data||(data.code!=='complete'&&data.code!=='incomplete'))throw Error('failed');
             renderReport(panel,data,nonces);
-            set(panel,'[data-wpi-inspect-status]',data.report&&data.report.report_available===false?(data.report.skipped||data.report.unsafe?t.report_unavailable_partial:t.report_unavailable_complete):data.report&&data.report.paged===true&&!data.report.skipped&&!data.report.unsafe&&!data.report.truncated?t.static_complete:data.code==='complete'?t.complete:t.incomplete);
+            set(panel,'[data-wpi-inspect-status]',data.report&&data.report.report_partial?(t.partial_report||'Partial report: %1$s / %2$s observations').replace('%1$s',String(data.report.errors+data.report.warnings)).replace('%2$s',String(data.report.observed_total)):data.report&&data.report.report_available===false?(data.report.skipped||data.report.unsafe?t.report_unavailable_partial:t.report_unavailable_complete):data.report&&data.report.paged===true&&!data.report.skipped&&!data.report.unsafe&&!data.report.truncated?t.static_complete:data.code==='complete'?t.complete:t.incomplete);
             set(panel,'[data-wpi-inspect-label]',t.again);
         }catch(error){
             if(panel.isConnected){
@@ -463,7 +495,7 @@
                 try{await request(panel,'cancel',token,nonces.cancel);}catch(_){}
             }
         }finally{
-            active.delete(key);button.disabled=false;
+            active.delete(key);button.disabled=false;finishModal(panel);
         }
     }
     document.addEventListener('click',event=>{
@@ -472,6 +504,19 @@
         const panel=button&&button.closest('[data-wpi-inspection]');
         if(!panel||!panel.closest('#wpi-dashboard[data-wpi-view="plugins"]'))return;
         if(button.hasAttribute('data-wpi-inspect-start')){event.preventDefault();start(panel,button);return;}
+        if(button.hasAttribute('data-wpi-inspect-minimize')){
+            event.preventDefault();const d=dialogs.get(panel);if(d){d.dialog.close();const reopen=q(panel,'[data-wpi-inspect-progress]');if(reopen)reopen.hidden=!d.running;}return;
+        }
+        if(button.hasAttribute('data-wpi-inspect-progress')){
+            event.preventDefault();const d=dialogs.get(panel);if(d&&d.running&&!d.dialog.open){d.dialog.showModal();button.hidden=true;}return;
+        }
+        if(button.hasAttribute('data-wpi-summary-export')){
+            event.preventDefault();try{const a=JSON.parse(button.dataset.summary);if(!a||typeof a!=='object')return;
+                delete a.report_ref;
+                const blob=new Blob([JSON.stringify({assessment:a,findings_included:false},null,2)],{type:'application/json;charset=utf-8'});
+                const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='plugin-quality-assessment.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            }catch(_){}return;
+        }
         if(button.hasAttribute('data-wpi-inspect-saved')){event.preventDefault();loadSaved(panel,button);return;}
         const s=state.get(panel);if(!s)return;
         if(button.hasAttribute('data-wpi-inspect-export')){event.preventDefault();exportReport(panel,button);return;}
