@@ -8,17 +8,19 @@ Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-ALIGN, v0.0.118 — Inspector action alignment with status text |
-| Main / demo branch plugin version | 0.0.118 on `main` and `demo/btcy-eu` (promotion commit `dd47b715176af69281b93d61f46cc0ebccc8f1b9`); product tree `b67daff1ff6196080cd8195bcaecd6f3305a178f`. |
-| Software PRs | [#371](https://github.com/UIBMS/SiteInternals/pull/371) and [demo promotion #372](https://github.com/UIBMS/SiteInternals/pull/372) merged. |
-| Applicable validation | Exact scoped CSS and version-only patch reviewed; local PHP syntax passed on PHP 7.4 and second local PHP runtime. Browser geometry and live inspection not independently exercised. No routine CI, new live scan or reset. |
-| Live demo | [Workflow 51279359723, job 158402948183](https://github.com/UIBMS/SiteInternals/actions/runs/51279359723/job/158402948183): v0.0.118 installed and exclusively active; final verification passed at 07:49:25 UTC with saved settings and rating stamps preserved, 17/17 eligible. No live scan or reset. |
-| Latest software handover | [PCI-ALIGN](handovers/PCI-ALIGN-2026-12-23.md) |
+| Latest software batch | PCI-REPORT, v0.0.119 — private inspection report recovery |
+| Main / demo branch plugin version | 0.0.119 on `main` and `demo/btcy-eu` (promotion commit `4db0ca3c9d6f71e34dde485aa9a87c33bd22ae08`); product tree `0cd27e1faaaa4afb1b01d15ae7ca52de43d9254f`. |
+| Software PRs | [#375](https://github.com/UIBMS/SiteInternals/pull/375), [demo promotion #376](https://github.com/UIBMS/SiteInternals/pull/376) and [recovery archive preparation #377](https://github.com/UIBMS/SiteInternals/pull/377) merged. |
+| Applicable validation | Local PHP 7.4 syntax, disposable MySQL 8.0.31 report loss/rebuild and unsafe-path proof, Node DOM/fetch recovery fixture, pinned Plugin Check on six changed PHP runtime files (zero findings). One authorized demo start returned busy; exact original server failure remains unconfirmed. No routine CI or reset. |
+| Live demo | [Workflow 51308748425, job 158502104531](https://github.com/UIBMS/SiteInternals/actions/runs/51308748425/job/158502104531): v0.0.119 installed and exclusively active; final verification passed at 10:27:10 UTC, settings and rating stamps preserved, 17/17 eligible. Authorized prior diagnostic start returned busy; no live scan or reset. |
+| Latest software handover | [PCI-REPORT](handovers/PCI-REPORT-2026-12-23.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-REPORT v0.0.119: distinguish missing/truncated committed report from transient I/O, unsafe paths and invalid contents; resume with authenticated new token only after confirmed loss. Empty unrelated indexes no longer block page reads; validate committed report before replacing score. Retry transient I/O and auto-rebuild once per run; there is no overall duration or global concurrency cap. Preserve ratings until successful completion; no findings in MySQL. Local proofs passed; live Kadence start returned busy, no scan proceeded and no claim was overridden. [Handover](handovers/PCI-REPORT-2026-12-23.md).
 
 - PCI-ALIGN v0.0.118: owner reported Inspector button moving left when long status text appears. Scoped CSS keeps button at inline end and status text wrapping at the same end. Screenshot's exact pause message was found in v0.0.114 and differs from v0.0.115–117; stale page/assets possible, not confirmed. No new recovery behavior or storage changes; owner to refresh and reproduce with current version. [Handover](handovers/PCI-ALIGN-2026-12-23.md).
 
