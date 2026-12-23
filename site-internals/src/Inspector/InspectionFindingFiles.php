@@ -69,17 +69,17 @@ final class InspectionFindingFiles
         try{$h=InspectionScratch::open($this->folder.'/'.$name,$write&&$extent===0);}
         catch(\Throwable $e){throw new InspectionReportFailure('storage_report_path');}
         try{
-            $stat=fstat($h);
+            $stat=@fstat($h);
             if(!$stat)throw new InspectionReportFailure('storage_report_io');
             if($stat['size']<$extent)throw new InspectionReportFailure('storage_report_lost');
             if($write){
                 if($stat['size']!==$extent&&!@ftruncate($h,$extent))throw new InspectionReportFailure('storage_report_io');
-                if(fseek($h,$extent)!==0)throw new InspectionReportFailure('storage_report_io');
+                if(@fseek($h,$extent)!==0)throw new InspectionReportFailure('storage_report_io');
             }
             return $h;
         }catch(\Throwable $e){
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close only the verified native descriptor.
-            fclose($h);throw $e;
+            @fclose($h);throw $e;
         }
     }
 
@@ -92,7 +92,7 @@ final class InspectionFindingFiles
             if($extent===0)continue;
             $h=$this->verifiedHandle($name,false);
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close only the verified native descriptor.
-            fclose($h);
+            @fclose($h);
         }
     }
 
@@ -163,16 +163,16 @@ final class InspectionFindingFiles
         if(!$count)return [];
         $this->open(false,$filter);
         $index=$this->handles[$filter];$data=$this->handles['rows'];
-        if(fseek($index,$offset*8)!==0)throw new InspectionReportFailure('storage_report_io');
+        if(@fseek($index,$offset*8)!==0)throw new InspectionReportFailure('storage_report_io');
         $rows=[];
         for($i=0;$i<$count;++$i){
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
-            $raw=fread($index,8);
+            $raw=@fread($index,8);
             if(!is_string($raw)||strlen($raw)!==8)throw new InspectionReportFailure('storage_report_io');
             $at=unpack('Joffset',$raw)['offset'];
-            if(!is_int($at)||$at<0||$at>=$this->cursor['rows']||fseek($data,$at)!==0)throw new InspectionReportFailure('storage_report_data');
-            $line=fgets($data,32770);
-            if(!is_string($line)||substr($line,-1)!=="\n"||ftell($data)>$this->cursor['rows'])throw new InspectionReportFailure('storage_report_io');
+            if(!is_int($at)||$at<0||$at>=$this->cursor['rows']||@fseek($data,$at)!==0)throw new InspectionReportFailure('storage_report_data');
+            $line=@fgets($data,32770);
+            if(!is_string($line)||substr($line,-1)!=="\n"||@ftell($data)>$this->cursor['rows'])throw new InspectionReportFailure('storage_report_io');
             $row=json_decode($line,true,16);
             if(!is_array($row)||($filter!=='all'&&!in_array($filter,count($this->cursor)>4?FindingAssessment::rowFilters($row):[$row['type']??null],true)))throw new InspectionReportFailure('storage_report_data');
             $rows[]=$row;
@@ -183,7 +183,7 @@ final class InspectionFindingFiles
     public function close(): void
     {
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
-        foreach($this->handles as $h)fclose($h);
+        foreach($this->handles as $h)@fclose($h);
         $this->handles=[];
     }
     public function __destruct(){ $this->close(); }
@@ -201,7 +201,7 @@ final class InspectionFindingFiles
                 $path=$dir.'/'.$file;
                 if(!file_exists($path)&&!is_link($path))continue;
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
-                $h=InspectionScratch::open($path,false);fclose($h);
+                $h=InspectionScratch::open($path,false);@fclose($h);
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
                 if(!@unlink($path)&&!self::absent($dir,$file))throw new InspectionReportFailure('storage_report_io');
             }
