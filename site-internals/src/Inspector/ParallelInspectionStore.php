@@ -36,7 +36,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     private function root(): string
     {
         if($this->key===self::GATE)throw new InspectionStorageFailure('storage_session');
-        if($this->root===null){try{$this->root=InspectionScratch::directory($this->siteRoot().'/plugin-'.$this->key);}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report');}}
+        if($this->root===null){try{$this->root=InspectionScratch::directory($this->siteRoot().'/plugin-'.$this->key);}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report_path');}}
         return $this->root;
     }
     public function analysisCache(): ?InspectionAnalysisCache
@@ -47,8 +47,17 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     private function spool(string $token): InspectionFindingFiles
     {
         if(!is_array($this->job)||($this->job['token']??null)!==$token||($this->job['schema']??null)!==ProgressiveInspectionController::SCHEMA)throw new InspectionStorageFailure('storage_session');
-        if($this->spool===null){try{$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report');}}
+        if($this->spool===null){try{$this->spool=new InspectionFindingFiles($this->root(),$token,$this->job);}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}}
         return $this->spool;
+    }
+    /** Check the authoritative report of an explicitly resumed job, without opening a writable spool. */
+    public function checkReport(array $job): void
+    {
+        $this->guard();
+        if(($job['report_bytes']??0)===0&&($job['errors']??0)===0&&($job['warnings']??0)===0)return;
+        try{(new InspectionFindingFiles($this->root(),$job['token'],$job))->checkCommitted();}
+        catch(InspectionStorageFailure $e){throw $e;}
+        catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
     }
     private function query(string $sql): int
     {
@@ -188,9 +197,12 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         if(!ProgressiveInspectionController::validJob($job)||!hash_equals($this->key,hash('sha256',$job['file'])))throw new InspectionStorageFailure('storage_session');
         if($this->spool!==null){
             if(($this->job['token']??null)!==$job['token'])throw new InspectionStorageFailure('storage_session');
-            try{$job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings'],$job['filter_counts']);}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report');}
+            try{$job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings'],$job['filter_counts']);}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
         }
-        if(isset($job['assessment'])&&$job['state']==='incomplete'&&($this->job['state']??null)==='ready')$this->remember($job['assessment']);
+        if(isset($job['assessment'])&&$job['state']==='incomplete'&&($this->job['state']??null)==='ready'){
+            // Never save a completed score against a report with missing committed extents.
+            $this->checkReport($job);$this->remember($job['assessment']);
+        }
         $payload=json_encode($job,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
         if(!is_string($payload)||strlen($payload)>32768)throw new InspectionStorageFailure('storage_session');
         $this->guard();
@@ -256,11 +268,11 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         }
         $this->guard();
         $cache=$this->analysisCache();$pruned=$cache===null||$cache->prune();
-        try{return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report');}
+        try{return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;}catch(InspectionWorkerFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
     }
     public function append(string $token,int $kind,array $rows): void
     {
-        if($kind===2){try{$this->spool($token)->append($rows);}catch(InspectionWorkerFailure $e){throw $e;}catch(InspectionStorageFailure $e){throw $e;}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report');}return;}
+        if($kind===2){try{$this->spool($token)->append($rows);}catch(InspectionWorkerFailure $e){throw $e;}catch(InspectionStorageFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}return;}
         if($kind!==1)throw new InspectionStorageFailure('storage_cursor');
         // Only file/directory traversal metadata is written to the work table.
         foreach(array_chunk($rows,64) as $chunk){
@@ -281,7 +293,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     }
     public function findings(string $token,string $filter,int $offset,int $size): array
     {
-        if(!in_array($filter,FindingAssessment::filters(),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new InspectionStorageFailure('storage_report');
-        try{return $this->spool($token)->page($filter,$offset,$size);}catch(InspectionWorkerFailure $e){throw $e;}catch(InspectionStorageFailure $e){throw $e;}catch(\Throwable $e){throw new InspectionStorageFailure('storage_report');}
+        if(!in_array($filter,FindingAssessment::filters(),true)||!in_array($size,array(5,10,20,50),true)||$offset<0)throw new InspectionStorageFailure('storage_report_data');
+        try{return $this->spool($token)->page($filter,$offset,$size);}catch(InspectionWorkerFailure $e){throw $e;}catch(InspectionStorageFailure $e){throw $e;}catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
     }
 }

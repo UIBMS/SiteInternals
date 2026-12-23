@@ -74,7 +74,7 @@ final class PluginInspection
                 $result['nonces'][$next]=wp_create_nonce(self::nonce($next,$file,$version,$profile,$jobToken));
         }
         if(in_array($code,array('ready','complete','incomplete','cancelled','preparing','running'),true)){wp_send_json_success($result);return;}
-        $status=in_array($code,['busy','stale','storage_session'],true)?409:(in_array($code,['unavailable','storage_retry'],true)?503:($code==='expired'?410:($code==='failed'?422:(in_array($code,['restricted','storage_permission'],true)?403:500))));
+        $status=in_array($code,['busy','stale','storage_session'],true)?409:(in_array($code,['unavailable','storage_retry','storage_report_io'],true)?503:($code==='expired'?410:($code==='failed'?422:(in_array($code,['restricted','storage_permission'],true)?403:500))));
         wp_send_json_error($result,$status);
     }
 }
