@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -8,17 +8,19 @@ Snapshot: 2026-12-22. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-RECOVERY, v0.0.117 — transaction reconnection recovery and specific failure categories |
-| Main / demo branch plugin version | 0.0.117 on `main` and `demo/btcy-eu` (promotion commit `e9687cc58047f9e644d3bfc43176ed2bb8e141aa`); verified installed and active on btcy.eu. Main product tree `f53ae4fbffe2a4f013e329e4a19ad9966da3fd00`; includes merged CFG-03 v0.0.116. |
-| Software PRs | [#367](https://github.com/UIBMS/SiteInternals/pull/367); [demo promotion #368](https://github.com/UIBMS/SiteInternals/pull/368) merged after owner confirmed combined CFG-03 release and clarified that approved software batches always deploy. |
-| Applicable validation | Local real MySQL 8.0.31 concurrency and reconnect/replay proof including actual InnoDB lock timeout, lost commits and acknowledgements at final score save; browser network/database recovery and permanent permission classification; PHP 7.4 syntax of seven changed runtime files and pinned Plugin Check review of 116 first-party PHP files (0 errors, 0 warnings). No routine CI, new live scan or reset. |
-| Live demo | [Workflow 51132828936](https://github.com/UIBMS/SiteInternals/actions/runs/51132828936): attempts 1–2 stopped before credentials/upload (native login unavailable); attempt 3 installed v0.0.117 and verified exclusively active at 18:17:36 UTC, then stopped on changed displayed rating stamps. Attempt 4, [job 157913632166](https://github.com/UIBMS/SiteInternals/actions/runs/51132828936/job/157913632166), confirmed already-active v0.0.117 and passed all current read-only observations at 18:22:21 UTC, including 17/17 inspection-eligible; no replacement, scan, or reset. This does not certify preservation of pre-replacement rating stamps. |
-| Latest software handover | [PCI-RECOVERY](handovers/PCI-RECOVERY-2026-12-22.md) |
+| Latest software batch | PCI-ALIGN, v0.0.118 — Inspector action alignment with status text |
+| Main / demo branch plugin version | 0.0.118 on `main` and `demo/btcy-eu` (promotion commit `dd47b715176af69281b93d61f46cc0ebccc8f1b9`); product tree `b67daff1ff6196080cd8195bcaecd6f3305a178f`. |
+| Software PRs | [#371](https://github.com/UIBMS/SiteInternals/pull/371) and [demo promotion #372](https://github.com/UIBMS/SiteInternals/pull/372) merged. |
+| Applicable validation | Exact scoped CSS and version-only patch reviewed; local PHP syntax passed on PHP 7.4 and second local PHP runtime. Browser geometry and live inspection not independently exercised. No routine CI, new live scan or reset. |
+| Live demo | [Workflow 51279359723, job 158402948183](https://github.com/UIBMS/SiteInternals/actions/runs/51279359723/job/158402948183): v0.0.118 installed and exclusively active; final verification passed at 07:49:25 UTC with saved settings and rating stamps preserved, 17/17 eligible. No live scan or reset. |
+| Latest software handover | [PCI-ALIGN](handovers/PCI-ALIGN-2026-12-23.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-ALIGN v0.0.118: owner reported Inspector button moving left when long status text appears. Scoped CSS keeps button at inline end and status text wrapping at the same end. Screenshot's exact pause message was found in v0.0.114 and differs from v0.0.115–117; stale page/assets possible, not confirmed. No new recovery behavior or storage changes; owner to refresh and reproduce with current version. [Handover](handovers/PCI-ALIGN-2026-12-23.md).
 
 - PCI-RECOVERY v0.0.117: owner reported a generic storage/permission/session error around file 115 on demo v0.0.115. Local v0.0.115 completed 116 first-party files and crossed 238 files of the full package; exact live cause remains unconfirmed. Guard each SQL work/session/rating mutation against wpdb reconnect replay, verify original named claim after COMMIT, classify only known transient database failures for automatic committed-generation recovery/backoff; distinct permanent error categories without raw database detail. No rating reset or schema migration. [Handover](handovers/PCI-RECOVERY-2026-12-22.md). Owner approved combined promotion; v0.0.117 installed and active. Original preservation comparison stopped on changed displayed rating stamps; subsequent already-active read-only verification passed, without certifying pre-replacement stamp preservation. No reset or inspection was attempted. Exact reported live failure still requires owner reinspection.
 
