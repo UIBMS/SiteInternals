@@ -48,8 +48,8 @@ final class InspectionController
 
     public static function validRequest(string $op,string $file,string $version,string $profile,string $token): bool
     {
-        return (in_array($op,self::OPERATIONS,true)||($op==='page'&&in_array($profile,array('portable','native'),true)))&&InspectionTarget::valid($file,$version)
-            &&in_array($profile,self::PROFILES,true)&&($op==='start'?$token==='':self::digest($token));
+        return (in_array($op,self::OPERATIONS,true)||($op==='page'&&in_array($profile,array('portable','native'),true))||(in_array($op,['saved','download'],true)&&$profile==='native'))&&InspectionTarget::valid($file,$version)
+            &&in_array($profile,self::PROFILES,true)&&(in_array($op,['start','saved'],true)?$token==='':self::digest($token));
     }
 
     private static function manifest(array $raw): ?array

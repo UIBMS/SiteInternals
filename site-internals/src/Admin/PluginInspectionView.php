@@ -27,7 +27,8 @@ final class PluginInspectionView
             data-endpoint="<?php echo esc_url(admin_url('admin-post.php')); ?>"
             data-file="<?php echo esc_attr($file); ?>" data-version="<?php echo esc_attr($version); ?>"
             data-profile="<?php echo esc_attr($profile); ?>"
-            data-nonce="<?php echo esc_attr($eligible?wp_create_nonce(PluginInspection::nonce('start',$file,$version,$profile)):''); ?>">
+            data-nonce="<?php echo esc_attr($eligible?wp_create_nonce(PluginInspection::nonce('start',$file,$version,$profile)):''); ?>"
+            data-saved-nonce="<?php echo esc_attr(InspectionController::validRequest('saved',$file,$version,$profile,'')?wp_create_nonce(PluginInspection::nonce('saved',$file,$version,$profile)):''); ?>">
             <div class="wpi-plugin-action">
                 <div class="wpi-plugin-action-title"><?php $icon('search'); ?><div><strong><?php esc_html_e('Plugin Inspector','site-internals'); ?></strong><p class="wpi-muted"><?php esc_html_e('Static code and best-practice analysis of the plugin.','site-internals'); ?></p></div></div>
                 <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php echo esc_html($saved?__('Inspect again','site-internals'):__('Inspect plugin','site-internals')); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?($saved?PluginQuality::rating($saved,$version)['rating_status']:__('Not inspected','site-internals')):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small></div>
@@ -38,6 +39,7 @@ final class PluginInspectionView
             <p class="wpi-plugin-inspection-unavailable wpi-muted" <?php if($eligible)echo 'hidden'; ?>><?php esc_html_e('Inspection requires standard PHP tokenizer, XML and compression support, and a regular plugin with an exact version. No inspection was performed.','site-internals'); ?></p>
             <noscript><p class="wpi-plugin-inspection-unavailable wpi-muted"><?php esc_html_e('Inspection requires JavaScript.','site-internals'); ?></p></noscript>
             <?php PluginQuality::render($saved,$version); ?>
+            <div class="wpi-inspect-footer"><button type="button" class="wpi-plugin-small-action" data-wpi-inspect-saved <?php if(!isset($saved['report_ref'])||$saved['version']!==$version)echo 'hidden'; ?>><?php esc_html_e('View saved report','site-internals'); ?></button></div>
             <div id="wpi-plugin-inspection-results-<?php echo esc_attr($key); ?>" class="wpi-plugin-inspection-results" data-wpi-inspect-results hidden>
                 <div class="wpi-inspect-result-head">
                     <div class="wpi-inspect-result-source"><span class="wpi-inspect-status-pill" data-wpi-inspect-summary></span><strong data-wpi-inspect-source><?php esc_html_e('WordPress Coding Standards · Plugin Check (static)','site-internals'); ?></strong></div>
@@ -82,6 +84,7 @@ final class PluginInspectionView
                     <div class="wpi-inspect-export-controls">
                         <select data-wpi-inspect-export-format aria-label="<?php esc_attr_e('Export format','site-internals'); ?>">
                             <option value=""><?php esc_html_e('Export as','site-internals'); ?></option>
+                            <option value="jsonl" hidden>JSONL</option>
                             <option value="csv">CSV</option>
                             <option value="json">JSON</option>
                             <option value="markdown">Markdown</option>
@@ -91,7 +94,7 @@ final class PluginInspectionView
                         <small class="wpi-muted" data-wpi-inspect-export-status role="status" aria-live="polite"></small>
                     </div>
                 </div>
-                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. Detailed findings use private temporary files and expire or are replaced by the next inspection of this plugin.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
+                <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e('Saved marks persist. New detailed reports are retained in a private JSONL file until replaced by a completed inspection.','site-internals'); ?></span><span class="wpi-muted"><?php esc_html_e('Full Site Report integration planned','site-internals'); ?></span></div>
             </div>
         </section>
         <?php
@@ -122,6 +125,7 @@ final class PluginInspectionView
             'raw'=>__('Original scanner evidence','site-internals'),
             'confirmed_findings'=>__('Confirmed static findings','site-internals'),
             'no_confirmed'=>__('No confirmed findings in evaluated checks','site-internals'),
+            'saved_report'=>__('Saved inspection report','site-internals'),
             'starting'=>__('Preparing inspection…','site-internals'),
             'running'=>__('Inspecting plugin…','site-internals'),
             /* translators: %1$s number of evaluated PHP files, %2$s number of findings. */
