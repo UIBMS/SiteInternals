@@ -8,17 +8,19 @@ Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-REPORT, v0.0.119 — private inspection report recovery |
-| Main / demo branch plugin version | 0.0.119 on `main` and `demo/btcy-eu` (promotion commit `4db0ca3c9d6f71e34dde485aa9a87c33bd22ae08`); product tree `0cd27e1faaaa4afb1b01d15ae7ca52de43d9254f`. |
-| Software PRs | [#375](https://github.com/UIBMS/SiteInternals/pull/375), [demo promotion #376](https://github.com/UIBMS/SiteInternals/pull/376) and [recovery archive preparation #377](https://github.com/UIBMS/SiteInternals/pull/377) merged. |
-| Applicable validation | Local PHP 7.4 syntax, disposable MySQL 8.0.31 report loss/rebuild and unsafe-path proof, Node DOM/fetch recovery fixture, pinned Plugin Check on six changed PHP runtime files (zero findings). One authorized demo start returned busy; exact original server failure remains unconfirmed. No routine CI or reset. |
-| Live demo | [Workflow 51308748425, job 158502104531](https://github.com/UIBMS/SiteInternals/actions/runs/51308748425/job/158502104531): v0.0.119 installed and exclusively active; final verification passed at 10:27:10 UTC, settings and rating stamps preserved, 17/17 eligible. Authorized prior diagnostic start returned busy; no live scan or reset. |
-| Latest software handover | [PCI-REPORT](handovers/PCI-REPORT-2026-12-23.md) |
+| Latest software batch | PCI-OPTIONAL, v0.0.120 — quality assessment independent of detailed report storage |
+| Main / demo branch plugin version | 0.0.120 on `main` and `demo/btcy-eu` (promotion commit `cd1618ac37004342d9b940f1593031bcc428b3bd`); product tree `b0f50055605773673c1579891054808b6b1bac6c`. |
+| Software PRs | [#379](https://github.com/UIBMS/SiteInternals/pull/379) and [demo promotion #380](https://github.com/UIBMS/SiteInternals/pull/380) merged. |
+| Applicable validation | Local PHP 7.4 syntax, disposable MySQL 8.0.31 optional report failure proof with identical aggregate, Node DOM/fetch fixture, pinned Plugin Check on five changed functional PHP files (zero findings). No new live scan or routine CI; exact original server I/O failure remains unidentified. |
+| Live demo | [Workflow 51311904732, job 158512977838](https://github.com/UIBMS/SiteInternals/actions/runs/51311904732/job/158512977838): v0.0.120 installed and exclusively active; final verification passed at 10:43:45 UTC with settings and saved rating stamps preserved, 17/17 eligible. No new live scan or reset. |
+| Latest software handover | [PCI-OPTIONAL](handovers/PCI-OPTIONAL-2026-12-23.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-OPTIONAL v0.0.120: owner reported persistent private report I/O retry failure on Kadence Blocks and approved independent score calculation. Source analysis, verified traversal, guard and aggregate counters remain authoritative; optional report/cache failure does not restart or block the score. Sticky per-job summary-only fallback, no partial report/export, explicit coverage and disclosure; future inspection attempts detail again. No schema or scoring changes; no findings in MySQL. Local real-MySQL tests demonstrate identical marks including missing report at completion, unsafe destination, persistent cleanup I/O, append failure and unavailable private root. [Handover](handovers/PCI-OPTIONAL-2026-12-23.md).
 
 - PCI-REPORT v0.0.119: distinguish missing/truncated committed report from transient I/O, unsafe paths and invalid contents; resume with authenticated new token only after confirmed loss. Empty unrelated indexes no longer block page reads; validate committed report before replacing score. Retry transient I/O and auto-rebuild once per run; there is no overall duration or global concurrency cap. Preserve ratings until successful completion; no findings in MySQL. Local proofs passed; live Kadence start returned busy, no scan proceeded and no claim was overridden. [Handover](handovers/PCI-REPORT-2026-12-23.md).
 
