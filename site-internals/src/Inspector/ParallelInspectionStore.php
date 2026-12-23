@@ -350,12 +350,15 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             if($gate===self::READY){
                 $rows=$this->rows($this->db->prepare("SELECT plugin_key,payload FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s",self::GATE));
                 foreach($rows as $row){
-                    $j=$this->jobData($row['payload']);
-                    if(!$j||!hash_equals($row['plugin_key'],hash('sha256',$j['file'])))throw new \RuntimeException('Invalid job scope');
-                    if(NativeProgressiveStore::resetBlocked($j,time())){$this->commit();$transaction=false;return 'busy';}
+                    // Reset owns the exclusive site gate; old or invalid cursor schemas
+                    // cannot resume and must not prevent clearing Inspector-owned data.
+                    // Preserve recognizable unexpired claims regardless of cursor version.
+                    $j=json_decode($row['payload'],true,16);
+                    if(NativeProgressiveStore::resetBlocked(is_array($j)?$j:null,time())){$this->commit();$transaction=false;return 'busy';}
                 }
                 $legacy=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s",'inspection_job'));
-                if(is_string($legacy)&&NativeProgressiveStore::resetBlocked(json_decode($legacy,true),time())){$this->commit();$transaction=false;return 'busy';}
+                $legacyJob=is_string($legacy)?json_decode($legacy,true,16):null;
+                if(NativeProgressiveStore::resetBlocked(is_array($legacyJob)?$legacyJob:null,time())){$this->commit();$transaction=false;return 'busy';}
                 $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::PENDING,self::GATE,$this->lock));
                 $this->query($this->db->prepare("UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",'[]',gmdate('Y-m-d H:i:s'),'quality_index',$this->lock));
             }
@@ -408,7 +411,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             $this->query($this->db->prepare("DELETE FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::GATE,$this->lock));
             $this->query($this->db->prepare("UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::READY,self::GATE,$this->lock));
             $this->commit();$transaction=false;return 'reset';
-        }catch(\Throwable $e){if($transaction)$this->rollback();return $invalidated?'partial':'restricted';}
+        }catch(\Throwable $e){if($transaction)$this->rollback();return $invalidated?'partial':($e instanceof InspectionStorageFailure?$e->reason():'inspection_internal');}
         finally{if($locked)$this->release();$this->db->suppress_errors($previous);}
     }
     private function payload(array $row): string

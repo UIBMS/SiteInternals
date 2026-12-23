@@ -101,11 +101,12 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
     /** A claimed or paused unexpired scan must never be interrupted by reset. */
     public static function resetBlocked(?array $job,int $now): bool
     {
-        if($job===null||($job['state']??null)==='reset_pending')return false;
-        $state=$job['state']??null;
-        if(!in_array($state,['preparing','ready','running','complete','incomplete','cancelled','stale','failed','expired'],true)||
-            !is_int($job['expires']??null))throw new \RuntimeException('Inspector job state unavailable');
-        return in_array($state,['preparing','ready','running'],true)&&$job['expires']>$now;
+        // Only a recognizable live lease can block explicit reset. Historical,
+        // terminal or malformed cursors are not resumable by the current scanner.
+        // The exclusive reset gate/legacy lock already prevents in-flight writes.
+        if($job===null)return false;
+        return in_array($job['state']??null,['preparing','ready','running'],true)&&
+            is_int($job['expires']??null)&&$job['expires']>$now;
     }
 
     /** Explicit site-only reset. Invalidate all ratings and leases before deleting
