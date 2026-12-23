@@ -48,7 +48,7 @@ final class PluginInspection
         }
         // Fixed safe filename; the plugin identity/version are validated by the request and do not enter headers.
         header('Content-Type: application/x-ndjson; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="plugin-inspection.jsonl"');
+        header('Content-Disposition: attachment; filename="'.(!empty($stream['partial'])?'plugin-inspection-partial.jsonl':'plugin-inspection.jsonl').'"');
         header('X-Content-Type-Options: nosniff');
         header('Content-Length: '.(string)$stream['bytes']);
         $left=$stream['bytes'];$handle=$stream['handle'];

@@ -16,7 +16,7 @@ use UIBMS\WPInternals\Diagnostics\ComponentAccess;
 final class ParallelInspectionStore implements ProgressiveWorkStore
 {
     private $db,$table,$sessions,$scores,$key,$lock,$siteScope,$root,$job,$spool,$cache,$cacheSecret;
-    private $reportFailed=false,$completedReport=false;
+    private $reportFailed=false,$completedReport=false,$reportFault='';
     private const GATE='0000000000000000000000000000000000000000000000000000000000000000';
     private const READY='{"state":"ready"}';
     private const PENDING='{"state":"reset_pending"}';
@@ -69,7 +69,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             $job['report_location']=$location;
             try{$this->jsonl($job,true)->initialize();return;}catch(\Throwable $e){/* Try next verified private location. */}
         }
-        $job['report_location']='';$job['report_available']=false;
+        $job['report_location']='';$job['report_available']=false;$job['report_fault']='storage_report_path';
     }
     /** The saved record is site scoped and can be reopened by any authorized plugin administrator. */
     public function savedReport(string $file,string $version,int $site,string $token=''): ?array
@@ -84,14 +84,17 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             !in_array($ref['location']??null,InspectionReportStorage::LOCATIONS,true)||
             !is_string($ref['token']??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$ref['token'])||($token!==''&&!hash_equals($ref['token'],$token)))return null;
         foreach(['bytes','generation','errors','warnings'] as $k)if(!is_int($ref[$k]??null)||$ref[$k]<0)return null;
-        if($ref['bytes']>InspectionJsonlReport::MAX_BYTES||!is_array($score['counts']??null)||array_keys($score['counts'])!==array_keys(FindingAssessment::counts()))return null;
-        foreach($score['counts'] as $n)if(!is_int($n)||$n<0||$n>$ref['errors']+$ref['warnings'])return null;
+        $counts=$ref['counts']??($score['counts']??null);
+        $partial=($ref['partial']??false)===true;
+        if($ref['bytes']>InspectionJsonlReport::MAX_BYTES||!is_array($counts)||array_keys($counts)!==array_keys(FindingAssessment::counts()))return null;
+        foreach($counts as $n)if(!is_int($n)||$n<0||$n>$ref['errors']+$ref['warnings'])return null;
+        if($partial&&(!is_int($ref['observed_total']??null)||$ref['observed_total']<=$ref['errors']+$ref['warnings']))return null;
         foreach(['files','time','skipped','unsafe'] as $k)if(!is_int($score[$k]??null)||$score[$k]<0)return null;
         unset($score['report_ref']);
         return ['token'=>$ref['token'],'file'=>$file,'version'=>$version,'profile'=>'native','state'=>'incomplete','phase'=>'done','created'=>$score['time'],'expires'=>0,
             'generation'=>$ref['generation'],'php_files'=>$score['files'],'errors'=>$ref['errors'],'warnings'=>$ref['warnings'],
             'skipped'=>$score['skipped'],'unsafe'=>$score['unsafe'],'report_bytes'=>$ref['bytes'],'report_format'=>$ref['format'],'report_location'=>$ref['location'],
-            'report_available'=>true,'filter_counts'=>$score['counts'],'assessment'=>$score];
+            'report_available'=>true,'filter_counts'=>$counts,'assessment'=>$score,'report_partial'=>$partial,'observed_total'=>$ref['observed_total']??($ref['errors']+$ref['warnings'])];
     }
     public function reportPage(array $job,string $filter,int $offset,int $size,string $cursor): array
     {
@@ -103,7 +106,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     public function downloadReport(array $job): array
     {
         $this->guard();
-        try{return $this->jsonl($job)->download();}
+        try{return $this->jsonl($job)->download()+['partial'=>($job['report_partial']??false)===true];}
         catch(\Throwable $e){throw InspectionStorageFailure::report($e);}
     }
     private function pruneJsonl(array $keep): void
@@ -116,15 +119,28 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             }catch(\Throwable $e){/* The committed assessment must survive an inaccessible old report. */}
         }
     }
-    /** Optional report failure is sticky for this job only. Never use an unsafe path or partial report. */
-    public function discardReport(): void
+    /** Stop writing after a persistent report fault; retain only a verified committed prefix. */
+    public function discardReport(string $reason='storage_report'): void
     {
         $this->guard();
-        $this->reportFailed=true;
+        $this->reportFailed=true;if($this->reportFault==='')$this->reportFault=$reason;
         if($this->spool!==null){$this->spool->close();$this->spool=null;}
     }
     public static function isReportFailure(InspectionStorageFailure $e): bool
     {return in_array($e->reason(),['storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data'],true);}
+    /** Translate a retained prefix into the same bounded paging descriptor as a full report. */
+    public static function detailJob(array $job): array
+    {
+        if(($job['report_available']??true)===false&&isset($job['report_prefix'])){
+            $prefix=$job['report_prefix'];
+            $total=$job['errors']+$job['warnings'];$stored=$prefix['errors']+$prefix['warnings'];
+            if($stored>0&&$stored<=$total){
+                $job=array_replace($job,$prefix);
+                $job['report_available']=true;$job['report_partial']=$stored<$total;$job['observed_total']=$total;
+            }
+        }
+        return $job;
+    }
     /** Return the job as written inside the current transaction, including optional report status. */
     public function writtenJob(): array
     {return $this->job;}
@@ -135,8 +151,8 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         if($this->reportFailed||($job['report_available']??true)===false)return;
         if(!$this->jsonlJob($job)&&($job['report_bytes']??0)===0&&($job['errors']??0)===0&&($job['warnings']??0)===0)return;
         try{($this->jsonlJob($job)?$this->jsonl($job):new InspectionFindingFiles($this->root(),$job['token'],$job))->checkCommitted();}
-        catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport();}
-        catch(InspectionReportFailure $e){$this->discardReport();}
+        catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport($e->reason());}
+        catch(InspectionReportFailure $e){$this->discardReport($e->reason());}
     }
     private function query(string $sql): int
     {
@@ -245,7 +261,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             $result=$work($this);$this->commit();$transaction=false;
             if($this->completedReport&&$this->job!==null){
                 if($this->spool!==null){$this->spool->close();$this->spool=null;}
-                $this->pruneJsonl($this->job['report_available']?[$this->job['token']]:[]);
+                $this->pruneJsonl([$this->job['token']]);
             }
             return $result;
         }catch(\Throwable $e){if($transaction)$this->rollback();throw $e;}
@@ -257,7 +273,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
     public function read(): ?array
     {
         $this->guard();$payload=$this->scalar($this->db->prepare("SELECT payload FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s FOR UPDATE",$this->key));
-        $this->job=$this->jobData($payload);$this->reportFailed=false;
+        $this->job=$this->jobData($payload);$this->reportFailed=false;$this->reportFault='';
         if($this->job!==null&&!hash_equals($this->key,hash('sha256',$this->job['file'])))throw new InspectionStorageFailure('storage_session');
         return $this->job;
     }
@@ -281,19 +297,37 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         if($this->spool!==null){
             if(($this->job['token']??null)!==$job['token'])throw new InspectionStorageFailure('storage_session');
             try{$job['report_bytes']=$this->spool->checkpoint($job['errors'],$job['warnings'],$job['filter_counts']);}
-            catch(InspectionReportFailure $e){$this->discardReport();}
+            catch(InspectionReportFailure $e){$this->discardReport($e->reason());}
         }
         $finished=isset($job['assessment'])&&$job['state']==='incomplete'&&($this->job['state']??null)==='ready';
         if($finished)$this->checkReport($job);
         // The aggregate counters and source verification are authoritative, not the optional findings spool.
         $job['report_available']=($job['report_available']??true)&&!$this->reportFailed;
-        if(!$job['report_available'])$job['report_bytes']=0;
+        if(!$job['report_available']){
+            $job['report_fault']=$job['report_fault']??($this->reportFault?:'storage_report');
+            // The prior SQL checkpoint identifies a complete verified prefix, even if a later
+            // write in the same transaction failed. Never expose a speculative tail.
+            if(!isset($job['report_prefix'])&&($this->job['token']??null)===$job['token']&&($this->job['report_bytes']??0)>0&&$this->jsonlJob($this->job)){
+                try{
+                    $this->jsonl($this->job)->checkCommitted();
+                    $job['report_prefix']=['report_bytes'=>$this->job['report_bytes'],'errors'=>$this->job['errors'],'warnings'=>$this->job['warnings'],'filter_counts'=>$this->job['filter_counts']];
+                }catch(\Throwable $e){/* A missing or unreadable prefix must not be presented. */}
+            }
+            $job['report_bytes']=0;
+        }
         if($finished){
             $assessment=$job['assessment'];
-            if($job['report_available']&&$this->jsonlJob($job)){
-                $assessment['report_ref']=['format'=>$job['report_format'],'location'=>$job['report_location'],'token'=>$job['token'],
-                    'site'=>$job['site'],'bytes'=>$job['report_bytes'],'generation'=>$job['generation'],'errors'=>$job['errors'],'warnings'=>$job['warnings']];
-                $this->completedReport=true;
+            if($this->jsonlJob($job)){
+                $detail=self::detailJob($job);
+                if($detail['report_available']){
+                    try{
+                        $this->jsonl($detail)->checkCommitted();
+                        $assessment['report_ref']=['format'=>$job['report_format'],'location'=>$job['report_location'],'token'=>$job['token'],
+                            'site'=>$job['site'],'bytes'=>$detail['report_bytes'],'generation'=>$job['generation'],'errors'=>$detail['errors'],'warnings'=>$detail['warnings']];
+                        if(!empty($detail['report_partial']))$assessment['report_ref']+=['partial'=>true,'counts'=>$detail['filter_counts'],'observed_total'=>$detail['observed_total']];
+                        $this->completedReport=true;
+                    }catch(\Throwable $e){unset($job['report_prefix']);$job['report_available']=false;$job['report_bytes']=0;$job['report_fault']=$job['report_fault']??'storage_report_lost';}
+                }
             }
             $this->remember($assessment);
         }
@@ -377,7 +411,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
             return $n<10000;
         }
         try{return InspectionFindingFiles::cleanup($this->root(),$token)&&$n<10000&&$pruned;}
-        catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport();}
+        catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport($e->reason());}
         catch(\Throwable $e){$this->discardReport();}
         return $n<10000;
     }
@@ -386,9 +420,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         if($kind===2){
             if($this->reportFailed||($this->job['report_available']??true)===false||!$rows)return;
             try{$this->spool($token)->append($rows);}
-            catch(InspectionWorkerFailure $e){if($e->reason()!=='limited')throw $e;$this->discardReport();}
-            catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport();}
-            catch(InspectionReportFailure $e){$this->discardReport();}
+            catch(InspectionWorkerFailure $e){if($e->reason()!=='limited')throw $e;$this->discardReport($e->reason());}
+            catch(InspectionStorageFailure $e){if(!self::isReportFailure($e))throw $e;$this->discardReport($e->reason());}
+            catch(InspectionReportFailure $e){$this->discardReport($e->reason());}
             return;
         }
         if($kind!==1)throw new InspectionStorageFailure('storage_cursor');

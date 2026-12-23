@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.121", "Expected Inspector retained JSONL release.")
-    prior_versions = ("0.0.120",)
+    require(TARGET == "0.0.122", "Expected Inspector progress modal and retained report recovery release.")
+    prior_versions = ("0.0.121",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1459,6 +1459,11 @@ def main():
                             "Inspector export format controls unavailable.")
                     require(body.count(b"data-wpi-inspect-saved")==len(groups) and body.count(b"data-saved-nonce=")==len(groups),
                             "Saved report control or scoped nonce missing.")
+                    require(body.count(b"data-wpi-inspect-dialog aria-labelledby=")==len(groups)
+                            and body.count(b"data-wpi-inspect-minimize")==len(groups)
+                            and body.count(b"data-wpi-inspect-progress")==len(groups)
+                            and body.count(b"data-wpi-summary-export")==len(groups),
+                            "Inspector modal, explicit minimize or assessment export control missing.")
                 require(set(path_values)==groups,"Plugin path preferences missing.")
                 return found,path_values
             plugin_raw=c.request(base+"&wpi_view=plugins",stage="Read-only Plugins page")

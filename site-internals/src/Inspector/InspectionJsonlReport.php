@@ -127,6 +127,18 @@ final class InspectionJsonlReport
     public function append(array $rows): void
     {
         if(!$rows)return;
+        // A retry starts at the preceding complete file, not at a partly written JSON line.
+        $bytes=$this->bytes;$counts=$this->counts;
+        for($attempt=0;;++$attempt){
+            try{$this->appendRows($rows);$this->flush();return;}
+            catch(InspectionReportFailure $e){
+                $this->close();$this->bytes=$bytes;$this->counts=$counts;
+                if($attempt>=1||$e->reason()==='storage_report_data')throw $e;
+            }
+        }
+    }
+    private function appendRows(array $rows): void
+    {
         $this->open(true);
         foreach(array_chunk($rows,64) as $group){
             $data='';
@@ -148,12 +160,18 @@ final class InspectionJsonlReport
     {
         if($this->counts!==(['all'=>$errors+$warnings,'error'=>$errors,'warning'=>$warnings]+$counts))
             throw new InspectionReportFailure('storage_report_data');
+        $this->flush();
+        return $this->bytes;
+    }
+    private function flush(): void
+    {
         if(is_resource($this->handle)&&$this->write){
             if(!@fflush($this->handle))throw new InspectionReportFailure('storage_report_io');
+            // Flush succeeded; clear cached path metadata before checking the descriptor.
+            clearstatcache(true,$this->path);
             $stat=@fstat($this->handle);
             if(!$stat||$stat['size']!==$this->bytes)throw new InspectionReportFailure('storage_report_io');
         }
-        return $this->bytes;
     }
     public function checkCommitted(): void
     {
