@@ -8,17 +8,19 @@ Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-MODAL, v0.0.122 — UIBMS scan modal, aligned report actions and retained report recovery |
-| Main / demo branch plugin version | 0.0.122 on `main` and `demo/btcy-eu` (promotion commit `c52b8a63bdcdc6a903924d889e3518514c54797a`); product tree `8e19d61b544f4ac2b0b4dd0905c6a14a594f4da7`. |
-| Software PRs | [#387](https://github.com/UIBMS/SiteInternals/pull/387) merged after exact review; pinned demo promotion. |
-| Applicable validation | Local PHP 7.4 and JS syntax; pinned Plugin Check on eight functional PHP files (zero findings); isolated 420,000-row/372 MB JSONL proof, disposable MySQL partial-report recovery and Node modal/saved-report proofs. No routine CI or live scan. |
-| Live demo | [Workflow 51388985725, job 158778262437](https://github.com/UIBMS/SiteInternals/actions/runs/51388985725/job/158778262437): verified active 0.0.122 at 17:05:33 UTC, settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
-| Latest software handover | [PCI-MODAL](handovers/PCI-MODAL-2026-12-23.md) |
+| Latest software batch | PCI-RESET, v0.0.123 — Inspector reset of saved scores and retained private reports |
+| Main / demo branch plugin version | 0.0.123 on `main` and `demo/btcy-eu` (promotion commit `0737feb105a79448a3d44f200db2a4ed99fb3bb7`); product tree `2aa7a6030e8c81422a60cc7998952e8de8a86fb3`. |
+| Software PRs | [#389](https://github.com/UIBMS/SiteInternals/pull/389) merged after exact review; pinned demo promotion. |
+| Applicable validation | Local PHP 7.4 and JS syntax; pinned Plugin Check on eight changed plugin PHP files (zero findings); disposable MySQL reset/JSONL regression (nine passes), Node modal/saved-report proofs. No routine CI or live scan. |
+| Live demo | [Workflow 51395967454, job 158802528336](https://github.com/UIBMS/SiteInternals/actions/runs/51395967454/job/158802528336): verified active 0.0.123 at 17:37:39 UTC, settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
+| Latest software handover | [PCI-RESET](handovers/PCI-RESET-2026-12-23.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-RESET v0.0.123: corrected explicit Settings reset across legacy, preferred and fallback private storage. Verified regular-file collisions at candidate directory names are left untouched; actual unsafe report entries block a successful reset receipt, other verified files are cleaned, and a pending reset is retryable. Reset clears saved scores, known complete/partial JSONL and legacy reports, inspection work/history and cache; native confirmed POST/redirect, no automatic reset or scan, capability and active-claim safeguards retained. Isolated reproduction and passing correction; actual demo reset remains for owner. [Handover](handovers/PCI-RESET-2026-12-23.md).
 
 - PCI-MODAL v0.0.122: light UIBMS-native progress dialog displays actual per-batch scan messages, plugin identity, file progress and scrollable activity; explicit Minimize and reopen without restarting, no Escape/backdrop dismissal. Saved-report actions align right; finding status moved below explanatory information. Saved assessment JSON export is independent of report availability. Retry JSONL writes at preceding complete-file boundaries; on persistent failure retain and label verified SQL-checkpoint prefix, with authenticated partial download; no findings in MySQL, no scoring change. Read failures leave saved references retryable. [Handover](handovers/PCI-MODAL-2026-12-23.md).
 
