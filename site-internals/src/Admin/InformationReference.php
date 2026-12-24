@@ -1,6 +1,8 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
-if (!defined('ABSPATH')) { exit; }
+
+if (!defined( 'ABSPATH' )) {
+exit; }
 
 /** Bundled, offline UX-014 reference. Names are matched, never interpreted as URLs. */
 final class InformationReference
@@ -318,38 +320,42 @@ final class InformationReference
     );
     public static function extension(string $name): array
     {
-        $normalized=strtolower(trim($name));
+        $normalized=strtolower( trim( $name ) );
         $entry=self::EXTENSIONS[$normalized]??null;
-        if (!$entry && strpos($normalized,'loader')!==false) {
-            $entry=array(__('Provides runtime support for applications protected by a compatible commercial PHP encoder.','site-internals'),null);
+        if (!$entry && strpos( $normalized,'loader' )!==false) {
+            $entry=array(__( 'Provides runtime support for applications protected by a compatible commercial PHP encoder.','site-internals' ),null);
         }
-        if (!$entry) { return array(__('Loaded in this PHP runtime; its purpose is not covered by the bundled reference. Consult your hosting provider or the extension developer.','site-internals'),null,null); }
-        $url=empty($entry[1])?null:(strpos($entry[1],'https://')===0?$entry[1]:self::PHP_DOC.$entry[1]);
-        return array(TextCatalog::get($entry[0]),$url,$url?__('Documentation','site-internals'):null);
+        if (!$entry) {
+return array(__( 'Loaded in this PHP runtime; its purpose is not covered by the bundled reference. Consult your hosting provider or the extension developer.','site-internals' ),null,null); }
+        $url=empty( $entry[1] )?null:(strpos( $entry[1],'https://' )===0?$entry[1]:self::PHP_DOC.$entry[1]);
+        return array(TextCatalog::get( $entry[0] ),$url,$url?__( 'Documentation','site-internals' ):null);
     }
     public static function describe(string $section,array $row): array
     {
         $key=$row[2]??'';
-        if ($section==='wp-php-extensions') { return self::extension((string)$row[0]); }
-        if (isset($row[4])&&is_array($row[4])) { return $row[4]; }
-        if ($section==='wp-db-global' && isset(self::DATABASE[$key])) {
-            return array(TextCatalog::get(self::DATABASE[$key][2]),null,null);
+        if ('wp-php-extensions' === $section) {
+return self::extension( (string) $row[0] ); }
+        if (isset( $row[4] )&&is_array( $row[4] )) {
+return $row[4]; }
+        if ('wp-db-global' === $section && isset( self::DATABASE[$key] )) {
+            return array(TextCatalog::get( self::DATABASE[$key][2] ),null,null);
         }
-        if ($section==='wp-php-files' && preg_match('/\Aini_[0-9]+\z/D',(string)$key)) {
-            return array(__('Additional INI file reported as loaded by the current runtime. Its contents are not read.','site-internals'),self::PHP_DOC.'configuration.file.php',__('Documentation','site-internals'));
+        if ('wp-php-files' === $section && preg_match( '/\Aini_[0-9]+\z/D',(string) $key )) {
+            return array(__( 'Additional INI file reported as loaded by the current runtime. Its contents are not read.','site-internals' ),self::PHP_DOC.'configuration.file.php',__( 'Documentation','site-internals' ));
         }
         $description=self::FIELDS[$section][$key]??null;
         $url=null;
-        if (strpos($section,'wp-php-')===0) {
+        if (strpos( $section,'wp-php-' )===0) {
             $pages=array('wp-php-limits'=>'ini.core.php','wp-php-opcache'=>'opcache.configuration.php','wp-php-errors'=>'errorfunc.configuration.php','wp-php-security'=>'ini.core.php','wp-php-session'=>'session.configuration.php','wp-php-files'=>'configuration.file.php','wp-php-runtime'=>'reserved.constants.php','wp-php-native'=>'funcref.php');
-            if (isset($pages[$section])) { $url=self::PHP_DOC.$pages[$section]; }
-        } elseif ($section==='wp-constants'||$section==='wp-config-extra') {
+            if (isset( $pages[$section] )) {
+$url=self::PHP_DOC.$pages[$section]; }
+        } elseif ('wp-constants' === $section||'wp-config-extra' === $section) {
             $url='https://developer.wordpress.org/advanced-administration/wordpress/wp-config/';
         }
-        if ($description===null) {
+        if (null === $description) {
             $fallback=array('wp-plugins-active'=>'Plugin reported active by WordPress. No matched local description is available.','wp-plugins-inactive'=>'Plugin reported installed but inactive. No matched local description is available.','wp-mu-plugins'=>'Must-use plugin loaded automatically by WordPress. No matched local description is available.','wp-dropins'=>'Special-purpose WordPress drop-in. No matched local description is available.','wp-themes-inactive'=>'Installed theme that is not selected for this site. No matched local description is available.');
             $description=$fallback[$section]??'Value reported by the information collector. No more specific explanation is available in this build.';
         }
-        return array(TextCatalog::get($description),$url,$url?__('Documentation','site-internals'):null);
+        return array(TextCatalog::get( $description ),$url,$url?__( 'Documentation','site-internals' ):null);
     }
 }

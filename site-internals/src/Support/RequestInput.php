@@ -1,6 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Support;
-if (!defined('ABSPATH')) exit;
+
+if (!defined( 'ABSPATH' )) {
+exit;
+}
 
 /** Request-boundary normalization only. Callers still enforce their exact
  * allowlists, permission checks, nonces and operation-specific bounds. */
@@ -12,22 +15,26 @@ final class RequestInput
      * return false, never the default. Do not repair a malformed command. */
     public static function scalar(array $source, string $key, $fallback = null)
     {
-        if (!isset($source[$key])) return $fallback;
-        return self::text($source[$key]);
+        if (!isset( $source[$key] )) {
+return $fallback;
+        }
+        return self::text( $source[$key] );
     }
 
     private static function text($raw)
     {
-        if (!is_string($raw)||strlen($raw)>self::MAX_TEXT) return false;
-        $value=wp_unslash($raw);
-        $clean=sanitize_text_field($value);
-        return is_string($clean)&&$clean===$value?$clean:false;
+        if (!is_string( $raw )||strlen( $raw )>self::MAX_TEXT) {
+return false;
+        }
+        $value=wp_unslash( $raw );
+        $clean=sanitize_text_field( $value );
+        return is_string( $clean )&&$clean===$value?$clean:false;
     }
 
     public static function get(string $key,$fallback=null)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request normalization; action handlers own capability and nonce checks.
-        return self::scalar($_GET,$key,$fallback);
+        return self::scalar( $_GET,$key,$fallback );
     }
 
     /** Free-text search may be normalized. It is not a command, identifier,
@@ -36,14 +43,16 @@ final class RequestInput
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read only to validate scalar type/length before native unslashing and sanitization below.
         $raw=$_GET[$key]??null;
-        if (!is_string($raw)||strlen($raw)>self::MAX_TEXT) return '';
-        return sanitize_text_field(wp_unslash($raw));
+        if (!is_string( $raw )||strlen( $raw )>self::MAX_TEXT) {
+return '';
+        }
+        return sanitize_text_field( wp_unslash( $raw ) );
     }
 
     public static function post(string $key,$fallback=null)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; exact operation nonce and capability are enforced by the caller before side effects.
-        return self::scalar($_POST,$key,$fallback);
+        return self::scalar( $_POST,$key,$fallback );
     }
 
     /** Require the nonce in the POST body, not a query-string fallback.
@@ -51,19 +60,19 @@ final class RequestInput
      * must separately check capability, method, and the exact operation. */
     public static function checkPostNonce(string $action,string $field): bool
     {
-        $nonce=self::post($field);
-        if (self::server('REQUEST_METHOD','')!=='POST'||!is_string($nonce)||$nonce===''||
+        $nonce=self::post( $field );
+        if (self::server( 'REQUEST_METHOD','' )!=='POST'||!is_string( $nonce )||'' === $nonce||
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Compare POST nonce with REQUEST before native check_admin_referer below.
-            self::scalar($_REQUEST,$field)!==$nonce) {
-            wp_die(esc_html__('Request verification failed. Refresh the page and try again.','site-internals'),'',array('response'=>403));
+            self::scalar( $_REQUEST,$field )!==$nonce) {
+            wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.','site-internals' ),'',array('response'=>403) );
             return false;
         }
-        return check_admin_referer($action,$field)!==false;
+        return check_admin_referer( $action,$field )!==false;
     }
 
     public static function server(string $key,$fallback=null)
     {
-        return self::scalar($_SERVER,$key,$fallback);
+        return self::scalar( $_SERVER,$key,$fallback );
     }
 
     /** PHP SAPI numeric metadata is not a string or a form field.
@@ -72,18 +81,24 @@ final class RequestInput
     {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only finite native integer/float SAPI metadata is accepted; strings are rejected.
         $raw=$_SERVER[$key]??null;
-        return (is_float($raw)||is_int($raw))&&is_finite((float)$raw)?(float)$raw:null;
+        return (is_float( $raw )||is_int( $raw ))&&is_finite( (float) $raw )?(float) $raw:null;
     }
 
     private static function listField(array $source,string $key,int $max)
     {
-        if (!isset($source[$key])) return array();
+        if (!isset( $source[$key] )) {
+return array();
+        }
         $raw=$source[$key];
-        if (!is_array($raw)||count($raw)>$max) return false;
+        if (!is_array( $raw )||count( $raw )>$max) {
+return false;
+        }
         $clean=array();
         foreach ($raw as $index=>$value) {
-            $value=self::text($value);
-            if ($value===false) return false;
+            $value=self::text( $value );
+            if (false === $value) {
+return false;
+            }
             $clean[$index]=$value;
         }
         return $clean;
@@ -91,12 +106,12 @@ final class RequestInput
     public static function getList(string $key,int $max)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize only; read-only GET selection, caller validates allowed values.
-        return self::listField($_GET,$key,$max);
+        return self::listField( $_GET,$key,$max );
     }
     public static function postList(string $key,int $max)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; mutating caller enforces its exact operation nonce and capability.
-        return self::listField($_POST,$key,$max);
+        return self::listField( $_POST,$key,$max );
     }
 
     /** Preserve all keys for existing allowlists; invalid scalar fields remain
@@ -104,11 +119,17 @@ final class RequestInput
     private static function fields(array $source): array
     {
         $result=array();
-        foreach ($source as $key=>$value) $result[$key]=self::text($value);
+        foreach ($source as $key=>$value) {
+$result[$key]=self::text( $value );
+        }
         return $result;
     }
-    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize read-only dispatch fields; no side effects.
-    public static function getFields(): array {return self::fields($_GET);}
-    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize dispatch fields only; action-specific guards precede side effects.
-    public static function postFields(): array {return self::fields($_POST);}
+    public static function getFields(): array {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize read-only dispatch fields; no side effects.
+        return self::fields( $_GET );
+    }
+    public static function postFields(): array {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize dispatch fields only; action-specific guards precede side effects.
+        return self::fields( $_POST );
+    }
 }

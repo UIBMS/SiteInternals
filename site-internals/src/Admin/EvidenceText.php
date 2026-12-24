@@ -1,6 +1,8 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
-if (!defined('ABSPATH')) { exit; }
+
+if (!defined( 'ABSPATH' )) {
+exit; }
 require_once __DIR__.'/DateDisplay.php';
 
 /** UX-013: numeric/boolean evidence is unchanged in storage; display is contextual. */
@@ -287,44 +289,58 @@ final class EvidenceText
     );
     public static function rows(array $finding, bool $metadata = false): array
     {
-        $e=json_decode($finding['evidence']??'',true,3);
-        if (!is_array($e) || count($e)>16) { return array(); }
+        $e=json_decode( $finding['evidence']??'',true,3 );
+        if (!is_array( $e ) || count( $e )>16) {
+return array(); }
         $rows=array();
         $id=$finding['check_id']??'';
-        if (isset($e['major'],$e['minor'],$e['patch']) && is_int($e['major']) && is_int($e['minor']) && is_int($e['patch'])) {
-            $rows[]=array(TextCatalog::get(strpos($id,'core.')===0?'WordPress version':'Database version'),sprintf('%d.%d.%d',$e['major'],$e['minor'],$e['patch']),'',true,'version');
-            unset($e['major'],$e['minor'],$e['patch']);
+        if (isset( $e['major'],$e['minor'],$e['patch'] ) && is_int( $e['major'] ) && is_int( $e['minor'] ) && is_int( $e['patch'] )) {
+            $rows[]=array(TextCatalog::get( strpos( $id,'core.' )===0?'WordPress version':'Database version' ),sprintf( '%d.%d.%d',$e['major'],$e['minor'],$e['patch'] ),'',true,'version');
+            unset( $e['major'],$e['minor'],$e['patch'] );
         }
-        if (isset($e['wp_major'],$e['wp_minor'],$e['wp_patch']) && is_int($e['wp_major']) && is_int($e['wp_minor']) && is_int($e['wp_patch'])) {
-            $rows[]=array(__('WordPress version','site-internals'),sprintf('%d.%d.%d',$e['wp_major'],$e['wp_minor'],$e['wp_patch']),'',true,'wp_version');
-            unset($e['wp_major'],$e['wp_minor'],$e['wp_patch']);
+        if (isset( $e['wp_major'],$e['wp_minor'],$e['wp_patch'] ) && is_int( $e['wp_major'] ) && is_int( $e['wp_minor'] ) && is_int( $e['wp_patch'] )) {
+            $rows[]=array(__( 'WordPress version','site-internals' ),sprintf( '%d.%d.%d',$e['wp_major'],$e['wp_minor'],$e['wp_patch'] ),'',true,'wp_version');
+            unset( $e['wp_major'],$e['wp_minor'],$e['wp_patch'] );
         }
         foreach ($e as $key=>$value) {
-            if (!(is_bool($value)||is_int($value)||(is_float($value)&&is_finite($value)))) { continue; }
-            $extension=$id==='runtime.extensions' && in_array($key,self::EXTENSIONS,true);
-            if (!isset(self::LABELS[$key]) && !$extension) { continue; }
-            $label=$extension?$key:TextCatalog::get(self::LABELS[$key]);
-            $help=$extension?__('Loaded in this PHP request. Some extensions are optional or have alternatives.','site-internals'):TextCatalog::get(self::HELP[$key]??'');
-            if (is_bool($value)) {
-                if ($extension) { $display=$value?__('Loaded','site-internals'):__('Not loaded','site-internals'); }
-                elseif (in_array($key,array('rest_url_available','site_health_available'),true)) { $display=$value?__('Available','site-internals'):__('Unavailable','site-internals'); }
-                elseif ($key==='mariadb_reported') { $display=$value?__('MariaDB reported','site-internals'):__('MySQL-compatible; vendor unconfirmed','site-internals'); }
-                else { $display=$value?__('Yes','site-internals'):__('No','site-internals'); }
-            } elseif ($key==='php_version_id' && is_int($value) && $value>=10000) { $display=sprintf('%d.%d.%d',intdiv($value,10000),intdiv($value%10000,100),$value%100); }
-            elseif (in_array($key,array('reference_date','security_end','community_end'),true) && is_int($value)) { $display=DateDisplay::calendar($value); }
-            elseif (substr($key,-6)==='_bytes') { $display=$value===-1?__('Unlimited by this setting','site-internals'):($value===0||$value===0.0?'0 B':size_format($value,1)); }
-            elseif (substr($key,-3)==='_ms') { $display=number_format_i18n($value,3).' ms'; }
-            elseif (substr($key,-8)==='_seconds') { $display=$key==='execution_seconds' && $value===0?__('No PHP time limit','site-internals'):number_format_i18n($value,0).' s'; }
-            elseif ($key==='environment_code') { $names=array(1=>__('Local','site-internals'),2=>__('Development','site-internals'),3=>__('Staging','site-internals'),4=>__('Production','site-internals')); $display=$names[$value]??__('Unknown','site-internals'); }
-            elseif ($key==='core_update_policy') { $names=array(0=>__('Native default / other','site-internals'),1=>__('Disabled','site-internals'),2=>__('Enabled','site-internals'),3=>__('Minor only','site-internals'),4=>__('Development channel','site-internals')); $display=$names[$value]??__('Unknown','site-internals'); }
-            elseif ($key==='advisory_updated_at') { $display=DateDisplay::format((int)$value); }
-            elseif ($key==='revision_limit'&&$value===-1) { $display=__('Unlimited by this setting','site-internals'); }
-            elseif ($key==='native_status') { $names=array(1=>__('Good','site-internals'),2=>__('Recommended improvement','site-internals'),3=>__('Critical issue','site-internals')); $display=$names[$value]??__('Unknown','site-internals'); }
-            else { $display=number_format_i18n($value,is_float($value)?3:0); }
-            $available = !($key === 'native_status' && !in_array($value, array(1,2,3), true)) && !(in_array($key,array('rest_url_available','site_health_available'),true) && $value === false);
+            if (!(is_bool( $value )||is_int( $value )||(is_float( $value )&&is_finite( $value )))) {
+continue; }
+            $extension='runtime.extensions' === $id && in_array( $key,self::EXTENSIONS,true );
+            if (!isset( self::LABELS[$key] ) && !$extension) {
+continue; }
+            $label=$extension?$key:TextCatalog::get( self::LABELS[$key] );
+            $help=$extension?__( 'Loaded in this PHP request. Some extensions are optional or have alternatives.','site-internals' ):TextCatalog::get( self::HELP[$key]??'' );
+            if (is_bool( $value )) {
+                if ($extension) {
+$display=$value?__( 'Loaded','site-internals' ):__( 'Not loaded','site-internals' ); } elseif (in_array( $key,array('rest_url_available','site_health_available'),true )) {
+$display=$value?__( 'Available','site-internals' ):__( 'Unavailable','site-internals' ); } elseif ('mariadb_reported' === $key) {
+$display=$value?__( 'MariaDB reported','site-internals' ):__( 'MySQL-compatible; vendor unconfirmed','site-internals' ); } else {
+$display=$value?__( 'Yes','site-internals' ):__( 'No','site-internals' ); }
+            } elseif ('php_version_id' === $key && is_int( $value ) && $value>=10000) {
+$display=sprintf( '%d.%d.%d',intdiv( $value,10000 ),intdiv( $value%10000,100 ),$value%100 ); } elseif (in_array( $key,array('reference_date','security_end','community_end'),true ) && is_int( $value )) {
+$display=DateDisplay::calendar( $value ); } elseif (substr( $key,-6 )==='_bytes') {
+$display=-1 === $value?__( 'Unlimited by this setting','site-internals' ):(0 === $value||0.0 === $value?'0 B':size_format( $value,1 )); } elseif (substr( $key,-3 )==='_ms') {
+$display=number_format_i18n( $value,3 ).' ms'; } elseif (substr( $key,-8 )==='_seconds') {
+$display='execution_seconds' === $key && 0 === $value?__( 'No PHP time limit','site-internals' ):number_format_i18n( $value,0 ).' s'; } elseif ('environment_code' === $key) {
+$names=array(1=>__( 'Local','site-internals' ),2=>__( 'Development','site-internals' ),3=>__( 'Staging','site-internals' ),4=>__( 'Production','site-internals' ));
+$display=$names[$value]??__( 'Unknown','site-internals' ); } elseif ('core_update_policy' === $key) {
+$names=array(0=>__( 'Native default / other','site-internals' ),1=>__( 'Disabled','site-internals' ),2=>__( 'Enabled','site-internals' ),3=>__( 'Minor only','site-internals' ),4=>__( 'Development channel','site-internals' ));
+$display=$names[$value]??__( 'Unknown','site-internals' ); } elseif ('advisory_updated_at' === $key) {
+$display=DateDisplay::format( (int) $value ); } elseif ('revision_limit' === $key&&-1 === $value) {
+$display=__( 'Unlimited by this setting','site-internals' ); } elseif ('native_status' === $key) {
+$names=array(1=>__( 'Good','site-internals' ),2=>__( 'Recommended improvement','site-internals' ),3=>__( 'Critical issue','site-internals' ));
+$display=$names[$value]??__( 'Unknown','site-internals' ); } else {
+$display=number_format_i18n( $value,is_float( $value )?3:0 ); }
+            $available = !('native_status' === $key && !in_array( $value, array(1,2,3), true )) && !(in_array( $key,array('rest_url_available','site_health_available'),true ) && false === $value);
             $rows[]=array($label,$display,$help,$available,$key);
         }
-        if ($id==='core.connectivity') { $rows[]=array(__('Actual connectivity','site-internals'),__('Not tested by this check','site-internals'),__('Run the dedicated native REST and loopback checks in the Site Health screen.','site-internals'),false,'actual_connectivity'); }
-        return $metadata ? $rows : array_map(static function ($row) { return array_slice($row,0,3); }, $rows);
+        if ('core.connectivity' === $id) {
+$rows[]=array(__( 'Actual connectivity','site-internals' ),__( 'Not tested by this check','site-internals' ),__( 'Run the dedicated native REST and loopback checks in the Site Health screen.','site-internals' ),false,'actual_connectivity'); }
+        return $metadata ? $rows : array_map(
+            static function ($row) {
+            return array_slice( $row,0,3 );
+            },
+            $rows 
+        );
     }
 }

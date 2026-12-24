@@ -1,6 +1,8 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
-if (!defined('ABSPATH')) { exit; }
+
+if (!defined( 'ABSPATH' )) {
+exit; }
 
 /** Presentation-only mapping of recorded evidence. Every available row is retained. */
 final class DiagnosticPresentation
@@ -28,7 +30,7 @@ final class DiagnosticPresentation
         'runtime.database_advisor'=>array('','database'),
         'health.rest_availability'=>array('','link'),'health.loopback_requests'=>array('','refresh'),
         'health.dotorg_communication'=>array('','core'),'health.scheduled_events'=>array('','clock'),
-        'health.ssl_support'=>array('','lock')
+        'health.ssl_support'=>array('','lock'),
     );
     private const GROUPS = array(
         'core.audit_version'=>array('Release'=>array('version','stable_release','fresh_update_metadata','metadata_age_seconds','available_core_updates'),'Verification'=>array('fresh_version_response')),
@@ -56,7 +58,7 @@ final class DiagnosticPresentation
         'runtime.memory'=>array('Memory limits'=>array('php_memory_bytes','wp_memory_bytes','wp_max_memory_bytes')),
         'runtime.request_limits'=>array('Request size'=>array('upload_bytes','post_bytes'),'Execution limits'=>array('execution_seconds','input_variables')),
         'runtime.wordpress'=>array('Installed versions'=>array('wp_version','php_version_id'),'Reference'=>array('reference_date')),
-        'runtime.database_advisor'=>array('Database and support'=>array('version','mariadb_reported','reference_date','community_end'))
+        'runtime.database_advisor'=>array('Database and support'=>array('version','mariadb_reported','reference_date','community_end')),
     );
     private const LABELS = array(
         'directory_root'=>'WordPress root','directory_admin'=>'wp-admin','directory_includes'=>'wp-includes','directory_content'=>'Content directory',
@@ -85,87 +87,147 @@ final class DiagnosticPresentation
         'recovery_mode_active'=>'Recovery mode','fatal_handler_disabled'=>'Fatal-error handler','external_object_cache_active'=>'External object cache','object_cache_present'=>'Object-cache drop-in',
         'advanced_cache_present'=>'Advanced-cache drop-in','rest_url_available'=>'REST URL function','roles_sample_complete'=>'Role sample complete','multisite_enabled'=>'Multisite',
         'inventory_complete'=>'Inventory complete','matched'=>'Matching files','mismatched'=>'Modified files','missing_files'=>'Missing files','unverified'=>'Unverified files',
-        'vulnerability_count'=>'Applicable advisories','advisory_data_fresh'=>'Response recency and coverage','advisory_malformed'=>'Malformed advisory records'
+        'vulnerability_count'=>'Applicable advisories','advisory_data_fresh'=>'Response recency and coverage','advisory_malformed'=>'Malformed advisory records',
     );
     public static function nav(string $id,string $fallback): array
     {
         $item=self::NAV[$id]??array('',$fallback);
-        return array($item[0]===''?'':TextCatalog::get($item[0]),$item[1]);
+        return array('' === $item[0]?'':TextCatalog::get( $item[0] ),$item[1]);
     }
 
     /** Contextual text is selected by evidence key and actual value, never by label guessing. */
     public static function rows(array $finding): array
     {
-        $rows=EvidenceText::rows($finding,true);
-        $raw=json_decode($finding['evidence']??'',true,3);
-        $raw=is_array($raw)?$raw:array();
+        $rows=EvidenceText::rows( $finding,true );
+        $raw=json_decode( $finding['evidence']??'',true,3 );
+        $raw=is_array( $raw )?$raw:array();
         $id=$finding['check_id']??'';
         $presence=array('directory_root','directory_admin','directory_includes','directory_content','directory_plugins','directory_themes','directory_mu_plugins','uploads_directory','config_file_present','core_entry_present','core_version_file_present','htaccess_present','maintenance_present','upgrade_directory_present','core_update_lock_present','auto_update_lock_present','object_cache_present','advanced_cache_present','database_dropin_present','maintenance_dropin_present','fatal_error_handler_present','sunrise_present');
         $required=array('directory_root','directory_admin','directory_includes','directory_content','config_file_present','core_entry_present','core_version_file_present');
         $filters=array('security_auth_filter','security_password_reset_filter','security_registration_filter','security_cookie_filter','security_cap_filter','security_meta_cap_filter','security_app_filter','security_app_user_filter','xmlrpc_filter_present','rest_auth_filter_present','major_update_filter','minor_update_filter','development_update_filter','automatic_update_filter');
         $enabled=array('wp_debug','debug_display','debug_log','script_debug','http_block_external','revisions_enabled','wp_cache_enabled','force_ssl_admin','registration_enabled','alternate_cron','search_indexing_enabled','comment_moderation','multisite_enabled','sunrise_configured','network_registration_enabled');
         $warnings=array('security_nonadmin_elevated','security_direct_grants','security_members_unverified','security_nonadmin_roles','security_short_constants','survey_changes','survey_hash_unverified','survey_unverified','mismatched','missing_files','world_writable_paths','auth_placeholder_constants','auth_duplicate_constants','overdue_events','critical_vulnerabilities','high_vulnerabilities','medium_vulnerabilities','low_vulnerabilities','unscored_vulnerabilities','vulnerability_count');
-        $attention=in_array($finding['status']??'',array('warning','critical','optimization'),true);
+        $attention=in_array( $finding['status']??'',array('warning','critical','optimization'),true );
         foreach ($rows as &$row) {
-            $key=$row[4];$value=$raw[$key]??null;
+            $key=$row[4];
+$value=$raw[$key]??null;
             $row[5]='neutral';
-            if (isset(self::LABELS[$key])&&($id!=='core.connectivity'||$key!=='rest_url_available')) $row[0]=TextCatalog::get(self::LABELS[$key]);
-            if (!$row[3]) { $row[5]='unavailable';continue; }
-            if (is_bool($value)) {
+            if (isset( self::LABELS[$key] )&&('core.connectivity' !== $id||'rest_url_available' !== $key)) {
+$row[0]=TextCatalog::get( self::LABELS[$key] );
+            }
+            if (!$row[3]) {
+$row[5]='unavailable';
+continue; }
+            if (is_bool( $value )) {
                 $pair=null;
-                if (in_array($key,$presence,true)) $pair=array('Present','Not present');
-                elseif (in_array($key,$filters,true)) $pair=array('Registered','Not registered');
-                elseif (in_array($key,$enabled,true)) $pair=array('Enabled','Disabled');
-                elseif (in_array($key,array('file_modifications_allowed'),true)) $pair=array('Permitted','Not permitted');
-                elseif ($key==='file_editor_disabled') $pair=array('Disabled by constants','Not disabled by constants');
-                elseif ($key==='file_modifications_disabled') $pair=array('Disabled by constant','Not disabled by constant');
-                elseif ($key==='automatic_updater_disabled'||$key==='fatal_handler_disabled') $pair=array('Disabled by constant','Not disabled by constant');
-                elseif ($key==='page_triggered_cron_disabled') $pair=array('Disabled','Not disabled');
-                elseif ($key==='development_mode') $pair=array('Configured','Not configured');
-                elseif ($key==='stable_release') $pair=array('Stable numeric release','Nonstandard release');
-                elseif ($key==='fresh_update_metadata') $pair=array('Recent cache','Not recent / unavailable');
-                elseif ($key==='fresh_version_response') $pair=array('Available','Unavailable');
-                elseif ($key==='security_config_observed') $pair=array('Observed','Not verified');
-                elseif ($key==='security_default_role_known') $pair=array('Known','Not found');
-                elseif ($key==='security_default_role_elevated') $pair=array('Elevated','Not elevated');
-                elseif ($key==='default_role_known') $pair=array('Known','Not found');
-                elseif ($key==='default_role_privileged') $pair=array('Elevated','Not elevated');
-                elseif (in_array($key,array('application_password_support','upload_configuration_available','network_admin_access'),true)) $pair=array('Available','Unavailable');
-                elseif (in_array($key,array('home_url_valid','site_url_valid'),true)) $pair=array('Valid','Invalid');
-                elseif (in_array($key,array('same_url_host','same_url_scheme'),true)) $pair=array('Match','Differ');
-                elseif ($key==='permalinks_enabled') $pair=array('Configured','Default');
-                elseif (in_array($key,array('front_page_assigned','posts_page_assigned'),true)) $pair=array('Assigned','Not assigned');
-                elseif (in_array($key,array('front_page_valid','posts_page_valid'),true)) $pair=array('Observed','Not verified');
-                elseif (in_array($key,array('front_page_public','posts_page_public'),true)) $pair=array('Published and unprotected','Not published or protected');
-                elseif ($key==='comment_registration') $pair=array('Required','Not required');
-                elseif (in_array($key,array('recovery_mode_active','external_object_cache_active','external_object_cache'),true)) $pair=array('Active','Inactive');
-                elseif ($key==='advisory_data_fresh') $pair=array('Recent / usable','Incomplete or stale');
-                elseif ($key==='inventory_complete'||$key==='survey_complete'||$key==='cron_sample_complete'||$key==='roles_sample_complete'||$key==='security_members_complete'||$key==='security_roles_complete'||$key==='security_policy_complete') $pair=array('Completed','Partial');
-                elseif ($key==='successful') $pair=array('Completed','Failed');
-                if ($pair!==null) $row[1]=TextCatalog::get($pair[$value?0:1]);
-                if ($value&&$attention&&in_array($key,array('security_config_other_read','security_config_other_write','security_debug_display','security_default_role_elevated','config_world_readable'),true)) $row[5]='attention';
-                elseif ($value&&in_array($key,array_merge($required,array('home_url_valid','site_url_valid','successful','front_page_public','posts_page_public')),true)) $row[5]='positive';
-                elseif (!$value&&$attention&&in_array($key,array_merge($required,array('home_url_valid','site_url_valid','successful','front_page_public','posts_page_public','both_urls_https')),true)) $row[5]='attention';
-            } elseif ((is_int($value)||is_float($value))&&$value>0&&$attention&&in_array($key,$warnings,true)) $row[5]='attention';
-            if ($key==='config_file_present') $row[2]=__('Only file presence was checked; contents are not read.','site-internals');
-            if ($key==='maintenance_present') $row[2]=__('This marker is normally absent outside maintenance operations.','site-internals');
+                if (in_array( $key,$presence,true )) {
+$pair=array('Present','Not present');
+                } elseif (in_array( $key,$filters,true )) {
+$pair=array('Registered','Not registered');
+                } elseif (in_array( $key,$enabled,true )) {
+$pair=array('Enabled','Disabled');
+                } elseif (in_array( $key,array('file_modifications_allowed'),true )) {
+$pair=array('Permitted','Not permitted');
+                } elseif ('file_editor_disabled' === $key) {
+$pair=array('Disabled by constants','Not disabled by constants');
+                } elseif ('file_modifications_disabled' === $key) {
+$pair=array('Disabled by constant','Not disabled by constant');
+                } elseif ('automatic_updater_disabled' === $key||'fatal_handler_disabled' === $key) {
+$pair=array('Disabled by constant','Not disabled by constant');
+                } elseif ('page_triggered_cron_disabled' === $key) {
+$pair=array('Disabled','Not disabled');
+                } elseif ('development_mode' === $key) {
+$pair=array('Configured','Not configured');
+                } elseif ('stable_release' === $key) {
+$pair=array('Stable numeric release','Nonstandard release');
+                } elseif ('fresh_update_metadata' === $key) {
+$pair=array('Recent cache','Not recent / unavailable');
+                } elseif ('fresh_version_response' === $key) {
+$pair=array('Available','Unavailable');
+                } elseif ('security_config_observed' === $key) {
+$pair=array('Observed','Not verified');
+                } elseif ('security_default_role_known' === $key) {
+$pair=array('Known','Not found');
+                } elseif ('security_default_role_elevated' === $key) {
+$pair=array('Elevated','Not elevated');
+                } elseif ('default_role_known' === $key) {
+$pair=array('Known','Not found');
+                } elseif ('default_role_privileged' === $key) {
+$pair=array('Elevated','Not elevated');
+                } elseif (in_array( $key,array('application_password_support','upload_configuration_available','network_admin_access'),true )) {
+$pair=array('Available','Unavailable');
+                } elseif (in_array( $key,array('home_url_valid','site_url_valid'),true )) {
+$pair=array('Valid','Invalid');
+                } elseif (in_array( $key,array('same_url_host','same_url_scheme'),true )) {
+$pair=array('Match','Differ');
+                } elseif ('permalinks_enabled' === $key) {
+$pair=array('Configured','Default');
+                } elseif (in_array( $key,array('front_page_assigned','posts_page_assigned'),true )) {
+$pair=array('Assigned','Not assigned');
+                } elseif (in_array( $key,array('front_page_valid','posts_page_valid'),true )) {
+$pair=array('Observed','Not verified');
+                } elseif (in_array( $key,array('front_page_public','posts_page_public'),true )) {
+$pair=array('Published and unprotected','Not published or protected');
+                } elseif ('comment_registration' === $key) {
+$pair=array('Required','Not required');
+                } elseif (in_array( $key,array('recovery_mode_active','external_object_cache_active','external_object_cache'),true )) {
+$pair=array('Active','Inactive');
+                } elseif ('advisory_data_fresh' === $key) {
+$pair=array('Recent / usable','Incomplete or stale');
+                } elseif ('inventory_complete' === $key||'survey_complete' === $key||'cron_sample_complete' === $key||'roles_sample_complete' === $key||'security_members_complete' === $key||'security_roles_complete' === $key||'security_policy_complete' === $key) {
+$pair=array('Completed','Partial');
+                } elseif ('successful' === $key) {
+$pair=array('Completed','Failed');
+                }
+                if (null !== $pair) {
+$row[1]=TextCatalog::get( $pair[$value?0:1] );
+                }
+                if ($value&&$attention&&in_array( $key,array('security_config_other_read','security_config_other_write','security_debug_display','security_default_role_elevated','config_world_readable'),true )) {
+$row[5]='attention';
+                } elseif ($value&&in_array( $key,array_merge( $required,array('home_url_valid','site_url_valid','successful','front_page_public','posts_page_public') ),true )) {
+$row[5]='positive';
+                } elseif (!$value&&$attention&&in_array( $key,array_merge( $required,array('home_url_valid','site_url_valid','successful','front_page_public','posts_page_public','both_urls_https') ),true )) {
+$row[5]='attention';
+                }
+            } elseif ((is_int( $value )||is_float( $value ))&&$value>0&&$attention&&in_array( $key,$warnings,true )) {
+$row[5]='attention';
+            }
+            if ('config_file_present' === $key) {
+$row[2]=__( 'Only file presence was checked; contents are not read.','site-internals' );
+            }
+            if ('maintenance_present' === $key) {
+$row[2]=__( 'This marker is normally absent outside maintenance operations.','site-internals' );
+            }
         }
-        unset($row);
+        unset( $row );
         return $rows;
     }
 
     public static function groups(string $id,array $rows): array
     {
-        if (!$rows) return array();
-        $groups=self::GROUPS[$id]??(strpos($id,'health.')===0?array('Native result'=>array('native_check','native_status','active_network_test'),'Request observations'=>array('http_timeout_seconds','http_requests','request_intercepted','request_blocked')):array());
-        $remaining=array();foreach ($rows as $row) $remaining[$row[4]]=$row;
+        if (!$rows) {
+return array();
+        }
+        $groups=self::GROUPS[$id]??(strpos( $id,'health.' )===0?array('Native result'=>array('native_check','native_status','active_network_test'),'Request observations'=>array('http_timeout_seconds','http_requests','request_intercepted','request_blocked')):array());
+        $remaining=array();
+foreach ($rows as $row) {
+$remaining[$row[4]]=$row;
+        }
         $out=array();
         foreach ($groups as $title=>$keys) {
             $items=array();
-            foreach ($keys as $key) if (isset($remaining[$key])) { $items[]=$remaining[$key];unset($remaining[$key]); }
-            if ($items) $out[]=array('title'=>TextCatalog::get($title),'rows'=>$items);
+            foreach ($keys as $key) {
+if (isset( $remaining[$key] )) {
+$items[]=$remaining[$key];
+unset( $remaining[$key] ); }
+            }
+            if ($items) {
+$out[]=array('title'=>TextCatalog::get( $title ),'rows'=>$items);
+            }
         }
-        if ($remaining) $out[]=array('title'=>TextCatalog::get($out?'Other observations':'Measurements'),'rows'=>array_values($remaining));
+        if ($remaining) {
+$out[]=array('title'=>TextCatalog::get( $out?'Other observations':'Measurements' ),'rows'=>array_values( $remaining ));
+        }
         return $out;
     }
 }

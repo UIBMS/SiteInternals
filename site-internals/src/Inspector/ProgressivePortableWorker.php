@@ -1,7 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) exit;
+if ( ! defined( 'ABSPATH' )) {
+exit;
+}
 require_once __DIR__ . '/InspectionWorker.php';
 require_once __DIR__ . '/NativeStandards.php';
 require_once __DIR__ . '/QualityScore.php';
@@ -12,139 +14,206 @@ use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 /** Stable installed source as data. Each request stops at a committed work cursor. */
 final class ProgressivePortableWorker
 {
-	const OMITTED = array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow','Compatibility.cross_version');
+    const OMITTED = array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow','Compatibility.cross_version');
     /** PHP parser peak estimate, in bytes per source byte. */
     private const TOKEN_MEMORY_FACTOR = 512;
     /** Reserve memory for request state, scanner and report handling. */
     private const MEMORY_RESERVE = 16777216;
-	private const MINIMUM_HEADROOM = 8388608;
+    private const MINIMUM_HEADROOM = 8388608;
     /** No advertised PHP memory limit: use a conservative per-file safety estimate. */
     private const UNBOUNDED_HOST_HEADROOM = 134217728;
-	private const READ_CHUNK_BYTES = 65536;
-	private const HEADER_BYTES = 8192; // Native WordPress plugin header window.
+    private const READ_CHUNK_BYTES = 65536;
+    private const HEADER_BYTES = 8192; // Native WordPress plugin header window.
     private const DISCOVERY_SLICE = 64;
-	private const VERIFY_SLICE = 256;
-	private $until;
-	public function available(): bool
-	{
-		foreach (array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f)if ( ! is_callable( $f ))return false;
-		return PHP_INT_SIZE >= 8 && NativeStandards::available();
-	}
-	private static function need( bool $ok, string $why ): void
-	{
-		if ($ok)return;
-		switch ( $why ) {
-			case 'stale': throw new InspectionWorkerFailure( 'stale' );
-			case 'unsupported': throw new InspectionWorkerFailure( 'unsupported' );
-			case 'limited': throw new InspectionWorkerFailure( 'limited' );
-			case 'unavailable': throw new InspectionWorkerFailure( 'unavailable' );
-			default: throw new InspectionWorkerFailure( 'failed' );
-		}
-	}
-	public static function relative( string $path ): bool
-	{
-		return $path !== '' && strlen( $path ) <= 4096 && preg_match( '//u',$path ) === 1 && ! preg_match( '/[\x00-\x1f\x7f\\\\]/',$path )
-			&& ! array_intersect( explode( '/',$path ),array('','.','..') );
-	}
-	private static function meta( array $s ): array
-	{$out = array();foreach (array('dev','ino','mode','size','mtime','ctime','uid','gid','nlink') as $k)$out[ $k ] = $s[ $k ];return $out;}
-	private static function canonical( string $path ): bool
-	{clearstatcache( true,$path );$r = realpath( $path );return is_string( $r ) && str_replace( '\\','/',$r ) === $path;}
-	private static function path( array $target, string $relative ): string
-	{
-		if ( $target['single'] ) {
-			self::need( $relative === basename( $target['main'] ),'stale' );$p = $target['main'];} else {
-			self::need( $relative === '' || self::relative( $relative ),'unsupported' );$p = $target['scope'] . ($relative === '' ? '' : '/' . $relative);}
-			self::need( self::canonical( $p ),'stale' );return $p;
-	}
-	private static function entry( string $path, string $kind, array $stat ): array
-	{return array(
-		'path' => $path,
-		'type' => $kind,
-		'meta' => self::meta( $stat ),
-		'offset' => 0,
-		'cursor' => null,
-		'digest' => null,
-		'omitted' => false,
-		'verify_offset' => 0,
-		'verify_digest' => null
-	);}
-	public function root( array $target ): array
-	{
-		$p = $target['scope'];$s = FS::stat( $p );$kind = $target['single'] ? 'file' : 'directory';
-		self::need( $s !== null && FS::kind( $s ) === $kind && self::canonical( $p ),'unsupported' );
-		if ($kind === 'file')self::need( $s['nlink'] === 1,'unsupported' );
-		return self::entry( $target['single'] ? basename( $p ) : '',$kind,$s );
-	}
-	private function remaining(): bool{return hrtime( true ) < $this->until;}
-	private function directory( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
-	{
-		$p = self::path( $target,$e['path'] );$dir = @opendir( $p );self::need( is_resource( $dir ),'unsupported' );
-		$entries = array();$old = $e['offset'];$done = false;$seen = 0;
-		$digest = $e['digest'] ?? hash( 'sha256','directory' );
-		try {
+    private const VERIFY_SLICE = 256;
+    private $until;
+    public function available(): bool
+    {
+        foreach (array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f) {
+if ( ! is_callable( $f )) {
+return false;
+        }
+        }
+        return PHP_INT_SIZE >= 8 && NativeStandards::available();
+    }
+    private static function need( bool $ok, string $why ): void
+    {
+        if ($ok) {
+return;
+        }
+        switch ( $why ) {
+            case 'stale': 
+                throw new InspectionWorkerFailure( 'stale' );
+            case 'unsupported': 
+                throw new InspectionWorkerFailure( 'unsupported' );
+            case 'limited': 
+                throw new InspectionWorkerFailure( 'limited' );
+            case 'unavailable': 
+                throw new InspectionWorkerFailure( 'unavailable' );
+            default: 
+                throw new InspectionWorkerFailure( 'failed' );
+        }
+    }
+    public static function relative( string $path ): bool
+    {
+        return '' !== $path && strlen( $path ) <= 4096 && preg_match( '//u',$path ) === 1 && ! preg_match( '/[\x00-\x1f\x7f\\\\]/',$path )
+            && ! array_intersect( explode( '/',$path ),array('','.','..') );
+    }
+    private static function meta( array $s ): array
+    {
+$out = array();
+foreach (array('dev','ino','mode','size','mtime','ctime','uid','gid','nlink') as $k) {
+$out[ $k ] = $s[ $k ];
+    }return $out;}
+    private static function canonical( string $path ): bool
+    {
+clearstatcache( true,$path );
+$r = realpath( $path );
+return is_string( $r ) && str_replace( '\\','/',$r ) === $path;}
+    private static function path( array $target, string $relative ): string
+    {
+        if ( $target['single'] ) {
+            self::need( basename( $target['main'] ) === $relative,'stale' );
+$p = $target['main'];} else {
+            self::need( '' === $relative || self::relative( $relative ),'unsupported' );
+$p = $target['scope'] . ('' === $relative ? '' : '/' . $relative);}
+            self::need( self::canonical( $p ),'stale' );
+return $p;
+    }
+    private static function entry( string $path, string $kind, array $stat ): array
+    {
+return array(
+        'path' => $path,
+        'type' => $kind,
+        'meta' => self::meta( $stat ),
+        'offset' => 0,
+        'cursor' => null,
+        'digest' => null,
+        'omitted' => false,
+        'verify_offset' => 0,
+        'verify_digest' => null,
+    );}
+    public function root( array $target ): array
+    {
+        $p = $target['scope'];
+$s = FS::stat( $p );
+$kind = $target['single'] ? 'file' : 'directory';
+        self::need( null !== $s && FS::kind( $s ) === $kind && self::canonical( $p ),'unsupported' );
+        if ('file' === $kind) {
+self::need( 1 === $s['nlink'],'unsupported' );
+        }
+        return self::entry( $target['single'] ? basename( $p ) : '',$kind,$s );
+    }
+    private function remaining(): bool{
+return hrtime( true ) < $this->until;}
+    private function directory( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
+    {
+        $p = self::path( $target,$e['path'] );
+$dir = @opendir( $p );
+self::need( is_resource( $dir ),'unsupported' );
+        $entries = array();
+$old = $e['offset'];
+$done = false;
+$seen = 0;
+        $digest = $e['digest'] ?? hash( 'sha256','directory' );
+        try {
             // PHP has no portable persistent directory cookie. Replay the stable directory cursor without retaining a full list.
             for ( $i = 0;$i < $old;++$i ) {
-				self::need( readdir( $dir ) !== false,'stale' );}
-			while ( $seen < self::DISCOVERY_SLICE && ($seen === 0 || $this->remaining()) ) {
-				$name = readdir( $dir );if ( $name === false ) {
-					$done = true;break;}++$e['offset'];++$seen;$digest = hash( 'sha256',$digest . "\0" . $name );
-				if ($name === '.' || $name === '..')continue;
-				++$job['discovered'];$relative = $e['path'] === '' ? $name : $e['path'] . '/' . $name;
-				if ( ! self::relative( $relative ) ) {
-					++$job['unsafe'];continue;}
-				$stat = FS::stat( $p . '/' . $name );self::need( $stat !== null,'stale' );$kind = FS::kind( $stat );
-				if ( $stat['dev'] !== $job['device'] || ! in_array( $kind,array('directory','file'),true ) || ($kind === 'file' && $stat['nlink'] !== 1) ) {
-					++$job['unsafe'];continue;}
-				if ( $kind === 'directory' ) {
-					++$job['dirs_pending'];$entries[] = self::entry( $relative,$kind,$stat );} elseif ( strtolower( substr( $name,-4 ) ) === '.php' ) {
-					++$job['php_discovered'];$entries[] = self::entry( $relative,$kind,$stat );}
+                self::need( readdir( $dir ) !== false,'stale' );}
+            while ( $seen < self::DISCOVERY_SLICE && (0 === $seen || $this->remaining()) ) {
+                $name = readdir( $dir );if ( false === $name ) {
+                    $done = true;
+break;
+}++$e['offset'];
+++$seen;
+$digest = hash( 'sha256',$digest . "\0" . $name );
+                if ('.' === $name || '..' === $name) {
+continue;
+                }
+                ++$job['discovered'];
+$relative = '' === $e['path'] ? $name : $e['path'] . '/' . $name;
+                if ( ! self::relative( $relative ) ) {
+                    ++$job['unsafe'];
+continue;}
+                $stat = FS::stat( $p . '/' . $name );
+self::need( null !== $stat,'stale' );
+$kind = FS::kind( $stat );
+                if ( $stat['dev'] !== $job['device'] || ! in_array( $kind,array('directory','file'),true ) || ('file' === $kind && 1 !== $stat['nlink']) ) {
+                    ++$job['unsafe'];
+continue;}
+                if ( 'directory' === $kind ) {
+                    ++$job['dirs_pending'];
+$entries[] = self::entry( $relative,$kind,$stat );} elseif ( strtolower( substr( $name,-4 ) ) === '.php' ) {
+                    ++$job['php_discovered'];
+$entries[] = self::entry( $relative,$kind,$stat );}
                 // Non-PHP media and other assets are never opened or counted against source coverage.
             }
-		} finally {
-			closedir( $dir );}
-		self::need( self::canonical( $p ) && ($s = FS::stat( $p )) !== null && self::meta( $s ) === $e['meta'],'stale' );
-		$e['digest'] = $digest;$store->append( $job['token'],1,$entries );if ($done)--$job['dirs_pending'];return $done;
-	}
-	private static function memoryLimit(): int
-	{
-		$v = trim( (string)ini_get( 'memory_limit' ) );if ($v === '-1')return PHP_INT_MAX;
-		if ( ! preg_match( '/\A(\d+)\s*([KMG]?)\z/i',$v,$m ))return 0;
-		return (int)min(
-			PHP_INT_MAX,
-			(float)$m[1] * array(
-			'' => 1,
-			'K' => 1024,
-			'M' => 1048576,
-			'G' => 1073741824
-			)[ strtoupper( $m[2] ) ]
-		);
-	}
+        } finally {
+            closedir( $dir );}
+        $s = FS::stat( $p );
+        self::need( self::canonical( $p ) && null !== $s && self::meta( $s ) === $e['meta'], 'stale' );
+        $e['digest'] = $digest;
+$store->append( $job['token'],1,$entries );
+if ($done) {
+--$job['dirs_pending'];
+        }return $done;
+    }
+    private static function memoryLimit(): int
+    {
+        $v = trim( (string) ini_get( 'memory_limit' ) );
+if ('-1' === $v) {
+return PHP_INT_MAX;
+        }
+        if ( ! preg_match( '/\A(\d+)\s*([KMG]?)\z/i',$v,$m )) {
+return 0;
+        }
+        return (int) min(
+            PHP_INT_MAX,
+            (float) $m[1] * array(
+            '' => 1,
+            'K' => 1024,
+            'M' => 1048576,
+            'G' => 1073741824,
+            )[ strtoupper( $m[2] ) ]
+        );
+    }
     /** Conservative token-array peak estimate; single-source exceptions are disclosed, not whole-package cutoffs. */
     private static function fits( int $size ): bool
-	{
-		$limit = self::memoryLimit();$free = $limit === PHP_INT_MAX ? self::UNBOUNDED_HOST_HEADROOM : max( 0,$limit - memory_get_usage( true ) );
-		$headroom = max( 0,$free - self::MEMORY_RESERVE );
-		return $headroom >= self::MINIMUM_HEADROOM && $size >= 0 && $size <= intdiv( $headroom,self::TOKEN_MEMORY_FACTOR );
-	}
-	private static function read( array $target, array $e, bool $full ): string
-	{
-		$p = self::path( $target,$e['path'] );$st = FS::stat( $p );
-		self::need( $st !== null && FS::kind( $st ) === 'file' && $st['nlink'] === 1 && self::meta( $st ) === $e['meta'],'stale' );
+    {
+        $limit = self::memoryLimit();
+$free = PHP_INT_MAX === $limit ? self::UNBOUNDED_HOST_HEADROOM : max( 0,$limit - memory_get_usage( true ) );
+        $headroom = max( 0,$free - self::MEMORY_RESERVE );
+        return $headroom >= self::MINIMUM_HEADROOM && $size >= 0 && $size <= intdiv( $headroom,self::TOKEN_MEMORY_FACTOR );
+    }
+    private static function read( array $target, array $e, bool $full ): string
+    {
+        $p = self::path( $target,$e['path'] );
+$st = FS::stat( $p );
+        self::need( null !== $st && FS::kind( $st ) === 'file' && 1 === $st['nlink'] && self::meta( $st ) === $e['meta'],'stale' );
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
-        $handle = @fopen( $p,'rb' );self::need( is_resource( $handle ),'unsupported' );
-		try {
-			$start = fstat( $handle );self::need( is_array( $start ) && self::meta( $start ) === $e['meta'],'stale' );
-			$size = $full ? $e['meta']['size'] : min( $e['meta']['size'],self::HEADER_BYTES );$data = '';$dataLen = 0;
-			while ( $dataLen < $size ) {
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
-				$x = fread( $handle,min( self::READ_CHUNK_BYTES,$size - $dataLen ) );self::need( is_string( $x ) && $x !== '','stale' );$data .= $x;$dataLen = strlen( $data );}
-			$end = fstat( $handle );self::need( is_array( $end ) && self::meta( $end ) === $e['meta'],'stale' );
-		} finally {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
-			fclose( $handle );}
-		self::need( self::canonical( $p ) && ($s = FS::stat( $p )) !== null && self::meta( $s ) === $e['meta'],'stale' );return $data;
-	}
+        $handle = @fopen( $p,'rb' );
+self::need( is_resource( $handle ),'unsupported' );
+        try {
+            $start = fstat( $handle );
+self::need( is_array( $start ) && self::meta( $start ) === $e['meta'],'stale' );
+            $size = $full ? $e['meta']['size'] : min( $e['meta']['size'],self::HEADER_BYTES );
+$data = '';
+$dataLen = 0;
+            while ( $dataLen < $size ) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
+                $x = fread( $handle,min( self::READ_CHUNK_BYTES,$size - $dataLen ) );
+self::need( is_string( $x ) && '' !== $x,'stale' );
+$data .= $x;
+$dataLen = strlen( $data );}
+            $end = fstat( $handle );
+self::need( is_array( $end ) && self::meta( $end ) === $e['meta'],'stale' );
+        } finally {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
+            fclose( $handle );}
+        $s = FS::stat( $p );
+        self::need( self::canonical( $p ) && null !== $s && self::meta( $s ) === $e['meta'], 'stale' );
+return $data;
+    }
     /**
      * Verify the exact opened source descriptor with bounded memory. Unlike
      * parsing, hashing does not require the full file or token array in memory.
@@ -154,40 +223,41 @@ final class ProgressivePortableWorker
      * @return string SHA-256 digest.
      */
     private static function source_digest( array $target, array $entry ): string {
-		$path = self::path( $target, $entry['path'] );
-		$stat = FS::stat( $path );
-		self::need( null !== $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::meta( $stat ) === $entry['meta'], 'stale' );
+        $path = self::path( $target, $entry['path'] );
+        $stat = FS::stat( $path );
+        self::need( null !== $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::meta( $stat ) === $entry['meta'], 'stale' );
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Native descriptor identity and bounded reads are required.
         $handle = @fopen( $path, 'rb' );
-		self::need( is_resource( $handle ), 'unsupported' );
-		try {
-			$start = fstat( $handle );
-			self::need( is_array( $start ) && self::meta( $start ) === $entry['meta'], 'stale' );
-			$context = hash_init( 'sha256' );
-			$remaining = $entry['meta']['size'];
-			while ( $remaining > 0 ) {
+        self::need( is_resource( $handle ), 'unsupported' );
+        try {
+            $start = fstat( $handle );
+            self::need( is_array( $start ) && self::meta( $start ) === $entry['meta'], 'stale' );
+            $context = hash_init( 'sha256' );
+            $remaining = $entry['meta']['size'];
+            while ( $remaining > 0 ) {
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Hash verified source chunks without loading the complete source.
                 $part = fread( $handle, min( self::READ_CHUNK_BYTES, $remaining ) );
-				self::need( is_string( $part ) && '' !== $part, 'stale' );
-				hash_update( $context, $part );
-				$remaining -= strlen( $part );
-			}
-			$end = fstat( $handle );
-			self::need( is_array( $end ) && self::meta( $end ) === $entry['meta'], 'stale' );
-			$digest = hash_final( $context );
-		} finally {
+                self::need( is_string( $part ) && '' !== $part, 'stale' );
+                hash_update( $context, $part );
+                $remaining -= strlen( $part );
+            }
+            $end = fstat( $handle );
+            self::need( is_array( $end ) && self::meta( $end ) === $entry['meta'], 'stale' );
+            $digest = hash_final( $context );
+        } finally {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor.
             fclose( $handle );
-		}
-		self::need( self::canonical( $path ) && ( $stat = FS::stat( $path ) ) !== null && self::meta( $stat ) === $entry['meta'], 'stale' );
-		return $digest;
-	}
+        }
+        $stat = FS::stat( $path );
+        self::need( self::canonical( $path ) && null !== $stat && self::meta( $stat ) === $entry['meta'], 'stale' );
+        return $digest;
+    }
 
-	private static function header( string $data, string $key ): string
-	{
-		$data = str_replace( "\r","\n",substr( $data,0,self::HEADER_BYTES ) );
-		return preg_match( '/^(?:[ \t]*<\?php)?[ \t\/*#@]*' . preg_quote( $key,'/' ) . ':(.*)$/im',$data,$m ) ? trim( preg_replace( '/\s*(?:\*\/|\?>).*/','',$m[1] ) ) : '';
-	}
+    private static function header( string $data, string $key ): string
+    {
+        $data = str_replace( "\r","\n",substr( $data,0,self::HEADER_BYTES ) );
+        return preg_match( '/^(?:[ \t]*<\?php)?[ \t\/*#@]*' . preg_quote( $key,'/' ) . ':(.*)$/im',$data,$m ) ? trim( preg_replace( '/\s*(?:\*\/|\?>).*/','',$m[1] ) ) : '';
+    }
 
     /**
      * Read a direct literal dependency within the same verified plugin root.
@@ -201,170 +271,233 @@ final class ProgressivePortableWorker
      * @return array|null Pure return-function summaries.
      */
     private function dependency_summary( array $target, array &$entry, array $job, string $relative ): ?array {
-		if ( $target['single'] || ! self::relative( $relative ) || '.php' !== strtolower( substr( $relative, -4 ) ) ) {
-			return null;
-		}
-		$directory = dirname( $entry['path'] );
-		$relative = '.' === $directory ? $relative : $directory . '/' . $relative;
-		if ( ! self::relative( $relative ) || $relative === $entry['path'] ) {
-			return null;
-		}
+        if ( $target['single'] || ! self::relative( $relative ) || '.php' !== strtolower( substr( $relative, -4 ) ) ) {
+            return null;
+        }
+        $directory = dirname( $entry['path'] );
+        $relative = '.' === $directory ? $relative : $directory . '/' . $relative;
+        if ( ! self::relative( $relative ) || $relative === $entry['path'] ) {
+            return null;
+        }
         // Bound each optional proof, not the plugin scan. Keep the existing work-row contract.
         $entry['dependencies'] = $entry['dependencies'] ?? array();
-		if ( count( $entry['dependencies'] ) >= 16 || strlen( $relative ) > 512 ) {
-			return null;
-		}
-		try {
-			$path = self::path( $target, $relative );
-			$stat = FS::stat( $path );
-			if ( ! $stat || 'file' !== FS::kind( $stat ) || $stat['dev'] !== $job['device'] || 1 !== $stat['nlink'] || ! self::fits( $stat['size'] ) ) {
-				return null;
-			}
-			$data = self::read( $target, self::entry( $relative, 'file', $stat ), true );
+        if ( count( $entry['dependencies'] ) >= 16 || strlen( $relative ) > 512 ) {
+            return null;
+        }
+        try {
+            $path = self::path( $target, $relative );
+            $stat = FS::stat( $path );
+            if ( ! $stat || 'file' !== FS::kind( $stat ) || $stat['dev'] !== $job['device'] || 1 !== $stat['nlink'] || ! self::fits( $stat['size'] ) ) {
+                return null;
+            }
+            $data = self::read( $target, self::entry( $relative, 'file', $stat ), true );
             // A cross-file proof cannot rely on syntax the installed parser rejects.
             token_get_all( $data, TOKEN_PARSE );
-			$context = new Source_Context( $data );
-			$summary = $context->summaries();
-			$entry['dependencies'][ $relative ] = hash( 'sha256', $data );
-			return $summary;
-		} catch ( \Throwable $exception ) {
-			return null;
-		}
-	}
+            $context = new Source_Context( $data );
+            $summary = $context->summaries();
+            $entry['dependencies'][ $relative ] = hash( 'sha256', $data );
+            return $summary;
+        } catch ( \Throwable $exception ) {
+            return null;
+        }
+    }
 
     /** Verify every dependency digest before any assessment is committed. */
     private function verify_dependencies( array $target, array $entry ): void {
-		foreach ( $entry['dependencies'] ?? array() as $relative => $digest ) {
-			$path = self::path( $target, $relative );
-			$stat = FS::stat( $path );
-			self::need( $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'], 'stale' );
-			self::need( is_string( $digest ) && hash_equals( $digest, self::source_digest( $target, self::entry( $relative, 'file', $stat ) ) ), 'stale' );
-		}
-	}
-	private function file( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
-	{
-		$fits = self::fits( $e['meta']['size'] );$data = self::read( $target,$e,$fits );
-		if ( strpos( $e['path'],'/' ) === false && self::header( $data,'Plugin Name' ) !== '' ) {
-			self::need( $e['path'] === basename( $target['main'] ) && self::header( $data,'Version' ) === $target['version'],'stale' );$job['main_seen'] = true;
-			self::need( PHP_Compatibility::version_id( self::header( $data,'Requires PHP' ) ) === ($job['php_minimum'] ?? null),'stale' );
-			self::need( PHP_Compatibility::wp_version_id( self::header( $data, 'Requires at least' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
-		}
-		if ( ! $fits ) {
+        foreach ( $entry['dependencies'] ?? array() as $relative => $digest ) {
+            $path = self::path( $target, $relative );
+            $stat = FS::stat( $path );
+            self::need( $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'], 'stale' );
+            self::need( is_string( $digest ) && hash_equals( $digest, self::source_digest( $target, self::entry( $relative, 'file', $stat ) ) ), 'stale' );
+        }
+    }
+    private function file( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
+    {
+        $fits = self::fits( $e['meta']['size'] );
+$data = self::read( $target,$e,$fits );
+        if ( strpos( $e['path'],'/' ) === false && self::header( $data,'Plugin Name' ) !== '' ) {
+            self::need( basename( $target['main'] ) === $e['path'] && self::header( $data,'Version' ) === $target['version'],'stale' );
+$job['main_seen'] = true;
+            self::need( PHP_Compatibility::version_id( self::header( $data,'Requires PHP' ) ) === ($job['php_minimum'] ?? null),'stale' );
+            self::need( PHP_Compatibility::wp_version_id( self::header( $data, 'Requires at least' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
+        }
+        if ( ! $fits ) {
             // Never drop findings already committed for an interrupted file: a later request can try again with sufficient memory.
-            self::need( $e['cursor'] === null,'limited' );$e['omitted'] = true;++$job['skipped'];return true;
-		}
-		$digest = hash( 'sha256',$data );self::need( $e['digest'] === null || hash_equals( $e['digest'],$digest ),'stale' );$e['digest'] = $digest;
+            self::need( null === $e['cursor'],'limited' );
+$e['omitted'] = true;
+++$job['skipped'];
+return true;
+        }
+        $digest = hash( 'sha256',$data );
+self::need( null === $e['digest'] || hash_equals( $e['digest'],$digest ),'stale' );
+$e['digest'] = $digest;
         // Reuse only an authenticated, unexpired analysis for this exact path, source and engine.
         $cache = ($store instanceof NativeProgressiveStore || $store instanceof ParallelInspectionStore) ? $store->analysisCache() : null;
         // Cross-file proofs depend on other source digests, not just this file.
         // Never reuse a classified result for a file containing an include or require.
-        if (false !== stripos( $data,'require' ) || false !== stripos( $data,'include' ))$cache = null;
-		$key = InspectionAnalysisCache::key( $job['file'],$e['path'],$digest,$job['php_minimum'] ?? null,$job['wp_minimum'] ?? null );
-		$cached = $cache ? $cache->get( $key,$e['path'] ) : null;
-		if ( $cached !== null ) {
-			$facts = $cached['facts'];$findings = $cached['rows'];++$job['cache_hits'];} else {
-			try {
-				NativeStandards::prepare();} catch ( \Throwable $exception ) {
-				throw new InspectionWorkerFailure( 'unavailable' );}
-				if ( ! self::fits( $e['meta']['size'] ) ) {
-					$e['omitted'] = true;++$job['skipped'];return true;}
+        if (false !== stripos( $data,'require' ) || false !== stripos( $data,'include' )) {
+$cache = null;
+        }
+        $key = InspectionAnalysisCache::key( $job['file'],$e['path'],$digest,$job['php_minimum'] ?? null,$job['wp_minimum'] ?? null );
+        $cached = $cache ? $cache->get( $key,$e['path'] ) : null;
+        if ( null !== $cached ) {
+            $facts = $cached['facts'];
+$findings = $cached['rows'];
+++$job['cache_hits'];} else {
+            try {
+                NativeStandards::prepare();} catch ( \Throwable $exception ) {
+                throw new InspectionWorkerFailure( 'unavailable' );}
+                if ( ! self::fits( $e['meta']['size'] ) ) {
+                    $e['omitted'] = true;
+++$job['skipped'];
+return true;}
             // A single PHP file is the atomic unit for upstream static rules.
             try {
-					$facts = [];
-					$findings = QualityRules::inspect( $data,$e['path'],$facts );
-					if ( ! $facts['syntax'])$findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) );
-					$context = new Source_Context( $data,function( string $relative )use( $target, &$e, $job ){return $this->dependency_summary( $target,$e,$job,$relative );} );
-					$minimum = $job['php_minimum'] ?? null;
-					$findings = array_merge( $findings,PHP_Compatibility::inspect( $context,$e['path'],$minimum,$job['wp_minimum'] ?? null ) );
-					$facts['context_checked'] = ! $facts['syntax'];
-					$facts['compatibility_checked'] = $minimum !== null;
-					$findings = FindingAssessment::classify( $data,$findings,$context );
-				} catch ( \Throwable $exception ) {
-					$e['omitted'] = true;++$job['skipped'];return true;}
-				if ($cache)$cache->put( $key,$facts,$findings );
-			}
-			QualityScore::collect( $job,$facts,$findings,$e['path'],$digest );
-			$store->append( $job['token'],2,$findings );
-			foreach ( $findings as $f ) {
-				if ($f['type'] === 'error')++$job['errors'];else ++$job['warnings'];}
-			++$job['php_files'];$job['bytes'] += $e['meta']['size'];
-			return true;
-	}
-	private function validate( array $target, array &$e ): bool
-	{
-		$p = self::path( $target,$e['path'] );$st = FS::stat( $p );self::need( $st !== null && self::meta( $st ) === $e['meta'],'stale' );
-		if ( $e['type'] === 'file' ) {
-			if ( ! $e['omitted'] || is_string( $e['digest'] ) ) {
-				self::need( is_string( $e['digest'] ) && hash_equals( $e['digest'], self::source_digest( $target, $e ) ), 'stale' );
-			}
-			$this->verify_dependencies( $target,$e );
-			return true;
-		}
+                    $facts = array();
+                    $findings = QualityRules::inspect( $data,$e['path'],$facts );
+                    if ( ! $facts['syntax']) {
+$findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) );
+                    }
+                    $context = new Source_Context(
+                        $data,
+                        function ( string $relative ) use ( $target, &$e, $job ) {
+                        return $this->dependency_summary( $target,$e,$job,$relative );
+                        } 
+                    );
+                    $minimum = $job['php_minimum'] ?? null;
+                    $findings = array_merge( $findings,PHP_Compatibility::inspect( $context,$e['path'],$minimum,$job['wp_minimum'] ?? null ) );
+                    $facts['context_checked'] = ! $facts['syntax'];
+                    $facts['compatibility_checked'] = null !== $minimum;
+                    $findings = FindingAssessment::classify( $data,$findings,$context );
+                } catch ( \Throwable $exception ) {
+                    $e['omitted'] = true;
+++$job['skipped'];
+return true;}
+                if ($cache) {
+$cache->put( $key,$facts,$findings );
+                }
+            }
+            QualityScore::collect( $job,$facts,$findings,$e['path'],$digest );
+            $store->append( $job['token'],2,$findings );
+            foreach ( $findings as $f ) {
+                if ('error' === $f['type']) {
+++$job['errors'];
+} else {
+++$job['warnings'];
+}}
+            ++$job['php_files'];
+$job['bytes'] += $e['meta']['size'];
+            return true;
+    }
+    private function validate( array $target, array &$e ): bool
+    {
+        $p = self::path( $target,$e['path'] );
+$st = FS::stat( $p );
+self::need( null !== $st && self::meta( $st ) === $e['meta'],'stale' );
+        if ( 'file' === $e['type'] ) {
+            if ( ! $e['omitted'] || is_string( $e['digest'] ) ) {
+                self::need( is_string( $e['digest'] ) && hash_equals( $e['digest'], self::source_digest( $target, $e ) ), 'stale' );
+            }
+            $this->verify_dependencies( $target,$e );
+            return true;
+        }
         // Re-enumerate directory names in bounded slices as well as checking metadata;
         // catches same-second additions/removals that coarse stat timestamps may miss.
-        $dir = @opendir( $p );self::need( is_resource( $dir ),'unsupported' );$done = false;
-		$digest = $e['verify_digest'] ?? hash( 'sha256','directory' );
-		try {
-			for ( $i = 0;$i < $e['verify_offset'];++$i ) {
-				self::need( readdir( $dir ) !== false,'stale' );}
-			for ( $n = 0;$n < self::VERIFY_SLICE;++$n ) {
-				if ( $n > 0 && ! $this->remaining() ) {
-					break;
-				}
-				$name = readdir( $dir );if ( $name === false ) {
-					$done = true;break;}
-				++$e['verify_offset'];self::need( $e['verify_offset'] <= $e['offset'],'stale' );$digest = hash( 'sha256',$digest . "\0" . $name );
-			}
-		} finally {
-			closedir( $dir );}
-		self::need( self::canonical( $p ) && ($st = FS::stat( $p )) !== null && self::meta( $st ) === $e['meta'],'stale' );
-		$e['verify_digest'] = $digest;
-		if ($done)self::need( $e['verify_offset'] === $e['offset'] && hash_equals( $e['digest'],$digest ),'stale' );
-		return $done;
-	}
-	public function advance( array $target, array &$job, ProgressiveWorkStore $store ): void
-	{
-		self::need( PHP_Compatibility::version_id( (string)($target['requires_php'] ?? '') ) === ($job['php_minimum'] ?? null),'stale' );
-		self::need( PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
+        $dir = @opendir( $p );
+self::need( is_resource( $dir ),'unsupported' );
+$done = false;
+        $digest = $e['verify_digest'] ?? hash( 'sha256','directory' );
+        try {
+            for ( $i = 0;$i < $e['verify_offset'];++$i ) {
+                self::need( readdir( $dir ) !== false,'stale' );}
+            for ( $n = 0;$n < self::VERIFY_SLICE;++$n ) {
+                if ( $n > 0 && ! $this->remaining() ) {
+                    break;
+                }
+                $name = readdir( $dir );if ( false === $name ) {
+                    $done = true;
+break;}
+                ++$e['verify_offset'];
+self::need( $e['verify_offset'] <= $e['offset'],'stale' );
+$digest = hash( 'sha256',$digest . "\0" . $name );
+            }
+        } finally {
+            closedir( $dir );}
+        $st = FS::stat( $p );
+        self::need( self::canonical( $p ) && null !== $st && self::meta( $st ) === $e['meta'], 'stale' );
+        $e['verify_digest'] = $digest;
+        if ($done) {
+self::need( $e['verify_offset'] === $e['offset'] && hash_equals( $e['digest'],$digest ),'stale' );
+        }
+        return $done;
+    }
+    public function advance( array $target, array &$job, ProgressiveWorkStore $store ): void
+    {
+        self::need( PHP_Compatibility::version_id( (string) ($target['requires_php'] ?? '') ) === ($job['php_minimum'] ?? null),'stale' );
+        self::need( PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
         // Report active PHP scan time, excluding pauses, cleanup and final verification.
-        $started = hrtime( true );$scanning = $job['phase'] === 'scan';
-		try {
+        $started = hrtime( true );
+$scanning = 'scan' === $job['phase'];
+        try {
         // Request budget, not a scan lifetime/size limit. Commit each bounded unit.
-        $seconds = (int)ini_get( 'max_execution_time' );
+        $seconds = (int) ini_get( 'max_execution_time' );
         // Size work to the host request window, not the total inspection duration.
         $budget = $seconds > 0 ? min( 20.0,max( 0.5,$seconds * 0.65 ) ) : 15.0;
-			$this->until = hrtime( true ) + (int)($budget * 1000000000);
-			if ( $job['phase'] === 'cleanup' ) {
-				for ( $i = 0;;++$i ) {
-					if ($store->cleanup( $job['token'] ))break;if ($i >= 5 || ! $this->remaining())return;}
-				$root = $this->root( $target );self::need( $root['meta'] === $job['root_meta'],'stale' );
-				$store->append( $job['token'],1,array($root) );$job['phase'] = 'scan';return;
-			}
-			self::need( $this->root( $target )['meta'] === $job['root_meta'],'stale' );
+            $this->until = hrtime( true ) + (int) ($budget * 1000000000);
+            if ( 'cleanup' === $job['phase'] ) {
+                for ( $i = 0;;++$i ) {
+                    if ($store->cleanup( $job['token'] )) {
+break;
+                    }if ($i >= 5 || ! $this->remaining()) {
+return;
+                    }}
+                $root = $this->root( $target );
+self::need( $root['meta'] === $job['root_meta'],'stale' );
+                $store->append( $job['token'],1,array($root) );
+$job['phase'] = 'scan';
+return;
+            }
+            self::need( $this->root( $target )['meta'] === $job['root_meta'],'stale' );
         // Time and per-file memory bound the request. Finding count no longer drives SQL work.
         for ( $n = 0;$n < self::VERIFY_SLICE;++$n ) {
-				if ( $n > 0 && ! $this->remaining() ) {
-					break;
-				}
-				$verify = $job['phase'] === 'verify';$r = $store->next( $job['token'],$verify,$verify ? $job['verify_after'] : 0 );
-				if ( $r === null ) {
-					if ( ! $verify ) {
-						self::need( $job['main_seen'],'stale' );$job['phase'] = 'verify';return;}
-					$job['assessment'] = QualityScore::finish( $job,time() );unset( $job['quality'] );
-					$job['phase'] = 'done';$job['state'] = 'incomplete';return;
-				}
-				$e = $r['entry'];$p = self::path( $target,$e['path'] );$stat = FS::stat( $p );self::need( $stat !== null && self::meta( $stat ) === $e['meta'],'stale' );
-				if ( $verify ) {
-					$before = $e;$done = $this->validate( $target,$e );
-					if ($e['type'] === 'directory' && $before !== $e)$store->update( $job['token'],$r['id'],$e,true );
-					if ( ! $done)continue;
-					$job['verify_after'] = $r['id'];continue;
-				}
-				$done = $e['type'] === 'directory' ? $this->directory( $target,$e,$job,$store ) : $this->file( $target,$e,$job,$store );
-				$store->update( $job['token'],$r['id'],$e,$done );
-			}
-		} finally {
-			if ($scanning)$job['scan_ms'] += (int)round( (hrtime( true ) - $started) / 1000000 );}
-	}
+                if ( $n > 0 && ! $this->remaining() ) {
+                    break;
+                }
+                $verify = 'verify' === $job['phase'];
+$r = $store->next( $job['token'],$verify,$verify ? $job['verify_after'] : 0 );
+                if ( null === $r ) {
+                    if ( ! $verify ) {
+                        self::need( $job['main_seen'],'stale' );
+$job['phase'] = 'verify';
+return;}
+                    $job['assessment'] = QualityScore::finish( $job,time() );
+unset( $job['quality'] );
+                    $job['phase'] = 'done';
+$job['state'] = 'incomplete';
+return;
+                }
+                $e = $r['entry'];
+$p = self::path( $target,$e['path'] );
+$stat = FS::stat( $p );
+self::need( null !== $stat && self::meta( $stat ) === $e['meta'],'stale' );
+                if ( $verify ) {
+                    $before = $e;
+$done = $this->validate( $target,$e );
+                    if ('directory' === $e['type'] && $before !== $e) {
+$store->update( $job['token'],$r['id'],$e,true );
+                    }
+                    if ( ! $done) {
+continue;
+                    }
+                    $job['verify_after'] = $r['id'];
+continue;
+                }
+                $done = 'directory' === $e['type'] ? $this->directory( $target,$e,$job,$store ) : $this->file( $target,$e,$job,$store );
+                $store->update( $job['token'],$r['id'],$e,$done );
+            }
+        } finally {
+            if ($scanning) {
+$job['scan_ms'] += (int) round( (hrtime( true ) - $started) / 1000000 );
+            }}
+    }
 }
-

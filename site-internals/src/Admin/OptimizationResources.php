@@ -1,9 +1,12 @@
 <?php
 namespace UIBMS\WPInternals\Admin;
-if (!defined('ABSPATH')) exit;
-require_once dirname(__DIR__).'/Optimization/Settings.php';
-require_once dirname(__DIR__).'/Optimization/Scope.php';
-require_once dirname(__DIR__).'/Support/RequestInput.php';
+
+if (!defined( 'ABSPATH' )) {
+exit;
+}
+require_once dirname( __DIR__ ).'/Optimization/Settings.php';
+require_once dirname( __DIR__ ).'/Optimization/Scope.php';
+require_once dirname( __DIR__ ).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Optimization\Settings;
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -12,29 +15,50 @@ final class OptimizationResources
 {
     public static function permitted(): bool
     {
-        return current_user_can('manage_options')&&current_user_can('view_site_health_checks')&&!is_multisite();
+        return current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )&&!is_multisite();
     }
 
     public static function pages(string $search=''): array
     {
-        $posts=get_posts(array('post_type'=>\UIBMS\WPInternals\Optimization\Scope::types(),'post_status'=>'publish','has_password'=>false,'numberposts'=>50,
-            's'=>$search,'orderby'=>'title','order'=>'ASC','no_found_rows'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false));
+        $posts=get_posts(
+            array('post_type'=>\UIBMS\WPInternals\Optimization\Scope::types(),'post_status'=>'publish','has_password'=>false,'numberposts'=>50,
+            's'=>$search,
+            'orderby'=>'title',
+            'order'=>'ASC',
+            'no_found_rows'=>true,
+            'update_post_meta_cache'=>false,
+            'update_post_term_cache'=>false,)
+        );
         $rows=array();
-        foreach ($posts as $post) if (Settings::page((int)$post->ID)!==null) $rows[]=array('value'=>(string)$post->ID,'label'=>($post->post_title?$post->post_title:sprintf(
+        foreach ($posts as $post) {
+if (Settings::page( (int) $post->ID )!==null) {
+$rows[]=array('value'=>(string) $post->ID,'label'=>($post->post_title?$post->post_title:sprintf(
                     /* translators: WordPress post ID of a published item without a title. */
-                    __('Content %d','site-internals'),$post->ID)).' — '.get_post_type_object($post->post_type)->labels->singular_name);
+    __( 'Content %d','site-internals' ),
+    $post->ID
+)).' — '.get_post_type_object( $post->post_type )->labels->singular_name,);
+        }
+        }
         return $rows;
     }
 
     public static function handle(): void
     {
-        if (!self::permitted()) {wp_send_json_error(array('message'=>__('Access restricted.','site-internals')),403);return;}
-        if (!RequestInput::checkPostNonce('wpi_opt_resources','wpi_opt_resource_nonce')) return;
-        $kind=RequestInput::post('kind','');
-        if ($kind==='pages') {
-            $search=RequestInput::post('search','');
-            if (!is_string($search)||strlen($search)>100) {wp_send_json_error(array(),400);return;}
-            wp_send_json_success(self::pages($search));
-        } else wp_send_json_error(array(),400);
+        if (!self::permitted()) {
+wp_send_json_error( array('message'=>__( 'Access restricted.','site-internals' )),403 );
+return;}
+        if (!RequestInput::checkPostNonce( 'wpi_opt_resources','wpi_opt_resource_nonce' )) {
+return;
+        }
+        $kind=RequestInput::post( 'kind','' );
+        if ('pages' === $kind) {
+            $search=RequestInput::post( 'search','' );
+            if (!is_string( $search )||strlen( $search )>100) {
+wp_send_json_error( array(),400 );
+return;}
+            wp_send_json_success( self::pages( $search ) );
+        } else {
+wp_send_json_error( array(),400 );
+        }
     }
 }

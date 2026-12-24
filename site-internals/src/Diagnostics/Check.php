@@ -1,7 +1,7 @@
 <?php
 namespace UIBMS\WPInternals\Diagnostics;
 
-if (!defined('ABSPATH')) {
+if (!defined( 'ABSPATH' )) {
     exit;
 }
 

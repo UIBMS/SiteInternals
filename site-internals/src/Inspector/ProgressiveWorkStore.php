@@ -1,7 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) exit;
+if ( ! defined( 'ABSPATH' )) {
+exit;
+}
 require_once __DIR__ . '/InspectionJobStore.php';
 
 /** Private per-inspection work rows. No source bytes or retained report history. */

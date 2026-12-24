@@ -1,7 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) exit;
+if ( ! defined( 'ABSPATH' )) {
+exit;
+}
 require_once dirname( __DIR__ ) . '/Diagnostics/CoreReportStore.php';
 
 /** Single installation-scoped private claim; no findings/history persistence. */

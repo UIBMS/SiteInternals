@@ -1,7 +1,8 @@
 <?php
 namespace UIBMS\WPInternals\Automation;
 
-if (!defined('ABSPATH')) { exit; }
+if (!defined( 'ABSPATH' )) {
+exit; }
 
 use UIBMS\WPInternals\Diagnostics\Check;
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
@@ -14,14 +15,21 @@ final class ScheduledCoreCheck implements Check
     private $grant;
     public function __construct(string $id,array $grant)
     {
-        if(!in_array($id,State::PROFILES['wordpress'],true))throw new \InvalidArgumentException('Unsupported scheduled Core check');
-        $this->id=$id;$this->grant=$grant;
+        if (!in_array( $id,State::PROFILES['wordpress'],true )) {
+throw new \InvalidArgumentException( 'Unsupported scheduled Core check' );
+        }
+        $this->id=$id;
+$this->grant=$grant;
     }
-    public function id(): string {return $this->id;}
-    public function available(): bool {return Grant::valid($this->grant);}
+    public function id(): string {
+return $this->id;}
+    public function available(): bool {
+return Grant::valid( $this->grant );}
     public function run(): Finding
     {
-        if(!$this->available())return new Finding($this->id,'restricted','prerequisite_unavailable','engine','site','unknown',array());
-        return (new CoreAudit($this->id))->run();
+        if (!$this->available()) {
+return new Finding( $this->id,'restricted','prerequisite_unavailable','engine','site','unknown',array() );
+        }
+        return (new CoreAudit( $this->id ))->run();
     }
 }

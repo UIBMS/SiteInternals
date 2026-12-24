@@ -1,7 +1,8 @@
 <?php
 namespace UIBMS\WPInternals\Diagnostics;
 
-if (!defined('ABSPATH')) { exit; }
+if (!defined( 'ABSPATH' )) {
+exit; }
 
 /** Bundled dated upstream reference; never fetch or execute remote rules. */
 final class Lifecycle
@@ -18,40 +19,46 @@ final class Lifecycle
         '8.5' => array(20271231, 20291231), '8.6' => array(20281231, 20301231),
     );
     const MARIADB_END = array('10.5'=>20250624, '10.6'=>20260706, '10.11'=>20280216,
-        '11.4'=>20290529, '11.8'=>20280604, '12.3'=>20290612);
+        '11.4'=>20290529, '11.8'=>20280604, '12.3'=>20290612,);
 
     public static function fresh(\DateTimeImmutable $day): bool
     {
-        $utc = $day->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d');
-        $review = new \DateTimeImmutable(self::REVIEWED, new \DateTimeZone('UTC'));
-        return $utc >= self::REVIEWED && $utc <= $review->modify('+' . self::VALID_DAYS . ' days')->format('Y-m-d');
+        $utc = $day->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
+        $review = new \DateTimeImmutable( self::REVIEWED, new \DateTimeZone( 'UTC' ) );
+        return $utc >= self::REVIEWED && $utc <= $review->modify( '+' . self::VALID_DAYS . ' days' )->format( 'Y-m-d' );
     }
 
     public static function php(int $version, \DateTimeImmutable $day): array
     {
-        $branch = intdiv($version, 10000) . '.' . intdiv($version % 10000, 100);
+        $branch = intdiv( $version, 10000 ) . '.' . intdiv( $version % 10000, 100 );
         $data = array('php_version_id'=>$version, 'reference_date'=>self::REVIEWED_NUMBER);
-        if (!self::fresh($day)) { return array('not_verified','runtime_reference_stale',$data); }
-        if (!isset(self::PHP_DATES[$branch])) { return array('not_verified','runtime_lifecycle_unknown',$data); }
+        if (!self::fresh( $day )) {
+return array('not_verified','runtime_reference_stale',$data); }
+        if (!isset( self::PHP_DATES[$branch] )) {
+return array('not_verified','runtime_lifecycle_unknown',$data); }
         list($active, $end) = self::PHP_DATES[$branch];
-        $today = (int) $day->setTimezone(new \DateTimeZone('UTC'))->format('Ymd');
+        $today = (int) $day->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Ymd' );
         $data['security_end'] = $end;
-        if ($today > $end) { return array('warning','runtime_php_eol',$data); }
-        $near = (int) $day->setTimezone(new \DateTimeZone('UTC'))->modify('+90 days')->format('Ymd');
-        if ($near >= $end) { return array('warning','runtime_php_near_eol',$data); }
+        if ($today > $end) {
+return array('warning','runtime_php_eol',$data); }
+        $near = (int) $day->setTimezone( new \DateTimeZone( 'UTC' ) )->modify( '+90 days' )->format( 'Ymd' );
+        if ($near >= $end) {
+return array('warning','runtime_php_near_eol',$data); }
         return array('information',$today > $active ? 'runtime_php_security_only' : 'runtime_php_active',$data);
     }
 
     public static function database(array $data, \DateTimeImmutable $day): array
     {
         $data['reference_date'] = self::REVIEWED_NUMBER;
-        if (!self::fresh($day)) { return array('not_verified','runtime_reference_stale',$data); }
-        $major = $data['major']; $minor = $data['minor'];
+        if (!self::fresh( $day )) {
+return array('not_verified','runtime_reference_stale',$data); }
+        $major = $data['major'];
+$minor = $data['minor'];
         $branch = $major . '.' . $minor;
         if ($data['mariadb_reported']) {
-            if (isset(self::MARIADB_END[$branch])) {
+            if (isset( self::MARIADB_END[$branch] )) {
                 $data['community_end'] = self::MARIADB_END[$branch];
-                $today = (int) $day->setTimezone(new \DateTimeZone('UTC'))->format('Ymd');
+                $today = (int) $day->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Ymd' );
                 return $today > $data['community_end'] ? array('warning','runtime_mariadb_eol',$data) : array('information','runtime_mariadb_maintained',$data);
             }
             // Other release series and distribution/vendor contracts are unknown.
@@ -59,6 +66,6 @@ final class Lifecycle
         }
         // DatabaseCheck identifies only a MySQL-compatible server, not Oracle MySQL.
         // A numeric baseline comparison is not an authoritative vendor EOL verdict.
-        return array('information',($major < 8 || ($major === 8 && $minor < 4)) ? 'runtime_database_below_baseline' : 'runtime_database_vendor_unknown',$data);
+        return array('information',($major < 8 || (8 === $major && $minor < 4)) ? 'runtime_database_below_baseline' : 'runtime_database_vendor_unknown',$data);
     }
 }

@@ -1,7 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) exit;
+if ( ! defined( 'ABSPATH' )) {
+exit;
+}
 
 /** Consistent bounded-progress failure codes; no diagnostic paths or source. */
 final class InspectionWorkerFailure extends \RuntimeException
@@ -12,5 +14,6 @@ final class InspectionWorkerFailure extends \RuntimeException
 		$this->reason = in_array( $reason,array('unavailable','limited','unsupported','stale','failed'),true ) ? $reason : 'failed';
 		parent::__construct( 'Inspection worker ' . $this->reason );
 	}
-	public function reason(): string{return $this->reason;}
+	public function reason(): string{
+return $this->reason;}
 }

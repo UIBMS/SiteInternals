@@ -1,7 +1,9 @@
 <?php
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) exit;
+if ( ! defined( 'ABSPATH' )) {
+exit;
+}
 
 /**
  * Internal trusted worker boundary, not a WordPress extension point.
@@ -31,4 +33,3 @@ interface InspectionWorker
 
 require_once __DIR__ . '/InspectionWorkerFailure.php';
 require_once __DIR__ . '/UnavailableWorker.php';
-
