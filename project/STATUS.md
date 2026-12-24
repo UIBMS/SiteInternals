@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-24. Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -8,17 +8,19 @@ Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-RESET-HISTORY, v0.0.124 — explicit reset accepts obsolete/invalid historical job state while protecting active jobs |
-| Main / demo branch plugin version | 0.0.124 on `main` and `demo/btcy-eu` (promotion commit `8df5fcff5b20ab6ec916075eb35aa0a942a73a8c`); product tree `9693d9a447293d408b6d5afb9d56c42e4dfc7422`. |
-| Software PRs | [#391](https://github.com/UIBMS/SiteInternals/pull/391) merged; exact demo promotion. |
-| Applicable validation | Owner-authorized isolated [PHP 7.4 / MySQL 8 proof](https://github.com/UIBMS/SiteInternals/actions/runs/51405233539): six PHP lint checks, nine regression passes. No routine CI, new Plugin Check run or live scan. |
-| Live demo | [Workflow 51405582036](https://github.com/UIBMS/SiteInternals/actions/runs/51405582036): installed and active 0.0.124; preservation gate stopped on changed rating timestamps. Subsequent read-only browser confirmed active 0.0.124, 16 unrated and one provisional rating. Full preservation and successful live reset not verified. |
-| Latest software handover | [PCI-RESET-HISTORY](handovers/PCI-RESET-HISTORY-2026-12-23.md) |
+| Latest software batch | PCI-DESIGN v0.0.125 — responsive Inspector, compact quality and real activity messages |
+| Main / demo branch plugin version | 0.0.125 on `main` and `demo/btcy-eu` (promotion commit `bc4fc72af7cd72ba9596884f9056777ce36d9ea1`); product tree `6e5693164a9fafef982cd0933adcdf42f1fb729a`. |
+| Software PRs | [#393](https://github.com/UIBMS/SiteInternals/pull/393) merged; exact reviewed promotion. |
+| Applicable validation | Local PHP 7.4 lint, JS syntax, isolated Chromium 320/390/600/1000/1280px rendered fixture and full/partial/unavailable modal/saved-report UI proofs. No routine CI, full Plugin Check, live scan or reset. |
+| Live demo | [Workflow 51533398252, job 159264849401](https://github.com/UIBMS/SiteInternals/actions/runs/51533398252/job/159264849401): verified active 0.0.125 at 07:14:09 UTC, existing settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
+| Latest software handover | [PCI-DESIGN](handovers/PCI-DESIGN-2026-12-24.md) |
 | Current Plugin Inspector work | Model 3.1 penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-DESIGN v0.0.125: owner-approved Inspector presentation corrections, three scoped passes released together; native desktop table becomes stacked rows on narrow workspace, no overlap; long plugin name separated from modal action, content-sized scroll log, compact grade/methodology, two-column filters, aligned report actions. Actual phase and saved-report/assessment messages with full/partial/unavailable distinctions and final counters. No scanning, scoring, storage, authorization or export logic change. Local rendered Chromium and focused UI proofs passed; authenticated deployment verified active and saved rating/settings preservation. Physical-device acceptance and previous report I/O fault remain open. [Handover](handovers/PCI-DESIGN-2026-12-24.md).
 
 - PCI-RESET-HISTORY v0.0.124: owner-authorized live reset on v0.0.123 reproduced the `restricted` receipt before deletion. Corrected reset-specific job validation to protect recognizable unexpired active leases but permit obsolete expired/malformed job cleanup. Exclusive site gate, nonce/capability and private report safety retained; typed failure receipts. Disposable MySQL regression passed. v0.0.124 installed and confirmed active; final deployment preservation comparison stopped on changed rating stamps. Exact host cause and successful live reset remain unverified. [Handover](handovers/PCI-RESET-HISTORY-2026-12-23.md).
 
@@ -174,7 +176,7 @@ Snapshot: 2026-12-23. Canonical on `main`. Verify live GitHub state before actin
 
 Resume exactly one CFG-04 retention/history review from the [CFG-03 checkpoint](handovers/CFG-03-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Preserve existing records and fixed safety ceilings; any setting that could delete existing history or permit unsafe storage growth requires explicit owner approval. Re-read latest main; do not overlap an unfinished batch. No unapproved software or explicitly held batches promoted; approved software batches always deploy to btcy.eu under existing safeguards.
 
-Owner verifies Settings > Plugin Inspector > Reset all ratings on v0.0.124; confirm all saved rating stamps and retained reports disappear. No second assistant-initiated reset without separate approval. Owner refreshes the updated Plugins page, evaluates the progress dialog and explicit minimize/reopen, manually reinspects Kadence Blocks or another selected plugin, reopens the saved report after reload, and tries JSONL/assessment export. If the private storage issue recurs, capture typed reason from scan activity; original host-specific fault remains unverified. Prior stored scores remain; historical missing findings cannot be reconstructed without a new inspection. Existing active legacy sessions remain on their format until completed. Owner may evaluate other plugins, grade boxes, model 3.1 and report speed. No assistant-initiated live scan or reset. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
+Owner verifies the mobile Inspector presentation and, when ready, Settings > Plugin Inspector > Reset all ratings on v0.0.125; confirm all saved rating stamps and retained reports disappear. No second assistant-initiated reset without separate approval. Owner refreshes the updated Plugins page, evaluates the progress dialog and explicit minimize/reopen, manually reinspects Kadence Blocks or another selected plugin, reopens the saved report after reload, and tries JSONL/assessment export. If the private storage issue recurs, capture typed reason from scan activity; original host-specific fault remains unverified. Prior stored scores remain; historical missing findings cannot be reconstructed without a new inspection. Existing active legacy sessions remain on their format until completed. Owner may evaluate other plugins, grade boxes, model 3.1 and report speed. No assistant-initiated live scan or reset. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
 ## Record maintenance
 
