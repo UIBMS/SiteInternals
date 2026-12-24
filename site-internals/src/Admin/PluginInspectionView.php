@@ -139,6 +139,7 @@ final class PluginInspectionView
                 'wp_nonce_capability_context'=>__('Separate terminating capability and nonce checks precede this operation.','site-internals'),
                 'wp_prepared_query'=>__('The query is traced to a literal template with matching prepared placeholders.','site-internals'),
                 'wp_callback_review'=>__('A WordPress callback registration is recognized; other entry points and authorization still require review.','site-internals'),
+                'wp_core_polyfill' => __( 'WordPress core supplies this PHP function for the declared minimum WordPress release.', 'site-internals' ),
                 'php_version_guard'=>__('A directly verified version or function-availability guard protects this API call.','site-internals'),
                 'deterministic_static'=>__('Directly verifiable static observation.','site-internals'),
                 'documented_review'=>__('Documented exception; contextual verification is still required.','site-internals'),
