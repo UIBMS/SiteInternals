@@ -134,7 +134,7 @@ final class FindingAssessment
     /** Check whether this static observation is itself determinate, not whether an exploit is possible. */
     private static function confirmed(array $row,string $category): bool
     {
-        if(in_array($row['code'],['UIBMS.PHP.Syntax','UIBMS.PHP.DuplicateArrayKey','UIBMS.Maintainability.MixedIndexes','UIBMS.Maintainability.MixedKeyTypes'],true))return true;
+        if(in_array($row['code'],['UIBMS.PHP.Syntax','UIBMS.PHP.DuplicateArrayKey'],true))return true;
         if($category==='wordpress'&&in_array($row['code'],['WordPress.WP.I18n.MissingArg','WordPress.WP.I18n.TextDomainMismatch','WordPress.WP.I18n.NonSingularStringLiteralText'],true))return true;
         return $category==='conventions'&&preg_match('/^(?:WordPress|Generic|Squiz|PSR[0-9]+|PEAR|Universal|NormalizedArrays)\.(?:NamingConventions|Files\.LineLength|Files\.FileName|WhiteSpace|Formatting)\./',$row['code']);
     }
