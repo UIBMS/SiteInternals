@@ -78,6 +78,8 @@ final class NativeStandards
         'WordPress.WhiteSpace.ObjectOperatorSpacing',
         'WordPress.WhiteSpace.OperatorSpacing'
     );
+    /** Number of files in the exact pinned upstream tree (not a scan limit). */
+    private const TREE_FILE_COUNT = 606;
     private const TREE_SHA256='21f9c109686b52311bd240c31c18ef867741bdcefc41623e8070097f68028dfb';
     private static $root;
     private static $profiles;
@@ -106,7 +108,7 @@ final class NativeStandards
             if($entry->isDir())continue;
             $path=InspectionScratch::canonical($entry->getPathname());
             $st=lstat($path);
-            if(!$entry->isFile()||!$st||$st['nlink']!==1||count($files)>=606)throw new \RuntimeException('Unexpected library entry');
+            if(!$entry->isFile()||!$st||$st['nlink']!==1||count($files)>=self::TREE_FILE_COUNT)throw new \RuntimeException('Unexpected library entry');
             $rel=substr($path,strlen($dir)+1);
             $hash=hash_file('sha256',$path);
             if(!is_string($hash))throw new \RuntimeException('Library digest unavailable');
@@ -114,7 +116,7 @@ final class NativeStandards
         }
         ksort($files,SORT_STRING);
         $ctx=hash_init('sha256');foreach($files as $rel=>$digest)hash_update($ctx,$rel."\0".$digest."\n");
-        if(count($files)!==606||!hash_equals(self::TREE_SHA256,hash_final($ctx)))throw new \RuntimeException('Bundled library digest mismatch');
+        if(count($files)!==self::TREE_FILE_COUNT||!hash_equals(self::TREE_SHA256,hash_final($ctx)))throw new \RuntimeException('Bundled library digest mismatch');
     }
 
     private static function boot(): void
@@ -210,7 +212,11 @@ final class NativeStandards
                         if(!is_string($id)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$id)||!is_string($message))throw new \RuntimeException('Invalid upstream finding');
                         // Match the existing storage and export contract. Never include a path from PHPCS.
                         $message=preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',' ',$message);
-                        if(!is_string($message)||$message===''||strlen($message)>4096||preg_match('//u',$message)!==1)throw new \RuntimeException('Invalid upstream finding');
+                        // The report writer preserves non-UTF-8 diagnostic bytes and streams long findings.
+                        // A lengthy message must not invalidate every observation in the source file.
+                        if ( ! is_string( $message ) || '' === $message ) {
+                            throw new \RuntimeException( 'Invalid upstream finding' );
+                        }
                         // The profiles can use different tab widths. Keep the
                         // scanner's original column and its coordinate system.
                         $tab_width = (int) $config->tabWidth;
