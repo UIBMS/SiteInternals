@@ -37,9 +37,16 @@ classify_db( '<?php function metadata($table) { global $wpdb; $wpdb->get_results
 classify_db( '<?php function v($key) { global $wpdb; $wpdb->get_var($wpdb->prepare("SELECT option_value FROM %i WHERE option_name = %s", $wpdb->options, $key)); }', '$wpdb->get_var', $cache, 'context_required' );
 classify_db( '<?php final class T { const K="owned"; static function read(){ global $wpdb; $wpdb->get_var($wpdb->prepare("SELECT option_value FROM %i WHERE option_name = %s",$wpdb->options,self::K)); } static function write($next,$old){global $wpdb;$wpdb->query($wpdb->prepare("UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s",$wpdb->options,$next,self::K,$old));}}', '$wpdb->get_var', $cache, 'native_raw_cas_read' );
 classify_db( '<?php final class T { const K="owned"; const OTHER="other"; static function read(){ global $wpdb; $wpdb->get_var($wpdb->prepare("SELECT option_value FROM %i WHERE option_name = %s",$wpdb->options,self::OTHER)); } static function write($next,$old){global $wpdb;$wpdb->query($wpdb->prepare("UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s",$wpdb->options,$next,self::K,$old));}}', '$wpdb->get_var', $cache, 'context_required' );
-classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", \base64_decode($raw,true) ?: \'\'); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'strict_binary_unpack_fallback' );
-classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", \base64_decode($raw,false) ?: \'\'); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'context_required' );
+classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", (string) \base64_decode($raw,true)); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'strict_binary_unpack_cast' );
+classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", (string) \base64_decode($raw,false)); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'context_required' );
 classify_db( '<?php namespace Fixture; function decode($raw){ return \base64_decode($raw,true); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'context_required' );
+$schema = '<?php final class Owned { static function tables(){global $wpdb;return array("records"=>$wpdb->prefix . "fixture_records");} static function create(){$tables=self::tables();$name=$tables["records"];\dbDelta(array("CREATE TABLE $name (id bigint)"));} ';
+$reader = 'static function read(){global $wpdb;$tables=self::tables();$wpdb->get_row($wpdb->prepare("SELECT id FROM %i WHERE id = %d",$tables["records"],1));}}';
+classify_db( $schema . $reader, '$wpdb->get_row', $direct, 'native_custom_table_read' );
+classify_db( str_replace('fixture_records','posts',$schema) . $reader, '$wpdb->get_row', $direct, 'context_required' );
+classify_db( str_replace('dbDelta','notDbDelta',$schema) . $reader, '$wpdb->get_row', $direct, 'context_required' );
+classify_db( $schema . str_replace('$wpdb->get_row','$tables["records"] = $wpdb->posts; $wpdb->get_row',$reader), '$wpdb->get_row', $direct, 'context_required' );
+classify_db( $schema . 'static function remove(){global $wpdb;$tables=self::tables();$wpdb->query($wpdb->prepare("DROP TABLE IF EXISTS %i",$tables["records"]));}}', '$wpdb->query', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'context_required' );
 echo "PASS: positive and adversarial database and binary fixtures.\n";
 if ( empty( $argv[1] ) ) { exit; }
 $player = realpath( $argv[1] );
@@ -55,7 +62,12 @@ foreach ( $files as $file ) {
     $facts = array();
     $rows = QualityRules::inspect( $source,$path,$facts );
     if ( ! $facts['syntax'] ) { $rows = array_merge( $rows,NativeStandards::inspect($source,$path) ); }
-    $context = new Source_Context( $source );
+    $context = new Source_Context( $source, static function ( $relative ) use ( $file, $player ) {
+      $dependency = realpath(dirname($file->getPathname()) . '/' . $relative);
+      if ( ! $dependency || 0 !== strpos($dependency, $player . DIRECTORY_SEPARATOR) || ! is_file($dependency) || is_link($dependency) ) { return null; }
+      $data=file_get_contents($dependency); token_get_all($data,TOKEN_PARSE);
+      return (new Source_Context($data))->summaries();
+    });
     $rows = array_merge( $rows, PHP_Compatibility::inspect( $context,$path,$job['php_minimum'],$job['wp_minimum'] ) );
     $facts['context_checked'] = true;
     $facts['compatibility_checked'] = true;

@@ -606,7 +606,7 @@ final class Source_Context {
 	 * @return array Pure return function summaries, no inspected source text.
 	 */
 	public function summaries(): array {
-		return $this->functions;
+		return $this->functions + array( '@database_schema' => ( new Database_Proof( $this ) )->schema_summary() );
 	}
 
 	/**
@@ -1046,7 +1046,7 @@ final class Source_Context {
 
 	/**
 	 * Prove strict decoding is used solely as input to unsigned-byte unpacking.
-	 * An empty string fallback preserves rejection of invalid input without coercion.
+	 * An explicit string cast converts a failed decode to empty input; the caller checks length.
 	 *
 	 * @param int $index Scanner token.
 	 * @return string|null Evidence basis.
@@ -1075,7 +1075,7 @@ final class Source_Context {
 			return null;
 		}
 		$data = $unpack['args'][1];
-		if ( $data[0] !== $start ) {
+		if ( $data[0] + 1 !== $start || T_STRING_CAST !== $this->id( $data[0] ) ) {
 			return null;
 		}
 		// Use the closing delimiter of the inner call's own parenthesis.
@@ -1084,8 +1084,7 @@ final class Source_Context {
 		if ( $decode_end <= $open ) {
 			return null;
 		}
-		$tail = array_slice( $this->parts, $decode_end + 1, $data[1] - $decode_end - 1 );
-		return array( '?', ':', "''" ) === $tail ? 'strict_binary_unpack_fallback' : null;
+		return $decode_end + 1 === $data[1] ? 'strict_binary_unpack_cast' : null;
 	}
 
 	/**
@@ -1096,6 +1095,15 @@ final class Source_Context {
 	 */
 	public function proof( array $row ): ?string {
 		$index = $this->position( $row );
+		// PHPCS may report the identifier immediately after a namespace separator.
+		if ( null === $index && 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' === $row['code'] && $row['column'] > 1 ) {
+			$adjusted = $row;
+			--$adjusted['column'];
+			$token = $this->position( $adjusted );
+			if ( null !== $token && '\\base64_decode' === ( $this->parts[ $token ] ?? '' ) ) {
+				$index = $token;
+			}
+		}
 		if ( null === $index || $this->uncertain_at( $index ) ) {
 			return null;
 		}
@@ -1114,7 +1122,8 @@ final class Source_Context {
 				return $this->binary_unpack_proof( $index );
 			case 'WordPress.DB.DirectDatabaseQuery.DirectQuery':
 			case 'WordPress.DB.DirectDatabaseQuery.NoCaching':
-				$this->database_proof = $this->database_proof ?? new Database_Proof( $this );
+			case 'WordPress.DB.DirectDatabaseQuery.SchemaChange':
+				$this->database_proof = $this->database_proof ?? new Database_Proof( $this, $this->dependency );
 				return $this->database_proof->proof( $index, $row['code'] );
 		}
 		return null;
