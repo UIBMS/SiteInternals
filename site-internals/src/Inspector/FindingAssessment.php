@@ -33,7 +33,8 @@ final class FindingAssessment
         if ($code==='UIBMS.PHP.Syntax') return 'php_validation';
         if (preg_match('/Security|Nonce|Sanitiz|EscapeOutput|PreparedSQL|Unescaped|ValidatedInput|Unsafe|Unserializ|RestrictedFunction|ForbiddenFunctions|DisallowRequest/i',$code)) return 'security';
         if (preg_match('/Performance|CronInterval|Cache|DirectDatabaseQuery|SlowDB|PostsPerPage|NoPaging|RemoteRequest/i',$code)) return 'performance';
-        if (preg_match('/PHPCompatibility|Deprecated|RemovedFunction|RemovedExtension|NewPHP/i',$code)) return 'compatibility';
+        if (preg_match('/^WordPress\.WP\.Deprecated/i',$code)) return 'wordpress';
+        if (preg_match('/PHPCompatibility|RemovedFunction|RemovedExtension|NewPHP|^Generic\.PHP\.[^.]*Deprecated/i',$code)) return 'compatibility';
         if (preg_match('/NamingConventions|FileName|LineLength|Formatting|Whitespace|WhiteSpace|Commenting|Documentation|Spacing|Indentation|MixedIndexes|MixedKeyTypes/i',$code)) return 'conventions';
         if (preg_match('/^UIBMS\.PHP\.|Maintainability|Complexity|Nesting|FunctionLength|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError|DeadCode/i',$code)) return 'maintainability';
         return 'wordpress';
@@ -167,6 +168,9 @@ final class FindingAssessment
             $proof=$context->proof($row);
             if(!$proof&&$doc&&$context->legacy_proof_allowed($row))$proof=self::exception($row,$lines[$at]??[]);
             if(!$proof&&strpos($code,'UIBMS.PHPCompatibility.')===0&&($row['context_basis']??'')==='php_version_guard')$proof='php_version_guard';
+            if ( ! $proof && 'UIBMS.PHPCompatibility.IntroducedFunction' === $code && 'wp_core_polyfill' === ( $row['context_basis'] ?? '' ) ) {
+                $proof = 'wp_core_polyfill';
+            }
             unset($row['context_basis']);
             $row['status']=$proof?'exception':(self::confirmed($row,$row['category'])?'confirmed':'review');
             if($proof)$row['level']='informational';
