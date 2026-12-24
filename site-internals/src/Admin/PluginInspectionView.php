@@ -36,8 +36,12 @@ final class PluginInspectionView
                 <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr($key); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled(!$eligible); ?>><?php $icon('search'); ?><span data-wpi-inspect-label><?php echo esc_html($saved?__('Inspect again','site-internals'):__('Inspect plugin','site-internals')); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html($eligible?($saved?PluginQuality::rating($saved,$version)['rating_status']:__('Not inspected','site-internals')):($supported?__('Plugin identity unsupported','site-internals'):__('Inspection unavailable','site-internals'))); ?></small><button type="button" class="wpi-plugin-small-action" data-wpi-inspect-progress hidden><?php esc_html_e('View progress','site-internals'); ?></button></div>
             </div>
             <dialog class="wpi-inspect-dialog" data-wpi-inspect-dialog aria-labelledby="wpi-inspect-dialog-title-<?php echo esc_attr($key); ?>">
-                <header class="wpi-inspect-dialog-header"><div><h2 id="wpi-inspect-dialog-title-<?php echo esc_attr($key); ?>"><?php esc_html_e('Plugin Inspector','site-internals'); ?></h2><strong><?php echo esc_html($name); ?></strong> <span class="wpi-muted"><?php echo esc_html($version); ?></span></div><button type="button" class="wpi-plugin-small-action" data-wpi-inspect-minimize><?php esc_html_e('Minimize','site-internals'); ?></button></header>
-                <div class="wpi-inspect-dialog-body"><p data-wpi-inspect-dialog-status role="status" aria-live="polite"></p><progress data-wpi-inspect-meter max="100" aria-label="<?php esc_attr_e('PHP files processed','site-internals'); ?>"></progress><p class="wpi-muted" data-wpi-inspect-dialog-counts></p><div tabindex="0" role="log" aria-live="off" aria-label="<?php esc_attr_e('Inspection messages','site-internals'); ?>" class="wpi-inspect-log" data-wpi-inspect-log></div><p class="wpi-muted"><?php esc_html_e('Minimizing this window does not stop the inspection.','site-internals'); ?></p></div>
+                <header class="wpi-inspect-dialog-header">
+                    <h2 id="wpi-inspect-dialog-title-<?php echo esc_attr($key); ?>"><?php esc_html_e('Plugin Inspector','site-internals'); ?></h2>
+                    <button type="button" class="wpi-plugin-small-action" data-wpi-inspect-minimize><?php esc_html_e('Minimize','site-internals'); ?></button>
+                    <div class="wpi-inspect-dialog-identity"><strong><?php echo esc_html($name); ?></strong> <span class="wpi-muted"><?php echo esc_html($version); ?></span></div>
+                </header>
+                <div class="wpi-inspect-dialog-body"><p data-wpi-inspect-dialog-status role="status" aria-live="polite"></p><progress data-wpi-inspect-meter max="100" aria-label="<?php esc_attr_e('PHP files processed','site-internals'); ?>"></progress><p class="wpi-muted" data-wpi-inspect-dialog-counts></p><div tabindex="0" role="log" aria-live="off" aria-label="<?php esc_attr_e('Inspection messages','site-internals'); ?>" class="wpi-inspect-log" data-wpi-inspect-log></div><p class="wpi-muted" data-wpi-inspect-dialog-hint><?php esc_html_e('Minimizing this window does not stop the inspection.','site-internals'); ?></p></div>
             </dialog>
             <?php if($eligible): ?>
                 <p class="wpi-muted" data-wpi-inspect-mode-note><?php esc_html_e('Native PHP analysis using the bundled WordPress Coding Standards and Plugin Check static rules. No plugin code is executed.','site-internals'); ?></p>
@@ -75,9 +79,9 @@ final class PluginInspectionView
                         </select>
                     </div>
                 </div>
-                <div class="wpi-inspect-table-wrap" data-wpi-inspect-detail><table class="wpi-inspect-table">
-                    <thead><tr><th scope="col"><?php esc_html_e('Category / severity / status','site-internals'); ?></th><th scope="col"><?php esc_html_e('Finding','site-internals'); ?></th><th scope="col"><?php esc_html_e('File / line','site-internals'); ?></th></tr></thead>
-                    <tbody data-wpi-inspect-rows></tbody>
+                <div class="wpi-inspect-table-wrap" data-wpi-inspect-detail><table class="wpi-inspect-table" role="table" aria-label="<?php esc_attr_e('Findings','site-internals'); ?>">
+                    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><?php esc_html_e('Category / severity / status','site-internals'); ?></th><th scope="col" role="columnheader"><?php esc_html_e('Finding','site-internals'); ?></th><th scope="col" role="columnheader"><?php esc_html_e('File / line','site-internals'); ?></th></tr></thead>
+                    <tbody role="rowgroup" data-wpi-inspect-rows></tbody>
                 </table></div>
                 <div class="wpi-inspect-pagination" data-wpi-inspect-detail>
                     <span class="wpi-muted" data-wpi-inspect-range role="status" aria-live="polite"></span>
@@ -144,6 +148,12 @@ final class PluginInspectionView
             /* translators: %1$s number of evaluated PHP files, %2$s number of findings. */
             'progress'=>__('Inspecting… %1$s PHP files · %2$s findings','site-internals'),
             'verifying'=>__('Verifying inspected source…','site-internals'),
+            'discovering'=>__('Discovering and analyzing PHP source files…','site-internals'),
+            'analyzing'=>__('Analyzing PHP source against enabled static rules…','site-internals'),
+            'assessment_saved'=>__('Quality assessment saved.','site-internals'),
+            'report_saved'=>__('Detailed report saved; available to view and export.','site-internals'),
+            /* translators: %1$s number of evaluated PHP files, %2$s observed findings. */
+            'dialog_counts'=>__('%1$s PHP files evaluated · %2$s observations','site-internals'),
             'preparing_storage'=>__('Preparing this plugin’s inspection…','site-internals'),
             /* translators: %1$s processed files, %2$s total discovered PHP files (only when known), %3$s findings. */
             'progress_total'=>__('Inspecting… %1$s / %2$s PHP files · %3$s findings','site-internals'),
