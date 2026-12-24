@@ -1,4 +1,10 @@
 <?php
+/**
+ * Scheduler definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Automation;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,17 +21,46 @@ final class Scheduler
     const MAX_CALLBACK_QUERIES=200;
     const MAX_CALLBACK_MS=2000;
     const MAX_CALLBACK_MEMORY=8388608;
+    /**
+     * Store.
+     *
+     * @return Store
+     */
     private static function store(): Store {
  global $wpdb;
 return new Store( $wpdb ); }
+    /**
+     * Hook.
+     *
+     * @param string $kind Kind.
+     * @return string
+     */
     private static function hook(string $kind): string {
 return 'event' === $kind?self::HOOK:self::DIGEST;}
+    /**
+     * Retired.
+     *
+     * @param string $kind Kind.
+     * @return string
+     */
     private static function retired(string $kind): string {
 return 'event' === $kind?'retired':'retired_digest';}
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     private static function permitted(): bool {
 return current_user_can( 'manage_options' );}
 
-    /** Invalidate before touching the native event. Retain failed cleanup correlation. */
+    /**
+     * Invalidate before touching the native event. Retain failed cleanup correlation.
+     *
+     * @param Store  $store Store.
+     * @param array  $s S.
+     * @param string $kind Kind.
+     * @return bool
+     */
     private static function retire(Store $store,array &$s,string $kind): bool
     {
         $key=self::retired( $kind );
@@ -54,6 +89,15 @@ return false;
 $store->save( $s );
         return true;
     }
+    /**
+     * Arm.
+     *
+     * @param Store    $store Store.
+     * @param array    $s S.
+     * @param string   $kind Kind.
+     * @param int|null $at At.
+     * @return bool
+     */
     private static function arm(Store $store,array &$s,string $kind,?int $at): bool
     {
         if (!self::retire( $store,$s,$kind )) {
@@ -76,6 +120,13 @@ return true;
         self::retire( $store,$s,$kind );
         return false;
     }
+    /**
+     * Next digest.
+     *
+     * @param array $s S.
+     * @param int   $now Now.
+     * @return int|null
+     */
     private static function nextDigest(array $s,int $now): ?int
     {
         if (!$s['mail']['enabled']) {
@@ -83,11 +134,26 @@ return null;
         }
         return max( $now+State::MAIL_GAP,$s['mail']['last_attempt']+State::MAIL_GAP );
     }
+    /**
+     * Matches.
+     *
+     * @param array  $s S.
+     * @param string $kind Kind.
+     * @param string $token Token.
+     * @param int    $now Now.
+     * @return bool
+     */
     private static function matches(array $s,string $kind,string $token,int $now): bool
     {
         $e=$s[$kind];
         return null !== $e&&hash_equals( $e['token'],$token )&&$e['at']<=$now;
     }
+    /**
+     * Revoke.
+     *
+     * @param array  $p P.
+     * @param string $outcome Outcome.
+     */
     private static function revoke(array &$p,string $outcome): void
     {
         $p['enabled']=false;
@@ -98,6 +164,12 @@ $p['generation']='';
         $p['due']=0;
 $p['outcome']=$outcome;
     }
+    /**
+     * Revoke mail.
+     *
+     * @param array  $m M.
+     * @param string $outcome Outcome.
+     */
     private static function revokeMail(array &$m,string $outcome): void
     {
         $m['enabled']=false;
@@ -108,7 +180,15 @@ $m['generation']='';
 $m['fingerprint']='';
 $m['outcome']=$outcome;
     }
-    /** Explicit configuration; disabled profiles never create a native event. */
+    /**
+     * Explicit configuration; disabled profiles never create a native event.
+     *
+     * @param string   $profile Profile.
+     * @param bool     $enabled Enabled.
+     * @param int      $hours Hours.
+     * @param int|null $first First.
+     * @return string
+     */
     public static function configure(string $profile,bool $enabled,int $hours,?int $first=null): string
     {
         if (!self::permitted()||!isset( State::PROFILES[$profile] )||$hours<State::MIN_HOURS||$hours>State::MAX_HOURS) {
@@ -150,6 +230,12 @@ return 'saved';
         } catch (\Throwable $e) {
 return 'restricted';}
     }
+    /**
+     * Severity.
+     *
+     * @param string $severity Severity.
+     * @return string
+     */
     public static function severity(string $severity): string
     {
         if (!self::permitted()||!in_array( $severity,array('warning','critical'),true )) {
@@ -168,6 +254,13 @@ return self::store()->exclusive(
 } catch (\Throwable $e) {
 return 'restricted';}
     }
+    /**
+     * Configure mail.
+     *
+     * @param bool   $enabled Enabled.
+     * @param string $confirmation Confirmation.
+     * @return string
+     */
     public static function configureMail(bool $enabled,string $confirmation=''): string
     {
         if (!self::permitted()) {
@@ -214,6 +307,13 @@ return 'saved';
         } catch (\Throwable $e) {
 return 'restricted';}
     }
+    /**
+     * Mark.
+     *
+     * @param string $id Id.
+     * @param string $state State.
+     * @return string
+     */
     public static function mark(string $id,string $state): string
     {
         if (!self::permitted()||!State::validToken( $id )||!in_array( $state,array('read','dismissed'),true )) {
@@ -229,7 +329,11 @@ return self::store()->exclusive(
 );} catch (\Throwable $e) {
 return 'restricted';}
     }
-    /** Recovery is explicit. Never reauthorize a revoked account or replay a claimed occurrence. */
+    /**
+     * Recovery is explicit. Never reauthorize a revoked account or replay a claimed occurrence.
+     *
+     * @return string
+     */
     public static function reconcile(): string
     {
         if (!self::permitted()) {
@@ -282,7 +386,13 @@ return 'saved';
         } catch (\Throwable $e) {
 return 'restricted';}
     }
-    /** Native callback only, exact persisted event, no current-user impersonation. */
+    /**
+     * Native callback only, exact persisted event, no current-user impersonation.
+     *
+     * @param mixed $token Token.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     public static function dispatch($token): string
     {
         $context=Collector::context();
@@ -423,7 +533,12 @@ return 'restricted';
         } catch (\Throwable $e) {
 return 'restricted';}
     }
-    /** Claim once, release SQL locks before transport, then record observed outcome. */
+    /**
+     * Claim once, release SQL locks before transport, then record observed outcome.
+     *
+     * @param mixed $token Token.
+     * @return string
+     */
     public static function digest($token): string
     {
         if (Collector::context()===null||!State::validToken( $token )) {
@@ -518,7 +633,11 @@ $outcome='unknown';}
         } catch (\Throwable $e) {
 return 'restricted';}
     }
-    /** Read-only admin snapshot. Invalid or missing events are displayed, never repaired on GET. */
+    /**
+     * Read-only admin snapshot. Invalid or missing events are displayed, never repaired on GET.
+     *
+     * @return array
+     */
     public static function read(): array
     {
         if (!self::permitted()) {
@@ -559,7 +678,11 @@ $mailStatus='overdue';
         } catch (\Throwable $e) {
 return array('storage'=>'restricted');}
     }
-    /** Native activation/deactivation: invalidate without creating tables or enumerating sites. */
+    /**
+     * Native activation/deactivation: invalidate without creating tables or enumerating sites.
+     *
+     * @param bool $networkWide Network wide.
+     */
     public static function lifecycle(bool $networkWide): void
     {
         try {

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Php performance definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -24,10 +30,18 @@ final class PhpPerformance
         'advisor'=>array('Upgrade advisor',array('runtime.database_advisor')),
     );
 
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
  return InfrastructureCollector::permitted(); }
 
+    /**
+     * Handle sample.
+     */
     public static function handleSample(): void
     {
         nocache_headers();
@@ -55,7 +69,9 @@ return; }
         wp_send_json_success( array('version'=>Menu::VERSION,'sample'=>$sample) );
     }
 
-    /** Read stored statistics and native runtime status, never record this request. */
+    /**
+     * Read stored statistics and native runtime status, never record this request.
+     */
     public static function handleReport(): void
     {
         nocache_headers();
@@ -94,6 +110,12 @@ $report['date_labels'][$at]=DateDisplay::format( $at );}
 wp_send_json_error( array('code'=>'unavailable'),503 );}
     }
 
+    /**
+     * Status text.
+     *
+     * @param string $status Status.
+     * @return string
+     */
     private static function statusText(string $status): string
     {
         $labels=array('healthy'=>__( 'Healthy','site-internals' ),'information'=>__( 'Information','site-internals' ),
@@ -102,6 +124,13 @@ wp_send_json_error( array('code'=>'unavailable'),503 );}
         return $labels[$status]??__( 'Not verified','site-internals' );
     }
 
+    /**
+     * Summary.
+     *
+     * @param array $ids Ids.
+     * @param array $records Records.
+     * @return string
+     */
     private static function summary(array $ids,array $records): string
     {
         $parts=array();
@@ -148,6 +177,14 @@ return count( array_intersect( $ids,array_keys( $records ) ) )?__( 'Recorded; re
         return implode( ' · ',array_unique( $parts ) );
     }
 
+    /**
+     * Record.
+     *
+     * @param string   $id Id.
+     * @param array    $records Records.
+     * @param callable $status Status.
+     * @param callable $explain Explain.
+     */
     private static function record(string $id,array $records,callable $status,callable $explain): void
     {
         if (!isset( $records[$id] )) { ?>
@@ -197,6 +234,14 @@ $groups[2][]=array($name,__( 'Not verified','site-internals' ),__( 'No observati
         <?php
     }
 
+    /**
+     * Render.
+     *
+     * @param array    $findings Findings.
+     * @param callable $form Form.
+     * @param callable $status Status.
+     * @param callable $explain Explain.
+     */
     public static function render(array $findings,callable $form,callable $status,callable $explain): void
     {
         require_once dirname( __DIR__ ).'/Diagnostics/Engine.php';
@@ -247,6 +292,11 @@ self::record( $id,$records,$status,$explain );}
         <?php
     }
 
+    /**
+     * Meter.
+     *
+     * @param string $key Key.
+     */
     private static function meter(string $key): void
     {
         $labels=array('workers'=>array('PHP workers','Existing FPM workers'),
@@ -263,6 +313,11 @@ self::record( $id,$records,$status,$explain );}
         <?php
     }
 
+    /**
+     * Group icon.
+     *
+     * @param string $key Key.
+     */
     private static function groupIcon(string $key): void
     {
         switch ($key) {

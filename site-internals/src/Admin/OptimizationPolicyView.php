@@ -1,4 +1,10 @@
 <?php
+/**
+ * Optimization policy view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,13 +18,28 @@ use UIBMS\WPInternals\Optimization\PolicySettings as Policy;
 use UIBMS\WPInternals\Optimization\Settings;
 use UIBMS\WPInternals\Support\RequestInput;
 
+/**
+ * Optimization policy view class.
+ */
 final class OptimizationPolicyView
 {
+    /**
+     * Link.
+     *
+     * @param string $section Section.
+     * @param string $result Result.
+     * @return string
+     */
     private static function link(string $section,string $result=''): string
     {
         return admin_url( 'admin.php?page=wp-internals&wpi_view=optimization&wpi_opt_section=core'.('' !== $result?'&wpi_policy_result='.$result:'') );
     }
 
+    /**
+     * Catalogue.
+     *
+     * @return array
+     */
     private static function catalogue(): array
     {
         return array(
@@ -43,9 +64,17 @@ final class OptimizationPolicyView
         );
     }
 
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     private static function allowed(): bool {
 return OptimizationResources::permitted();}
 
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!self::allowed()) {
@@ -118,12 +147,25 @@ self::redirect( $section,'unconfirmed' );
         }
     }
 
+    /**
+     * Redirect.
+     *
+     * @param string $section Section.
+     * @param string $code Code.
+     * @param string $revision Revision.
+     */
     private static function redirect(string $section,string $code,string $revision=''): void
     {
         require_once __DIR__.'/Navigation.php';
         Navigation::complete( self::link( $section,$code ),array('revision'=>$revision) );
     }
 
+    /**
+     * Fields.
+     *
+     * @param array  $all All.
+     * @param string $section Section.
+     */
     private static function fields(array $all,string $section): void
     {
         ?><input type="hidden" name="action" value="wpi_opt_policy"><input type="hidden" name="wpi_policy_section" value="<?php echo esc_attr( $section ); ?>"><input type="hidden" name="wpi_policy_revision" value="<?php echo esc_attr( Policy::fingerprint( $all ) ); ?>">
@@ -131,6 +173,11 @@ self::redirect( $section,'unconfirmed' );
         wp_nonce_field( 'wpi_opt_policy','wpi_policy_nonce',false );
     }
 
+    /**
+     * Render.
+     *
+     * @param callable $icon Icon.
+     */
     public static function render(callable $icon): void
     {
         $section='core';

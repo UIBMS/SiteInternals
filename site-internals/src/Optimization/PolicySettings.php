@@ -1,4 +1,10 @@
 <?php
+/**
+ * Policy settings definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Optimization;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,19 +21,43 @@ final class PolicySettings
     const SECTIONS=array('core');
     const CORE=array('emoji','embeds','dashicons','migrate','blocks','global_styles','revisions','autosave','heartbeat_admin','heartbeat_front');
     const FRONT=array('emoji','embeds','dashicons','migrate','blocks','global_styles','heartbeat_front');
+    /**
+     * Ids.
+     *
+     * @param string $section Section.
+     * @return array
+     */
     public static function ids(string $section): array
     {
         return 'core' === $section?self::CORE:array();
     }
 
+    /**
+     * Blank.
+     *
+     * @return array
+     */
     public static function blank(): array {
 return array('page'=>0,'modified'=>'','context'=>'','paused'=>false,'rules'=>array());}
 
+    /**
+     * Needs page.
+     *
+     * @param string $section Section.
+     * @param array  $rules Rules.
+     * @return bool
+     */
     public static function needsPage(string $section,array $rules): bool
     {
         return 'core' === $section&&(bool) array_intersect( self::FRONT,array_keys( $rules ) );
     }
 
+    /**
+     * Choices.
+     *
+     * @param string $id Id.
+     * @return array
+     */
     public static function choices(string $id): array
     {
         if ('revisions' === $id) {
@@ -39,6 +69,14 @@ return array('60','90','120');
         return array();
     }
 
+    /**
+     * Value.
+     *
+     * @param string $section Section.
+     * @param string $id Id.
+     * @param string $value Value.
+     * @return string|null
+     */
     public static function value(string $section,string $id,string $value): ?string
     {
         if (!in_array( $id,self::ids( $section ),true )) {
@@ -48,6 +86,11 @@ return null;
         return in_array( $value,$choices?$choices:array('1'),true )?$value:null;
     }
 
+    /**
+     * Read.
+     *
+     * @return array
+     */
     public static function read(): array
     {
         $raw=get_option( self::OPTION,array() );
@@ -71,14 +114,32 @@ continue;
         return $out;
     }
 
+    /**
+     * Fingerprint.
+     *
+     * @param array $config Config.
+     * @return string
+     */
     public static function fingerprint(array $config): string {
 return hash( 'sha256',serialize( $config ) );}
 
+    /**
+     * Context valid.
+     *
+     * @param array $config Config.
+     * @return bool
+     */
     public static function contextValid(array $config): bool
     {
         return !is_multisite()&&!Settings::bypass()&&!$config['paused']&&$config['rules']&&hash_equals( Settings::context(),$config['context'] );
     }
 
+    /**
+     * Page valid.
+     *
+     * @param array $config Config.
+     * @return bool
+     */
     public static function pageValid(array $config): bool
     {
         if (isset( $config['scope'] )) {
@@ -88,6 +149,15 @@ return self::contextValid( $config )&&Scope::valid( $config );
         return self::contextValid( $config )&&null !== $page&&$page->post_modified_gmt===$config['modified'];
     }
 
+    /**
+     * Save.
+     *
+     * @param array  $old Old.
+     * @param array  $next Next.
+     * @param string $section Section.
+     * @param string $action Action.
+     * @return bool
+     */
     public static function save(array $old,array $next,string $section,string $action): bool
     {
         if (self::fingerprint( self::read() )!==self::fingerprint( $old )) {
@@ -107,6 +177,9 @@ return false;
         return true;
     }
 
+    /**
+     * Lifecycle.
+     */
     public static function lifecycle(): void
     {
         $old=self::read();

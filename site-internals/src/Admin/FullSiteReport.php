@@ -1,4 +1,10 @@
 <?php
+/**
+ * Full site report definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -17,6 +23,11 @@ use UIBMS\WPInternals\Optimization\Settings;
 /** One authenticated, recorded-evidence report builder. No scanner, persistence or remote request. */
 final class FullSiteReport
 {
+    /**
+     * Groups.
+     *
+     * @return array
+     */
     private static function groups(): array
     {
         return array(
@@ -26,11 +37,21 @@ final class FullSiteReport
         );
     }
 
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     private static function permitted(): bool
     {
         return current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' );
     }
 
+    /**
+     * Sections.
+     *
+     * @return array
+     */
     private static function sections(): array
     {
         $all=array();
@@ -40,6 +61,11 @@ $all+=$items;
         return $all;
     }
 
+    /**
+     * Records.
+     *
+     * @return array
+     */
     private static function records(): array
     {
         require_once dirname( __DIR__ ).'/Diagnostics/Service.php';
@@ -56,6 +82,12 @@ continue;
         return array($view['storage'],$records);
     }
 
+    /**
+     * Group.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     private static function group(string $id): string
     {
         if (strpos( $id,'runtime.' )===0) {
@@ -70,22 +102,54 @@ return 'health';
         return 'core';
     }
 
+    /**
+     * Status.
+     *
+     * @param string $state State.
+     * @return string
+     */
     private static function status(string $state): string
     {
         $map=array('healthy'=>__( 'Healthy','site-internals' ),'information'=>__( 'Information','site-internals' ),'optimization'=>__( 'Opportunity','site-internals' ),'warning'=>__( 'Needs attention','site-internals' ),'critical'=>__( 'Critical','site-internals' ),'restricted'=>__( 'Restricted','site-internals' ),'not_verified'=>__( 'Not verified','site-internals' ));
         return $map[$state]??__( 'Not verified','site-internals' );
     }
 
+    /**
+     * Item.
+     *
+     * @param string $title Title.
+     * @param string $status Status.
+     * @param string $date Date.
+     * @param string $description Description.
+     * @param array  $facts Facts.
+     * @return array
+     */
     private static function item(string $title,string $status,string $date,string $description,array $facts=array()): array
     {
         return array('title'=>$title,'status'=>$status,'recorded'=>$date,'description'=>$description,'facts'=>$facts);
     }
 
+    /**
+     * Fact.
+     *
+     * @param string $label Label.
+     * @param string $value Value.
+     * @param string $note Note.
+     * @return array
+     */
     private static function fact(string $label,string $value,string $note=''): array
     {
         return array('label'=>$label,'value'=>$value,'note'=>$note);
     }
 
+    /**
+     * Diagnostic.
+     *
+     * @param array  $row Row.
+     * @param string $level Level.
+     * @param bool   $technical Technical.
+     * @return array
+     */
     private static function diagnostic(array $row,string $level,bool $technical): array
     {
         require_once __DIR__.'/CoreText.php';
@@ -117,6 +181,11 @@ $facts[]=self::fact( $label,$value );
         return self::item( $class::title( $id ),self::status( $row['status'] ),DateDisplay::format( $row['measured_at'] ),'' !== $description?$description:__( 'No verified conclusion is available for this check.','site-internals' ),$facts );
     }
 
+    /**
+     * Optimizations.
+     *
+     * @return array|null
+     */
     private static function optimizations(): ?array
     {
         if (is_multisite()) {
@@ -142,6 +211,11 @@ $facts=array();
         return self::item( __( 'Saved Core optimisation configuration','site-internals' ),__( 'Current settings','site-internals' ),DateDisplay::format( time() ),__( 'Configured rules are not proof of execution or performance gain. Runtime eligibility and scope may restrict their application.','site-internals' ),$facts );
     }
 
+    /**
+     * Security.
+     *
+     * @return array|null
+     */
     private static function security(): ?array
     {
         if (is_multisite()) {
@@ -162,6 +236,11 @@ foreach ($items as $id=>$item) {
         return self::item( __( 'Saved security configuration','site-internals' ),__( 'Current settings','site-internals' ),DateDisplay::format( time() ),__( 'Settings and managed rule presence are not a complete security verification. Private login and asset routes, client identifiers and configuration secrets are omitted.','site-internals' ),$facts );
     }
 
+    /**
+     * Maintenance.
+     *
+     * @return array
+     */
     private static function maintenance(): array
     {
         require_once dirname( __DIR__ ).'/Diagnostics/DatabaseMaintenance.php';
@@ -180,6 +259,12 @@ foreach ($items as $id=>$item) {
         return $items;
     }
 
+    /**
+     * Notice.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     private static function notice(string $id): string
     {
         $messages=array('frontend'=>__( 'Frontend analyses are temporary and not retained. No page was requested for this report.','site-internals' ),
@@ -189,6 +274,15 @@ foreach ($items as $id=>$item) {
         return $messages[$id]??__( 'No retained evidence available for this section.','site-internals' );
     }
 
+    /**
+     * Availability.
+     *
+     * @param array      $records Records.
+     * @param string     $storage Storage.
+     * @param array|null $optimizer Optimizer.
+     * @param array      $maintenance Maintenance.
+     * @return array
+     */
     private static function availability(array $records,string $storage,?array $optimizer,array $maintenance): array
     {
         $available=array();
@@ -223,6 +317,9 @@ $map['maintenance']=array(__( 'Recorded history','site-internals' ),'',true);
         return $map;
     }
 
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         if (!self::permitted()) {
@@ -275,6 +372,12 @@ echo ' · '.esc_html( $entry[1] );}
         <?php
     }
 
+    /**
+     * Compare.
+     *
+     * @param array $records Records.
+     * @return array
+     */
     private static function compare(array $records): array
     {
         require_once dirname( __DIR__ ).'/History/Service.php';
@@ -304,6 +407,15 @@ $before=$v['before']['finding'];
         return $items;
     }
 
+    /**
+     * Report.
+     *
+     * @param array  $selected Selected.
+     * @param string $level Level.
+     * @param bool   $technical Technical.
+     * @param bool   $redactSite Redact site.
+     * @return array
+     */
     private static function report(array $selected,string $level,bool $technical,bool $redactSite): array
     {
         list($storage,$records)=self::records();
@@ -354,12 +466,21 @@ $host=$h;
         return array('title'=>__( 'Full Site Report','site-internals' ),'site'=>$host,'generated'=>DateDisplay::format( time() ),'detail'=>$level,'scope'=>__( 'Recorded observations may have different dates and limited coverage. This report is not a complete site assessment. No new scan or repair was performed.','site-internals' ),'storage'=>$storage,'sections'=>$sections);
     }
 
+    /**
+     * Csv cell.
+     *
+     * @param string $text Text.
+     * @return string
+     */
     private static function csvCell(string $text): string
     {
         // Spreadsheet formula injection protection, including leading whitespace.
         return preg_match( '/\A[\x00-\x20]*[=+@-]|\A[\t\r\n]/',$text )?"'".$text:$text;
     }
 
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!self::permitted()) {
@@ -429,6 +550,12 @@ header( 'Content-Disposition: attachment; filename="'.$file.'.html"' );
 exit;
     }
 
+    /**
+     * Document.
+     *
+     * @param array $report Report.
+     * @param bool  $printable Printable.
+     */
     private static function document(array $report,bool $printable): void
     {
         ?>

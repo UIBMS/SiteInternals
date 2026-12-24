@@ -1,16 +1,42 @@
 <?php
+/**
+ * Runtime definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
 exit; }
 require_once __DIR__.'/Lifecycle.php';
 
+/**
+ * Runtime diagnostics class.
+ */
 final class RuntimeDiagnostics implements Check
 {
     const IDS = array('runtime.lifecycle','runtime.extensions','runtime.memory','runtime.request_limits','runtime.wordpress','runtime.database_advisor');
     const EXTENSIONS = array('curl','dom','exif','fileinfo','gd','imagick','intl','json','mbstring','mysqli','openssl','sodium','xml','zip');
+    /**
+     * Id.
+     *
+     * @var mixed
+     */
     private $id;
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Initialize the instance.
+     *
+     * @param string $id Id.
+     * @param mixed  $db Db.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct(string $id, $db = null)
     {
         if (!in_array( $id,self::IDS,true )) {
@@ -18,8 +44,18 @@ throw new \InvalidArgumentException( 'Unknown runtime check' ); }
         $this->id=$id;
 $this->db=$db;
     }
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
  return $this->id; }
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool
     {
         if ('runtime.extensions' === $this->id) {
@@ -30,11 +66,26 @@ return function_exists( 'ini_get' ); }
 return function_exists( 'get_bloginfo' ); }
         return 'runtime.database_advisor' !== $this->id || is_object( $this->db );
     }
+    /**
+     * Result.
+     *
+     * @param string $status Status.
+     * @param string $code Code.
+     * @param array  $data Data.
+     * @param string $confidence Confidence.
+     * @return Finding
+     */
     private function result(string $status,string $code,array $data,string $confidence='high'): Finding
     {
  return new Finding( $this->id,$status,$code,'php_runtime','runtime',$confidence,$data ); }
 
-    /** Strict parser for effective byte-limit values. -1 is unlimited only when allowed. */
+    /**
+     * Strict parser for effective byte-limit values. -1 is unlimited only when allowed.
+     *
+     * @param mixed $value Value.
+     * @param bool  $unlimited Unlimited.
+     * @return int|null
+     */
     public static function bytes($value,bool $unlimited=false): ?int
     {
         if (!is_string( $value ) && !is_int( $value )) {
@@ -50,6 +101,12 @@ return null; }
 return null; }
         return (int) $p[1]*$factor;
     }
+    /**
+     * Seconds.
+     *
+     * @param mixed $value Value.
+     * @return int|null
+     */
     private static function seconds($value): ?int
     {
         if (!is_string( $value ) && !is_int( $value )) {
@@ -57,11 +114,24 @@ return null; }
         $value=trim( (string) $value );
         return preg_match( '/\A[0-9]{1,9}\z/D',$value ) ? (int) $value : null;
     }
+    /**
+     * Add.
+     *
+     * @param array    $data Data.
+     * @param string   $key Key.
+     * @param int|null $value Value.
+     */
     private static function add(array &$data,string $key,?int $value): void
     {
  if (null !== $value) {
 $data[$key]=$value; } }
 
+    /**
+     * Run.
+     *
+     * @throws \LogicException On failure.
+     * @return Finding
+     */
     public function run(): Finding
     {
         $day=new \DateTimeImmutable( 'now',new \DateTimeZone( 'UTC' ) );

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core security audit definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -19,14 +25,30 @@ final class CoreSecurityAudit
     const ELEVATED=array('manage_options','promote_users','edit_users','create_users','delete_users','remove_users','install_plugins','activate_plugins','update_plugins','delete_plugins','edit_plugins','install_themes','switch_themes','edit_themes','update_core','manage_network');
     const CAPABILITIES=array('manage_options','promote_users','edit_users','create_users','delete_users','remove_users','install_plugins','activate_plugins','update_plugins','delete_plugins','edit_plugins','install_themes','switch_themes','edit_themes','update_core','manage_network','unfiltered_html');
 
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     public static function allowed(): bool
     {
  return current_user_can( 'manage_options' )&&current_user_can( 'list_users' )&&CoreAudit::networkAccess(); }
 
+    /**
+     * Flag.
+     *
+     * @param string $name Name.
+     * @return bool
+     */
     private static function flag(string $name): bool {
  return defined( $name )&&(bool) constant( $name ); }
 
-    /** Normalize only reviewed primitive names. Invalid values never become grants. */
+    /**
+     * Normalize only reviewed primitive names. Invalid values never become grants.
+     *
+     * @param mixed $data Data.
+     * @return array|null
+     */
     private static function map($data): ?array
     {
         if (!is_array( $data )||count( $data )>self::MAX_CAPS) {
@@ -42,10 +64,16 @@ return null;
         return $out;
     }
 
-    /** WP_User::get_role_caps merges assigned roles in stored key order, then
+    /**
+     * WP_User::get_role_caps merges assigned roles in stored key order, then
      * overlays individual caps (including false). Role keys are memberships
      * even if their stored flag is false. Do not execute arbitrary runtime
-     * capability filters for another user or pretend to evaluate meta caps. */
+     * capability filters for another user or pretend to evaluate meta caps.
+     *
+     * @param array $roles Roles.
+     * @param mixed $caps Caps.
+     * @return array|null
+     */
     public static function grants(array $roles,$caps): ?array
     {
         $caps=self::map( $caps );
@@ -95,6 +123,12 @@ $positive[]=$cap;
 }
         return array('grants'=>$positive,'administrator'=>in_array( 'administrator',$members,true ),'role_count'=>count( $members ),'override'=>$overrides,'direct_grant'=>$directGrant,'direct_deny'=>$directDeny);
     }
+    /**
+     * Elevated.
+     *
+     * @param array $caps Caps.
+     * @return bool
+     */
     private static function elevated(array $caps): bool
     {
  foreach (self::ELEVATED as $cap) {
@@ -103,10 +137,15 @@ return true;
     }
  }return false; }
 
-    /** Only the capabilities field is fetched, with a byte cap in SQL. Session
+    /**
+     * Only the capabilities field is fetched, with a byte cap in SQL. Session
      * and application-password rows are presence indicators, NOT active counts.
      * EXISTS never selects their contents. A single limited query; no SQL text
-     * or identifiers persisted. SQL budgets are cooperative, not hard limits. */
+     * or identifiers persisted. SQL budgets are cooperative, not hard limits.
+     *
+     * @param mixed $db Db.
+     * @return array|null
+     */
     private static function rows($db): ?array
     {
         foreach (array($db->users,$db->usermeta) as $table) {
@@ -142,6 +181,12 @@ return null;
 } finally {
 $db->suppress_errors( $old );}
     }
+    /**
+     * Decode.
+     *
+     * @param mixed $raw Raw.
+     * @return array|null
+     */
     public static function decode($raw): ?array
     {
         if (!is_string( $raw )||strlen( $raw )>self::MAX_CAP_BYTES||strpos( $raw,'a:' )!==0) {
@@ -158,8 +203,16 @@ return null;
         }
         return $normalized;
     }
-    /** Public pure evaluator for deterministic tests; input IDs/role names
-     * exist only transiently. Output contains fixed aggregate names and counts. */
+    /**
+     * Public pure evaluator for deterministic tests; input IDs/role names
+     * exist only transiently. Output contains fixed aggregate names and counts.
+     *
+     * @param mixed      $roleDefinitions Role definitions.
+     * @param array|null $rows Rows.
+     * @param string     $defaultRole Default role.
+     * @param int        $started Started.
+     * @return array
+     */
     public static function evaluate($roleDefinitions,?array $rows,string $defaultRole,int $started=0): array
     {
         if (0 === $started) {
@@ -253,6 +306,12 @@ $caps=array();}
         return array('roles'=>$roleMetrics,'members'=>$counts,'capabilities'=>$caps,'complete'=>$complete);
     }
 
+    /**
+     * Https.
+     *
+     * @param mixed $url Url.
+     * @return bool|null
+     */
     private static function https($url): ?bool
     {
         if (!is_string( $url )||strlen( $url )>2048) {
@@ -264,6 +323,11 @@ return null;
         }
         return strtolower( $p['scheme'] )==='https';
     }
+    /**
+     * Policies.
+     *
+     * @return array
+     */
     private static function policies(): array
     {
         $e=array('force_ssl_admin'=>(bool) force_ssl_admin(),'security_request_https'=>(bool) is_ssl(),'file_editor_disabled'=>self::flag( 'DISALLOW_FILE_EDIT' )||self::flag( 'DISALLOW_FILE_MODS' ),'file_modifications_disabled'=>self::flag( 'DISALLOW_FILE_MODS' ),'registration_enabled'=>(bool) get_option( 'users_can_register' ),'security_debug_display'=>wp_get_environment_type()==='production'&&self::flag( 'WP_DEBUG' )&&self::flag( 'WP_DEBUG_DISPLAY' ),'security_auth_filter'=>has_filter( 'wp_authenticate_user' )!==false,'security_password_reset_filter'=>has_action( 'validate_password_reset' )!==false,'security_registration_filter'=>has_filter( 'registration_errors' )!==false,'security_cookie_filter'=>has_filter( 'auth_cookie_expiration' )!==false,'security_cap_filter'=>has_filter( 'user_has_cap' )!==false,'security_meta_cap_filter'=>has_filter( 'map_meta_cap' )!==false,'xmlrpc_filter_present'=>has_filter( 'xmlrpc_enabled' )!==false,'rest_auth_filter_present'=>has_filter( 'rest_authentication_errors' )!==false,'security_app_filter'=>has_filter( 'wp_is_application_passwords_available' )!==false,'security_app_user_filter'=>has_filter( 'wp_is_application_passwords_available_for_user' )!==false,'security_multisite'=>(bool) is_multisite());
@@ -330,6 +394,12 @@ $e['super_administrator_count']=count( $admins );
         }
         return $e;
     }
+    /**
+     * Inspect.
+     *
+     * @param mixed $db Db.
+     * @return array|null
+     */
     public static function inspect($db): ?array
     {
         if (!self::allowed()) {
@@ -350,6 +420,12 @@ $default=is_string( $default )?$default:'';
 $result['checked_at']=gmdate( 'Y-m-d H:i:s' );
         return $result;
     }
+    /**
+     * Findings.
+     *
+     * @param array $r R.
+     * @return array
+     */
     public static function findings(array $r): array
     {
         $p=$r['policies'];

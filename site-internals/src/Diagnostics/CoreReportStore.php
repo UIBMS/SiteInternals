@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core report store definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -17,29 +23,151 @@ final class CoreReportStore
     const MAX_BYTES=2097152;
     const COMPONENT_WORK_KEYS=array('maintenance','advisory_latest','advisory_usable');
     const COMPONENT_WORK_BYTES=524288;
+    /**
+     * Inspection only.
+     *
+     * @var mixed
+     */
     private $inspectionOnly;
+    /**
+     * Inspection table.
+     *
+     * @var mixed
+     */
     private $inspectionTable;
     const INSPECTION_KEYS=array('inspection_job','quality_index');
+    /**
+     * Component work only.
+     *
+     * @var mixed
+     */
     private $componentWorkOnly;
+    /**
+     * Component work table.
+     *
+     * @var mixed
+     */
     private $componentWorkTable;
+    /**
+     * Component prefix.
+     *
+     * @var mixed
+     */
     private $componentPrefix;
+    /**
+     * Component site.
+     *
+     * @var mixed
+     */
     private $componentSite;
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Table.
+     *
+     * @var mixed
+     */
     private $table;
+    /**
+     * Advisory table.
+     *
+     * @var mixed
+     */
     private $advisoryTable;
+    /**
+     * Advisory ready.
+     *
+     * @var mixed
+     */
     private $advisoryReady=false;
+    /**
+     * File table.
+     *
+     * @var mixed
+     */
     private $fileTable;
+    /**
+     * File ready.
+     *
+     * @var mixed
+     */
     private $fileReady=false;
+    /**
+     * Run table.
+     *
+     * @var mixed
+     */
     private $runTable;
+    /**
+     * Run ready.
+     *
+     * @var mixed
+     */
     private $runReady=false;
+    /**
+     * Security table.
+     *
+     * @var mixed
+     */
     private $securityTable;
+    /**
+     * Security ready.
+     *
+     * @var mixed
+     */
     private $securityReady=false;
+    /**
+     * Cron table.
+     *
+     * @var mixed
+     */
     private $cronTable;
+    /**
+     * Cron only.
+     *
+     * @var mixed
+     */
     private $cronOnly;
+    /**
+     * Function only.
+     *
+     * @var mixed
+     */
     private $functionOnly;
+    /**
+     * Function table.
+     *
+     * @var mixed
+     */
     private $functionTable;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Locked.
+     *
+     * @var mixed
+     */
     private $locked=false;
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @param bool  $cronOnly Cron only.
+     * @param bool  $functionOnly Function only.
+     * @param bool  $componentOnly Component only.
+     * @param bool  $componentWorkOnly Component work only.
+     * @param bool  $inspectionOnly Inspection only.
+     * @throws \RuntimeException On failure.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct($db,bool $cronOnly=false,bool $functionOnly=false,bool $componentOnly=false,bool $componentWorkOnly=false,bool $inspectionOnly=false)
     {
         $prefix=$db->prefix;
@@ -75,6 +203,13 @@ throw new \RuntimeException( 'Unsupported component work prefix' );
         }
         $this->lock=($inspectionOnly?'wpx:':($componentWorkOnly?'wpw:':($functionOnly?'wpf:':($cronOnly?'wpt:':'wpc:')))).substr( hash( 'sha256',DB_NAME.':'.$prefix ),0,60 );
     }
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function query(string $sql)
     {
         $r=$this->db->query( $sql );
@@ -82,6 +217,13 @@ throw new \RuntimeException( 'Unsupported component work prefix' );
 throw new \RuntimeException( 'Report storage unavailable' ); }
         return $r;
     }
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function scalar(string $sql)
     {
         $r=$this->db->get_var( $sql );
@@ -89,6 +231,13 @@ throw new \RuntimeException( 'Report storage unavailable' ); }
 throw new \RuntimeException( 'Report read unavailable' ); }
         return $r;
     }
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function rows(string $sql): array
     {
         $r=$this->db->get_results( $sql,ARRAY_A );
@@ -96,6 +245,11 @@ throw new \RuntimeException( 'Report read unavailable' ); }
 throw new \RuntimeException( 'Report schema unavailable' ); }
         return $r;
     }
+    /**
+     * Component allowed.
+     *
+     * @return bool
+     */
     private function componentAllowed(): bool
     {
         if (!$this->componentWorkOnly&&!$this->inspectionOnly) {
@@ -105,15 +259,33 @@ return true;
         return $this->db->prefix===$this->componentPrefix&&(int) get_current_blog_id()===$this->componentSite&&
             ($this->inspectionOnly?(!is_multisite()&&ComponentAccess::allowed( 'components.plugins' )):ComponentAccess::any());
     }
+    /**
+     * Limit.
+     *
+     * @param string $key Key.
+     * @return int
+     */
     private function limit(string $key): int
     {
 if ($this->inspectionOnly) {
 return 'quality_index' === $key?2097152:16384;
     }return $this->componentWorkOnly?('maintenance' === $key?16384:self::COMPONENT_WORK_BYTES):($this->functionOnly?16384:($this->cronOnly?1024:self::MAX_BYTES));}
+    /**
+     * Valid key.
+     *
+     * @param string $key Key.
+     * @throws \InvalidArgumentException On failure.
+     */
     private function validKey(string $key): void
     {
  if (!in_array( $key,$this->inspectionOnly?self::INSPECTION_KEYS:($this->componentWorkOnly?self::COMPONENT_WORK_KEYS:($this->functionOnly?self::FUNCTION_KEYS:($this->cronOnly?self::CRON_KEYS:array_merge( self::KEYS,self::ADVISORY_KEYS,self::FILE_KEYS,self::RUN_KEYS,self::SECURITY_KEYS )))),true )) {
 throw new \InvalidArgumentException( 'Unknown report slot' ); } }
+    /**
+     * Table for.
+     *
+     * @param string $key Key.
+     * @return string
+     */
     private function tableFor(string $key): string
     {
  if ($this->inspectionOnly) {
@@ -125,6 +297,13 @@ return $this->functionTable;
     }if ($this->cronOnly) {
 return $this->cronTable;
     }return in_array( $key,self::SECURITY_KEYS,true )?$this->securityTable:(in_array( $key,self::RUN_KEYS,true )?$this->runTable:(in_array( $key,self::FILE_KEYS,true )?$this->fileTable:(in_array( $key,self::ADVISORY_KEYS,true )?$this->advisoryTable:$this->table))); }
+    /**
+     * Ensure table.
+     *
+     * @param string $name Name.
+     * @param array  $keys Keys.
+     * @throws \RuntimeException On failure.
+     */
     private function ensureTable(string $name,array $keys): void
     {
         $table="\x60$name\x60";
@@ -154,6 +333,12 @@ throw new \RuntimeException( 'Unexpected component slots' );
 throw new \RuntimeException( 'Unexpected report capacity' );
         }
     }
+    /**
+     * Exclusive.
+     *
+     * @param callable $work Work.
+     * @return string
+     */
     public function exclusive(callable $work): string
     {
         if (!$this->componentAllowed()) {
@@ -194,7 +379,14 @@ $this->locked=false; }
             $this->db->suppress_errors( $previous );
         }
     }
-    /** GET does not initialize schema, write, or fetch remote data. */
+    /**
+     * GET does not initialize schema, write, or fetch remote data.
+     *
+     * @param string $key Key.
+     * @throws \RuntimeException On failure.
+     * @throws \Throwable On unexpected error.
+     * @return array|null
+     */
     public function get(string $key): ?array
     {
         $this->validKey( $key );
@@ -223,7 +415,12 @@ throw $e;
         }return null; } finally {
 $this->db->suppress_errors( $previous ); }
     }
-    /** Only the locked probe can distinguish an absent row from unreadable data. */
+    /**
+     * Only the locked probe can distinguish an absent row from unreadable data.
+     *
+     * @throws \RuntimeException On failure.
+     * @return bool
+     */
     public function cronSlotExists(): bool
     {
         if (!$this->cronOnly||!$this->locked) {
@@ -231,6 +428,13 @@ throw new \RuntimeException( 'Cron slot check requires its lock' );
         }
         return (int) $this->scalar( $this->db->prepare( "SELECT COUNT(*) FROM \x60{$this->cronTable}\x60 WHERE report_key=%s",'cron_test' ) )===1;
     }
+    /**
+     * Put.
+     *
+     * @param string $key Key.
+     * @param array  $data Data.
+     * @throws \RuntimeException On failure.
+     */
     public function put(string $key,array $data): void
     {
         $this->validKey( $key );
@@ -273,7 +477,11 @@ throw new \RuntimeException( 'Report lock lost' );
 throw new \RuntimeException( 'Report verification failed' );
         }
     }
-    /** Only the Inspector's two fixed slots, under its existing verified site lock. */
+    /**
+     * Only the Inspector's two fixed slots, under its existing verified site lock.
+     *
+     * @throws \RuntimeException On failure.
+     */
     public function clearInspection(): void
     {
         if (!$this->inspectionOnly||!$this->locked||!$this->componentAllowed()) {
@@ -292,6 +500,13 @@ throw new \RuntimeException( 'Inspector reset requires lock' );
 throw new \RuntimeException( 'Inspector reset unconfirmed' );
         }
     }
+    /**
+     * Rotate.
+     *
+     * @param string $key Key.
+     * @param array  $data Data.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function rotate(string $key,array $data): void
     {
         if (!in_array( $key,array('integrity','vulnerabilities'),true )) {

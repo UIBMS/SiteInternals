@@ -1,4 +1,10 @@
 <?php
+/**
+ * Server rules definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Security;
 
 if (!defined( 'ABSPATH' )) {
@@ -16,11 +22,31 @@ final class ServerRules
     const END='# END Site Internals Security';
     const MAX=131072;
     const SLUGS=Policy::DEFAULT_PATHS;
+    /**
+     * Pending.
+     *
+     * @var mixed
+     */
     private static $pending=null;
+    /**
+     * Temps.
+     *
+     * @var mixed
+     */
     private static $temps=array();
 
+    /**
+     * Ids.
+     *
+     * @return array
+     */
     public static function ids(): array {
 return array_merge( array_keys( self::SLUGS ),Policy::HOST );}
+    /**
+     * Root.
+     *
+     * @return string|null
+     */
     private static function root(): ?string
     {
         if (!Policy::rootLayout()||!Policy::https()||!get_option( 'permalink_structure' )) {
@@ -40,6 +66,11 @@ $documentRoot=RequestInput::server( 'DOCUMENT_ROOT','' );
         $doc=is_string( $documentRoot )&&'' !== $documentRoot?realpath( $documentRoot ):false;
         return false !== $root&&$doc===$root&&!is_link( rtrim( ABSPATH,'/' ) )?$root:null;
     }
+    /**
+     * Path.
+     *
+     * @return string|null
+     */
     private static function path(): ?string
     {
         $root=self::root();
@@ -51,6 +82,12 @@ return null;
         // .htaccess on an unknown layout. A supported host can restrict directives.
         return !is_link( $p )&&is_file( $p )&&realpath( $p )===$p&&is_readable( $p )&&wp_is_writable( $p )&&wp_is_writable( $root )?$p:null;
     }
+    /**
+     * Read.
+     *
+     * @param string $path Path.
+     * @return string|null
+     */
     private static function read(string $path): ?string
     {
         clearstatcache( true,$path );
@@ -60,6 +97,12 @@ return null;
         $raw=@file_get_contents( $path,false,null,0,self::MAX+1 );
         return is_string( $raw )&&strlen( $raw )<=self::MAX&&strpos( $raw,"\0" )===false?$raw:null;
     }
+    /**
+     * Block.
+     *
+     * @param array $state State.
+     * @return string
+     */
     private static function block(array $state): string
     {
         $ids=array_intersect( self::ids(),$state['managed'] );
@@ -148,8 +191,13 @@ $lines[]='# END Site Internals - Plugin Asset Paths';
         $lines[]=self::END;
         return implode( "\n",$lines )."\n";
     }
-    /** Locate only our single complete marker, wherever other writers leave it.
-     * Preserve every byte outside it; never adopt a nested foreign marker. */
+    /**
+     * Locate only our single complete marker, wherever other writers leave it.
+     * Preserve every byte outside it; never adopt a nested foreign marker.
+     *
+     * @param string $raw Raw.
+     * @return array|null
+     */
     private static function region(string $raw): ?array
     {
         $count=preg_match_all( '~^[ \t]*#[ \t]*(BEGIN|END)[ \t]+Site Internals Security[ \t]*(?:\r?\n|\z)~m',$raw,$markers,PREG_SET_ORDER|PREG_OFFSET_CAPTURE );
@@ -190,8 +238,14 @@ return null;
         }
         return array('before'=>$before,'block'=>$block,'after'=>substr( $raw,$end ));
     }
-    /** Evidence comparison, not write permission. Ignore formatting and
-     * explanatory comments, but never treat changed active directives as verified. */
+    /**
+     * Evidence comparison, not write permission. Ignore formatting and
+     * explanatory comments, but never treat changed active directives as verified.
+     *
+     * @param string $block Block.
+     * @param bool   $drafts Drafts.
+     * @return array|null
+     */
     private static function directives(string $block,bool $drafts): ?array
     {
         $out=array();
@@ -214,6 +268,14 @@ continue;
         }
         return $out;
     }
+    /**
+     * Confirmed.
+     *
+     * @param string $raw Raw.
+     * @param array  $state State.
+     * @param bool   $drafts Drafts.
+     * @return bool
+     */
     private static function confirmed(string $raw,array $state,bool $drafts): bool
     {
         $region=self::region( $raw );
@@ -230,6 +292,13 @@ return true;
         $actual=self::directives( $region['block'],$drafts );
         return null !== $actual&&self::directives( $block,$drafts ) === $actual;
     }
+    /**
+     * Plugin source.
+     *
+     * @param string $file File.
+     * @param array  $plugins Plugins.
+     * @return bool
+     */
     public static function pluginSource(string $file,array $plugins): bool
     {
         $folder=Policy::pluginFolder( $file );
@@ -248,6 +317,13 @@ return false;
         $dir=$root.'/wp-content/plugins/'.$folder;
         return realpath( WP_PLUGIN_DIR )===$root.'/wp-content/plugins'&&realpath( $dir )===$dir&&!is_link( $dir )&&realpath( $root.'/wp-content/plugins/'.$file )===$root.'/wp-content/plugins/'.$file;
     }
+    /**
+     * Standard.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return bool
+     */
     public static function standard(string $id,array $state): bool
     {
         $base=rtrim( (string) get_option( 'home' ),'/' );
@@ -278,7 +354,13 @@ return false;
         }
         return true;
     }
-    /** No network or filesystem writes: a specific reason for an unavailable control. */
+    /**
+     * No network or filesystem writes: a specific reason for an unavailable control.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return string
+     */
     public static function status(string $id,array $state): string
     {
         if (!in_array( $id,self::ids(),true )||Policy::bypass()) {
@@ -303,10 +385,24 @@ return 'host_file';
         }
         return self::region( $raw )!==null?'available':'drift';
     }
+    /**
+     * Supports.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return bool
+     */
     public static function supports(string $id,array $state): bool
     {
         return self::status( $id,$state )==='available';
     }
+    /**
+     * Matches.
+     *
+     * @param array $state State.
+     * @param bool  $drafts Drafts.
+     * @return bool
+     */
     public static function matches(array $state,bool $drafts=true): bool
     {
         if (!Policy::hasServerBlock( $state )) {
@@ -319,6 +415,13 @@ return false;
         $raw=self::read( $path );
         return null !== $raw&&self::confirmed( $raw,$state,$drafts );
     }
+    /**
+     * Present.
+     *
+     * @param array $state State.
+     * @param bool  $drafts Drafts.
+     * @return bool
+     */
     public static function present(array $state,bool $drafts=true): bool
     {
         if (!Policy::hasServerBlock( $state )) {
@@ -331,6 +434,14 @@ return false;
         $raw=self::read( $root.'/.htaccess' );
         return null !== $raw&&self::confirmed( $raw,$state,$drafts );
     }
+    /**
+     * Replace.
+     *
+     * @param string $path Path.
+     * @param string $before Before.
+     * @param string $after After.
+     * @return bool
+     */
     private static function replace(string $path,string $before,string $after): bool
     {
         if (strlen( $after )>self::MAX||self::read( $path )!==$before) {
@@ -382,6 +493,12 @@ return false;
             }
         }
     }
+    /**
+     * Request.
+     *
+     * @param string $relative Relative.
+     * @return array|null
+     */
     private static function request(string $relative): ?array
     {
         $url=home_url( '/'.$relative );
@@ -391,6 +508,13 @@ return null;
         }
         return array('code'=>(int) wp_remote_retrieve_response_code( $r ),'body'=>wp_remote_retrieve_body( $r ),'type'=>strtolower( (string) wp_remote_retrieve_header( $r,'content-type' ) ));
     }
+    /**
+     * Write probe.
+     *
+     * @param string $relative Relative.
+     * @param string $body Body.
+     * @return bool
+     */
     private static function writeProbe(string $relative,string $body): bool
     {
         $root=realpath( ABSPATH );
@@ -410,6 +534,9 @@ return false;
         fclose( $fp );
         return $ok;
     }
+    /**
+     * Cleanup.
+     */
     private static function cleanup(): void
     {
         foreach (array_reverse( self::$temps ) as $p) {
@@ -426,15 +553,33 @@ continue;
         }
         self::$temps=array();
     }
+    /**
+     * Good.
+     *
+     * @param array|null $r R.
+     * @param string     $body Body.
+     * @return bool
+     */
     private static function good(?array $r,string $body): bool {
 return null !== $r&&200 === $r['code']&&hash_equals( $body,$r['body'] );}
+    /**
+     * Denied.
+     *
+     * @param array|null $r R.
+     * @return bool
+     */
     private static function denied(?array $r): bool {
 return null !== $r&&in_array( $r['code'],array(403,404),true );}
     /** A disposable probe validates a specific route, not every server path.
      * Only the explicit toggle triggers requests. No credentials or real
      * sensitive file content are requested. */
-    /** Prefer static asset directories before large libraries or vendor trees.
-     * Bounded local inventory only; never traverse symlinks or write plugin files. */
+    /**
+     * Prefer static asset directories before large libraries or vendor trees.
+     * Bounded local inventory only; never traverse symlinks or write plugin files.
+     *
+     * @param string $dir Dir.
+     * @return array
+     */
     private static function pluginCandidates(string $dir): array
     {
         $queue=array();
@@ -503,7 +648,13 @@ $ordered[$group[$index]]=$files[$group[$index]];
         }
         return $ordered;
     }
-    /** Verify one bounded, already-public stylesheet or script. */
+    /**
+     * Verify one bounded, already-public stylesheet or script.
+     *
+     * @param string $folder Folder.
+     * @param array  $next Next.
+     * @return array|null
+     */
     private static function pluginPlan(string $folder,array $next): ?array
     {
         $entry=$next['plugin_paths'][$folder]??null;
@@ -538,6 +689,13 @@ return array('error'=>'alias_preflight_claimed');
         }
         return array('error'=>'asset_original_unverified');
     }
+    /**
+     * Plan.
+     *
+     * @param string $id Id.
+     * @param array  $next Next.
+     * @return array|null
+     */
     private static function plan(string $id,array $next): ?array
     {
         if (strpos( $id,'plugin:' )===0) {
@@ -612,6 +770,15 @@ $test.='?wpi_probe='.$token;
         }
         return array('control'=>$control.'?wpi_probe=after-'.$token,'body'=>$body,'test'=>$test,'expect'=>$expect,'compare'=>$compare,'sibling'=>$sibling?$sibling.'?wpi_probe=after-'.$token:'');
     }
+    /**
+     * Change.
+     *
+     * @param array  $old Old.
+     * @param array  $next Next.
+     * @param string $id Id.
+     * @param bool   $enable Enable.
+     * @return string
+     */
     public static function change(array $old,array $next,string $id,bool $enable): string
     {
         $path=self::path();
@@ -695,8 +862,16 @@ return self::rollback()?$failure:'recovery';
 return self::rollback()?'verification_failed':'recovery';} finally {
 self::cleanup();}
     }
+    /**
+     * Commit.
+     */
     public static function commit(): void {
 self::$pending=null;}
+    /**
+     * Rollback.
+     *
+     * @return bool
+     */
     public static function rollback(): bool
     {
         if (null === self::$pending) {
@@ -730,13 +905,21 @@ return true;}
         }
         return false;
     }
+    /**
+     * Recover.
+     */
     public static function recover(): void {
 try {
 self::rollback();
 self::cleanup();
 } catch ( \Throwable $error ) {
 /* Non-fatal fallback; keep caller resilient. */ unset( $error ); }}
-    /** Lifecycle removal is local only, no live probes or resetting third-party rules. */
+    /**
+     * Lifecycle removal is local only, no live probes or resetting third-party rules.
+     *
+     * @param array $state State.
+     * @return bool
+     */
     public static function deactivate(array $state): bool
     {
         if (!Policy::hasServerBlock( $state )) {

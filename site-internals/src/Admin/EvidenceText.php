@@ -1,4 +1,10 @@
 <?php
+/**
+ * Evidence text definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -287,6 +293,13 @@ final class EvidenceText
         'request_intercepted'=>'An intercepted HTTP response is not a verified live network result.',
         'native_status'=>'WordPress classification translated into Site Internals terminology.',
     );
+    /**
+     * Rows.
+     *
+     * @param array $finding Finding.
+     * @param bool  $metadata Metadata.
+     * @return array
+     */
     public static function rows(array $finding, bool $metadata = false): array
     {
         $e=json_decode( $finding['evidence']??'',true,3 );

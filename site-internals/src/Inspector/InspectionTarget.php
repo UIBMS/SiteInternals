@@ -14,6 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 require_once dirname( __DIR__ ) . '/Diagnostics/LocalFilesystem.php';
 
+/**
+ * Inspection target class.
+ */
 final class InspectionTarget {
 
 	/**

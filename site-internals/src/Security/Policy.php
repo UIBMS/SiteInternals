@@ -1,4 +1,10 @@
 <?php
+/**
+ * Policy definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Security;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,18 +21,50 @@ final class Policy
     const DEFAULT_PATHS=array('content'=>'si-resources','plugins'=>'si-modules','themes'=>'si-design','uploads'=>'si-media','includes'=>'si-libraries');
     const HOST=array('directory_listing','upload_execution','sensitive_files');
 
+    /**
+     * Bypass.
+     *
+     * @return bool
+     */
     public static function bypass(): bool {
 return defined( 'UIBMS_WPI_SECURITY_BYPASS' )&&UIBMS_WPI_SECURITY_BYPASS;}
+    /**
+     * Blank.
+     *
+     * @return array
+     */
     public static function blank(): array {
 return array('rules'=>array(),'slug'=>'private-login','context'=>'','client'=>array('mode'=>'none'),'managed'=>array(),'paths'=>self::DEFAULT_PATHS,'absolute'=>array(),'plugin_paths'=>array(),'plugin_path_drafts'=>array(),'plugin_path_format'=>'0','alias_path_staged'=>array());}
+    /**
+     * Context.
+     *
+     * @return string
+     */
     public static function context(): string {
 return hash( 'sha256',(string) get_option( 'home' ).'|'.(string) get_option( 'siteurl' ) );}
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     public static function allowed(): bool {
 return !is_multisite()&&current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' );}
+    /**
+     * Slug.
+     *
+     * @param mixed $value Value.
+     * @return bool
+     */
     public static function slug($value): bool
     {
         return is_string( $value )&&preg_match( '/\A[a-z][a-z0-9-]{2,62}\z/D',$value )===1&&!preg_match( '/\A(?:wp-|(?:xmlrpc|index|feed|author|category|tag|search|robots|sitemap|admin|api|login)(?:-|$))/D',$value );
     }
+    /**
+     * Normalize.
+     *
+     * @param mixed $raw Raw.
+     * @return array
+     */
     public static function normalize($raw): array
     {
         if (!is_array( $raw )||!is_array( $raw['rules']??null )||!self::slug( $raw['slug']??null )||!is_string( $raw['context']??null )) {
@@ -132,14 +170,28 @@ $staged[]=$id;
 sort( $staged,SORT_STRING );
         return array('rules'=>$rules,'slug'=>$raw['slug'],'context'=>$raw['context'],'client'=>$client,'managed'=>$managed,'paths'=>$paths,'absolute'=>$absolute,'plugin_paths'=>$pluginPaths,'plugin_path_drafts'=>$drafts,'plugin_path_format'=>($raw['plugin_path_format']??null)==='1'?'1':'0','alias_path_staged'=>$staged);
     }
-    /** Whether this exact state owns a server marker, including staged comments. */
+    /**
+     * Whether this exact state owns a server marker, including staged comments.
+     *
+     * @param array $state State.
+     * @return bool
+     */
     public static function hasServerBlock(array $state): bool
     {
         return (bool) ($state['managed']||$state['plugin_paths']||!empty( $state['alias_path_staged'] )||(($state['plugin_path_format']??'0')==='1'&&!empty( $state['plugin_path_drafts'] )));
     }
+    /**
+     * Read.
+     *
+     * @return array
+     */
     public static function read(): array {
 return self::normalize( get_option( self::OPTION,array() ) );}
-    /** Administrative state must reflect the same storage read as mutation, not a stale persistent cache. */
+    /**
+     * Administrative state must reflect the same storage read as mutation, not a stale persistent cache.
+     *
+     * @return array
+     */
     public static function confirmed(): array
     {
         global $wpdb;
@@ -149,26 +201,60 @@ $raw=self::fresh( self::OPTION );
 return is_array( $raw )?self::normalize( $raw ):self::read();} finally {
 $wpdb->suppress_errors( $previous );}
     }
+    /**
+     * Revision.
+     *
+     * @param array $state State.
+     * @return string
+     */
     public static function revision(array $state): string {
 return hash( 'sha256',serialize( $state ) );}
+    /**
+     * Valid.
+     *
+     * @param array $state State.
+     * @return bool
+     */
     public static function valid(array $state): bool {
 return !is_multisite()&&!self::bypass()&&hash_equals( self::context(),$state['context'] );}
+    /**
+     * Direct peer.
+     *
+     * @param array|null $state State.
+     * @return bool
+     */
     public static function directPeer(?array $state=null): bool
     {
         $state=$state??self::read();
         require_once __DIR__.'/ClientAddress.php';
         return ClientAddress::ready( $state['client'] );
     }
+    /**
+     * Https.
+     *
+     * @return bool
+     */
     public static function https(): bool
     {
         return is_ssl()&&strpos( (string) get_option( 'home' ),'https://' )===0&&strpos( (string) get_option( 'siteurl' ),'https://' )===0;
     }
+    /**
+     * Root layout.
+     *
+     * @return bool
+     */
     public static function rootLayout(): bool
     {
         $home=rtrim( (string) get_option( 'home' ),'/' );
 $site=rtrim( (string) get_option( 'siteurl' ),'/' );
         return $home===$site&&wp_parse_url( $home,PHP_URL_PATH )===null&&!is_multisite();
     }
+    /**
+     * Aliases.
+     *
+     * @param array|null $state State.
+     * @return array
+     */
     public static function aliases(?array $state=null): array
     {
         $state=$state??self::read();
@@ -176,6 +262,11 @@ $site=rtrim( (string) get_option( 'siteurl' ),'/' );
         // Verification is performed when an administrator enables a mapping.
         return self::rootLayout()&&self::valid( $state )?array_intersect_key( $state['paths'],array_flip( $state['managed'] ) ):array();
     }
+    /**
+     * Host controls.
+     *
+     * @return array
+     */
     public static function hostControls(): array
     {
         $state=self::read();
@@ -185,6 +276,13 @@ return array();
         require_once __DIR__.'/ServerRules.php';
         return ServerRules::matches( $state,false )?array_values( array_intersect( self::HOST,$state['managed'] ) ):array();
     }
+    /**
+     * Login eligible.
+     *
+     * @param string     $slug Slug.
+     * @param array|null $state State.
+     * @return bool
+     */
     public static function loginEligible(string $slug,?array $state=null): bool
     {
         $state=$state??self::read();
@@ -205,7 +303,14 @@ return false;
         }
         return !url_to_postid( home_url( '/'.$slug.'/' ) );
     }
-    /** Editable, unique top-level slugs. Native public routes always win. */
+    /**
+     * Editable, unique top-level slugs. Native public routes always win.
+     *
+     * @param string $id Id.
+     * @param string $slug Slug.
+     * @param array  $state State.
+     * @return bool
+     */
     public static function pathEligible(string $id,string $slug,array $state): bool
     {
         if (!isset( self::ALIASES[$id] )||!self::slug( $slug )||$slug===$state['slug']) {
@@ -221,10 +326,24 @@ return false;
         }
         return self::routeEligible( $slug );
     }
+    /**
+     * Plugin folder.
+     *
+     * @param mixed $file File.
+     * @return string
+     */
     public static function pluginFolder($file): string
     {
         return is_string( $file )&&preg_match( '~\A([A-Za-z0-9_-]{1,80})/[A-Za-z0-9_.-]+\.php\z~D',$file,$match )?$match[1]:'';
     }
+    /**
+     * Plugin path eligible.
+     *
+     * @param string $folder Folder.
+     * @param string $slug Slug.
+     * @param array  $state State.
+     * @return bool
+     */
     public static function pluginPathEligible(string $folder,string $slug,array $state): bool
     {
         if ('' === $folder||!self::slug( $slug )||$slug===$state['slug']||in_array( $slug,$state['paths'],true )) {
@@ -237,6 +356,12 @@ return false;
         }
         return self::routeEligible( $slug );
     }
+    /**
+     * Route eligible.
+     *
+     * @param string $slug Slug.
+     * @return bool
+     */
     private static function routeEligible(string $slug): bool
     {
         if (file_exists( ABSPATH.$slug )||is_link( ABSPATH.$slug )||file_exists( ABSPATH.$slug.'.php' )) {
@@ -254,15 +379,39 @@ return false;
         }
         return !url_to_postid( home_url( '/'.$slug.'/' ) );
     }
+    /**
+     * Proof.
+     *
+     * @param string $slug Slug.
+     * @return string
+     */
     public static function proof(string $slug): string {
 return hash( 'sha256',self::context().'|'.$slug );}
+    /**
+     * Proof key.
+     *
+     * @return string
+     */
     public static function proofKey(): string {
 return 'uibms_wpi_login_proof_'.get_current_user_id();}
+    /**
+     * Has proof.
+     *
+     * @param string $slug Slug.
+     * @return bool
+     */
     public static function hasProof(string $slug): bool
     {
         $proof=get_transient( self::proofKey() );
         return is_string( $proof )&&hash_equals( self::proof( $slug ),$proof );
     }
+    /**
+     * Available.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return bool
+     */
     public static function available(string $id,array $state): bool
     {
         if (self::bypass()) {
@@ -284,8 +433,14 @@ return self::loginEligible( $state['slug'],$state )&&self::hasProof( $state['slu
         }
         return in_array( $id,self::IDS,true );
     }
-    /** Serialize our settings and the small login counter independently.
-     * A nonblocking per-site native advisory lock fails safely on restricted hosts. */
+    /**
+     * Serialize our settings and the small login counter independently.
+     * A nonblocking per-site native advisory lock fails safely on restricted hosts.
+     *
+     * @param string   $kind Kind.
+     * @param callable $work Work.
+     * @return mixed
+     */
     public static function locked(string $kind,callable $work)
     {
         global $wpdb;
@@ -312,8 +467,13 @@ return null;} finally {
             $wpdb->suppress_errors( $previous );
         }
     }
-    /** Fresh single-row native option read under our lock. Avoid stale
-     * request-local autoload values during a concurrent admin write. */
+    /**
+     * Fresh single-row native option read under our lock. Avoid stale
+     * request-local autoload values during a concurrent admin write.
+     *
+     * @param string $key Key.
+     * @return mixed
+     */
     public static function fresh(string $key)
     {
         global $wpdb;
@@ -327,6 +487,14 @@ return null;
         }
         return null === $raw?array():maybe_unserialize( $raw );
     }
+    /**
+     * Write.
+     *
+     * @param string $key Key.
+     * @param array  $value Value.
+     * @param bool   $autoload Autoload.
+     * @return bool
+     */
     public static function write(string $key,array $value,bool $autoload): bool
     {
         if (!in_array( $key,array(self::OPTION,self::ATTEMPTS),true )) {
@@ -348,6 +516,16 @@ wp_cache_delete( 'alloptions','options' );
         }
         return $confirmed;
     }
+    /**
+     * Mutate.
+     *
+     * @param string $revision Revision.
+     * @param string $operation Operation.
+     * @param string $id Id.
+     * @param string $enabled Enabled.
+     * @param string $slug Slug.
+     * @return string
+     */
     public static function mutate(string $revision,string $operation,string $id,string $enabled,string $slug): string
     {
         $result=self::locked(
@@ -489,14 +667,29 @@ wp_cache_delete( 'alloptions','options' );
         );
         return is_string( $result )?$result:'busy';
     }
+    /**
+     * Stage alias.
+     *
+     * @param array  $state State.
+     * @param string $id Id.
+     * @return array
+     */
     private static function stageAlias(array $state,string $id): array
     {
         $state['alias_path_staged']=array_values( array_unique( array_merge( $state['alias_path_staged'],array($id) ) ) );
         sort( $state['alias_path_staged'],SORT_STRING );
         return $state;
     }
-    /** Commit the exact candidate marker and its option together, using the
-     * existing serialized transaction and rollback. Staging never probes. */
+    /**
+     * Commit the exact candidate marker and its option together, using the
+     * existing serialized transaction and rollback. Staging never probes.
+     *
+     * @param array  $old Old.
+     * @param array  $next Next.
+     * @param string $id Id.
+     * @param bool   $enable Enable.
+     * @return string
+     */
     private static function commitServerState(array $old,array $next,string $id,bool $enable): string
     {
         $changed=ServerRules::change( $old,$next,$id,$enable );
@@ -515,7 +708,17 @@ return 'saved';}
         $optionRestored=self::write( self::OPTION,$old,true );
         return $restored&&$optionRestored?'unconfirmed':'recovery';
     }
-    /** Stage an inactive path separately from enabling its server mapping. */
+    /**
+     * Stage an inactive path separately from enabling its server mapping.
+     *
+     * @param string $revision Revision.
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $operation Operation.
+     * @param string $slug Slug.
+     * @param string $enabled Enabled.
+     * @return string
+     */
     public static function mutatePluginPath(string $revision,string $file,string $version,string $operation,string $slug,string $enabled): string
     {
         if (!self::allowed()||self::bypass()||!current_user_can( 'activate_plugins' )) {
@@ -624,6 +827,13 @@ return 'restricted';
         );
         return is_string( $result )?$result:'busy';
     }
+    /**
+     * Effective.
+     *
+     * @param array  $state State.
+     * @param string $id Id.
+     * @return bool
+     */
     public static function effective(array $state,string $id): bool
     {
         if (!self::valid( $state )||!isset( $state['rules'][$id] )) {
@@ -643,6 +853,9 @@ return strpos( (string) get_option( 'home' ),'https://' )===0&&strpos( (string) 
         }
         return true;
     }
+    /**
+     * Lifecycle.
+     */
     public static function lifecycle(): void
     {
         if (is_multisite()) {

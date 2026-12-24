@@ -1,4 +1,10 @@
 <?php
+/**
+ * Store definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\History;
 
 if (!defined( 'ABSPATH' )) {
@@ -24,13 +30,54 @@ final class Store
     const MAX_QUERIES=20;
     const MAX_MS=250;
     const MAX_MEMORY=1048576;
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Prefix.
+     *
+     * @var mixed
+     */
     private $prefix;
+    /**
+     * Site.
+     *
+     * @var mixed
+     */
     private $site;
+    /**
+     * Table.
+     *
+     * @var mixed
+     */
     private $table;
+    /**
+     * Source.
+     *
+     * @var mixed
+     */
     private $source;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Suffix.
+     *
+     * @var mixed
+     */
     private $suffix;
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     */
     public function __construct($db)
     {
         $prefix=$db->prefix;
@@ -49,8 +96,20 @@ $this->source=$prefix.'uibms_diagnostics';
         $this->suffix=substr( hash( 'sha256',DB_NAME.':'.$prefix ),0,60 );
 $this->lock='wph:'.$this->suffix;
     }
+    /**
+     * Same site.
+     *
+     * @return bool
+     */
     private function sameSite(): bool {
 return $this->db->prefix===$this->prefix&&(int) get_current_blog_id()===$this->site;}
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function rows(string $sql): array
     {
         $r=$this->db->get_results( $sql,ARRAY_A );
@@ -59,6 +118,13 @@ throw new \RuntimeException( 'History read unavailable' );
         }
         return $r;
     }
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function scalar(string $sql)
     {
         $r=$this->db->get_var( $sql );
@@ -67,6 +133,13 @@ throw new \RuntimeException( 'History read unavailable' );
         }
         return $r;
     }
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function query(string $sql)
     {
         $r=$this->db->query( $sql );
@@ -75,10 +148,26 @@ throw new \RuntimeException( 'History write unavailable' );
         }
         return $r;
     }
+    /**
+     * Table.
+     *
+     * @return string
+     */
     private function table(): string {
 return "\x60$this->table\x60";}
+    /**
+     * Source.
+     *
+     * @return string
+     */
     private function source(): string {
 return "\x60$this->source\x60";}
+    /**
+     * Initialized.
+     *
+     * @throws \RuntimeException On failure.
+     * @return bool
+     */
     public static function initialized(): bool
     {
         $v=get_option( self::OPTION,false );
@@ -90,6 +179,12 @@ throw new \RuntimeException( 'Unsupported history schema' );
         }
         return true;
     }
+    /**
+     * Allowed.
+     *
+     * @param string $id Id.
+     * @return bool
+     */
     public static function allowed(string $id): bool
     {
         if (!Contract::registered( $id )||!current_user_can( 'manage_options' )) {
@@ -107,8 +202,20 @@ return false;
         }
         return true;
     }
+    /**
+     * Visible.
+     *
+     * @param array $row Row.
+     * @return bool
+     */
     public static function visible(array $row): bool {
 return self::allowed( $row['check_id'] )&&CoreAccess::visible( $row );}
+    /**
+     * Guard.
+     *
+     * @param string $kind Kind.
+     * @return string
+     */
     private function guard(string $kind): string
     {
         $names='manual' === $kind?array('wpi:'):array('wpa:','wpc:','wpi:','wpt:','wpf:');
@@ -119,8 +226,19 @@ $parts[]=$this->db->prepare( 'IS_USED_LOCK(%s)=CONNECTION_ID()',$name.$this->suf
         $parts[]=$this->db->prepare( 'IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock );
         return '('.implode( ' AND ',$parts ).')';
     }
+    /**
+     * Owns.
+     *
+     * @param string $guard Guard.
+     * @return bool
+     */
     private function owns(string $guard): bool {
 return $this->sameSite()&&(string) $this->scalar( "SELECT $guard" )==='1';}
+    /**
+     * Ensure.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private function ensure(): void
     {
         $exists=self::initialized();
@@ -202,8 +320,20 @@ throw new \RuntimeException( 'History schema marker unavailable' );
         }
     }
 
-    /** Source writer calls only after confirming its own commit; history is optional.
-     * Always acquire the history lock last. Never call a source writer from here. */
+    /**
+     * Source writer calls only after confirming its own commit; history is optional.
+     * Always acquire the history lock last. Never call a source writer from here.
+     *
+     * @param string   $kind Kind.
+     * @param string   $run Run.
+     * @param string   $producer Producer.
+     * @param string   $lane Lane.
+     * @param array    $findings Findings.
+     * @param bool     $complete Complete.
+     * @param callable $authorized Authorized.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     public function capture(string $kind,string $run,string $producer,string $lane,array $findings,bool $complete,callable $authorized): string
     {
         if (!in_array( $kind,array('manual','scheduled'),true )||!Contract::token( $run )||!$this->sameSite()||
@@ -371,6 +501,14 @@ $this->db->get_var( $this->db->prepare( 'SELECT RELEASE_LOCK(%s)',$this->lock ) 
 $this->db->suppress_errors( $previous );}}
         }
     }
+    /**
+     * Point.
+     *
+     * @param array $row Row.
+     * @param bool  $scheduled Scheduled.
+     * @throws \RuntimeException On failure.
+     * @return array|null
+     */
     private function point(array $row,bool $scheduled): ?array
     {
         $f=Finding::fromRow( $row )->data();
@@ -399,6 +537,14 @@ throw new \RuntimeException( 'Invalid history provenance' );
         $p['captured_at']=$captured;
 return $p;
     }
+    /**
+     * Manual.
+     *
+     * @param string $id Id.
+     * @param string $lane Lane.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function manual(string $id,string $lane): array
     {
         if (!$this->sameSite()||!self::allowed( $id )||!in_array( $lane,array('manual_web','manual_cli','legacy'),true )) {
@@ -450,6 +596,14 @@ throw new \RuntimeException( 'History site changed' );
 return array('state'=>'restricted','points'=>array());} finally {
 $this->db->suppress_errors( $previous );}
     }
+    /**
+     * Scheduled.
+     *
+     * @param string $id Id.
+     * @param string $lane Lane.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function scheduled(string $id,string $lane): array
     {
         if (!$this->sameSite()||!self::allowed( $id )||!Contract::eligible( $id )||!in_array( $lane,array('scheduled_cron','scheduled_cli'),true )) {

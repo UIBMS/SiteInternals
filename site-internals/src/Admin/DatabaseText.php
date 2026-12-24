@@ -1,12 +1,27 @@
 <?php
+/**
+ * Database text definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
     exit;
 }
 
+/**
+ * Database text class.
+ */
 final class DatabaseText
 {
+    /**
+     * Title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function title(string $id): string
     {
         $titles = array(
@@ -20,6 +35,12 @@ final class DatabaseText
         return $titles[$id] ?? __( 'Recorded database check', 'site-internals' );
     }
 
+    /**
+     * Description.
+     *
+     * @param array $finding Finding.
+     * @return string
+     */
     public static function description(array $finding): string
     {
         $e = json_decode( $finding['evidence'], true );

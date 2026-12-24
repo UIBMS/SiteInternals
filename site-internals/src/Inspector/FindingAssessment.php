@@ -1,4 +1,10 @@
 <?php
+/**
+ * Finding assessment definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -13,6 +19,11 @@ final class FindingAssessment
     const STATUSES = array('confirmed','review','exception');
     const LEVELS = array('critical','high','moderate','low','informational');
 
+    /**
+     * Filters.
+     *
+     * @return array
+     */
     public static function filters(): array
     {
         return array_merge(
@@ -35,16 +46,33 @@ final class FindingAssessment
         );
     }
 
+    /**
+     * Counts.
+     *
+     * @return array
+     */
     public static function counts(): array
     {
         return array_fill_keys( array_slice( self::filters(),3 ),0 );
     }
 
+    /**
+     * Row filters.
+     *
+     * @param array $row Row.
+     * @return array
+     */
     public static function rowFilters( array $row ): array
     {
         return array('all',$row['type'],'category_' . $row['category'],'status_' . $row['status'],'severity_' . $row['level']);
     }
 
+    /**
+     * Category.
+     *
+     * @param string $code Code.
+     * @return string
+     */
     public static function category( string $code ): string
     {
         if ('UIBMS.PHP.Syntax' === $code) {
@@ -76,6 +104,12 @@ return 'maintainability';
     }
 
     /** Parse only genuine PHP comments. Accept exact named rules with a rationale; never blanket suppression or phpcs:set. */
+    /**
+     * Context.
+     *
+     * @param string $source Source.
+     * @return array
+     */
     private static function context( string $source ): array
     {
         $annotations = array();
@@ -123,12 +157,25 @@ continue;
         return array($annotations,$lines);
     }
 
+    /**
+     * Matches.
+     *
+     * @param string $code Code.
+     * @param string $rule Rule.
+     * @return bool
+     */
     private static function matches( string $code, string $rule ): bool
     {
         return $code === $rule || strpos( $code,$rule . '.' ) === 0;
     }
 
-    /** Narrow, independent, local evidence only. A comment never proves safety. */
+    /**
+     * Narrow, independent, local evidence only. A comment never proves safety.
+     *
+     * @param array $row Row.
+     * @param array $tokens Tokens.
+     * @return string|null
+     */
     private static function exception( array $row, array $tokens ): ?string
     {
         $code = $row['code'];
@@ -203,6 +250,13 @@ return 'strict_binary_unpack';
         return null;
     }
 
+    /**
+     * Level.
+     *
+     * @param array  $row Row.
+     * @param string $category Category.
+     * @return string
+     */
     private static function level( array $row, string $category ): string
     {
         if ('php_validation' === $category) {
@@ -220,7 +274,13 @@ return 'low';
         return 'error' === $row['type'] ? 'moderate' : 'low';
     }
 
-    /** Check whether this static observation is itself determinate, not whether an exploit is possible. */
+    /**
+     * Check whether this static observation is itself determinate, not whether an exploit is possible.
+     *
+     * @param array  $row Row.
+     * @param string $category Category.
+     * @return bool
+     */
     private static function confirmed( array $row, string $category ): bool
     {
         if (in_array( $row['code'],array('UIBMS.PHP.Syntax','UIBMS.PHP.DuplicateArrayKey'),true )) {
@@ -232,7 +292,14 @@ return true;
         return 'conventions' === $category && preg_match( '/^(?:WordPress|Generic|Squiz|PSR[0-9]+|PEAR|Universal|NormalizedArrays)\.(?:NamingConventions|Files\.LineLength|Files\.FileName|WhiteSpace|Formatting)\./',$row['code'] );
     }
 
-    /** Consolidate only equivalent observations across different profiles. Preserve original evidence. */
+    /**
+     * Consolidate only equivalent observations across different profiles. Preserve original evidence.
+     *
+     * @param string              $source Source.
+     * @param array               $rows Rows.
+     * @param Source_Context|null $context Context.
+     * @return array
+     */
     public static function classify( string $source, array $rows, ?Source_Context $context = null ): array
     {
         if ( ! $rows) {

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core cron observation definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -7,6 +13,11 @@ exit; }
 /** Read-only, on-demand context; no spawning, lock mutation or external host discovery. */
 final class CoreCronObservation
 {
+    /**
+     * Context.
+     *
+     * @return array
+     */
     public static function context(): array
     {
         $disabled=defined( 'DISABLE_WP_CRON' )&&(bool) DISABLE_WP_CRON;
@@ -38,6 +49,14 @@ return $out;}
         } catch (\Throwable $e) {
 return $out;}
     }
+    /**
+     * Lock age.
+     *
+     * @param mixed    $value Value.
+     * @param float    $now Now.
+     * @param int|null $timeout Timeout.
+     * @return array
+     */
     public static function lockAge($value,float $now,?int $timeout): array
     {
         $out=array('lock_state'=>'unavailable','lock_age_seconds'=>null);
@@ -56,7 +75,11 @@ return $out;}
         $out['lock_state']=null === $timeout?'observed':($age>=$timeout?'possibly_stale':'recent');
         return $out;
     }
-    /** Current admin-context schedule definitions; names never retained. */
+    /**
+     * Current admin-context schedule definitions; names never retained.
+     *
+     * @return array|null
+     */
     public static function schedules(): ?array
     {
         if (!function_exists( 'wp_get_schedules' )) {

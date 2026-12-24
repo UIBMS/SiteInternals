@@ -1,4 +1,10 @@
 <?php
+/**
+ * Scope definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Optimization;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,9 +17,20 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Bounded, explicitly chosen public scope. Old page grants keep their original boundary. */
 final class Scope
 {
+    /**
+     * Types.
+     *
+     * @return array
+     */
     public static function types(): array {
         return array_diff( array_values( get_post_types( array('public'=>true),'names' ) ),array('attachment') );
     }
+    /**
+     * Ids.
+     *
+     * @param string $raw Raw.
+     * @return array|null
+     */
     public static function ids(string $raw): ?array {
         if ('' === $raw) {
 return array();
@@ -23,6 +40,15 @@ return null;
         }
         return array_values( array_unique( array_map( 'intval',explode( ',',$raw ) ) ) );
     }
+    /**
+     * Validate.
+     *
+     * @param string $scope Scope.
+     * @param string $included Included.
+     * @param string $exclude Exclude.
+     * @param bool   $check Check.
+     * @return array|null
+     */
     public static function validate(string $scope,string $included,string $exclude,bool $check=false): ?array {
         if (!in_array( $scope,array('global','home','archives','selected'),true )&&!preg_match( '/\Acategory:[1-9][0-9]{0,9}\z/D',$scope )&&!(strpos( $scope,'type:' )===0&&in_array( substr( $scope,5 ),self::types(),true ))) {
 return null;
@@ -45,6 +71,12 @@ return null;
         // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Validated optimizer policy data; matches() uses an in-memory membership test, not WP_Query.
         return array('mode'=>$scope,'include'=>implode( ',',$ids ),'exclude'=>implode( ',',$except ));
     }
+    /**
+     * Valid.
+     *
+     * @param array $config Config.
+     * @return bool
+     */
     public static function valid(array $config): bool {
         if (!isset( $config['scope'] )) {
 return false;
@@ -52,6 +84,11 @@ return false;
         $s=$config['scope'];
         return is_array( $s )&&is_string( $s['mode']??null )&&is_string( $s['include']??null )&&is_string( $s['exclude']??null )&&self::validate( $s['mode'],$s['include'],$s['exclude'] )===$s;
     }
+    /**
+     * Request.
+     *
+     * @return bool
+     */
     public static function request(): bool {
         if (is_admin()||is_user_logged_in()||is_multisite()||is_feed()||is_embed()||is_preview()||is_customize_preview()||is_404()||is_search()||
             (defined( 'REST_REQUEST' )&&REST_REQUEST)||wp_doing_ajax()||wp_doing_cron()||Settings::bypass()||RequestInput::server( 'REQUEST_METHOD','' )!=='GET'||RequestInput::server( 'QUERY_STRING','' )!=='') {
@@ -67,6 +104,12 @@ return false;
         }
         return is_singular()||is_home()||is_front_page()||is_archive();
     }
+    /**
+     * Matches.
+     *
+     * @param array $config Config.
+     * @return bool
+     */
     public static function matches(array $config): bool {
         if (!isset( $config['scope'] )) {
             $id=(int) get_queried_object_id();

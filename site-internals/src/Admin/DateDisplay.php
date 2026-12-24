@@ -1,4 +1,10 @@
 <?php
+/**
+ * Date display definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -8,6 +14,12 @@ exit;
 /** Presentation only: canonical UTC records and Unix instants are never rewritten. */
 final class DateDisplay
 {
+    /**
+     * Instant.
+     *
+     * @param mixed $value Value.
+     * @return int|null
+     */
     private static function instant($value): ?int
     {
         if (is_int( $value )) {
@@ -23,16 +35,34 @@ return null;
         $date=\DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s',$raw,new \DateTimeZone( 'UTC' ) );
         return $date&&$date->format( 'Y-m-d H:i:s' )===$raw?$date->getTimestamp():null;
     }
+    /**
+     * Format.
+     *
+     * @param mixed $value Value.
+     * @return string
+     */
     public static function format($value): string
     {
         $at=self::instant( $value );
         return null === $at?__( 'Not recorded','site-internals' ):wp_date( get_option( 'date_format' ).' '.get_option( 'time_format' ),$at );
     }
+    /**
+     * Clock.
+     *
+     * @param mixed $value Value.
+     * @return string
+     */
     public static function clock($value): string
     {
         $at=self::instant( $value );
         return null === $at?__( 'Not recorded','site-internals' ):wp_date( get_option( 'time_format' ),$at );
     }
+    /**
+     * Calendar.
+     *
+     * @param mixed $value Value.
+     * @return string
+     */
     public static function calendar($value): string
     {
         if (!is_int( $value )||$value<10000101) {

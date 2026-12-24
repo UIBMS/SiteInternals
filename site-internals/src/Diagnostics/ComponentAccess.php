@@ -1,4 +1,10 @@
 <?php
+/**
+ * Component access definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -9,6 +15,12 @@ exit;
 final class ComponentAccess
 {
     const IDS=array('components.plugins');
+    /**
+     * Allowed.
+     *
+     * @param string $id Id.
+     * @return bool
+     */
     public static function allowed(string $id): bool
     {
         if ('components.plugins' !== $id||!current_user_can( 'manage_options' )||
@@ -17,6 +29,11 @@ return false;
         }
         return current_user_can( 'activate_plugins' );
     }
+    /**
+     * Any.
+     *
+     * @return bool
+     */
     public static function any(): bool
     {
 return self::allowed( 'components.plugins' );}

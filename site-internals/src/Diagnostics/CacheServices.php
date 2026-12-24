@@ -1,4 +1,10 @@
 <?php
+/**
+ * Cache services definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -26,11 +32,21 @@ final class CacheServices
         'stats'=>array('ops','input_kbps','output_kbps'),'clients'=>array('blocked'),'keyspace'=>array(),);
     const SERVICES=array('redis','memcached');
 
+    /**
+     * Defaults.
+     *
+     * @return array
+     */
     public static function defaults(): array
     {
         return array('redis'=>array('mode'=>'auto','monitor'=>false),
             'memcached'=>array('mode'=>'auto','monitor'=>false),);
     }
+    /**
+     * Preferences.
+     *
+     * @return array
+     */
     public static function preferences(): array
     {
         $out=self::defaults();
@@ -50,7 +66,12 @@ return $out;
         return $out;
     }
 
-    /** Settings POST cannot supply any destination or secret. Only select a reviewed source. */
+    /**
+     * Settings POST cannot supply any destination or secret. Only select a reviewed source.
+     *
+     * @param array $post Post.
+     * @return array|null
+     */
     public static function parse(array $post): ?array
     {
         $out=array();
@@ -65,11 +86,24 @@ return null;
         return $out;
     }
 
+    /**
+     * Config.
+     *
+     * @param string $name Name.
+     * @param mixed  $fallback Fallback.
+     * @return mixed
+     */
     private static function config(string $name,$fallback=null)
     {
  return defined( $name )?constant( $name ):$fallback; }
 
-    /** A single endpoint only. No URLs, query strings, userinfo, lists or redirections. */
+    /**
+     * A single endpoint only. No URLs, query strings, userinfo, lists or redirections.
+     *
+     * @param string $id Id.
+     * @param array  $raw Raw.
+     * @return array|null
+     */
     public static function endpoint(string $id,array $raw): ?array
     {
         if (!in_array( $id,self::SERVICES,true )) {
@@ -152,8 +186,13 @@ return null;
         return array('address'=>$address,'scheme'=>$scheme,'peer'=>$peer,'cafile'=>$ca,'username'=>$username,'password'=>$password);
     }
 
-    /** Only explicit single-instance WordPress config or server-authorized profile.
+    /**
+     * Only explicit single-instance WordPress config or server-authorized profile.
      * Complex topologies/URLs/SASL deliberately do not guess a destination.
+     *
+     * @param string $id Id.
+     * @param string $mode Mode.
+     * @return array|null
      */
     public static function resolve(string $id,string $mode): ?array
     {
@@ -252,11 +291,23 @@ return null;
         return self::endpoint( $id,array('host'=>$m[1],'port'=>$m[2]) );
     }
 
+    /**
+     * Availability.
+     *
+     * @param string $id Id.
+     * @return array
+     */
     public static function availability(string $id): array
     {
         return array('auto'=>self::resolve( $id,'auto' )!==null,'manual'=>self::resolve( $id,'manual' )!==null);
     }
 
+    /**
+     * Value.
+     *
+     * @param string $v V.
+     * @return float|null
+     */
     private static function value(string $v): ?float
     {
         if (!preg_match( '/\A[0-9]{1,20}\z/D',$v )) {
@@ -266,7 +317,12 @@ return null;
 return is_finite( $n )?$n:null;
     }
 
-    /** Retain only approved aggregate fields, never server identifiers or key names. */
+    /**
+     * Retain only approved aggregate fields, never server identifiers or key names.
+     *
+     * @param string $text Text.
+     * @return array
+     */
     public static function parseRedis(string $text): array
     {
         if (strlen( $text )>self::CAP) {
@@ -322,6 +378,12 @@ $out['with_expiry']=$ttl;}
         return $out;
     }
 
+    /**
+     * Parse memcached.
+     *
+     * @param string $text Text.
+     * @return array
+     */
     public static function parseMemcached(string $text): array
     {
         if (strlen( $text )>self::CAP||substr( $text,-5 )!=="END\r\n") {
@@ -345,6 +407,13 @@ $out['engine']='Memcached';}
         return $out;
     }
 
+    /**
+     * Remaining.
+     *
+     * @param mixed $stream Stream.
+     * @param float $deadline Deadline.
+     * @throws \RuntimeException On failure.
+     */
     private static function remaining($stream,float $deadline): void
     {
         $left=$deadline-microtime( true );
@@ -355,6 +424,14 @@ throw new \RuntimeException( 'timeout' );
 throw new \RuntimeException( 'timeout' );
         }
     }
+    /**
+     * Write.
+     *
+     * @param mixed  $stream Stream.
+     * @param string $wire Wire.
+     * @param float  $deadline Deadline.
+     * @throws \RuntimeException On failure.
+     */
     private static function write($stream,string $wire,float $deadline): void
     {
         for ($offset=0,$size=strlen( $wire );$offset<$size;) {
@@ -367,6 +444,15 @@ throw new \RuntimeException( 'write' );
             $offset+=$n;
         }
     }
+    /**
+     * Line.
+     *
+     * @param mixed $stream Stream.
+     * @param float $deadline Deadline.
+     * @param int   $max Max.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private static function line($stream,float $deadline,int $max=1024): string
     {
         self::remaining( $stream,$deadline );
@@ -377,6 +463,15 @@ throw new \RuntimeException( 'write' );
         }
         return $line;
     }
+    /**
+     * Bytes.
+     *
+     * @param mixed $stream Stream.
+     * @param int   $size Size.
+     * @param float $deadline Deadline.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private static function bytes($stream,int $size,float $deadline): string
     {
         $buf='';
@@ -394,6 +489,16 @@ $bufLen=strlen( $buf );
         }
         return $buf;
     }
+    /**
+     * Redis.
+     *
+     * @param mixed $stream Stream.
+     * @param array $parts Parts.
+     * @param float $deadline Deadline.
+     * @param int   $cap Cap.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private static function redis($stream,array $parts,float $deadline,int $cap=self::CAP): string
     {
         // Only fixed internal callers can reach this private encoder.
@@ -429,9 +534,15 @@ throw new \RuntimeException( 'reply' );
         return substr( $buf,0,-2 );
     }
 
-    /** INFO is read-only. Separate bounded sections prevent one denied/large response
+    /**
+     * INFO is read-only. Separate bounded sections prevent one denied/large response
      * from erasing earlier measurements. Abort on framing/transport failures.
      * A legacy bare-INFO fallback is only for explicit unsupported section syntax.
+     *
+     * @param mixed $stream Stream.
+     * @param float $deadline Deadline.
+     * @throws \RuntimeException On failure.
+     * @return array
      */
     private static function redisStats($stream,float $deadline): array
     {
@@ -479,7 +590,12 @@ break;}
         return array('stats'=>$stats,'sections'=>$sections,'fallback'=>$fallback);
     }
 
-    /** Fixed safe explanations, not raw server errors. */
+    /**
+     * Fixed safe explanations, not raw server errors.
+     *
+     * @param string $code Code.
+     * @return string
+     */
     public static function reason(string $code): string
     {
         $labels=array('reported'=>'Reported','partial'=>'Some expected fields were not reported',
@@ -493,8 +609,14 @@ break;}
         return $labels[$code]??'Not verified';
     }
 
-    /** Explicitly authorized test/full snapshot only. No retries or persistent socket.
+    /**
+     * Explicitly authorized test/full snapshot only. No retries or persistent socket.
      * Timeout is cooperative: OS DNS resolution and third-party PHP wrappers may not be hard interruptible.
+     *
+     * @param string $id Id.
+     * @param string $mode Mode.
+     * @throws \RuntimeException On failure.
+     * @return array
      */
     public static function probe(string $id,string $mode): array
     {
@@ -604,7 +726,12 @@ return $result;}
         return $result;
     }
 
-    /** Fixed status labels; transport exceptions and secrets never leave the adapter. */
+    /**
+     * Fixed status labels; transport exceptions and secrets never leave the adapter.
+     *
+     * @param array $r R.
+     * @return string
+     */
     public static function label(array $r): string
     {
         $labels=array('connected'=>'Connected','stats_partial'=>'Connected; partial statistics','stats_unavailable'=>'Connected; statistics unavailable',
@@ -613,7 +740,11 @@ return $result;}
         return $labels[$r['status']??'']??'Not measured';
     }
 
-    /** Full Infrastructure snapshots only. No network activity by default until monitoring is saved. */
+    /**
+     * Full Infrastructure snapshots only. No network activity by default until monitoring is saved.
+     *
+     * @return array
+     */
     public static function collect(): array
     {
         $prefs=self::preferences();

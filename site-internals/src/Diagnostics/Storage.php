@@ -1,4 +1,10 @@
 <?php
+/**
+ * Storage definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -7,6 +13,9 @@ if (!defined( 'ABSPATH' )) {
 
 require_once __DIR__ . '/Engine.php';
 
+/**
+ * Storage class.
+ */
 final class Storage
 {
     const OPTION = 'uibms_wpi_schema_version';
@@ -14,6 +23,12 @@ final class Storage
     // Same physical schema. Version 2 marks the first privileged component
     // finding: older binaries do not know its access policy and must fail closed.
     const COMPONENT_ACCESS_VERSION = 2;
+    /**
+     * Supported version.
+     *
+     * @param mixed $version Version.
+     * @return bool
+     */
     public static function supportedVersion($version): bool
     {
 return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPONENT_ACCESS_VERSION,(string) self::COMPONENT_ACCESS_VERSION),true );}
@@ -23,11 +38,37 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
     // Maximum distinct current checks (not the number of global recent rows).
     const READ_LIMIT = 128;
     const HISTORY_LIMIT = 20;
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Diagnostics.
+     *
+     * @var mixed
+     */
     private $diagnostics;
+    /**
+     * Events.
+     *
+     * @var mixed
+     */
     private $events;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     */
     public function __construct($db)
     {
         $prefix = $db->prefix;
@@ -41,6 +82,13 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
         $this->lock = 'wpi:' . substr( hash( 'sha256', DB_NAME . ':' . $prefix ), 0, 60 );
     }
 
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function query(string $sql)
     {
         $result = $this->db->query( $sql );
@@ -50,6 +98,13 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
         return $result;
     }
 
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function scalar(string $sql)
     {
         $value = $this->db->get_var( $sql );
@@ -59,6 +114,13 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
         return $value;
     }
 
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function rows(string $sql): array
     {
         $rows = $this->db->get_results( $sql, ARRAY_A );
@@ -68,6 +130,14 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
         return $rows;
     }
 
+    /**
+     * Verify table.
+     *
+     * @param string $name Name.
+     * @param array  $columns Columns.
+     * @param array  $indexes Indexes.
+     * @throws \RuntimeException On failure.
+     */
     private function verifyTable(string $name, array $columns, array $indexes): void
     {
         $status = $this->rows( $this->db->prepare( 'SHOW TABLE STATUS LIKE %s', $this->db->esc_like( $name ) ) );
@@ -104,6 +174,11 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
 
     // Version-zero migration is explicit, idempotent and non-destructive.
     // Unknown versions are refused; future migrations need their own tested steps.
+    /**
+     * Ensure schema.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private function ensureSchema(): void
     {
         $version = get_option( self::OPTION, false );
@@ -175,11 +250,21 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
         }
     }
 
+    /**
+     * Cutoff.
+     *
+     * @return string
+     */
     private function cutoff(): string
     {
         return gmdate( 'Y-m-d H:i:s', time() - self::RETENTION_DAYS * 86400 );
     }
 
+    /**
+     * Recent.
+     *
+     * @return array
+     */
     public function recent(): array
     {
         $previous = $this->db->suppress_errors( true );
@@ -224,7 +309,12 @@ return in_array( $version,array(self::VERSION,(string) self::VERSION,self::COMPO
         }
     }
 
-    /** Read a bounded history for one validated identifier; never prunes or initializes on GET. */
+    /**
+     * Read a bounded history for one validated identifier; never prunes or initializes on GET.
+     *
+     * @param string $id Id.
+     * @return array
+     */
     public function history(string $id): array
     {
         if (!Finding::validIdentifier( $id )) {
@@ -265,10 +355,16 @@ return array(); } finally {
 $this->db->suppress_errors( $previous ); }
     }
 
-    /** Never prune the last attempt or the last usable observation for a check.
+    /**
+     * Never prune the last attempt or the last usable observation for a check.
      * Select a bounded set under the existing advisory lock, then delete only
      * those IDs in the same transaction. An unavailable retry cannot erase
-     * the previous usable evidence. */
+     * the previous usable evidence.
+     *
+     * @param int  $limit Limit.
+     * @param bool $expired Expired.
+     * @throws \RuntimeException On failure.
+     */
     private function pruneHistory(int $limit,bool $expired): void
     {
         $table="\x60$this->diagnostics\x60";
@@ -301,6 +397,13 @@ throw new \RuntimeException( 'History cleanup unavailable' ); }
     /**
      * Nonblocking per-site advisory lock. If unsupported or unavailable, do not
      * initialize, execute or write. All writers must use this boundary.
+     *
+     * @param callable      $collect Collect.
+     * @param string        $historyProducer History producer.
+     * @param callable|null $afterCommit After commit.
+     * @param callable|null $authorized Authorized.
+     * @throws \RuntimeException On failure.
+     * @return string
      */
     public function record(callable $collect,string $historyProducer='',?callable $afterCommit=null,?callable $authorized=null): string
     {

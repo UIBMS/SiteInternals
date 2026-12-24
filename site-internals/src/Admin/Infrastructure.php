@@ -1,4 +1,10 @@
 <?php
+/**
+ * Infrastructure definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -16,7 +22,17 @@ require_once __DIR__.'/InfrastructureSettings.php';
 /** Approved Infrastructure mockup: one workspace, seven categories, scoped data. */
 final class Infrastructure
 {
+    /**
+     * Missing open.
+     *
+     * @var mixed
+     */
     private static $missingOpen=false;
+    /**
+     * Trend samples.
+     *
+     * @var mixed
+     */
     private static $trendSamples=12;
     const SECTIONS = array(
         'overview'=>array('Overview','Resource snapshot','activity','Native resource measurements and available infrastructure.'),
@@ -28,19 +44,65 @@ final class Infrastructure
         'history'=>array('Performance history','Optional monitoring','history','Session-only measurements while this dashboard is open.'),
     );
 
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
  return TextCatalog::get( $s ); }
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
  echo esc_html( (string) $s ); }
+    /**
+     * Missing.
+     *
+     * @param array $s S.
+     * @return string
+     */
     private static function missing(array $s): string {
  return TextCatalog::get( $s?'Not available':'Not measured' ); }
+    /**
+     * Text.
+     *
+     * @param array $s S.
+     * @param mixed $v V.
+     * @return string
+     */
     private static function text(array $s,$v): string {
  return null === $v||'' === $v?self::missing( $s ):(string) $v; }
+    /**
+     * Bool.
+     *
+     * @param array  $s S.
+     * @param mixed  $v V.
+     * @param string $yes Yes.
+     * @param string $no No.
+     * @return string
+     */
     private static function bool(array $s,$v,string $yes='Enabled',string $no='Disabled'): string
     {
  return is_bool( $v )?TextCatalog::get( $v?$yes:$no ):self::missing( $s ); }
+    /**
+     * Num.
+     *
+     * @param mixed $v V.
+     * @param int   $decimals Decimals.
+     * @return string
+     */
     private static function num($v,int $decimals=0): string {
  return number_format_i18n( (float) $v,$decimals ); }
+    /**
+     * Bytes.
+     *
+     * @param mixed $n N.
+     * @return string
+     */
     private static function bytes($n): string
     {
         if (null === $n) {
@@ -54,6 +116,11 @@ $n/=1024;
         return self::num( $n,$i>0?1:0 ).' '.$u[$i];
     }
 
+    /**
+     * Icon.
+     *
+     * @param string $name Name.
+     */
     private static function icon(string $name): void
     {
         echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
@@ -104,6 +171,14 @@ $n/=1024;
         echo '</svg>';
     }
 
+    /**
+     * Metric.
+     *
+     * @param array      $s S.
+     * @param array|null $m M.
+     * @param string     $kind Kind.
+     * @return string
+     */
     private static function metric(array $s,?array $m,string $kind='bytes'): string
     {
         if (!$m) {
@@ -119,19 +194,51 @@ return null === $m['percent']?self::missing( $s ):self::num( $m['percent'] ).'%'
         };
         return $f( $a ).(null !== $b?' / '.$f( $b ):' · '.__( 'Limit not reported', 'site-internals' ));
     }
+    /**
+     * Scope.
+     *
+     * @param array|null $m M.
+     * @param string     $fallback Fallback.
+     * @return string
+     */
     private static function scope(?array $m,string $fallback): string {
  return TextCatalog::get( $m['scope']??$fallback ); }
+    /**
+     * Cpu.
+     *
+     * @param array $s S.
+     * @return array|null
+     */
     private static function cpu(array $s): ?array {
  return isset( $s['cg_cpu']['percent'] )?$s['cg_cpu']:($s['cpu']??null); }
+    /**
+     * Mem.
+     *
+     * @param array $s S.
+     * @return array|null
+     */
     private static function mem(array $s): ?array {
  return isset( $s['cg_memory']['percent'] )?$s['cg_memory']:($s['memory']??null); }
 
+    /**
+     * Fact.
+     *
+     * @param string $label Label.
+     * @param string $v V.
+     */
     private static function fact(string $label,string $v): void
     {
  ?><span class="wpi-infra-fact"><small><?php self::e( TextCatalog::get( $label ) ); ?></small><strong><?php self::e( $v ); ?></strong></span>
  <?php
     }
 
+    /**
+     * Head.
+     *
+     * @param string $id Id.
+     * @param string $label Label.
+     * @param string $value Value.
+     */
     private static function head(string $id,string $label,string $value): void
     {
         $d=self::SECTIONS[$id];
@@ -140,6 +247,14 @@ return null === $m['percent']?self::missing( $s ):self::num( $m['percent'] ).'%'
         <?php
     }
 
+    /**
+     * List panel.
+     *
+     * @param string $title Title.
+     * @param string $sub Sub.
+     * @param array  $rows Rows.
+     * @param string $note Note.
+     */
     private static function listPanel(string $title,string $sub,array $rows,string $note=''): void
     {
         ?>
@@ -160,15 +275,25 @@ if (isset( $r[2] )) :
         <?php
     }
 
-    /** Values in this renderer are normalized display values. Only explicit absence
+    /**
+     * Values in this renderer are normalized display values. Only explicit absence
      * sentinels are grouped away; zero, disabled, not configured and partial
      * measured values remain visible. Optional fifth field overrides state.
+     *
+     * @param string $value Value.
+     * @return bool
      */
     private static function reported(string $value): bool
     {
         return !in_array( $value,array(__( 'Not available', 'site-internals' ),__( 'Not measured', 'site-internals' ),__( 'Not verified', 'site-internals' ),__( 'Restricted', 'site-internals' )),true );
     }
 
+    /**
+     * Technical table.
+     *
+     * @param array  $rows Rows.
+     * @param string $caption Caption.
+     */
     private static function technicalTable(array $rows,string $caption): void
     {
         ?>
@@ -185,6 +310,16 @@ if (isset( $r[2] )) :
         <?php
     }
 
+    /**
+     * Detail.
+     *
+     * @param string $id Id.
+     * @param string $title Title.
+     * @param string $icon Icon.
+     * @param array  $facts Facts.
+     * @param array  $rows Rows.
+     * @param bool   $open Open.
+     */
     private static function detail(string $id,string $title,string $icon,array $facts,array $rows,bool $open=false): void
     {
         $reported=array();
@@ -270,6 +405,16 @@ echo ' open';}
         <?php
     }
 
+    /**
+     * Gauge.
+     *
+     * @param array      $s S.
+     * @param string     $title Title.
+     * @param array|null $m M.
+     * @param string     $kind Kind.
+     * @param string     $fallback Fallback.
+     * @param string     $context Context.
+     */
     private static function gauge(array $s,string $title,?array $m,string $kind,string $fallback,string $context=''): void
     {
         $p=$m['percent']??null;
@@ -311,6 +456,15 @@ if ('' !== $context) :
         <?php
     }
 
+    /**
+     * Gauges.
+     *
+     * @param array  $s S.
+     * @param string $title Title.
+     * @param string $subtitle Subtitle.
+     * @param array  $items Items.
+     * @param bool   $attention Attention.
+     */
     private static function gauges(array $s,string $title,string $subtitle,array $items,bool $attention=false): void
     {
         ?>
@@ -348,6 +502,12 @@ echo ' is-warning';}
         <?php
     }
 
+    /**
+     * Foot.
+     *
+     * @param string $text Text.
+     * @param string $icon Icon.
+     */
     private static function foot(string $text,string $icon='info'): void
     {
 
@@ -356,11 +516,24 @@ echo ' is-warning';}
     <?php
     }
 
+    /**
+     * Cache status.
+     *
+     * @param array $result Result.
+     * @return string
+     */
     private static function cacheStatus(array $result): string
     {
  return TextCatalog::get( CacheServices::label( $result ) ); }
 
-    /** Shared renderer for a live snapshot and an explicit connection test. */
+    /**
+     * Shared renderer for a live snapshot and an explicit connection test.
+     *
+     * @param array  $s S.
+     * @param string $id Id.
+     * @param array  $result Result.
+     * @return array
+     */
     private static function serviceRows(array $s,string $id,array $result): array
     {
         $d=$result['stats']??array();
@@ -449,7 +622,12 @@ $checks[]=array('Collection method',__( 'Legacy INFO fallback', 'site-internals'
         return array_merge( $rows,$checks );
     }
 
-    /** Settings results use the same available-first table as Infrastructure. */
+    /**
+     * Settings results use the same available-first table as Infrastructure.
+     *
+     * @param string $id Id.
+     * @param array  $result Result.
+     */
     public static function connectionTestDetails(string $id,array $result): void
     {
         $rows=self::serviceRows( array('time'=>$result['time']??''),$id,$result );
@@ -486,7 +664,14 @@ self::technicalTable( $available,'Connection test measurements and diagnostics' 
         <?php
     }
 
-    /** Bounded ratios only. Missing denominators must not produce a zero gauge. */
+    /**
+     * Bounded ratios only. Missing denominators must not produce a zero gauge.
+     *
+     * @param mixed $a A.
+     * @param mixed $b B.
+     * @param bool  $bounded Bounded.
+     * @return float|null
+     */
     private static function cacheRatio($a,$b,bool $bounded=true): ?float
     {
         if (!is_numeric( $a )||!is_numeric( $b )||!is_finite( (float) $a )||!is_finite( (float) $b )||$a<0||$b<=0||($bounded&&$a>$b)) {
@@ -494,12 +679,24 @@ return null;
         }
         return Collector::percent( (float) $a,(float) $b );
     }
+    /**
+     * Cache percent.
+     *
+     * @param float|null $p P.
+     * @param string     $na Na.
+     * @return string
+     */
     private static function cachePercent(?float $p,string $na): string
     {
  return null === $p?$na:self::num( $p,1 ).'%'; }
 
-    /** Option B: same ring geometry and accessible text, no arbitrary health score.
+    /**
+     * Option B: same ring geometry and accessible text, no arbitrary health score.
      * Deliberately separate from fast CPU/RAM gauge IDs.
+     *
+     * @param string $label Label.
+     * @param float  $p P.
+     * @param string $sub Sub.
      */
     private static function cacheRing(string $label,float $p,string $sub): void
     {
@@ -516,6 +713,16 @@ $arc=min( 100,max( 0,$p ) )*$circ/100;
         <?php
     }
 
+    /**
+     * Cache visual.
+     *
+     * @param string $title Title.
+     * @param string $status Status.
+     * @param array  $rings Rings.
+     * @param array  $facts Facts.
+     * @param string $time Time.
+     * @param string $scope Scope.
+     */
     private static function cacheVisual(string $title,string $status,array $rings,array $facts,string $time,string $scope): void
     {
         $rings=array_values(
@@ -564,7 +771,17 @@ self::fact( $f[0],$f[1] );}
         <?php
     }
 
-    /** Split the existing service table into the approved metric groups without losing fields. */
+    /**
+     * Split the existing service table into the approved metric groups without losing fields.
+     *
+     * @param string $id Id.
+     * @param string $title Title.
+     * @param string $icon Icon.
+     * @param array  $rows Rows.
+     * @param array  $labels Labels.
+     * @param array  $facts Facts.
+     * @param bool   $open Open.
+     */
     private static function cacheGroup(string $id,string $title,string $icon,array $rows,array $labels,array $facts,bool $open=false): void
     {
         $group=array_values(
@@ -580,6 +797,14 @@ self::detail( $id,$title,$icon,$facts,$group,$open );
         }
     }
 
+    /**
+     * Service dashboard.
+     *
+     * @param array  $s S.
+     * @param string $id Id.
+     * @param string $title Title.
+     * @param array  $result Result.
+     */
     private static function serviceDashboard(array $s,string $id,string $title,array $result): void
     {
         $d=$result['stats']??array();
@@ -627,6 +852,12 @@ $rings[]=array('Expiry coverage',$expiry,__( 'Current keys with expiry', 'site-i
         self::detail( $id.'-diagnostics','Connection & diagnostics','activity',array(array('Connection',self::cacheStatus( $result )),array('Statistics sections',$values['Statistics sections']??$na)),$diagnostics,empty( $d )&&!empty( $result ) );
     }
 
+    /**
+     * Opcache dashboard.
+     *
+     * @param array $s S.
+     * @param array $cache Cache.
+     */
     private static function opcacheDashboard(array $s,array $cache): void
     {
         $d=$cache['op_details']??array();
@@ -721,6 +952,14 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
         );
     }
 
+    /**
+     * Cache workspace.
+     *
+     * @param array $s S.
+     * @param array $cache Cache.
+     * @param array $redis Redis.
+     * @param array $memcached Memcached.
+     */
     private static function cacheWorkspace(array $s,array $cache,array $redis,array $memcached): void
     {
         $services=array('redis'=>array('Redis / Valkey',self::cacheStatus( $redis )),
@@ -750,6 +989,12 @@ echo ' checked';}
         <?php
     }
 
+    /**
+     * Pane.
+     *
+     * @param string $id Id.
+     * @param array  $s S.
+     */
     private static function pane(string $id,array $s): void
     {
         $na=self::missing( $s );
@@ -1064,6 +1309,9 @@ $v=$valid?$r['bytes']:0;
         }
     }
 
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         $allowed=Collector::permitted();
@@ -1088,7 +1336,14 @@ $selected='storage';
         self::workspace( $data,$selected,$allowed,$allowed?MonitoringPreferences::read():MonitoringPreferences::defaults() );
     }
 
-    /** Public rendering helper also used by isolated fixture tests; no request-driven data injection. */
+    /**
+     * Public rendering helper also used by isolated fixture tests; no request-driven data injection.
+     *
+     * @param array  $data Data.
+     * @param string $selected Selected.
+     * @param bool   $allowed Allowed.
+     * @param array  $prefs Prefs.
+     */
     public static function workspace(array $data,string $selected='overview',bool $allowed=true,array $prefs=array()): void
     {
         $prefs=MonitoringPreferences::normalize( $prefs );
@@ -1145,6 +1400,12 @@ echo ' checked';}
         <?php
     }
 
+    /**
+     * Panes.
+     *
+     * @param array $data Data.
+     * @param array $prefs Prefs.
+     */
     private static function panes(array $data,array $prefs): void
     {
         $prefs=MonitoringPreferences::normalize( $prefs );
@@ -1159,6 +1420,11 @@ echo ' checked';}
         <?php
     }
 
+    /**
+     * Snapshot.
+     *
+     * @param array $data Data.
+     */
     private static function snapshot(array $data): void
     {
         $cpu=self::cpu( $data );
@@ -1168,7 +1434,14 @@ $mem=self::mem( $data );
         <?php
     }
 
-    /** The dedicated admin POST returns only the approved fragments, not a full admin page. */
+    /**
+     * The dedicated admin POST returns only the approved fragments, not a full admin page.
+     *
+     * @param array  $data Data.
+     * @param string $mode Mode.
+     * @param array  $prefs Prefs.
+     * @return array
+     */
     public static function payload(array $data,string $mode,array $prefs): array
     {
         if (!$data||empty( $data['time'] )) {
@@ -1195,6 +1468,9 @@ $result['markup']=ob_get_clean();
         return $result;
     }
 
+    /**
+     * Handle sample.
+     */
     public static function handleSample(): void
     {
         if (!Collector::permitted()) {

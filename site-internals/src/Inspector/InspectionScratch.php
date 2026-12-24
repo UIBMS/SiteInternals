@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection scratch definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -8,10 +14,24 @@ exit;
 /** Trusted private local files, outside WordPress and the document root. */
 final class InspectionScratch
 {
+    /**
+     * Canonical.
+     *
+     * @param string $path Path.
+     * @return string
+     */
     public static function canonical( string $path ): string
     {
  return str_replace( '\\','/',$path ); }
 
+    /**
+     * Root.
+     *
+     * @param string $scope Scope.
+     * @param bool   $create Create.
+     * @throws \RuntimeException On failure.
+     * @return string|null
+     */
     public static function root( string $scope, bool $create = true ): ?string
     {
         if ( ! preg_match( '/\A[a-f0-9]{64}\z/D',$scope )) {
@@ -51,8 +71,15 @@ return null; // No safe Inspector storage can be used here.
         return $create ? self::directory( $path ) : self::resetDirectory( $path );
     }
 
-    /** Reset never creates a directory or touches a regular-file name collision.
-     * A listed but unreadable entry or a symlink is not proof of empty storage. */
+    /**
+     * Reset never creates a directory or touches a regular-file name collision.
+     * A listed but unreadable entry or a symlink is not proof of empty storage.
+     *
+     * @param string $path Path.
+     * @param bool   $listed Listed.
+     * @throws \RuntimeException On failure.
+     * @return string|null
+     */
     public static function resetDirectory( string $path, bool $listed = false ): ?string
     {
         clearstatcache( true,$path );
@@ -69,6 +96,14 @@ return null;
         return self::directory( $path,false );
     }
 
+    /**
+     * Directory.
+     *
+     * @param string $path Path.
+     * @param bool   $create Create.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     public static function directory( string $path, bool $create = true ): string
     {
         clearstatcache( true,$path );
@@ -86,7 +121,16 @@ throw new \RuntimeException( 'Unsafe private directory' );
         return self::canonical( $real );
     }
 
-    /** Existing regular files only, or an exclusive creation inside a verified private directory. */
+    /**
+     * Existing regular files only, or an exclusive creation inside a verified private directory.
+     *
+     * @param string $path Path.
+     * @param bool   $create Create.
+     * @param bool   $write Write.
+     * @param bool   $exclusive Exclusive.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     public static function open( string $path, bool $create, bool $write = true, bool $exclusive = false )
     {
         clearstatcache( true,$path );

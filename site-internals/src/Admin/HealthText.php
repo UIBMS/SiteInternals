@@ -1,11 +1,24 @@
 <?php
+/**
+ * Health text definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
 exit; }
+/**
+ * Health text class.
+ */
 final class HealthText
 {
-    /** Native cached counts have no reliable collection timestamp. Never imply freshness. */
+    /**
+     * Native cached counts have no reliable collection timestamp. Never imply freshness.
+     *
+     * @return array|null
+     */
     public static function cachedSummary(): ?array
     {
         if (!current_user_can( 'manage_options' ) || !current_user_can( 'view_site_health_checks' ) || !function_exists( 'get_transient' )) {
@@ -25,11 +38,23 @@ return null; }
         }
         return $out;
     }
+    /**
+     * Title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function title(string $id): string
     {
         $names=array('health.rest_availability'=>__( 'REST API connectivity','site-internals' ), 'health.loopback_requests'=>__( 'Loopback requests','site-internals' ), 'health.dotorg_communication'=>__( 'WordPress.org connection','site-internals' ), 'health.scheduled_events'=>__( 'Scheduled events','site-internals' ), 'health.ssl_support'=>__( 'Secure outbound connections','site-internals' ));
         return $names[$id] ?? __( 'WordPress Site Health','site-internals' );
     }
+    /**
+     * Description.
+     *
+     * @param array $finding Finding.
+     * @return string
+     */
     public static function description(array $finding): string
     {
         $id=$finding['check_id'];

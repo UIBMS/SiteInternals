@@ -1,4 +1,9 @@
 <?php
+/**
+ * Menu definitions.
+ *
+ * @package SiteInternals
+ */
 
 namespace UIBMS\WPInternals\Admin;
 
@@ -10,12 +15,20 @@ require_once dirname( __DIR__ ).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
 
+/**
+ * Menu class.
+ */
 final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
     const VERSION = '0.0.130';
 
+    /**
+     * Register.
+     *
+     * @param mixed $pluginFile Plugin file.
+     */
     public static function register($pluginFile)
     {
         if (!current_user_can( 'manage_options' )) {
@@ -149,6 +162,9 @@ final class Menu
         );
     }
 
+    /**
+     * Render.
+     */
     public static function render()
     {
         if (!current_user_can( 'manage_options' )) {
@@ -172,6 +188,9 @@ $history=RequestInput::get( 'wpi_history','' );
         Dashboard::render( $view );
     }
 
+    /**
+     * Handle run.
+     */
     public static function handleRun()
     {
         if (!current_user_can( 'manage_options' )) {

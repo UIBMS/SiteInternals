@@ -1,4 +1,10 @@
 <?php
+/**
+ * Php stats definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Monitoring;
 
 if (!defined( 'ABSPATH' )) {
@@ -21,8 +27,19 @@ final class PhpStats
     const MAX_COUNT=100000;
     const MAX_DURATION=86400000000; // Microseconds, 24 hours.
     const MAX_MEMORY=68719476736; // 64 GiB
+    /**
+     * Excluded.
+     *
+     * @var mixed
+     */
     private static $excluded=false;
 
+    /**
+     * Rate.
+     *
+     * @param mixed $value Value.
+     * @return int
+     */
     public static function rate($value): int
     {
         foreach (self::RATES as $r) {
@@ -32,6 +49,11 @@ return $r;
         }
         return 0;
     }
+    /**
+     * Configured.
+     *
+     * @return int
+     */
     public static function configured(): int
     {
         if (PHP_INT_SIZE<8||!function_exists( 'wp_load_alloptions' )||
@@ -41,8 +63,22 @@ return 0;
         $all=wp_load_alloptions();
         return is_array( $all )?self::rate( $all[self::OPTION]??null ):0;
     }
+    /**
+     * Exclude current.
+     */
     public static function excludeCurrent(): void {
 self::$excluded=true;}
+    /**
+     * Category.
+     *
+     * @param bool $cli Cli.
+     * @param bool $cron Cron.
+     * @param bool $internals Internals.
+     * @param bool $ajax Ajax.
+     * @param bool $rest Rest.
+     * @param bool $admin Admin.
+     * @return int
+     */
     public static function category(bool $cli,bool $cron,bool $internals,bool $ajax,bool $rest,bool $admin): int
     {
         if ($cli) {
@@ -62,6 +98,11 @@ return 3;
         }
         return $admin?1:0;
     }
+    /**
+     * Lane.
+     *
+     * @return int
+     */
     private static function lane(): int
     {
         $admin=is_admin();
@@ -82,7 +123,12 @@ return 3;
             $admin
         );
     }
-    /** Limit must belong to the same observed request, not the dashboard SAPI. */
+    /**
+     * Limit must belong to the same observed request, not the dashboard SAPI.
+     *
+     * @param mixed $value Value.
+     * @return int
+     */
     public static function memoryLimit($value): int
     {
         if (!is_string( $value )) {
@@ -99,6 +145,16 @@ return -2;
         $n=(int) $m[1];
         return $n>intdiv( self::MAX_MEMORY,$scale )?-2:$n*$scale;
     }
+    /**
+     * Observation.
+     *
+     * @param mixed $start Start.
+     * @param mixed $now Now.
+     * @param mixed $memory Memory.
+     * @param mixed $peak Peak.
+     * @param mixed $limit Limit.
+     * @return array|null
+     */
     public static function observation($start,$now,$memory,$peak,$limit=-2): ?array
     {
         if (PHP_INT_SIZE<8||(!is_int( $start )&&!is_float( $start ))||(!is_int( $now )&&!is_float( $now ))||
@@ -112,8 +168,12 @@ return null;
         }
         return array('at'=>(int) $now,'duration'=>(int) round( $elapsed ),'memory'=>$memory,'peak'=>$peak,'limit'=>is_int( $limit )&&$limit>=-2&&$limit<=self::MAX_MEMORY?$limit:-2);
     }
-    /** Register only a selected, explicitly opted-in request. Late binding of
-     * AJAX/REST classification; no request payload, raw error or user identity. */
+    /**
+     * Register only a selected, explicitly opted-in request. Late binding of
+     * AJAX/REST classification; no request payload, raw error or user identity.
+     *
+     * @param int $rate Rate.
+     */
     public static function register(int $rate): void
     {
         if (self::configured()!==$rate||0 === $rate) {
@@ -147,6 +207,12 @@ $site=(int) get_current_blog_id();
             PHP_INT_MAX
         );
     }
+    /**
+     * Table.
+     *
+     * @param mixed $db Db.
+     * @return string|null
+     */
     private static function table($db): ?string
     {
         if (!is_object( $db )||!is_string( $db->prefix??null )||
@@ -157,11 +223,21 @@ return null;
         return strlen( $name )<=64&&preg_match( '/\A[A-Za-z0-9_]+\z/D',$name )
             ?$name:null;
     }
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     private static function allowed(): bool
     {
         return PHP_INT_SIZE>=8&&function_exists( 'current_user_can' )&&current_user_can( 'manage_options' )
             &&current_user_can( 'view_site_health_checks' )&&function_exists( 'is_multisite' )&&!is_multisite();
     }
+    /**
+     * Fields.
+     *
+     * @return array
+     */
     private static function fields(): array
     {
         $f=array('lane','slot','bucket','n','last_at','limit_last');
@@ -172,8 +248,13 @@ $f[]=$m.'_'.$s;
         }
         return $f;
     }
-    /** Called only by the explicit nonce-checked site settings action.
-     * Disabled or ordinary report reads never initialize tables. */
+    /**
+     * Called only by the explicit nonce-checked site settings action.
+     * Disabled or ordinary report reads never initialize tables.
+     *
+     * @param mixed $value Value.
+     * @return bool
+     */
     public static function configure($value): bool
     {
         if (!self::allowed()||!in_array( $value,array('0','1','5','10','100'),true )) {
@@ -248,13 +329,22 @@ return false;
 return false;} finally {
 $wpdb->suppress_errors( $old );}
     }
-    /** Single-site candidate. Fresh activation must not silently re-enable. */
+    /**
+     * Single-site candidate. Fresh activation must not silently re-enable.
+     */
     public static function lifecycle(): void
     {
         if (function_exists( 'is_multisite' )&&!is_multisite()&&function_exists( 'delete_option' )) {
 delete_option( self::OPTION );
         }
     }
+    /**
+     * Number.
+     *
+     * @param mixed $v V.
+     * @param int   $max Max.
+     * @return int|null
+     */
     private static function number($v,int $max): ?int
     {
         if (!is_int( $v )&&(!is_string( $v )||!preg_match( '/\A(?:0|[1-9][0-9]{0,18})\z/D',$v ))) {
@@ -263,6 +353,12 @@ return null;
         $n=filter_var( $v,FILTER_VALIDATE_INT,array('options'=>array('min_range'=>0,'max_range'=>$max)) );
         return false === $n?null:$n;
     }
+    /**
+     * Valid.
+     *
+     * @param array $o O.
+     * @return bool
+     */
     private static function valid(array $o): bool
     {
         return self::number( $o['at']??null,9007199254740 )!==null&&$o['at']>0
@@ -271,8 +367,15 @@ return null;
             &&self::number( $o['peak']??null,self::MAX_MEMORY )!==null&&$o['memory']<=$o['peak']
             &&is_int( $o['limit']??null )&&$o['limit']>=-2&&$o['limit']<=self::MAX_MEMORY;
     }
-    /** One statement updates one fixed recent slot and one fixed extrema row.
-     * No SELECT of previous statistics, no growing ID, no per-request rows. */
+    /**
+     * One statement updates one fixed recent slot and one fixed extrema row.
+     * No SELECT of previous statistics, no growing ID, no per-request rows.
+     *
+     * @param mixed $db Db.
+     * @param int   $lane Lane.
+     * @param array $o O.
+     * @return string|null
+     */
     public static function statement($db,int $lane,array $o): ?string
     {
         $table=self::table( $db );
@@ -316,7 +419,12 @@ return null;
             array_merge( array($table),$row,$life )
         );
     }
-    /** Native WordPress DB only: never bypass a custom routing/DB drop-in. */
+    /**
+     * Native WordPress DB only: never bypass a custom routing/DB drop-in.
+     *
+     * @param mixed $db Db.
+     * @return bool
+     */
     public static function writerSupported($db): bool
     {
         return is_object( $db )&&get_class( $db )==='wpdb'&&self::table( $db )!==null
@@ -324,8 +432,15 @@ return null;
             &&is_string( DB_HOST )&&strpos( DB_HOST,'p:' )!==0&&defined( 'WP_CONTENT_DIR' )
             &&!is_file( WP_CONTENT_DIR.'/db.php' )&&defined( 'MYSQLI_OPT_CONNECT_TIMEOUT' )&&defined( 'MYSQLI_OPT_READ_TIMEOUT' );
     }
-    /** A selected observation must not join an application transaction. The
-     * isolated writer uses the same native WordPress DB and site prefix only. */
+    /**
+     * A selected observation must not join an application transaction. The
+     * isolated writer uses the same native WordPress DB and site prefix only.
+     *
+     * @param mixed $db Db.
+     * @param int   $lane Lane.
+     * @param array $o O.
+     * @return string
+     */
     public static function recordIsolated($db,int $lane,array $o): string
     {
         if (!self::writerSupported( $db )||!self::valid( $o )||!isset( self::LANES[$lane] )) {
@@ -347,8 +462,15 @@ $writer->close();
 } catch ( \Throwable $e ) {
 /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }}}
     }
-    /** Nonwaiting advisory lock prevents our writers queuing behind each other.
-     * Native SQL/connection/other transaction stalls cannot be hard-interrupted. */
+    /**
+     * Nonwaiting advisory lock prevents our writers queuing behind each other.
+     * Native SQL/connection/other transaction stalls cannot be hard-interrupted.
+     *
+     * @param mixed $db Db.
+     * @param int   $lane Lane.
+     * @param array $o O.
+     * @return string
+     */
     public static function record($db,int $lane,array $o): string
     {
         $sql=self::statement( $db,$lane,$o );
@@ -375,6 +497,12 @@ $db->get_var( $db->prepare( 'SELECT RELEASE_LOCK(%s)',$lock ) );
 $db->suppress_errors( $old );}
         }
     }
+    /**
+     * Report.
+     *
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function report(): array
     {
         $now=time();

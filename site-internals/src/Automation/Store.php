@@ -1,4 +1,10 @@
 <?php
+/**
+ * Store definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Automation;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,13 +18,54 @@ final class Store
     const MAX_ALERTS=100;
     const RETENTION=2592000;
     const PRUNE=20;
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * State.
+     *
+     * @var mixed
+     */
     private $state;
+    /**
+     * Alerts.
+     *
+     * @var mixed
+     */
     private $alerts;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Site.
+     *
+     * @var mixed
+     */
     private $site;
+    /**
+     * Prefix.
+     *
+     * @var mixed
+     */
     private $prefix;
+    /**
+     * Locked.
+     *
+     * @var mixed
+     */
     private $locked=false;
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     */
     public function __construct($db)
     {
         $prefix=$db->prefix;
@@ -32,8 +79,20 @@ $this->alerts=$prefix.'uibms_wpi_alerts';
 $this->prefix=$prefix;
         $this->lock='wpa:'.substr( hash( 'sha256',DB_NAME.':'.$prefix ),0,60 );
     }
+    /**
+     * Same site.
+     *
+     * @return bool
+     */
     private function sameSite(): bool {
 return $this->db->prefix===$this->prefix&&(int) get_current_blog_id()===$this->site;}
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function query(string $sql)
     {
         $v=$this->db->query( $sql );
@@ -42,6 +101,13 @@ throw new \RuntimeException( 'Automation storage unavailable' );
         }
         return $v;
     }
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function scalar(string $sql)
     {
         $v=$this->db->get_var( $sql );
@@ -50,6 +116,13 @@ throw new \RuntimeException( 'Automation storage unavailable' );
         }
         return $v;
     }
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function rows(string $sql): array
     {
         $v=$this->db->get_results( $sql,ARRAY_A );
@@ -58,6 +131,12 @@ throw new \RuntimeException( 'Automation storage unavailable' );
         }
         return $v;
     }
+    /**
+     * Initialized.
+     *
+     * @throws \RuntimeException On failure.
+     * @return bool
+     */
     public static function initialized(): bool
     {
         $v=get_option( self::OPTION,false );
@@ -69,6 +148,14 @@ throw new \RuntimeException( 'Unknown automation schema' );
         }
         return true;
     }
+    /**
+     * Verify.
+     *
+     * @param string $table Table.
+     * @param array  $columns Columns.
+     * @param array  $indexes Indexes.
+     * @throws \RuntimeException On failure.
+     */
     private function verify(string $table,array $columns,array $indexes): void
     {
         $status=$this->rows( $this->db->prepare( 'SHOW TABLE STATUS LIKE %s',$this->db->esc_like( $table ) ) );
@@ -101,6 +188,12 @@ throw new \RuntimeException( 'Automation index mismatch' );
             }
         }
     }
+    /**
+     * Ensure.
+     *
+     * @param bool $create Create.
+     * @throws \RuntimeException On failure.
+     */
     private function ensure(bool $create): void
     {
         $exists=self::initialized();
@@ -148,10 +241,22 @@ throw new \RuntimeException( 'Automation schema marker unavailable' );
             }
         }
     }
+    /**
+     * Owns.
+     *
+     * @return bool
+     */
     public function owns(): bool
     {
         return $this->sameSite()&&$this->locked&&(string) $this->scalar( $this->db->prepare( 'SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock ) )==='1';
     }
+    /**
+     * Exclusive.
+     *
+     * @param callable $callback Callback.
+     * @param bool     $create Create.
+     * @return mixed
+     */
     public function exclusive(callable $callback,bool $create=false)
     {
         if (!$this->sameSite()) {
@@ -176,7 +281,12 @@ $this->locked=false;
 $this->db->suppress_errors( $previous );}
         }
     }
-    /** GET does not initialize, migrate, prune, repair or schedule. */
+    /**
+     * GET does not initialize, migrate, prune, repair or schedule.
+     *
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function load(): array
     {
         if (!$this->sameSite()) {
@@ -199,6 +309,12 @@ throw new \RuntimeException( 'Invalid automation state' );
         } finally {
 $this->db->suppress_errors( $previous );}
     }
+    /**
+     * Save.
+     *
+     * @param array $s S.
+     * @throws \RuntimeException On failure.
+     */
     public function save(array $s): void
     {
         if (!$this->owns()||!State::validate( $s,$this->site )) {
@@ -217,6 +333,13 @@ throw new \RuntimeException( 'Invalid automation write' );
 throw new \RuntimeException( 'Automation write unconfirmed' );
         }
     }
+    /**
+     * Atomic.
+     *
+     * @param callable $callback Callback.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     public function atomic(callable $callback)
     {
         if (!$this->owns()) {
@@ -237,6 +360,12 @@ if (!$committed) {
 $this->db->query( 'ROLLBACK' );
         }}
     }
+    /**
+     * Inbox.
+     *
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function inbox(): array
     {
         if (!$this->sameSite()) {
@@ -264,6 +393,12 @@ throw new \RuntimeException( 'Automation alert capacity exceeded' );
         } finally {
 $this->db->suppress_errors( $previous );}
     }
+    /**
+     * Prune.
+     *
+     * @param int $now Now.
+     * @throws \RuntimeException On failure.
+     */
     public function prune(int $now): void
     {
         if (!$this->owns()) {
@@ -279,7 +414,18 @@ throw new \RuntimeException( 'Automation lock lost' );
             )
         );
     }
-    /** Returns false on full inbox. Do not silently evict recent alerts. */
+    /**
+     * Returns false on full inbox. Do not silently evict recent alerts.
+     *
+     * @param string $profile Profile.
+     * @param array  $finding Finding.
+     * @param string $run Run.
+     * @param int    $now Now.
+     * @param bool   $mail Mail.
+     * @param string $context Context.
+     * @throws \RuntimeException On failure.
+     * @return bool
+     */
     public function insert(string $profile,array $finding,string $run,int $now,bool $mail,string $context): bool
     {
         if (!$this->owns()||!in_array( $context,array('cron','cli'),true )) {
@@ -310,6 +456,13 @@ throw new \RuntimeException( 'Alert insertion unconfirmed' );
         }
         return true;
     }
+    /**
+     * Mark.
+     *
+     * @param string $id Id.
+     * @param string $state State.
+     * @throws \RuntimeException On failure.
+     */
     public function mark(string $id,string $state): void
     {
         if (!State::validToken( $id )||!in_array( $state,array('read','dismissed'),true )||!$this->owns()) {
@@ -319,6 +472,14 @@ throw new \RuntimeException( 'Invalid inbox action' );
 throw new \RuntimeException( 'Notification action not confirmed' );
         }
     }
+    /**
+     * Delivery.
+     *
+     * @param array  $ids Ids.
+     * @param string $from From.
+     * @param string $to To.
+     * @throws \RuntimeException On failure.
+     */
     public function delivery(array $ids,string $from,string $to): void
     {
         if (!$this->owns()||count( $ids )>self::MAX_ALERTS||!in_array( $from,array('pending','claimed'),true )||!in_array( $to,array('claimed','accepted','failed','unknown','suppressed'),true )) {

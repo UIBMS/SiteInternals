@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection controller definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -25,11 +31,39 @@ final class InspectionController
     const MEMORY_BYTES = 67108864;
     const UNIT_SECONDS = 5;
     const HARD_SECONDS = 10;
+    /**
+     * Store.
+     *
+     * @var mixed
+     */
     private $store;
+    /**
+     * Worker.
+     *
+     * @var mixed
+     */
     private $worker;
+    /**
+     * Resolve.
+     *
+     * @var mixed
+     */
     private $resolve;
+    /**
+     * Clock.
+     *
+     * @var mixed
+     */
     private $clock;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param InspectionJobStore $store Store.
+     * @param InspectionWorker   $worker Worker.
+     * @param callable           $resolve Resolve.
+     * @param callable|null      $clock Clock.
+     */
     public function __construct( InspectionJobStore $store, InspectionWorker $worker, callable $resolve, ?callable $clock = null )
     {
         $this->store = $store;
@@ -40,6 +74,11 @@ return time();
 };
     }
 
+    /**
+     * Limits.
+     *
+     * @return array
+     */
     public static function limits(): array
     {
         return array(
@@ -54,19 +93,46 @@ return time();
         'hard_seconds' => self::HARD_SECONDS,);
     }
 
+    /**
+     * Now.
+     *
+     * @return int
+     */
     private function now(): int {
  return (int) call_user_func( $this->clock ); }
 
+    /**
+     * Digest.
+     *
+     * @param mixed $value Value.
+     * @return bool
+     */
     private static function digest( $value ): bool
     {
 return is_string( $value ) && preg_match( '/\A[a-f0-9]{64}\z/D',$value ) === 1;}
 
+    /**
+     * Valid request.
+     *
+     * @param string $op Op.
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $profile Profile.
+     * @param string $token Token.
+     * @return bool
+     */
     public static function validRequest( string $op, string $file, string $version, string $profile, string $token ): bool
     {
         return (in_array( $op,self::OPERATIONS,true ) || ('page' === $op && in_array( $profile,array('portable','native'),true )) || (in_array( $op,array('saved','download'),true ) && 'native' === $profile)) && InspectionTarget::valid( $file,$version )
             && in_array( $profile,self::PROFILES,true ) && (in_array( $op,array('start','saved'),true ) ? '' === $token : self::digest( $token ));
     }
 
+    /**
+     * Manifest.
+     *
+     * @param array $raw Raw.
+     * @return array|null
+     */
     private static function manifest( array $raw ): ?array
     {
         if ( ! self::digest( $raw['digest'] ?? null ) || ! is_int( $raw['files'] ?? null ) || $raw['files'] < 1 || $raw['files'] > self::MAX_FILES
@@ -80,6 +146,12 @@ return null;
         );
     }
 
+    /**
+     * Valid job.
+     *
+     * @param array $job Job.
+     * @return bool
+     */
     public static function validJob( array $job ): bool
     {
         return ($job['schema'] ?? null) === 1 && self::digest( $job['token'] ?? null ) && is_int( $job['actor'] ?? null ) && $job['actor'] > 0
@@ -91,10 +163,22 @@ return null;
             && ( ! in_array( $job['state'],array('ready','running','complete','incomplete'),true ) || null !== $job['manifest']);
     }
 
+    /**
+     * Active.
+     *
+     * @param array $job Job.
+     * @return bool
+     */
     public static function active( array $job ): bool
     {
 return in_array( $job['state'],array('preparing','ready','running'),true );}
 
+    /**
+     * Public job.
+     *
+     * @param array $job Job.
+     * @return array
+     */
     private static function publicJob( array $job ): array
     {
         // No absolute paths, source, owner identifiers, raw worker output or credentials.
@@ -109,10 +193,22 @@ return in_array( $job['state'],array('preparing','ready','running'),true );}
         'manifest' => $job['manifest'],);
     }
 
+    /**
+     * Rule.
+     *
+     * @param mixed $value Value.
+     * @return bool
+     */
     private static function rule( $value ): bool
     {
 return is_string( $value ) && preg_match( '/\A[A-Za-z0-9_.-]{1,160}\z/D',$value ) === 1;}
 
+    /**
+     * Finding.
+     *
+     * @param mixed $row Row.
+     * @return array|null
+     */
     private static function finding( $row ): ?array
     {
         if ( ! is_array( $row ) || ! is_string( $row['file'] ?? null )) {
@@ -152,6 +248,13 @@ return null;
         return $finding;
     }
 
+    /**
+     * Report.
+     *
+     * @param array $raw Raw.
+     * @param array $expected Expected.
+     * @return array|null
+     */
     private static function report( array $raw, array $expected ): ?array
     {
         if (self::manifest( $raw ) !== $expected || ! self::digest( $raw['after_digest'] ?? null ) ||
@@ -193,6 +296,13 @@ return null;
         return is_string( $encoded ) && strlen( $encoded ) <= self::MAX_REPORT_BYTES - 4096 ? $report : null;
     }
 
+    /**
+     * Changed.
+     *
+     * @param array  $job Job.
+     * @param string $state State.
+     * @return array
+     */
     private function changed( array $job, string $state ): array
     {
 $job['state'] = $state;
@@ -203,6 +313,15 @@ return $job;}
      * All operations require exact authorized identity supplied by the route.
      * A single job slot is claimed under the native nonblocking DB lock.
      * No reports are persisted here; PCI-06 owns retention/history.
+     *
+     * @param int    $actor Actor.
+     * @param int    $site Site.
+     * @param string $op Op.
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $profile Profile.
+     * @param string $token Token.
+     * @return array
      */
     public function dispatch( int $actor, int $site, string $op, string $file, string $version, string $profile, string $token = '' ): array
     {

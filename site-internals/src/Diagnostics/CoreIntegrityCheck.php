@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core integrity check definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -14,16 +20,40 @@ final class CoreIntegrityCheck implements Check
     const FILES = array('wp-settings.php', 'wp-includes/version.php', 'wp-includes/load.php',
         'wp-admin/admin.php', 'wp-includes/default-constants.php', 'wp-blog-header.php',);
 
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
  return self::ID; }
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool {
  return function_exists( 'wp_safe_remote_get' ) && function_exists( 'hash_init' ); }
 
+    /**
+     * Result.
+     *
+     * @param string $status Status.
+     * @param string $code Code.
+     * @param array  $evidence Evidence.
+     * @param string $confidence Confidence.
+     * @return Finding
+     */
     private function result(string $status, string $code, array $evidence, string $confidence = 'limited'): Finding
     {
         return new Finding( self::ID, $status, $code, 'wordpress_checksums', 'site', $confidence, $evidence );
     }
 
+    /**
+     * Run.
+     *
+     * @return Finding
+     */
     public function run(): Finding
     {
         if (!CoreAccess::network()) {

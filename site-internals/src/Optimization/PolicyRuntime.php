@@ -1,4 +1,10 @@
 <?php
+/**
+ * Policy runtime definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Optimization;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,8 +17,16 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Request-scoped native policies. No generated assets, content deletion by this class, or replay engine. */
 final class PolicyRuntime
 {
+    /**
+     * Core.
+     *
+     * @var mixed
+     */
     private static $core=array();
 
+    /**
+     * Register.
+     */
     public static function register(): void
     {
         add_action( 'init',array(self::class,'editorPolicies'),PHP_INT_MAX );
@@ -20,12 +34,23 @@ final class PolicyRuntime
         add_action( 'current_screen',array(self::class,'adminScreen'),PHP_INT_MAX );
     }
 
+    /**
+     * Core rules.
+     *
+     * @return array
+     */
     private static function coreRules(): array
     {
         $config=PolicySettings::read()['core'];
         return PolicySettings::contextValid( $config )?$config['rules']:array();
     }
 
+    /**
+     * Ordinary post.
+     *
+     * @param mixed $post Post.
+     * @return bool
+     */
     private static function ordinaryPost($post): bool
     {
         if (!$post instanceof \WP_Post||!in_array( $post->post_type,array('post','page'),true )||!current_user_can( 'edit_post',$post->ID )) {
@@ -41,6 +66,9 @@ return false;
         return true;
     }
 
+    /**
+     * Editor policies.
+     */
     public static function editorPolicies(): void
     {
         if (!is_user_logged_in()||wp_doing_cron()||Settings::bypass()||is_multisite()) {
@@ -82,6 +110,11 @@ return;
         }
     }
 
+    /**
+     * Admin screen.
+     *
+     * @param mixed $screen Screen.
+     */
     public static function adminScreen($screen): void
     {
         // Never slow editor locking, checkout, plugin management or other authenticated workflows.
@@ -94,6 +127,11 @@ self::heartbeat( (int) $rules['heartbeat_admin'] );
         }
     }
 
+    /**
+     * Heartbeat.
+     *
+     * @param int $interval Interval.
+     */
     private static function heartbeat(int $interval): void
     {
         if (has_filter( 'heartbeat_settings' )) {
@@ -111,11 +149,22 @@ return;
         );
     }
 
+    /**
+     * Public page.
+     *
+     * @return bool
+     */
     private static function publicPage(): bool
     {
         return Scope::request();
     }
 
+    /**
+     * Remove native.
+     *
+     * @param string $hook Hook.
+     * @param string $name Name.
+     */
     private static function removeNative(string $hook,string $name): void
     {
         $priority=has_action( $hook,$name );
@@ -124,6 +173,9 @@ remove_action( $hook,$name,$priority );
         }
     }
 
+    /**
+     * Frontend.
+     */
     public static function frontend(): void
     {
         if (!self::publicPage()) {
@@ -164,11 +216,25 @@ self::heartbeat( (int) $r['heartbeat_front'] );
         }
     }
 
+    /**
+     * Registry.
+     *
+     * @param mixed $registry Registry.
+     * @return bool
+     */
     private static function registry($registry): bool
     {
         return is_object( $registry )&&is_array( $registry->registered??null )&&is_array( $registry->queue??null )&&count( $registry->registered )<=600&&count( $registry->queue )<=160;
     }
 
+    /**
+     * Dependent.
+     *
+     * @param mixed  $registry Registry.
+     * @param string $handle Handle.
+     * @param string $except Except.
+     * @return bool
+     */
     private static function dependent($registry,string $handle,string $except=''): bool
     {
         if (!self::registry( $registry )) {
@@ -182,6 +248,13 @@ return true;
         return false;
     }
 
+    /**
+     * Core dequeue.
+     *
+     * @param mixed  $registry Registry.
+     * @param string $handle Handle.
+     * @param bool   $style Style.
+     */
     private static function coreDequeue($registry,string $handle,bool $style): void
     {
         if (!self::registry( $registry )||!in_array( $handle,$registry->queue,true )||in_array( $handle,(array) $registry->done,true )||self::dependent( $registry,$handle )) {
@@ -198,6 +271,9 @@ wp_dequeue_script( $handle );
 }
     }
 
+    /**
+     * Assets.
+     */
     public static function assets(): void
     {
         global $wp_scripts,$wp_styles;

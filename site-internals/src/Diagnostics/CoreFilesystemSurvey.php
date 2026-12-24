@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core filesystem survey definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -27,37 +33,85 @@ final class CoreFilesystemSurvey
     const FLAG_OWNER_UNKNOWN=16;
     const FLAG_HASH_UNKNOWN=32;
 
+    /**
+     * Root.
+     *
+     * @return string|null
+     */
     private static function root(): ?string
     {
         $path=realpath( ABSPATH );
         return is_string( $path )&&is_dir( $path )?rtrim( $path,DIRECTORY_SEPARATOR ):null;
     }
+    /**
+     * Stat.
+     *
+     * @param string $path Path.
+     * @return array|null
+     */
     private static function stat(string $path): ?array
     {
         return LocalFilesystem::stat( $path );
     }
+    /**
+     * Same.
+     *
+     * @param array      $a A.
+     * @param array|null $b B.
+     * @return bool
+     */
     private static function same(array $a,?array $b): bool
     {
         return LocalFilesystem::same( $a,$b );
     }
+    /**
+     * Token.
+     *
+     * @param array $s S.
+     * @return string
+     */
     private static function token(array $s): string
     {
         return hash( 'sha256',implode( ':',array($s['dev'],$s['ino'],$s['mode'],$s['mtime'],$s['ctime']) ) );
     }
+    /**
+     * Identity.
+     *
+     * @param array $s S.
+     * @return string
+     */
     private static function identity(array $s): string
     {
         return hash( 'sha256',$s['dev'].':'.$s['ino'] );
     }
+    /**
+     * Core path.
+     *
+     * @param string $relative Relative.
+     * @return bool
+     */
     private static function corePath(string $relative): bool
     {
         return in_array( $relative,self::CORE_DIRS,true )||strpos( $relative,'wp-admin/' )===0||strpos( $relative,'wp-includes/' )===0;
     }
+    /**
+     * In scope.
+     *
+     * @param string $relative Relative.
+     * @return bool
+     */
     private static function inScope(string $relative): bool
     {
         return '.' === $relative||(CoreIntegrityScan::safePath( $relative )&&(self::corePath( $relative )||(strpos( $relative,'/' )===false&&in_array( $relative,self::ROOT_FILES,true ))));
     }
-    /** Check every ancestor without following descendant symlinks. Final entry
-     * is inspected with lstat; PHP does not offer a portable atomic openat walk. */
+    /**
+     * Check every ancestor without following descendant symlinks. Final entry
+     * is inspected with lstat; PHP does not offer a portable atomic openat walk.
+     *
+     * @param string $root Root.
+     * @param string $relative Relative.
+     * @return string|null
+     */
     private static function location(string $root,string $relative): ?string
     {
         if (!self::inScope( $relative )) {
@@ -81,6 +135,12 @@ return null;
         }
         return $path;
     }
+    /**
+     * Kind.
+     *
+     * @param array $s S.
+     * @return string
+     */
     private static function kind(array $s): string
     {
         switch ($s['mode']&0170000) {
@@ -93,6 +153,14 @@ case 0120000:
 default:
     return 'special';}
     }
+    /**
+     * Start.
+     *
+     * @param string      $id Id.
+     * @param string|null $version Version.
+     * @param string|null $locale Locale.
+     * @return array
+     */
     public static function start(string $id,?string $version,?string $locale): array
     {
         $root=self::root();
@@ -101,6 +169,12 @@ $st=null === $root?null:self::stat( $root );
             'root_identity'=>null === $st?null:self::identity( $st ),'queue'=>array('.'),'dir_index'=>0,'pending'=>null,'offset'=>0,'dir_token'=>null,
             'large'=>null,'records'=>array(),'record_bytes'=>0,'visited'=>0,'bytes'=>0,'excluded'=>0,'unverified'=>0,'inventory_complete'=>true,'reason'=>null,'phase'=>'survey',);
     }
+    /**
+     * Incomplete.
+     *
+     * @param array  $w W.
+     * @param string $reason Reason.
+     */
     private static function incomplete(array &$w,string $reason): void
     {
         $w['inventory_complete']=false;
@@ -108,6 +182,14 @@ if (null === $w['reason']) {
 $w['reason']=$reason;
         }
     }
+    /**
+     * Put.
+     *
+     * @param array  $w W.
+     * @param string $path Path.
+     * @param array  $row Row.
+     * @return bool
+     */
     private static function put(array &$w,string $path,array $row): bool
     {
         if (isset( $w['records'][$path] )) {
@@ -124,8 +206,17 @@ return false;
 $w['record_bytes']+=$size;
 return true;
     }
-    /** SHA-256 comparison fingerprint, not a malware signature or official hash.
-     * Read at most remaining+1; require same file identity, size and metadata. */
+    /**
+     * SHA-256 comparison fingerprint, not a malware signature or official hash.
+     * Read at most remaining+1; require same file identity, size and metadata.
+     *
+     * @param string $root Root.
+     * @param string $relative Relative.
+     * @param string $path Path.
+     * @param array  $before Before.
+     * @param int    $remaining Remaining.
+     * @return array
+     */
     private static function digest(string $root,string $relative,string $path,array $before,int $remaining): array
     {
         if ($before['size']<0||$before['size']>CoreIntegrityScan::MAX_FILE_BYTES) {
@@ -161,10 +252,20 @@ return array(null,max( 0,(int) $bytes ));
             fclose( $h );
         }
     }
-    /** Larger files use a domain-separated SHA-256 fingerprint of fixed-size
+    /**
+     * Larger files use a domain-separated SHA-256 fingerprint of fixed-size
      * chunk hashes, not the ordinary SHA-256 of the entire file. Persist only
      * the bounded cursor, metadata token and chunk hashes. Never serialize a
-     * PHP hash context or hold a file handle across requests. */
+     * PHP hash context or hold a file handle across requests.
+     *
+     * @param array  $w W.
+     * @param string $root Root.
+     * @param string $relative Relative.
+     * @param string $path Path.
+     * @param array  $before Before.
+     * @param int    $sliceBytes Slice bytes.
+     * @return string|null
+     */
     private static function largeDigest(array &$w,string $root,string $relative,string $path,array $before,int &$sliceBytes): ?string
     {
         $size=$before['size'];
@@ -220,7 +321,16 @@ return 'defer';}
             fclose( $h );
         }
     }
-    /** Observe a single safe relative entry. No owner/group IDs or absolute paths retained. */
+    /**
+     * Observe a single safe relative entry. No owner/group IDs or absolute paths retained.
+     *
+     * @param array  $w W.
+     * @param string $root Root.
+     * @param array  $rootStat Root stat.
+     * @param string $relative Relative.
+     * @param int    $sliceBytes Slice bytes.
+     * @return string
+     */
     private static function observe(array &$w,string $root,array $rootStat,string $relative,int &$sliceBytes): string
     {
         $path=self::location( $root,$relative );
@@ -298,6 +408,12 @@ $w['queue'][]=$relative;
         }
         return 'done';
     }
+    /**
+     * Slice.
+     *
+     * @param array $w W.
+     * @return array
+     */
     public static function slice(array $w): array
     {
         if (($w['phase']??null)!=='survey') {
@@ -413,6 +529,13 @@ $w['queue']=array();
 $w['large']=null;}
         return $w;
     }
+    /**
+     * Summarize.
+     *
+     * @param array      $w W.
+     * @param array|null $baseline Baseline.
+     * @return array
+     */
     public static function summarize(array $w,?array $baseline): array
     {
         $counts=array('survey_paths'=>0,'survey_files'=>0,'survey_dirs'=>0,'survey_links'=>0,'survey_special'=>0,'survey_unverified'=>(int) $w['unverified'],'world_writable_paths'=>0,'group_writable_paths'=>0,'owner_differences'=>0,'paths_unreadable'=>0,'paths_writable'=>0,'survey_hashed'=>0,'survey_hash_unverified'=>0,'survey_bytes'=>(int) $w['bytes']);
@@ -533,10 +656,23 @@ $comparison='incompatible';
             'comparison'=>$comparison,'baseline_at'=>$compatible?$baseline['completed_at']:null,'change_counts'=>$changeCounts,'change_total'=>$changeTotal,'changes'=>$changes,
             'details_limited'=>$issueTotal>count( $issues )||$changeTotal>count( $changes ),);
     }
+    /**
+     * Baseline.
+     *
+     * @param array $w W.
+     * @param array $report Report.
+     * @return array
+     */
     public static function baseline(array $w,array $report): array
     {
         return array('format'=>self::FORMAT,'scan_id'=>$w['scan_id'],'version'=>$w['version'],'locale'=>$w['locale'],'root_identity'=>$w['root_identity'],'completed_at'=>$report['completed_at'],'complete'=>$report['complete'],'records'=>$w['records']);
     }
+    /**
+     * Finding.
+     *
+     * @param array $r R.
+     * @return Finding
+     */
     public static function finding(array $r): Finding
     {
         $e=$r['counts'];

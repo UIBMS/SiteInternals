@@ -1,4 +1,10 @@
 <?php
+/**
+ * Autoload view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,17 +17,48 @@ use UIBMS\WPInternals\Support\RequestInput;
 require_once dirname( __DIR__ ).'/Diagnostics/AutoloadManager.php';
 use UIBMS\WPInternals\Diagnostics\AutoloadManager as Work;
 
+/**
+ * Autoload view class.
+ */
 final class AutoloadView
 {
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
 return TextCatalog::get( $s );}
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
 echo esc_html( (string) $s );}
+    /**
+     * Url.
+     *
+     * @return string
+     */
     private static function url(): string {
 return admin_url( 'admin.php?page=wp-internals&wpi_view=database' );}
+    /**
+     * Hidden.
+     *
+     * @param string $k K.
+     * @param string $v V.
+     */
     private static function hidden(string $k,string $v): void
     {
 echo '<input type="hidden" name="'.esc_attr( $k ).'" value="'.esc_attr( $v ).'">';}
+    /**
+     * Begin.
+     *
+     * @param string $intent Intent.
+     * @param string $token Token.
+     */
     private static function begin(string $intent,string $token=''): void
     {
         echo '<form method="post" class="wpi-autoload-form" action="'.esc_url( admin_url( 'admin-post.php' ) ).'">';
@@ -32,6 +69,12 @@ self::hidden( 'wpi_al_intent',$intent );
 self::hidden( 'wpi_al_token',$token );
         }
     }
+    /**
+     * Text.
+     *
+     * @param string $code Code.
+     * @return string
+     */
     private static function text(string $code): string
     {
         return TextCatalog::get(
@@ -50,6 +93,9 @@ self::hidden( 'wpi_al_token',$token );
             'invalid'=>'Invalid request.',)[$code]??'Outcome not verified.'
         );
     }
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!Work::permitted()) {
@@ -105,6 +151,12 @@ $result=$e->getMessage();
 Navigation::complete( self::url().'&wpi_al_result='.$result.(isset( $r )&&is_array( $r )&&isset( $r['token'] )?'&wpi_al_record='.$r['token']:'') );
     }
 
+    /**
+     * Inspect link.
+     *
+     * @param int    $cursor Cursor.
+     * @param string $label Label.
+     */
     private static function inspectLink(int $cursor,string $label): void
     {
         $url=self::url().'&wpi_al_cursor='.$cursor.'&wpi_al_nonce='.rawurlencode( wp_create_nonce( 'wpi_autoload_inspect_'.$cursor ) );
@@ -113,6 +165,14 @@ self::e( $label );
 echo '</a>';
     }
 
+    /**
+     * Preview button.
+     *
+     * @param int    $id Id.
+     * @param string $direction Direction.
+     * @param string $label Label.
+     * @param string $restore Restore.
+     */
     private static function previewButton(int $id,string $direction,string $label,string $restore=''): void
     {
         self::begin( 'preview' );
@@ -126,6 +186,11 @@ self::e( $label );
 echo '</button></form>';
     }
 
+    /**
+     * Render plan.
+     *
+     * @param array $p P.
+     */
     private static function renderPlan(array $p): void
     {
         ?><section class="panel stack wpi-autoload-review" aria-label="<?php self::e( __( 'Autoload change preview', 'site-internals' ) ); ?>">
@@ -141,6 +206,11 @@ echo '</button></form>';
         <?php
     }
 
+    /**
+     * Render inventory.
+     *
+     * @param array $r R.
+     */
     private static function renderInventory(array $r): void
     {
         ?>
@@ -225,8 +295,12 @@ self::inspectLink( 0,__( 'Inspect newest options', 'site-internals' ) );
         <?php
     }
 
-    /** Existing retained findings only; no new query, scan or recommendation
-     * derived from an absent/failed observation. */
+    /**
+     * Existing retained findings only; no new query, scan or recommendation
+     * derived from an absent/failed observation.
+     *
+     * @param array $findings Findings.
+     */
     private static function recordedAdvice(array $findings): void
     {
         $advice=array();
@@ -286,6 +360,11 @@ return;
         <?php
     }
 
+    /**
+     * Render.
+     *
+     * @param array $findings Findings.
+     */
     public static function render(array $findings=array()): void
     {
         ?>

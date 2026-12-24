@@ -1,4 +1,10 @@
 <?php
+/**
+ * Component advisory definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,10 +21,21 @@ final class ComponentAdvisory
     const MAX_DETAIL=12;
     const MAX_AGE=604800;
     const STATES=array('recorded','partial','stale','no_advisory_list','unverified','unreachable','rate_limited','identity_unverified');
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     public static function allowed(): bool
     {
 return ComponentAccess::allowed( 'components.plugins' )&&(!is_multisite()||(int) get_current_blog_id()===(int) get_main_site_id());}
-    /** A directory name alone is not proof of a commercial/custom product identity. */
+    /**
+     * A directory name alone is not proof of a commercial/custom product identity.
+     *
+     * @param array      $row Row.
+     * @param array|null $cache Cache.
+     * @return string|null
+     */
     public static function slug(array $row,?array $cache): ?string
     {
         if (!ComponentWork::validRow( $row )) {
@@ -26,7 +43,14 @@ return null;
         }
         return self::publicSlug( $row['kind'],$row['id'],$row['version'],$cache );
     }
-    /** Cache-only identity for an installed plugin; never infer a private slug. */
+    /**
+     * Cache-only identity for an installed plugin; never infer a private slug.
+     *
+     * @param string     $id Id.
+     * @param string     $version Version.
+     * @param array|null $cache Cache.
+     * @return string|null
+     */
     public static function installedSlug(string $id,string $version,?array $cache): ?string
     {
         if (!LocalFilesystem::relative( $id )||substr( $id,-4 )!=='.php'||!ComponentInventory::stable( $version )) {
@@ -34,6 +58,15 @@ return null;
         }
         return self::publicSlug( 'plugin',$id,$version,$cache );
     }
+    /**
+     * Public slug.
+     *
+     * @param string     $kind Kind.
+     * @param string     $id Id.
+     * @param string     $version Version.
+     * @param array|null $cache Cache.
+     * @return string|null
+     */
     private static function publicSlug(string $kind,string $id,string $version,?array $cache): ?string
     {
         if (!$cache||($cache['checked'][$id]??null)!==$version) {
@@ -59,10 +92,22 @@ return $slug;
         }
         return null;
     }
+    /**
+     * Key.
+     *
+     * @param array $row Row.
+     * @return string
+     */
     public static function key(array $row): string
     {
 return hash( 'sha256',$row['kind'].':'.$row['id'].':'.$row['version'] );}
-    /** Accept only closed schema; render nothing from raw provider data. */
+    /**
+     * Accept only closed schema; render nothing from raw provider data.
+     *
+     * @param array|null $data Data.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private static function map(?array $data): array
     {
         if (null === $data) {
@@ -122,6 +167,12 @@ $out[$key]=$r;
         }
         return $out;
     }
+    /**
+     * Read.
+     *
+     * @param bool $includeMismatch Include mismatch.
+     * @return array
+     */
     public static function read(bool $includeMismatch=false): array
     {
         if (!self::allowed()) {
@@ -143,6 +194,16 @@ unset( $rows[$key] );
         } catch (\Throwable $e) {
 return array('latest'=>array(),'usable'=>array());}
     }
+    /**
+     * Compact.
+     *
+     * @param string     $state State.
+     * @param string     $slug Slug.
+     * @param string     $version Version.
+     * @param array|null $report Report.
+     * @param bool       $extended Extended.
+     * @return array
+     */
     private static function compact(string $state,string $slug,string $version,?array $report,bool $extended=false): array
     {
         $rows=array();
@@ -162,6 +223,16 @@ return array('latest'=>array(),'usable'=>array());}
         return array('at'=>time(),'state'=>$state,'slug'=>$slug,'version'=>$version,'source_at'=>(int) ($report['source_updated']??0),
             'total'=>$total,'omitted'=>$total-count( $rows ),'advisories'=>$rows,);
     }
+    /**
+     * Save map.
+     *
+     * @param CoreReportStore $s S.
+     * @param string          $slot Slot.
+     * @param array           $map Map.
+     * @param string          $key Key.
+     * @param array           $report Report.
+     * @throws \RuntimeException On failure.
+     */
     private static function saveMap(CoreReportStore $s,string $slot,array $map,string $key,array $report): void
     {
         unset( $map[$key] );
@@ -180,7 +251,13 @@ $map[$key]=$report;
         }
         $s->put( $slot,array('schema'=>1,'rows'=>$map) );
     }
-    /** Native plugin-page action: same bounded provider, lock and retained evidence. */
+    /**
+     * Native plugin-page action: same bounded provider, lock and retained evidence.
+     *
+     * @param string $id Id.
+     * @param string $version Version.
+     * @return string
+     */
     public static function scanInstalled(string $id,string $version): string
     {
         if (!self::allowed()||is_multisite()) {
@@ -208,6 +285,15 @@ return 'restricted';
             }
         );
     }
+    /**
+     * Scan row.
+     *
+     * @param CoreReportStore $s S.
+     * @param array           $row Row.
+     * @param string|null     $slug Slug.
+     * @param bool            $extended Extended.
+     * @return string
+     */
     private static function scanRow(CoreReportStore $s,array $row,?string $slug,bool $extended=false): string
     {
         $key=self::key( $row );

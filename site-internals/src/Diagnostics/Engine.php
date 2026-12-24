@@ -1,4 +1,10 @@
 <?php
+/**
+ * Engine definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {

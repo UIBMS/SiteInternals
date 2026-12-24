@@ -1,4 +1,10 @@
 <?php
+/**
+ * Optimization scope view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -8,7 +14,17 @@ require_once __DIR__.'/OptimizationResources.php';
 use UIBMS\WPInternals\Optimization\Scope;
 use UIBMS\WPInternals\Optimization\Settings;
 use UIBMS\WPInternals\Support\RequestInput;
+/**
+ * Optimization scope view class.
+ */
 final class OptimizationScopeView {
+    /**
+     * Submitted.
+     *
+     * @param string $prefix Prefix.
+     * @param array  $old Old.
+     * @return array|null
+     */
     public static function submitted(string $prefix,array $old): ?array {
         $mode=RequestInput::post( $prefix.'scope','legacy' );
         if ('legacy' === $mode) {
@@ -23,6 +39,13 @@ return null;
         $scope=Scope::validate( $mode,$include,$exclude,true );
         return null === $scope?null:array('page'=>0,'modified'=>'','scope'=>$scope);
     }
+    /**
+     * Render.
+     *
+     * @param string $prefix Prefix.
+     * @param array  $config Config.
+     * @param bool   $core Core.
+     */
     public static function render(string $prefix,array $config,bool $core=false): void {
         $legacy=!isset( $config['scope'] )&&$config['page']>0;
         // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Stored optimizer scope, not a WP_Query parameter.

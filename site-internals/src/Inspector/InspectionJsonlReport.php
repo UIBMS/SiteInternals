@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection jsonl report definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -16,13 +22,50 @@ final class InspectionJsonlReport
     const MAX_BYTES = PHP_INT_MAX; // Native stream offset range, not an arbitrary report-size limit.
     /** Bound individual I/O buffers, never total report size or finding count. */
     private const STREAM_CHUNK_BYTES = 65536;
+    /**
+     * Path.
+     *
+     * @var mixed
+     */
     private $path;
+    /**
+     * Token.
+     *
+     * @var mixed
+     */
     private $token;
+    /**
+     * Bytes.
+     *
+     * @var mixed
+     */
     private $bytes;
+    /**
+     * Counts.
+     *
+     * @var mixed
+     */
     private $counts;
+    /**
+     * Handle.
+     *
+     * @var mixed
+     */
     private $handle = null;
+    /**
+     * Write.
+     *
+     * @var mixed
+     */
     private $write = false;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param string $root Root.
+     * @param array  $job Job.
+     * @throws InspectionReportFailure On failure.
+     */
     public function __construct( string $root, array $job )
     {
         $this->token = $job['token'] ?? '';
@@ -45,6 +88,13 @@ throw new InspectionReportFailure( 'storage_report_data' );
         }
         }
     }
+    /**
+     * Open.
+     *
+     * @param bool $write Write.
+     * @param bool $create Create.
+     * @throws InspectionReportFailure On failure.
+     */
     private function open( bool $write, bool $create = false ): void
     {
         if ( is_resource( $this->handle ) ) {
@@ -77,6 +127,12 @@ throw new InspectionReportFailure( 'storage_report_io' );
                 }
             }
     }
+    /**
+     * Write bytes.
+     *
+     * @param string $data Data.
+     * @throws InspectionReportFailure On failure.
+     */
     private function writeBytes( string $data ): void
     {
         for ( $offset = 0,$length = strlen( $data );$offset < $length; ) {
@@ -88,7 +144,11 @@ throw new InspectionReportFailure( 'storage_report_io' );
             $offset += $n;
         }
     }
-    /** Preflight the actual new report file, not just is_writable(). */
+    /**
+     * Preflight the actual new report file, not just is_writable().
+     *
+     * @throws InspectionReportFailure On failure.
+     */
     public function initialize(): void
     {
         if (0 !== $this->bytes || 0 !== $this->counts['all'] || file_exists( $this->path ) || is_link( $this->path )) {
@@ -109,6 +169,12 @@ throw new InspectionReportFailure( 'storage_report_io' );
         } finally {
             $this->close();}
     }
+    /**
+     * Append.
+     *
+     * @param array $rows Rows.
+     * @throws InspectionReportFailure On write failure.
+     */
     public function append( array $rows ): void
     {
         if ( ! $rows) {
@@ -137,6 +203,7 @@ throw $e;
      *
      * @param array $row Classified finding.
      * @return string
+     * @throws InspectionReportFailure On failure.
      */
     private static function encode_row( array $row ): string {
         if ( ! in_array( $row['type'] ?? null, array( 'error', 'warning' ), true ) ||
@@ -175,6 +242,8 @@ throw $e;
      *
      * @param array $rows Classified findings.
      * @return void
+     * @throws InspectionWorkerFailure On failure.
+     * @throws InspectionReportFailure On failure.
      */
     private function appendRows( array $rows ): void {
         clearstatcache( true, $this->path );
@@ -216,6 +285,7 @@ throw $e;
      * An absent empty preflight file is recoverable; a lost nonempty file is not.
      *
      * @return void
+     * @throws InspectionReportFailure On failure.
      */
     public function verify_relocation_source(): void {
         $this->close();
@@ -238,6 +308,8 @@ throw $e;
      *
      * @param string $root Verified destination plugin root.
      * @return self
+     * @throws InspectionReportFailure On failure.
+     * @throws \Throwable On unexpected copy error.
      */
     public function relocate( string $root ): self {
         $root = InspectionScratch::directory( $root, false );
@@ -286,6 +358,7 @@ throw $e;
      *
      * @param int $byte Current byte offset, updated after the read.
      * @return string
+     * @throws InspectionReportFailure On failure.
      */
     private function read_line( int &$byte ): string {
         $line = '';
@@ -302,6 +375,15 @@ throw $e;
         }
         throw new InspectionReportFailure( 'storage_report_io' );
     }
+    /**
+     * Checkpoint.
+     *
+     * @param int   $errors Errors.
+     * @param int   $warnings Warnings.
+     * @param array $counts Counts.
+     * @throws InspectionReportFailure On failure.
+     * @return int
+     */
     public function checkpoint( int $errors, int $warnings, array $counts = array() ): int
     {
         $expected_counts = array(
@@ -315,6 +397,11 @@ throw $e;
         $this->flush();
         return $this->bytes;
     }
+    /**
+     * Flush.
+     *
+     * @throws InspectionReportFailure On failure.
+     */
     private function flush(): void
     {
         if ( is_resource( $this->handle ) && $this->write ) {
@@ -329,6 +416,11 @@ throw new InspectionReportFailure( 'storage_report_io' );
             }
         }
     }
+    /**
+     * Check committed.
+     *
+     * @throws InspectionReportFailure On failure.
+     */
     public function checkCommitted(): void
     {
         $this->open( false );
@@ -340,7 +432,12 @@ throw new InspectionReportFailure( 'storage_report_data' );
 throw new InspectionReportFailure( 'storage_report_io' );
         }
     }
-    /** Return a verified read descriptor for streaming exactly the committed bytes. */
+    /**
+     * Return a verified read descriptor for streaming exactly the committed bytes.
+     *
+     * @throws InspectionReportFailure On failure.
+     * @return array
+     */
     public function download(): array
     {
         $this->checkCommitted();
@@ -354,13 +451,36 @@ $this->handle = null;
         'bytes' => $this->bytes,
         );
     }
+    /**
+     * Signature.
+     *
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $byte Byte.
+     * @return string
+     */
     private function signature( string $filter, int $offset, int $byte ): string
     {
 return hash_hmac( 'sha256',implode( "\n",array($this->token,$this->bytes,$filter,$offset,$byte) ),wp_salt( 'auth' ) );}
+    /**
+     * Cursor.
+     *
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $byte Byte.
+     * @return string
+     */
     private function cursor( string $filter, int $offset, int $byte ): string
     {
 return $offset . '.' . $byte . '.' . $this->signature( $filter,$offset,$byte );}
-    /** Invalid/unrelated cursors are harmless: start from verified byte zero. */
+    /**
+     * Invalid/unrelated cursors are harmless: start from verified byte zero.
+     *
+     * @param string $cursor Cursor.
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @return array
+     */
     private function resume( string $cursor, string $filter, int $offset ): array
     {
         if (preg_match( '/\A([0-9]{1,14})\.([0-9]{1,14})\.([a-f0-9]{64})\z/D',$cursor,$m ) !== 1) {
@@ -373,6 +493,16 @@ return array(0,0);
         }
         return array($n,$byte);
     }
+    /**
+     * Slice.
+     *
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $size Size.
+     * @param string $cursor Cursor.
+     * @throws InspectionReportFailure On failure.
+     * @return array
+     */
     public function slice( string $filter, int $offset, int $size, string $cursor = '' ): array
     {
         if ( ! array_key_exists( $filter,$this->counts ) || $offset < 0 || $size < 1 || $size > 50) {
@@ -412,6 +542,9 @@ throw new InspectionReportFailure( 'storage_report_data' );
         'next_cursor' => $offset + $wanted < $this->counts[ $filter ] ? $this->cursor( $filter,$offset + $wanted,$byte ) : '',
         );
     }
+    /**
+     * Close.
+     */
     public function close(): void
     {
         if ( is_resource( $this->handle ) ) {
@@ -420,10 +553,20 @@ throw new InspectionReportFailure( 'storage_report_data' );
         }
         $this->handle = null;
     }
+    /**
+     * Clean up resources on destruction.
+     */
     public function __destruct(){
 $this->close();}
 
-    /** Only known report files in the exact verified plugin root. Never remove unknown entries. */
+    /**
+     * Only known report files in the exact verified plugin root. Never remove unknown entries.
+     *
+     * @param string $root Root.
+     * @param array  $keep Keep.
+     * @param bool   $strict Strict.
+     * @throws InspectionReportFailure On failure.
+     */
     public static function cleanup( string $root, array $keep, bool $strict = false ): void
     {
         $entries = @scandir( $root );

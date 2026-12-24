@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin quality definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -14,12 +20,28 @@ use UIBMS\WPInternals\Inspector\{QualityScore,NativeStandards};
 /** Both plugin inventories read the same per-site snapshot. No inspection on GET. */
 final class PluginQuality
 {
+    /**
+     * Index.
+     *
+     * @var mixed
+     */
     private static $index=array();
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     private static function allowed(): bool
     {
         return !is_multisite() && ComponentAccess::allowed( 'components.plugins' );
     }
 
+    /**
+     * Read.
+     *
+     * @param string $file File.
+     * @return array|null
+     */
     public static function read(string $file): ?array
     {
         if (!self::allowed()) {
@@ -56,13 +78,26 @@ return null;
         return $r;
     }
 
+    /**
+     * Stale.
+     *
+     * @param array  $r R.
+     * @param string $version Version.
+     * @return bool
+     */
     public static function stale(array $r,string $version): bool
     {
         return $r['version']!==$version || ($r['model']??'')!==QualityScore::MODEL ||
             ($r['bundle']??'')!==NativeStandards::ARCHIVE_SHA256 || ($r['php_runtime']??'')!==PHP_VERSION;
     }
 
-    /** Shared compact and expanded presentation; historical marks never masquerade as current. */
+    /**
+     * Shared compact and expanded presentation; historical marks never masquerade as current.
+     *
+     * @param array|null $r R.
+     * @param string     $version Version.
+     * @return array
+     */
     public static function rating(?array $r,string $version): array
     {
         $grade='';
@@ -88,10 +123,23 @@ $score=$r['score'].'/100';
         return array('grade'=>$grade,'score_text'=>$score,'rating_status'=>$status,'label'=>trim( implode( ' · ',array_filter( array($grade,$score,$status) ) ) ));
     }
 
+    /**
+     * Label.
+     *
+     * @param array|null $r R.
+     * @param string     $version Version.
+     * @return string
+     */
     public static function label(?array $r,string $version): string
     {
 return self::rating( $r,$version )['label'];}
 
+    /**
+     * Compact.
+     *
+     * @param array|null $r R.
+     * @param string     $version Version.
+     */
     public static function compact(?array $r,string $version): void
     {
         $d=self::rating( $r,$version );
@@ -111,6 +159,13 @@ echo 'hidden';
         <?php
     }
 
+    /**
+     * Fields.
+     *
+     * @param array  $r R.
+     * @param string $version Version.
+     * @return array
+     */
     public static function fields(array $r,string $version): array
     {
         $stale=self::stale( $r,$version );
@@ -176,6 +231,11 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
         );
     }
 
+    /**
+     * Categories.
+     *
+     * @return array
+     */
     public static function categories(): array
     {
         return array('security'=>__( 'Security','site-internals' ),'wordpress'=>__( 'WordPress Compliance','site-internals' ),
@@ -183,6 +243,12 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
             'conventions'=>__( 'Coding Conventions','site-internals' ),'compatibility'=>__( 'Compatibility','site-internals' ),);
     }
 
+    /**
+     * Render.
+     *
+     * @param array|null $r R.
+     * @param string     $version Version.
+     */
     public static function render(?array $r,string $version): void
     {
         $display=$r?self::fields( $r,$version ):array();
@@ -235,7 +301,9 @@ echo 'hidden';}
         <?php
     }
 
-    /** Explain the current model once, after the plugin inventory. */
+    /**
+     * Explain the current model once, after the plugin inventory.
+     */
     public static function renderMethodology(): void
     {
         ?>
@@ -299,6 +367,9 @@ echo 'hidden';}
         <?php
     }
 
+    /**
+     * Register.
+     */
     public static function register(): void
     {
         if (!self::allowed()) {

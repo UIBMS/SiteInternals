@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core diagnostic panels definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
@@ -11,11 +17,26 @@ final class CoreDiagnosticPanels
 {
     private const SEVERITIES=array('critical','high','medium','low','unscored');
 
+    /**
+     * Severity labels.
+     *
+     * @return array
+     */
     private static function severityLabels(): array
     {
         return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','site-internals' ),
             'medium'=>__( 'Medium','site-internals' ),'low'=>__( 'Low','site-internals' ),'unscored'=>__( 'Unscored','site-internals' ),);
     }
+    /**
+     * Metric.
+     *
+     * @param string   $label Label.
+     * @param mixed    $value Value.
+     * @param string   $note Note.
+     * @param string   $tone Tone.
+     * @param callable $icon Icon.
+     * @param string   $symbol Symbol.
+     */
     private static function metric(string $label,$value,string $note,string $tone,callable $icon,string $symbol='layers'): void
     {
         ?>
@@ -29,6 +50,15 @@ final class CoreDiagnosticPanels
         </div>
         <?php
     }
+    /**
+     * Property panel.
+     *
+     * @param string        $title Title.
+     * @param array         $keys Keys.
+     * @param array         $remaining Remaining.
+     * @param callable|null $icon Icon.
+     * @param string        $symbol Symbol.
+     */
     private static function propertyPanel(string $title,array $keys,array &$remaining,?callable $icon=null,string $symbol='layers'): void
     {
         $items=array();
@@ -64,6 +94,14 @@ $icon( $symbol );}
         </section>
         <?php
     }
+    /**
+     * Report matches.
+     *
+     * @param array $report Report.
+     * @param array $finding Finding.
+     * @param array $counts Counts.
+     * @return bool
+     */
     private static function reportMatches(array $report,array $finding,array $counts): bool
     {
         if (!isset( $report['counts'],$report['checked_at'],$finding['measured_at'],$report['advisories'] )||!is_array( $report['counts'] )||!is_array( $report['advisories'] )||count( $report['advisories'] )!==array_sum( $counts )) {
@@ -84,6 +122,12 @@ return false;
         $b=\DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s',$finding['measured_at'],$utc );
         return $a&&$b&&$b->getTimestamp()>=$a->getTimestamp()&&$b->getTimestamp()-$a->getTimestamp()<=120;
     }
+    /**
+     * Severity.
+     *
+     * @param mixed $score Score.
+     * @return string
+     */
     private static function severity($score): string
     {
         if ((!is_int( $score )&&!is_float( $score ))||!is_finite( (float) $score )||$score<0||$score>10) {
@@ -91,6 +135,11 @@ return 'unscored';
         }
         return $score>=9?'critical':($score>=7?'high':($score>=4?'medium':'low'));
     }
+    /**
+     * Advisory rows.
+     *
+     * @param array $report Report.
+     */
     private static function advisoryRows(array $report): void
     {
         $labels=self::severityLabels();
@@ -160,6 +209,16 @@ continue;
         </div>
         <?php
     }
+    /**
+     * Vulnerabilities.
+     *
+     * @param array    $finding Finding.
+     * @param array    $e E.
+     * @param array    $rows Rows.
+     * @param array    $state State.
+     * @param callable $icon Icon.
+     * @return bool
+     */
     private static function vulnerabilities(array $finding,array $e,array $rows,array $state,callable $icon): bool
     {
         $counts=array();
@@ -299,6 +358,15 @@ data-core-preview-url="<?php echo esc_url( $url.'&wpi_core_preview=1' ); ?>"<?ph
         <?php
         return true;
     }
+    /**
+     * Recorded metric.
+     *
+     * @param array    $rows Rows.
+     * @param string   $key Key.
+     * @param string   $label Label.
+     * @param string   $symbol Symbol.
+     * @param callable $icon Icon.
+     */
     private static function recordedMetric(array $rows,string $key,string $label,string $symbol,callable $icon): void
     {
         if (isset( $rows[$key] )) {
@@ -306,6 +374,13 @@ self::metric( $label,$rows[$key][1],'',$rows[$key][5],$icon,$symbol );
         }
     }
 
+    /**
+     * Integrity.
+     *
+     * @param array    $finding Finding.
+     * @param array    $remaining Remaining.
+     * @param callable $icon Icon.
+     */
     private static function integrity(array $finding,array &$remaining,callable $icon): void
     {
         $complete=($finding['code']??'')==='core_audit_integrity_complete';
@@ -330,6 +405,12 @@ self::recordedMetric( $remaining,$key,$meta[0],$meta[1],$icon );
         <?php
     }
 
+    /**
+     * Configuration.
+     *
+     * @param array    $remaining Remaining.
+     * @param callable $icon Icon.
+     */
     private static function configuration(array &$remaining,callable $icon): void
     {
         ?>
@@ -352,6 +433,14 @@ self::recordedMetric( $remaining,$key,$meta[0],$meta[1],$icon );
         <?php
     }
 
+    /**
+     * Render.
+     *
+     * @param array    $finding Finding.
+     * @param array    $rows Rows.
+     * @param array    $state State.
+     * @param callable $icon Icon.
+     */
     public static function render(array $finding,array $rows,array $state,callable $icon): void
     {
         $id=$finding['check_id'];

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core workflow definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -17,15 +23,43 @@ final class CoreWorkflow
 {
     const ACTIONS=array('core_audit_quick','core_audit_custom','core_audit_deep','core_audit_continue','core_audit_cancel','core_audit_refresh','core_audit_provider_probe','core_audit_cron_test_start','core_audit_cron_test_cancel','core_audit_function_tests','core_audit_cache_test','core_audit_media_test');
     const ACTIVE=array('quick_a','quick_b','security_audit','updates','manifest','hash','inventory','finalize','file_survey','file_finalize','vulnerabilities','vulnerability_nvd');
+    /**
+     * Reason.
+     *
+     * @var mixed
+     */
     private static $reason='storage_unavailable';
+    /**
+     * Reason.
+     *
+     * @return string
+     */
     public static function reason(): string {
  return self::$reason; }
+    /**
+     * Refused.
+     *
+     * @param string $reason Reason.
+     * @return string
+     */
     private static function refused(string $reason): string {
  self::$reason=$reason;
 return 'restricted'; }
+    /**
+     * Active.
+     *
+     * @param array|null $session Session.
+     * @return bool
+     */
     public static function active(?array $session): bool
     {
  return null !== $session&&in_array( $session['phase']??'',self::ACTIVE,true ); }
+    /**
+     * Save finding.
+     *
+     * @param Finding $finding Finding.
+     * @return string
+     */
     private static function saveFinding(Finding $finding): string
     {
         global $wpdb;
@@ -36,6 +70,14 @@ return 'restricted'; }
             'core.audit_version' === $finding->data()['check_id']?'core_official':'' 
         );
     }
+    /**
+     * Collect.
+     *
+     * @param array           $ids Ids.
+     * @param CoreReportStore $reports Reports.
+     * @param array|null      $stats Stats.
+     * @return string
+     */
     private static function collect(array $ids,CoreReportStore $reports,?array &$stats=null): string
     {
         global $wpdb;
@@ -85,6 +127,14 @@ break;
         }
         return $out;
     }
+    /**
+     * Commit session.
+     *
+     * @param CoreReportStore $reports Reports.
+     * @param array           $session Session.
+     * @param string          $phase Phase.
+     * @return string
+     */
     private static function commitSession(CoreReportStore $reports,array $session,string $phase): string
     {
         $session['phase']=$phase;
@@ -95,6 +145,12 @@ $session['saved_steps']=(int) ($session['saved_steps']??0)+1;
         $reports->put( 'session',$session );
 return 'saved';
     }
+    /**
+     * Continuation delay.
+     *
+     * @param array|null $session Session.
+     * @return int
+     */
     public static function continuationDelay(?array $session): int
     {
         if (($session['phase']??'')!=='vulnerability_nvd') {
@@ -102,21 +158,44 @@ return 0;
         }
         return max( 0,min( CoreIntelligence::NVD_PAGE_INTERVAL,(int) ($session['nvd_next_at']??0)-time() ) );
     }
+    /**
+     * New session.
+     *
+     * @param string $mode Mode.
+     * @param string $phase Phase.
+     * @return array
+     */
     private static function newSession(string $mode,string $phase): array
     {
         return array('scan_id'=>bin2hex( random_bytes( 16 ) ),'mode'=>$mode,'phase'=>$phase,
             'version'=>CoreIntegrityScan::version(),'locale'=>CoreIntegrityScan::locale(),'started_at'=>gmdate( 'Y-m-d H:i:s' ),
             'updated_at'=>gmdate( 'Y-m-d H:i:s' ),'saved_steps'=>0,'completed_stages'=>0,'expected'=>0,'processed'=>0,'inventory_entries'=>0,'unavailable_stages'=>0,);
     }
+    /**
+     * Next after integrity.
+     *
+     * @return string
+     */
     private static function nextAfterIntegrity(): string
     {
  return 'file_survey'; }
+    /**
+     * Unavailable integrity.
+     *
+     * @return Finding
+     */
     private static function unavailableIntegrity(): Finding
     {
  return new Finding( 'core.audit_integrity','not_verified','core_audit_integrity_unavailable','wordpress_checksums','site','unknown',array() ); }
 
-    /** Separate latest/last-complete slots, even if a later Quick check writes
-     * a smaller category summary. No heavy inspection from a GET. */
+    /**
+     * Separate latest/last-complete slots, even if a later Quick check writes
+     * a smaller category summary. No heavy inspection from a GET.
+     *
+     * @param CoreReportStore $reports Reports.
+     * @param array|null      $result Result.
+     * @return string
+     */
     private static function security(CoreReportStore $reports,?array &$result=null): string
     {
         if (!CoreSecurityAudit::allowed()) {
@@ -138,6 +217,13 @@ $reports->put( 'security_usable',$result );
             } 
         );
     }
+    /**
+     * Advance.
+     *
+     * @param CoreReportStore $reports Reports.
+     * @param array           $session Session.
+     * @return string
+     */
     private static function advance(CoreReportStore $reports,array $session): string
     {
         if (!self::active( $session )||!CoreAudit::networkAccess()) {
@@ -416,6 +502,14 @@ if (!CoreIntelligence::usable( $nvd )) {
         return 'restricted';
     }
 
+    /**
+     * Run.
+     *
+     * @param string $action Action.
+     * @param string $choice Choice.
+     * @param string $scanId Scan id.
+     * @return string
+     */
     public static function run(string $action,string $choice='',string $scanId=''): string
     {
         self::$reason='storage_unavailable';
@@ -516,8 +610,20 @@ return self::refused( 'capability' );
 return 'restricted'; }
     }
 
+    /**
+     * Security slots.
+     *
+     * @return array
+     */
     private static function securitySlots(): array {
  return CoreReportStore::SECURITY_KEYS; }
+    /**
+     * Read.
+     *
+     * @param string $detail Detail.
+     * @param string $history History.
+     * @return array
+     */
     public static function read(string $detail='',string $history=''): array
     {
         if (!current_user_can( 'manage_options' )) {

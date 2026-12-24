@@ -1,4 +1,10 @@
 <?php
+/**
+ * Database task manager definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -10,6 +16,9 @@ require_once dirname( __DIR__ ).'/Support/RequestInput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
 
+/**
+ * Database task manager class.
+ */
 final class DatabaseTaskManager
 {
     const NONCE='wpi_database_observation';
@@ -29,13 +38,26 @@ final class DatabaseTaskManager
         'read'=>array('InnoDB read rate','B/s','Reported InnoDB data read bytes per second; not total physical disk activity.','Shared InnoDB instance'),
         'write'=>array('InnoDB write rate','B/s','Reported InnoDB data written bytes per second; not total physical disk activity.','Shared InnoDB instance'),
     );
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )
             &&(!is_multisite()||(function_exists( 'is_super_admin' )&&is_super_admin()));
     }
+    /**
+     * E.
+     *
+     * @param string $s S.
+     */
     private static function e(string $s): void {
 echo esc_html( TextCatalog::get( $s ) );}
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         nocache_headers();
@@ -65,6 +87,9 @@ return;}
         $sample['clock_label']=DateDisplay::clock( $sample['time'] );
         wp_send_json_success( array('version'=>Menu::VERSION,'sample'=>$sample) );
     }
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         $allowed=self::permitted()&&function_exists( 'wp_create_nonce' );
@@ -111,6 +136,9 @@ endif;
         </section>
         <?php
     }
+    /**
+     * Close.
+     */
     private static function close(): void {
 echo '</section>';}
 }

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Progressive inspection controller definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -13,10 +19,38 @@ final class ProgressiveInspectionController
 {
     const SCHEMA = 8;
     const TTL = 900; // Inactivity only, refreshed after each acknowledged batch or report page.
+    /**
+     * Store.
+     *
+     * @var mixed
+     */
     private $store;
+    /**
+     * Worker.
+     *
+     * @var mixed
+     */
     private $worker;
+    /**
+     * Resolve.
+     *
+     * @var mixed
+     */
     private $resolve;
+    /**
+     * Clock.
+     *
+     * @var mixed
+     */
     private $clock;
+    /**
+     * Initialize the instance.
+     *
+     * @param ProgressiveWorkStore      $store Store.
+     * @param ProgressivePortableWorker $worker Worker.
+     * @param callable                  $resolve Resolve.
+     * @param callable|null             $clock Clock.
+     */
     public function __construct( ProgressiveWorkStore $store, ProgressivePortableWorker $worker, callable $resolve, ?callable $clock = null )
     {
 $this->store = $store;
@@ -25,6 +59,12 @@ $this->resolve = $resolve;
 $this->clock = $clock ?? static function () {
 return time();
 };}
+    /**
+     * Valid job.
+     *
+     * @param array $j J.
+     * @return bool
+     */
     public static function validJob( array $j ): bool
     {
         if (($j['schema'] ?? null) !== self::SCHEMA || ($j['profile'] ?? null) !== 'native' || ! is_string( $j['token'] ?? null ) || ! preg_match( '/\A[a-f0-9]{64}\z/D',$j['token'] ) ||
@@ -83,14 +123,40 @@ return false;
         }
         return $j['actor'] > 0 && $j['site'] > 0 && $j['created'] > 0 && $j['expires'] >= $j['created'] && ('incomplete' !== $j['state'] || 'done' === $j['phase']);
     }
+    /**
+     * Same.
+     *
+     * @param array  $j J.
+     * @param int    $actor Actor.
+     * @param int    $site Site.
+     * @param string $file File.
+     * @param string $version Version.
+     * @return bool
+     */
     private static function same( array $j, int $actor, int $site, string $file, string $version ): bool
     {
 return $j['actor'] === $actor && $j['site'] === $site && $j['file'] === $file && $j['version'] === $version && 'native' === $j['profile'];}
+    /**
+     * Now.
+     *
+     * @return int
+     */
     private function now(): int{
 return (int) call_user_func( $this->clock );}
+    /**
+     * Public job.
+     *
+     * @param array $j J.
+     * @return array
+     */
     private static function publicJob( array $j ): array
     {
 return array_intersect_key( $j,array_flip( array('token','file','version','profile','state','phase','created','expires','generation','discovered','php_files','errors','warnings','skipped','unsafe','bytes','php_discovered','dirs_pending','scan_ms','cache_hits','report_available','report_fault') ) );}
+    /**
+     * Save.
+     *
+     * @param array $j J.
+     */
     private function save( array &$j ): void
     {
         $this->store->write( $j );
@@ -98,6 +164,17 @@ return array_intersect_key( $j,array_flip( array('token','file','version','profi
 $j = $this->store->writtenJob();
         }
     }
+    /**
+     * Report.
+     *
+     * @param array  $j J.
+     * @param string $filter Filter.
+     * @param int    $page Page.
+     * @param int    $size Size.
+     * @param string $cursor Cursor.
+     * @throws InspectionStorageFailure On failure.
+     * @return array
+     */
     private function report( array &$j, string $filter, int $page, int $size, string $cursor = '' ): array
     {
         $detail = $this->store instanceof ParallelInspectionStore ? ParallelInspectionStore::detailJob( $j ) : $j;
@@ -175,6 +252,22 @@ $omitted[] = 'Filesystem.unsupported_entries';
         'size' => $size,
         'filter' => $filter,);
     }
+    /**
+     * Dispatch.
+     *
+     * @param int    $actor Actor.
+     * @param int    $site Site.
+     * @param string $op Op.
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $token Token.
+     * @param int    $generation Generation.
+     * @param string $filter Filter.
+     * @param int    $page Page.
+     * @param int    $size Size.
+     * @param string $cursor Cursor.
+     * @return array
+     */
     public function dispatch( int $actor, int $site, string $op, string $file, string $version, string $token = '', int $generation = 0, string $filter = 'all', int $page = 1, int $size = InspectionPagination::DEFAULT_SIZE, string $cursor = '' ): array
     {
         if ($actor < 1 || $site < 1 || ! InspectionController::validRequest( $op,$file,$version,'native',$token ) || $generation < 0 || $page < 1 ||

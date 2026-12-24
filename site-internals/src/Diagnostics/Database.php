@@ -1,4 +1,10 @@
 <?php
+/**
+ * Database definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,10 +21,32 @@ final class DatabaseCheck implements Check
     const SAMPLE_ROWS = 256;
     private const TABLES = array('posts', 'comments', 'links', 'options', 'postmeta',
         'terms', 'term_taxonomy', 'term_relationships', 'termmeta', 'commentmeta',);
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Id.
+     *
+     * @var mixed
+     */
     private $id;
+    /**
+     * Tables.
+     *
+     * @var mixed
+     */
     private $tables = array();
 
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed  $db Db.
+     * @param string $id Id.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct($db, string $id)
     {
         if (!in_array( $id, self::IDS, true )) {
@@ -42,16 +70,42 @@ final class DatabaseCheck implements Check
         }
     }
 
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
  return $this->id; }
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool {
  return count( $this->tables ) === count( self::TABLES ); }
 
+    /**
+     * Finding.
+     *
+     * @param string $status Status.
+     * @param string $code Code.
+     * @param array  $evidence Evidence.
+     * @param string $confidence Confidence.
+     * @return Finding
+     */
     private function finding(string $status, string $code, array $evidence = array(), string $confidence = 'limited'): Finding
     {
         return new Finding( $this->id, $status, $code, 'wordpress_database', 'database', $confidence, $evidence );
     }
 
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws DatabaseUnavailable On failure.
+     * @return array
+     */
     private function rows(string $sql): array
     {
         $rows = $this->db->get_results( $sql, ARRAY_A );
@@ -61,6 +115,13 @@ final class DatabaseCheck implements Check
         return $rows;
     }
 
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @throws DatabaseUnavailable On failure.
+     * @return mixed
+     */
     private function scalar(string $sql)
     {
         $value = $this->db->get_var( $sql );
@@ -70,11 +131,24 @@ final class DatabaseCheck implements Check
         return $value;
     }
 
+    /**
+     * Identifier.
+     *
+     * @param string $suffix Suffix.
+     * @return string
+     */
     private function identifier(string $suffix): string
     {
         return chr( 96 ) . $this->tables[$suffix] . chr( 96 );
     }
 
+    /**
+     * Number.
+     *
+     * @param mixed $value Value.
+     * @throws \UnexpectedValueException On failure.
+     * @return float
+     */
     private static function number($value): float
     {
         // SQL returns integer aggregates as strings. Avoid overflow on 32-bit PHP;
@@ -86,6 +160,14 @@ final class DatabaseCheck implements Check
         return (float) $value;
     }
 
+    /**
+     * Count value.
+     *
+     * @param mixed $value Value.
+     * @param int   $max Max.
+     * @throws \UnexpectedValueException On failure.
+     * @return int
+     */
     private static function countValue($value, int $max): int
     {
         $n = self::number( $value );
@@ -95,6 +177,13 @@ final class DatabaseCheck implements Check
         return (int) $n;
     }
 
+    /**
+     * Aggregate.
+     *
+     * @param string $sql Sql.
+     * @throws \UnexpectedValueException On failure.
+     * @return array
+     */
     private function aggregate(string $sql): array
     {
         $rows = $this->rows( $sql );
@@ -104,6 +193,12 @@ final class DatabaseCheck implements Check
         return $rows[0];
     }
 
+    /**
+     * Run.
+     *
+     * @throws \LogicException On failure.
+     * @return Finding
+     */
     public function run(): Finding
     {
         if (!$this->available()) {
@@ -135,6 +230,11 @@ final class DatabaseCheck implements Check
         }
     }
 
+    /**
+     * Version.
+     *
+     * @return Finding
+     */
     private function version(): Finding
     {
         $value = $this->scalar( 'SELECT VERSION()' );
@@ -159,6 +259,11 @@ final class DatabaseCheck implements Check
         );
     }
 
+    /**
+     * Connection.
+     *
+     * @return Finding
+     */
     private function connection(): Finding
     {
         $start = hrtime( true );
@@ -175,6 +280,12 @@ final class DatabaseCheck implements Check
         );
     }
 
+    /**
+     * Metadata.
+     *
+     * @throws \UnexpectedValueException On failure.
+     * @return Finding
+     */
     private function metadata(): Finding
     {
         $names = array_values( $this->tables );
@@ -233,6 +344,12 @@ final class DatabaseCheck implements Check
         );
     }
 
+    /**
+     * Options.
+     *
+     * @throws \UnexpectedValueException On failure.
+     * @return Finding
+     */
     private function options(): Finding
     {
         // WP 6.4/6.5 use yes; newer WP exposes its actual autoload selection API.
@@ -282,6 +399,11 @@ $selectionMask |= 1 << $i;
         );
     }
 
+    /**
+     * Transients.
+     *
+     * @return Finding
+     */
     private function transients(): Finding
     {
         // Read only ordinary site-local timeout markers; no site/network transients,
@@ -316,6 +438,11 @@ $selectionMask |= 1 << $i;
         );
     }
 
+    /**
+     * Revisions.
+     *
+     * @return Finding
+     */
     private function revisions(): Finding
     {
         $table = $this->identifier( 'posts' );

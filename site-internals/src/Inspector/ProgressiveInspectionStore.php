@@ -1,4 +1,10 @@
 <?php
+/**
+ * Progressive inspection store definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -10,18 +16,77 @@ require_once __DIR__ . '/InspectionAnalysisCache.php';
 require_once __DIR__ . '/ProgressiveWorkStore.php';
 require_once __DIR__ . '/InspectionStorageFailure.php';
 
+/**
+ * Native progressive store class.
+ */
 final class NativeProgressiveStore implements ProgressiveWorkStore
 {
+    /**
+     * Core.
+     *
+     * @var mixed
+     */
     private $core;
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Table.
+     *
+     * @var mixed
+     */
     private $table;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Scope.
+     *
+     * @var mixed
+     */
     private $scope;
+    /**
+     * Root.
+     *
+     * @var mixed
+     */
     private $root;
+    /**
+     * Job.
+     *
+     * @var mixed
+     */
     private $job;
+    /**
+     * Spool.
+     *
+     * @var mixed
+     */
     private $spool;
+    /**
+     * Cache.
+     *
+     * @var mixed
+     */
     private $cache;
+    /**
+     * Cache secret.
+     *
+     * @var mixed
+     */
     private $cacheSecret;
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     */
     public function __construct( $db )
     {
         $prefix = $db->prefix;
@@ -36,11 +101,21 @@ $this->table = $prefix . 'uibms_wpi_inspect_rows';
         $this->scope = hash_hmac( 'sha256',DB_NAME . ':' . $prefix . ':' . ABSPATH,$salt );
         $this->cacheSecret = hash_hmac( 'sha256','inspection-cache:' . $this->scope,$salt );
     }
+    /**
+     * Root.
+     *
+     * @return string
+     */
     private function root(): string
     {
 if (null === $this->root) {
 $this->root = InspectionScratch::root( $this->scope );
     }return $this->root;}
+    /**
+     * Analysis cache.
+     *
+     * @return InspectionAnalysisCache|null
+     */
     public function analysisCache(): ?InspectionAnalysisCache
     {
         if ( null === $this->cache ) {
@@ -50,6 +125,13 @@ $this->root = InspectionScratch::root( $this->scope );
         }
         return $this->cache;
     }
+    /**
+     * Spool.
+     *
+     * @param string $token Token.
+     * @throws \RuntimeException On failure.
+     * @return InspectionFindingFiles
+     */
     private function spool( string $token ): InspectionFindingFiles
     {
         if ( ! is_array( $this->job ) || ($this->job['token'] ?? null) !== $token || ($this->job['schema'] ?? null) !== ProgressiveInspectionController::SCHEMA) {
@@ -60,23 +142,47 @@ $this->spool = new InspectionFindingFiles( $this->root(),$token,$this->job );
         }
         return $this->spool;
     }
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return int
+     */
     private function query( string $sql ): int
     {
 $r = $this->db->query( $sql );
 if (false === $r || '' !== $this->db->last_error) {
 throw new \RuntimeException( 'Inspector storage unavailable' );
     }return (int) $r;}
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function rows( string $sql ): array
     {
 $r = $this->db->get_results( $sql,ARRAY_A );
 if ( ! is_array( $r ) || '' !== $this->db->last_error) {
 throw new \RuntimeException( 'Inspector storage unavailable' );
     }return $r;}
+    /**
+     * Guard.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private function guard(): void
     {
 if ((string) $this->db->get_var( $this->db->prepare( 'SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock ) ) !== '1' || '' !== $this->db->last_error) {
 throw new \RuntimeException( 'Inspector lock lost' );
     }}
+    /**
+     * Ensure.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private function ensure(): void
     {
         $t = "\x60{$this->table}\x60";
@@ -114,6 +220,13 @@ ksort( $keys );
             throw new \RuntimeException( 'Unexpected Inspector work schema' );
         }
     }
+    /**
+     * Exclusive.
+     *
+     * @param callable $work Work.
+     * @throws InspectionStorageFailure On failure.
+     * @return string
+     */
     public function exclusive( callable $work ): string
     {
         $failure = null;
@@ -140,7 +253,13 @@ $this->spool = null;}
 throw $failure;
         }return $result;
     }
-    /** A claimed or paused unexpired scan must never be interrupted by reset. */
+    /**
+     * A claimed or paused unexpired scan must never be interrupted by reset.
+     *
+     * @param array|null $job Job.
+     * @param int        $now Now.
+     * @return bool
+     */
     public static function resetBlocked( ?array $job, int $now ): bool
     {
         // Only a recognizable live lease can block explicit reset. Historical,
@@ -153,9 +272,13 @@ return false;
             is_int( $job['expires'] ?? null ) && $job['expires'] > $now;
     }
 
-    /** Explicit site-only reset. Invalidate all ratings and leases before deleting
+    /**
+     * Explicit site-only reset. Invalidate all ratings and leases before deleting
      * temporary evidence. A committed reset_pending marker blocks subsequent
-     * inspections until cleanup succeeds, including after an interrupted request. */
+     * inspections until cleanup succeeds, including after an interrupted request.
+     *
+     * @return string
+     */
     public function resetRatings(): string
     {
         return $this->core->exclusive(
@@ -214,9 +337,20 @@ return false;
             }
         );
     }
+    /**
+     * Read.
+     *
+     * @return array|null
+     */
     public function read(): ?array{
 $this->job = $this->core->read();
 return $this->job;}
+    /**
+     * Write.
+     *
+     * @param array $job Job.
+     * @throws \RuntimeException On failure.
+     */
     public function write( array $job ): void
     {
         $this->guard();
@@ -229,18 +363,38 @@ throw new \RuntimeException( 'Report job changed' );
         $this->core->write( $job );
 $this->job = $job;
     }
+    /**
+     * Payload.
+     *
+     * @param array $row Row.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private function payload( array $row ): string
     {
 $p = wp_json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 if ( ! is_string( $p ) || strlen( $p ) > 32768) {
 throw new \RuntimeException( 'Invalid work row' );
     }return $p;}
+    /**
+     * Decode.
+     *
+     * @param string $p P.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function decode( string $p ): array
     {
 $r = json_decode( $p,true,16 );
 if ( ! is_array( $r ) || strlen( $p ) > 32768) {
 throw new \RuntimeException( 'Invalid work row' );
     }return $r;}
+    /**
+     * Cleanup.
+     *
+     * @param string $token Token.
+     * @return bool
+     */
     public function cleanup( string $token ): bool
     {
         $this->guard();
@@ -250,6 +404,14 @@ $cache = $this->analysisCache();
 $pruned = null === $cache || $cache->prune();
         return InspectionFindingFiles::cleanup( $this->root(),$token ) && $n < 10000 && $pruned;
     }
+    /**
+     * Append.
+     *
+     * @param string $token Token.
+     * @param int    $kind Kind.
+     * @param array  $rows Rows.
+     * @throws \RuntimeException On failure.
+     */
     public function append( string $token, int $kind, array $rows ): void
     {
         if ( 2 === $kind ) {
@@ -271,6 +433,14 @@ throw new \RuntimeException( 'Inspector row write unconfirmed' );
             }$this->guard();
         }
     }
+    /**
+     * Next.
+     *
+     * @param string $token Token.
+     * @param bool   $verify Verify.
+     * @param int    $after After.
+     * @return array|null
+     */
     public function next( string $token, bool $verify, int $after = 0 ): ?array
     {
         $sql = $verify ? "SELECT row_id,payload FROM \x60{$this->table}\x60 WHERE job_token=%s AND kind=1 AND row_id>%d ORDER BY row_id LIMIT 1" : "SELECT row_id,payload FROM \x60{$this->table}\x60 WHERE job_token=%s AND kind=1 AND state=0 AND row_id>%d ORDER BY row_id LIMIT 1";
@@ -279,6 +449,15 @@ throw new \RuntimeException( 'Inspector row write unconfirmed' );
         'entry' => $this->decode( $r[0]['payload'] ),
         ) : null;
     }
+    /**
+     * Update.
+     *
+     * @param string $token Token.
+     * @param int    $id Id.
+     * @param array  $entry Entry.
+     * @param bool   $done Done.
+     * @throws \RuntimeException On failure.
+     */
     public function update( string $token, int $id, array $entry, bool $done ): void
     {
         $this->guard();
@@ -287,6 +466,16 @@ $n = $this->query( $this->db->prepare( "UPDATE \x60{$this->table}\x60 SET payloa
 throw new \RuntimeException( 'Inspector cursor write unconfirmed' );
         }$this->guard();
     }
+    /**
+     * Findings.
+     *
+     * @param string $token Token.
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $size Size.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function findings( string $token, string $filter, int $offset, int $size ): array
     {
         if ( ! in_array( $filter,FindingAssessment::filters(),true ) || ! in_array( $size,array(5,10,20,50),true ) || $offset < 0) {

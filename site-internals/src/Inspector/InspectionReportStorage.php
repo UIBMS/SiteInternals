@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection report storage definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -11,6 +17,12 @@ final class InspectionReportStorage
 {
     const LOCATIONS = array('web-parent','wp-parent','wp-temp','system-temp');
 
+    /**
+     * Web roots.
+     *
+     * @throws InspectionReportFailure On failure.
+     * @return array
+     */
     private static function webRoots(): array
     {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server-provided path, resolved and verified as a local directory, never used as a URL.
@@ -28,6 +40,12 @@ throw new InspectionReportFailure( 'storage_report_path' );
         }
         return $roots;
     }
+    /**
+     * Base.
+     *
+     * @param string $location Location.
+     * @return string|null
+     */
     private static function base( string $location ): ?string
     {
         $roots = self::webRoots();
@@ -55,6 +73,16 @@ return null;
         }
         return $real;
     }
+    /**
+     * Site root.
+     *
+     * @param string $scope Scope.
+     * @param string $location Location.
+     * @param bool   $create Create.
+     * @param bool   $reset Reset.
+     * @throws InspectionReportFailure On failure.
+     * @return string|null
+     */
     public static function siteRoot( string $scope, string $location, bool $create, bool $reset = false ): ?string
     {
         if ( ! preg_match( '/\A[a-f0-9]{64}\z/D',$scope ) || ! in_array( $location,self::LOCATIONS,true )) {
@@ -73,6 +101,16 @@ return null;
             return $reset ? InspectionScratch::resetDirectory( $path ) : InspectionScratch::directory( $path,$create );} catch ( \Throwable $e ) {
             throw new InspectionReportFailure( 'storage_report_path' );}
     }
+    /**
+     * Plugin root.
+     *
+     * @param string $scope Scope.
+     * @param string $plugin Plugin.
+     * @param string $location Location.
+     * @param bool   $create Create.
+     * @throws InspectionReportFailure On failure.
+     * @return string|null
+     */
     public static function pluginRoot( string $scope, string $plugin, string $location, bool $create ): ?string
     {
         if ( ! preg_match( '/\A[a-f0-9]{64}\z/D',$plugin )) {

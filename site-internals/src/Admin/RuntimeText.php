@@ -1,12 +1,27 @@
 <?php
+/**
+ * Runtime text definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
 exit; }
 require_once __DIR__.'/DateDisplay.php';
 
+/**
+ * Runtime text class.
+ */
 final class RuntimeText
 {
+    /**
+     * Title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function title(string $id): string
     {
         $titles=array('runtime.php_version'=>__( 'PHP runtime version','site-internals' ),
@@ -18,15 +33,39 @@ final class RuntimeText
             'runtime.database_advisor'=>__( 'Database upgrade guidance','site-internals' ),);
         return $titles[$id]??__( 'PHP diagnostic','site-internals' );
     }
+    /**
+     * Version.
+     *
+     * @param mixed $id Id.
+     * @return string
+     */
     private static function version($id): string
     {
  return is_int( $id )&&$id>=10000?sprintf( '%d.%d.%d',intdiv( $id,10000 ),intdiv( $id%10000,100 ),$id%100 ):__( 'Unknown','site-internals' ); }
+    /**
+     * Date.
+     *
+     * @param mixed $n N.
+     * @return string
+     */
     private static function date($n): string
     {
  return DateDisplay::calendar( $n ); }
+    /**
+     * Bytes.
+     *
+     * @param mixed $n N.
+     * @return string
+     */
     private static function bytes($n): string
     {
  return !is_int( $n )?__( 'Not verified','site-internals' ):(-1 === $n?__( 'Unlimited by this setting','site-internals' ):(0 === $n?'0 B':size_format( $n,1 ))); }
+    /**
+     * Description.
+     *
+     * @param array $finding Finding.
+     * @return string
+     */
     public static function description(array $finding): string
     {
         $e=json_decode( $finding['evidence'],true );

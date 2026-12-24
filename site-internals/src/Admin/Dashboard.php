@@ -1,4 +1,10 @@
 <?php
+/**
+ * Dashboard definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -13,6 +19,11 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** UI-001 review: presentation only, using the existing bounded findings. */
 final class Dashboard
 {
+    /**
+     * Icon.
+     *
+     * @param mixed $name Name.
+     */
     private static function icon($name)
     {
         echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
@@ -137,11 +148,23 @@ final class Dashboard
         echo '</svg>';
     }
 
+    /**
+     * Link.
+     *
+     * @param mixed $view View.
+     * @return mixed
+     */
     private static function link($view)
     {
         return admin_url( 'admin.php?page=wp-internals&wpi_view=' . $view );
     }
 
+    /**
+     * Group.
+     *
+     * @param mixed $id Id.
+     * @return mixed
+     */
     private static function group($id)
     {
         if (strpos( $id, 'health.' ) === 0) {
@@ -153,6 +176,13 @@ return 'runtime'; }
         return 'core';
     }
 
+    /**
+     * Status.
+     *
+     * @param mixed $status Status.
+     * @param bool  $compact Compact.
+     * @param bool  $notRun Not run.
+     */
     private static function status($status,bool $compact=false,bool $notRun=false)
     {
         $labels = array(
@@ -174,6 +204,12 @@ echo esc_html( $label );
         echo '</span>';
     }
 
+    /**
+     * Title.
+     *
+     * @param mixed $finding Finding.
+     * @return mixed
+     */
     private static function title($finding)
     {
         $id = $finding['check_id'];
@@ -184,6 +220,12 @@ return HealthText::title( $id ); }
         return strpos( $id, 'database.' ) === 0 ? DatabaseText::title( $id ) : CoreText::title( $id );
     }
 
+    /**
+     * Explanation.
+     *
+     * @param mixed $finding Finding.
+     * @return mixed
+     */
     private static function explanation($finding)
     {
         $id = $finding['check_id'];
@@ -197,6 +239,13 @@ return __( 'A required capability was unavailable. Review the environment before
         return __( 'No verified conclusion is available for this check.', 'site-internals' );
     }
 
+    /**
+     * Form.
+     *
+     * @param mixed $group Group.
+     * @param mixed $label Label.
+     * @param mixed $primary Primary.
+     */
     private static function form($group, $label, $primary = true)
     {
         ?>
@@ -213,6 +262,13 @@ echo ' class="primary"';}
         <?php
     }
 
+    /**
+     * Findings.
+     *
+     * @param mixed $records Records.
+     * @param mixed $heading Heading.
+     * @param mixed $emptyMessage Empty message.
+     */
     private static function findings($records, $heading, $emptyMessage)
     {
         ?>
@@ -262,7 +318,12 @@ if ('' !== $row[2]) :
     }
 
 
-    /** UI-019: summary describes only the records currently available to this view. */
+    /**
+     * UI-019: summary describes only the records currently available to this view.
+     *
+     * @param array    $records Records.
+     * @param int|null $expected Expected.
+     */
     private static function diagnosticSummary(array $records,?int $expected=null)
     {
         $attention = 0;
@@ -288,7 +349,13 @@ $last = $record['measured_at']; }
         <?php
     }
 
-    /** Stable evidence identifiers select one observed fact; no inferred status or invented value. */
+    /**
+     * Stable evidence identifiers select one observed fact; no inferred status or invented value.
+     *
+     * @param array $finding Finding.
+     * @param array $rows Rows.
+     * @return array|null
+     */
     private static function diagnosticFact(array $finding,array $rows): ?array
     {
         $keys = array(
@@ -312,6 +379,12 @@ return $row; }
         return null;
     }
 
+    /**
+     * Core observation source.
+     *
+     * @param array $finding Finding.
+     * @return string
+     */
     private static function coreObservationSource(array $finding): string
     {
         if (($finding['measured_at']??'')===''||strpos( $finding['check_id']??'','core.audit_' )!==0) {
@@ -327,13 +400,24 @@ return strpos( $finding['code']??'','core_audit_update_' )===0?__( 'WordPress.or
         }
         return '';
     }
+    /**
+     * Diagnostic scope.
+     *
+     * @param array $finding Finding.
+     * @return string
+     */
     private static function diagnosticScope(array $finding): string
     {
         $labels = array('site'=>__( 'WordPress site','site-internals' ),'database'=>__( 'Database','site-internals' ),'runtime'=>__( 'PHP runtime','site-internals' ));
         return $labels[$finding['scope']] ?? $finding['scope'];
     }
 
-    /** UI-020 Option B: use compact cards, preserve all recorded measurements. */
+    /**
+     * UI-020 Option B: use compact cards, preserve all recorded measurements.
+     *
+     * @param array $rows Rows.
+     * @param array $finding Finding.
+     */
     private static function diagnosticCards(array $rows,array $finding)
     {
         $groups=DiagnosticPresentation::groups( $finding['check_id'],$rows );
@@ -375,7 +459,15 @@ self::icon( 'warning' );}
         <?php
     }
 
-    /** Native radio selection mirrors Site Information. No JS, requests or saved preference. */
+    /**
+     * Native radio selection mirrors Site Information. No JS, requests or saved preference.
+     *
+     * @param array $records Records.
+     * @param mixed $heading Heading.
+     * @param mixed $emptyMessage Empty message.
+     * @param bool  $coreAudit Core audit.
+     * @param array $auditState Audit state.
+     */
     private static function diagnosticWorkspace(array $records,$heading,$emptyMessage,bool $coreAudit=false,array $auditState=array())
     {
         // The current modules have at most nine checks. Keep every record accessible
@@ -524,6 +616,11 @@ CoreAuditView::providers( $auditState );
         <?php
     }
 
+    /**
+     * Render.
+     *
+     * @param array $view View.
+     */
     public static function render(array $view = array('storage' => 'uninitialized', 'findings' => array()))
     {
         if (!current_user_can( 'manage_options' )) {

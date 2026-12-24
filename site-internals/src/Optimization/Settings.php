@@ -1,4 +1,10 @@
 <?php
+/**
+ * Settings definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Optimization;
 
 if (!defined( 'ABSPATH' )) {
@@ -9,11 +15,21 @@ exit;
 final class Settings
 {
 
+    /**
+     * Bypass.
+     *
+     * @return bool
+     */
     public static function bypass(): bool
     {
         return defined( 'UIBMS_WPI_OPTIMIZATION_BYPASS' ) && UIBMS_WPI_OPTIMIZATION_BYPASS;
     }
 
+    /**
+     * Context.
+     *
+     * @return string
+     */
     public static function context(): string
     {
         $plugins=(array) get_option( 'active_plugins',array() );
@@ -21,6 +37,12 @@ final class Settings
         return hash( 'sha256',serialize( array(get_bloginfo( 'version' ),get_option( 'stylesheet' ),get_option( 'template' ),$plugins,home_url( '/' )) ) );
     }
 
+    /**
+     * Page.
+     *
+     * @param int $id Id.
+     * @return \WP_Post|null
+     */
     public static function page(int $id): ?\WP_Post
     {
         if ($id<1) {

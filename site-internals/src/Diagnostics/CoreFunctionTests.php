@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core function tests definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -13,8 +19,20 @@ final class CoreFunctionTests
     const GROUPS=array('core_audit_function_tests'=>'function_latest','core_audit_cache_test'=>'function_cache','core_audit_media_test'=>'function_media');
     const CODES=array('function_test_observed','function_test_mismatch','function_test_metadata_observed','function_test_metadata_unverified','function_test_cache_unverified','function_test_cleanup_unverified','function_test_fixture_unverified','function_test_editor_unavailable','function_test_editor_unverified','function_test_resize_unverified','budget_exhausted','prerequisite_unavailable','check_failed');
     const EVIDENCE=array('duration_ms','matched','option_shape_known','post_type_registered','title_support_observed','external_cache','add_confirmed','read_observed','cleanup_verified','decoded','budget_exceeded');
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     public static function allowed(): bool {
 return current_user_can( 'manage_options' )&&(!is_multisite()||is_super_admin());}
+    /**
+     * Ids.
+     *
+     * @param string $slot Slot.
+     * @throws \InvalidArgumentException On failure.
+     * @return array
+     */
     private static function ids(string $slot): array
     {
         if ('function_cache' === $slot) {
@@ -28,6 +46,12 @@ return CoreFunctionCheck::LOCAL;
         }
         throw new \InvalidArgumentException( 'Unknown function report' );
     }
+    /**
+     * Complete.
+     *
+     * @param array $rows Rows.
+     * @return bool
+     */
     private static function complete(array $rows): bool
     {
         foreach ($rows as $row) {
@@ -37,6 +61,13 @@ return false;
         }
         return true;
     }
+    /**
+     * Validate.
+     *
+     * @param string     $slot Slot.
+     * @param array|null $report Report.
+     * @return array|null
+     */
     public static function validate(string $slot,?array $report): ?array
     {
         try {
@@ -74,6 +105,11 @@ return null;
         } catch (\Throwable $e) {
 return null;}
     }
+    /**
+     * Read.
+     *
+     * @return array
+     */
     public static function read(): array
     {
         if (!self::allowed()) {
@@ -90,7 +126,13 @@ $out[$slot]=self::validate( $slot,$store->get( $slot ) );
         } catch (\Throwable $e) {
 return array();}
     }
-    /** Preserve cleanup warning even if the cooperative budget was exceeded. */
+    /**
+     * Preserve cleanup warning even if the cooperative budget was exceeded.
+     *
+     * @param CoreFunctionCheck $check Check.
+     * @param mixed             $db Db.
+     * @return Finding
+     */
     private static function probe(CoreFunctionCheck $check,$db): Finding
     {
         $start=hrtime( true );
@@ -116,6 +158,12 @@ $e['budget_exceeded']=true;
         }
         return $f;
     }
+    /**
+     * Run.
+     *
+     * @param string $action Action.
+     * @return string
+     */
     public static function run(string $action): string
     {
         if (!self::allowed()||!isset( self::GROUPS[$action] )) {

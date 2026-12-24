@@ -1,4 +1,10 @@
 <?php
+/**
+ * Native standards definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -87,14 +93,39 @@ final class NativeStandards
     /** Number of files in the exact pinned upstream tree (not a scan limit). */
     private const TREE_FILE_COUNT = 606;
     private const TREE_SHA256 = '21f9c109686b52311bd240c31c18ef867741bdcefc41623e8070097f68028dfb';
+    /**
+     * Root.
+     *
+     * @var mixed
+     */
     private static $root;
+    /**
+     * Profiles.
+     *
+     * @var mixed
+     */
     private static $profiles;
+    /**
+     * Failure.
+     *
+     * @var mixed
+     */
     private static $failure = false;
 
+    /**
+     * Bundled.
+     *
+     * @return string
+     */
     private static function bundled(): string
     {
 return InspectionScratch::canonical( dirname( __DIR__,2 ) . '/inspector-engine/upstream' );}
 
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public static function available(): bool
     {
         foreach (array('tokenizer','SimpleXML','xmlwriter') as $extension) {
@@ -105,7 +136,12 @@ return false;
         return is_file( self::bundled() . '/vendor/squizlabs/php_codesniffer/autoload.php' ) && is_callable( 'hash_file' );
     }
 
-    /** Verify every bundled runtime file before any upstream PHP is loaded. */
+    /**
+     * Verify every bundled runtime file before any upstream PHP is loaded.
+     *
+     * @param string $dir Dir.
+     * @throws \RuntimeException On failure.
+     */
     private static function verifyTree( string $dir ): void
     {
         $real = realpath( $dir );
@@ -143,6 +179,11 @@ throw new \RuntimeException( 'Bundled library digest mismatch' );
         }
     }
 
+    /**
+     * Boot.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private static function boot(): void
     {
         if (null !== self::$profiles) {
@@ -218,7 +259,9 @@ throw new \RuntimeException( 'Ruleset safety policy not applied' );
 self::$failure = false;
     }
 
-    /** Load rules before reading an inspected file; no target data participates in setup. */
+    /**
+     * Load rules before reading an inspected file; no target data participates in setup.
+     */
     public static function prepare(): void
     {
         $level = ob_get_level();
@@ -238,7 +281,14 @@ ob_end_clean();
             }
     }
 
-    /** Inspect a PHP string with genuine upstream rule IDs and messages. */
+    /**
+     * Inspect a PHP string with genuine upstream rule IDs and messages.
+     *
+     * @param string $code Code.
+     * @param string $relative Relative.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function inspect( string $code, string $relative ): array
     {
         if ('' === $relative || strpos( $relative,'\\' ) !== false || preg_match( '/[\x00-\x1f\x7f]/',$relative ) || array_intersect( explode( '/',$relative ),array('','.','..') )) {

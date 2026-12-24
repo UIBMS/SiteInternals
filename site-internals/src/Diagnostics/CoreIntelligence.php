@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core intelligence definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -16,10 +22,21 @@ final class CoreIntelligence
     const NVD_PAGE=50;
     const NVD_MAX_PAGES=10;
     const NVD_PAGE_INTERVAL=6;
+    /**
+     * Options.
+     *
+     * @return array
+     */
     private static function options(): array
     {
         return array('timeout'=>3,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>self::MAX_RESPONSE,'user-agent'=>'Site Internals/0.0.24','cookies'=>array());
     }
+    /**
+     * Body.
+     *
+     * @param mixed $response Response.
+     * @return array|null
+     */
     private static function body($response): ?array
     {
         if (is_wp_error( $response )||(int) wp_remote_retrieve_response_code( $response )!==200) {
@@ -32,6 +49,13 @@ return null;
         $data=json_decode( $body,true,16 );
         return is_array( $data )&&json_last_error()===JSON_ERROR_NONE?$data:null;
     }
+    /**
+     * Text.
+     *
+     * @param mixed $v V.
+     * @param int   $limit Limit.
+     * @return string|null
+     */
     private static function text($v,int $limit): ?string
     {
         if (!is_string( $v )||strlen( $v )>8192) {
@@ -48,6 +72,12 @@ $v=substr( $v,0,$limit );
         $v=wp_check_invalid_utf8( $v,true );
         return '' !== $v?$v:null;
     }
+    /**
+     * Link.
+     *
+     * @param mixed $v V.
+     * @return string|null
+     */
     private static function link($v): ?string
     {
         if (!is_string( $v )||strlen( $v )>512||preg_match( '/[\x00-\x20\x7f]/',$v )) {
@@ -59,10 +89,23 @@ return null;
         }
         return $v;
     }
+    /**
+     * Stable.
+     *
+     * @param mixed $version Version.
+     * @return bool
+     */
     private static function stable($version): bool
     {
  return is_string( $version )&&preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D',$version )===1; }
-    /** Optional provider ranges are compared locally; otherwise the version-specific endpoint scopes results. */
+    /**
+     * Optional provider ranges are compared locally; otherwise the version-specific endpoint scopes results.
+     *
+     * @param array  $entry Entry.
+     * @param string $version Version.
+     * @param bool   $component Component.
+     * @return array
+     */
     private static function applicability(array $entry,string $version,bool $component=false): array
     {
         if (!array_key_exists( 'operator',$entry )||null === $entry['operator']) {
@@ -95,6 +138,12 @@ return array($component?null:true,null,null,null,null);
         }
         return array_merge( array($ok),$values );
     }
+    /**
+     * Cvss.
+     *
+     * @param array $entry Entry.
+     * @return float|null
+     */
     private static function cvss(array $entry): ?float
     {
         // Accept an explicit CVSS score only. No estimation from a vulnerability title.
@@ -132,7 +181,13 @@ $scores[]=(float) $v;
         }
         return $scores?max( $scores ):null;
     }
-    /** Closed vocabulary only: never retain a provider error message or raw payload. */
+    /**
+     * Closed vocabulary only: never retain a provider error message or raw payload.
+     *
+     * @param array  $response Response.
+     * @param string $version Version.
+     * @return string|null
+     */
     public static function wpvIssue(array $response,string $version): ?string
     {
         if (!self::stable( $version )) {
@@ -180,9 +235,21 @@ return 'record_limit';
         }
         return null;
     }
+    /**
+     * Provider issue state.
+     *
+     * @param string|null $reason Reason.
+     * @return string
+     */
     public static function providerIssueState(?string $reason): string
     {
  return 'null_advisory_list' === $reason?'no_advisory_list':'invalid_response'; }
+    /**
+     * Decode provider body.
+     *
+     * @param mixed $body Body.
+     * @return array
+     */
     public static function decodeProviderBody($body): array
     {
         if (!is_string( $body )||'' === $body) {
@@ -197,6 +264,14 @@ return array('invalid_json',null);
         }
         return array(null,$data);
     }
+    /**
+     * Parse vulnerabilities.
+     *
+     * @param array  $response Response.
+     * @param string $version Version.
+     * @param string $scanId Scan id.
+     * @return array|null
+     */
     public static function parseVulnerabilities(array $response,string $version,string $scanId): ?array
     {
         if (self::wpvIssue( $response,$version )!==null) {
@@ -204,6 +279,15 @@ return null;
         }
         return self::parseWpvRows( $response,$version,$scanId,false );
     }
+    /**
+     * Parse wpv rows.
+     *
+     * @param array  $response Response.
+     * @param string $version Version.
+     * @param string $scanId Scan id.
+     * @param bool   $component Component.
+     * @return array
+     */
     private static function parseWpvRows(array $response,string $version,string $scanId,bool $component): array
     {
         $data=$response['data'];
@@ -337,8 +421,16 @@ $counts=self::countRecords( $records );
         return array('partial'=>$partial,'scan_id'=>$scanId,'version'=>$version,'provider'=>'WPVulnerability','source_updated'=>$updated,'checked_at'=>gmdate( 'Y-m-d H:i:s' ),'fresh'=>time()-$updated<=self::FRESH_SECONDS,'counts'=>$counts,'malformed'=>$malformed,'not_applicable'=>$notApplicable,'advisories'=>$records);
     }
 
-    /** Slug endpoints are not version-specific. Validate identity and require
-     * an explicit range for every applicable or excluded advisory. */
+    /**
+     * Slug endpoints are not version-specific. Validate identity and require
+     * an explicit range for every applicable or excluded advisory.
+     *
+     * @param array  $response Response.
+     * @param string $kind Kind.
+     * @param string $slug Slug.
+     * @param string $version Version.
+     * @return string|null
+     */
     public static function componentWpvIssue(array $response,string $kind,string $slug,string $version): ?string
     {
         require_once __DIR__.'/ComponentInventory.php';
@@ -387,6 +479,16 @@ return 'record_limit';
         }
         return null;
     }
+    /**
+     * Parse component vulnerabilities.
+     *
+     * @param array  $response Response.
+     * @param string $kind Kind.
+     * @param string $slug Slug.
+     * @param string $version Version.
+     * @param string $scanId Scan id.
+     * @return array|null
+     */
     public static function parseComponentVulnerabilities(array $response,string $kind,string $slug,string $version,string $scanId): ?array
     {
         if (self::componentWpvIssue( $response,$kind,$slug,$version )!==null) {
@@ -394,6 +496,15 @@ return null;
         }
         return self::parseWpvRows( $response,$version,$scanId,true );
     }
+    /**
+     * Query component.
+     *
+     * @param string $kind Kind.
+     * @param string $slug Slug.
+     * @param string $version Version.
+     * @param bool   $retainEvidence Retain evidence.
+     * @return array
+     */
     public static function queryComponent(string $kind,string $slug,string $version,bool $retainEvidence=false): array
     {
         require_once __DIR__.'/ComponentInventory.php';
@@ -428,8 +539,13 @@ return array('unverified',null);
         return array(!$report['fresh']?'stale':($report['malformed']||$report['partial']?'partial':'recorded'),$report);
     }
 
-    /** Attribution from actual source codes or reference hostnames, not from the
-     * fact that an aggregator supports a source in general. */
+    /**
+     * Attribution from actual source codes or reference hostnames, not from the
+     * fact that an aggregator supports a source in general.
+     *
+     * @param string $value Value.
+     * @return string|null
+     */
     private static function origin(string $value): ?string
     {
         $codes=array('WFN'=>'Wordfence','WORDFENCE'=>'Wordfence','PAT'=>'Patchstack','PATCHSTACK'=>'Patchstack','WPS'=>'WPScan','WPSCAN'=>'WPScan','CVE'=>'CVE/NVD','NVD'=>'CVE/NVD','EUVD'=>'EUVD','JVN'=>'JVN');
@@ -448,6 +564,12 @@ return $name;
         }
         return null;
     }
+    /**
+     * Probability.
+     *
+     * @param mixed $value Value.
+     * @return float|null
+     */
     private static function probability($value): ?float
     {
         if (!(is_int( $value )||is_float( $value )||(is_string( $value )&&preg_match( '/\A(?:0|1)(?:\.\d{1,8})?\z/D',$value )))) {
@@ -456,6 +578,13 @@ return null;
         $n=(float) $value;
 return is_finite( $n )&&$n>=0&&$n<=1?$n:null;
     }
+    /**
+     * Merge record.
+     *
+     * @param array $a A.
+     * @param array $b B.
+     * @return array
+     */
     private static function mergeRecord(array $a,array $b): array
     {
         foreach (array('cves','references','providers','origins') as $key) {
@@ -486,6 +615,12 @@ $a['unfixed']=null;
 $a['remediation_conflict']=true;}
         return $a;
     }
+    /**
+     * Count records.
+     *
+     * @param array $rows Rows.
+     * @return array
+     */
     private static function countRecords(array $rows): array
     {
         $counts=array('critical'=>0,'high'=>0,'medium'=>0,'low'=>0,'unscored'=>0);
@@ -494,8 +629,16 @@ $s=$record['score']??null;
 ++$counts[null === $s?'unscored':($s>=9?'critical':($s>=7?'high':($s>=4?'medium':'low')))];}
         return $counts;
     }
-    /** The NVD product query supplies a version-level candidate, not an evaluation
-     * of deployment prerequisites. Check a positive core CPE and explicit bounds. */
+    /**
+     * The NVD product query supplies a version-level candidate, not an evaluation
+     * of deployment prerequisites. Check a positive core CPE and explicit bounds.
+     *
+     * @param array  $node Node.
+     * @param string $version Version.
+     * @param int    $depth Depth.
+     * @param int    $budget Budget.
+     * @return bool
+     */
     private static function nvdMatch(array $node,string $version,int $depth,int &$budget): bool
     {
         if ($depth>6||--$budget<0||!empty( $node['negate'] )) {
@@ -537,10 +680,26 @@ return false;
         }
         return false;
     }
+    /**
+     * Nvd url.
+     *
+     * @param string $version Version.
+     * @param int    $startIndex Start index.
+     * @return string
+     */
     public static function nvdUrl(string $version,int $startIndex=0): string
     {
         return 'https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName='.rawurlencode( 'cpe:2.3:a:wordpress:wordpress:'.$version.':*:*:*:*:*:*:*' ).'&isVulnerable&noRejected&resultsPerPage='.self::NVD_PAGE.'&startIndex='.$startIndex;
     }
+    /**
+     * Parse nvd.
+     *
+     * @param array  $response Response.
+     * @param string $version Version.
+     * @param string $scanId Scan id.
+     * @param int    $startIndex Start index.
+     * @return array|null
+     */
     public static function parseNvd(array $response,string $version,string $scanId,int $startIndex=0): ?array
     {
         if (!self::stable( $version )||($response['format']??null)!=='NVD_CVE'||($response['version']??null)!=='2.0'||($response['startIndex']??null)!==$startIndex||!is_int( $response['totalResults']??null )||$response['totalResults']<0||!is_array( $response['vulnerabilities']??null )||count( $response['vulnerabilities'] )>self::NVD_PAGE||$startIndex<0||($startIndex>=$response['totalResults']&&0 !== $startIndex)||$startIndex+count( $response['vulnerabilities'] )>$response['totalResults']) {
@@ -608,9 +767,15 @@ $next=$startIndex+$received;
         $partial=$next!==$response['totalResults']||0 !== $startIndex;
         return array('start_index'=>$startIndex,'page_received'=>$received,'received'=>$received,'next_index'=>$next,'pages'=>1,'seen_ids'=>array_keys( $seen ),'pagination_state'=>$next===$response['totalResults']?'last_page':(0 === $received?'inconsistent':'more_pages'),'scan_id'=>$scanId,'version'=>$version,'provider'=>'NVD','source_updated'=>$updated,'timestamp_kind'=>'response_generated','checked_at'=>gmdate( 'Y-m-d H:i:s' ),'fresh'=>time()-$updated<=self::FRESH_SECONDS,'counts'=>self::countRecords( $rows ),'malformed'=>$malformed,'not_applicable'=>$notApplicable,'advisories'=>$rows,'partial'=>$partial,'provider_total'=>$response['totalResults']);
     }
-    /** Incremental normalized pages. Never claim completeness after a changed
+    /**
+     * Incremental normalized pages. Never claim completeness after a changed
      * total, duplicate CVE, unexpected offset, stalled cursor or bounded stop.
-     * API timestamps describe response generation, not database refresh. */
+     * API timestamps describe response generation, not database refresh.
+     *
+     * @param array|null $prior Prior.
+     * @param array      $page Page.
+     * @return array
+     */
     public static function appendNvd(?array $prior,array $page): array
     {
         if (null === $prior) {
@@ -654,11 +819,25 @@ $out['pagination_state']='more_pages';
         return $out;
     }
 
+    /**
+     * Usable.
+     *
+     * @param array|null $report Report.
+     * @return bool
+     */
     public static function usable(?array $report): bool
     {
  return null !== $report&&!empty( $report['fresh'] )&&($report['malformed']??1)===0&&empty( $report['partial'] ); }
 
-    /** One explicit bounded request; safe status only, no raw response/error retained. */
+    /**
+     * One explicit bounded request; safe status only, no raw response/error retained.
+     *
+     * @param string      $provider Provider.
+     * @param string|null $version Version.
+     * @param string      $scanId Scan id.
+     * @param int         $startIndex Start index.
+     * @return array
+     */
     public static function queryProvider(string $provider,?string $version,string $scanId,int $startIndex=0): array
     {
         $attempt=array('provider'=>$provider,'version'=>$version,'checked_at'=>gmdate( 'Y-m-d H:i:s' ),'attempt_id'=>bin2hex( random_bytes( 16 ) ),'state'=>'unsupported_version');
@@ -704,8 +883,17 @@ $attempt['reason']=$report['pagination_state'];
         return array($attempt,$report);
     }
 
-    /** Keep source-specific completeness visible. A second source outage cannot
-     * turn a first-source match into a clean report or erase prior usable data. */
+    /**
+     * Keep source-specific completeness visible. A second source outage cannot
+     * turn a first-source match into a clean report or erase prior usable data.
+     *
+     * @param array|null $wpv Wpv.
+     * @param array|null $nvd Nvd.
+     * @param array      $attempts Attempts.
+     * @param string     $version Version.
+     * @param string     $scanId Scan id.
+     * @return array|null
+     */
     public static function combine(?array $wpv,?array $nvd,array $attempts,string $version,string $scanId): ?array
     {
         if (null === $wpv&&null === $nvd) {
@@ -789,6 +977,13 @@ break;
 $bytes+=$size+1;}
         return array('scan_id'=>$scanId,'version'=>$version,'provider'=>'WPVulnerability + NVD','source_updated'=>$wpv['source_updated']??null,'checked_at'=>gmdate( 'Y-m-d H:i:s' ),'fresh'=>2 === $complete,'counts'=>self::countRecords( $retained ),'malformed'=>$malformed,'not_applicable'=>$excluded,'advisories'=>$retained,'partial'=>$partial,'providers_responded'=>$responded,'providers_complete'=>$complete,'provider_attempts'=>$attempts,'omitted_records'=>count( $records )-count( $retained ));
     }
+    /**
+     * Vulnerabilities.
+     *
+     * @param string $version Version.
+     * @param string $scanId Scan id.
+     * @return array|null
+     */
     public static function vulnerabilities(string $version,string $scanId): ?array
     {
         if (!self::stable( $version )) {
@@ -797,6 +992,12 @@ return null;
         list(,$report)=self::queryProvider( 'wpvulnerability',$version,$scanId );
         return $report;
     }
+    /**
+     * Vulnerability finding.
+     *
+     * @param array|null $report Report.
+     * @return Finding
+     */
     public static function vulnerabilityFinding(?array $report): Finding
     {
         if (null === $report) {
@@ -824,8 +1025,15 @@ $e['advisory_omitted']=$report['omitted_records']??0;
         $status=$total>0?($c['critical']>0?'critical':'warning'):(self::usable( $report )?'information':'not_verified');
         return new Finding( 'core.audit_vulnerabilities',$status,$total>0?'core_audit_vulnerability_matches':('information' === $status?'core_audit_vulnerability_none_reported':'core_audit_vulnerability_incomplete'),(isset( $report['providers_responded'] )?'core_advisory_sources':'wpvulnerability'),'site','limited',$e );
     }
-    /** Explicit official version-check request with minimal version/locale/PHP metadata;
-     * does not modify native updater cache, schedule events, or download a package. */
+    /**
+     * Explicit official version-check request with minimal version/locale/PHP metadata;
+     * does not modify native updater cache, schedule events, or download a package.
+     *
+     * @param string $version Version.
+     * @param string $locale Locale.
+     * @param string $scanId Scan id.
+     * @return array|null
+     */
     public static function updates(string $version,string $locale,string $scanId): ?array
     {
         if (!self::stable( $version )||!preg_match( '/\A[A-Za-z0-9_]{2,20}\z/D',$locale )) {
@@ -859,6 +1067,13 @@ return null;
         }
         return array('scan_id'=>$scanId,'version'=>$version,'locale'=>$locale,'checked_at'=>gmdate( 'Y-m-d H:i:s' ),'offers'=>$offers);
     }
+    /**
+     * Update finding.
+     *
+     * @param array|null  $report Report.
+     * @param string|null $version Version.
+     * @return Finding
+     */
     public static function updateFinding(?array $report,?string $version): Finding
     {
         $e=array('fresh_version_response'=>null !== $report);

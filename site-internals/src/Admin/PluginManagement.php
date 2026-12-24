@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin management definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -23,25 +29,72 @@ require_once dirname( __DIR__ ).'/Security/ServerRules.php';
  * Plugin Inspector is an explicit isolated static inspection, never a maintenance action. */
 final class PluginManagement
 {
+    /**
+     * Url.
+     *
+     * @param array $args Args.
+     * @return string
+     */
     private static function url(array $args=array()): string
     {
         return add_query_arg( array('page'=>'wp-internals','wpi_view'=>'plugins')+$args,admin_url( 'admin.php' ) );
     }
+    /**
+     * Key.
+     *
+     * @param string $file File.
+     * @return string
+     */
     private static function key(string $file): string {
 return hash( 'sha256',$file );}
+    /**
+     * Nonce.
+     *
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $op Op.
+     * @param string $before Before.
+     * @return string
+     */
     private static function nonce(string $file,string $version,string $op,string $before): string
     {
 return 'wpi_plugin_manage_'.hash( 'sha256',$file."\n".$version."\n".$op."\n".$before );}
+    /**
+     * Value.
+     *
+     * @param mixed $value Value.
+     * @return string
+     */
     private static function value($value): string
     {
 return is_string( $value )?wp_strip_all_tags( $value ):'';}
+    /**
+     * Self plugin.
+     *
+     * @param string $file File.
+     * @return bool
+     */
     private static function selfPlugin(string $file): bool
     {
 return in_array( $file,array(Work::SELF,'wp-internals/wp-internals.php'),true );}
+    /**
+     * Page.
+     *
+     * @param mixed $value Value.
+     * @return int
+     */
     private static function page($value): int
     {
 return is_string( $value )&&preg_match( '/\A[1-9][0-9]{0,5}\z/D',$value )?(int) $value:1;}
-    /** Keep operation feedback visible when a saved page size or inventory changes. */
+    /**
+     * Keep operation feedback visible when a saved page size or inventory changes.
+     *
+     * @param array  $plugins Plugins.
+     * @param int    $size Size.
+     * @param int    $requested Requested.
+     * @param string $target Target.
+     * @return array
+     */
     private static function pageWindow(array $plugins,int $size,int $requested,string $target=''): array
     {
         $pages=max( 1,(int) ceil( count( $plugins )/$size ) );
@@ -57,6 +110,11 @@ break;}
         }
         return array('page'=>$page,'pages'=>$pages,'plugins'=>array_slice( $plugins,($page-1)*$size,$size,true ));
     }
+    /**
+     * Installed.
+     *
+     * @return array
+     */
     private static function installed(): array
     {
         require_once ABSPATH.'wp-admin/includes/plugin.php';
@@ -69,6 +127,12 @@ break;}
         );
         return $plugins;
     }
+    /**
+     * Url value.
+     *
+     * @param mixed $value Value.
+     * @return string
+     */
     private static function urlValue($value): string
     {
         if (!is_string( $value )||strlen( $value )>2048) {
@@ -77,6 +141,14 @@ return '';
         $url=wp_parse_url( $value );
         return is_array( $url )&&in_array( $url['scheme']??'',array('http','https'),true )&&!empty( $url['host'] )&&!isset( $url['user'] )&&!isset( $url['pass'] )?$value:'';
     }
+    /**
+     * Cached record.
+     *
+     * @param mixed  $cache Cache.
+     * @param string $file File.
+     * @param string $version Version.
+     * @return array
+     */
     private static function cachedRecord($cache,string $file,string $version): array
     {
         if ('' === $version||!is_object( $cache )||!is_array( $cache->checked??null )||($cache->checked[$file]??null)!==$version) {
@@ -94,6 +166,13 @@ return $record;
         }
         return array();
     }
+    /**
+     * Directory.
+     *
+     * @param array $data Data.
+     * @param array $record Record.
+     * @return string
+     */
     private static function directory(array $data,array $record): string
     {
         // Do not infer a directory identity simply from a local folder name.
@@ -107,6 +186,13 @@ return $match[1];
         }
         return '';
     }
+    /**
+     * Logo.
+     *
+     * @param string $slug Slug.
+     * @param array  $record Record.
+     * @return string
+     */
     private static function logo(string $slug,array $record): string
     {
         // Native cached WordPress.org artwork only, including official SVG
@@ -126,6 +212,15 @@ return $url;
         }
         return '';
     }
+    /**
+     * Form fields.
+     *
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $op Op.
+     * @param string $before Before.
+     * @param int    $page Page.
+     */
     private static function formFields(string $file,string $version,string $op,string $before,int $page): void
     {
         $fields=array('action'=>'wpi_plugin_manage','wpi_plugin_file'=>$file,'wpi_plugin_version'=>$version,'wpi_plugin_operation'=>$op,'wpi_plugin_before'=>$before,'wpi_plugin_page'=>(string) $page);
@@ -135,7 +230,14 @@ return $url;
         }
         wp_nonce_field( self::nonce( $file,$version,$op,$before ),'wpi_plugin_nonce',false );
     }
-    /** Only the explicitly completed operation receives maintenance feedback. */
+    /**
+     * Only the explicitly completed operation receives maintenance feedback.
+     *
+     * @param string $key Key.
+     * @param string $row Row.
+     * @param string $operation Operation.
+     * @param string $result Result.
+     */
     private static function feedback(string $key,string $row,string $operation,string $result): void
     {
         $scope=in_array( $operation,array('activate','deactivate'),true )?'activation':$operation;
@@ -171,6 +273,16 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[$result] ); ?></s
         <?php
     }
 
+    /**
+     * Path feedback.
+     *
+     * @param string $key Key.
+     * @param string $result Result.
+     * @param string $operation Operation.
+     * @param bool   $on On.
+     * @param string $path Path.
+     * @param bool   $prepared Prepared.
+     */
     private static function pathFeedback(string $key,string $result,string $operation,bool $on,string $path,bool $prepared): void
     {
         $messages=array(
@@ -206,6 +318,11 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[$result]??__( 'As
         <?php
     }
 
+    /**
+     * Render.
+     *
+     * @param callable $icon Icon.
+     */
     public static function render(callable $icon): void
     {
         if (!ComponentAccess::allowed( 'components.plugins' )) {
@@ -551,6 +668,9 @@ PluginQuality::renderMethodology();}
         <?php
     }
 
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!ComponentAccess::allowed( 'components.plugins' )||is_multisite()||RequestInput::server( 'REQUEST_METHOD','' )!=='POST') {

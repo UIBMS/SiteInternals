@@ -1,4 +1,10 @@
 <?php
+/**
+ * Request input definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Support;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,8 +17,15 @@ final class RequestInput
 {
     const MAX_TEXT = 4096;
 
-    /** Missing fields retain the caller's default; malformed present fields
-     * return false, never the default. Do not repair a malformed command. */
+    /**
+     * Missing fields retain the caller's default; malformed present fields
+     * return false, never the default. Do not repair a malformed command.
+     *
+     * @param array  $source Source.
+     * @param string $key Key.
+     * @param mixed  $fallback Fallback.
+     * @return mixed
+     */
     public static function scalar(array $source, string $key, $fallback = null)
     {
         if (!isset( $source[$key] )) {
@@ -21,6 +34,12 @@ return $fallback;
         return self::text( $source[$key] );
     }
 
+    /**
+     * Text.
+     *
+     * @param mixed $raw Raw.
+     * @return mixed
+     */
     private static function text($raw)
     {
         if (!is_string( $raw )||strlen( $raw )>self::MAX_TEXT) {
@@ -31,14 +50,26 @@ return false;
         return is_string( $clean )&&$clean===$value?$clean:false;
     }
 
+    /**
+     * Get.
+     *
+     * @param string $key Key.
+     * @param mixed  $fallback Fallback.
+     * @return mixed
+     */
     public static function get(string $key,$fallback=null)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request normalization; action handlers own capability and nonce checks.
         return self::scalar( $_GET,$key,$fallback );
     }
 
-    /** Free-text search may be normalized. It is not a command, identifier,
-     * nonce or token; callers still apply their length and character policy. */
+    /**
+     * Free-text search may be normalized. It is not a command, identifier,
+     * nonce or token; callers still apply their length and character policy.
+     *
+     * @param string $key Key.
+     * @return string
+     */
     public static function search(string $key): string
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read only to validate scalar type/length before native unslashing and sanitization below.
@@ -49,15 +80,28 @@ return '';
         return sanitize_text_field( wp_unslash( $raw ) );
     }
 
+    /**
+     * Post.
+     *
+     * @param string $key Key.
+     * @param mixed  $fallback Fallback.
+     * @return mixed
+     */
     public static function post(string $key,$fallback=null)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; exact operation nonce and capability are enforced by the caller before side effects.
         return self::scalar( $_POST,$key,$fallback );
     }
 
-    /** Require the nonce in the POST body, not a query-string fallback.
+    /**
+     * Require the nonce in the POST body, not a query-string fallback.
      * Keep native check_admin_referer and its failure/hook behavior. The caller
-     * must separately check capability, method, and the exact operation. */
+     * must separately check capability, method, and the exact operation.
+     *
+     * @param string $action Action.
+     * @param string $field Field.
+     * @return bool
+     */
     public static function checkPostNonce(string $action,string $field): bool
     {
         $nonce=self::post( $field );
@@ -70,13 +114,25 @@ return '';
         return check_admin_referer( $action,$field )!==false;
     }
 
+    /**
+     * Server.
+     *
+     * @param string $key Key.
+     * @param mixed  $fallback Fallback.
+     * @return mixed
+     */
     public static function server(string $key,$fallback=null)
     {
         return self::scalar( $_SERVER,$key,$fallback );
     }
 
-    /** PHP SAPI numeric metadata is not a string or a form field.
-     * Preserve the existing strict numeric type contract. */
+    /**
+     * PHP SAPI numeric metadata is not a string or a form field.
+     * Preserve the existing strict numeric type contract.
+     *
+     * @param string $key Key.
+     * @return float|null
+     */
     public static function number(string $key): ?float
     {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only finite native integer/float SAPI metadata is accepted; strings are rejected.
@@ -84,6 +140,14 @@ return '';
         return (is_float( $raw )||is_int( $raw ))&&is_finite( (float) $raw )?(float) $raw:null;
     }
 
+    /**
+     * List field.
+     *
+     * @param array  $source Source.
+     * @param string $key Key.
+     * @param int    $max Max.
+     * @return mixed
+     */
     private static function listField(array $source,string $key,int $max)
     {
         if (!isset( $source[$key] )) {
@@ -103,19 +167,38 @@ return false;
         }
         return $clean;
     }
+    /**
+     * Get list.
+     *
+     * @param string $key Key.
+     * @param int    $max Max.
+     * @return mixed
+     */
     public static function getList(string $key,int $max)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize only; read-only GET selection, caller validates allowed values.
         return self::listField( $_GET,$key,$max );
     }
+    /**
+     * Post list.
+     *
+     * @param string $key Key.
+     * @param int    $max Max.
+     * @return mixed
+     */
     public static function postList(string $key,int $max)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; mutating caller enforces its exact operation nonce and capability.
         return self::listField( $_POST,$key,$max );
     }
 
-    /** Preserve all keys for existing allowlists; invalid scalar fields remain
-     * false. Never recursively traverse arrays or accept them as scalars. */
+    /**
+     * Preserve all keys for existing allowlists; invalid scalar fields remain
+     * false. Never recursively traverse arrays or accept them as scalars.
+     *
+     * @param array $source Source.
+     * @return array
+     */
     private static function fields(array $source): array
     {
         $result=array();
@@ -124,10 +207,20 @@ $result[$key]=self::text( $value );
         }
         return $result;
     }
+    /**
+     * Get fields.
+     *
+     * @return array
+     */
     public static function getFields(): array {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize read-only dispatch fields; no side effects.
         return self::fields( $_GET );
     }
+    /**
+     * Post fields.
+     *
+     * @return array
+     */
     public static function postFields(): array {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize dispatch fields only; action-specific guards precede side effects.
         return self::fields( $_POST );

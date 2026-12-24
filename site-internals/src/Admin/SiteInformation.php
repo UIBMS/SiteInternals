@@ -1,4 +1,10 @@
 <?php
+/**
+ * Site information definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -38,6 +44,12 @@ final class SiteInformation
         'configuration'=>array('Configuration','WordPress constants, maintenance and caching',array('wp-constants','wp-config-extra')),
         'filesystem'=>array('Filesystem','Installation directories and access permissions',array('wp-directories','wp-filesystem')),
     );
+    /**
+     * Clean.
+     *
+     * @param mixed $value Value.
+     * @return string|null
+     */
     private static function clean($value): ?string
     {
         if (is_bool( $value )) {
@@ -49,6 +61,12 @@ return null; }
 return null; }
         return $value;
     }
+    /**
+     * Memory.
+     *
+     * @param mixed $value Value.
+     * @return string|null
+     */
     private static function memory($value): ?string
     {
         if ('-1' === $value) {
@@ -59,6 +77,12 @@ return '0'; }
 return $m[1].' '.strtoupper( $m[2] ).'B'; }
         return self::clean( $value );
     }
+    /**
+     * Select.
+     *
+     * @param mixed $raw Raw.
+     * @return array
+     */
     public static function select($raw): array
     {
         if (!is_array( $raw )) {
@@ -88,11 +112,25 @@ $out[]=array('key'=>$key,'title'=>TextCatalog::get( $spec[0] ),'rows'=>$rows,'li
         }
         return $out;
     }
+    /**
+     * Host access.
+     *
+     * @return bool
+     */
     private static function hostAccess(): bool
     {
         // Site administrators on multisite must not receive shared host paths unless they are also network super admins.
         return function_exists( 'is_multisite' ) && (!is_multisite() || (function_exists( 'is_super_admin' ) && is_super_admin()));
     }
+    /**
+     * Field.
+     *
+     * @param array  $rows Rows.
+     * @param string $key Key.
+     * @param string $label Label.
+     * @param mixed  $value Value.
+     * @param string $kind Kind.
+     */
     private static function field(array &$rows, string $key, string $label, $value, string $kind='text'): void
     {
         if ('url' === $kind) {
@@ -115,12 +153,26 @@ return; }
         if (null !== $value) {
 $rows[]=array(TextCatalog::get( $label ),$value,$key,$kind); }
     }
+    /**
+     * Section.
+     *
+     * @param array  $out Out.
+     * @param string $key Key.
+     * @param string $title Title.
+     * @param array  $rows Rows.
+     * @param bool   $limited Limited.
+     */
     private static function section(array &$out,string $key,string $title,array $rows,bool $limited=false): void
     {
         if ($rows) {
 $out[]=array('key'=>$key,'title'=>TextCatalog::get( $title ),'rows'=>$rows,'limited'=>$limited); }
     }
-    /** Read only an explicit allowlist of effective settings, not all INI data. */
+    /**
+     * Read only an explicit allowlist of effective settings, not all INI data.
+     *
+     * @param array $defs Defs.
+     * @return array
+     */
     private static function iniRows(array $defs): array
     {
         $rows=array();
@@ -160,7 +212,11 @@ continue; }
         }
         return $rows;
     }
-    /** One fixed, read-only query on the existing connection; no server identities. */
+    /**
+     * One fixed, read-only query on the existing connection; no server identities.
+     *
+     * @return array
+     */
     private static function databaseRows(): array
     {
         global $wpdb;
@@ -263,7 +319,12 @@ self::field( $rows,$key,$def[0],$values[$key] ); }
         }
         return $rows;
     }
-    /** Only ordinary HTTP(S) product URLs; no credentials, tokens or local paths. */
+    /**
+     * Only ordinary HTTP(S) product URLs; no credentials, tokens or local paths.
+     *
+     * @param mixed $value Value.
+     * @return string|null
+     */
     private static function productUrl($value): ?string
     {
         if (!is_string( $value )||strlen( $value )>1024||preg_match( '~[\x00-\x20\x7f\\\\]~',$value )) {
@@ -273,6 +334,12 @@ return null; }
 return null; }
         return $value;
     }
+    /**
+     * Description.
+     *
+     * @param mixed $value Value.
+     * @return string|null
+     */
     private static function description($value): ?string
     {
         if (!is_string( $value )||strlen( $value )>16384) {
@@ -285,6 +352,14 @@ return null; }
         }
         return self::clean( $value );
     }
+    /**
+     * Directory link.
+     *
+     * @param mixed  $cache Cache.
+     * @param string $file File.
+     * @param string $kind Kind.
+     * @return string|null
+     */
     private static function directoryLink($cache,string $file,string $kind): ?string
     {
         if (!is_object( $cache )) {
@@ -303,6 +378,18 @@ continue; }
         }
         return null;
     }
+    /**
+     * Component reference.
+     *
+     * @param string $name Name.
+     * @param string $file File.
+     * @param string $kind Kind.
+     * @param mixed  $description Description.
+     * @param mixed  $website Website.
+     * @param mixed  $cache Cache.
+     * @param string $fallback Fallback.
+     * @return array
+     */
     private static function componentReference(string $name,string $file,string $kind,$description,$website,$cache,string $fallback): array
     {
         $description=self::description( $description );
@@ -315,7 +402,12 @@ return array($text,$url,__( 'Website','site-internals' )); }
 return array($text,$url,__( 'WordPress directory (cached listing)','site-internals' )); }
         return array($text,'https://wordpress.org/'.('theme' === $kind?'themes':'plugins').'/search/'.rawurlencode( $name ).'/',__( 'Search WordPress directory','site-internals' ));
     }
-    /** Match unique local names only; never guess a directory slug or fetch metadata remotely. */
+    /**
+     * Match unique local names only; never guess a directory slug or fetch metadata remotely.
+     *
+     * @param array $sections Sections.
+     * @return array
+     */
     private static function annotateComponents(array $sections): array
     {
         $plugins=array();
@@ -383,6 +475,12 @@ $row[4]=self::componentReference( $name,'','theme',null,null,false,$default ); }
         unset( $section );
         return $sections;
     }
+    /**
+     * Supplemental.
+     *
+     * @param array $out Out.
+     * @return array
+     */
     private static function supplemental(array $out): array
     {
         $host=self::hostAccess();
@@ -564,6 +662,11 @@ return self::annotateComponents( $out );
 } catch (\Throwable $error) {
 return $out; }
     }
+    /**
+     * Collect.
+     *
+     * @return array
+     */
     public static function collect(): array
     {
         if (!current_user_can( 'manage_options' ) || !current_user_can( 'view_site_health_checks' )) {
@@ -588,6 +691,12 @@ return $native; } finally {
 remove_filter( 'pre_http_request',$noHttp,PHP_INT_MAX );
 remove_filter( 'pre_schedule_event',$schedule,PHP_INT_MAX ); }
     }
+    /**
+     * Groups.
+     *
+     * @param array $sections Sections.
+     * @return array
+     */
     public static function groups(array $sections): array
     {
         if (!$sections) {
@@ -630,8 +739,12 @@ $summary=sprintf( TextCatalog::get( 1 === $count?'%d entry shown':'%d entries sh
         }
         return $out;
     }
-    /** UI-015: select only existing, reviewed values by stable field ID.
+    /**
+     * UI-015: select only existing, reviewed values by stable field ID.
      * Counts represent the displayed snapshot, not an inventory total.
+     *
+     * @param array $section Section.
+     * @return array
      */
     public static function cardFacts(array $section): array
     {
@@ -679,6 +792,13 @@ array_pop( $facts ); }
         return $facts;
     }
 
+    /**
+     * Card icon.
+     *
+     * @param string $section Section.
+     * @param string $category Category.
+     * @return string
+     */
     private static function cardIcon(string $section, string $category): string
     {
         $icons=array(
@@ -692,6 +812,12 @@ array_pop( $facts ); }
         return $icons[$section]??$category;
     }
 
+    /**
+     * Card header.
+     *
+     * @param array  $section Section.
+     * @param string $category Category.
+     */
     private static function cardHeader(array $section, string $category): void
     {
         ?>
@@ -707,6 +833,11 @@ array_pop( $facts ); }
         <?php
     }
 
+    /**
+     * Icon.
+     *
+     * @param string $id Id.
+     */
     private static function icon(string $id): void
     {
         echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -761,6 +892,9 @@ array_pop( $facts ); }
         }
         echo '</svg>';
     }
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         $allowed=current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' );

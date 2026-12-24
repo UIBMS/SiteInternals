@@ -1,4 +1,10 @@
 <?php
+/**
+ * Settings definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -18,15 +24,39 @@ final class Settings
     );
     const INSPECTOR=array('Plugin Inspector','Inspection data');
     const AUTOMATION=array('Automation','Schedules and notifications');
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
 return TextCatalog::get( $s );}
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
 echo esc_html( (string) $s );}
+    /**
+     * Is automation.
+     *
+     * @param array $query Query.
+     * @return bool
+     */
     public static function isAutomation(array $query): bool
     {
         return ($query['wpi_view']??'')==='automation' ||
             (($query['wpi_view']??'')==='settings' && ($query['wpi_settings_category']??'')==='automation');
     }
+    /**
+     * Url.
+     *
+     * @param string $section Section.
+     * @param string $tab Tab.
+     * @return string
+     */
     public static function url(string $section,string $tab='schedules'): string
     {
         if (!in_array( $section,array('automation','inspector'),true )&&!isset( self::INFRA_SECTIONS[$section] )) {
@@ -38,16 +68,31 @@ $path.='&wpi_tab='.('notifications' === $tab?'notifications':'schedules');
         }
         return admin_url( $path );
     }
+    /**
+     * Infrastructure allowed.
+     *
+     * @return bool
+     */
     public static function infrastructureAllowed(): bool
     {
         return current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )
             &&(!is_multisite()||(function_exists( 'is_super_admin' )&&is_super_admin()));
     }
+    /**
+     * Inspector allowed.
+     *
+     * @return bool
+     */
     public static function inspectorAllowed(): bool
     {
         require_once dirname( __DIR__ ).'/Diagnostics/ComponentAccess.php';
         return !is_multisite()&&\UIBMS\WPInternals\Diagnostics\ComponentAccess::allowed( 'components.plugins' );
     }
+    /**
+     * Icon.
+     *
+     * @param string $name Name.
+     */
     public static function icon(string $name): void
     {
         echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
@@ -80,6 +125,11 @@ $path.='&wpi_tab='.('notifications' === $tab?'notifications':'schedules');
         echo '</svg>';
     }
 
+    /**
+     * Header.
+     *
+     * @param bool $back Back.
+     */
     public static function header(bool $back=false): void
     {
         ?><section class="panel wpi-infra-header" aria-labelledby="wpi-settings-heading"><div class="wpi-infra-head-copy"><?php self::icon( 'settings' ); ?><div><h2 id="wpi-settings-heading"><?php self::e( __( 'Settings', 'site-internals' ) ); ?></h2><p class="wpi-muted"><?php self::e( __( 'Manage monitoring, display, integrations and automation.', 'site-internals' ) ); ?></p></div></div>
@@ -89,6 +139,12 @@ $path.='&wpi_tab='.('notifications' === $tab?'notifications':'schedules');
 <a class="wpi-infra-back" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>"><?php self::e( __( 'Back to Infrastructure', 'site-internals' ) ); ?> &rarr;</a><?php endif; ?></section>
         <?php
     }
+    /**
+     * Category link.
+     *
+     * @param string $section Section.
+     * @param bool   $active Active.
+     */
     public static function categoryLink(string $section,bool $active=false): void
     {
         if ('inspector' === $section&&!self::inspectorAllowed()) {
@@ -108,6 +164,12 @@ echo ' aria-current="page"';
         ><?php self::icon( $section ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></a>
         <?php
     }
+    /**
+     * Automation workspace.
+     *
+     * @param callable $render Render.
+     * @param bool     $infrastructureAllowed Infrastructure allowed.
+     */
     public static function automationWorkspace(callable $render,bool $infrastructureAllowed): void
     {
         self::header( false );
@@ -128,6 +190,9 @@ self::categoryLink( 'automation',true );
         </div></div>
         <?php
     }
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         if (!current_user_can( 'manage_options' )) {

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Client address definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Security;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,6 +18,12 @@ use UIBMS\WPInternals\Support\RequestInput;
 final class ClientAddress
 {
     const TTL=2592000;
+    /**
+     * Valid.
+     *
+     * @param mixed $config Config.
+     * @return bool
+     */
     public static function valid($config): bool
     {
         if (!is_array( $config )||!in_array( $config['mode']??null,array('none','direct','cloudflare'),true )) {
@@ -30,6 +42,12 @@ return false;
         }
         return true;
     }
+    /**
+     * Cidr.
+     *
+     * @param mixed $range Range.
+     * @return array|null
+     */
     private static function cidr($range): ?array
     {
         if (!is_string( $range )||strlen( $range )>50||!preg_match( '~\A([0-9a-fA-F:.]+)/([0-9]{1,3})\z~D',$range,$m )) {
@@ -44,6 +62,13 @@ $bits=(int) $m[2];
         // No broad wildcard or network that could vouch for arbitrary peers.
         return false !== $packed&&$bits>=(strlen( $packed )===4?8:16)&&$bits<=strlen( $packed )*8?array($packed,$bits):null;
     }
+    /**
+     * Within.
+     *
+     * @param string $ip Ip.
+     * @param string $range Range.
+     * @return bool
+     */
     private static function within(string $ip,string $range): bool
     {
         $network=self::cidr( $range );
@@ -59,6 +84,12 @@ return false;
         }
         return !$rest||((ord( $packed[$whole] )^ord( $base[$whole] ))&(255<<(8-$rest)))===0;
     }
+    /**
+     * Configure.
+     *
+     * @param string $mode Mode.
+     * @return array|null
+     */
     public static function configure(string $mode): ?array
     {
         if (in_array( $mode,array('none','direct'),true )) {
@@ -90,10 +121,22 @@ return null;
         }
         return array('mode'=>'cloudflare','expires'=>time()+self::TTL,'ranges'=>array_values( array_merge( $v4,$v6 ) ));
     }
+    /**
+     * Ready.
+     *
+     * @param array $config Config.
+     * @return bool
+     */
     public static function ready(array $config): bool
     {
         return self::valid( $config )&&('direct' === $config['mode']||('cloudflare' === $config['mode']&&$config['expires']>time()&&$config['expires']<=time()+self::TTL));
     }
+    /**
+     * Address.
+     *
+     * @param array $config Config.
+     * @return string|null
+     */
     public static function address(array $config): ?string
     {
         if (!self::ready( $config )) {

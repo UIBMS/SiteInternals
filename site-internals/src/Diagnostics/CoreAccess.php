@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core access definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -13,11 +19,22 @@ final class CoreAccess
         'core.audit_maintenance','core.audit_vulnerabilities',
     );
 
+    /**
+     * Network.
+     *
+     * @return bool
+     */
     public static function network(): bool
     {
         return !is_multisite() || (is_super_admin() && current_user_can( 'manage_network' ));
     }
 
+    /**
+     * Visible.
+     *
+     * @param array $row Row.
+     * @return bool
+     */
     public static function visible(array $row): bool
     {
         if (!current_user_can( 'manage_options' )) {

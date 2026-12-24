@@ -1,10 +1,19 @@
 <?php
+/**
+ * Runner definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
     exit;
 }
 
+/**
+ * Runner class.
+ */
 final class Runner
 {
     const MAX_CHECKS = 8;
@@ -16,6 +25,18 @@ final class Runner
     const INTEGRITY_MAX_MS = 4000;
     const INTEGRITY_MAX_MEMORY_BYTES = 8388608;
 
+    /**
+     * Execute.
+     *
+     * @param Registry $registry Registry.
+     * @param array    $ids Ids.
+     * @param callable $queryCount Query count.
+     * @param bool     $integrity Integrity.
+     * @param bool     $healthNetwork Health network.
+     * @throws \InvalidArgumentException On failure.
+     * @throws \UnexpectedValueException On failure.
+     * @return array
+     */
     public static function execute(Registry $registry, array $ids, callable $queryCount, bool $integrity = false, bool $healthNetwork = false): array
     {
         if ($integrity && array('core.integrity') !== $ids) {
@@ -60,6 +81,14 @@ final class Runner
         return $results;
     }
 
+    /**
+     * Unavailable.
+     *
+     * @param string $id Id.
+     * @param string $status Status.
+     * @param string $code Code.
+     * @return Finding
+     */
     private static function unavailable(string $id, string $status, string $code): Finding
     {
         return new Finding( $id, $status, $code, 'engine', 'site', 'unknown', array() );

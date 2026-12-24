@@ -1,4 +1,10 @@
 <?php
+/**
+ * Infrastructure settings definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -23,40 +29,104 @@ final class InfrastructureSettings
     const MAX_INTERVAL=MonitoringPreferences::MAX_INTERVAL;
     const SECTIONS=Settings::INFRA_SECTIONS;
 
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
  return TextCatalog::get( $s ); }
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
  echo esc_html( (string) $s ); }
 
-    // Compatibility wrappers for existing Infrastructure renderers and fixtures.
-    public static function defaults(): array
+    /**
+     * Compatibility wrappers for existing Infrastructure renderers and fixtures.
+     *
+     * @return array
+     */    public static function defaults(): array
     {
  return MonitoringPreferences::infrastructure( MonitoringPreferences::defaults() ); }
+    /**
+     * Valid interval.
+     *
+     * @param mixed $n N.
+     * @return bool
+     */
     public static function validInterval($n): bool
     {
  return MonitoringPreferences::validInterval( $n ); }
+    /**
+     * Normalize.
+     *
+     * @param mixed $saved Saved.
+     * @return array
+     */
     public static function normalize($saved): array
     {
  return MonitoringPreferences::infrastructure( $saved ); }
+    /**
+     * Read.
+     *
+     * @return array
+     */
     public static function read(): array
     {
  return MonitoringPreferences::infrastructure( MonitoringPreferences::read() ); }
+    /**
+     * Parse.
+     *
+     * @param array $post Post.
+     * @return array|null
+     */
     public static function parse(array $post): ?array
     {
  return MonitoringPreferences::parseInfrastructure( $post ); }
+    /**
+     * Duration text.
+     *
+     * @param int $seconds Seconds.
+     * @return string
+     */
     public static function durationText(int $seconds): string
     {
  return MonitoringPreferences::durationText( $seconds ); }
+    /**
+     * Duration.
+     *
+     * @param int    $seconds Seconds.
+     * @param string $prefix Prefix.
+     * @param bool   $named Named.
+     */
     public static function duration(int $seconds,string $prefix,bool $named=false): void
     {
  MonitoringPreferences::duration( $seconds,$prefix,$named ); }
 
+    /**
+     * Section head.
+     *
+     * @param string $title Title.
+     * @param string $desc Desc.
+     */
     private static function sectionHead(string $title,string $desc): void
     {
  ?><header class="wpi-infra-settings-section-head"><h3><?php self::e( TextCatalog::get( $title ) ); ?></h3><p class="wpi-muted"><?php self::e( TextCatalog::get( $desc ) ); ?></p></header>
  <?php
     }
 
+    /**
+     * Policies.
+     *
+     * @param string $title Title.
+     * @param string $desc Desc.
+     * @param array  $rows Rows.
+     * @param string $note Note.
+     */
     private static function policies(string $title,string $desc,array $rows,string $note=''): void
     {
         ?>
@@ -72,6 +142,9 @@ final class InfrastructureSettings
         <?php
     }
 
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         $allowed=Settings::infrastructureAllowed();
@@ -134,6 +207,16 @@ $service='test_redis' === $action?'redis':'memcached';
         self::workspace( $prefs,$section,$allowed,$notice,$cachePrefs,$test );
     }
 
+    /**
+     * Workspace.
+     *
+     * @param array  $prefs Prefs.
+     * @param string $section Section.
+     * @param bool   $allowed Allowed.
+     * @param string $notice Notice.
+     * @param array  $cachePrefs Cache prefs.
+     * @param array  $test Test.
+     */
     public static function workspace(array $prefs,string $section='monitoring',bool $allowed=true,string $notice='',array $cachePrefs=array(),array $test=array()): void
     {
         $prefs=MonitoringPreferences::normalize( $prefs );
@@ -280,6 +363,16 @@ echo ' checked';}
         </form>
         <?php
     }
+    /**
+     * Display select.
+     *
+     * @param array  $prefs Prefs.
+     * @param string $key Key.
+     * @param string $label Label.
+     * @param string $description Description.
+     * @param bool   $seconds Seconds.
+     * @param array  $labels Labels.
+     */
     private static function displaySelect(array $prefs,string $key,string $label,string $description,bool $seconds=false,array $labels=array()): void
     {
         $id='wpi-'.str_replace( '_','-',$key );
@@ -298,6 +391,16 @@ echo ' selected';
         <?php
     }
 
+    /**
+     * Monitoring card.
+     *
+     * @param string $name Name.
+     * @param array  $profile Profile.
+     * @param string $liveKey Live key.
+     * @param string $prefix Prefix.
+     * @param string $fieldPrefix Field prefix.
+     * @param string $description Description.
+     */
     private static function monitoringCard(string $name,array $profile,string $liveKey,string $prefix,string $fieldPrefix,string $description): void
     {
         ?>
@@ -314,6 +417,11 @@ echo ' checked';}
         <?php
     }
 
+    /**
+     * Php card.
+     *
+     * @param array $profile Profile.
+     */
     private static function phpCard(array $profile): void
     {
         require_once dirname( __DIR__ ).'/Monitoring/PhpStats.php';
@@ -349,6 +457,14 @@ echo ' selected';}
         <?php
     }
 
+    /**
+     * Integration card.
+     *
+     * @param string $id Id.
+     * @param string $name Name.
+     * @param array  $prefs Prefs.
+     * @param array  $result Result.
+     */
     private static function integrationCard(string $id,string $name,array $prefs,array $result): void
     {
         $sources=CacheServices::availability( $id );

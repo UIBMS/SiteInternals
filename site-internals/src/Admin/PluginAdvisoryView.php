@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin advisory view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,6 +21,14 @@ final class PluginAdvisoryView
 {
     const REPORT_URL='https://developer.wordpress.org/plugins/wordpress-org/reporting-plugin-security-issues/';
 
+    /**
+     * Status.
+     *
+     * @param array|null $report Report.
+     * @param string     $key Key.
+     * @param bool       $eligible Eligible.
+     * @return array
+     */
     private static function status(?array $report,string $key,bool $eligible): array
     {
         if (!$eligible) {
@@ -42,9 +56,21 @@ return array('neutral',__( 'No advisory data','site-internals' ),'info');
         }
         return array('warning',__( 'Check incomplete','site-internals' ),'warning');
     }
+    /**
+     * Date.
+     *
+     * @param int $time Time.
+     * @return string
+     */
     private static function date(int $time): string
     {
 return $time>0?DateDisplay::format( $time ):__( 'Not provided','site-internals' );}
+    /**
+     * Range.
+     *
+     * @param array $advisory Advisory.
+     * @return string
+     */
     private static function range(array $advisory): string
     {
         $parts=array();
@@ -57,6 +83,12 @@ $parts[]=$operators[$values[0]].' '.$values[1];
         }
         return $parts?implode( ' · ',$parts ):__( 'Not stated','site-internals' );
     }
+    /**
+     * Severity.
+     *
+     * @param mixed $score Score.
+     * @return array
+     */
     private static function severity($score): array
     {
         if (null === $score) {
@@ -76,6 +108,12 @@ return array('neutral',__( 'Low','site-internals' ));
         }
         return array('neutral',__( 'None','site-internals' ));
     }
+    /**
+     * References.
+     *
+     * @param array $advisory Advisory.
+     * @return array
+     */
     private static function references(array $advisory): array
     {
         $links=array();
@@ -98,11 +136,28 @@ break;}
         }
         return $links;
     }
+    /**
+     * Copy.
+     *
+     * @param string   $value Value.
+     * @param string   $label Label.
+     * @param callable $icon Icon.
+     */
     private static function copy(string $value,string $label,callable $icon): void
     {
         ?><button type="button" class="wpi-plugin-copy" data-wpi-plugin-copy="<?php echo esc_attr( $value ); ?>" data-copy-ok="<?php esc_attr_e( 'Copied','site-internals' ); ?>" data-copy-failed="<?php esc_attr_e( 'Copy unavailable; select the displayed text.','site-internals' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" title="<?php echo esc_attr( $label ); ?>"><?php $icon( 'copy' ); ?><span class="screen-reader-text"><?php echo esc_html( $label ); ?></span></button>
         <?php
     }
+    /**
+     * Report text.
+     *
+     * @param string $plugin Plugin.
+     * @param array  $record Record.
+     * @param array  $advisory Advisory.
+     * @param array  $links Links.
+     * @param string $key Key.
+     * @return string
+     */
     private static function reportText(string $plugin,array $record,array $advisory,array $links,string $key): string
     {
         $lines=array(__( 'Plugin vulnerability advisory — not independently reproduced','site-internals' ),$plugin.' '.$record['version'],
@@ -122,6 +177,14 @@ $lines[]='Site Internals '.$record['integrity']['engine'];
         }
         return implode( "\n",$lines );
     }
+    /**
+     * Findings.
+     *
+     * @param string   $plugin Plugin.
+     * @param array    $report Report.
+     * @param string   $key Key.
+     * @param callable $icon Icon.
+     */
     private static function findings(string $plugin,array $report,string $key,callable $icon): void
     {
         if (!$report['advisories']) {
@@ -193,6 +256,14 @@ esc_html_e( 'Report to WordPress','site-internals' );
         <p class="wpi-plugin-disclosure-note"><?php esc_html_e( 'For published advisories, update or mitigate first. Use private reporting for unresolved security concerns; the check does not reproduce an exploit.','site-internals' ); ?></p>
         <?php
     }
+    /**
+     * Details.
+     *
+     * @param string   $plugin Plugin.
+     * @param array    $report Report.
+     * @param string   $key Key.
+     * @param callable $icon Icon.
+     */
     private static function details(string $plugin,array $report,string $key,callable $icon): void
     {
         $integrity=AdvisoryEvidence::status( $key,$report );
@@ -240,6 +311,20 @@ if ($report['source_at']>0) :
         <?php
     }
 
+    /**
+     * Render.
+     *
+     * @param string     $plugin Plugin.
+     * @param string     $key Key.
+     * @param string     $elementKey Element key.
+     * @param array|null $report Report.
+     * @param array|null $previous Previous.
+     * @param bool       $eligible Eligible.
+     * @param bool       $allowed Allowed.
+     * @param string     $outcome Outcome.
+     * @param callable   $form Form.
+     * @param callable   $icon Icon.
+     */
     public static function render(string $plugin,string $key,string $elementKey,?array $report,?array $previous,bool $eligible,bool $allowed,string $outcome,callable $form,callable $icon): void
     {
         list($tone,$status,$statusIcon)=self::status( $report,$key,$eligible );

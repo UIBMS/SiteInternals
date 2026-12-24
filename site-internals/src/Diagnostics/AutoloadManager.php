@@ -1,4 +1,10 @@
 <?php
+/**
+ * Autoload manager definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -19,17 +25,48 @@ final class AutoloadManager
     const FLAGS = array('yes','no','on','off','auto','auto-on','auto-off');
     const DEFAULT_AUTO = array('yes','on','auto-on','auto');
 
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Table.
+     *
+     * @var mixed
+     */
     private $table;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Prefix.
+     *
+     * @var mixed
+     */
     private $prefix;
 
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return PHP_INT_SIZE >= 8 && current_user_can( 'manage_options' )
             && current_user_can( 'view_site_health_checks' ) && !is_multisite();
     }
 
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     */
     public function __construct($db)
     {
         if (!self::permitted() || !is_object( $db ) || get_class( $db ) !== 'wpdb'
@@ -48,12 +85,24 @@ final class AutoloadManager
         $this->lock = 'wpi_db_'.substr( hash( 'sha256',(defined( 'DB_NAME' )?DB_NAME:'')."\0".$p ),0,56 );
     }
 
+    /**
+     * Id.
+     *
+     * @param mixed $value Value.
+     * @return int|null
+     */
     public static function id($value): ?int
     {
         return (is_string( $value )||is_int( $value )) && preg_match( '/\A[0-9]{1,15}\z/D',(string) $value )
             ? (int) $value : null;
     }
 
+    /**
+     * Autoload values.
+     *
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function autoloadValues(): array
     {
         $values = function_exists( 'wp_autoload_values_to_autoload' )
@@ -71,6 +120,13 @@ throw new \RuntimeException( 'restricted' );
         return $values;
     }
 
+    /**
+     * Status.
+     *
+     * @param string $flag Flag.
+     * @param array  $values Values.
+     * @return string
+     */
     public static function status(string $flag, array $values): string
     {
         if (!in_array( $flag,self::FLAGS,true )) {
@@ -79,14 +135,25 @@ return 'unknown';
         return in_array( $flag,$values,true ) ? 'enabled' : 'disabled';
     }
 
+    /**
+     * Visible name.
+     *
+     * @param string $name Name.
+     * @return bool
+     */
     public static function visibleName(string $name): bool
     {
         return preg_match( '/\A[A-Za-z0-9_.-]{1,120}\z/D',$name ) === 1
             && !preg_match( '/(?:password|passwd|secret|token|credential|license|session|api[_-]?key|private[_-]?key|_transient_|[a-f0-9]{24,})/i',$name );
     }
 
-    /** Conservative policy: no core/reserved/registered/credential-like or
+    /**
+     * Conservative policy: no core/reserved/registered/credential-like or
      * unscoped names. A namespace is not proof of ownership or safe usage.
+     *
+     * @param string $name Name.
+     * @param string $prefix Prefix.
+     * @return bool
      */
     public static function eligibleName(string $name,string $prefix): bool
     {
@@ -108,6 +175,11 @@ return false;
         return true;
     }
 
+    /**
+     * Mutation supported.
+     *
+     * @return bool
+     */
     public static function mutationSupported(): bool
     {
         if (!self::permitted() || wp_using_ext_object_cache() || !empty( $GLOBALS['_wp_suspend_cache_invalidation'] )) {
@@ -121,6 +193,14 @@ return self::autoloadValues() === $expected;
 return false; }
     }
 
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @param array  $args Args.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function rows(string $sql,array $args=array()): array
     {
         $rows = $this->db->get_results( $args?$this->db->prepare( $sql,$args ):$sql,ARRAY_A );
@@ -129,6 +209,14 @@ throw new \RuntimeException( 'unavailable' );
         }
         return $rows;
     }
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @param array  $args Args.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function scalar(string $sql,array $args)
     {
         $r = $this->db->get_var( $this->db->prepare( $sql,$args ) );
@@ -137,6 +225,14 @@ throw new \RuntimeException( 'unavailable' );
         }
         return $r;
     }
+    /**
+     * Change.
+     *
+     * @param string $sql Sql.
+     * @param array  $args Args.
+     * @throws \RuntimeException On failure.
+     * @return int
+     */
     private function change(string $sql,array $args): int
     {
         $n = $this->db->query( $this->db->prepare( $sql,$args ) );
@@ -145,6 +241,14 @@ throw new \RuntimeException( 'unavailable' );
         }
         return $n;
     }
+    /**
+     * Decoded row.
+     *
+     * @param array $r R.
+     * @param bool  $hash Hash.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private static function decodedRow(array $r,bool $hash=false): array
     {
         $id = self::id( $r['option_id']??null );
@@ -163,7 +267,13 @@ throw new \RuntimeException( 'protected' );
         return $out;
     }
 
-    /** One primary-key window, never a full scan, count or unrestricted sort. */
+    /**
+     * One primary-key window, never a full scan, count or unrestricted sort.
+     *
+     * @param int $cursor Cursor.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function inspect(int $cursor=0): array
     {
         if (!self::permitted() || self::id( $cursor )===null) {
@@ -222,6 +332,13 @@ $r['flag']='';
 $this->db->suppress_errors( $old ); }
     }
 
+    /**
+     * Row.
+     *
+     * @param int $id Id.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function row(int $id): array
     {
         $rows = $this->rows(
@@ -242,6 +359,12 @@ throw new \RuntimeException( 'stale' );
         return $r;
     }
 
+    /**
+     * Valid record.
+     *
+     * @param mixed $r R.
+     * @return bool
+     */
     public static function validRecord($r): bool
     {
         return is_array( $r ) && is_string( $r['token']??null ) && preg_match( '/\A[a-f0-9]{48}\z/D',$r['token'] )
@@ -252,6 +375,13 @@ throw new \RuntimeException( 'stale' );
             && in_array( $r['from']??null,self::FLAGS,true ) && in_array( $r['to']??null,self::FLAGS,true ) && $r['from']!==$r['to']
             && in_array( $r['status']??null,array('preview','started','completed','unconfirmed','stale'),true );
     }
+    /**
+     * Decode.
+     *
+     * @param mixed $raw Raw.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private static function decode($raw): array
     {
         if (null === $raw || false === $raw) {
@@ -272,6 +402,11 @@ throw new \RuntimeException( 'storage' );
         }
         return $s;
     }
+    /**
+     * View.
+     *
+     * @return array
+     */
     public static function view(): array
     {
         if (!self::permitted()) {
@@ -292,6 +427,12 @@ $s['plan']=null;
         );
         return $s;
     }
+    /**
+     * State.
+     *
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function state(): array
     {
         $rows=$this->rows(
@@ -307,6 +448,12 @@ throw new \RuntimeException( 'storage' );
         }
         return self::decode( $rows[0]['state_value'] );
     }
+    /**
+     * Save.
+     *
+     * @param array $s S.
+     * @throws \RuntimeException On failure.
+     */
     private function save(array $s): void
     {
         $raw=wp_json_encode( $s );
@@ -318,12 +465,24 @@ throw new \RuntimeException( 'storage' );
 throw new \RuntimeException( 'storage' );
         }
     }
+    /**
+     * Guard.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private function guard(): void
     {
         if (!self::mutationSupported()||(string) $this->scalar( 'SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',array($this->lock) )!=='1') {
 throw new \RuntimeException( 'busy' );
         }
     }
+    /**
+     * Locked.
+     *
+     * @param callable $callback Callback.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function locked(callable $callback): array
     {
         if (!self::mutationSupported()) {
@@ -347,11 +506,28 @@ $this->scalar( 'SELECT RELEASE_LOCK(%s)',array($this->lock) );
         }
     }
 
+    /**
+     * Matches.
+     *
+     * @param array  $row Row.
+     * @param array  $p P.
+     * @param string $flag Flag.
+     * @return bool
+     */
     private static function matches(array $row,array $p,string $flag): bool
     {
         return $row['id']===$p['id'] && $row['name']===$p['name'] && $row['bytes']===$p['bytes']
             && hash_equals( $p['digest'],$row['digest'] ) && $row['flag']===$flag;
     }
+    /**
+     * Preview.
+     *
+     * @param int    $id Id.
+     * @param string $direction Direction.
+     * @param string $restore Restore.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function preview(int $id,string $direction,string $restore=''): array
     {
         return $this->locked(
@@ -394,6 +570,14 @@ $this->scalar( 'SELECT RELEASE_LOCK(%s)',array($this->lock) );
             }
         );
     }
+    /**
+     * Check plan.
+     *
+     * @param array  $s S.
+     * @param string $token Token.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private static function checkPlan(array $s,string $token): array
     {
         $p=$s['plan'];
@@ -402,6 +586,12 @@ throw new \RuntimeException( 'stale' );
         }
         return $p;
     }
+    /**
+     * Cancel.
+     *
+     * @param string $token Token.
+     * @return array
+     */
     public function cancel(string $token): array
     {
         return $this->locked(
@@ -415,6 +605,15 @@ throw new \RuntimeException( 'stale' );
             }
         );
     }
+    /**
+     * Execute.
+     *
+     * @param string $token Token.
+     * @param bool   $confirm Confirm.
+     * @param bool   $backup Backup.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function execute(string $token,bool $confirm,bool $backup): array
     {
         if (!$confirm||!$backup) {

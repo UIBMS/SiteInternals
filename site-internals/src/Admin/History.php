@@ -1,4 +1,10 @@
 <?php
+/**
+ * History definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -21,14 +27,31 @@ use UIBMS\WPInternals\History\Service;
 /** A selected recorded-only view. No writer route or frontend/chart runtime. */
 final class History
 {
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
 return TextCatalog::get( $s );}
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
 echo esc_html( (string) $s );}
     private const AREAS=array('core'=>'WordPress','database'=>'Database','runtime'=>'PHP','health'=>'Site Health');
     private const LANES=array('manual_web'=>'Manual web','manual_cli'=>'Manual WP-CLI','scheduled_cron'=>'Scheduled WP-Cron',
         'scheduled_cli'=>'Scheduled WP-CLI','legacy'=>'Legacy / unclassified',);
     private const RANGES=array('24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','retained'=>'All retained observations');
+    /**
+     * Title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function title(string $id): string
     {
         if (strpos( $id,'runtime.' )===0) {
@@ -42,6 +65,12 @@ return HealthText::title( $id );
         }
         return CoreText::title( $id );
     }
+    /**
+     * Status.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function status(string $s): string
     {
 return TextCatalog::get(
@@ -49,6 +78,12 @@ return TextCatalog::get(
     'restricted'=>'Restricted',
         'not_verified'=>'Not verified',)[$s]??'Not verified'
 );}
+    /**
+     * State.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function state(string $s): string
     {
         return TextCatalog::get(
@@ -59,10 +94,24 @@ return TextCatalog::get(
             'unverified'=>'Comparable evidence unavailable or incomplete',)[$s]??'Not verified'
         );
     }
+    /**
+     * Date.
+     *
+     * @param string $at At.
+     * @return string
+     */
     private static function date(string $at): string
     {
         return DateDisplay::format( $at );
     }
+    /**
+     * Url.
+     *
+     * @param string $area Area.
+     * @param string $id Id.
+     * @param string $lane Lane.
+     * @return string
+     */
     public static function url(string $area='core',string $id='',string $lane='legacy'): string
     {
         $args=array('page'=>'wp-internals','wpi_view'=>'findings','wpi_tab'=>'history','wpi_area'=>$area,'wpi_lane'=>$lane);
@@ -71,9 +120,24 @@ $args['wpi_check']=$id;
         }
         return admin_url( 'admin.php?'.http_build_query( $args,'','&',PHP_QUERY_RFC3986 ) );
     }
+    /**
+     * Selected.
+     *
+     * @param mixed  $value Value.
+     * @param array  $allowed Allowed.
+     * @param string $fallback Fallback.
+     * @return string
+     */
     private static function selected($value,array $allowed,string $fallback): string
     {
 return is_string( $value )&&in_array( $value,$allowed,true )?$value:$fallback;}
+    /**
+     * Label.
+     *
+     * @param string $key Key.
+     * @param array  $row Row.
+     * @return string
+     */
     private static function label(string $key,array $row): string
     {
         if ('update_state' === $key) {
@@ -89,6 +153,14 @@ return $fact[0];
         }
         return TextCatalog::get( str_replace( '_',' ',$key ) );
     }
+    /**
+     * Value.
+     *
+     * @param string $key Key.
+     * @param mixed  $value Value.
+     * @param array  $row Row.
+     * @return string
+     */
     private static function value(string $key,$value,array $row): string
     {
         if ('update_state' === $key) {
@@ -118,6 +190,12 @@ return TextCatalog::get( $value?'Yes':'No' );
         }
         return (string) $value;
     }
+    /**
+     * Delta.
+     *
+     * @param array $change Change.
+     * @return string
+     */
     private static function delta(array $change): string
     {
         if (!$change['changed']) {
@@ -132,12 +210,25 @@ $key=$change['key'];
         $unit=substr( $key,-6 )==='_bytes'?' B':(substr( $key,-3 )==='_ms'?' ms':(substr( $key,-8 )==='_seconds'?' s':''));
         return ($value>0?'+':($value<0?'-':'')).number_format_i18n( abs( $value ),$decimals ).$unit;
     }
+    /**
+     * Fields.
+     *
+     * @param array $fields Fields.
+     */
     private static function fields(array $fields): void
     {
         foreach ($fields as $name=>$value) {
 echo '<input type="hidden" name="'.esc_attr( (string) $name ).'" value="'.esc_attr( (string) $value ).'">';
         }
     }
+    /**
+     * Select.
+     *
+     * @param string $name Name.
+     * @param string $label Label.
+     * @param array  $values Values.
+     * @param string $value Value.
+     */
     private static function select(string $name,string $label,array $values,string $value): void
     {
         echo '<label class="wpi-history-select">'.esc_html( TextCatalog::get( $label ) ).'<select name="'.esc_attr( (string) $name ).'">';
@@ -146,8 +237,17 @@ echo '<option value="'.esc_attr( (string) $key ).'"'.($key===$value?' selected':
         }
         echo '</select></label>';
     }
+    /**
+     * Labels.
+     *
+     * @param array $map Map.
+     * @return array
+     */
     private static function labels(array $map): array {
 return array_map( array(self::class,'t'),$map );}
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         if (!current_user_can( 'manage_options' )) {
@@ -184,6 +284,12 @@ $after=is_string( $after )?$after:'invalid';
         $v=Service::read( $id,$lane,$range,$before,$after );
         self::workspace( $v,$area,$id,$lane,$range,$areas,$checks,$lanes,$metric );
     }
+    /**
+     * Evidence.
+     *
+     * @param array  $p P.
+     * @param string $label Label.
+     */
     private static function evidence(array $p,string $label): void
     {
         $row=$p['finding'];
@@ -218,7 +324,12 @@ usort(
         <?php
     }
 
-    /** The table is authoritative; a compact local SVG is optional. */
+    /**
+     * The table is authoritative; a compact local SVG is optional.
+     *
+     * @param array  $points Points.
+     * @param string $metric Metric.
+     */
     private static function trend(array $points,string $metric): void
     {
         if ('' === $metric||!$points) {
@@ -308,6 +419,19 @@ endforeach;
         </figure>
         <?php
     }
+    /**
+     * Workspace.
+     *
+     * @param array  $v V.
+     * @param string $area Area.
+     * @param string $id Id.
+     * @param string $lane Lane.
+     * @param string $range Range.
+     * @param array  $areas Areas.
+     * @param array  $checks Checks.
+     * @param array  $lanes Lanes.
+     * @param string $metric Metric.
+     */
     public static function workspace(array $v,string $area,string $id,string $lane,string $range,array $areas,array $checks,array $lanes,string $metric=''): void
     {
         $points=$v['points'];

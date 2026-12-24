@@ -1,4 +1,10 @@
 <?php
+/**
+ * Contract definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\History;
 
 if (!defined( 'ABSPATH' )) {
@@ -30,6 +36,12 @@ final class Contract
     );
     const RANGES=array('24h'=>86400,'7d'=>604800,'30d'=>2592000,'retained'=>0);
 
+    /**
+     * Registered.
+     *
+     * @param string $id Id.
+     * @return bool
+     */
     public static function registered(string $id): bool
     {
         foreach (self::GROUPS as $ids) {
@@ -39,6 +51,12 @@ return true;
         }
         return false;
     }
+    /**
+     * Eligible.
+     *
+     * @param string $id Id.
+     * @return bool
+     */
     public static function eligible(string $id): bool
     {
         foreach (self::PROFILES as $ids) {
@@ -48,12 +66,36 @@ return true;
         }
         return false;
     }
+    /**
+     * Manual eligible.
+     *
+     * @param string $id Id.
+     * @return bool
+     */
     public static function manualEligible(string $id): bool {
 return self::eligible( $id );}
+    /**
+     * Token.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     public static function token($v): bool {
 return is_string( $v )&&preg_match( '/\A[a-f0-9]{32}\z/D',$v )===1;}
+    /**
+     * Sequence.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     public static function sequence($v): bool {
 return is_string( $v )&&preg_match( '/\A[1-9][0-9]{0,19}\z/D',$v )===1;}
+    /**
+     * Utc.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     public static function utc($v): bool
     {
         if (!is_string( $v )) {
@@ -62,11 +104,28 @@ return false;
         $d=\DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s',$v,new \DateTimeZone( 'UTC' ) );
         return false !== $d&&$d->format( 'Y-m-d H:i:s' )===$v;
     }
+    /**
+     * Order.
+     *
+     * @param string $a A.
+     * @param string $b B.
+     * @return int
+     */
     public static function order(string $a,string $b): int
     {
 return strlen( $a )===strlen( $b )?strcmp( $a,$b ):strlen( $a )<=>strlen( $b );}
+    /**
+     * Sapi.
+     *
+     * @return string
+     */
     public static function sapi(): string {
 return in_array( PHP_SAPI,self::SAPIS,true )?PHP_SAPI:'unknown';}
+    /**
+     * Manual lane.
+     *
+     * @return string
+     */
     public static function manualLane(): string
     {
         if (defined( 'WP_CLI' )&&WP_CLI) {
@@ -77,6 +136,13 @@ return 'legacy';
         }
         return PHP_SAPI==='cli'?'manual_cli':(self::sapi()==='unknown'?'legacy':'manual_web');
     }
+    /**
+     * Method.
+     *
+     * @param string $producer Producer.
+     * @param string $id Id.
+     * @return string|null
+     */
     public static function method(string $producer,string $id): ?string
     {
         if ('core_local' === $producer&&in_array( $id,self::PROFILES['wordpress'],true )) {
@@ -93,9 +159,22 @@ return 'runtime';
         }
         return null;
     }
+    /**
+     * Scheduled method.
+     *
+     * @param string $profile Profile.
+     * @param string $id Id.
+     * @return string|null
+     */
     public static function scheduledMethod(string $profile,string $id): ?string
     {
 return isset( self::PROFILES[$profile] )&&in_array( $id,self::PROFILES[$profile],true )?self::method( 'wordpress' === $profile?'core_local':$profile,$id ):null;}
+    /**
+     * Profile.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function profile(string $id): string
     {
 foreach (self::PROFILES as $p=>$ids) {
@@ -104,9 +183,14 @@ return $p;
     }
 }return '';}
 
-    /** Types: b bool, n finite nonnegative number, i nonnegative integer,
+    /**
+     * Types: b bool, n finite nonnegative number, i nonnegative integer,
      * l byte limit (-1 unlimited), v numeric PHP version, t version tuple,
-     * w WordPress version tuple, c enumerated condition. */
+     * w WordPress version tuple, c enumerated condition.
+     *
+     * @param string $id Id.
+     * @return array
+     */
     private static function fields(string $id): array
     {
         switch ($id) {
@@ -145,6 +229,12 @@ return $p;
         }
         return array();
     }
+    /**
+     * Trend metrics.
+     *
+     * @param string $id Id.
+     * @return array
+     */
     public static function trendMetrics(string $id): array
     {
         $out=array();
@@ -155,6 +245,12 @@ $out[]=$key;
         }
         return $out;
     }
+    /**
+     * Codes.
+     *
+     * @param string $id Id.
+     * @return array
+     */
     private static function codes(string $id): array
     {
         $map=array(
@@ -171,10 +267,29 @@ $out[]=$key;
         );
         return $map[$id]??array();
     }
+    /**
+     * Unsigned.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     private static function unsigned($v): bool {
 return is_int( $v )&&$v>=0;}
+    /**
+     * Numeric.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     private static function numeric($v): bool {
 return (is_int( $v )||is_float( $v ))&&is_finite( (float) $v )&&$v>=0&&$v<=9007199254740991.0;}
+    /**
+     * Tuple.
+     *
+     * @param array $e E.
+     * @param array $keys Keys.
+     * @return array|null
+     */
     private static function tuple(array $e,array $keys): ?array
     {
         $v=array();
@@ -184,6 +299,13 @@ return null;
         }$v[]=$e[$k];}
         return $v;
     }
+    /**
+     * Metric.
+     *
+     * @param array  $row Row.
+     * @param string $key Key.
+     * @return mixed
+     */
     public static function metric(array $row,string $key)
     {
         $type=self::fields( $row['check_id'] )[$key]??null;
@@ -218,7 +340,12 @@ return is_int( $v )&&$v>=10000&&$v<=99999999?array(intdiv( $v,10000 ),intdiv( $v
         }
         return null;
     }
-    /** Required coverage fields are observed with the measurement, not guessed on read. */
+    /**
+     * Required coverage fields are observed with the measurement, not guessed on read.
+     *
+     * @param array $row Row.
+     * @return array|null
+     */
     private static function coverage(array $row): ?array
     {
         $id=$row['check_id'];
@@ -297,6 +424,13 @@ return null;
         }
         return array();
     }
+    /**
+     * Complete.
+     *
+     * @param array  $row Row.
+     * @param string $method Method.
+     * @return bool
+     */
     public static function complete(array $row,string $method): bool
     {
         $id=$row['check_id'];
@@ -406,7 +540,20 @@ return false;
         return true;
     }
 
-    /** Point metadata only, or an exact normalized Finding for scheduled capture. */
+    /**
+     * Point metadata only, or an exact normalized Finding for scheduled capture.
+     *
+     * @param array  $row Row.
+     * @param string $run Run.
+     * @param string $sequence Sequence.
+     * @param string $lane Lane.
+     * @param string $sapi Sapi.
+     * @param string $method Method.
+     * @param int    $revision Revision.
+     * @param bool   $complete Complete.
+     * @throws \InvalidArgumentException On failure.
+     * @return array
+     */
     public static function point(array $row,string $run,string $sequence,string $lane,string $sapi,string $method,int $revision,bool $complete): array
     {
         $row=Finding::fromRow( $row )->data();
@@ -421,9 +568,21 @@ return false;
         }
         return array('run'=>$run,'sequence'=>$sequence,'lane'=>$lane,'sapi'=>$sapi,'method'=>$method,'revision'=>$revision,'complete'=>$complete,'finding'=>$row);
     }
+    /**
+     * Issue.
+     *
+     * @param array $row Row.
+     * @return bool
+     */
     private static function issue(array $row): bool {
 return in_array( $row['status'],array('warning','critical'),true );}
-    /** A pair has a direction only if source order and UTC chronology agree. */
+    /**
+     * A pair has a direction only if source order and UTC chronology agree.
+     *
+     * @param array $before Before.
+     * @param array $after After.
+     * @return array
+     */
     public static function compare(array $before,array $after): array
     {
         $a=$before['finding'];

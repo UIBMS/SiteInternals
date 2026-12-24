@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core text definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -8,6 +14,12 @@ if (!defined( 'ABSPATH' )) {
 /** Localized explanations are selected from stable, non-executable result codes. */
 final class CoreText
 {
+    /**
+     * Title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function title(string $id): string
     {
         $titles = array(
@@ -37,6 +49,12 @@ final class CoreText
         return $titles[$id] ?? __( 'Recorded diagnostic check', 'site-internals' );
     }
 
+    /**
+     * Description.
+     *
+     * @param string $code Code.
+     * @return string
+     */
     public static function description(string $code): string
     {
         $messages = array(

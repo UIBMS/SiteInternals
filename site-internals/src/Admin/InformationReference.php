@@ -1,4 +1,10 @@
 <?php
+/**
+ * Information reference definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -318,6 +324,12 @@ final class InformationReference
             'mu-plugins'=>'Whether the must-use plugins directory is writable by the current runtime.',
         ),
     );
+    /**
+     * Extension.
+     *
+     * @param string $name Name.
+     * @return array
+     */
     public static function extension(string $name): array
     {
         $normalized=strtolower( trim( $name ) );
@@ -330,6 +342,13 @@ return array(__( 'Loaded in this PHP runtime; its purpose is not covered by the 
         $url=empty( $entry[1] )?null:(strpos( $entry[1],'https://' )===0?$entry[1]:self::PHP_DOC.$entry[1]);
         return array(TextCatalog::get( $entry[0] ),$url,$url?__( 'Documentation','site-internals' ):null);
     }
+    /**
+     * Describe.
+     *
+     * @param string $section Section.
+     * @param array  $row Row.
+     * @return array
+     */
     public static function describe(string $section,array $row): array
     {
         $key=$row[2]??'';

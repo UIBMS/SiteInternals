@@ -1,4 +1,10 @@
 <?php
+/**
+ * Database maintenance definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -23,14 +29,45 @@ final class DatabaseMaintenance
     const TABLES=array('posts','comments','links','options','postmeta','terms','term_taxonomy','term_relationships','termmeta','commentmeta');
     const CLEAN=array('transients','spam','trash_comments','auto_drafts','trash_posts','revisions','autosaves','orphan_postmeta','orphan_commentmeta','orphan_termmeta','orphan_relationships');
     const MAINT=array('check','analyze','optimize','repair');
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Prefix.
+     *
+     * @var mixed
+     */
     private $prefix;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Deadline.
+     *
+     * @var mixed
+     */
     private $deadline;
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return PHP_INT_SIZE>=8&&current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )&&!is_multisite();
     }
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     */
     public function __construct($db)
     {
         if (!self::permitted()||!is_object( $db )||get_class( $db )!=='wpdb'||(defined( 'WP_CONTENT_DIR' )&&is_file( WP_CONTENT_DIR.'/db.php' ))) {
@@ -52,6 +89,13 @@ throw new \RuntimeException( 'restricted' );
 $this->prefix=$prefix;
         $this->lock='wpi_db_'.substr( hash( 'sha256',(defined( 'DB_NAME' )?DB_NAME:'')."\0".$prefix ),0,56 );
     }
+    /**
+     * Table.
+     *
+     * @param string $key Key.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private function table(string $key): string
     {
         if (!in_array( $key,self::TABLES,true )) {
@@ -59,6 +103,14 @@ throw new \RuntimeException( 'restricted' );
         }
         return chr( 96 ).$this->prefix.$key.chr( 96 );
     }
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @param array  $args Args.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function query(string $sql,array $args=array()): array
     {
         $r=$this->db->get_results( $args?$this->db->prepare( $sql,$args ):$sql,ARRAY_A );
@@ -67,6 +119,14 @@ throw new \RuntimeException( 'unavailable' );
         }
         return $r;
     }
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @param array  $args Args.
+     * @throws \RuntimeException On failure.
+     * @return mixed
+     */
     private function scalar(string $sql,array $args=array())
     {
         $r=$this->db->get_var( $args?$this->db->prepare( $sql,$args ):$sql );
@@ -75,6 +135,14 @@ throw new \RuntimeException( 'unavailable' );
         }
         return $r;
     }
+    /**
+     * Change.
+     *
+     * @param string $sql Sql.
+     * @param array  $args Args.
+     * @throws \RuntimeException On failure.
+     * @return int
+     */
     private function change(string $sql,array $args=array()): int
     {
         $r=$this->db->query( $args?$this->db->prepare( $sql,$args ):$sql );
@@ -83,6 +151,12 @@ throw new \RuntimeException( 'unavailable' );
         }
         return $r;
     }
+    /**
+     * Id.
+     *
+     * @param mixed $v V.
+     * @return int|null
+     */
     public static function id($v): ?int
     {
         if (!(is_string( $v )||is_int( $v ))||!preg_match( '/\A[0-9]{1,15}\z/D',(string) $v )) {
@@ -90,6 +164,13 @@ return null;
         }
         return (int) $v;
     }
+    /**
+     * Selection.
+     *
+     * @param array $input Input.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function selection(array $input): array
     {
         $op=$input['operation']??null;
@@ -106,6 +187,12 @@ throw new \RuntimeException( 'invalid' );
         }
         return array('operation'=>$op,'table'=>$table,'keep'=>$keep,'cursor'=>$cursor);
     }
+    /**
+     * Decoded.
+     *
+     * @param mixed $raw Raw.
+     * @return array|null
+     */
     private static function decoded($raw): ?array
     {
         if (!is_string( $raw )||strlen( $raw )>32768) {
@@ -114,10 +201,23 @@ return null;
         $r=json_decode( $raw,true,24 );
 return is_array( $r )?$r:null;
     }
+    /**
+     * Raw option.
+     *
+     * @param string $name Name.
+     * @return mixed
+     */
     private function rawOption(string $name)
     {
         return $this->scalar( 'SELECT option_value FROM '.$this->table( 'options' ).' WHERE option_name=%s LIMIT 1',array($name) );
     }
+    /**
+     * Store.
+     *
+     * @param string $name Name.
+     * @param array  $value Value.
+     * @throws \RuntimeException On failure.
+     */
     private function store(string $name,array $value): void
     {
         $raw=wp_json_encode( $value );
@@ -129,12 +229,23 @@ throw new \RuntimeException( 'storage' );
 throw new \RuntimeException( 'storage' );
         }
     }
+    /**
+     * Clear option cache.
+     *
+     * @param string $name Name.
+     */
     private function clearOptionCache(string $name): void
     {
         wp_cache_delete( $name,'options' );
 wp_cache_delete( 'notoptions','options' );
 wp_cache_delete( 'alloptions','options' );
     }
+    /**
+     * Consume.
+     *
+     * @param string $raw Raw.
+     * @throws \RuntimeException On failure.
+     */
     private function consume(string $raw): void
     {
         // Compare/delete exact durable value, not a transient cache or reusable nonce.
@@ -143,6 +254,13 @@ wp_cache_delete( 'alloptions','options' );
         }
         $this->clearOptionCache( self::PLAN );
     }
+    /**
+     * Locked.
+     *
+     * @param callable $callback Callback.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function locked(callable $callback): array
     {
         if (!self::permitted()) {
@@ -166,6 +284,11 @@ $this->scalar( 'SELECT RELEASE_LOCK(%s)',array($this->lock) );
             $this->db->suppress_errors( $old );
         }
     }
+    /**
+     * Guard.
+     *
+     * @throws \RuntimeException On failure.
+     */
     private function guard(): void
     {
         if (microtime( true )>$this->deadline) {
@@ -175,6 +298,12 @@ throw new \RuntimeException( 'budget' );
 throw new \RuntimeException( 'busy' );
         }
     }
+    /**
+     * Valid plan.
+     *
+     * @param mixed $r R.
+     * @return bool
+     */
     private static function validPlan($r): bool
     {
         return is_array( $r )&&is_string( $r['token']??null )&&preg_match( '/\A[a-f0-9]{48}\z/D',$r['token'] )
@@ -182,6 +311,11 @@ throw new \RuntimeException( 'busy' );
             &&is_array( $r['items']??null )&&count( $r['items'] )<=self::BATCH&&is_int( $r['scanned']??null )
             &&is_string( $r['next']??null );
     }
+    /**
+     * View plan.
+     *
+     * @return array|null
+     */
     public static function viewPlan(): ?array
     {
         if (!self::permitted()||!function_exists( 'get_option' )||!function_exists( 'get_current_user_id' )) {
@@ -190,6 +324,11 @@ return null;
         $p=self::decoded( get_option( self::PLAN,false ) );
         return self::validPlan( $p )&&get_current_user_id() === $p['user']&&$p['at']<=time()&&time()-$p['at']<=self::TTL?$p:null;
     }
+    /**
+     * History.
+     *
+     * @return array
+     */
     public static function history(): array
     {
         if (!self::permitted()||!function_exists( 'get_option' )) {
@@ -198,6 +337,12 @@ return array();
         $rows=self::decoded( get_option( self::AUDIT,false ) );
 return self::cleanHistory( $rows );
     }
+    /**
+     * Clean history.
+     *
+     * @param mixed $rows Rows.
+     * @return array
+     */
     private static function cleanHistory($rows): array
     {
         $out=array();
@@ -222,6 +367,12 @@ continue;
         }
         return $out;
     }
+    /**
+     * Audit targets.
+     *
+     * @param mixed $targets Targets.
+     * @return array
+     */
     private static function auditTargets($targets): array
     {
         if (!is_array( $targets )||count( $targets )>self::BATCH) {
@@ -234,6 +385,12 @@ return array();
         }$out[]=$id;}
         return $out;
     }
+    /**
+     * Record.
+     *
+     * @param array $r R.
+     * @throws \RuntimeException On failure.
+     */
     private function record(array $r): void
     {
         $raw=$this->rawOption( self::AUDIT );
@@ -256,18 +413,43 @@ throw new \RuntimeException( 'storage' );
         $rows[]=$r;
 $this->store( self::AUDIT,array_slice( $rows,-20 ) );
     }
+    /**
+     * Post operation.
+     *
+     * @param string $op Op.
+     * @return bool
+     */
     private static function postOperation(string $op): bool
     {
 return in_array( $op,array('auto_drafts','trash_posts','revisions','autosaves'),true );}
+    /**
+     * Comment operation.
+     *
+     * @param string $op Op.
+     * @return bool
+     */
     private static function commentOperation(string $op): bool
     {
 return in_array( $op,array('spam','trash_comments'),true );}
+    /**
+     * Meta operation.
+     *
+     * @param string $op Op.
+     * @return array|null
+     */
     private static function metaOperation(string $op): ?array
     {
         return array('orphan_postmeta'=>array('postmeta','meta_id','post_id','posts','ID','post_meta'),
             'orphan_commentmeta'=>array('commentmeta','meta_id','comment_id','comments','comment_ID','comment_meta'),
             'orphan_termmeta'=>array('termmeta','meta_id','term_id','terms','term_id','term_meta'),)[$op]??null;
     }
+    /**
+     * Window.
+     *
+     * @param array $sel Sel.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function window(array $sel): array
     {
         $op=$sel['operation'];
@@ -296,6 +478,13 @@ throw new \RuntimeException( 'invalid' );
         }
         return $this->query( "SELECT $pk AS id$extra FROM ".$this->table( $table )." FORCE INDEX (PRIMARY) WHERE $pk>%d ORDER BY $pk LIMIT ".self::WINDOW,array($a) );
     }
+    /**
+     * Plausible.
+     *
+     * @param string $op Op.
+     * @param array  $row Row.
+     * @return bool
+     */
     private function plausible(string $op,array $row): bool
     {
         if ('transients' === $op) {
@@ -312,6 +501,14 @@ return in_array( $row['post_type']??null,array('post','page'),true )&&($row['pos
         }
         return true;
     }
+    /**
+     * Item.
+     *
+     * @param array $r R.
+     * @param int   $id Id.
+     * @param int   $second Second.
+     * @return array|null
+     */
     private static function item(array $r,int $id,int $second=0): ?array
     {
         $hash=$r['fingerprint']??null;
@@ -321,11 +518,26 @@ return null;
         }
         return array('id'=>$id,'second'=>$second,'hash'=>$hash,'bytes'=>$bytes);
     }
+    /**
+     * Small dependency.
+     *
+     * @param string $table Table.
+     * @param string $field Field.
+     * @param int    $id Id.
+     * @return bool
+     */
     private function smallDependency(string $table,string $field,int $id): bool
     {
         // Field names below come only from the fixed internal call sites.
         return count( $this->query( "SELECT $field FROM ".$this->table( $table )." WHERE $field=%d LIMIT ".(self::MAX_DEPENDENTS+1),array($id) ) )<=self::MAX_DEPENDENTS;
     }
+    /**
+     * Post.
+     *
+     * @param array $sel Sel.
+     * @param int   $id Id.
+     * @return array|null
+     */
     private function post(array $sel,int $id): ?array
     {
         $op=$sel['operation'];
@@ -398,6 +610,13 @@ return null;
         }
         return self::item( $r,$id );
     }
+    /**
+     * Comment.
+     *
+     * @param array $sel Sel.
+     * @param int   $id Id.
+     * @return array|null
+     */
     private function comment(array $sel,int $id): ?array
     {
         $table=$this->table( 'comments' );
@@ -415,6 +634,12 @@ return null;
         }
         return self::item( $r[0],$id );
     }
+    /**
+     * Transient.
+     *
+     * @param int $id Id.
+     * @return array|null
+     */
     private function transient(int $id): ?array
     {
         if (wp_using_ext_object_cache()) {
@@ -439,6 +664,13 @@ return null;
         }
         return self::item( $r[0],$id,(int) $r[0]['second'] );
     }
+    /**
+     * Metadata.
+     *
+     * @param array $m M.
+     * @param int   $id Id.
+     * @return array|null
+     */
     private function metadata(array $m,int $id): ?array
     {
         list($table,$pk,$owner,$parent,$parentPk)=$m;
@@ -456,6 +688,12 @@ return null;
         }
         return self::item( $r[0],$id,(int) $r[0]['owner'] );
     }
+    /**
+     * Post taxonomy.
+     *
+     * @param string $taxonomy Taxonomy.
+     * @return bool
+     */
     private static function postTaxonomy(string $taxonomy): bool
     {
         if (!in_array( $taxonomy,array('category','post_tag','post_format'),true )) {
@@ -475,6 +713,13 @@ return false;
         }
         return true;
     }
+    /**
+     * Relationship.
+     *
+     * @param int $id Id.
+     * @param int $second Second.
+     * @return array|null
+     */
     private function relationship(int $id,int $second): ?array
     {
         if (!$second) {
@@ -495,6 +740,14 @@ return null;
         }
         return self::item( $r[0],$id,$second );
     }
+    /**
+     * Candidate.
+     *
+     * @param array $sel Sel.
+     * @param int   $id Id.
+     * @param int   $second Second.
+     * @return array|null
+     */
     private function candidate(array $sel,int $id,int $second=0): ?array
     {
         $op=$sel['operation'];
@@ -513,6 +766,13 @@ return $this->relationship( $id,$second );
         $m=self::metaOperation( $op );
 return $m?$this->metadata( $m,$id ):null;
     }
+    /**
+     * Table info.
+     *
+     * @param string $key Key.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function tableInfo(string $key): array
     {
         $r=$this->query(
@@ -533,6 +793,13 @@ $index=self::id( $x['INDEX_LENGTH']??null );
         return array('table'=>$key,'engine'=>$engine,'bytes'=>$data+$index,'free'=>self::id( $x['DATA_FREE']??null ),
             'collation'=>preg_match( '/\A[a-zA-Z0-9_]{1,64}\z/D',(string) ($x['TABLE_COLLATION']??'') )?$x['TABLE_COLLATION']:'unknown',);
     }
+    /**
+     * Table candidate.
+     *
+     * @param array $sel Sel.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function tableCandidate(array $sel): array
     {
         $info=$this->tableInfo( $sel['table'] );
@@ -553,6 +820,13 @@ break;}
         }
         return $info;
     }
+    /**
+     * Preview.
+     *
+     * @param array $input Input.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function preview(array $input): array
     {
         $sel=self::selection( $input );
@@ -603,9 +877,24 @@ break;}
             }
         );
     }
+    /**
+     * Exists.
+     *
+     * @param string $t T.
+     * @param string $pk Pk.
+     * @param int    $id Id.
+     * @return bool
+     */
     private function exists(string $t,string $pk,int $id): bool
     {
 return $this->scalar( 'SELECT '.$pk.' FROM '.$this->table( $t ).' WHERE '.$pk.'=%d LIMIT 1',array($id) )!==null;}
+    /**
+     * Remove.
+     *
+     * @param array $sel Sel.
+     * @param array $item Item.
+     * @return bool
+     */
     private function remove(array $sel,array $item): bool
     {
         $op=$sel['operation'];
@@ -685,6 +974,13 @@ return false;
         }
         return false;
     }
+    /**
+     * Classify table.
+     *
+     * @param array  $rows Rows.
+     * @param string $op Op.
+     * @return array
+     */
     public static function classifyTable(array $rows,string $op): array
     {
         $ok=false;
@@ -715,6 +1011,14 @@ $corrupt=true;
         }
         return array('ok'=>$ok&&!$bad,'corruption'=>$corrupt);
     }
+    /**
+     * Maintenance.
+     *
+     * @param array $sel Sel.
+     * @param array $preview Preview.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private function maintenance(array $sel,array $preview): array
     {
         // Repair evidence was validated immediately before consuming the
@@ -749,6 +1053,13 @@ $after=$this->tableInfo( $sel['table'] )['bytes'];
         } finally {
 $this->change( 'SET SESSION lock_wait_timeout=%d',array($old) );}
     }
+    /**
+     * Cancel.
+     *
+     * @param string $token Token.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function cancel(string $token): array
     {
         return $this->locked(
@@ -764,6 +1075,15 @@ $this->change( 'SET SESSION lock_wait_timeout=%d',array($old) );}
             }
         );
     }
+    /**
+     * Execute.
+     *
+     * @param string $token Token.
+     * @param bool   $confirmed Confirmed.
+     * @param bool   $backup Backup.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public function execute(string $token,bool $confirmed,bool $backup): array
     {
         if (!$confirmed||!$backup||!preg_match( '/\A[a-f0-9]{48}\z/D',$token )) {

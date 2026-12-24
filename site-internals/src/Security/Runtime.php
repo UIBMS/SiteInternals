@@ -1,4 +1,10 @@
 <?php
+/**
+ * Runtime definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Security;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,8 +17,23 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Only explicitly enabled WordPress policies are registered. */
 final class Runtime
 {
+    /**
+     * State.
+     *
+     * @var mixed
+     */
     private static $state=array();
+    /**
+     * Aliases.
+     *
+     * @var mixed
+     */
     private static $aliases=array();
+    /**
+     * Register.
+     *
+     * @param array $state State.
+     */
     public static function register(array $state): void
     {
         if (Policy::bypass()||is_multisite()) {
@@ -98,9 +119,15 @@ add_filter( $hook,array(self::class,'assetUrl'),100 );
             }
         }
     }
+    /**
+     * Not found.
+     */
     private static function notFound(): void {
 nocache_headers();
 wp_die( esc_html__( 'Not found.','site-internals' ),'',array('response'=>404) );}
+    /**
+     * Login route.
+     */
     public static function loginRoute(): void
     {
         if (!Policy::rootLayout()||(defined( 'WP_CLI' )&&WP_CLI)||(defined( 'DOING_CRON' )&&DOING_CRON)) {
@@ -147,6 +174,13 @@ return;
 self::notFound();
         }
     }
+    /**
+     * Login url.
+     *
+     * @param mixed $url Url.
+     * @param mixed $path Path.
+     * @return mixed
+     */
     public static function loginUrl($url,$path)
     {
         if (!is_string( $path )||!preg_match( '/\Awp-login\.php(\?[^#]*)?\z/D',ltrim( $path,'/' ),$m )) {
@@ -154,6 +188,12 @@ return $url;
         }
         return rtrim( (string) get_option( 'home' ),'/' ).'/'.self::$state['slug'].'/'.($m[1]??'');
     }
+    /**
+     * Login redirect.
+     *
+     * @param mixed $url Url.
+     * @return mixed
+     */
     public static function loginRedirect($url)
     {
         if (!is_string( $url )) {
@@ -164,6 +204,14 @@ return self::loginUrl( $url,$url );
         }
         return $url;
     }
+    /**
+     * Rest users.
+     *
+     * @param mixed $result Result.
+     * @param mixed $server Server.
+     * @param mixed $request Request.
+     * @return mixed
+     */
     public static function restUsers($result,$server,$request)
     {
         if (null !== $result||is_user_logged_in()) {
@@ -174,6 +222,9 @@ return new \WP_Error( 'wpi_users_restricted',__( 'User listing is restricted.','
         }
         return $result;
     }
+    /**
+     * Author.
+     */
     public static function author(): void
     {
         $value=RequestInput::get( 'author','' );
@@ -181,6 +232,12 @@ return new \WP_Error( 'wpi_users_restricted',__( 'User listing is restricted.','
 self::notFound();
         }
     }
+    /**
+     * Headers.
+     *
+     * @param array $headers Headers.
+     * @return array
+     */
     public static function headers(array $headers): array
     {
         $rules=self::$state['rules'];
@@ -205,6 +262,12 @@ $headers[$key]=$value;
         }
         return $headers;
     }
+    /**
+     * Asset url.
+     *
+     * @param mixed $url Url.
+     * @return mixed
+     */
     public static function assetUrl($url)
     {
         // Do not change directory bases, executable URLs, URLs with encoded paths,
@@ -241,6 +304,12 @@ return $url;
         }
         return $url;
     }
+    /**
+     * Srcset.
+     *
+     * @param mixed $sources Sources.
+     * @return mixed
+     */
     public static function srcset($sources)
     {
         if (is_array( $sources )) {

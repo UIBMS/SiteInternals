@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection finding files definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -16,12 +22,45 @@ require_once __DIR__ . '/InspectionReportFailure.php';
 final class InspectionFindingFiles
 {
     const MAX_BYTES = 268435456;
+    /**
+     * Root.
+     *
+     * @var mixed
+     */
     private $root;
+    /**
+     * Folder.
+     *
+     * @var mixed
+     */
     private $folder;
+    /**
+     * Handles.
+     *
+     * @var mixed
+     */
     private $handles = array();
+    /**
+     * Cursor.
+     *
+     * @var mixed
+     */
     private $cursor;
+    /**
+     * Writable.
+     *
+     * @var mixed
+     */
     private $writable = false;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param string $root Root.
+     * @param string $token Token.
+     * @param array  $job Job.
+     * @throws InspectionReportFailure On failure.
+     */
     public function __construct( string $root, string $token, array $job )
     {
         if (PHP_INT_SIZE < 8 || ! preg_match( '/\A[a-f0-9]{64}\z/D',$token )) {
@@ -59,7 +98,14 @@ throw new InspectionReportFailure( 'storage_report_data' );
         }
     }
 
-    /** A verified directory listing distinguishes absence from permission denial. */
+    /**
+     * A verified directory listing distinguishes absence from permission denial.
+     *
+     * @param string $dir Dir.
+     * @param string $name Name.
+     * @throws InspectionReportFailure On failure.
+     * @return bool
+     */
     private static function absent( string $dir, string $name ): bool
     {
         clearstatcache( true,$dir . '/' . $name );
@@ -73,6 +119,12 @@ return false;
             return is_array( $entries ) && ! in_array( $name,$entries,true );
     }
 
+    /**
+     * Folder.
+     *
+     * @param bool $write Write.
+     * @throws InspectionReportFailure On failure.
+     */
     private function folder( bool $write ): void
     {
         if (array_sum( $this->cursor ) > 0 && self::absent( $this->root,basename( $this->folder ) )) {
@@ -83,6 +135,15 @@ return false;
             throw new InspectionReportFailure( 'storage_report_path' );}
     }
 
+    /**
+     * Verified handle.
+     *
+     * @param string $name Name.
+     * @param bool   $write Write.
+     * @throws InspectionReportFailure On failure.
+     * @throws \Throwable On unexpected error.
+     * @return mixed
+     */
     private function verifiedHandle( string $name, bool $write )
     {
         $extent = $this->cursor[ $name ];
@@ -116,7 +177,9 @@ throw $e;
             }
     }
 
-    /** Explicit resume checks only committed nonempty extents; no findings are read or changed. */
+    /**
+     * Explicit resume checks only committed nonempty extents; no findings are read or changed.
+     */
     public function checkCommitted(): void
     {
         if (array_sum( $this->cursor ) === 0) {
@@ -133,6 +196,14 @@ continue;
         }
     }
 
+    /**
+     * Open.
+     *
+     * @param bool   $write Write.
+     * @param string $filter Filter.
+     * @throws InspectionReportFailure On failure.
+     * @throws \Throwable On unexpected error.
+     */
     private function open( bool $write, string $filter = 'all' ): void
     {
         if ($this->handles && $write && ! $this->writable) {
@@ -155,6 +226,13 @@ $this->handles[ $name ] = $this->verifiedHandle( $name,$write );
 throw $e;}
     }
 
+    /**
+     * Write.
+     *
+     * @param mixed  $h H.
+     * @param string $data Data.
+     * @throws InspectionReportFailure On failure.
+     */
     private static function write( $h, string $data ): void
     {
         $length = strlen( $data );
@@ -169,6 +247,13 @@ throw new InspectionReportFailure( 'storage_report_io' );
         }
     }
 
+    /**
+     * Append.
+     *
+     * @param array $rows Rows.
+     * @throws InspectionReportFailure On failure.
+     * @throws InspectionWorkerFailure On failure.
+     */
     public function append( array $rows ): void
     {
         if ( ! $rows) {
@@ -210,6 +295,15 @@ $this->cursor[ $type ] += strlen( $bytes );
         }
     }
 
+    /**
+     * Checkpoint.
+     *
+     * @param int   $errors Errors.
+     * @param int   $warnings Warnings.
+     * @param array $counts Counts.
+     * @throws InspectionReportFailure On failure.
+     * @return int
+     */
     public function checkpoint( int $errors, int $warnings, array $counts = array() ): int
     {
         if (8 * $errors !== $this->cursor['error'] || 8 * $warnings !== $this->cursor['warning'] ||
@@ -229,6 +323,15 @@ throw new InspectionReportFailure( 'storage_report_io' );
         return $this->cursor['rows'];
     }
 
+    /**
+     * Page.
+     *
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $size Size.
+     * @throws InspectionReportFailure On failure.
+     * @return array
+     */
     public function page( string $filter, int $offset, int $size ): array
     {
         if ('rows' === $filter || ! array_key_exists( $filter,$this->cursor ) || $offset < 0 || $size < 1 || $size > 50) {
@@ -268,6 +371,9 @@ throw new InspectionReportFailure( 'storage_report_data' );
         return $rows;
     }
 
+    /**
+     * Close.
+     */
     public function close(): void
     {
         foreach ( $this->handles as $h ) {
@@ -276,10 +382,20 @@ throw new InspectionReportFailure( 'storage_report_data' );
         }
         $this->handles = array();
     }
+    /**
+     * Clean up resources on destruction.
+     */
     public function __destruct(){
  $this->close(); }
 
-    /** Explicit inspection cleanup only. Never traverse arbitrary entries or symlinks. */
+    /**
+     * Explicit inspection cleanup only. Never traverse arbitrary entries or symlinks.
+     *
+     * @param string $root Root.
+     * @param string $keep Keep.
+     * @throws InspectionReportFailure On failure.
+     * @return bool
+     */
     public static function cleanup( string $root, string $keep ): bool
     {
         $entries = @scandir( $root );

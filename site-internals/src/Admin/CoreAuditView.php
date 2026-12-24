@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core audit view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,9 +17,18 @@ require_once dirname( __DIR__ ).'/Diagnostics/CoreAudit.php';
 require_once dirname( __DIR__ ).'/Diagnostics/CoreIntegrityScan.php';
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
 
+/**
+ * Core audit view class.
+ */
 final class CoreAuditView
 {
     const REPORTS=array('core.audit_version'=>'updates','core.audit_integrity'=>'integrity','core.audit_vulnerabilities'=>'vulnerabilities','core.audit_cron'=>'cron');
+    /**
+     * Prepare.
+     *
+     * @param array $records Records.
+     * @return array
+     */
     public static function prepare(array $records): array
     {
         $current=array();
@@ -31,14 +46,32 @@ $legacy[]=$record;
         }
         return array('actual'=>array_values( $current ),'ordered'=>$ordered,'legacy'=>$legacy);
     }
+    /**
+     * Url.
+     *
+     * @param array  $query Query.
+     * @param string $anchor Anchor.
+     * @return string
+     */
     private static function url(array $query,string $anchor=''): string
     {
  return admin_url( 'admin.php?'.http_build_query( array_merge( array('page'=>'wp-internals','wpi_view'=>'core'),$query ),'','&',PHP_QUERY_RFC3986 ) ).$anchor; }
+    /**
+     * Phase.
+     *
+     * @param string $phase Phase.
+     * @return string
+     */
     public static function phase(string $phase): string
     {
         $phases=array('quick_a'=>__( 'Configuration and installation','site-internals' ),'quick_b'=>__( 'Scheduled tasks, URLs, functionality and roles','site-internals' ),'security_audit'=>__( 'Security policies and stored account privileges','site-internals' ),'updates'=>__( 'WordPress update intelligence','site-internals' ),'manifest'=>__( 'Fetch official checksums','site-internals' ),'hash'=>__( 'Compare expected core files','site-internals' ),'inventory'=>__( 'Inventory unexpected core files','site-internals' ),'finalize'=>__( 'Save integrity report','site-internals' ),'file_survey'=>__( 'Core file and permission survey','site-internals' ),'file_finalize'=>__( 'Save file changes and permissions','site-internals' ),'vulnerabilities'=>__( 'WPVulnerability core advisories','site-internals' ),'vulnerability_nvd'=>__( 'NVD core advisory lookup','site-internals' ),'complete'=>__( 'Finished','site-internals' ),'cancelled'=>__( 'Cancelled','site-internals' ),'invalidated'=>__( 'Installation version or locale changed','site-internals' ));
         return $phases[$phase]??__( 'Unknown scan state','site-internals' );
     }
+    /**
+     * Start form.
+     *
+     * @param string $id Id.
+     */
     private static function startForm(string $id=''): void
     {
         echo '<form class="wpi-action wpi-core-action" method="post" action="'.esc_url( admin_url( 'admin-post.php' ) ).'">';
@@ -52,19 +85,44 @@ echo '<input type="hidden" name="wpi_choice" value="'.esc_html( $choice ).'">';
             }
         }
     }
+    /**
+     * Button.
+     *
+     * @param string $group Group.
+     * @param string $label Label.
+     * @param bool   $primary Primary.
+     * @param bool   $disabled Disabled.
+     */
     private static function button(string $group,string $label,bool $primary=false,bool $disabled=false): void
     {
         echo '<button type="submit" name="wpi_group" value="'.esc_html( $group ).'"'.($primary?' class="primary"':'').($disabled?' disabled':'').'>'.esc_html( $label ).'</button>';
     }
+    /**
+     * Active phase.
+     *
+     * @param string $phase Phase.
+     * @return bool
+     */
     private static function activePhase(string $phase): bool
     {
         return in_array( $phase,array('quick_a','quick_b','security_audit','updates','manifest','hash','inventory','finalize','file_survey','file_finalize','vulnerabilities','vulnerability_nvd'),true );
     }
+    /**
+     * Mode name.
+     *
+     * @param string $mode Mode.
+     * @return string
+     */
     private static function modeName(string $mode): string
     {
         $names=array('deep'=>__( 'Deep scan','site-internals' ),'quick'=>__( 'Quick check','site-internals' ),'updates'=>__( 'Update check','site-internals' ),'integrity'=>__( 'Core integrity','site-internals' ),'permissions'=>__( 'Core filesystem survey','site-internals' ),'vulnerabilities'=>__( 'Vulnerability check','site-internals' ));
         return $names[$mode]??__( 'Diagnostic scan','site-internals' );
     }
+    /**
+     * Controls.
+     *
+     * @param array $state State.
+     */
     public static function controls(array $state): void
     {
         $phase=$state['session']['phase']??'';
@@ -132,6 +190,9 @@ echo ' disabled';}
         </section>
         <?php
     }
+    /**
+     * Help.
+     */
     public static function help(): void
     {
         ?>
@@ -145,6 +206,11 @@ echo ' disabled';}
             </details>
         <?php
     }
+    /**
+     * Session.
+     *
+     * @param array $state State.
+     */
     public static function session(array $state): void
     {
         $session=$state['session']??null;
@@ -260,6 +326,12 @@ echo ' data-core-field="'.esc_html( $key ).'"';}
         </section>
         <?php
     }
+    /**
+     * Provider reason.
+     *
+     * @param array $attempt Attempt.
+     * @return string
+     */
     private static function providerReason(array $attempt): string
     {
         $labels=array(
@@ -287,10 +359,18 @@ echo ' data-core-field="'.esc_html( $key ).'"';}
         );
         return $labels[$attempt['reason']??'']??'';
     }
+    /**
+     * Provider labels.
+     *
+     * @return array
+     */
     private static function providerLabels(): array
     {
         return array('parsed'=>__( 'Response parsed','site-internals' ),'no_advisory_list'=>__( 'No advisory list returned','site-internals' ),'partial'=>__( 'Partial response','site-internals' ),'stale'=>__( 'Parsed; source timestamp stale','site-internals' ),'unreachable'=>__( 'Connection unavailable','site-internals' ),'http_error'=>__( 'HTTP error','site-internals' ),'rate_limited'=>__( 'Rate limited','site-internals' ),'invalid_response'=>__( 'Unsupported or invalid response','site-internals' ),'unsupported_version'=>__( 'Version not supported','site-internals' ),'not_tested'=>__( 'Not tested','site-internals' ));
     }
+    /**
+     * Manual advisory links.
+     */
     private static function manualAdvisoryLinks(): void
     {
         ?>
@@ -302,6 +382,11 @@ echo ' data-core-field="'.esc_html( $key ).'"';}
         </div>
         <?php
     }
+    /**
+     * Providers.
+     *
+     * @param array $state State.
+     */
     public static function providers(array $state): void
     {
         if (!CoreAudit::networkAccess()) {
@@ -354,6 +439,11 @@ echo '</form>';
         </details>
         <?php
     }
+    /**
+     * Links.
+     *
+     * @param array $finding Finding.
+     */
     public static function links(array $finding): void
     {
         $id=$finding['check_id'];
@@ -395,20 +485,42 @@ $key=self::REPORTS[$id];
         </div>
         <?php
     }
+    /**
+     * Row.
+     *
+     * @param array $values Values.
+     */
     private static function row(array $values): void
     {
  echo '<tr>';
 foreach ($values as $v) {
 echo '<td>'.esc_html( is_scalar( $v )?$v:__( 'Not available','site-internals' ) ).'</td>';
     }echo '</tr>'; }
+    /**
+     * Table start.
+     *
+     * @param array $headers Headers.
+     */
     private static function tableStart(array $headers): void
     {
  echo '<div class="wpi-core-table-scroll"><table class="wpi-core-table"><thead><tr>';
 foreach ($headers as $h) {
 echo '<th scope="col">'.esc_html( $h ).'</th>';
     }echo '</tr></thead><tbody>'; }
+    /**
+     * Table end.
+     */
     private static function tableEnd(): void {
  echo '</tbody></table></div>'; }
+    /**
+     * Paginate.
+     *
+     * @param array  $rows Rows.
+     * @param string $detail Detail.
+     * @param string $category Category.
+     * @param string $filter Filter.
+     * @return array
+     */
     private static function paginate(array $rows,string $detail,string $category,string $filter): array
     {
         $requested=RequestInput::get( 'wpi_page','1' );
@@ -426,6 +538,12 @@ echo '<a href="'.esc_url( self::url( $links+array('wpi_page'=>$page+1),'#wpi-cor
         echo '</div>';
         return array_slice( $rows,($page-1)*50,50,true );
     }
+    /**
+     * Integrity.
+     *
+     * @param array  $report Report.
+     * @param string $key Key.
+     */
     private static function integrity(array $report,string $key): void
     {
         $category='core.audit_integrity';
@@ -463,6 +581,12 @@ self::row( array($path,$result,'unexpected' === $filter?__( 'Not assessed','site
 echo '<p class="wpi-muted">'.esc_html( __( 'No retained entries in this filter. Check the report completeness before drawing a conclusion.','site-internals' ) ).'</p>';
         }
     }
+    /**
+     * Vulnerabilities.
+     *
+     * @param array  $report Report.
+     * @param string $key Key.
+     */
     private static function vulnerabilities(array $report,string $key): void
     {
         $rows=is_array( $report['advisories']??null )?$report['advisories']:array();
@@ -530,6 +654,12 @@ continue;
         }
         self::tableEnd();
     }
+    /**
+     * File survey.
+     *
+     * @param array  $r R.
+     * @param string $key Key.
+     */
     private static function fileSurvey(array $r,string $key): void
     {
         $category='core.audit_permissions';
@@ -594,6 +724,11 @@ echo '</details>';
         }
         echo '<p class="wpi-muted">'.esc_html( __( 'Differences are observations, not proof of compromise. No files or permissions were changed.','site-internals' ) ).'</p>';
     }
+    /**
+     * Security report.
+     *
+     * @param array $r R.
+     */
     private static function securityReport(array $r): void
     {
         $category='core.audit_security';
@@ -623,6 +758,11 @@ self::row( array($label,$r['capabilities'][$cap]??__( 'Not available','site-inte
         self::tableEnd();
         echo '<p class="wpi-muted">'.esc_html( __( 'Filter presence, mode bits and stored grants are observations, not proof of effective policy or external exposure. No login, password-strength, REST, XML-RPC or session validity test was performed. No repairs were made.','site-internals' ) ).'</p>';
     }
+    /**
+     * Cron context.
+     *
+     * @param array $r R.
+     */
     private static function cronContext(array $r): void
     {
         $c=$r['execution_context']??null;
@@ -646,6 +786,11 @@ return;}
         self::tableEnd();
         echo '<p class="wpi-muted">'.esc_html( __( 'Snapshot only. Counts describe the visited sample, not execution history. A lock may belong to a legitimate running task. Schedule definitions and callback visibility may differ in Cron context. Do not infer a broken scheduler or clear a lock from these observations.','site-internals' ) ).'</p>';
     }
+    /**
+     * Cron probe.
+     *
+     * @param array|null $r R.
+     */
     private static function cronProbe(?array $r): void
     {
         if (!CoreAudit::networkAccess()) {
@@ -678,6 +823,11 @@ echo '</form>';
         }
         echo '</section>';
     }
+    /**
+     * Function report.
+     *
+     * @param array $state State.
+     */
     private static function functionReport(array $state): void
     {
         $reports=$state['function_reports']??array();
@@ -738,6 +888,11 @@ echo '</form>';}
         self::tableEnd();
         echo '<div class="wpi-core-links"><a href="'.esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=database' ) ).'">'.esc_html( __( 'Open Database diagnostics','site-internals' ) ).'</a><a href="'.esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=health' ) ).'">'.esc_html( __( 'Open native Site Health tests','site-internals' ) ).'</a></div></section>';
     }
+    /**
+     * Details.
+     *
+     * @param array $state State.
+     */
     public static function details(array $state): void
     {
         $key=$state['detail_key']??'';
@@ -809,6 +964,11 @@ echo '</details>';
             echo '</section>';
         }
     }
+    /**
+     * Legacy.
+     *
+     * @param array $records Records.
+     */
     public static function legacy(array $records): void
     {
         $labels=array(

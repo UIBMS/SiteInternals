@@ -1,4 +1,10 @@
 <?php
+/**
+ * Php stats writer definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Monitoring;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,6 +17,12 @@ exit;
  */
 final class PhpStatsWriter extends \wpdb
 {
+    /**
+     * Db connect.
+     *
+     * @param mixed $allow_bail Allow bail.
+     * @return mixed
+     */
     public function db_connect($allow_bail=true)
     {
         $this->hide_errors();
@@ -68,8 +80,21 @@ return false;
             }
         }
     }
+    /**
+     * Check connection.
+     *
+     * @param mixed $allow_bail Allow bail.
+     * @return mixed
+     */
     public function check_connection($allow_bail=true){
 return false;}
+    /**
+     * Bail.
+     *
+     * @param mixed $message Message.
+     * @param mixed $error_code Error code.
+     * @return mixed
+     */
     public function bail($message,$error_code='500'){
 return false;}
 }

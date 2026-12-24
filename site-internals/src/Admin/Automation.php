@@ -1,4 +1,10 @@
 <?php
+/**
+ * Automation definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,14 +18,40 @@ use UIBMS\WPInternals\Automation\Scheduler;
 use UIBMS\WPInternals\Automation\State;
 use UIBMS\WPInternals\Automation\Grant;
 
+/**
+ * Automation class.
+ */
 final class Automation
 {
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
 return TextCatalog::get( $s );}
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
 echo esc_html( (string) $s );}
+    /**
+     * Title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     private static function title(string $id): string {
 return TextCatalog::get( array('wordpress'=>'WordPress','database'=>'Database','php'=>'PHP')[$id]??'Unknown' );}
+    /**
+     * Status.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function status(string $s): string
     {
         return TextCatalog::get(
@@ -33,6 +65,12 @@ return TextCatalog::get( array('wordpress'=>'WordPress','database'=>'Database','
             'ready'=>'Ready',)[$s]??'Not verified'
         );
     }
+    /**
+     * Date.
+     *
+     * @param int $at At.
+     * @return string
+     */
     private static function date(int $at): string
     {
         if (!$at) {
@@ -40,20 +78,48 @@ return __( 'Not recorded', 'site-internals' );
         }
         return DateDisplay::format( $at );
     }
+    /**
+     * Url.
+     *
+     * @param string $tab Tab.
+     * @return string
+     */
     private static function url(string $tab): string {
 return Settings::url( 'automation',$tab );}
+    /**
+     * Begin.
+     *
+     * @param string $action Action.
+     */
     private static function begin(string $action): void
     {
         echo '<form method="post" class="wpi-automation-form" action="'.esc_url( admin_url( 'admin-post.php' ) ).'">';
         echo '<input type="hidden" name="action" value="wpi_automation"><input type="hidden" name="wpi_action" value="'.esc_attr( $action ).'">';
         self::hidden( 'wpi_nonce',wp_create_nonce( 'wpi_automation_'.$action ) );
     }
+    /**
+     * Hidden.
+     *
+     * @param string $key Key.
+     * @param string $value Value.
+     */
     private static function hidden(string $key,string $value): void
     {
 echo '<input type="hidden" name="'.esc_attr( $key ).'" value="'.esc_attr( $value ).'">';}
+    /**
+     * Button.
+     *
+     * @param string $label Label.
+     */
     private static function button(string $label): void
     {
 echo '<button type="submit">'.esc_html( TextCatalog::get( $label ) ).'</button>';}
+    /**
+     * Check title.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     private static function checkTitle(string $id): string
     {
         if (strpos( $id,'core.' )===0) {
@@ -64,6 +130,12 @@ return DatabaseText::title( $id );
         }
         return RuntimeText::title( $id );
     }
+    /**
+     * Explanation.
+     *
+     * @param array $row Row.
+     * @return string
+     */
     private static function explanation(array $row): string
     {
         if (!isset( $row['evidence'] )) {
@@ -91,6 +163,9 @@ return DatabaseText::description( $row );
         }
         return RuntimeText::description( $row );
     }
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         if (!current_user_can( 'manage_options' )) {
@@ -102,7 +177,15 @@ return;
         $email=$u->exists()?(string) $u->user_email:'';
         self::workspace( Scheduler::read(),$tab,$email,Grant::fingerprint( $email ),RequestInput::get( 'wpi_auto_result','' ) );
     }
-    /** Presentation contract: use only recorded, already validated data. */
+    /**
+     * Presentation contract: use only recorded, already validated data.
+     *
+     * @param array       $view View.
+     * @param string      $tab Tab.
+     * @param string      $email Email.
+     * @param string|null $confirmation Confirmation.
+     * @param mixed       $outcome Outcome.
+     */
     public static function workspace(array $view,string $tab,string $email='',?string $confirmation=null,$outcome=''): void
     {
         ?>
@@ -308,7 +391,9 @@ self::button( 'Dismiss' );
         </section>
         <?php
     }
-    /** Every mutation has a native authenticated POST and command-specific nonce. */
+    /**
+     * Every mutation has a native authenticated POST and command-specific nonce.
+     */
     public static function handle(): void
     {
         if (!current_user_can( 'manage_options' )) {

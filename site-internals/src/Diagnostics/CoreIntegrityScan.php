@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core integrity scan definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -19,16 +25,32 @@ final class CoreIntegrityScan
     const MAX_DIRS=2000;
     const MAX_UNEXPECTED=1000;
     const ROOT_EXCLUDED=array('wp-config.php','.htaccess','.maintenance','wp-content');
+    /**
+     * Version.
+     *
+     * @return string|null
+     */
     public static function version(): ?string
     {
         $v=function_exists( 'wp_get_wp_version' )?wp_get_wp_version():get_bloginfo( 'version' );
         return is_string( $v )&&preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D',$v )?$v:null;
     }
+    /**
+     * Locale.
+     *
+     * @return string|null
+     */
     public static function locale(): ?string
     {
         $v=get_locale();
 return is_string( $v )&&preg_match( '/\A[A-Za-z0-9_]{2,20}\z/D',$v )?$v:null;
     }
+    /**
+     * Safe path.
+     *
+     * @param string $path Path.
+     * @return bool
+     */
     public static function safePath(string $path): bool
     {
         if ('' === $path||strlen( $path )>240||!preg_match( '~\A[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\z~D',$path )) {
@@ -41,6 +63,12 @@ return false;
         }
         return true;
     }
+    /**
+     * In scope.
+     *
+     * @param string $path Path.
+     * @return bool
+     */
     private static function inScope(string $path): bool
     {
         if (!self::safePath( $path )) {
@@ -51,6 +79,13 @@ return !in_array( $path,self::ROOT_EXCLUDED,true );
         }
         return strpos( $path,'wp-admin/' )===0||strpos( $path,'wp-includes/' )===0;
     }
+    /**
+     * Manifest.
+     *
+     * @param string $version Version.
+     * @param string $locale Locale.
+     * @return array|null
+     */
     public static function manifest(string $version,string $locale): ?array
     {
         if (!preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D',$version )||!preg_match( '/\A[A-Za-z0-9_]{2,20}\z/D',$locale )) {
@@ -94,12 +129,23 @@ return null;
         ksort( $expected,SORT_STRING );
         return array('expected'=>$expected,'expected_dirs'=>$dirs,'excluded'=>$excluded);
     }
+    /**
+     * Root.
+     *
+     * @return string|null
+     */
     private static function root(): ?string
     {
         $root=realpath( ABSPATH );
         return false !== $root&&is_dir( $root )&&is_readable( $root )?rtrim( $root,DIRECTORY_SEPARATOR ).DIRECTORY_SEPARATOR:null;
     }
-    /** Never follow symlinked descendants; missing and inaccessible are distinct. */
+    /**
+     * Never follow symlinked descendants; missing and inaccessible are distinct.
+     *
+     * @param string $root Root.
+     * @param string $relative Relative.
+     * @return array
+     */
     private static function pathState(string $root,string $relative): array
     {
         if ('' === $relative) {
@@ -130,6 +176,15 @@ return array('unverified','');
         }
         return array('ok',$path);
     }
+    /**
+     * Inspect.
+     *
+     * @param string $root Root.
+     * @param string $relative Relative.
+     * @param string $expected Expected.
+     * @param int    $remaining Remaining.
+     * @return array
+     */
     public static function inspect(string $root,string $relative,string $expected,int $remaining): array
     {
         if (!self::inScope( $relative )) {
@@ -175,6 +230,15 @@ return array('unverified',max( 0,(int) $bytes ),$writable);
             fclose( $h );
         }
     }
+    /**
+     * Start.
+     *
+     * @param string $scanId Scan id.
+     * @param string $version Version.
+     * @param string $locale Locale.
+     * @param array  $manifest Manifest.
+     * @return array
+     */
     public static function start(string $scanId,string $version,string $locale,array $manifest): array
     {
         return array('scan_id'=>$scanId,'version'=>$version,'locale'=>$locale,'started_at'=>gmdate( 'Y-m-d H:i:s' ),
@@ -182,6 +246,12 @@ return array('unverified',max( 0,(int) $bytes ),$writable);
             'counts'=>array('matching'=>0,'modified'=>0,'missing'=>0,'unverified'=>0),'bytes'=>0,
             'queue'=>array(''),'dir_index'=>0,'dir_offset'=>0,'inventory_count'=>0,'inventory_unverified'=>0,'inventory_complete'=>true,'unexpected'=>array(),'unexpected_total'=>0,'phase'=>'hash',);
     }
+    /**
+     * Slice.
+     *
+     * @param array $work Work.
+     * @return array
+     */
     public static function slice(array $work): array
     {
         $root=self::root();
@@ -300,17 +370,35 @@ $work['phase']='complete';
         }
         return $work;
     }
+    /**
+     * Report.
+     *
+     * @param array $work Work.
+     * @return array
+     */
     public static function report(array $work): array
     {
         return array('scan_id'=>$work['scan_id'],'version'=>$work['version'],'locale'=>$work['locale'],'started_at'=>$work['started_at'],'completed_at'=>gmdate( 'Y-m-d H:i:s' ),
             'expected_count'=>count( $work['expected'] ),'excluded'=>$work['excluded'],'counts'=>$work['counts'],'results'=>$work['results'],'world_writable'=>$work['world_writable'],'bytes'=>$work['bytes'],
             'unexpected'=>$work['unexpected'],'unexpected_total'=>$work['unexpected_total'],'inventory_count'=>$work['inventory_count'],'inventory_unverified'=>$work['inventory_unverified'],'inventory_complete'=>$work['inventory_complete']&&'complete' === $work['phase'],);
     }
+    /**
+     * Complete.
+     *
+     * @param array $report Report.
+     * @return bool
+     */
     public static function complete(array $report): bool
     {
         return !empty( $report['inventory_complete'] )&&isset( $report['expected_count'],$report['counts'] )&&is_array( $report['counts'] )
             &&array_sum( $report['counts'] )===$report['expected_count']&&($report['counts']['unverified']??1)===0;
     }
+    /**
+     * Finding.
+     *
+     * @param array $report Report.
+     * @return Finding
+     */
     public static function finding(array $report): Finding
     {
         $c=$report['counts'];

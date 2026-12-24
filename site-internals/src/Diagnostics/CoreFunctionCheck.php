@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core function check definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,7 +17,18 @@ final class CoreFunctionCheck implements Check
     const LOCAL=array('function.json','function.serialization','function.text_html','function.blocks','function.shortcode','function.url_date','function.metadata');
     const CACHE='function.cache';
     const MEDIA='function.media';
+    /**
+     * Id.
+     *
+     * @var mixed
+     */
     private $id;
+    /**
+     * Initialize the instance.
+     *
+     * @param string $id Id.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct(string $id)
     {
         if (!in_array( $id,array_merge( self::LOCAL,array(self::CACHE,self::MEDIA) ),true )) {
@@ -19,8 +36,18 @@ throw new \InvalidArgumentException( 'Unknown function test' );
         }
         $this->id=$id;
     }
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
 return $this->id;}
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool
     {
         $required=array(
@@ -41,6 +68,15 @@ return false;
         }
         return true;
     }
+    /**
+     * Result.
+     *
+     * @param string $status Status.
+     * @param string $code Code.
+     * @param array  $evidence Evidence.
+     * @param int    $started Started.
+     * @return Finding
+     */
     private function result(string $status,string $code,array $evidence,int $started): Finding
     {
         $evidence['duration_ms']=round( min( 60000,max( 0,(hrtime( true )-$started)/1000000 ) ),3 );
@@ -54,9 +90,22 @@ return false;
             $evidence
         );
     }
+    /**
+     * Round trip.
+     *
+     * @param bool $ok Ok.
+     * @param int  $start Start.
+     * @return Finding
+     */
     private function roundTrip(bool $ok,int $start): Finding
     {
 return $this->result( $ok?'healthy':'warning',$ok?'function_test_observed':'function_test_mismatch',array('matched'=>$ok),$start );}
+    /**
+     * Run.
+     *
+     * @throws \LogicException On failure.
+     * @return Finding
+     */
     public function run(): Finding
     {
         $start=hrtime( true );
@@ -118,6 +167,12 @@ return $this->roundTrip( false,$start );
         }
         throw new \LogicException( 'Unreachable function test' );
     }
+    /**
+     * Cache.
+     *
+     * @param int $start Start.
+     * @return Finding
+     */
     private function cache(int $start): Finding
     {
         $group='uibms_wpi_function_probe';
@@ -162,6 +217,12 @@ return $this->result( 'not_verified','function_test_cache_unverified',$e,$start 
         }
         return $this->result( $matched?'healthy':'warning',$matched?'function_test_observed':'function_test_mismatch',$e,$start );
     }
+    /**
+     * Media.
+     *
+     * @param int $start Start.
+     * @return Finding
+     */
     private function media(int $start): Finding
     {
         $file=dirname( __DIR__,2 ).'/assets/fixtures/function-probe.png';

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Frontend definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,13 +18,25 @@ final class Frontend
     const ROW_LIMIT = 160;
     const PAGE_LIMIT = 50;
 
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' )
             && (!is_multisite() || is_super_admin());
     }
 
-    /** One bounded result page; a lookahead row indicates more matching content. */
+    /**
+     * One bounded result page; a lookahead row indicates more matching content.
+     *
+     * @param string $search Search.
+     * @param string $type Type.
+     * @param int    $number Number.
+     * @return array
+     */
     public static function pages(string $search='',string $type='all',int $number=1): array
     {
         if (!self::permitted()||strlen( $search )>100||!in_array( $type,array('all','page','post'),true )||$number<1||$number>1000) {
@@ -34,7 +52,12 @@ return array();
         );
     }
 
-    /** Independently validate a selected ID; never rely on its presence in a result page. */
+    /**
+     * Independently validate a selected ID; never rely on its presence in a result page.
+     *
+     * @param string $choice Choice.
+     * @return \WP_Post|null
+     */
     public static function content(string $choice): ?\WP_Post
     {
         if (!self::permitted()||!preg_match( '/\A[1-9][0-9]{0,9}\z/D',$choice )) {
@@ -48,6 +71,12 @@ return null;
         return $post;
     }
 
+    /**
+     * Origin.
+     *
+     * @param array $p P.
+     * @return string
+     */
     private static function origin(array $p): string
     {
         if (!isset( $p['scheme'],$p['host'] ) || !in_array( strtolower( $p['scheme'] ),array('http','https'),true )
@@ -58,6 +87,12 @@ return '';
         return $scheme.'://'.strtolower( $p['host'] ).':'.($p['port']??('https' === $scheme?443:80));
     }
 
+    /**
+     * Target.
+     *
+     * @param string $choice Choice.
+     * @return string|null
+     */
     private static function target(string $choice): ?string
     {
         $url=home_url( '/' );
@@ -86,7 +121,14 @@ return null;
         return wp_http_validate_url( $url ) ? $url : null;
     }
 
-    /** Resolve for reporting only. No asset network requests or arbitrary path reads. */
+    /**
+     * Resolve for reporting only. No asset network requests or arbitrary path reads.
+     *
+     * @param string $raw Raw.
+     * @param string $page Page.
+     * @param string $kind Kind.
+     * @return array
+     */
     private static function asset(string $raw,string $page,string $kind): array
     {
         if ('' === $raw||strlen( $raw )>2048||preg_match( '/[\x00-\x20\\\\]/',$raw )) {
@@ -140,6 +182,12 @@ $bytes=$n;
         return array('label'=>$label,'source'=>'local','bytes'=>null,'key'=>$key);
     }
 
+    /**
+     * Inspect.
+     *
+     * @param string $choice Choice.
+     * @return array
+     */
     public static function inspect(string $choice): array
     {
         if (!self::permitted()) {
@@ -179,8 +227,14 @@ $result['request_ms']=(int) round( (microtime( true )-$start)*1000 );
         return $result;
     }
 
-    /** Label inline blocks without returning their executable content or data values.
+    /**
+     * Label inline blocks without returning their executable content or data values.
      * Recognize only bounded, fixed signatures; document IDs are evidence, not proof of ownership.
+     *
+     * @param \DOMElement $node Node.
+     * @param string      $kind Kind.
+     * @param string      $id Id.
+     * @return array
      */
     private static function inlineIdentity(\DOMElement $node,string $kind,string $id): array
     {
@@ -227,6 +281,13 @@ $signature=__( 'jQuery script','site-internals' );
         return array('title'=>$label,'signature'=>$signature,'fingerprint'=>$fingerprint,'identifier'=>$id);
     }
 
+    /**
+     * Parse.
+     *
+     * @param string $body Body.
+     * @param string $url Url.
+     * @return array
+     */
     private static function parse(string $body,string $url): array
     {
         $doc=new \DOMDocument();

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection worker definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -17,9 +23,20 @@ exit;
  */
 interface InspectionWorker
 {
+	/**
+	 * Available.
+	 *
+	 * @return bool
+	 */
 	public function available(): bool;
 
-    /** Return digest, files, bytes of a complete bounded source manifest. */
+    /**
+     * Return digest, files, bytes of a complete bounded source manifest.
+     *
+     * @param array $target Target.
+     * @param array $limits Limits.
+     * @return array
+     */
     public function snapshot( array $target, array $limits ): array;
 
     /**
@@ -27,6 +44,12 @@ interface InspectionWorker
      * Return digest, after_digest, files, bytes, findings, not_evaluated,
      * truncated, complete and php_files; findings may name both official
      * profiles when an identical diagnostic occurs in both. Findings are transient until PCI-06.
+     *
+     * @param array  $target Target.
+     * @param string $profile Profile.
+     * @param array  $manifest Manifest.
+     * @param array  $limits Limits.
+     * @return array
      */
     public function inspect( array $target, string $profile, array $manifest, array $limits ): array;
 }

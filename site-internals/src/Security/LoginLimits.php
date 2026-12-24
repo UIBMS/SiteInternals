@@ -1,4 +1,10 @@
 <?php
+/**
+ * Login limits definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Security;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,9 +17,30 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Native interactive login only. No account lockout or trusted header guessing. */
 final class LoginLimits
 {
+    /**
+     * Rules.
+     *
+     * @var mixed
+     */
     private static $rules=array();
+    /**
+     * Blocked.
+     *
+     * @var mixed
+     */
     private static $blocked=null;
+    /**
+     * Client.
+     *
+     * @var mixed
+     */
     private static $client=array();
+    /**
+     * Register.
+     *
+     * @param array $rules Rules.
+     * @param array $state State.
+     */
     public static function register(array $rules,array $state): void
     {
         if (!Policy::directPeer( $state )) {
@@ -25,6 +52,11 @@ return;
         add_filter( 'wp_authenticate_user',array(self::class,'beforePassword'),1,1 );
         add_action( 'wp_login_failed',array(self::class,'failed'),10,2 );
     }
+    /**
+     * Peer.
+     *
+     * @return string|null
+     */
     private static function peer(): ?string
     {
         if (($GLOBALS['pagenow']??'')!=='wp-login.php'||RequestInput::server( 'REQUEST_METHOD','' )!=='POST'||(defined( 'XMLRPC_REQUEST' )&&XMLRPC_REQUEST)||(defined( 'REST_REQUEST' )&&REST_REQUEST)||wp_doing_ajax()) {
@@ -37,8 +69,18 @@ return null;
         $packed=inet_pton( $ip );
         return false === $packed?null:hash_hmac( 'sha256',$packed,wp_salt( 'auth' ) );
     }
+    /**
+     * Error.
+     *
+     * @return \WP_Error
+     */
     private static function error(): \WP_Error {
 return new \WP_Error( 'wpi_login_limited',__( 'Too many login attempts. Please try again later.','site-internals' ) );}
+    /**
+     * Limited.
+     *
+     * @return bool
+     */
     private static function limited(): bool
     {
         if (null !== self::$blocked) {
@@ -64,10 +106,28 @@ return false;
         self::$blocked = ( true === $result );
         return self::$blocked;
     }
+    /**
+     * Before password.
+     *
+     * @param mixed $user User.
+     * @return mixed
+     */
     public static function beforePassword($user) {
 return self::limited()?self::error():$user;}
+    /**
+     * Authenticate.
+     *
+     * @param mixed $user User.
+     * @return mixed
+     */
     public static function authenticate($user) {
 return self::limited()?self::error():$user;}
+    /**
+     * Failed.
+     *
+     * @param mixed $username Username.
+     * @param mixed $error Error.
+     */
     public static function failed($username,$error): void
     {
         $peer=self::peer();

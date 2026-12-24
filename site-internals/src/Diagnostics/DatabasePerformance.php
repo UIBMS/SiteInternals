@@ -1,4 +1,10 @@
 <?php
+/**
+ * Database performance definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -18,11 +24,24 @@ final class DatabasePerformance
     const VARIABLES=array('max_connections','long_query_time','innodb_buffer_pool_size',
         'hostname','port','server_id','version','server_uuid',);
 
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )
             &&(!is_multisite()||(function_exists( 'is_super_admin' )&&is_super_admin()));
     }
+    /**
+     * Read.
+     *
+     * @param mixed $db Db.
+     * @param array $names Names.
+     * @param bool  $variables Variables.
+     * @return array
+     */
     private static function read($db,array $names,bool $variables): array
     {
         // Only internal constant names are supplied. No request-derived SQL.
@@ -62,6 +81,12 @@ $out[$k]=(string) $v;
         }
         return $out;
     }
+    /**
+     * Integer.
+     *
+     * @param mixed $v V.
+     * @return float|null
+     */
     public static function integer($v): ?float
     {
         if (!(is_string( $v )||is_int( $v ))||!preg_match( '/\A[0-9]{1,16}\z/D',(string) $v )) {
@@ -70,6 +95,14 @@ return null;
         $n=(float) $v;
 return $n<=9007199254740991?$n:null;
     }
+    /**
+     * Normalize.
+     *
+     * @param array  $status Status.
+     * @param array  $variables Variables.
+     * @param string $secret Secret.
+     * @return array
+     */
     public static function normalize(array $status,array $variables,string $secret): array
     {
         $out=array('status'=>array(),'limits'=>array());
@@ -110,6 +143,13 @@ $identity[]=$uuid;
         }
         return $out;
     }
+    /**
+     * Collect.
+     *
+     * @param mixed $db Db.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function collect($db): array
     {
         if (!self::permitted()) {

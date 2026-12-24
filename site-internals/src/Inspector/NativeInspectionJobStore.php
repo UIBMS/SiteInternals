@@ -1,4 +1,10 @@
 <?php
+/**
+ * Native inspection job store definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -6,12 +12,31 @@ exit;
 }
 require_once dirname( __DIR__ ) . '/Diagnostics/CoreReportStore.php';
 
+/**
+ * Native inspection job store class.
+ */
 final class NativeInspectionJobStore implements InspectionJobStore
 {
+    /**
+     * Store.
+     *
+     * @var mixed
+     */
     private $store;
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed $db Db.
+     */
     public function __construct( $db )
     {
  $this->store = new \UIBMS\WPInternals\Diagnostics\CoreReportStore( $db,false,false,false,false,true ); }
+    /**
+     * Exclusive.
+     *
+     * @param callable $work Work.
+     * @return string
+     */
     public function exclusive( callable $work ): string
     {
 return $this->store->exclusive(
@@ -19,8 +44,16 @@ return $this->store->exclusive(
     return $work( $this );
     } 
 ); }
+    /**
+     * Read.
+     *
+     * @return array|null
+     */
     public function read(): ?array {
  return $this->store->get( 'inspection_job' ); }
+    /**
+     * Begin reset.
+     */
     public function beginReset(): void {
         $this->store->put(
             'inspection_job',
@@ -31,8 +64,16 @@ return $this->store->exclusive(
         );
         $this->store->put( 'quality_index',array() );
     }
+    /**
+     * Finish reset.
+     */
     public function finishReset(): void {
  $this->store->clearInspection(); }
+    /**
+     * Write.
+     *
+     * @param array $job Job.
+     */
     public function write( array $job ): void {
         if ( isset( $job['assessment'] ) && 'incomplete' === $job['state'] ) {
             $prior = $this->store->get( 'inspection_job' );

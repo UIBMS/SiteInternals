@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -8,12 +14,26 @@ if (!defined( 'ABSPATH' )) {
 /** Fixed, reviewed WordPress checks. Never accept user-supplied paths or URLs. */
 require_once __DIR__.'/CoreAccess.php';
 
+/**
+ * Core check class.
+ */
 final class CoreCheck implements Check
 {
     const IDS = array('core.version', 'core.https', 'core.debug', 'core.memory', 'core.cron',
         'core.filesystem', 'core.dropins', 'core.connectivity',);
+    /**
+     * Id.
+     *
+     * @var mixed
+     */
     private $id;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param string $id Id.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct(string $id)
     {
         if (!in_array( $id, self::IDS, true )) {
@@ -21,21 +41,52 @@ final class CoreCheck implements Check
         }
         $this->id = $id;
     }
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
  return $this->id; }
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool {
  return true; }
 
+    /**
+     * Result.
+     *
+     * @param string $status Status.
+     * @param string $code Code.
+     * @param array  $evidence Evidence.
+     * @param string $confidence Confidence.
+     * @return Finding
+     */
     private function result(string $status, string $code, array $evidence, string $confidence = 'high'): Finding
     {
         return new Finding( $this->id, $status, $code, 'wordpress', 'site', $confidence, $evidence );
     }
 
+    /**
+     * Flag.
+     *
+     * @param string $name Name.
+     * @return bool
+     */
     private static function flag(string $name): bool
     {
         return defined( $name ) && (bool) constant( $name );
     }
 
+    /**
+     * Run.
+     *
+     * @throws \LogicException On failure.
+     * @return Finding
+     */
     public function run(): Finding
     {
         if (!CoreAccess::network() && in_array( $this->id,CoreAccess::NETWORK_CHECKS,true )) {

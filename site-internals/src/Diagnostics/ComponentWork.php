@@ -1,4 +1,10 @@
 <?php
+/**
+ * Component work definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -14,6 +20,12 @@ final class ComponentWork
     const CATEGORIES=array('components.plugins');
     const MAX_AUDIT=20;
     const SELF='site-internals/site-internals.php';
+    /**
+     * Allowed.
+     *
+     * @param string $id Id.
+     * @return bool
+     */
     public static function allowed(string $id): bool
     {
         // Network-wide mutations from the main site only; preserve native authority.
@@ -25,13 +37,30 @@ return false;
         }
         return current_user_can( 'update_plugins' );
     }
+    /**
+     * Store.
+     *
+     * @return CoreReportStore
+     */
     public static function store(): CoreReportStore
     {
 global $wpdb;
 return new CoreReportStore( $wpdb,false,false,false,true );}
+    /**
+     * Valid token.
+     *
+     * @param mixed $token Token.
+     * @return bool
+     */
     public static function validToken($token): bool
     {
 return is_string( $token )&&preg_match( '/\A[a-f0-9]{64}\z/D',$token )===1;}
+    /**
+     * Valid row.
+     *
+     * @param array $row Row.
+     * @return bool
+     */
     public static function validRow(array $row): bool
     {
         $keys=array('kind','id','name','version','wp_min','php_min','tested','state','parent','format','deps','deps_known','issue','update','preference','new_version');
@@ -48,6 +77,12 @@ return false;
         }
         return true;
     }
+    /**
+     * Prefs.
+     *
+     * @param string $kind Kind.
+     * @return array|null
+     */
     public static function prefs(string $kind): ?array
     {
         if (!in_array( $kind,array('plugin','theme'),true )) {
@@ -56,6 +91,12 @@ return null;
         $p=get_site_option( 'auto_update_'.$kind.'s',array() );
         return is_array( $p )&&count( $p )<=2000&&count( array_filter( $p,'is_string' ) )===count( $p )?array_values( $p ):null;
     }
+    /**
+     * Cache.
+     *
+     * @param string $kind Kind.
+     * @return array|null
+     */
     public static function cache(string $kind): ?array
     {
         if (!in_array( $kind,array('plugin','theme'),true )) {
@@ -74,6 +115,13 @@ return null;
         }
         return $c;
     }
+    /**
+     * Audit data.
+     *
+     * @param array|null $data Data.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     private static function auditData(?array $data): array
     {
         if (null === $data) {
@@ -100,16 +148,40 @@ $rows[]=$r;
         }
         return $rows;
     }
+    /**
+     * Entry.
+     *
+     * @param string $op Op.
+     * @param array  $row Row.
+     * @param string $before Before.
+     * @param string $after After.
+     * @param string $state State.
+     * @return array
+     */
     private static function entry(string $op,array $row,string $before,string $after,string $state): array
     {
         return array('at'=>time(),'op'=>$op,'kind'=>$row['kind'],'id'=>substr( $row['id'],0,200 ),'name'=>substr( $row['name'],0,200 ),'before'=>$before,'after'=>$after,'state'=>$state);
     }
+    /**
+     * Append.
+     *
+     * @param CoreReportStore $store Store.
+     * @param array           $entry Entry.
+     */
     private static function append(CoreReportStore $store,array $entry): void
     {
         $rows=self::auditData( $store->get( 'maintenance' ) );
 $rows[]=$entry;
         $store->put( 'maintenance',array('schema'=>1,'rows'=>array_slice( $rows,-self::MAX_AUDIT )) );
     }
+    /**
+     * Finish.
+     *
+     * @param CoreReportStore $store Store.
+     * @param array           $entry Entry.
+     * @param string          $state State.
+     * @throws \RuntimeException On failure.
+     */
     private static function finish(CoreReportStore $store,array $entry,string $state): void
     {
         $rows=self::auditData( $store->get( 'maintenance' ) );
@@ -119,8 +191,16 @@ throw new \RuntimeException( 'Maintenance claim lost' );
         $rows[count( $rows )-1]['state']=$state;
         $store->put( 'maintenance',array('schema'=>1,'rows'=>$rows) );
     }
-    /** Live native plugin management. No saved diagnostic inventory or
-     * package download is needed; use the same bounded maintenance ledger. */
+    /**
+     * Live native plugin management. No saved diagnostic inventory or
+     * package download is needed; use the same bounded maintenance ledger.
+     *
+     * @param string $id Id.
+     * @param string $version Version.
+     * @param string $op Op.
+     * @param bool   $expected Expected.
+     * @return string
+     */
     public static function installedPluginAction(string $id,string $version,string $op,bool $expected): string
     {
         if (is_multisite()||!ComponentAccess::allowed( 'components.plugins' )||
@@ -230,7 +310,14 @@ return 'restricted';
         );
     }
 
-    /** Returns closed state vocabulary. Every actual change has a prior persisted claim. */
+    /**
+     * Returns closed state vocabulary. Every actual change has a prior persisted claim.
+     *
+     * @param string $category Category.
+     * @param string $op Op.
+     * @param array  $tokens Tokens.
+     * @return string
+     */
     public static function perform(string $category,string $op,array $tokens): string
     {
         if ('components.plugins' !== $category||!self::allowed( $category )||'refresh' !== $op||$tokens) {

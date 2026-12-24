@@ -1,18 +1,45 @@
 <?php
+/**
+ * Finding definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
     exit;
 }
 
+/**
+ * Finding class.
+ */
 final class Finding
 {
     const STATUSES = array('healthy', 'information', 'optimization', 'warning', 'critical', 'restricted', 'not_verified');
     const SCOPES = array('site', 'runtime', 'database', 'component', 'page');
     const CONFIDENCE = array('high', 'limited', 'unknown');
     const MAX_EVIDENCE_BYTES = 1024;
+    /**
+     * Data.
+     *
+     * @var mixed
+     */
     private $data;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param string      $id Id.
+     * @param string      $status Status.
+     * @param string      $code Code.
+     * @param string      $source Source.
+     * @param string      $scope Scope.
+     * @param string      $confidence Confidence.
+     * @param array       $evidence Evidence.
+     * @param string|null $at At.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct(string $id, string $status, string $code, string $source, string $scope, string $confidence, array $evidence, ?string $at = null)
     {
         foreach (array($id, $code, $source) as $identifier) {
@@ -48,16 +75,34 @@ final class Finding
         );
     }
 
+    /**
+     * Valid identifier.
+     *
+     * @param string $value Value.
+     * @return bool
+     */
     public static function validIdentifier(string $value): bool
     {
         return preg_match( '/\A[a-z][a-z0-9_.-]{0,63}\z/D', $value ) === 1;
     }
 
+    /**
+     * Data.
+     *
+     * @return array
+     */
     public function data(): array
     {
         return $this->data;
     }
 
+    /**
+     * From row.
+     *
+     * @param array $row Row.
+     * @throws \InvalidArgumentException On failure.
+     * @return self
+     */
     public static function fromRow(array $row): self
     {
         foreach (array('check_id', 'status', 'code', 'source', 'scope', 'confidence', 'evidence', 'measured_at') as $key) {

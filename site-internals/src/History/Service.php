@@ -1,4 +1,10 @@
 <?php
+/**
+ * Service definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\History;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,6 +18,17 @@ use UIBMS\WPInternals\Automation\State;
 /** Only the existing trusted writers call capture, after their source commit. */
 final class Service
 {
+    /**
+     * Manual.
+     *
+     * @param mixed  $db Db.
+     * @param string $prefix Prefix.
+     * @param int    $site Site.
+     * @param string $run Run.
+     * @param string $producer Producer.
+     * @param array  $findings Findings.
+     * @return string
+     */
     public static function manual($db,string $prefix,int $site,string $run,string $producer,array $findings): string
     {
         try {
@@ -32,6 +49,17 @@ return 'restricted';
         } catch (\Throwable $error) {
 return 'restricted';}
     }
+    /**
+     * Scheduled.
+     *
+     * @param mixed           $db Db.
+     * @param AutomationStore $source Source.
+     * @param string          $profile Profile.
+     * @param array           $snapshot Snapshot.
+     * @param bool            $complete Complete.
+     * @param array           $grant Grant.
+     * @return string
+     */
     public static function scheduled($db,AutomationStore $source,string $profile,array $snapshot,bool $complete,array $grant): string
     {
         try {
@@ -61,8 +89,16 @@ return 'restricted';
 return 'restricted';}
     }
 
-    /** Source slots from v0.0.36 retain actual Cron/CLI labels but lack method/SAPI provenance.
-     * Never create a history record, or invent an insertion identity, from a GET. */
+    /**
+     * Source slots from v0.0.36 retain actual Cron/CLI labels but lack method/SAPI provenance.
+     * Never create a history record, or invent an insertion identity, from a GET.
+     *
+     * @param mixed  $db Db.
+     * @param string $id Id.
+     * @param string $lane Lane.
+     * @param array  $known Known.
+     * @return array
+     */
     private static function retainedScheduled($db,string $id,string $lane,array $known): array
     {
         require_once dirname( __DIR__ ).'/Automation/Store.php';
@@ -89,7 +125,16 @@ continue;
         return $out;
     }
 
-    /** No new measurements, events, writes, pruning, backfill, or outbound work. */
+    /**
+     * No new measurements, events, writes, pruning, backfill, or outbound work.
+     *
+     * @param string $id Id.
+     * @param string $lane Lane.
+     * @param string $range Range.
+     * @param string $before Before.
+     * @param string $after After.
+     * @return array
+     */
     public static function read(string $id,string $lane,string $range,string $before='',string $after=''): array
     {
         $v=array('state'=>'restricted','points'=>array(),'older'=>null,'comparison'=>array('state'=>'none','changes'=>array()),
@@ -201,7 +246,13 @@ $v['state']='restricted';
 return $v;}
     }
 
-    /** Chart data uses only consecutive comparable finite observations, no interpolation. */
+    /**
+     * Chart data uses only consecutive comparable finite observations, no interpolation.
+     *
+     * @param array  $points Points.
+     * @param string $metric Metric.
+     * @return array
+     */
     public static function trend(array $points,string $metric): array
     {
         $out=array();

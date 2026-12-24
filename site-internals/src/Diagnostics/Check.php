@@ -1,4 +1,10 @@
 <?php
+/**
+ * Check definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,7 +18,22 @@ if (!defined( 'ABSPATH' )) {
  */
 interface Check
 {
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string;
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool;
+    /**
+     * Run.
+     *
+     * @return Finding
+     */
     public function run(): Finding;
 }

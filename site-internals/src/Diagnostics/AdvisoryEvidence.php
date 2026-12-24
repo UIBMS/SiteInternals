@@ -1,4 +1,10 @@
 <?php
+/**
+ * Advisory evidence definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -13,6 +19,12 @@ final class AdvisoryEvidence
     const ORIGINS=array('Wordfence','Patchstack','WPScan','CVE/NVD','EUVD','JVN','CISA');
     const PROVIDER='WPVulnerability';
 
+    /**
+     * Url.
+     *
+     * @param mixed $value Value.
+     * @return bool
+     */
     public static function url($value): bool
     {
         if (!is_string( $value )||strlen( $value )>512||preg_match( '/[\x00-\x20\x7f]/',$value )) {
@@ -21,6 +33,12 @@ return false;
         $url=wp_parse_url( $value );
         return is_array( $url )&&($url['scheme']??'')==='https'&&!empty( $url['host'] )&&!isset( $url['user'] )&&!isset( $url['pass'] )&&!isset( $url['port'] );
     }
+    /**
+     * Valid.
+     *
+     * @param array $meta Meta.
+     * @return bool
+     */
     public static function valid(array $meta): bool
     {
         return array_keys( $meta )===array('id','engine','provider','hash')&&
@@ -28,6 +46,14 @@ return false;
             is_string( $meta['engine'] )&&preg_match( '/\A[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}\z/D',$meta['engine'] )===1&&
             self::PROVIDER === $meta['provider']&&is_string( $meta['hash'] )&&preg_match( '/\A[a-f0-9]{64}\z/D',$meta['hash'] )===1;
     }
+    /**
+     * Fingerprint.
+     *
+     * @param string $key Key.
+     * @param array  $record Record.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private static function fingerprint(string $key,array $record): string
     {
         unset( $record['integrity']['hash'] );
@@ -38,12 +64,26 @@ throw new \RuntimeException( 'Advisory evidence encoding failed' );
         }
         return hash( 'sha256',$payload );
     }
+    /**
+     * Seal.
+     *
+     * @param string $key Key.
+     * @param array  $record Record.
+     * @return array
+     */
     public static function seal(string $key,array $record): array
     {
         $record['integrity']=array('id'=>'CIID-'.wp_generate_uuid4(),'engine'=>self::ENGINE_VERSION,'provider'=>self::PROVIDER,'hash'=>'');
         $record['integrity']['hash']=self::fingerprint( $key,$record );
         return $record;
     }
+    /**
+     * Status.
+     *
+     * @param string $key Key.
+     * @param array  $record Record.
+     * @return string
+     */
     public static function status(string $key,array $record): string
     {
         if (!isset( $record['integrity'] )) {

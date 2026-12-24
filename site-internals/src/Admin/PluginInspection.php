@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin inspection definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -24,11 +30,27 @@ require_once dirname( __DIR__ ).'/Inspector/ParallelInspectionStore.php';
 /** Separate JSON endpoint; no maintenance mutation, page redesign or UI injection. */
 final class PluginInspection
 {
+    /**
+     * Nonce.
+     *
+     * @param string $op Op.
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $profile Profile.
+     * @param string $token Token.
+     * @return string
+     */
     public static function nonce(string $op,string $file,string $version,string $profile,string $token=''): string
     {
 return 'wpi_plugin_inspect_'.hash( 'sha256',implode( "\n",array($op,$file,$version,$profile,$token) ) );}
 
-    /** Authenticated attachment, never a public filesystem URL. */
+    /**
+     * Authenticated attachment, never a public filesystem URL.
+     *
+     * @param string $file File.
+     * @param string $version Version.
+     * @param string $token Token.
+     */
     private static function download(string $file,string $version,string $token): void
     {
         global $wpdb;
@@ -80,6 +102,9 @@ break;
         exit;
     }
 
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         nocache_headers();

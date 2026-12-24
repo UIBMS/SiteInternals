@@ -1,4 +1,10 @@
 <?php
+/**
+ * Database maintenance view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -11,6 +17,9 @@ use UIBMS\WPInternals\Support\RequestInput;
 require_once dirname( __DIR__ ).'/Diagnostics/DatabaseMaintenance.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseMaintenance as Work;
 
+/**
+ * Database maintenance view class.
+ */
 final class DatabaseMaintenanceView
 {
     const LABELS=array(
@@ -30,13 +39,36 @@ final class DatabaseMaintenanceView
         'optimize'=>array('Optimize table','May rebuild a table and reclaim space; additional disk space and locks may be required.'),
         'repair'=>array('Repair selected table','MyISAM only, after a recent check reports corruption. InnoDB repair is not supported.'),
     );
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
 echo esc_html( (string) $s );}
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string{
 return TextCatalog::get( $s );}
+    /**
+     * Hidden.
+     *
+     * @param string $k K.
+     * @param string $v V.
+     */
     private static function hidden(string $k,string $v): void
     {
 echo '<input type="hidden" name="'.esc_attr( $k ).'" value="'.esc_attr( $v ).'">';}
+    /**
+     * Begin.
+     *
+     * @param string $intent Intent.
+     * @param string $token Token.
+     */
     private static function begin(string $intent,string $token=''): void
     {
         echo '<form method="post" class="wpi-db-maint-form" action="'.esc_url( admin_url( 'admin-post.php' ) ).'">';
@@ -44,10 +76,27 @@ echo '<input type="hidden" name="'.esc_attr( $k ).'" value="'.esc_attr( $v ).'">
 self::hidden( 'wpi_db_intent',$intent );
         self::hidden( 'wpi_nonce',wp_create_nonce( 'wpi_db_maintenance_'.$intent.('' !== $token?'_'.$token:'') ) );
     }
+    /**
+     * Url.
+     *
+     * @return string
+     */
     private static function url(): string{
 return admin_url( 'admin.php?page=wp-internals&wpi_view=database' );}
+    /**
+     * Label.
+     *
+     * @param string $op Op.
+     * @return string
+     */
     private static function label(string $op): string{
 return TextCatalog::get( self::LABELS[$op][0]??'Unknown operation' );}
+    /**
+     * Message.
+     *
+     * @param string $code Code.
+     * @return string
+     */
     private static function message(string $code): string
     {
         return TextCatalog::get(
@@ -71,6 +120,9 @@ return TextCatalog::get( self::LABELS[$op][0]??'Unknown operation' );}
             'unavailable'=>'Database operation unavailable. No success is assumed.',)[$code]??'Operation not verified.'
         );
     }
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!Work::permitted()) {
@@ -118,6 +170,11 @@ $result=$code;
         require_once __DIR__.'/Navigation.php';
 Navigation::complete( self::url().'&wpi_db_result='.$result.(isset( $r )&&is_array( $r )?'&wpi_db_record='.$r['token']:'') );
     }
+    /**
+     * Choices.
+     *
+     * @param array $keys Keys.
+     */
     private static function choices(array $keys): void
     {
         foreach ($keys as $op) {
@@ -125,8 +182,14 @@ Navigation::complete( self::url().'&wpi_db_result='.$result.(isset( $r )&&is_arr
 <?php
         }
     }
-    /** Display only the current bounded preview or retained, verified operation.
-     * A missing record is unknown, never a zero count or a clean database. */
+    /**
+     * Display only the current bounded preview or retained, verified operation.
+     * A missing record is unknown, never a zero count or a clean database.
+     *
+     * @param array|null $plan Plan.
+     * @param array|null $last Last.
+     * @return array
+     */
     private static function cleanupStatus(?array $plan,?array $last): array
     {
         if ($plan) {
@@ -162,6 +225,11 @@ $requested=$last['requested'];
             ));
         return array('state'=>$state,'text'=>$label,'at'=>$last['at']);
     }
+    /**
+     * Next window.
+     *
+     * @param array $r R.
+     */
     private static function nextWindow(array $r): void
     {
         self::begin( 'preview' );
@@ -172,6 +240,13 @@ self::hidden( $k,$v );
         <button type="submit"><?php self::e( __( 'Preview next window', 'site-internals' ) ); ?></button></form>
         <?php
     }
+    /**
+     * Cleanup rows.
+     *
+     * @param array|null $plan Plan.
+     * @param array      $history History.
+     * @param array|null $record Record.
+     */
     private static function cleanupRows(?array $plan,array $history,?array $record): void
     {
         $latest=array();
@@ -230,6 +305,9 @@ self::preview( $active );}
         <?php } ?></div>
         <?php
     }
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         ?>
@@ -303,6 +381,11 @@ self::preview( $plan );}
         </section>
         <?php
     }
+    /**
+     * Preview.
+     *
+     * @param array $p P.
+     */
     private static function preview(array $p): void
     {
         try {
@@ -397,6 +480,12 @@ self::hidden( 'wpi_db_token',$p['token'] );
         </section>
         <?php
     }
+    /**
+     * History.
+     *
+     * @param array $rows Rows.
+     * @param bool  $open Open.
+     */
     private static function history(array $rows,bool $open=false): void
     {
         ?>

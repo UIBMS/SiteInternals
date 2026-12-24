@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspection analysis cache definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -11,17 +17,50 @@ final class InspectionAnalysisCache
 {
     const TTL = 3600;
     const MAX_ENTRY = 16384; // 4096 slots x 16 KiB, at most 64 MiB per installation.
+    /**
+     * Dir.
+     *
+     * @var mixed
+     */
     private $dir;
+    /**
+     * Secret.
+     *
+     * @var mixed
+     */
     private $secret;
+    /**
+     * Initialize the instance.
+     *
+     * @param string $root Root.
+     * @param string $secret Secret.
+     */
     public function __construct( string $root, string $secret )
     {
         $this->dir = InspectionScratch::directory( $root . '/analysis-cache' );
         $this->secret = $secret;
     }
+    /**
+     * Key.
+     *
+     * @param string   $plugin Plugin.
+     * @param string   $path Path.
+     * @param string   $digest Digest.
+     * @param int|null $minimum Minimum.
+     * @param int|null $wp_minimum Wp minimum.
+     * @return string
+     */
     public static function key( string $plugin, string $path, string $digest, ?int $minimum = null, ?int $wp_minimum = null ): string
     {
         return hash( 'sha256',implode( "\0",array($plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string) $minimum,(string) $wp_minimum) ) );
     }
+    /**
+     * Path.
+     *
+     * @param string $key Key.
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     private function path( string $key ): string
     {
         if ( ! preg_match( '/\A[a-f0-9]{64}\z/D',$key )) {
@@ -29,6 +68,13 @@ throw new \RuntimeException( 'Invalid analysis key' );
         }
         return $this->dir . '/' . substr( $key,0,3 ) . '.json';
     }
+    /**
+     * Get.
+     *
+     * @param string $key Key.
+     * @param string $relative Relative.
+     * @return array|null
+     */
     public function get( string $key, string $relative ): ?array
     {
         $h = null;
@@ -85,6 +131,13 @@ return null;
             }
         }
     }
+    /**
+     * Put.
+     *
+     * @param string $key Key.
+     * @param array  $facts Facts.
+     * @param array  $rows Rows.
+     */
     public function put( string $key, array $facts, array $rows ): void
     {
         $h = null;
@@ -119,7 +172,11 @@ return;
             }
         }
     }
-    /** Explicit reset: only known disposable cache slots. Reject unsafe paths. */
+    /**
+     * Explicit reset: only known disposable cache slots. Reject unsafe paths.
+     *
+     * @throws \RuntimeException On failure.
+     */
     public function clear(): void
     {
         $entries = scandir( $this->dir );
@@ -144,7 +201,11 @@ throw new \RuntimeException( 'Analysis cache reset failed' );
 throw new \RuntimeException( 'Analysis cache reset unconfirmed' );
         }
     }
-    /** Expired entries are removed during an explicit scan. Slot collisions are normal misses. */
+    /**
+     * Expired entries are removed during an explicit scan. Slot collisions are normal misses.
+     *
+     * @return bool
+     */
     public function prune(): bool
     {
         $entries = @scandir( $this->dir );

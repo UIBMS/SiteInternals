@@ -1,4 +1,10 @@
 <?php
+/**
+ * Service definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -9,8 +15,16 @@ require_once __DIR__ . '/Engine.php';
 require_once __DIR__ . '/Storage.php';
 require_once __DIR__ . '/CoreAccess.php';
 
+/**
+ * Service class.
+ */
 final class Service
 {
+    /**
+     * Read.
+     *
+     * @return array
+     */
     public static function read(): array
     {
         if (!current_user_can( 'manage_options' )) {
@@ -26,6 +40,14 @@ final class Service
         }
     }
 
+    /**
+     * Run.
+     *
+     * @param string $group Group.
+     * @param string $choice Choice.
+     * @param string $scanId Scan id.
+     * @return string
+     */
     public static function run(string $group = 'runtime',string $choice='',string $scanId=''): string
     {
         if (strpos( $group,'core_audit_' )===0) {

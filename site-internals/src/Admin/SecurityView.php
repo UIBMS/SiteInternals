@@ -1,4 +1,10 @@
 <?php
+/**
+ * Security view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,6 +21,11 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Single-page, native opt-in security controls. Shared optimizer presentation. */
 final class SecurityView
 {
+    /**
+     * Catalogue.
+     *
+     * @return array
+     */
     public static function catalogue(): array
     {
         return array(
@@ -58,12 +69,22 @@ final class SecurityView
         );
     }
 
+    /**
+     * Fields.
+     *
+     * @param array  $state State.
+     * @param string $operation Operation.
+     * @param string $id Id.
+     */
     private static function fields(array $state,string $operation,string $id=''): void
     {
         ?><input type="hidden" name="action" value="wpi_security"><input type="hidden" name="wpi_security_action" value="<?php echo esc_attr( $operation ); ?>"><input type="hidden" name="wpi_security_id" value="<?php echo esc_attr( $id ); ?>"><input type="hidden" name="wpi_security_revision" value="<?php echo esc_attr( Policy::revision( $state ) ); ?>">
         <?php
         wp_nonce_field( 'wpi_security','wpi_security_nonce',false );
     }
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!Policy::allowed()) {
@@ -88,6 +109,12 @@ $item.='&wpi_security_kind='.$op;
         }
         Navigation::complete( admin_url( 'admin.php?page=wp-internals&wpi_view=security&wpi_security_result='.$result.$item ) );
     }
+    /**
+     * Server message.
+     *
+     * @param string $status Status.
+     * @return string
+     */
     private static function serverMessage(string $status): string
     {
         $messages=array(
@@ -107,6 +134,14 @@ $item.='&wpi_security_kind='.$op;
         );
         return $messages[$status]??'';
     }
+    /**
+     * Explanation.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @param bool   $intact Intact.
+     * @return string
+     */
     private static function explanation(string $id,array $state,bool $intact): string
     {
         if (isset( Policy::ALIASES[$id] )||in_array( $id,Policy::HOST,true )) {
@@ -135,6 +170,11 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
         }
         return '';
     }
+    /**
+     * Render.
+     *
+     * @param callable $icon Icon.
+     */
     public static function render(callable $icon): void
     {
         $allowed=Policy::allowed();

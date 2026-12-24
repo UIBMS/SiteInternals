@@ -1,4 +1,10 @@
 <?php
+/**
+ * Progressive portable worker definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -26,7 +32,17 @@ final class ProgressivePortableWorker
     private const HEADER_BYTES = 8192; // Native WordPress plugin header window.
     private const DISCOVERY_SLICE = 64;
     private const VERIFY_SLICE = 256;
+    /**
+     * Until.
+     *
+     * @var mixed
+     */
     private $until;
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool
     {
         foreach (array('hash','hrtime','memory_get_usage','ini_get','fopen','fstat','fread','fclose','lstat','realpath','opendir','readdir','closedir') as $f) {
@@ -36,6 +52,13 @@ return false;
         }
         return PHP_INT_SIZE >= 8 && NativeStandards::available();
     }
+    /**
+     * Need.
+     *
+     * @param bool   $ok Ok.
+     * @param string $why Why.
+     * @throws InspectionWorkerFailure On failure.
+     */
     private static function need( bool $ok, string $why ): void
     {
         if ($ok) {
@@ -54,22 +77,47 @@ return;
                 throw new InspectionWorkerFailure( 'failed' );
         }
     }
+    /**
+     * Relative.
+     *
+     * @param string $path Path.
+     * @return bool
+     */
     public static function relative( string $path ): bool
     {
         return '' !== $path && strlen( $path ) <= 4096 && preg_match( '//u',$path ) === 1 && ! preg_match( '/[\x00-\x1f\x7f\\\\]/',$path )
             && ! array_intersect( explode( '/',$path ),array('','.','..') );
     }
+    /**
+     * Meta.
+     *
+     * @param array $s S.
+     * @return array
+     */
     private static function meta( array $s ): array
     {
 $out = array();
 foreach (array('dev','ino','mode','size','mtime','ctime','uid','gid','nlink') as $k) {
 $out[ $k ] = $s[ $k ];
     }return $out;}
+    /**
+     * Canonical.
+     *
+     * @param string $path Path.
+     * @return bool
+     */
     private static function canonical( string $path ): bool
     {
 clearstatcache( true,$path );
 $r = realpath( $path );
 return is_string( $r ) && str_replace( '\\','/',$r ) === $path;}
+    /**
+     * Path.
+     *
+     * @param array  $target Target.
+     * @param string $relative Relative.
+     * @return string
+     */
     private static function path( array $target, string $relative ): string
     {
         if ( $target['single'] ) {
@@ -80,6 +128,14 @@ $p = $target['scope'] . ('' === $relative ? '' : '/' . $relative);}
             self::need( self::canonical( $p ),'stale' );
 return $p;
     }
+    /**
+     * Entry.
+     *
+     * @param string $path Path.
+     * @param string $kind Kind.
+     * @param array  $stat Stat.
+     * @return array
+     */
     private static function entry( string $path, string $kind, array $stat ): array
     {
 return array(
@@ -93,6 +149,12 @@ return array(
         'verify_offset' => 0,
         'verify_digest' => null,
     );}
+    /**
+     * Root.
+     *
+     * @param array $target Target.
+     * @return array
+     */
     public function root( array $target ): array
     {
         $p = $target['scope'];
@@ -104,8 +166,22 @@ self::need( 1 === $s['nlink'],'unsupported' );
         }
         return self::entry( $target['single'] ? basename( $p ) : '',$kind,$s );
     }
+    /**
+     * Remaining.
+     *
+     * @return bool
+     */
     private function remaining(): bool{
 return hrtime( true ) < $this->until;}
+    /**
+     * Directory.
+     *
+     * @param array                $target Target.
+     * @param array                $e E.
+     * @param array                $job Job.
+     * @param ProgressiveWorkStore $store Store.
+     * @return bool
+     */
     private function directory( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
     {
         $p = self::path( $target,$e['path'] );
@@ -158,6 +234,11 @@ if ($done) {
 --$job['dirs_pending'];
         }return $done;
     }
+    /**
+     * Memory limit.
+     *
+     * @return int
+     */
     private static function memoryLimit(): int
     {
         $v = trim( (string) ini_get( 'memory_limit' ) );
@@ -177,7 +258,12 @@ return 0;
             )[ strtoupper( $m[2] ) ]
         );
     }
-    /** Conservative token-array peak estimate; single-source exceptions are disclosed, not whole-package cutoffs. */
+    /**
+     * Conservative token-array peak estimate; single-source exceptions are disclosed, not whole-package cutoffs.
+     *
+     * @param int $size Size.
+     * @return bool
+     */
     private static function fits( int $size ): bool
     {
         $limit = self::memoryLimit();
@@ -185,6 +271,14 @@ $free = PHP_INT_MAX === $limit ? self::UNBOUNDED_HOST_HEADROOM : max( 0,$limit -
         $headroom = max( 0,$free - self::MEMORY_RESERVE );
         return $headroom >= self::MINIMUM_HEADROOM && $size >= 0 && $size <= intdiv( $headroom,self::TOKEN_MEMORY_FACTOR );
     }
+    /**
+     * Read.
+     *
+     * @param array $target Target.
+     * @param array $e E.
+     * @param bool  $full Full.
+     * @return string
+     */
     private static function read( array $target, array $e, bool $full ): string
     {
         $p = self::path( $target,$e['path'] );
@@ -253,6 +347,13 @@ return $data;
         return $digest;
     }
 
+    /**
+     * Header.
+     *
+     * @param string $data Data.
+     * @param string $key Key.
+     * @return string
+     */
     private static function header( string $data, string $key ): string
     {
         $data = str_replace( "\r","\n",substr( $data,0,self::HEADER_BYTES ) );
@@ -302,7 +403,12 @@ return $data;
         }
     }
 
-    /** Verify every dependency digest before any assessment is committed. */
+    /**
+     * Verify every dependency digest before any assessment is committed.
+     *
+     * @param array $target Target.
+     * @param array $entry Entry.
+     */
     private function verify_dependencies( array $target, array $entry ): void {
         foreach ( $entry['dependencies'] ?? array() as $relative => $digest ) {
             $path = self::path( $target, $relative );
@@ -311,6 +417,16 @@ return $data;
             self::need( is_string( $digest ) && hash_equals( $digest, self::source_digest( $target, self::entry( $relative, 'file', $stat ) ) ), 'stale' );
         }
     }
+    /**
+     * File.
+     *
+     * @param array                $target Target.
+     * @param array                $e E.
+     * @param array                $job Job.
+     * @param ProgressiveWorkStore $store Store.
+     * @throws InspectionWorkerFailure On failure.
+     * @return bool
+     */
     private function file( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
     {
         $fits = self::fits( $e['meta']['size'] );
@@ -389,6 +505,13 @@ $cache->put( $key,$facts,$findings );
 $job['bytes'] += $e['meta']['size'];
             return true;
     }
+    /**
+     * Validate.
+     *
+     * @param array $target Target.
+     * @param array $e E.
+     * @return bool
+     */
     private function validate( array $target, array &$e ): bool
     {
         $p = self::path( $target,$e['path'] );
@@ -431,6 +554,13 @@ self::need( $e['verify_offset'] === $e['offset'] && hash_equals( $e['digest'],$d
         }
         return $done;
     }
+    /**
+     * Advance.
+     *
+     * @param array                $target Target.
+     * @param array                $job Job.
+     * @param ProgressiveWorkStore $store Store.
+     */
     public function advance( array $target, array &$job, ProgressiveWorkStore $store ): void
     {
         self::need( PHP_Compatibility::version_id( (string) ($target['requires_php'] ?? '') ) === ($job['php_minimum'] ?? null),'stale' );

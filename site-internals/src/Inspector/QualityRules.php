@@ -1,4 +1,10 @@
 <?php
+/**
+ * Quality rules definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -17,7 +23,15 @@ final class QualityRules
     'YEAR_IN_SECONDS' => 31536000,
     );
 
-    /** Bounded arithmetic on numeric literals and known WordPress durations only. */
+    /**
+     * Bounded arithmetic on numeric literals and known WordPress durations only.
+     *
+     * @param array $tokens Tokens.
+     * @param int   $index Index.
+     * @param int   $priority Priority.
+     * @param int   $depth Depth.
+     * @return float|null
+     */
     private static function number( array $tokens, int &$index, int $priority = 0, int $depth = 0 ): ?float
     {
         if ($depth > 16 || ! isset( $tokens[ $index ] )) {
@@ -72,6 +86,12 @@ return null;
         return $value;
     }
 
+    /**
+     * Duration.
+     *
+     * @param array $parts Parts.
+     * @return float|null
+     */
     private static function duration( array $parts ): ?float
     {
         if (count( $parts ) > 48) {
@@ -82,6 +102,12 @@ return null;
         return count( $parts ) === $i ? $n : null;
     }
 
+    /**
+     * Literal.
+     *
+     * @param array $parts Parts.
+     * @return mixed
+     */
     private static function literal( array $parts )
     {
         if (count( $parts ) !== 1) {
@@ -99,6 +125,14 @@ return null;
         return array_key_first( array(substr( $s,1,-1 ) => true) );
     }
 
+    /**
+     * Inspect.
+     *
+     * @param string $code Code.
+     * @param string $file File.
+     * @param array  $facts Facts.
+     * @return array
+     */
     public static function inspect( string $code, string $file, array &$facts ): array
     {
         $facts = array(
@@ -320,6 +354,14 @@ continue;
         }
     }
 
+    /**
+     * Segments.
+     *
+     * @param array $parts Parts.
+     * @param array $matching Matching.
+     * @param int   $open Open.
+     * @return array
+     */
     private static function segments( array &$parts, array &$matching, int $open ): array
     {
         $out = array();

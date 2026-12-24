@@ -1,4 +1,10 @@
 <?php
+/**
+ * Navigation definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,9 +21,20 @@ final class Navigation
 {
     const MAX_HTML=8388608;
     const VIEWS=array('overview','core','database','runtime','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','security','plugins','report');
+    /**
+     * Requested.
+     *
+     * @return bool
+     */
     public static function requested(): bool
     {
 return (RequestInput::server( 'HTTP_X_WPI_NAVIGATION','' ))==='1';}
+    /**
+     * View.
+     *
+     * @param array $query Query.
+     * @return string|null
+     */
     public static function view(array $query): ?string
     {
         if (($query['page']??null)!=='wp-internals') {
@@ -31,6 +48,13 @@ return null;
         $view=$query['wpi_view']??'overview';
         return is_string( $view )&&in_array( $view,self::VIEWS,true )?$view:null;
     }
+    /**
+     * Direct post.
+     *
+     * @param string $view View.
+     * @param array  $post Post.
+     * @return bool
+     */
     public static function directPost(string $view,array $post): bool
     {
         // Only existing same-screen native forms. Their own capability and
@@ -49,6 +73,11 @@ return in_array( $post['wpi_settings_action']??null,array('save','restore','save
         }
         return false;
     }
+    /**
+     * Serve.
+     *
+     * @param callable $render Render.
+     */
     public static function serve(callable $render): void
     {
         if (!self::requested()) {
@@ -87,9 +116,14 @@ return;
         }
         wp_send_json_success( array('html'=>$html,'version'=>Menu::VERSION) );
     }
-    /** Called only after original native handlers check method/capability/nonce
+    /**
+     * Called only after original native handlers check method/capability/nonce
      * and execute the single explicitly requested action. The destination is
-     * built by the handler, never supplied by a browser field. */
+     * built by the handler, never supplied by a browser field.
+     *
+     * @param string $url Url.
+     * @param array  $metadata Metadata.
+     */
     public static function complete(string $url,array $metadata=array()): void
     {
         if (self::requested()) {

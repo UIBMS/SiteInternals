@@ -1,4 +1,10 @@
 <?php
+/**
+ * Collector definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Automation;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,9 +18,18 @@ use UIBMS\WPInternals\Diagnostics\DatabaseCheck;
 use UIBMS\WPInternals\Diagnostics\RuntimeCheck;
 use UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics;
 
+/**
+ * Collector class.
+ */
 final class Collector
 {
-    /** Use the manual writer locks in compatible order without touching existing storage. */
+    /**
+     * Use the manual writer locks in compatible order without touching existing storage.
+     *
+     * @param mixed    $db Db.
+     * @param callable $work Work.
+     * @return mixed
+     */
     public static function exclusive($db,callable $work)
     {
         $prefix=$db->prefix;
@@ -50,6 +65,11 @@ $db->get_var( $db->prepare( 'SELECT RELEASE_LOCK(%s)',$lock ) );
 $db->suppress_errors( $previous );}
         }
     }
+    /**
+     * Context.
+     *
+     * @return string|null
+     */
     public static function context(): ?string
     {
         // WP-CLI cron commands may define DOING_CRON too; distinguish the SAPI.
@@ -61,6 +81,15 @@ return 'cron';
         }
         return null;
     }
+    /**
+     * Collect.
+     *
+     * @param mixed  $db Db.
+     * @param string $profile Profile.
+     * @param array  $grant Grant.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function collect($db,string $profile,array $grant): array
     {
         if (self::context()===null||!isset( State::PROFILES[$profile] )||!Grant::valid( $grant )) {

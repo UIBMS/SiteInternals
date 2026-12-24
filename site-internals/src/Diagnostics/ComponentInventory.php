@@ -1,4 +1,10 @@
 <?php
+/**
+ * Component inventory definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,11 +18,39 @@ use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 final class ComponentInventory
 {
     const HEADER_CAP=200;
+    /**
+     * Start.
+     *
+     * @var mixed
+     */
     private $start;
+    /**
+     * Memory.
+     *
+     * @var mixed
+     */
     private $memory;
+    /**
+     * Queries.
+     *
+     * @var mixed
+     */
     private $queries;
+    /**
+     * Headers.
+     *
+     * @var mixed
+     */
     private $headers=0;
+    /**
+     * Complete.
+     *
+     * @var mixed
+     */
     private $complete=true;
+    /**
+     * Initialize the instance.
+     */
     public function __construct()
     {
         global $wpdb;
@@ -24,14 +58,30 @@ final class ComponentInventory
 $this->memory=memory_get_usage();
 $this->queries=(int) ($wpdb->num_queries??0);
     }
+    /**
+     * Budget.
+     *
+     * @return bool
+     */
     public function budget(): bool
     {
         global $wpdb;
         return (hrtime( true )-$this->start)/1000000<470&&memory_get_usage()-$this->memory<900000&&
             (int) ($wpdb->num_queries??0)-$this->queries<18;
     }
+    /**
+     * Complete.
+     *
+     * @return bool
+     */
     public function complete(): bool {
 return $this->complete;}
+    /**
+     * Version.
+     *
+     * @param mixed $s S.
+     * @return string
+     */
     public static function version($s): string
     {
         if (!is_string( $s )||strlen( $s )>64||!preg_match( '/\A[0-9]+(?:\.[0-9]+){0,4}(?:[-+._][A-Za-z0-9][A-Za-z0-9.+_-]{0,40})?\z/D',$s )) {
@@ -39,9 +89,22 @@ return '';
         }
         return $s;
     }
+    /**
+     * Stable.
+     *
+     * @param mixed $s S.
+     * @return bool
+     */
     public static function stable($s): bool
     {
 return is_string( $s )&&strlen( $s )<=40&&preg_match( '/\A[0-9]{1,6}(?:\.[0-9]{1,6}){0,3}\z/D',$s )===1;}
+    /**
+     * Display.
+     *
+     * @param mixed  $s S.
+     * @param string $fallback Fallback.
+     * @return string
+     */
     private static function display($s,string $fallback): string
     {
         if (!is_string( $s )||strlen( $s )>96||!preg_match( '/\A[\p{L}\p{N} .,_()+&!:-]{1,96}\z/uD',$s )) {
@@ -49,6 +112,12 @@ return substr( $fallback,0,96 );
         }
         return $s;
     }
+    /**
+     * Roots.
+     *
+     * @param string $kind Kind.
+     * @return array
+     */
     public static function roots(string $kind): array
     {
         if ('plugin' === $kind) {
@@ -80,6 +149,14 @@ return array();
         }
         return $out;
     }
+    /**
+     * Header.
+     *
+     * @param string $root Root.
+     * @param string $id Id.
+     * @param string $kind Kind.
+     * @return array|null
+     */
     private function header(string $root,string $id,string $kind): ?array
     {
         if ($this->headers>=self::HEADER_CAP||!$this->budget()) {
@@ -125,7 +202,13 @@ break;}
         }
         return $row;
     }
-    /** Read one installed plugin header, without executing it or walking its directory. */
+    /**
+     * Read one installed plugin header, without executing it or walking its directory.
+     *
+     * @param string $id Id.
+     * @param string $version Version.
+     * @return array|null
+     */
     public function installedPluginHeader(string $id,string $version): ?array
     {
         if (!FS::relative( $id )||substr( $id,-4 )!=='.php'||!self::stable( $version )) {
@@ -139,8 +222,13 @@ return null;
         return null !== $row&&$row['version']===$version&&$this->complete()?$row:null;
     }
 
-    /** Revalidate one metadata identity without traversing its directory.
-     * Only the recorded header is read; no vendor code is loaded. */
+    /**
+     * Revalidate one metadata identity without traversing its directory.
+     * Only the recorded header is read; no vendor code is loaded.
+     *
+     * @param array $row Row.
+     * @return bool
+     */
     public function verifyHeader(array $row): bool
     {
         $kind=$row['kind']??'';

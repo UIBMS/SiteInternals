@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core audit definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -10,6 +16,9 @@ require_once __DIR__.'/CoreCronObservation.php';
 /** Fixed native observations. No repair, arbitrary filesystem path, SQL or endpoint. */
 require_once __DIR__.'/CoreAccess.php';
 
+/**
+ * Core audit class.
+ */
 final class CoreAudit implements Check
 {
     const CATEGORIES=array(
@@ -20,27 +29,87 @@ final class CoreAudit implements Check
     );
     const QUICK_A=array('core.audit_version','core.audit_installation','core.audit_configuration','core.audit_permissions','core.audit_security','core.audit_maintenance');
     const QUICK_B=array('core.audit_cron','core.audit_urls','core.audit_functionality','core.audit_roles','core.audit_multisite');
+    /**
+     * Id.
+     *
+     * @var mixed
+     */
     private $id;
+    /**
+     * Cron details.
+     *
+     * @var mixed
+     */
     private $cronDetails=null;
+    /**
+     * Cron observation.
+     *
+     * @var mixed
+     */
     private $cronObservation=null;
+    /**
+     * Cron observation.
+     *
+     * @return array|null
+     */
     public function cronObservation(): ?array {
  return $this->cronObservation; }
+    /**
+     * Cron details.
+     *
+     * @return array|null
+     */
     public function cronDetails(): ?array {
  return $this->cronDetails; }
+    /**
+     * Initialize the instance.
+     *
+     * @param string $id Id.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct(string $id)
     {
         if (!in_array( $id,self::CATEGORIES,true ) || in_array( $id,array('core.audit_integrity','core.audit_vulnerabilities'),true )) {
 throw new \InvalidArgumentException( 'Unknown local audit' ); }
         $this->id=$id;
     }
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
  return $this->id; }
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool {
  return current_user_can( 'manage_options' ); }
+    /**
+     * Network access.
+     *
+     * @return bool
+     */
     public static function networkAccess(): bool {
  return CoreAccess::network(); }
+    /**
+     * Flag.
+     *
+     * @param string $name Name.
+     * @return bool
+     */
     private static function flag(string $name): bool {
  return defined( $name ) && (bool) constant( $name ); }
+    /**
+     * Bounded int.
+     *
+     * @param mixed $v V.
+     * @param int   $min Min.
+     * @param int   $max Max.
+     * @return int|null
+     */
     private static function boundedInt($v,int $min,int $max): ?int
     {
         if (is_int( $v )) {
@@ -50,13 +119,32 @@ return null; }
         $n=(int) $v;
 return $n>=$min && $n<=$max ? $n : null;
     }
+    /**
+     * Result.
+     *
+     * @param array  $e E.
+     * @param string $code Code.
+     * @param string $status Status.
+     * @param string $confidence Confidence.
+     * @return Finding
+     */
     private function result(array $e,string $code='core_audit_observed',string $status='information',string $confidence='limited'): Finding
     {
  return new Finding( $this->id,$status,$code,'wordpress','site',$confidence,$e ); }
+    /**
+     * Blocked.
+     *
+     * @return Finding
+     */
     private function blocked(): Finding {
  return $this->result( array(),'core_audit_network_restricted','restricted','unknown' ); }
 
-    /** Compare effective URL settings without retaining addresses, credentials or paths. */
+    /**
+     * Compare effective URL settings without retaining addresses, credentials or paths.
+     *
+     * @param mixed $url Url.
+     * @return array|null
+     */
     private static function address($url): ?array
     {
         if (!is_string( $url ) || strlen( $url )>2048) {
@@ -66,7 +154,11 @@ return null; }
 return null; }
         return $p;
     }
-    /** Only metadata from fixed paths. Paths and ownership IDs never leave memory. */
+    /**
+     * Only metadata from fixed paths. Paths and ownership IDs never leave memory.
+     *
+     * @return array
+     */
     private static function installationPaths(): array
     {
         $root=rtrim( ABSPATH,'/\\' ).DIRECTORY_SEPARATOR;
@@ -74,6 +166,11 @@ return null; }
             'plugins'=>WP_PLUGIN_DIR,'themes'=>function_exists( 'get_theme_root' )?get_theme_root():WP_CONTENT_DIR.'/themes',
             'mu_plugins'=>defined( 'WPMU_PLUGIN_DIR' )?WPMU_PLUGIN_DIR:WP_CONTENT_DIR.'/mu-plugins',);
     }
+    /**
+     * Config file.
+     *
+     * @return string|null
+     */
     private static function configFile(): ?string
     {
         foreach (array(ABSPATH.'wp-config.php',dirname( rtrim( ABSPATH,'/\\' ) ).'/wp-config.php') as $path) {
@@ -83,7 +180,11 @@ return $path; }
         return null;
     }
 
-    /** Bounded current cron inventory. No event argument values or custom hook identifiers retained. */
+    /**
+     * Bounded current cron inventory. No event argument values or custom hook identifiers retained.
+     *
+     * @return array
+     */
     public static function cronInventory(): array
     {
         $cron=function_exists( '_get_cron_array' )?_get_cron_array():false;
@@ -157,6 +258,12 @@ $metrics['same_hook_time_events']+=$same-1; }
         return array($metrics,$details,$observations);
     }
 
+    /**
+     * Run.
+     *
+     * @throws \LogicException On failure.
+     * @return Finding
+     */
     public function run(): Finding
     {
         switch ($this->id) {

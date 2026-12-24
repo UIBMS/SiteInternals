@@ -1,4 +1,10 @@
 <?php
+/**
+ * Optimization resources definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -13,11 +19,22 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Authorized, bounded published-content lookup for the Core scope picker. */
 final class OptimizationResources
 {
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )&&!is_multisite();
     }
 
+    /**
+     * Pages.
+     *
+     * @param string $search Search.
+     * @return array
+     */
     public static function pages(string $search=''): array
     {
         $posts=get_posts(
@@ -42,6 +59,9 @@ $rows[]=array('value'=>(string) $post->ID,'label'=>($post->post_title?$post->pos
         return $rows;
     }
 
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!self::permitted()) {

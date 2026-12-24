@@ -1,4 +1,10 @@
 <?php
+/**
+ * Monitoring preferences definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -24,11 +30,27 @@ final class MonitoringPreferences
         'database_chart_samples'=>array('default'=>60,'choices'=>array(12,30,60)),
     );
 
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
 return TextCatalog::get( $s );}
+    /**
+     * E.
+     *
+     * @param mixed $s S.
+     */
     private static function e($s): void {
 echo esc_html( (string) $s );}
 
+    /**
+     * Defaults.
+     *
+     * @return array
+     */
     public static function defaults(): array
     {
         $display=array();
@@ -39,10 +61,23 @@ $display[$key]=$option['default'];
             array('php'=>array('live'=>false,'interval'=>30));
     }
 
+    /**
+     * Valid interval.
+     *
+     * @param mixed $n N.
+     * @return bool
+     */
     public static function validInterval($n): bool
     {
  return is_int( $n )&&$n>=1&&$n<=self::MAX_INTERVAL; }
 
+    /**
+     * Profile.
+     *
+     * @param mixed $value Value.
+     * @param array $defaults Defaults.
+     * @return array
+     */
     private static function profile($value,array $defaults): array
     {
         if (!is_array( $value )) {
@@ -62,6 +97,12 @@ $defaults[$key]=$value[$key];
         return $defaults;
     }
 
+    /**
+     * Normalize.
+     *
+     * @param mixed $saved Saved.
+     * @return array
+     */
     public static function normalize($saved): array
     {
         $d=self::defaults();
@@ -70,11 +111,22 @@ $defaults[$key]=$value[$key];
         return self::profile( $saved,$d )+array('php'=>$php);
     }
 
+    /**
+     * Infrastructure.
+     *
+     * @param mixed $saved Saved.
+     * @return array
+     */
     public static function infrastructure($saved): array
     {
         return array_intersect_key( self::normalize( $saved ),array('live'=>true,'interval'=>true,'missing_open'=>true) );
     }
 
+    /**
+     * Read.
+     *
+     * @return array
+     */
     public static function read(): array
     {
         if (!Settings::infrastructureAllowed()||!function_exists( 'get_user_option' )) {
@@ -83,6 +135,14 @@ return self::defaults();
         return self::normalize( get_user_option( self::KEY ) );
     }
 
+    /**
+     * Parse profile.
+     *
+     * @param array  $post Post.
+     * @param string $durationPrefix Duration prefix.
+     * @param string $liveKey Live key.
+     * @return array|null
+     */
     private static function parseProfile(array $post,string $durationPrefix,string $liveKey): ?array
     {
         $n=array();
@@ -101,6 +161,12 @@ return null;
         return array('live'=>'1' === $live,'interval'=>$interval);
     }
 
+    /**
+     * Parse infrastructure.
+     *
+     * @param array $post Post.
+     * @return array|null
+     */
     public static function parseInfrastructure(array $post): ?array
     {
         $p=self::parseProfile( $post,'wpi_duration_','wpi_default_live' );
@@ -111,8 +177,14 @@ return null;
         return $p+array('missing_open'=>'1' === $display);
     }
 
-    /** Old open settings forms without PHP fields preserve the saved PHP profile.
-     * A partial/malformed new profile rejects the entire save. */
+    /**
+     * Old open settings forms without PHP fields preserve the saved PHP profile.
+     * A partial/malformed new profile rejects the entire save.
+     *
+     * @param array $post Post.
+     * @param array $current Current.
+     * @return array|null
+     */
     public static function parse(array $post,array $current): ?array
     {
         $infra=self::parseInfrastructure( $post );
@@ -148,6 +220,12 @@ return null;
         return $infra+$display+array('php'=>$php);
     }
 
+    /**
+     * Duration text.
+     *
+     * @param int $seconds Seconds.
+     * @return string
+     */
     public static function durationText(int $seconds): string
     {
         $h=intdiv( $seconds,3600 );
@@ -178,6 +256,14 @@ $parts[]=sprintf(
         return implode( ' ',$parts );
     }
 
+    /**
+     * Duration.
+     *
+     * @param int    $seconds Seconds.
+     * @param string $prefix Prefix.
+     * @param bool   $named Named.
+     * @param string $fieldPrefix Field prefix.
+     */
     public static function duration(int $seconds,string $prefix,bool $named=false,string $fieldPrefix='wpi_duration_'): void
     {
         $units=array('hours'=>array(intdiv( $seconds,3600 ),self::MAX_HOURS,'Hours','hr'),

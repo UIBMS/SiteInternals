@@ -1,4 +1,10 @@
 <?php
+/**
+ * Parallel inspection store definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Inspector;
 
 if ( ! defined( 'ABSPATH' )) {
@@ -17,26 +23,113 @@ use UIBMS\WPInternals\Diagnostics\ComponentAccess;
  */
 final class ParallelInspectionStore implements ProgressiveWorkStore
 {
+    /**
+     * Db.
+     *
+     * @var mixed
+     */
     private $db;
+    /**
+     * Table.
+     *
+     * @var mixed
+     */
     private $table;
+    /**
+     * Sessions.
+     *
+     * @var mixed
+     */
     private $sessions;
+    /**
+     * Scores.
+     *
+     * @var mixed
+     */
     private $scores;
+    /**
+     * Key.
+     *
+     * @var mixed
+     */
     private $key;
+    /**
+     * Lock.
+     *
+     * @var mixed
+     */
     private $lock;
+    /**
+     * Site scope.
+     *
+     * @var mixed
+     */
     private $siteScope;
+    /**
+     * Root.
+     *
+     * @var mixed
+     */
     private $root;
+    /**
+     * Job.
+     *
+     * @var mixed
+     */
     private $job;
+    /**
+     * Spool.
+     *
+     * @var mixed
+     */
     private $spool;
+    /**
+     * Cache.
+     *
+     * @var mixed
+     */
     private $cache;
+    /**
+     * Cache secret.
+     *
+     * @var mixed
+     */
     private $cacheSecret;
+    /**
+     * Report failed.
+     *
+     * @var mixed
+     */
     private $reportFailed = false;
+    /**
+     * Completed report.
+     *
+     * @var mixed
+     */
     private $completedReport = false;
+    /**
+     * Report fault.
+     *
+     * @var mixed
+     */
     private $reportFault = '';
+    /**
+     * Report location.
+     *
+     * @var mixed
+     */
     private $report_location = null;
     private const GATE = '0000000000000000000000000000000000000000000000000000000000000000';
     private const READY = '{"state":"ready"}';
     private const PENDING = '{"state":"reset_pending"}';
 
+    /**
+     * Initialize the instance.
+     *
+     * @param mixed  $db Db.
+     * @param string $file File.
+     * @throws InspectionStorageFailure On failure.
+     */
     public function __construct( $db, string $file = '' )
     {
         $prefix = $db->prefix;
@@ -53,12 +146,28 @@ $this->scores = $prefix . 'uibms_wpi_inspect';
 $this->siteScope = hash_hmac( 'sha256',DB_NAME . ':' . $prefix . ':' . ABSPATH,$salt );
         $this->cacheSecret = hash_hmac( 'sha256','inspection-cache:' . $this->siteScope . ':' . $this->key,$salt );
     }
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     private function allowed(): bool
     {
 return ! is_multisite() && ComponentAccess::allowed( 'components.plugins' );}
+    /**
+     * Site root.
+     *
+     * @return string
+     */
     private function siteRoot(): string
     {
 return InspectionScratch::root( $this->siteScope );}
+    /**
+     * Root.
+     *
+     * @throws InspectionStorageFailure On failure.
+     * @return string
+     */
     private function root(): string
     {
         if (self::GATE === $this->key) {
@@ -71,6 +180,11 @@ throw new InspectionStorageFailure( 'storage_session' );
         }
         return $this->root;
     }
+    /**
+     * Analysis cache.
+     *
+     * @return InspectionAnalysisCache|null
+     */
     public function analysisCache(): ?InspectionAnalysisCache
     {
         if ($this->reportFailed || ($this->job['report_available'] ?? true) === false) {
@@ -83,6 +197,14 @@ return null;
         }
         return $this->cache;
     }
+    /**
+     * Spool.
+     *
+     * @param string $token Token.
+     * @throws InspectionStorageFailure On failure.
+     * @throws \Throwable On unexpected error.
+     * @return mixed
+     */
     private function spool( string $token )
     {
         if ( ! is_array( $this->job ) || ($this->job['token'] ?? null) !== $token || ($this->job['schema'] ?? null) !== ProgressiveInspectionController::SCHEMA) {
@@ -97,9 +219,23 @@ throw new InspectionStorageFailure( 'storage_session' );
         }
         return $this->spool;
     }
+    /**
+     * Jsonl job.
+     *
+     * @param array $job Job.
+     * @return bool
+     */
     private function jsonlJob( array $job ): bool
     {
 return ($job['report_format'] ?? null) === InspectionJsonlReport::FORMAT;}
+    /**
+     * Jsonl.
+     *
+     * @param array $job Job.
+     * @param bool  $create Create.
+     * @throws InspectionReportFailure On failure.
+     * @return InspectionJsonlReport
+     */
     private function jsonl( array $job, bool $create = false ): InspectionJsonlReport
     {
         $root = InspectionReportStorage::pluginRoot( $this->siteScope,$this->key,$job['report_location'],$create );
@@ -164,6 +300,11 @@ throw new InspectionReportFailure( 'storage_report_path' );
         return false;
     }
 
+    /**
+     * Prepare report.
+     *
+     * @param array $job Job.
+     */
     public function prepareReport( array &$job ): void
     {
         $this->guard();
@@ -180,7 +321,15 @@ return;
 $job['report_available'] = false;
 $job['report_fault'] = 'storage_report_path';
     }
-    /** The saved record is site scoped and can be reopened by any authorized plugin administrator. */
+    /**
+     * The saved record is site scoped and can be reopened by any authorized plugin administrator.
+     *
+     * @param string $file File.
+     * @param string $version Version.
+     * @param int    $site Site.
+     * @param string $token Token.
+     * @return array|null
+     */
     public function savedReport( string $file, string $version, int $site, string $token = '' ): ?array
     {
         $this->guard();
@@ -245,6 +394,17 @@ return null;
         'report_partial' => $partial,
         'observed_total' => $ref['observed_total'] ?? ($ref['errors'] + $ref['warnings']),);
     }
+    /**
+     * Report page.
+     *
+     * @param array  $job Job.
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $size Size.
+     * @param string $cursor Cursor.
+     * @throws InspectionStorageFailure On failure.
+     * @return array
+     */
     public function reportPage( array $job, string $filter, int $offset, int $size, string $cursor ): array
     {
         $this->guard();
@@ -259,6 +419,13 @@ return array(
             $failure = InspectionStorageFailure::report( $e );
             throw $failure;}
     }
+    /**
+     * Download report.
+     *
+     * @param array $job Job.
+     * @throws InspectionStorageFailure On failure.
+     * @return array
+     */
     public function downloadReport( array $job ): array
     {
         $this->guard();
@@ -267,6 +434,11 @@ return array(
             $failure = InspectionStorageFailure::report( $e );
             throw $failure;}
     }
+    /**
+     * Prune jsonl.
+     *
+     * @param array $keep Keep.
+     */
     private function pruneJsonl( array $keep ): void
     {
         $seen = array();
@@ -280,7 +452,11 @@ InspectionJsonlReport::cleanup( $root,$keep );}
 /* The committed assessment must survive an inaccessible old report. */ unset( $e ); }
         }
     }
-    /** Stop writing after a persistent report fault; retain only a verified committed prefix. */
+    /**
+     * Stop writing after a persistent report fault; retain only a verified committed prefix.
+     *
+     * @param string $reason Reason.
+     */
     public function discardReport( string $reason = 'storage_report' ): void
     {
         $this->guard();
@@ -292,10 +468,21 @@ $this->reportFault = $reason;
             $this->spool->close();
 $this->spool = null;}
     }
+    /**
+     * Is report failure.
+     *
+     * @param InspectionStorageFailure $e E.
+     * @return bool
+     */
     public static function isReportFailure( InspectionStorageFailure $e ): bool
     {
 return in_array( $e->reason(),array('storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data'),true );}
-    /** Translate a retained prefix into the same bounded paging descriptor as a full report. */
+    /**
+     * Translate a retained prefix into the same bounded paging descriptor as a full report.
+     *
+     * @param array $job Job.
+     * @return array
+     */
     public static function detailJob( array $job ): array
     {
         if ( ($job['report_available'] ?? true) === false && isset( $job['report_prefix'] ) ) {
@@ -311,11 +498,20 @@ $job['observed_total'] = $total;
         }
         return $job;
     }
-    /** Return the job as written inside the current transaction, including optional report status. */
+    /**
+     * Return the job as written inside the current transaction, including optional report status.
+     *
+     * @return array
+     */
     public function writtenJob(): array
     {
 return $this->job;}
-    /** Check an explicitly resumed or finished report without making the score depend on it. */
+    /**
+     * Check an explicitly resumed or finished report without making the score depend on it.
+     *
+     * @param array $job Job.
+     * @throws InspectionStorageFailure On failure.
+     */
     public function checkReport( array $job ): void
     {
         $this->guard();
@@ -339,6 +535,13 @@ return;
                 }
             }
     }
+    /**
+     * Query.
+     *
+     * @param string $sql Sql.
+     * @throws InspectionStorageFailure On database error.
+     * @return int
+     */
     private function query( string $sql ): int
     {
         try {
@@ -351,6 +554,13 @@ return;
             }
             return (int) $r;
     }
+    /**
+     * Rows.
+     *
+     * @param string $sql Sql.
+     * @throws InspectionStorageFailure On database error.
+     * @return array
+     */
     private function rows( string $sql ): array
     {
         try {
@@ -363,6 +573,13 @@ return;
             }
             return $r;
     }
+    /**
+     * Scalar.
+     *
+     * @param string $sql Sql.
+     * @throws InspectionStorageFailure On database error.
+     * @return mixed
+     */
     private function scalar( string $sql )
     {
         try {
@@ -375,6 +592,11 @@ return;
             }
             return $r;
     }
+    /**
+     * Guard.
+     *
+     * @throws InspectionStorageFailure On failure.
+     */
     private function guard(): void
     {
         if ( ! $this->allowed()) {
@@ -384,6 +606,12 @@ throw new InspectionStorageFailure( 'storage_permission' );
 throw new InspectionStorageFailure( 'storage_retry' );
         }
     }
+    /**
+     * Acquire.
+     *
+     * @throws InspectionStorageFailure On failure.
+     * @return bool
+     */
     private function acquire(): bool
     {
         $result = (string) $this->scalar( $this->db->prepare( 'SELECT GET_LOCK(%s,0)',$this->lock ) );
@@ -392,18 +620,27 @@ throw new InspectionStorageFailure( 'storage_database' );
         }
         return '1' === $result;
     }
+    /**
+     * Release.
+     */
     private function release(): void
     {
 try {
             $this->db->get_var( $this->db->prepare( 'SELECT RELEASE_LOCK(%s)',$this->lock ) );
 } catch ( \Throwable $e ) {
 /* Request teardown releases the original connection's claim. */ unset( $e ); }}
+    /**
+     * Rollback.
+     */
     private function rollback(): void
     {
 try {
             $this->db->query( 'ROLLBACK' );
 } catch ( \Throwable $e ) {
 /* Preserve the original failure; a lost connection rolls back its own transaction. */ unset( $e ); }}
+    /**
+     * Commit.
+     */
     private function commit(): void
     {
         $this->guard();
@@ -412,6 +649,14 @@ $this->query( 'COMMIT' );
         // is not proof of the old transaction: reconcile its cursor on retry.
         $this->guard();
     }
+    /**
+     * Confirmed hash.
+     *
+     * @param string $expected Expected.
+     * @param mixed  $actual Actual.
+     * @param string $reason Reason.
+     * @throws InspectionStorageFailure On failure.
+     */
     private function confirmedHash( string $expected, $actual, string $reason ): void
     {
         $this->guard();
@@ -427,7 +672,16 @@ $this->query( 'COMMIT' );
         }
     }
 
-    /** Create only missing tables; DDL must never run inside the work transaction. */
+    /**
+     * Create only missing tables; DDL must never run inside the work transaction.
+     *
+     * @param string $name Name.
+     * @param string $definition Definition.
+     * @param array  $fields Fields.
+     * @param array  $types Types.
+     * @param array  $expectedKeys Expected keys.
+     * @throws InspectionStorageFailure On failure.
+     */
     private function ensureTable( string $name, string $definition, array $fields, array $types, array $expectedKeys ): void
     {
         $t = "\x60$name\x60";
@@ -460,6 +714,9 @@ ksort( $expectedKeys );
             throw new InspectionStorageFailure( 'storage_schema' );
         }
     }
+    /**
+     * Ensure.
+     */
     private function ensure(): void
     {
         $this->ensureTable(
@@ -492,11 +749,21 @@ ksort( $expectedKeys );
             $this->query( $this->db->prepare( "INSERT IGNORE INTO \x60{$this->sessions}\x60 (plugin_key,payload) VALUES (%s,%s)",self::GATE,self::READY ) );
         }
     }
+    /**
+     * Begin.
+     */
     private function begin(): void
     {
 $this->query( 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED' );
 $this->query( 'START TRANSACTION' );
 $this->guard();}
+    /**
+     * Gate.
+     *
+     * @param bool $exclusive Exclusive.
+     * @throws InspectionStorageFailure On failure.
+     * @return string
+     */
     private function gate( bool $exclusive ): string
     {
         $suffix = $exclusive ? ' FOR UPDATE' : ' LOCK IN SHARE MODE';
@@ -506,6 +773,13 @@ throw new InspectionStorageFailure( 'storage_session' );
         }
         return $state;
     }
+    /**
+     * Job data.
+     *
+     * @param mixed $payload Payload.
+     * @throws InspectionStorageFailure On failure.
+     * @return array|null
+     */
     private function jobData( $payload ): ?array
     {
         if (null === $payload) {
@@ -520,6 +794,13 @@ throw new InspectionStorageFailure( 'storage_session' );
         }
         return $j;
     }
+    /**
+     * Exclusive.
+     *
+     * @param callable $work Work.
+     * @throws InspectionStorageFailure On failure.
+     * @return string
+     */
     public function exclusive( callable $work ): string
     {
         if (self::GATE === $this->key || ! $this->allowed()) {
@@ -568,6 +849,12 @@ $this->release();
             }$this->db->suppress_errors( $previous );
             }
     }
+    /**
+     * Read.
+     *
+     * @throws InspectionStorageFailure On failure.
+     * @return array|null
+     */
     public function read(): ?array
     {
         $this->guard();
@@ -582,6 +869,12 @@ throw new InspectionStorageFailure( 'storage_session' );
         }
         return $this->job;
     }
+    /**
+     * Remember.
+     *
+     * @param array $assessment Assessment.
+     * @throws InspectionStorageFailure On failure.
+     */
     private function remember( array $assessment ): void
     {
         // Serialize only competing completed ratings; ordinary scanning never locks the index.
@@ -602,6 +895,12 @@ throw new InspectionStorageFailure( 'storage_rating' );
         $this->query( $this->db->prepare( "UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",$new,gmdate( 'Y-m-d H:i:s' ),'quality_index',$this->lock ) );
         $this->confirmedHash( $new,$this->scalar( $this->db->prepare( "SELECT SHA2(payload,256) FROM \x60{$this->scores}\x60 WHERE report_key=%s",'quality_index' ) ),'storage_rating' );
     }
+    /**
+     * Write.
+     *
+     * @param array $job Job.
+     * @throws InspectionStorageFailure On failure.
+     */
     public function write( array $job ): void
     {
         $this->guard();
@@ -700,7 +999,12 @@ throw new InspectionStorageFailure( 'storage_session' );
         $this->job = $job;
     }
 
-    /** Explicit reset: take the exclusive gate, then preserve the pending marker throughout cleanup. */
+    /**
+     * Explicit reset: take the exclusive gate, then preserve the pending marker throughout cleanup.
+     *
+     * @throws \RuntimeException On failure.
+     * @return string
+     */
     public function resetRatings(): string
     {
         if (self::GATE !== $this->key || ! $this->allowed()) {
@@ -839,18 +1143,39 @@ $this->rollback();
 $this->release();
             }$this->db->suppress_errors( $previous );}
     }
+    /**
+     * Payload.
+     *
+     * @param array $row Row.
+     * @throws InspectionStorageFailure On failure.
+     * @return string
+     */
     private function payload( array $row ): string
     {
 $p = wp_json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 if ( ! is_string( $p ) || strlen( $p ) > 32768) {
 throw new InspectionStorageFailure( 'storage_cursor' );
     }return $p;}
+    /**
+     * Decode.
+     *
+     * @param string $p P.
+     * @throws InspectionStorageFailure On failure.
+     * @return array
+     */
     private function decode( string $p ): array
     {
 $r = json_decode( $p,true,16 );
 if ( ! is_array( $r ) || strlen( $p ) > 32768) {
 throw new InspectionStorageFailure( 'storage_cursor' );
     }return $r;}
+    /**
+     * Cleanup.
+     *
+     * @param string $token Token.
+     * @throws InspectionStorageFailure On failure.
+     * @return bool
+     */
     public function cleanup( string $token ): bool
     {
         $this->guard();
@@ -883,6 +1208,15 @@ throw $e;
                 $this->discardReport();}
             return $n < 10000;
     }
+    /**
+     * Append.
+     *
+     * @param string $token Token.
+     * @param int    $kind Kind.
+     * @param array  $rows Rows.
+     * @throws InspectionStorageFailure On failure.
+     * @throws \Throwable On unexpected error.
+     */
     public function append( string $token, int $kind, array $rows ): void
     {
         if ( 2 === $kind ) {
@@ -924,6 +1258,14 @@ throw new InspectionStorageFailure( 'storage_cursor' );
             }
         }
     }
+    /**
+     * Next.
+     *
+     * @param string $token Token.
+     * @param bool   $verify Verify.
+     * @param int    $after After.
+     * @return array|null
+     */
     public function next( string $token, bool $verify, int $after = 0 ): ?array
     {
         $sql = $verify ? "SELECT row_id,payload FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token=%s AND kind=1 AND row_id>%d ORDER BY row_id LIMIT 1" : "SELECT row_id,payload FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token=%s AND kind=1 AND state=0 AND row_id>%d ORDER BY row_id LIMIT 1";
@@ -932,6 +1274,15 @@ throw new InspectionStorageFailure( 'storage_cursor' );
         'entry' => $this->decode( $r[0]['payload'] ),
         ) : null;
     }
+    /**
+     * Update.
+     *
+     * @param string $token Token.
+     * @param int    $id Id.
+     * @param array  $entry Entry.
+     * @param bool   $done Done.
+     * @throws InspectionStorageFailure On failure.
+     */
     public function update( string $token, int $id, array $entry, bool $done ): void
     {
         $this->guard();
@@ -941,6 +1292,17 @@ if (1 !== $n) {
 throw new InspectionStorageFailure( 'storage_cursor' );
         }
     }
+    /**
+     * Findings.
+     *
+     * @param string $token Token.
+     * @param string $filter Filter.
+     * @param int    $offset Offset.
+     * @param int    $size Size.
+     * @throws InspectionStorageFailure On failure.
+     * @throws \Throwable On unexpected error.
+     * @return array
+     */
     public function findings( string $token, string $filter, int $offset, int $size ): array
     {
         if ( ! in_array( $filter,FindingAssessment::filters(),true ) || ! in_array( $size,array(5,10,20,50),true ) || $offset < 0) {

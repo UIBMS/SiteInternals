@@ -1,4 +1,10 @@
 <?php
+/**
+ * Inspector settings definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -12,6 +18,9 @@ use UIBMS\WPInternals\Support\RequestInput;
 final class InspectorSettings
 {
     const ACTION='wpi_inspector_reset';
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         Settings::header( false );
@@ -78,6 +87,9 @@ echo ' data-wpi-success';
         <?php
     }
 
+    /**
+     * Handle.
+     */
     public static function handle(): void
     {
         if (!Settings::inspectorAllowed()||get_current_user_id()<1||RequestInput::server( 'REQUEST_METHOD','' )!=='POST'||

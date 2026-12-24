@@ -1,4 +1,10 @@
 <?php
+/**
+ * Local filesystem definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -8,11 +14,24 @@ exit;
 /** Shared metadata primitives. No portable atomic openat walk is available in PHP. */
 final class LocalFilesystem
 {
+    /**
+     * Stat.
+     *
+     * @param string $path Path.
+     * @return array|null
+     */
     public static function stat(string $path): ?array
     {
 clearstatcache( true,$path );
 $s=@lstat( $path );
 return is_array( $s )?$s:null;}
+    /**
+     * Same.
+     *
+     * @param array      $a A.
+     * @param array|null $b B.
+     * @return bool
+     */
     public static function same(array $a,?array $b): bool
     {
         if (null === $b) {
@@ -25,10 +44,22 @@ return false;
         }
         return true;
     }
+    /**
+     * Relative.
+     *
+     * @param string $path Path.
+     * @return bool
+     */
     public static function relative(string $path): bool
     {
         return strlen( $path )<=192&&preg_match( '~\A[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\z~D',$path )===1;
     }
+    /**
+     * Root.
+     *
+     * @param string $path Path.
+     * @return string|null
+     */
     public static function root(string $path): ?string
     {
         $path=rtrim( str_replace( '\\','/',$path ),'/' );
@@ -43,7 +74,13 @@ return null;
         $s=self::stat( $path );
         return null !== $s&&($s['mode']&0170000)===0040000?$path:null;
     }
-    /** Check every ancestor without following symlinks. Final entry is lstat-only. */
+    /**
+     * Check every ancestor without following symlinks. Final entry is lstat-only.
+     *
+     * @param string $root Root.
+     * @param string $relative Relative.
+     * @return string|null
+     */
     public static function location(string $root,string $relative): ?string
     {
         if (!self::relative( $relative )||self::root( $root )!==$root) {
@@ -63,6 +100,12 @@ return null;
         }
         return $path;
     }
+    /**
+     * Kind.
+     *
+     * @param array $s S.
+     * @return string
+     */
     public static function kind(array $s): string
     {
 switch ($s['mode']&0170000) {

@@ -1,4 +1,10 @@
 <?php
+/**
+ * State definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Automation;
 
 if (!defined( 'ABSPATH' )) {
@@ -24,20 +30,54 @@ final class State
     );
     const OUTCOMES=array('never','disabled','pending','running','saved','partial','failed','restricted','deferred','indeterminate');
     const MAIL_OUTCOMES=array('disabled','pending','accepted','failed','suppressed','unknown');
+    /**
+     * Token.
+     *
+     * @return string
+     */
     public static function token(): string {
  return bin2hex( random_bytes( 16 ) ); }
+    /**
+     * Valid token.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     public static function validToken($v): bool {
  return is_string( $v )&&preg_match( '/\A[a-f0-9]{32}\z/D',$v )===1; }
+    /**
+     * Valid time.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     public static function validTime($v): bool {
  return is_int( $v )&&$v>=0; }
+    /**
+     * Hours.
+     *
+     * @param mixed $v V.
+     * @return int|null
+     */
     public static function hours($v): ?int
     {
  return is_string( $v )&&preg_match( '/\A[1-9][0-9]{0,2}\z/D',$v )&& (int) $v<=self::MAX_HOURS?(int) $v:null; }
+    /**
+     * Profile.
+     *
+     * @return array
+     */
     public static function profile(): array
     {
         return array('enabled'=>false,'hours'=>24,'actor'=>0,'life'=>'','network'=>'','generation'=>'','due'=>0,
             'started'=>0,'finished'=>0,'outcome'=>'never','snapshot'=>null,'attempt'=>null,'conditions'=>array(),);
     }
+    /**
+     * Defaults.
+     *
+     * @param int $site Site.
+     * @return array
+     */
     public static function defaults(int $site): array
     {
         return array('format'=>self::FORMAT,'site'=>$site,'profiles'=>array_fill_keys( array_keys( self::PROFILES ),self::profile() ),
@@ -45,10 +85,23 @@ final class State
             'life'=>'','network'=>'','generation'=>'','fingerprint'=>'','last_attempt'=>0,'outcome'=>'disabled',),
             'alert_status'=>'ready','last_dispatch'=>0,);
     }
+    /**
+     * Event.
+     *
+     * @param mixed $v V.
+     * @return bool
+     */
     public static function event($v): bool
     {
         return null === $v||(is_array( $v )&&array_keys( $v )===array('token','at')&&self::validToken( $v['token'] )&&self::validTime( $v['at'] )&&$v['at']>0);
     }
+    /**
+     * Snapshot.
+     *
+     * @param mixed  $v V.
+     * @param string $profile Profile.
+     * @return bool
+     */
     public static function snapshot($v,string $profile): bool
     {
         if (null === $v) {
@@ -75,11 +128,27 @@ return false;}
         $json=wp_json_encode( $v );
         return self::PROFILES[$profile] === $ids&&is_string( $json )&&strlen( $json )<=self::MAX_SNAPSHOT;
     }
+    /**
+     * Fits snapshots.
+     *
+     * @param mixed $retained Retained.
+     * @param mixed $attempt Attempt.
+     * @return bool
+     */
     public static function fitsSnapshots($retained,$attempt): bool
     {
         $json=wp_json_encode( array($retained,$attempt) );
         return is_string( $json )&&strlen( $json )<=self::MAX_SNAPSHOT;
     }
+    /**
+     * Condition key.
+     *
+     * @param string $profile Profile.
+     * @param string $check Check.
+     * @param string $context Context.
+     * @throws \InvalidArgumentException On failure.
+     * @return string
+     */
     public static function conditionKey(string $profile,string $check,string $context): string
     {
         if (!isset( self::PROFILES[$profile] )||!in_array( $check,self::PROFILES[$profile],true )||!in_array( $context,array('cron','cli'),true )) {
@@ -87,6 +156,12 @@ return false;}
         }
         return 'php' === $profile?$check.':'.$context:$check;
     }
+    /**
+     * Condition keys.
+     *
+     * @param string $profile Profile.
+     * @return array
+     */
     private static function conditionKeys(string $profile): array
     {
         if ('php' !== $profile) {
@@ -98,6 +173,13 @@ $keys[]=$id.':cron';
 $keys[]=$id.':cli';}
         return $keys;
     }
+    /**
+     * Validate.
+     *
+     * @param array $s S.
+     * @param int   $site Site.
+     * @return bool
+     */
     public static function validate(array $s,int $site): bool
     {
         $d=self::defaults( $site );
@@ -140,15 +222,34 @@ return false;
         $encoded=wp_json_encode( $s );
         return is_string( $encoded )&&strlen( $encoded )<=self::MAX_BYTES;
     }
+    /**
+     * Grant shape.
+     *
+     * @param array $p P.
+     * @return bool
+     */
     private static function grantShape(array $p): bool
     {
         return is_string( $p['life'] )&&is_string( $p['network'] )&&is_string( $p['generation'] )&&('' === $p['generation']||self::validToken( $p['generation'] ))
             &&('' === $p['life']||self::validToken( $p['life'] ))&&('' === $p['network']||self::validToken( $p['network'] ))
             &&(!$p['enabled']||($p['actor']>0&&self::validToken( $p['life'] )&&self::validToken( $p['generation'] )));
     }
-    /** Coalesce all missed intervals; advance from actual start, never catch up. */
+    /**
+     * Coalesce all missed intervals; advance from actual start, never catch up.
+     *
+     * @param int $now Now.
+     * @param int $hours Hours.
+     * @return int
+     */
     public static function next(int $now,int $hours): int {
  return $now+$hours*3600; }
+    /**
+     * Due.
+     *
+     * @param array $s S.
+     * @param int   $now Now.
+     * @return string|null
+     */
     public static function due(array $s,int $now): ?string
     {
         $key=null;
@@ -159,6 +260,13 @@ $key=$id;
 $at=$p['due'];}}
         return $key;
     }
+    /**
+     * Next due.
+     *
+     * @param array $s S.
+     * @param int   $now Now.
+     * @return int|null
+     */
     public static function nextDue(array $s,int $now): ?int
     {
         $times=array();
@@ -172,7 +280,14 @@ return null;
         }
         return max( $now+1,$s['last_dispatch']+self::GAP,min( $times ) );
     }
-    /** Strict future local date; reject nonexistent or ambiguous DST wall times. */
+    /**
+     * Strict future local date; reject nonexistent or ambiguous DST wall times.
+     *
+     * @param mixed         $text Text.
+     * @param int           $now Now.
+     * @param \DateTimeZone $zone Zone.
+     * @return int|null
+     */
     public static function firstTime($text,int $now,\DateTimeZone $zone): ?int
     {
         if (!is_string( $text )||!preg_match( '/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/D',$text )) {

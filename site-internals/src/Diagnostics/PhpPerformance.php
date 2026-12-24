@@ -1,4 +1,10 @@
 <?php
+/**
+ * Php performance definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -15,12 +21,25 @@ require_once __DIR__.'/Infrastructure.php';
  * No frontend registration, storage, network, process listing or configuration writes. */
 final class PhpPerformance
 {
+    /**
+     * Count value.
+     *
+     * @param mixed $value Value.
+     * @return int|null
+     */
     private static function countValue($value): ?int
     {
  return is_int( $value )&&$value>=0&&$value<=9007199254740991?$value:null; }
 
-    /** Read fpm_get_status carefully: it may return per-process private fields. Never serialize,
-     * retain or traverse them. Whitelist only aggregate integer counters. */
+    /**
+     * Read fpm_get_status carefully: it may return per-process private fields. Never serialize,
+     * retain or traverse them. Whitelist only aggregate integer counters.
+     *
+     * @param array  $raw Raw.
+     * @param string $secret Secret.
+     * @param string $host Host.
+     * @return array
+     */
     public static function fpm(array $raw,string $secret,string $host): array
     {
         $out=array();
@@ -43,6 +62,13 @@ $pool=$raw['pool']??null;
         return $out;
     }
 
+    /**
+     * Collect.
+     *
+     * @param bool $includeRequest Include request.
+     * @throws \RuntimeException On failure.
+     * @return array
+     */
     public static function collect(bool $includeRequest=true): array
     {
         if (!Infrastructure::permitted()) {

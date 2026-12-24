@@ -1,4 +1,10 @@
 <?php
+/**
+ * Php task manager definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -19,8 +25,20 @@ final class PhpTaskManager
     );
     const LANES=array('all'=>'All workloads','frontend'=>'Frontend','admin'=>'Administration','ajax'=>'AJAX','rest'=>'REST API','cron'=>'Cron','cli'=>'CLI','internals'=>'Site Internals');
     const REPORT_WINDOWS=array(12=>'Last 60 minutes',6=>'Last 30 minutes',3=>'Last 15 minutes');
+    /**
+     * E.
+     *
+     * @param string $s S.
+     */
     private static function e(string $s): void {
 echo esc_html( TextCatalog::get( $s ) );}
+    /**
+     * Render.
+     *
+     * @param bool     $allowed Allowed.
+     * @param callable $form Form.
+     * @param int      $reportWindow Report window.
+     */
     public static function render(bool $allowed,callable $form,int $reportWindow=12): void
     {
         if (!isset( self::REPORT_WINDOWS[$reportWindow] )) {

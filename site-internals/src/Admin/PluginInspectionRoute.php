@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin inspection route definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {

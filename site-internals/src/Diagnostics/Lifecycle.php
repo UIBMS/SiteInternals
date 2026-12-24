@@ -1,4 +1,10 @@
 <?php
+/**
+ * Lifecycle definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -21,6 +27,12 @@ final class Lifecycle
     const MARIADB_END = array('10.5'=>20250624, '10.6'=>20260706, '10.11'=>20280216,
         '11.4'=>20290529, '11.8'=>20280604, '12.3'=>20290612,);
 
+    /**
+     * Fresh.
+     *
+     * @param \DateTimeImmutable $day Day.
+     * @return bool
+     */
     public static function fresh(\DateTimeImmutable $day): bool
     {
         $utc = $day->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
@@ -28,6 +40,13 @@ final class Lifecycle
         return $utc >= self::REVIEWED && $utc <= $review->modify( '+' . self::VALID_DAYS . ' days' )->format( 'Y-m-d' );
     }
 
+    /**
+     * Php.
+     *
+     * @param int                $version Version.
+     * @param \DateTimeImmutable $day Day.
+     * @return array
+     */
     public static function php(int $version, \DateTimeImmutable $day): array
     {
         $branch = intdiv( $version, 10000 ) . '.' . intdiv( $version % 10000, 100 );
@@ -47,6 +66,13 @@ return array('warning','runtime_php_near_eol',$data); }
         return array('information',$today > $active ? 'runtime_php_security_only' : 'runtime_php_active',$data);
     }
 
+    /**
+     * Database.
+     *
+     * @param array              $data Data.
+     * @param \DateTimeImmutable $day Day.
+     * @return array
+     */
     public static function database(array $data, \DateTimeImmutable $day): array
     {
         $data['reference_date'] = self::REVIEWED_NUMBER;

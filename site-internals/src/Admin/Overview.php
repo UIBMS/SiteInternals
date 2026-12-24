@@ -1,4 +1,10 @@
 <?php
+/**
+ * Overview definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -10,16 +16,46 @@ require_once __DIR__.'/DateDisplay.php';
  * execution, host sampling, external requests, or new storage. */
 final class Overview
 {
+    /**
+     * T.
+     *
+     * @param string $s S.
+     * @return string
+     */
     private static function t(string $s): string {
 return TextCatalog::get( $s );}
+    /**
+     * E.
+     *
+     * @param mixed $v V.
+     */
     private static function e($v): void {
 echo esc_html( (string) $v );}
+    /**
+     * Number.
+     *
+     * @param mixed $v V.
+     * @return float|null
+     */
     private static function number($v): ?float
     {
 return (is_int( $v )||is_float( $v ))&&is_finite( (float) $v )&&$v>=0?(float) $v:null;}
+    /**
+     * Format.
+     *
+     * @param float|null $v V.
+     * @param int        $places Places.
+     * @return string
+     */
     private static function format(?float $v,int $places=0): string
     {
 return null === $v?__( 'Not measured', 'site-internals' ):number_format_i18n( $v,$places );}
+    /**
+     * Bytes.
+     *
+     * @param float|null $v V.
+     * @return string
+     */
     private static function bytes(?float $v): string
     {
         if (null === $v) {
@@ -33,6 +69,13 @@ $v/=1024;
 ++$i;}
         return self::format( $v,$i?1:0 ).' '.$units[$i];
     }
+    /**
+     * Evidence.
+     *
+     * @param array  $latest Latest.
+     * @param string $id Id.
+     * @return array
+     */
     private static function evidence(array $latest,string $id): array
     {
         $r=$latest[$id]??null;
@@ -42,9 +85,22 @@ return array();
         $e=json_decode( $r['evidence']??'',true );
         return is_array( $e )?$e:array();
     }
+    /**
+     * Value.
+     *
+     * @param array  $e E.
+     * @param string $key Key.
+     * @return float|null
+     */
     private static function value(array $e,string $key): ?float
     {
 return self::number( $e[$key]??null );}
+    /**
+     * Stamp.
+     *
+     * @param array $records Records.
+     * @return string
+     */
     private static function stamp(array $records): string
     {
         $last='';
@@ -55,11 +111,23 @@ $last=$r['measured_at'];
         }
         return '' !== $last?__( 'Latest group record:', 'site-internals' ).' '.DateDisplay::format( $last ):__( 'No recorded observations', 'site-internals' );
     }
+    /**
+     * Meta.
+     *
+     * @param string $text Text.
+     */
     private static function meta(string $text): void
     {
  ?><p class="wpi-overview-note"><?php self::e( $text ); ?></p>
  <?php
     }
+    /**
+     * Fact.
+     *
+     * @param string $label Label.
+     * @param string $value Value.
+     * @param string $note Note.
+     */
     private static function fact(string $label,string $value,string $note=''): void
     {
 
@@ -71,6 +139,15 @@ $last=$r['measured_at'];
 <small><?php self::e( $note ); ?></small><?php endif; ?></div>
 <?php
     }
+    /**
+     * Bar.
+     *
+     * @param string      $label Label.
+     * @param float|null  $value Value.
+     * @param float|null  $total Total.
+     * @param string      $tone Tone.
+     * @param string|null $display Display.
+     */
     private static function bar(string $label,?float $value,?float $total,string $tone='neutral',?string $display=null): void
     {
         $pct=null !== $value&&null !== $total&&$total>0?min( 100,max( 0,100*$value/$total ) ):null;
@@ -82,7 +159,12 @@ $last=$r['measured_at'];
 <i style="inline-size:<?php self::e( number_format( $pct,3,'.','' ) ); ?>%"></i><?php endif; ?></div></div>
         <?php
     }
-    /** Information is distinct from healthy; unavailable is never counted as a pass. */
+    /**
+     * Information is distinct from healthy; unavailable is never counted as a pass.
+     *
+     * @param array $records Records.
+     * @return array
+     */
     public static function counts(array $records): array
     {
         $counts=array('healthy'=>0,'information'=>0,'attention'=>0,'critical'=>0,'unavailable'=>0);
@@ -96,6 +178,11 @@ continue;
         }
         return $counts;
     }
+    /**
+     * Donut.
+     *
+     * @param array $records Records.
+     */
     private static function donut(array $records): void
     {
         $c=self::counts( $records );
@@ -130,7 +217,11 @@ endforeach;
 self::meta( __( 'Run checks in this section to collect evidence.', 'site-internals' ) );
         }
     }
-    /** Exactly the existing fixed-size report read, not the native runtime collector. */
+    /**
+     * Exactly the existing fixed-size report read, not the native runtime collector.
+     *
+     * @return array
+     */
     public static function phpReport(): array
     {
         if (!current_user_can( 'manage_options' )||!current_user_can( 'view_site_health_checks' )) {
@@ -141,8 +232,13 @@ return array('state'=>'unsupported');
 return \UIBMS\WPInternals\Monitoring\PhpStats::report();} catch (\Throwable $e) {
 return array('state'=>'unavailable');}
     }
-    /** Weighted observed request averages in the existing five-minute slots.
-     * Empty slots are null, never fabricated zero. */
+    /**
+     * Weighted observed request averages in the existing five-minute slots.
+     * Empty slots are null, never fabricated zero.
+     *
+     * @param array $report Report.
+     * @return array
+     */
     public static function series(array $report): array
     {
         $now=$report['now']??0;
@@ -176,6 +272,11 @@ $s=$s['duration']/$s['n']/1000;
         unset( $s );
         return array('first'=>$first,'points'=>$slots,'count'=>$n,'duration'=>$n?$duration/$n/1000:null,'memory'=>$n?$memory/$n:null);
     }
+    /**
+     * Trend.
+     *
+     * @param array $s S.
+     */
     private static function trend(array $s): void
     {
         $v=array_values(
@@ -218,7 +319,11 @@ self::e( DateDisplay::format( ($s['first']+$i)*300 ).': '.(null === $value?__( '
 </span>
         <?php
     }
-    /** Read-only installed-plugin summary and retained advisory counts. Never scans or refreshes. */
+    /**
+     * Read-only installed-plugin summary and retained advisory counts. Never scans or refreshes.
+     *
+     * @return array|null
+     */
     private static function pluginSummary(): ?array
     {
         require_once dirname( __DIR__ ).'/Diagnostics/ComponentAccess.php';
@@ -280,6 +385,15 @@ if ($r['total']) {
         }
         return array('total'=>$total,'active'=>$active,'inactive'=>max( 0,$total-$active ),'updates'=>$updates,'advisories'=>$advisories);
     }
+    /**
+     * Card start.
+     *
+     * @param string   $id Id.
+     * @param string   $label Label.
+     * @param callable $icon Icon.
+     * @param callable $link Link.
+     * @param bool     $native Native.
+     */
     private static function cardStart(string $id,string $label,callable $icon,callable $link,bool $native=false): void
     {
         // Native attributes are emitted explicitly; no raw attribute fragment.
@@ -295,6 +409,16 @@ if ('runtime' === $id) :
 data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-internals' ) ); ?>" data-overview-cache-scope="<?php echo esc_attr( __( 'Shared cache instance', 'site-internals' ) ); ?>"<?php endif; ?><?php endif; ?> aria-labelledby="wpi-overview-title-<?php self::e( $id ); ?>"><header><span class="wpi-module-icon"><?php $icon( $id ); ?></span><h3 id="wpi-overview-title-<?php self::e( $id ); ?>"><?php self::e( TextCatalog::get( $label ) ); ?></h3><?php $icon( 'arrow' ); ?></header>
         <?php
     }
+    /**
+     * Render.
+     *
+     * @param array    $latest Latest.
+     * @param array    $groups Groups.
+     * @param string   $last Last.
+     * @param array    $php Php.
+     * @param callable $icon Icon.
+     * @param callable $link Link.
+     */
     public static function render(array $latest,array $groups,string $last,array $php,callable $icon,callable $link): void
     {
         $hostAllowed=current_user_can( 'manage_options' )&&current_user_can( 'view_site_health_checks' )&&(!is_multisite()||(function_exists( 'is_super_admin' )&&is_super_admin()));

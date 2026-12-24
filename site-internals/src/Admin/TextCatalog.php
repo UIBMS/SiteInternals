@@ -1,4 +1,10 @@
 <?php
+/**
+ * Text catalog definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -7,6 +13,12 @@ exit; }
 /** Static gettext catalogue for text selected from fixed presentation maps. */
 final class TextCatalog
 {
+    /**
+     * Get.
+     *
+     * @param string $text Text.
+     * @return string
+     */
     public static function get(string $text): string
     {
         switch ($text) {

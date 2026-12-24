@@ -1,4 +1,10 @@
 <?php
+/**
+ * Site health definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -24,29 +30,71 @@ final class SiteHealthCheck implements Check
     const NETWORK = array('health.rest_availability', 'health.loopback_requests', 'health.dotorg_communication');
     const HTTP_TIMEOUT = 3;
     const RESPONSE_LIMIT = 1048576;
+    /**
+     * Id.
+     *
+     * @var mixed
+     */
     private $id;
 
+    /**
+     * Initialize the instance.
+     *
+     * @param string $id Id.
+     * @throws \InvalidArgumentException On failure.
+     */
     public function __construct(string $id)
     {
         if (!isset( self::METHODS[$id] )) {
 throw new \InvalidArgumentException( 'Unknown native health check' ); }
         $this->id = $id;
     }
+    /**
+     * Id.
+     *
+     * @return string
+     */
     public function id(): string {
  return $this->id; }
+    /**
+     * Available.
+     *
+     * @return bool
+     */
     public function available(): bool
     {
         return current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' );
     }
+    /**
+     * Result.
+     *
+     * @param string $status Status.
+     * @param string $code Code.
+     * @param array  $evidence Evidence.
+     * @param string $confidence Confidence.
+     * @return Finding
+     */
     private function result(string $status, string $code, array $evidence, string $confidence='limited'): Finding
     {
  return new Finding( $this->id, $status, $code, 'wordpress_site_health', 'site', $confidence, $evidence ); }
 
-    /** Prevent this explicit operation from initiating core's weekly health event. */
+    /**
+     * Prevent this explicit operation from initiating core's weekly health event.
+     *
+     * @param mixed $pre Pre.
+     * @param mixed $event Event.
+     * @return mixed
+     */
     public static function noSchedule($pre, $event)
     {
  return is_object( $event ) && ($event->hook ?? '') === 'wp_site_health_scheduled_check' ? false : $pre; }
 
+    /**
+     * Origin.
+     *
+     * @param mixed $url Url.
+     * @return string|null
+     */
     private static function origin($url): ?string
     {
         if (!is_string( $url )) {
@@ -57,7 +105,14 @@ return null; }
         return strtolower( $p['host'] ) . ':' . ($p['port'] ?? 443);
     }
 
-    /** Native methods return markup and potentially sensitive error data; retain status only. */
+    /**
+     * Native methods return markup and potentially sensitive error data; retain status only.
+     *
+     * @param string $id Id.
+     * @param mixed  $native Native.
+     * @param array  $evidence Evidence.
+     * @return Finding
+     */
     public static function normalize(string $id, $native, array $evidence): Finding
     {
         $status = is_array( $native ) && ($native['test'] ?? '') === substr( $id, 7 ) ? ($native['status'] ?? '') : '';
@@ -74,6 +129,11 @@ return null; }
         return new Finding( $id,$severity,$map[$status][1],'wordpress_site_health','site','limited',$evidence + array('native_status'=>array('good'=>1,'recommended'=>2,'critical'=>3)[$status]) );
     }
 
+    /**
+     * Run.
+     *
+     * @return Finding
+     */
     public function run(): Finding
     {
         if (!$this->available()) {

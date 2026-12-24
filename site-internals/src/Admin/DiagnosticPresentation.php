@@ -1,4 +1,10 @@
 <?php
+/**
+ * Diagnostic presentation definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -89,13 +95,25 @@ final class DiagnosticPresentation
         'inventory_complete'=>'Inventory complete','matched'=>'Matching files','mismatched'=>'Modified files','missing_files'=>'Missing files','unverified'=>'Unverified files',
         'vulnerability_count'=>'Applicable advisories','advisory_data_fresh'=>'Response recency and coverage','advisory_malformed'=>'Malformed advisory records',
     );
+    /**
+     * Nav.
+     *
+     * @param string $id Id.
+     * @param string $fallback Fallback.
+     * @return array
+     */
     public static function nav(string $id,string $fallback): array
     {
         $item=self::NAV[$id]??array('',$fallback);
         return array('' === $item[0]?'':TextCatalog::get( $item[0] ),$item[1]);
     }
 
-    /** Contextual text is selected by evidence key and actual value, never by label guessing. */
+    /**
+     * Contextual text is selected by evidence key and actual value, never by label guessing.
+     *
+     * @param array $finding Finding.
+     * @return array
+     */
     public static function rows(array $finding): array
     {
         $rows=EvidenceText::rows( $finding,true );
@@ -203,6 +221,13 @@ $row[2]=__( 'This marker is normally absent outside maintenance operations.','si
         return $rows;
     }
 
+    /**
+     * Groups.
+     *
+     * @param string $id Id.
+     * @param array  $rows Rows.
+     * @return array
+     */
     public static function groups(string $id,array $rows): array
     {
         if (!$rows) {

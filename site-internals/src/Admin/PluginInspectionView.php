@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin inspection view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -14,11 +20,26 @@ use UIBMS\WPInternals\Inspector\FindingAssessment;
 /** Existing plugin disclosure; lazy user-initiated read-only analysis only. */
 final class PluginInspectionView
 {
+    /**
+     * Supported.
+     *
+     * @return bool
+     */
     public static function supported(): bool
     {
         return !is_multisite()&&(new ProgressivePortableWorker())->available();
     }
 
+    /**
+     * Render.
+     *
+     * @param string   $key Key.
+     * @param string   $file File.
+     * @param string   $version Version.
+     * @param bool     $supported Supported.
+     * @param callable $icon Icon.
+     * @param int      $pageSize Page size.
+     */
     public static function render(string $key,string $file,string $version,bool $supported,callable $icon,int $pageSize=InspectionPagination::DEFAULT_SIZE): void
     {
         $profile='native';
@@ -145,18 +166,38 @@ echo ' selected';}
         <?php
     }
 
+    /**
+     * Category labels.
+     *
+     * @return array
+     */
     public static function categoryLabels(): array
     {
 return PluginQuality::categories()+array('php_validation'=>__( 'PHP syntax validation','site-internals' ));}
 
+    /**
+     * Status labels.
+     *
+     * @return array
+     */
     public static function statusLabels(): array
     {
 return array('confirmed'=>__( 'Confirmed','site-internals' ),'review'=>__( 'Requires Review','site-internals' ),'exception'=>__( 'Justified Exception','site-internals' ));}
 
+    /**
+     * Severity labels.
+     *
+     * @return array
+     */
     public static function severityLabels(): array
     {
 return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','site-internals' ),'moderate'=>__( 'Moderate','site-internals' ),'low'=>__( 'Low','site-internals' ),'informational'=>__( 'Informational','site-internals' ));}
 
+    /**
+     * Strings.
+     *
+     * @return array
+     */
     public static function strings(): array
     {
         return array(

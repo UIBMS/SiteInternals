@@ -1,4 +1,10 @@
 <?php
+/**
+ * Infrastructure definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -17,12 +23,23 @@ final class Infrastructure
     const MAX_ENTRIES = 2500;
     const SURVEY_SECONDS = 0.30;
 
+    /**
+     * Permitted.
+     *
+     * @return bool
+     */
     public static function permitted(): bool
     {
         return current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' )
             && (!is_multisite() || (function_exists( 'is_super_admin' ) && is_super_admin()));
     }
 
+    /**
+     * Read.
+     *
+     * @param string $path Path.
+     * @return string|null
+     */
     private static function read(string $path): ?string
     {
         try {
@@ -33,6 +50,12 @@ final class Infrastructure
 return null; }
     }
 
+    /**
+     * Number.
+     *
+     * @param mixed $value Value.
+     * @return float|null
+     */
     public static function number($value): ?float
     {
         if (!is_int( $value ) && !is_float( $value ) && (!is_string( $value ) || !preg_match( '/\A[0-9]+(?:\.[0-9]+)?\z/D', trim( $value ) ))) {
@@ -41,6 +64,12 @@ return null; }
         return is_finite( $n ) && $n >= 0 ? $n : null;
     }
 
+    /**
+     * Pairs.
+     *
+     * @param string|null $text Text.
+     * @return array
+     */
     public static function pairs(?string $text): array
     {
         $out = array();
@@ -56,6 +85,12 @@ $out[$m[1]] = $n * (isset( $m[3] ) ? 1024 : 1); }
         return $out;
     }
 
+    /**
+     * Cpu counters.
+     *
+     * @param string|null $text Text.
+     * @return array|null
+     */
     public static function cpuCounters(?string $text): ?array
     {
         if (null === $text || !preg_match( '/\Acpu[ \t]+([0-9 \t]+)\r?\n/', $text, $m )) {
@@ -70,6 +105,13 @@ return null; }
         return array(array_sum( $values ), $values[3] + ($values[4] ?? 0));
     }
 
+    /**
+     * Cpu percent.
+     *
+     * @param array|null $first First.
+     * @param array|null $last Last.
+     * @return float|null
+     */
     public static function cpuPercent(?array $first, ?array $last): ?float
     {
         if (!$first || !$last || $last[0] <= $first[0] || $last[1] < $first[1]) {
@@ -79,6 +121,13 @@ $idle = $last[1] - $first[1];
         return $idle <= $total ? 100 * ($total - $idle) / $total : null;
     }
 
+    /**
+     * Percent.
+     *
+     * @param mixed $used Used.
+     * @param mixed $limit Limit.
+     * @return float|null
+     */
     public static function percent($used, $limit): ?float
     {
         $a = self::number( $used );
@@ -89,12 +138,28 @@ return null; }
         return is_finite( $p )?$p:null;
     }
 
+    /**
+     * Metric.
+     *
+     * @param string     $scope Scope.
+     * @param string     $source Source.
+     * @param mixed      $used Used.
+     * @param mixed      $limit Limit.
+     * @param float|null $percent Percent.
+     * @param string     $state State.
+     * @return array
+     */
     public static function metric(string $scope, string $source, $used = null, $limit = null, ?float $percent = null, string $state = 'reported'): array
     {
         return array('scope'=>$scope, 'source'=>$source, 'used'=>$used, 'limit'=>$limit,
             'percent'=>$percent, 'state'=>$state,);
     }
 
+    /**
+     * Cgroup.
+     *
+     * @return string|null
+     */
     private static function cgroup(): ?string
     {
         if (!function_exists( 'realpath' )) {
@@ -114,6 +179,12 @@ return null; }
         return self::read( $dir . '/cgroup.controllers' ) !== null ? $dir : null;
     }
 
+    /**
+     * Quota.
+     *
+     * @param string|null $text Text.
+     * @return float|null
+     */
     public static function quota(?string $text): ?float
     {
         if (null === $text || !preg_match( '/\A([0-9]+)[ \t]+([0-9]+)\s*\z/D', $text, $m )) {
@@ -123,11 +194,23 @@ $p = self::number( $m[2] );
         return null !== $q && null !== $p && $q > 0 && $p > 0 ? $q / $p : null;
     }
 
+    /**
+     * Text.
+     *
+     * @param mixed $v V.
+     * @return string|null
+     */
     private static function text($v): ?string
     {
         return is_string( $v ) && strlen( $v ) <= 120 && preg_match( '/\A[A-Za-z0-9 ._+()\/:-]+\z/D', $v ) ? $v : null;
     }
 
+    /**
+     * Enabled.
+     *
+     * @param mixed $v V.
+     * @return bool|null
+     */
     private static function enabled($v): ?bool
     {
         if (false === $v || null === $v) {
@@ -135,8 +218,12 @@ return null; }
         return !in_array( strtolower( trim( (string) $v ) ), array('', '0', 'off', 'no', 'false'), true );
     }
 
-    /** Read only known scalar aggregate fields from opcache_get_status(false).
+    /**
+     * Read only known scalar aggregate fields from opcache_get_status(false).
      * Do not infer the runtime state or counts from INI settings or absent data.
+     *
+     * @param array $status Status.
+     * @return array
      */
     public static function opcacheMeasurements(array $status): array
     {
@@ -180,7 +267,11 @@ $d['jit_'.$key]=$status['jit'][$key];
         return $out;
     }
 
-    /** Shared aggregate-only status; never request cached-script paths. */
+    /**
+     * Shared aggregate-only status; never request cached-script paths.
+     *
+     * @return array
+     */
     public static function opcacheStatus(): array
     {
         $out=array('opcache'=>null,'op_memory'=>null,'op_scripts'=>null,'op_hits'=>null,'op_status_reported'=>false,'op_details'=>array());
@@ -198,6 +289,11 @@ $d['jit_'.$key]=$status['jit'][$key];
         return $out;
     }
 
+    /**
+     * Cache.
+     *
+     * @return array
+     */
     private static function cache(): array
     {
         $out = array('external'=>function_exists( 'wp_using_ext_object_cache' ) ? wp_using_ext_object_cache() : null,
@@ -241,7 +337,12 @@ $out['integration'][]=$name; }
         return $out;
     }
 
-    /** Aggregate only, no interface names, addresses or device identifiers retained. */
+    /**
+     * Aggregate only, no interface names, addresses or device identifiers retained.
+     *
+     * @param string|null $text Text.
+     * @return array|null
+     */
     public static function networkCounters(?string $text): ?array
     {
         if (null === $text) {
@@ -266,6 +367,12 @@ $tx+=$b;
         return $count?array($rx,$tx,$count):null;
     }
 
+    /**
+     * Io counters.
+     *
+     * @param string|null $text Text.
+     * @return array|null
+     */
     public static function ioCounters(?string $text): ?array
     {
         if (null === $text) {
@@ -290,6 +397,14 @@ $ops+=$v['rios']+$v['wios'];
         return $count?array($bytes,$ops,$count):null;
     }
 
+    /**
+     * Rates.
+     *
+     * @param array|null $first First.
+     * @param array|null $last Last.
+     * @param float      $elapsed Elapsed.
+     * @return array|null
+     */
     public static function rates(?array $first,?array $last,float $elapsed): ?array
     {
         if (!$first||!$last||$elapsed<=0||$first[2]!==$last[2]||$last[0]<$first[0]||$last[1]<$first[1]) {
@@ -297,6 +412,13 @@ return null; }
         return array(($last[0]-$first[0])/$elapsed,($last[1]-$first[1])/$elapsed);
     }
 
+    /**
+     * Collect.
+     *
+     * @param bool $storage Storage.
+     * @param bool $fast Fast.
+     * @return array
+     */
     public static function collect(bool $storage = false,bool $fast = false): array
     {
         if (!self::permitted()) {
@@ -409,8 +531,15 @@ $out['survey']=array('entries'=>0,'files'=>0,'categories'=>array(),'partial'=>tr
         return $out;
     }
 
-    /** Explicit, cooperative survey of allowlisted installation directories.
+    /**
+     * Explicit, cooperative survey of allowlisted installation directories.
      * Logical bytes only; no file contents, symlink traversal, directory paths in results or account inode claims.
+     *
+     * @param array  $roots Roots.
+     * @param string $base Base.
+     * @param int    $maxEntries Max entries.
+     * @param float  $seconds Seconds.
+     * @return array
      */
     public static function surveyRoots(array $roots, string $base, int $maxEntries=self::MAX_ENTRIES, float $seconds=self::SURVEY_SECONDS): array
     {
@@ -497,6 +626,11 @@ $result['partial']=true; }
         return $result;
     }
 
+    /**
+     * Survey.
+     *
+     * @return array
+     */
     private static function survey(): array
     {
         // Multisite shared roots cannot be attributed to an individual website.

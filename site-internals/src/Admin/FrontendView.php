@@ -1,4 +1,10 @@
 <?php
+/**
+ * Frontend view definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Admin;
 
 if (!defined( 'ABSPATH' )) {
@@ -10,17 +16,46 @@ use UIBMS\WPInternals\Support\RequestInput;
 require_once dirname( __DIR__ ).'/Diagnostics/Frontend.php';
 use UIBMS\WPInternals\Diagnostics\Frontend;
 
+/**
+ * Frontend view class.
+ */
 final class FrontendView
 {
+    /**
+     * T.
+     *
+     * @param string $value Value.
+     * @return string
+     */
     private static function t(string $value): string {
 return TextCatalog::get( $value );}
+    /**
+     * E.
+     *
+     * @param mixed $value Value.
+     */
     private static function e($value): void {
 echo esc_html( (string) $value );}
+    /**
+     * Size.
+     *
+     * @param mixed $bytes Bytes.
+     * @return string
+     */
     private static function size($bytes): string {
 return is_int( $bytes )?number_format_i18n( $bytes ).' B':__( 'Not verified', 'site-internals' );}
+    /**
+     * Summary size.
+     *
+     * @param int $bytes Bytes.
+     * @return string
+     */
     private static function summarySize(int $bytes): string {
 return self::size( $bytes ).($bytes>=1024?' ('.number_format_i18n( $bytes/1024,1 ).' KiB)':'');}
 
+    /**
+     * Render.
+     */
     public static function render(): void
     {
         $result=null;
@@ -191,6 +226,11 @@ self::report( $result );}
         <?php
     }
 
+    /**
+     * Report.
+     *
+     * @param array $r R.
+     */
     private static function report(array $r): void
     {
         if (isset( $r['error'] )) {
@@ -299,6 +339,13 @@ endif;
         <?php
     }
 
+    /**
+     * Metric.
+     *
+     * @param string $title Title.
+     * @param array  $values Values.
+     * @param string $tone Tone.
+     */
     private static function metric(string $title,array $values,string $tone='neutral'): void
     {
         ?>
@@ -313,6 +360,15 @@ endif;
         <?php
     }
 
+    /**
+     * Bar.
+     *
+     * @param string $label Label.
+     * @param string $value Value.
+     * @param int    $amount Amount.
+     * @param int    $maximum Maximum.
+     * @param string $tone Tone.
+     */
     private static function bar(string $label,string $value,int $amount,int $maximum,string $tone): void
     {
         $percent=$maximum>0?min( 100,max( 0,100*$amount/$maximum ) ):0;
@@ -323,6 +379,15 @@ endif;
         <?php
     }
 
+    /**
+     * Distribution.
+     *
+     * @param string $title Title.
+     * @param string $first First.
+     * @param int    $a A.
+     * @param string $second Second.
+     * @param int    $b B.
+     */
     private static function distribution(string $title,string $first,int $a,string $second,int $b): void
     {
         $total=$a+$b;
@@ -340,6 +405,15 @@ endif;
         <?php
     }
 
+    /**
+     * Advice.
+     *
+     * @param string $title Title.
+     * @param string $label Label.
+     * @param string $observed Observed.
+     * @param string $explanation Explanation.
+     * @param string $tone Tone.
+     */
     private static function advice(string $title,string $label,string $observed,string $explanation,string $tone): void
     {
         ?>
@@ -350,6 +424,11 @@ endif;
         <?php
     }
 
+    /**
+     * Inventory.
+     *
+     * @param array $rows Rows.
+     */
     private static function inventory(array $rows): void
     {
         ?>

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Core cron probe definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Diagnostics;
 
 if (!defined( 'ABSPATH' )) {
@@ -14,15 +20,37 @@ final class CoreCronProbe
     const HOOK='uibms_wpi_cron_probe';
     const DELAY=15;
     const WINDOW=600;
+    /**
+     * Allowed.
+     *
+     * @return bool
+     */
     public static function allowed(): bool
     {
  return current_user_can( 'manage_options' )&&(!is_multisite()||is_super_admin()); }
+    /**
+     * Context.
+     *
+     * @return bool
+     */
     private static function context(): bool
     {
  return (defined( 'DOING_CRON' )&&DOING_CRON)||(defined( 'WP_CLI' )&&WP_CLI); }
+    /**
+     * Valid token.
+     *
+     * @param mixed $id Id.
+     * @return bool
+     */
     private static function validToken($id): bool
     {
  return is_string( $id )&&preg_match( '/\A[a-f0-9]{32}\z/D',$id )===1; }
+    /**
+     * Valid.
+     *
+     * @param array|null $r R.
+     * @return bool
+     */
     public static function valid(?array $r): bool
     {
         if (null === $r||($r['format']??null)!==1||!self::validToken( $r['id']??null )||!in_array( $r['state']??'',array('pending','observed','cancelled','schedule_failed'),true )) {
@@ -41,6 +69,13 @@ return isset( $r['executed_at'] )&&is_int( $r['executed_at'] )&&$r['executed_at'
         }
         return !isset( $r['executed_at'] );
     }
+    /**
+     * Status.
+     *
+     * @param array|null $r R.
+     * @param int        $now Now.
+     * @return string
+     */
     public static function status(?array $r,int $now): string
     {
         if (!self::valid( $r )) {
@@ -54,7 +89,11 @@ return 'observed_late';
         }
         return $r['state'];
     }
-    /** Admin GET reads the existing slot only; no schema initialization or event lookup. */
+    /**
+     * Admin GET reads the existing slot only; no schema initialization or event lookup.
+     *
+     * @return array|null
+     */
     public static function read(): ?array
     {
         if (!self::allowed()) {
@@ -71,7 +110,12 @@ return null;
         } catch (\Throwable $e) {
 return null;}
     }
-    /** Remove only the previous exact plugin-owned event, never another hook or args. */
+    /**
+     * Remove only the previous exact plugin-owned event, never another hook or args.
+     *
+     * @param array $r R.
+     * @return bool
+     */
     private static function remove(array $r): bool
     {
         if (!self::valid( $r )) {
@@ -87,6 +131,11 @@ return false;
         }
         return wp_unschedule_event( $at,self::HOOK,$args,true )===true&&wp_next_scheduled( self::HOOK,$args )===false;
     }
+    /**
+     * Start.
+     *
+     * @return string
+     */
     public static function start(): string
     {
         if (!self::allowed()) {
@@ -131,6 +180,12 @@ return 'restricted';
         } catch (\Throwable $e) {
 return 'restricted';}
     }
+    /**
+     * Cancel.
+     *
+     * @param string $id Id.
+     * @return string
+     */
     public static function cancel(string $id): string
     {
         if (!self::allowed()||!self::validToken( $id )) {
@@ -155,7 +210,11 @@ return 'restricted';
         } catch (\Throwable $e) {
 return 'restricted';}
     }
-    /** Native callback only; no actor/account identities, payloads, or output. */
+    /**
+     * Native callback only; no actor/account identities, payloads, or output.
+     *
+     * @param mixed $id Id.
+     */
     public static function observe($id): void
     {
         if (!self::context()||!self::validToken( $id )) {

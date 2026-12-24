@@ -1,4 +1,10 @@
 <?php
+/**
+ * Notifications definitions.
+ *
+ * @package SiteInternals
+ */
+
 namespace UIBMS\WPInternals\Automation;
 
 if (!defined( 'ABSPATH' )) {
@@ -6,6 +12,9 @@ exit; }
 require_once __DIR__.'/Store.php';
 require_once __DIR__.'/Grant.php';
 
+/**
+ * Notifications class.
+ */
 final class Notifications
 {
     /** Recovery must be comparable and check-specific, not merely a non-warning status. */
@@ -16,6 +25,14 @@ final class Notifications
             'runtime_php_near_eol'=>array('runtime_php_active','runtime_php_security_only'),),
         'runtime.database_advisor'=>array('runtime_mariadb_eol'=>array('runtime_mariadb_maintained')),
     );
+    /**
+     * Change.
+     *
+     * @param array|null $previous Previous.
+     * @param array      $row Row.
+     * @param bool       $complete Complete.
+     * @return array
+     */
     public static function change(?array $previous,array $row,bool $complete): array
     {
         $status=$row['status'];
@@ -31,7 +48,15 @@ return array(null,false);
         }
         return array($previous,false);
     }
-    /** Called only in the same committed transaction as fresh scheduled evidence. */
+    /**
+     * Called only in the same committed transaction as fresh scheduled evidence.
+     *
+     * @param Store  $store Store.
+     * @param array  $s S.
+     * @param string $profile Profile.
+     * @param array  $snapshot Snapshot.
+     * @param bool   $complete Complete.
+     */
     public static function record(Store $store,array &$s,string $profile,array $snapshot,bool $complete): void
     {
         $p=&$s['profiles'][$profile];
@@ -57,6 +82,12 @@ $p['conditions'][$id]=$next;
 }
         }
     }
+    /**
+     * Pending.
+     *
+     * @param Store $store Store.
+     * @return array
+     */
     public static function pending(Store $store): array
     {
         return array_values(
@@ -68,6 +99,11 @@ $p['conditions'][$id]=$next;
             ) 
         );
     }
+    /**
+     * Suppress.
+     *
+     * @param Store $store Store.
+     */
     public static function suppress(Store $store): void
     {
         $pending=array();
