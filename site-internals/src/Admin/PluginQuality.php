@@ -39,13 +39,18 @@ final class PluginQuality
         foreach (array_merge(array_values($r['marks']),[$r['score']??null]) as $mark) {
             if ($mark!==null && (!is_int($mark) || $mark<0 || $mark>100)) return null;
         }
+        if ( ( $r['model'] ?? '' ) === QualityScore::MODEL &&
+            ( QualityScore::grade( $r['score'] ?? null ) !== $r['grade'] ||
+                ( ! empty( $r['partial'] ) && null !== ( $r['score'] ?? null ) ) ) ) {
+            return null;
+        }
         return $r;
     }
 
     public static function stale(array $r,string $version): bool
     {
         return $r['version']!==$version || ($r['model']??'')!==QualityScore::MODEL ||
-            ($r['bundle']??'')!==NativeStandards::ARCHIVE_SHA256 || ($r['php']??'')!==PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;
+            ($r['bundle']??'')!==NativeStandards::ARCHIVE_SHA256 || ($r['php_runtime']??'')!==PHP_VERSION;
     }
 
     /** Shared compact and expanded presentation; historical marks never masquerade as current. */
@@ -56,6 +61,7 @@ final class PluginQuality
             if(self::stale($r,$version))$status=__('Outdated · inspect again','site-internals');
             elseif(!empty($r['syntax']))$status=__('PHP review needed','site-internals');
             elseif(!empty($r['critical_review']))$status=__('Critical security review · grade withheld','site-internals');
+            elseif(!empty($r['partial']))$status=__('Incomplete inspection · grade withheld','site-internals');
             elseif(!is_int($r['score']??null))$status=__('Insufficient coverage','site-internals');
             elseif(in_array($r['grade']??null,['A+','A','B','C','D','E','F'],true)){
                 $grade=$r['grade'];$score=$r['score'].'/100';
@@ -84,20 +90,25 @@ final class PluginQuality
         elseif ($r['review']) $notes[]=__('Security findings require review.','site-internals');
         if ($r['syntax']) $notes[]=__('The host PHP parser rejected one or more files. Overall grade withheld.','site-internals');
         /* translators: %1$d: skipped PHP files; %2$d: unsupported entries. */
-        if ($r['partial']) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals'),$r['skipped'],$r['unsafe']);
+        if ($r['partial'] && ($r['model']??'')!==QualityScore::MODEL) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals'),$r['skipped'],$r['unsafe']);
+        elseif ($r['partial']) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d. The overall grade is withheld; category marks reflect observed evidence only.','site-internals'),$r['skipped'],$r['unsafe']);
         if(!empty($r['provisional'])&&!$stale)$notes[]=__('Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals');
         /* translators: %d: unresolved dynamic expression count. */
         if ($r['unknown']) $notes[]=sprintf(__('Dynamic expressions not resolved by static checks: %d.','site-internals'),$r['unknown']);
         if ( ($r['model'] ?? '' ) === QualityScore::MODEL ) {
             $limited = $r['limited_families'] ?? array();
+            if ( isset( $r['rated_weight'] ) && $r['rated_weight'] < 100 ) {
+                /* translators: %d: total weight of the categories with available marks. */
+                $notes[] = sprintf( __( 'Available categories represent %d%% of the total model weight; unavailable categories are excluded from the weighted average.', 'site-internals' ), (int) $r['rated_weight'] );
+            }
             /* translators: %d: number of PHP files with targeted static context checks. */
             $notes[] = sprintf( __( 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
             if ( ! empty( $limited['cross_version_compatibility'] ) && is_int( $r['php_minimum'] ?? null ) ) {
                 $minimum = intdiv( $r['php_minimum'], 10000 ) . '.' . intdiv( $r['php_minimum'] % 10000, 100 );
-                /* translators: %1$s: declared PHP minimum version; %2$d: PHP files evaluated with selected compatibility rules. */
-                $notes[] = sprintf( __( 'Selected compatibility rules: declared PHP %1$s through 8.5, %2$d files. Not a complete version audit.', 'site-internals' ), $minimum, (int) $limited['cross_version_compatibility'] );
+                /* translators: %1$s: declared PHP minimum version; %2$s: maximum PHP version; %3$d: PHP files evaluated with selected compatibility rules. */
+                $notes[] = sprintf( __( 'Selected compatibility rules: declared PHP %1$s through %2$s, %3$d files. Not a complete version audit.', 'site-internals' ), $minimum, intdiv( $r['php_maximum'], 10000 ) . '.' . intdiv( $r['php_maximum'] % 10000, 100 ), (int) $limited['cross_version_compatibility'] );
             } else {
-                $notes[] = __( 'Selected compatibility rules not evaluated: no supported declared PHP minimum or insufficient source evidence.', 'site-internals' );
+                $notes[] = __( 'Compatibility is not rated: no supported declared PHP minimum or insufficient source evidence. Detected removed and deprecated PHP APIs remain visible in the findings.', 'site-internals' );
             }
         }
         return self::rating($r,$version)+[
@@ -173,19 +184,32 @@ final class PluginQuality
                     <table class="wpi-quality-method-deductions">
                         <thead><tr><th scope="col"><?php esc_html_e('Severity','site-internals'); ?></th><th scope="col"><?php esc_html_e('Confirmed','site-internals'); ?></th><th scope="col"><?php esc_html_e('Review','site-internals'); ?></th></tr></thead>
                         <tbody>
-                            <tr><th scope="row"><?php esc_html_e('Critical','site-internals'); ?></th><td>−40</td><td>−10</td></tr>
-                            <tr><th scope="row"><?php esc_html_e('High','site-internals'); ?></th><td>−20</td><td>−5</td></tr>
-                            <tr><th scope="row"><?php esc_html_e('Moderate','site-internals'); ?></th><td>−8</td><td>−2</td></tr>
-                            <tr><th scope="row"><?php esc_html_e('Low','site-internals'); ?></th><td>−2</td><td>−0.5</td></tr>
+                            <?php
+                            $levels = array( 'critical' => __( 'Critical', 'site-internals' ), 'high' => __( 'High', 'site-internals' ), 'moderate' => __( 'Moderate', 'site-internals' ), 'low' => __( 'Low', 'site-internals' ) );
+                            foreach ( $levels as $level => $level_label ) :
+                                ?>
+                                <tr><th scope="row"><?php echo esc_html( $level_label ); ?></th><td><?php echo esc_html( '-' . QualityScore::DEDUCTIONS[ $level ] ); ?></td><td><?php echo esc_html( '-' . ( QualityScore::REVIEW_UNITS[ $level ] / 2 ) ); ?></td></tr>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
-                    <p><?php esc_html_e('Confirmed unique findings deduct points in their own category, down to zero. Unresolved reviews are limited to 30 points per category. Justified exceptions and duplicates do not deduct points.','site-internals'); ?></p>
-                    <p><?php esc_html_e('Confirmed critical/high security findings cap the score at 39/69. Unresolved high security findings cap the score at 79; unresolved critical security findings withhold the grade.','site-internals'); ?></p>
+                    <p><?php
+                        /* translators: %d: maximum review deduction per category. */
+                        echo esc_html( sprintf( __( 'Confirmed unique findings deduct points in their own category, down to zero. Unresolved reviews are limited to %d points per category. Justified exceptions and duplicates do not deduct points.', 'site-internals' ), QualityScore::REVIEW_LIMIT ) );
+                        ?></p>
+                    <p><?php
+                        /* translators: %1$d: confirmed critical cap; %2$d: confirmed high cap; %3$d: unresolved high cap. */
+                        echo esc_html( sprintf( __( 'Confirmed critical/high security findings cap the score at %1$d/%2$d. Unresolved high security findings cap the score at %3$d; unresolved critical security findings withhold the grade.', 'site-internals' ), QualityScore::CRITICAL_CONFIRMED_CAP, QualityScore::HIGH_CONFIRMED_CAP, QualityScore::HIGH_REVIEW_CAP ) );
+                        ?></p>
                 </section>
                 <section>
                     <h4><?php esc_html_e('Grading scale','site-internals'); ?></h4>
                     <dl class="wpi-quality-method-grades">
-                        <?php foreach (['A+'=>'95–100','A'=>'90–94','B'=>'80–89','C'=>'70–79','D'=>'60–69','E'=>'40–59','F'=>'0–39'] as $grade=>$range): ?>
+                        <?php
+                        $upper = 100;
+                        foreach ( QualityScore::GRADES as $grade => $threshold ) :
+                            $range = $threshold . '–' . $upper;
+                            $upper = $threshold - 1;
+                            ?>
                         <div><dt class="wpi-grade-box" data-grade="<?php echo esc_attr($grade); ?>"><?php echo esc_html($grade); ?></dt><dd><?php echo esc_html($range); ?></dd></div>
                         <?php endforeach; ?>
                     </dl>
@@ -193,7 +217,7 @@ final class PluginQuality
                 <section>
                     <h4><?php esc_html_e('Coverage and limitations','site-internals'); ?></h4>
                     <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. Targeted context and selected version checks are reported separately because they do not represent complete coverage of the advanced families. Runtime checks are not evaluated.','site-internals'); ?></p>
-                    <p><?php esc_html_e('Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. Same-version edits require a new inspection. Earlier ratings remain historical.','site-internals'); ?></p>
+                    <p><?php esc_html_e('Parser rejection or incomplete file coverage withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. A supported declared minimum PHP version is required for a compatibility mark. Same-version edits require a new inspection. Earlier ratings remain historical.','site-internals'); ?></p>
                 </section>
             </div>
         </details>
