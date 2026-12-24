@@ -8,17 +8,19 @@ Snapshot: 2026-12-24. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-CONTEXT-127 v0.0.127 — six targeted static-analysis improvements |
-| Main / demo branch plugin version | 0.0.127 on `main` and `demo/btcy-eu` (promotion commit `911f645dff2b8e816eb6872effd54deeb83bcb17`); product tree `5dfe635d32225a4b28308db908e2a304487af421`. Verified active on btcy.eu. |
-| Software PRs | [#398](https://github.com/UIBMS/SiteInternals/pull/398), [#399](https://github.com/UIBMS/SiteInternals/pull/399) merged; exact reviewed promotion. |
-| Applicable validation | PHP 7.4 syntax, JS syntax, bundled WPCS and Plugin Check static profiles for both new classes, targeted local regression and real scanner lifecycle/dependency mutation proof. Exact release ZIP/recovery checks and packaging syntax passed. No routine CI, full Plugin Check, live scan or reset. |
-| Live demo | [Workflow 51574501702, retry job 159401806653](https://github.com/UIBMS/SiteInternals/actions/runs/51574501702/job/159401806653): successful deployment, exact active 0.0.127 at 11:26:56 UTC; settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
-| Latest software handover | [PCI-CONTEXT-127](handovers/PCI-CONTEXT-127-2026-12-24.md) |
-| Current Plugin Inspector work | Model 3.3 retains the 30/30/10/10/10/10 weights and adds targeted WordPress context, exact-token consolidation, annotation validation, local/cross-file flow and selected PHP version guards. Unproved observations remain reviewable; runtime and comprehensive advanced checks not claimed. Historical grades require explicit reinspection. Private JSONL and guarded reset unchanged. |
+| Latest software batch | PCI-AUDIT-128 v0.0.128 — five-batch Inspector accuracy, compatibility, scoring, report reliability and engine audit |
+| Main / demo branch plugin version | 0.0.128 on `main` and `demo/btcy-eu` (promotion commit `acffdac2accee739d219c83e717f8dfc16c70dc1`); product tree `8971fe309eafd9bee022337b32ab47902c5b59a5`. Verified active on btcy.eu. |
+| Software PRs | [#401](https://github.com/UIBMS/SiteInternals/pull/401) merged at `f982aefc331bf08692a6f517772e50c445934db4`; exact reviewed promotion. |
+| Applicable validation | Earlier four checkpoints: PHP 7.4 and disposable MySQL 8.0.31 proofs. Final exact proof: PHP 8.3.6 lint 694 files, JS syntax, six Inspector regressions, actual long-message scanner proof, 130,000 observations / 43.9 MB JSONL, complete export, paging, rollback and relocation. Strict WPCS 20,634 → 4,737, residual legacy conventions remain. Final-head PHP 7.4/MySQL not rerun. No routine CI, full Plugin Check, live scan or reset. |
+| Live demo | [Workflow 51597158699, job 159476627411](https://github.com/UIBMS/SiteInternals/actions/runs/51597158699/job/159476627411): exact active 0.0.128 verified 13:46:39 UTC; settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
+| Latest software handover | [PCI-AUDIT-128](handovers/PCI-AUDIT-128-2026-12-24.md) |
+| Current Plugin Inspector work | Model 3.4 retains 30/30/10/10/10/10 weights, more conservative evidence/compatibility, explicit rated weight, exact PHP identity, streamed source verification and private JSONL recovery; findings not stored in MySQL. Historical grades require explicit reinspection. Complete runtime/cross-version/dataflow coverage not claimed. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-AUDIT-128 v0.0.128: five approved correction checkpoints merged and exact reviewed demo promotion verified active; existing settings and rating timestamps preserved. Isolated final proof passed; residual WPCS conventions and final-head PHP 7.4/MySQL/live scan limitations documented. [Handover](handovers/PCI-AUDIT-128-2026-12-24.md).
 
 - PCI-CONTEXT-127 v0.0.127: owner approved six static-analysis improvements in one release. Conservative evidence; previous rating timestamps, settings and reports preserved. Exact reviewed source, local scanner proof and authenticated demo retry passed. [Handover](handovers/PCI-CONTEXT-127-2026-12-24.md).
 
