@@ -101,6 +101,24 @@ final class Source_Context {
 	 */
 	private $uncertain = false;
 	/**
+	 * Blocks with switch branches or other locally ambiguous flow.
+	 *
+	 * @var array
+	 */
+	private $uncertain_blocks = array();
+	/**
+	 * Direct class, interface, trait and enum bodies.
+	 *
+	 * @var array
+	 */
+	private $type_bodies = array();
+	/**
+	 * Explicit simple global function imports in a single namespace.
+	 *
+	 * @var array
+	 */
+	private $function_imports = array();
+	/**
 	 * Verified dependency summary loader.
 	 *
 	 * @var callable|null
@@ -144,7 +162,7 @@ final class Source_Context {
 				if ( in_array( $id, array( T_NAMESPACE, T_USE ), true ) ) {
 					$this->qualified_only = true;
 				}
-				if ( in_array( $id, array( T_GOTO, T_HALT_COMPILER, T_EVAL, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES, T_CASE, T_DEFAULT ), true ) ) {
+				if ( in_array( $id, array( T_GOTO, T_HALT_COMPILER, T_EVAL, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) ) {
 					$this->uncertain = true;
 				}
 			}
@@ -167,6 +185,7 @@ final class Source_Context {
 				$this->scanner_offsets[ $offset + 1 ] = $expanded - strlen( $indent );
 			}
 		}
+		$this->index_scopes();
 		$this->index_functions();
 		$this->index_callbacks();
 	}
@@ -198,6 +217,47 @@ final class Source_Context {
 	 */
 	public function location( int $index ): array {
 		return $this->locations[ $index ] ?? array( 1, 0 );
+	}
+
+	/**
+	 * Match a delimiter without accessing or evaluating the inspected source.
+	 *
+	 * @param int $index Token index.
+	 * @return int Matching token, or -1.
+	 */
+	public function matching( int $index ): int {
+		return $this->pairs[ $index ] ?? -1;
+	}
+
+	/**
+	 * Enclosing delimiter.
+	 *
+	 * @param int $index Token index.
+	 * @return int Enclosing token, or -1.
+	 */
+	public function parent( int $index ): int {
+		return $this->parents[ $index ] ?? -1;
+	}
+
+	/**
+	 * Whether a token is a direct member of a declared type.
+	 *
+	 * @param int $index Token index.
+	 * @return bool Direct member.
+	 */
+	public function type_member( int $index ): bool {
+		return isset( $this->type_bodies[ $this->parents[ $index ] ?? -1 ] );
+	}
+
+	/**
+	 * Candidate native function name, resolving explicit simple imports only.
+	 *
+	 * @param string $name Lexical name.
+	 * @return string Candidate function name.
+	 */
+	public function candidate_name( string $name ): string {
+		$name = strtolower( $name );
+		return $this->function_imports[ $name ] ?? ltrim( $name, '\\' );
 	}
 
 	/**
@@ -236,11 +296,12 @@ final class Source_Context {
 	/**
 	 * Match a complete direct call, with all arguments split at the correct depth.
 	 *
-	 * @param int $start Start token.
-	 * @param int $end   Exclusive end token.
+	 * @param int  $start           Start token.
+	 * @param int  $end             Exclusive end token.
+	 * @param bool $allow_reference Allow first-class callable references for compatibility analysis.
 	 * @return array|null Call description.
 	 */
-	public function call( int $start, int $end ): ?array {
+	public function call( int $start, int $end, bool $allow_reference = false ): ?array {
 		$name = $this->parts[ $start ] ?? '';
 		$open = $start + 1;
 		if ( '\\' === $name ) {
@@ -271,6 +332,9 @@ final class Source_Context {
 		if ( $from < $end - 1 ) {
 			$args[] = array( $from, $end - 1 );
 		}
+		if ( ! $allow_reference && 1 === count( $args ) && $args[0][1] === $args[0][0] + 1 && '...' === $this->parts[ $args[0][0] ] ) {
+			return null;
+		}
 		return array(
 			'name'  => strtolower( $name ),
 			'args'  => $args,
@@ -289,7 +353,7 @@ final class Source_Context {
 		if ( '\\' === $name[0] ) {
 			return substr( $name, 1 );
 		}
-		return $this->qualified_only || isset( $this->functions[ $name ] ) ? null : $name;
+		return $this->function_imports[ $name ] ?? ( $this->qualified_only || isset( $this->functions[ $name ] ) ? null : $name );
 	}
 
 	/**
@@ -300,7 +364,7 @@ final class Source_Context {
 	 * @return bool Possible native call.
 	 */
 	public function possible_global( array $call, string $name ): bool {
-		return $this->global_name( $call ) === $name || ( $call['name'] === $name && ! isset( $this->functions[ $name ] ) );
+		return $this->global_name( $call ) === $name || ( $call['name'] === $name && ! isset( $this->function_imports[ $name ] ) && ( $this->qualified_only || ! is_string( $this->functions[ $name ] ?? null ) ) );
 	}
 
 	/**
@@ -379,6 +443,84 @@ final class Source_Context {
 		return $start - $from <= 256 ? array( $from, $start - 1 ) : null;
 	}
 
+	/**
+	 * Identify type bodies without confusing ::class with a declaration.
+	 * Alternate control syntax is deliberately not treated as straight-line flow.
+	 */
+	private function index_scopes(): void {
+		$namespaces = 0;
+		$imports    = array();
+		$complex    = false;
+		foreach ( $this->ids as $i => $id ) {
+			if ( T_NAMESPACE === $id ) {
+				++$namespaces;
+			}
+			if ( in_array( $id, array( T_CASE, T_DEFAULT ), true ) ) {
+				$this->uncertain_blocks[ $this->block( $i ) ] = true;
+			}
+			if ( in_array( $id, array( T_ENDIF, T_ENDFOR, T_ENDFOREACH, T_ENDWHILE, T_ENDSWITCH, T_ENDDECLARE ), true ) ) {
+				$this->uncertain = true;
+			}
+			if ( ( in_array( $id, array( T_CLASS, T_INTERFACE, T_TRAIT ), true ) || ( defined( 'T_ENUM' ) && constant( 'T_ENUM' ) === $id ) ) && '::' !== ( $this->parts[ $i - 1 ] ?? '' ) ) {
+				for ( $j = $i + 1; isset( $this->parts[ $j ] ); ++$j ) {
+					if ( '{' === $this->parts[ $j ] ) {
+						$this->type_bodies[ $j ] = true;
+						break;
+					}
+					if ( ';' === $this->parts[ $j ] ) {
+						break;
+					}
+					$j = max( $j, $this->pairs[ $j ] ?? $j );
+				}
+			}
+			if ( T_USE === $id && -1 === $this->parents[ $i ] ) {
+				// Grouped/qualified function imports need a complete namespace resolver.
+				if ( T_FUNCTION !== $this->id( $i + 1 ) ) {
+					continue;
+				}
+				$start = $i + 2;
+				if ( '\\' === ( $this->parts[ $start ] ?? '' ) ) {
+					++$start;
+				}
+				$name  = strtolower( ltrim( $this->parts[ $start ] ?? '', '\\' ) );
+				$alias = $name;
+				$end   = $start + 1;
+				if ( T_AS === $this->id( $end ) ) {
+					$alias = strtolower( $this->parts[ $end + 1 ] ?? '' );
+					$end  += 2;
+				}
+				if ( ! preg_match( '/\A[a-z_][a-z0-9_]*\z/D', $name ) || ! preg_match( '/\A[a-z_][a-z0-9_]*\z/D', $alias ) || ';' !== ( $this->parts[ $end ] ?? '' ) || isset( $imports[ $alias ] ) ) {
+					$complex = true;
+				} else {
+					$imports[ $alias ] = $name;
+				}
+			}
+		}
+		if ( 1 === $namespaces && ! $complex ) {
+			$this->function_imports = $imports;
+		}
+	}
+
+	/**
+	 * Whether the token is in a scope with ambiguous control flow.
+	 *
+	 * @param int $index Source token.
+	 * @return bool Whether a proof must remain unresolved.
+	 */
+	private function uncertain_at( int $index ): bool {
+		if ( $this->uncertain || isset( $this->uncertain_blocks[-1] ) ) {
+			return true;
+		}
+		$block = $this->block( $index );
+		while ( $block >= 0 ) {
+			if ( isset( $this->uncertain_blocks[ $block ] ) ) {
+				return true;
+			}
+			$block = $this->block( $block );
+		}
+		return false;
+	}
+
 	/** Index only unconditional global functions; return proof requires one exact parameter and one return. */
 	private function index_functions(): void {
 		$counts       = array();
@@ -395,6 +537,9 @@ final class Source_Context {
 				}
 			}
 			if ( T_FUNCTION !== $id || T_STRING !== $this->id( $i + 1 ) ) {
+				continue;
+			}
+			if ( isset( $this->type_bodies[ $this->parents[ $i ] ] ) || T_USE === $this->id( $i - 1 ) ) {
 				continue;
 			}
 			$name                     = strtolower( $this->parts[ $i + 1 ] );
@@ -418,7 +563,7 @@ final class Source_Context {
 				}
 				$name                     = $class['name'] . '::' . $name;
 				$this->functions[ $name ] = false;
-			} elseif ( 1 !== $counts[ $name ] ) {
+			} elseif ( 1 !== ( $counts[ $name ] ?? 0 ) || $this->statement_start( $i ) !== $i || $this->uncertain_at( $i ) ) {
 				continue;
 			}
 			if ( isset( $seen[ $name ] ) ) {
@@ -899,7 +1044,7 @@ final class Source_Context {
 	 */
 	public function proof( array $row ): ?string {
 		$index = $this->position( $row );
-		if ( null === $index || $this->uncertain ) {
+		if ( null === $index || $this->uncertain_at( $index ) ) {
 			return null;
 		}
 		switch ( $row['code'] ) {
@@ -920,15 +1065,16 @@ final class Source_Context {
 	/**
 	 * Function name start.
 	 *
-	 * @param int $index Function name start.
+	 * @param int  $index           Function name start.
+	 * @param bool $allow_reference Allow first-class callable references for compatibility analysis.
 	 * @return array|null Direct call span.
 	 */
-	public function call_at( int $index ): ?array {
+	public function call_at( int $index, bool $allow_reference = false ): ?array {
 		$start = '\\' === ( $this->parts[ $index - 1 ] ?? '' ) ? $index - 1 : $index;
 		if ( in_array( $this->parts[ $start - 1 ] ?? '', array( '->', '::', '?->', 'function', 'new', '&' ), true ) || '(' !== ( $this->parts[ $index + 1 ] ?? '' ) || ! isset( $this->pairs[ $index + 1 ] ) ) {
 			return null;
 		}
-		return $this->call( $start, $this->pairs[ $index + 1 ] + 1 );
+		return $this->call( $start, $this->pairs[ $index + 1 ] + 1, $allow_reference );
 	}
 
 	/**
@@ -951,6 +1097,33 @@ final class Source_Context {
 	}
 
 	/**
+	 * Test a monotonic integer comparison without evaluating inspected code.
+	 *
+	 * @param string $operator Comparison operator.
+	 * @param int    $boundary Literal PHP_VERSION_ID boundary.
+	 * @param int    $minimum Introduction or removal version.
+	 * @param bool   $before  Whether the API is removed at the boundary.
+	 * @return bool Proven version range.
+	 */
+	private static function version_bound( string $operator, int $boundary, int $minimum, bool $before ): bool {
+		if ( $before ) {
+			return ( '<' === $operator && $boundary <= $minimum ) || ( '<=' === $operator && $boundary < $minimum );
+		}
+		return ( '>=' === $operator && $boundary >= $minimum ) || ( '>' === $operator && $boundary >= $minimum - 1 );
+	}
+
+	/**
+	 * Resolve only an exact global version constant on either PHP tokenizer.
+	 *
+	 * @param array  $parts Exact constant tokens.
+	 * @param string $name  Built-in PHP constant.
+	 * @return bool Whether the constant is unambiguous.
+	 */
+	private function version_constant( array $parts, string $name ): bool {
+		return array( '\\', $name ) === $parts || array( '\\' . $name ) === $parts || ( ! $this->qualified_only && array( $name ) === $parts );
+	}
+
+	/**
 	 * Recognize only positive, braced version/function guards. A guard cannot
 	 * protect syntax that older PHP must parse, or an arbitrary later callback.
 	 *
@@ -961,7 +1134,7 @@ final class Source_Context {
 	 * @return bool Guard verified.
 	 */
 	public function guarded( int $index, string $name, int $minimum, bool $before_version = false ): bool {
-		if ( $this->uncertain ) {
+		if ( $this->uncertain_at( $index ) ) {
 			return false;
 		}
 		$block = $this->block( $index );
@@ -973,7 +1146,7 @@ final class Source_Context {
 			}
 			$a         = $open + 1;
 			$condition = array_slice( $this->parts, $a, $end - $a );
-			if ( ! $this->qualified_only && 3 === count( $condition ) && 'PHP_VERSION_ID' === $condition[0] && preg_match( '/\A[0-9]{5,6}\z/D', $condition[2] ) && ( $before_version ? ( '<' === $condition[1] && (int) $condition[2] <= $minimum ) : ( '>=' === $condition[1] && (int) $condition[2] >= $minimum ) ) ) {
+			if ( count( $condition ) >= 3 && $this->version_constant( array_slice( $condition, 0, -2 ), 'PHP_VERSION_ID' ) && T_LNUMBER === $this->id( $end - 1 ) && preg_match( '/\A[1-9][0-9]{4,5}\z/D', $this->parts[ $end - 1 ] ) && self::version_bound( $this->parts[ $end - 2 ], (int) $this->parts[ $end - 1 ], $minimum, $before_version ) ) {
 				return true;
 			}
 			$call = $this->call( $a, $end );
@@ -983,9 +1156,9 @@ final class Source_Context {
 			if ( $call && 'version_compare' === $this->global_name( $call ) && 3 === count( $call['args'] ) ) {
 				$args    = $call['args'];
 				$version = $this->range_literal( $args[1] );
-				if ( ! $this->qualified_only && $args[0][1] === $args[0][0] + 1 && 'PHP_VERSION' === $this->parts[ $args[0][0] ] && is_string( $version ) && preg_match( '/\A(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\z/D', $version, $m ) ) {
+				if ( $this->version_constant( array_slice( $this->parts, $args[0][0], $args[0][1] - $args[0][0] ), 'PHP_VERSION' ) && is_string( $version ) && preg_match( '/\A(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\z/D', $version, $m ) ) {
 					$version_id = 10000 * (int) $m[1] + 100 * (int) $m[2] + (int) ( $m[3] ?? 0 );
-					if ( $before_version ? ( '<' === $this->range_literal( $args[2] ) && $version_id <= $minimum ) : ( '>=' === $this->range_literal( $args[2] ) && $version_id >= $minimum ) ) {
+					if ( ( $before_version ? ( '<' === $this->range_literal( $args[2] ) && $version_id <= $minimum ) : ( '>=' === $this->range_literal( $args[2] ) && $version_id >= $minimum ) ) ) {
 						return true;
 					}
 				}
