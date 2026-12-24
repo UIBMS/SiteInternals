@@ -23,10 +23,6 @@ php "$root/tests/cron-bootstrap.php" cli
 php "$root/tests/diagnostic-presentation.php"
 php "$root/tests/automation.php"
 php "$root/tests/history.php"
-php "$root/tests/components.php"
-
-php "$root/tests/component-work.php"
-
 php "$root/tests/navigation.php"
 
 php "$root/tests/php-performance.php"

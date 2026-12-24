@@ -24,8 +24,7 @@ final class Dashboard
             case 'runtime': echo '<rect x="6" y="6" width="12" height="12"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>'; break;
             case 'optimization': echo '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="9" cy="18" r="2" fill="currentColor"/>'; break;
             case 'frontend': echo '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M8 12l-2 2 2 2m8-4 2 2-2 2"/>'; break;
-            case 'plugins':
-            case 'components': echo '<path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5m-4 0h8"/>'; break;
+            case 'plugins': echo '<path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5m-4 0h8"/>'; break;
             case 'health': echo '<path d="M3 12h4l3-7 4 14 3-7h4"/><rect x="2" y="2" width="20" height="20" rx="2"/>'; break;
             case 'site_info': echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'; break;
             case 'infrastructure': echo '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'; break;
@@ -69,7 +68,6 @@ final class Dashboard
 
     private static function group($id)
     {
-        if (strpos($id, 'components.') === 0) { return 'components'; }
         if (strpos($id, 'health.') === 0) { return 'health'; }
         if (strpos($id, 'database.') === 0) { return 'database'; }
         if (strpos($id, 'runtime.') === 0) { return 'runtime'; }
@@ -96,7 +94,6 @@ final class Dashboard
     private static function title($finding)
     {
         $id = $finding['check_id'];
-        if(strpos($id,'components.')===0){require_once __DIR__.'/ComponentText.php';return ComponentText::title($id);}
         if (strpos($id, 'runtime.') === 0) { return RuntimeText::title($id); }
         if (strpos($id, 'health.') === 0) { return HealthText::title($id); }
         return strpos($id, 'database.') === 0 ? DatabaseText::title($id) : CoreText::title($id);
@@ -105,7 +102,6 @@ final class Dashboard
     private static function explanation($finding)
     {
         $id = $finding['check_id'];
-        if(strpos($id,'components.')===0){require_once __DIR__.'/ComponentText.php';return ComponentText::description($finding);}
         $description = strpos($id, 'health.') === 0 ? HealthText::description($finding) : (strpos($id, 'runtime.') === 0 ? RuntimeText::description($finding) : (strpos($id, 'database.') === 0 ? DatabaseText::description($finding) : CoreText::description($finding['code'])));
         if ($description !== '') { return $description; }
         if ($finding['code'] === 'budget_exhausted') { return __('The diagnostic limit was reached before this check could be verified.', 'site-internals'); }
@@ -329,17 +325,18 @@ final class Dashboard
             'runtime' => array('title' => __('PHP', 'site-internals'), 'description' => __('Runtime settings, extensions and upgrade guidance.', 'site-internals'), 'action' => __('Run PHP diagnostics', 'site-internals'), 'intro' => __('Understand your PHP environment and plan safer software upgrades. No configuration is changed.', 'site-internals')),
         );
         // UI-024: presentation order only; existing route keys remain unchanged.
-        $navigation = array('overview' => __('Overview', 'site-internals'), 'site_info' => __('Site Information', 'site-internals'), 'core' => $modules['core']['title'], 'optimization' => __('Core Optimization','site-internals'), 'security' => __('WordPress Security','site-internals'), 'plugins' => __('Plugins','site-internals'), 'components' => __('Plugins & Themes','site-internals'), 'frontend' => __('Frontend','site-internals'), 'database' => $modules['database']['title'], 'runtime' => $modules['runtime']['title'], 'infrastructure' => __('Infrastructure', 'site-internals'), 'health' => __('Site Health', 'site-internals'), 'findings' => __('Findings', 'site-internals'), 'report' => __('Full Site Report', 'site-internals'), 'settings' => __('Settings', 'site-internals'));
+        $navigation = array('overview' => __('Overview', 'site-internals'), 'site_info' => __('Site Information', 'site-internals'), 'core' => $modules['core']['title'], 'optimization' => __('Core Optimization','site-internals'), 'security' => __('WordPress Security','site-internals'), 'plugins' => __('Plugins','site-internals'), 'frontend' => __('Frontend','site-internals'), 'database' => $modules['database']['title'], 'runtime' => $modules['runtime']['title'], 'infrastructure' => __('Infrastructure', 'site-internals'), 'health' => __('Site Health', 'site-internals'), 'findings' => __('Findings', 'site-internals'), 'report' => __('Full Site Report', 'site-internals'), 'settings' => __('Settings', 'site-internals'));
         $navigationGroups = array(
             'overview'=>array('site_info','findings'),
-            'core'=>array('optimization','security','plugins','components','frontend'),
+            'core'=>array('optimization','security','plugins','frontend'),
             'infrastructure'=>array('runtime','database'),
             'health'=>array('findings','report'),
             'settings'=>array()
         );
         $requested = RequestInput::get('wpi_view','overview');
-        // Compatibility alias for existing bookmarks and earlier mail links.
+        // Compatibility aliases for existing bookmarks and earlier mail links.
         if($requested==='automation')$requested='settings';
+        if($requested==='components')$requested='plugins';
         $active = is_string($requested) && isset($navigation[$requested]) ? $requested : 'overview';
         $storage = $view['storage'];
         // Preserve only the newest returned record per check. The storage layer remains bounded.
@@ -349,7 +346,7 @@ final class Dashboard
         }
         // Keep earlier observations accessible even after related native health tests.
         $records = array_values($latest);
-        $groups = array('core' => array(), 'database' => array(), 'runtime' => array(), 'components'=>array(), 'health' => array());
+        $groups = array('core' => array(), 'database' => array(), 'runtime' => array(), 'health' => array());
         $attention = 0;
         foreach ($records as $record) {
             $groups[self::group($record['check_id'])][] = $record;
@@ -412,7 +409,6 @@ final class Dashboard
                 <?php elseif ($active === 'plugins') : require_once __DIR__.'/PluginManagement.php'; PluginManagement::render(static function($name){self::icon($name);}); ?>
                 <?php elseif ($active === 'optimization') : require_once __DIR__.'/OptimizationPolicyView.php'; OptimizationPolicyView::render(static function($name){self::icon($name);}); ?>
                 <?php elseif ($active === 'frontend') : require_once __DIR__ . '/FrontendView.php'; FrontendView::render(); ?>
-                <?php elseif ($active === 'components') : require_once __DIR__ . '/Components.php'; Components::render(); ?>
                 <?php elseif ($active === 'site_info') : require_once __DIR__ . '/SiteInformation.php'; SiteInformation::render(); ?>
                 <?php elseif ($active === 'infrastructure') : require_once __DIR__ . '/Infrastructure.php'; Infrastructure::render(); ?>
                 <?php elseif ($active === 'settings') : require_once __DIR__ . '/Settings.php'; Settings::render(); ?>

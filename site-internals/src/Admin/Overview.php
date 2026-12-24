@@ -115,25 +115,48 @@ final class Overview
         </svg><div class="wpi-overview-trend-times"><span><?php self::e(DateDisplay::clock($s['first']*300)); ?></span><span><?php self::e(DateDisplay::clock(($s['first']+11)*300)); ?></span></div>
         <span class="wpi-overview-sr"><?php foreach($s['points'] as $i=>$value){self::e(DateDisplay::format(($s['first']+$i)*300).': '.($value===null?__('Not measured', 'site-internals'):self::format($value,1).' ms').'; ');} ?></span><?php
     }
-    /** Reuse the same retained-identity and freshness contract as advisory view. */
-    private static function advisories(array $latest): ?array
+    /** Read-only installed-plugin summary and retained advisory counts. Never scans or refreshes. */
+    private static function pluginSummary(): ?array
     {
-        if(!isset($latest['components.plugins'],$latest['components.themes']))return null;
-        require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';
-        try {
-            if(!\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::allowed())return null;
-            $items=\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::candidates();
-            if(!$items)return null;
-            $reports=\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::read();
-            $now=time();$checked=0;$matches=0;$last=0;
-            foreach($items as $item){
-                $r=$reports['latest'][\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::key($item['row'])]??null;
-                if($item['slug']!==null&&$r&&$r['state']==='recorded'&&$now-$r['at']<=\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::MAX_AGE&&$r['source_at']>0&&$now-$r['source_at']<=\UIBMS\WPInternals\Diagnostics\CoreIntelligence::FRESH_SECONDS){
-                    ++$checked;if($r['total'])++$matches;$last=max($last,$r['at']);
-                }
+        require_once dirname(__DIR__).'/Diagnostics/ComponentAccess.php';
+        if(!\UIBMS\WPInternals\Diagnostics\ComponentAccess::allowed('components.plugins'))return null;
+        if(!function_exists('get_plugins'))require_once ABSPATH.'wp-admin/includes/plugin.php';
+        $plugins=get_plugins();
+        if(!is_array($plugins))return null;
+        $total=count($plugins);$active=0;
+        foreach(array_keys($plugins) as $file){
+            if(function_exists('is_plugin_active')&&is_plugin_active($file))++$active;
+        }
+        $updates=null;
+        $cache=function_exists('get_site_transient')?get_site_transient('update_plugins'):null;
+        if(is_object($cache)&&is_array($cache->checked??null)&&is_array($cache->response??null)){
+            $updates=0;
+            foreach($plugins as $file=>$data){
+                $version=is_string($data['Version']??null)?$data['Version']:'';
+                if($version!==''&&($cache->checked[$file]??null)===$version&&isset($cache->response[$file]))++$updates;
             }
-            return array('checked'=>$checked,'total'=>count($items),'matches'=>$matches,'at'=>$last);
-        }catch(\Throwable $e){return null;}
+        }
+        $advisories=null;
+        if(!is_multisite()){
+            require_once dirname(__DIR__).'/Diagnostics/ComponentAdvisory.php';
+            try {
+                if(\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::allowed()){
+                    $reports=\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::read();
+                    $now=time();$checked=0;$matches=0;
+                    foreach($plugins as $file=>$data){
+                        $version=is_string($data['Version']??null)?$data['Version']:'';
+                        if($version==='')continue;
+                        $key=\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::key(array('kind'=>'plugin','id'=>$file,'version'=>$version));
+                        $r=$reports['latest'][$key]??null;
+                        if($r&&$r['state']==='recorded'&&$now-$r['at']<=\UIBMS\WPInternals\Diagnostics\ComponentAdvisory::MAX_AGE&&$r['source_at']>0&&$now-$r['source_at']<=\UIBMS\WPInternals\Diagnostics\CoreIntelligence::FRESH_SECONDS){
+                            ++$checked;if($r['total'])++$matches;
+                        }
+                    }
+                    $advisories=array('checked'=>$checked,'total'=>$total,'matches'=>$matches);
+                }
+            }catch(\Throwable $e){}
+        }
+        return array('total'=>$total,'active'=>$active,'inactive'=>max(0,$total-$active),'updates'=>$updates,'advisories'=>$advisories);
     }
     private static function cardStart(string $id,string $label,callable $icon,callable $link,bool $native=false): void
     {
@@ -151,22 +174,18 @@ final class Overview
         $updates=self::evidence($latest,'core.audit_version');
         ?><dl class="wpi-overview-facts"><?php self::fact('Reported core updates',($updates['fresh_version_response']??false)===true?self::format(self::value($updates,'available_core_updates')):__('Not verified', 'site-internals')); ?></dl>
         <?php self::meta(($legacy?__('Legacy checks · ', 'site-internals'):'').self::stamp($core)); ?></a>
-        <?php self::cardStart('components','Plugins & Themes',$icon,$link);
-        $p=self::evidence($latest,'components.plugins');$t=self::evidence($latest,'components.themes');$u=self::evidence($latest,'components.updates');
-        $pt=self::value($p,'observed_components');$active=self::value($p,'active_components');$network=self::value($p,'network_active_components');
-        if($active!==null&&$network!==null)$active+=$network;
-        elseif(($p['multisite_scope']??false)===true)$active=null;
-        self::bar('Active plugins',$active,$pt,'information');
-        self::bar('Inactive plugins',self::value($p,'inactive_components'),$pt,'neutral');
-        self::bar('Reported updates',self::value($u,'updates_reported'),self::value($u,'observed_components'),'attention');
-        ?><dl class="wpi-overview-facts"><?php self::fact('Observed themes',self::format(self::value($t,'observed_components')));
-        $advisories=self::advisories($latest);
-        self::fact('Components with matching advisories',$advisories&&$advisories['checked']?self::format((float)$advisories['matches']):
-            /* translators: %1$d: verified component identities; %2$d: total retained identities. */
-            __('Not verified', 'site-internals'),$advisories?sprintf(__('%1$d of %2$d retained identities verified by current recorded source results', 'site-internals'),$advisories['checked'],$advisories['total']):__('No current recorded advisory coverage', 'site-internals'));
+        <?php self::cardStart('plugins','Plugins',$icon,$link);
+        $ps=self::pluginSummary();
+        self::bar('Active plugins',$ps!==null?(float)$ps['active']:null,$ps!==null?(float)$ps['total']:null,'information');
+        self::bar('Inactive plugins',$ps!==null?(float)$ps['inactive']:null,$ps!==null?(float)$ps['total']:null,'neutral');
+        self::bar('Reported updates',$ps!==null&&$ps['updates']!==null?(float)$ps['updates']:null,$ps!==null?(float)$ps['total']:null,'attention');
+        ?><dl class="wpi-overview-facts"><?php self::fact('Installed plugins',$ps!==null?self::format((float)$ps['total']):__('Restricted', 'site-internals'));
+        $advisories=$ps['advisories']??null;
+        self::fact('Plugins with matching advisories',$advisories&&$advisories['checked']?self::format((float)$advisories['matches']):__('Not verified', 'site-internals'),
+            /* translators: %1$d: verified installed plugins; %2$d: total installed plugins. */
+            $advisories&&$advisories['checked']?sprintf(__('%1$d of %2$d installed plugins verified by current recorded source results', 'site-internals'),$advisories['checked'],$advisories['total']):__('No current recorded advisory coverage', 'site-internals'));
         ?></dl><?php
-        self::meta(__('Recorded inventories and cached update results; coverage may be partial.', 'site-internals'));
-        self::meta(self::stamp($groups['components'])); ?></a>
+        self::meta(__('Live installed plugin metadata and cached update results; no scan runs here.', 'site-internals')); ?></a>
         <?php self::cardStart('database','Database',$icon,$link);
         $tables=self::evidence($latest,'database.tables');$options=self::evidence($latest,'database.options');
         ?><div class="wpi-overview-primary"><span><?php self::e(__('Estimated observed core-table size', 'site-internals')); ?></span><strong><?php self::e(self::bytes(self::value($tables,'estimated_data_index_bytes'))); ?></strong></div><?php

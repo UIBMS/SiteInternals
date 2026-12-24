@@ -49,7 +49,7 @@ final class PhpStats
         // access, invoke an action, or persist the original request data.
         $own=$admin&&((RequestInput::get('page'))==='wp-internals'||
             in_array(RequestInput::post('action',RequestInput::get('action')),
-                array('wpi_run_diagnostics','wpi_infra_sample','wpi_automation','wpi_component_work'),true));
+                array('wpi_run_diagnostics','wpi_infra_sample','wpi_automation','wpi_plugin_manage'),true));
         return self::category(defined('WP_CLI')&&WP_CLI,defined('DOING_CRON')&&DOING_CRON,
             $own,wp_doing_ajax(),defined('REST_REQUEST')&&REST_REQUEST,$admin);
     }

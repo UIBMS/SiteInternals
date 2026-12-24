@@ -17,7 +17,7 @@ final class FullSiteReport
     private static function groups(): array
     {
         return array(
-            __('WordPress','site-internals')=>array('core'=>__('Core diagnostics','site-internals'),'components'=>__('Plugins & themes','site-internals'),'frontend'=>__('Frontend diagnostics','site-internals'),'optimization'=>__('Core optimisation','site-internals'),'security'=>__('WordPress Security','site-internals')),
+            __('WordPress','site-internals')=>array('core'=>__('Core diagnostics','site-internals'),'frontend'=>__('Frontend diagnostics','site-internals'),'optimization'=>__('Core optimisation','site-internals'),'security'=>__('WordPress Security','site-internals')),
             __('Infrastructure','site-internals')=>array('server'=>__('Server environment','site-internals'),'php'=>__('PHP diagnostics','site-internals'),'database'=>__('Database diagnostics','site-internals'),'cache'=>__('Cache diagnostics','site-internals')),
             __('Site Health','site-internals')=>array('health'=>__('Native Site Health','site-internals'),'findings'=>__('Findings','site-internals'),'maintenance'=>__('Maintenance history','site-internals'),'comparison'=>__('Historical comparison','site-internals'))
         );
@@ -52,7 +52,6 @@ final class FullSiteReport
     {
         if(strpos($id,'runtime.')===0)return 'php';
         if(strpos($id,'database.')===0)return 'database';
-        if(strpos($id,'components.')===0)return 'components';
         if(strpos($id,'health.')===0)return 'health';
         return 'core';
     }
@@ -79,11 +78,10 @@ final class FullSiteReport
         require_once __DIR__.'/RuntimeText.php';
         require_once __DIR__.'/DatabaseText.php';
         require_once __DIR__.'/HealthText.php';
-        require_once __DIR__.'/ComponentText.php';
         require_once __DIR__.'/EvidenceText.php';
         require_once __DIR__.'/DiagnosticPresentation.php';
         $id=$row['check_id'];$group=self::group($id);
-        $class=array('core'=>CoreText::class,'php'=>RuntimeText::class,'database'=>DatabaseText::class,'health'=>HealthText::class,'components'=>ComponentText::class)[$group];
+        $class=array('core'=>CoreText::class,'php'=>RuntimeText::class,'database'=>DatabaseText::class,'health'=>HealthText::class)[$group];
         $description=$class::description($group==='core'?$row['code']:$row);
         $facts=array();
         // Presentation formatter only accepts registered numeric/boolean measurements.
@@ -258,18 +256,6 @@ final class FullSiteReport
             if(($id==='server'||$id==='cache')&&(!is_multisite()||is_super_admin())){
                 $facts=$id==='server'?array(self::fact(__('WordPress version','site-internals'),preg_replace('/[^0-9.a-zA-Z-]/','',get_bloginfo('version'))),self::fact(__('PHP version','site-internals'),PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION),self::fact(__('PHP interface','site-internals'),PHP_SAPI)):array(self::fact(__('External object cache','site-internals'),wp_using_ext_object_cache()?__('Reported in use','site-internals'):__('Not reported in use','site-internals')));
                 $items[]=self::item($title,__('Current metadata','site-internals'),DateDisplay::format(time()),self::notice($id),$facts);
-            }
-            if($id==='components'&&$level!=='executive'&&!$private){
-                require_once dirname(__DIR__).'/Diagnostics/ComponentReport.php';
-                foreach(array('components.plugins','components.themes') as $check){
-                    $r=\UIBMS\WPInternals\Diagnostics\ComponentReport::read($check);
-                    if(!$r)continue;
-                    foreach(array_slice($r['rows'],0,150) as $c){
-                        // Reject path-like fallback labels, never emit component paths.
-                        if($c['name']===$c['id']||!preg_match('/\A[\p{L}\p{N} .,_()+&!:-]{1,96}\z/uD',$c['name']))continue;
-                        $items[]=self::item($c['name'],$c['state'],DateDisplay::format($r['at']),__('Recorded component metadata, not proof of execution.','site-internals'),array(self::fact(__('Version','site-internals'),$c['version']!==''?$c['version']:__('Unknown','site-internals'))));
-                    }
-                }
             }
             $sections[]=array('section'=>$title,'note'=>$note!==''?$note:(!$items?self::notice($id):''),'items'=>$items);
         }

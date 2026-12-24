@@ -167,8 +167,6 @@ jobs:
         run: bash scripts/test-automation.sh
       - name: Disposable historical comparison and prior release regression
         run: bash scripts/test-history.sh
-      - name: Disposable component diagnostics, native HTTP and prior release regression
-        run: bash scripts/test-components.sh
 
   review:
     needs: [package]
@@ -250,8 +248,6 @@ jobs:
           "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-infrastructure.py
           "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-automation.py
           "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-history.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-components.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-components-mobile.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -299,7 +295,7 @@ jobs:
         env:
           WPI_REVIEW_OUTPUT: ${{ runner.temp }}/wpi-review
         run: |
-          for test in compact filesystem scan-controller security cron functions core-polish infrastructure automation history components components-mobile; do
+          for test in compact filesystem scan-controller security cron functions core-polish infrastructure automation history; do
             "$RUNNER_TEMP/wpi-browser/bin/python" "tests/review-$test.py"
           done
       - uses: actions/upload-artifact@v4

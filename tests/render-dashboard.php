@@ -148,9 +148,6 @@ if($_GET['wpi_view']==='overview'&&$mode==='sample'){
     add_record('core.audit_integrity','warning','core_audit_integrity_attention',array('matched'=>3199,'mismatched'=>1));
     add_record('core.audit_vulnerabilities','not_verified','core_audit_vulnerability_unavailable',array());
     add_record('database.tables','not_verified','database_tables_partial',array('expected_tables'=>10,'tables_with_size'=>8,'estimated_data_index_bytes'=>8388608));
-    add_record('components.plugins','information','components_observed',array('observed_components'=>8,'active_components'=>5,'inactive_components'=>3,'network_active_components'=>0,'inventory_complete'=>true));
-    add_record('components.themes','information','components_observed',array('observed_components'=>2,'active_components'=>1,'inactive_components'=>1,'inventory_complete'=>true));
-    add_record('components.updates','not_verified','components_partial',array('observed_components'=>10,'updates_reported'=>0,'updates_unknown'=>2));
 }
 if(in_array(($argv[3]??''),array('notice-saved','notice-busy','notice-restricted'),true))$_GET['wpi_run']=substr($argv[3],7);
 $auditState=array();
