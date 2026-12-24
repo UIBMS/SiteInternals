@@ -17,7 +17,7 @@ require_once __DIR__ . '/class-php-compatibility.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore {
 
-	const MODEL = '3.4';
+	const MODEL = '3.5';
 	// Half-point units avoid accumulating floating-point uncertainty.
 	const REVIEW_UNITS           = array(
 		'critical'      => 20,
@@ -271,7 +271,7 @@ final class QualityScore {
 				continue;
 			}
 			foreach ( $records as &$prior ) {
-				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', self::MODEL ), true ) ) {
+				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', self::MODEL ), true ) ) {
 					unset( $prior['counts'], $prior['lines'] );
 				}
 			}
