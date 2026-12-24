@@ -85,13 +85,13 @@ custom_line="$(grep -nE "id=['\"]wp-internals-custom-css['\"]" "$work/admin.html
 admin_line="$(grep -nE "id=['\"]wp-internals-admin-css['\"]" "$work/admin.html" | head -n 1 | cut -d: -f1)"
 [[ "$framework_line" -lt "$custom_line" && "$custom_line" -lt "$admin_line" ]]
 grep -Fq 'wp-internals-navigation-js' "$work/admin.html"
-if grep -Eiq '<script[^>]+wp-internals/assets/js/(core-scan|infrastructure|component-advisory|php-performance|database-performance)\.js' "$work/admin.html"; then
+if grep -Eiq '<script[^>]+wp-internals/assets/js/(core-scan|infrastructure|php-performance|database-performance)\.js' "$work/admin.html"; then
     echo "FAIL: unrelated module scripts loaded on Overview" >&2; exit 1
 fi
 # Authenticated read-only native screen fragments; no full WP admin chrome.
 nav_nonce="$(sed -nE 's/.*data-wpi-nav-nonce="([^"]+)".*/\1/p' "$work/admin.html" | head -n 1)"
 [[ "$nav_nonce" =~ ^[a-zA-Z0-9]+$ ]]
-for view in overview core database runtime components health site_info infrastructure findings settings; do
+for view in overview core database runtime plugins health site_info infrastructure findings settings; do
     curl -fsS --max-time 30 -b "$work/admin.cookies" -H 'X-WPI-Navigation: 1' -H "X-WPI-Nav-Nonce: $nav_nonce" "$dashboard&wpi_view=$view" -o "$work/nav-$view.json"
     php -r '$x=json_decode(file_get_contents($argv[1]),true);$h=$x["data"]["html"]??"";if(($x["success"]??null)!==true||!is_string($h)||strpos($h,"id=\"wpi-dashboard\"")===false||strpos($h,"id=\"wpadminbar\"")!==false||strpos($h,"data-wpi-view=\"".$argv[2]."\"")===false){fwrite(STDERR,"FAIL: fragment ".$argv[2]."\n");exit(1);}' "$work/nav-$view.json" "$view"
 done

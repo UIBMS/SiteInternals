@@ -204,20 +204,6 @@ final class Storage
         }
     }
 
-    /** Exact canonical identity for a selected authorized component report. */
-    public function componentLatest(string $id): ?array
-    {
-        require_once __DIR__.'/ComponentAccess.php';
-        if(!ComponentAccess::allowed($id))return null;
-        $previous=$this->db->suppress_errors(true);
-        try{
-            if(!self::supportedVersion(get_option(self::OPTION,false)))return null;
-            $rows=$this->rows($this->db->prepare("SELECT run_id,check_id,status,code,source,scope,confidence,evidence,measured_at FROM \x60$this->diagnostics\x60 WHERE check_id=%s ORDER BY measured_at DESC,id DESC LIMIT 1",$id));
-            if(!$rows||!preg_match('/\\A[a-f0-9]{32}\\z/D',$rows[0]['run_id'])||!ComponentAccess::allowed($id))return null;
-            return array('run'=>$rows[0]['run_id'],'finding'=>Finding::fromRow($rows[0])->data());
-        }catch(\Throwable $error){return null;}finally{$this->db->suppress_errors($previous);}
-    }
-
     /** Read a bounded history for one validated identifier; never prunes or initializes on GET. */
     public function history(string $id): array
     {
@@ -294,21 +280,8 @@ final class Storage
                 throw new \RuntimeException('Invalid result batch');
             }
             if ($authorized!==null&&!$authorized()) return 'restricted';
-            // Protect all new privileged component IDs even during a downgrade.
-            // No table definition changes and no existing rows are rewritten.
-            // This marker is committed before the first component finding.
-            $component=false;
             foreach($results as $finding){
                 if(!$finding instanceof Finding)throw new \RuntimeException('Invalid finding');
-                if(strpos($finding->data()['check_id'],'components.')===0)$component=true;
-            }
-            if($component){
-                if($historyProducer!=='components'||$authorized===null||!$authorized())return 'restricted';
-                if(!in_array(get_option(self::OPTION,false),array(2,'2'),true)){
-                    update_option(self::OPTION,self::COMPONENT_ACCESS_VERSION,false);
-                    if(!in_array(get_option(self::OPTION,false),array(2,'2'),true))return 'restricted';
-                }
-                if(!$authorized()||(string)$this->scalar($this->db->prepare('SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock))!=='1')return 'restricted';
             }
             $runId = bin2hex(random_bytes(16));
             $this->query('START TRANSACTION');

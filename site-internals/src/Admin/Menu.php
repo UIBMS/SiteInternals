@@ -14,7 +14,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.129';
+    const VERSION = '0.0.130';
 
     public static function register($pluginFile)
     {
@@ -117,9 +117,6 @@ final class Menu
             if ((RequestInput::get('wpi_view',''))==='core') {
                 wp_enqueue_script('wp-internals-core-scan',plugins_url('assets/js/core-scan.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
             }
-            if ((RequestInput::get('wpi_view',''))==='components'&&(RequestInput::get('wpi_category',''))==='components.vulnerabilities') {
-                wp_enqueue_script('wp-internals-component-advisory',plugins_url('assets/js/component-advisory.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
-            }
             if ((RequestInput::get('wpi_view',''))==='database' && current_user_can('view_site_health_checks') && (!is_multisite() || is_super_admin())) {
                 wp_enqueue_script('wp-internals-database-performance',plugins_url('assets/js/database-performance.js',$pluginFile),array('wp-internals-navigation'),self::VERSION,true);
             }
@@ -165,11 +162,11 @@ final class Menu
             return;
         }
         $group = RequestInput::post('wpi_group','runtime');
-        if (!is_string($group) || !in_array($group, array('runtime', 'core', 'integrity', 'database', 'php', 'health_local', 'health_rest', 'health_loopback', 'health_dotorg','core_audit_quick','core_audit_custom','core_audit_deep','core_audit_continue','core_audit_cancel','core_audit_refresh','core_audit_provider_probe','core_audit_cron_test_start','core_audit_cron_test_cancel','core_audit_function_tests','core_audit_cache_test','core_audit_media_test','components.plugins','components.special','components.themes','components.requirements','components.dependencies','components.updates','components.files','components.ownership'), true)) {
+        if (!is_string($group) || !in_array($group, array('runtime', 'core', 'integrity', 'database', 'php', 'health_local', 'health_rest', 'health_loopback', 'health_dotorg','core_audit_quick','core_audit_custom','core_audit_deep','core_audit_continue','core_audit_cancel','core_audit_refresh','core_audit_provider_probe','core_audit_cron_test_start','core_audit_cron_test_cancel','core_audit_function_tests','core_audit_cache_test','core_audit_media_test'), true)) {
             wp_die(esc_html__('Unknown diagnostic group.', 'site-internals'), '', array('response' => 400));
             return;
         }
-        if (!RequestInput::checkPostNonce(strpos($group,'components.')===0?'wpi_run_components_'.$group:'wpi_run_diagnostics','wpi_nonce')) return;
+        if (!RequestInput::checkPostNonce('wpi_run_diagnostics','wpi_nonce')) return;
         require_once dirname(__DIR__) . '/Diagnostics/Service.php';
         $choice=RequestInput::post('wpi_choice','');$scanId=RequestInput::post('wpi_scan_id','');
         if (!is_string($choice)||!is_string($scanId)) { wp_die(esc_html__('Invalid diagnostic selection.','site-internals'),'',array('response'=>400));return; }
@@ -188,13 +185,11 @@ final class Menu
             $outcome = 'restricted';
         }
         $view = strpos($group, 'health_') === 0 ? 'health' : ($group === 'integrity' || strpos($group,'core_audit_')===0 ? 'core' : ($group === 'php' ? 'runtime' : $group));
-        if(strpos($group,'components.')===0)$view='components';
         $category=$group==='core_audit_provider_probe'?'&wpi_category=core.audit_vulnerabilities':'';
         if(in_array($group,array('core_audit_custom','core_audit_continue','core_audit_cancel'),true)&&in_array($choice,\UIBMS\WPInternals\Diagnostics\CoreAudit::CATEGORIES,true))$category='&wpi_category='.rawurlencode($choice);
         if($group==='core_audit_refresh')$category='&wpi_category=core.audit_version';
         if(in_array($group,array('core_audit_cron_test_start','core_audit_cron_test_cancel'),true))$category='&wpi_category=core.audit_cron&wpi_detail=cron';
         if(in_array($group,array('core_audit_function_tests','core_audit_cache_test','core_audit_media_test'),true))$category='&wpi_category=core.audit_functionality&wpi_detail=functions';
-        if(strpos($group,'components.')===0)$category='&wpi_category='.rawurlencode($group);
         $extra='';
         if(strpos($group,'core_audit_')===0){
             if($outcome==='restricted')$extra.='&wpi_reason='.\UIBMS\WPInternals\Diagnostics\CoreWorkflow::reason();
