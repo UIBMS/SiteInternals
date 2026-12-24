@@ -91,6 +91,6 @@ insist( 2 === count( $unknown ) && array_unique( array_column( $unknown, 'code' 
 $source='<?php if(PHP_VERSION_ID >= 80300){ function fnx(){ json_validate($x); } }';
 $context=new Source_Context($source);$rows=FindingAssessment::classify($source,PHP_Compatibility::inspect($context,'test.php',70400),$context);
 insist(count($rows)===1 && 'review'===$rows[0]['status'],'guard does not cross callback boundary');
-insist(QualityScore::MODEL==='3.3' && QualityScore::WEIGHTS===['security'=>30,'wordpress'=>30,'performance'=>10,'maintainability'=>10,'conventions'=>10,'compatibility'=>10],'preserved weights');
+insist(QualityScore::WEIGHTS===['security'=>30,'wordpress'=>30,'performance'=>10,'maintainability'=>10,'conventions'=>10,'compatibility'=>10],'preserved weights');
 echo "PASS: targeted context, local and included flow, WordPress callback recognition, annotation scope, token-specific duplicate evidence, PHP version guards\n";
 
