@@ -91,3 +91,11 @@ ensure($r['code']==='failed'&&$r['reason']==='stale','dependency mutation reject
 file_put_contents($root.'/helper.php',$helper);
 echo "PASS: real bundled WPCS/Plugin Check, job lifecycle, unchanged source verification, complete findings and compatibility marks\n";
 
+
+ // A genuinely long WPCS diagnostic must not turn a successfully parsed file into a skipped file.
+ $long_source = '<?php echo $' . str_repeat( 'x', 5000 ) . ';';
+ $long_rows = NativeStandards::inspect( $long_source, 'long-message.php' );
+ ensure( count( array_filter( $long_rows, static function ( $row ) {
+     return strlen( $row['message'] ) > 4096;
+ } ) ) > 0, 'long upstream diagnostic retained instead of failing file' );
+ echo "PASS: long native scanner diagnostic retained\n";
