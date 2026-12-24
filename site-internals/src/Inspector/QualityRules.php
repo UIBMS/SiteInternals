@@ -147,23 +147,75 @@ final class QualityRules
             if ($parts[$open]==='[') {
                 if (!in_array($prev,['','=', '(', '[', ',', '=>',';',':','?','??','return','yield','+'],true) || ($parts[$close+1]??'')==='=') continue;
             } elseif ($parts[$open]!=='(' || ($ids[$open-1]??0)!==T_ARRAY) continue;
-            $keys=$types=[]; $plain=$keyed=false;
-            foreach (self::segments($parts,$matching,$open) as [$a,$b]) {
-                if ($a>=$b || $parts[$a]==='...') continue;
-                $arrow=$a;
-                while ($arrow<$b && $parts[$arrow]!=='=>') $arrow=($matching[$arrow]??$arrow)+1;
-                if ($arrow===$b || ($ids[$a]??0)===T_FN || (($ids[$a]??0)===T_STATIC && ($ids[$a+1]??0)===T_FN)) { $plain=true; continue; }
-                $keyed=true;
-                $key=$arrow===$a+1?self::literal([$parts[$a]]):null;
-                if ($key===null) { ++$facts['unknown']; continue; }
-                if (isset($keys[$key])) $emit('PHP.DuplicateArrayKey','Repeated literal array key overwrites an earlier value.',$lines[$a],true);
-                $keys[$key]=true; $types[gettype($key)]=true;
-            }
-            if ($plain && $keyed) $emit('Maintainability.MixedIndexes','Array mixes automatic and explicit keys.',$lines[$open]);
-            if (count($types)>1) $emit('Maintainability.MixedKeyTypes','Array mixes integer and string keys.',$lines[$open]);
+            self::inspect_array( $parts, $ids, $lines, $matching, $open, $facts, $emit );
         }
         return $found;
     }
+
+	/**
+	 * Track literal and automatic array keys without executing expressions.
+	 *
+	 * @param array    $parts    Significant tokens.
+	 * @param array    $ids      Token identifiers.
+	 * @param array    $lines    Source lines.
+	 * @param array    $matching Matching delimiters.
+	 * @param int      $open     Array opening token.
+	 * @param array    $facts    Inspection facts.
+	 * @param callable $emit     Finding emitter.
+	 */
+	private static function inspect_array( array &$parts, array &$ids, array &$lines, array &$matching, int $open, array &$facts, callable $emit ): void {
+		$keys  = array();
+		$types = array();
+		$next  = 0;
+		$plain = false;
+		$keyed = false;
+		foreach ( self::segments( $parts, $matching, $open ) as list( $a, $b ) ) {
+			if ( $a >= $b ) {
+				continue;
+			}
+			if ( '...' === $parts[ $a ] ) {
+				// A spread can change the next integer key by an unknown amount.
+				$next = null;
+				continue;
+			}
+			$arrow = $a;
+			while ( $arrow < $b && '=>' !== $parts[ $arrow ] ) {
+				$arrow = ( $matching[ $arrow ] ?? $arrow ) + 1;
+			}
+			if ( $arrow === $b || T_FN === ( $ids[ $a ] ?? 0 ) || ( T_STATIC === ( $ids[ $a ] ?? 0 ) && T_FN === ( $ids[ $a + 1 ] ?? 0 ) ) ) {
+				$plain = true;
+				if ( null === $next ) {
+					++$facts['unknown'];
+					continue;
+				}
+				$key  = $next;
+				$next = PHP_INT_MAX === $next ? null : $next + 1;
+			} else {
+				$keyed = true;
+				$key   = $arrow === $a + 1 ? self::literal( array( $parts[ $a ] ) ) : null;
+				if ( null === $key ) {
+					++$facts['unknown'];
+					$next = null;
+					continue;
+				}
+				$types[ gettype( $key ) ] = true;
+				if ( is_int( $key ) && null !== $next && $key >= $next ) {
+					$next = PHP_INT_MAX === $key ? null : $key + 1;
+				}
+			}
+			if ( isset( $keys[ $key ] ) ) {
+				$emit( 'PHP.DuplicateArrayKey', __( 'Repeated literal array key overwrites an earlier value.', 'site-internals' ), $lines[ $a ], true );
+			}
+			$keys[ $key ] = true;
+		}
+		// Mixed key types and automatic indexes are valid PHP, not confirmed defects.
+		if ( $plain && $keyed ) {
+			$emit( 'Maintainability.MixedIndexes', __( 'Array mixes automatic and explicit keys.', 'site-internals' ), $lines[ $open ] );
+		}
+		if ( count( $types ) > 1 ) {
+			$emit( 'Maintainability.MixedKeyTypes', __( 'Array mixes integer and string keys.', 'site-internals' ), $lines[ $open ] );
+		}
+	}
 
     private static function segments(array &$parts,array &$matching,int $open): array
     {
