@@ -249,7 +249,7 @@ final class PluginManagement
                     __('Activate %s? This can affect site functionality.','site-internals'),$name);
                 ?>
                 <details id="wpi-plugin-<?php echo esc_attr($key); ?>" class="panel wpi-opt-group wpi-plugin-group" <?php if($target===$key): ?>open<?php endif; ?>>
-                    <summary class="wpi-security-summary wpi-plugin-summary"><span class="wpi-plugin-title"><?php $icon('plugins'); ?><span><?php echo esc_html($name); ?></span></span><span class="wpi-plugin-chip" data-active="<?php echo $active?'1':'0'; ?>"><?php echo esc_html($network?__('Network active','site-internals'):($active?__('Active','site-internals'):__('Inactive','site-internals'))); ?></span><?php if($single): ?><span class="wpi-quality-summary" data-quality-summary><?php PluginQuality::compact(PluginQuality::read($file),$version); ?></span><?php endif; ?></summary>
+                    <summary class="wpi-security-summary wpi-plugin-summary"><span class="wpi-plugin-summary-layout"><span class="wpi-plugin-title"><?php $icon('plugins'); ?><span class="wpi-plugin-name" title="<?php echo esc_attr($name); ?>"><?php echo esc_html($name); ?></span></span><span class="wpi-plugin-chip" data-active="<?php echo $active?'1':'0'; ?>"><?php echo esc_html($network?__('Network active','site-internals'):($active?__('Active','site-internals'):__('Inactive','site-internals'))); ?></span><?php if($single): ?><span class="wpi-quality-summary" data-quality-summary><?php PluginQuality::compact(PluginQuality::read($file),$version); ?></span><?php endif; ?></span></summary>
                     <div class="wpi-plugin-info">
                         <span class="wpi-plugin-logo">
                             <?php $icon('plugins'); ?>
@@ -332,6 +332,7 @@ final class PluginManagement
                 <span><?php echo esc_html(sprintf(/* translators: 1: current page, 2: total pages. */__('Page %1$d of %2$d','site-internals'),$page,$pages)); ?></span>
                 <?php if($page<$pages): ?><a href="<?php echo esc_url(self::url(array('wpi_plugin_page'=>$page+1))); ?>"><?php esc_html_e('Next','site-internals'); ?></a><?php endif; ?>
             </nav><?php endif; ?>
+            <?php if($single)PluginQuality::renderMethodology(); ?>
         </section>
         <?php
     }

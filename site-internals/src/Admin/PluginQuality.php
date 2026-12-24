@@ -137,10 +137,18 @@ final class PluginQuality
             <div class="wpi-quality-evidence"><p class="wpi-muted" data-quality-coverage><?php echo esc_html($display['coverage']??''); ?></p>
             <small class="wpi-muted" data-quality-validation><?php echo esc_html($display['validation']??''); ?></small>
             <p class="wpi-inspect-coverage" data-quality-notice <?php if(empty($display['notice']))echo 'hidden'; ?>><?php echo esc_html($display['notice']??''); ?></p></div>
-            <details class="wpi-quality-method"><summary><?php esc_html_e('How this score works','site-internals'); ?></summary>
+        </section>
+        <?php
+    }
+
+    /** Explain the current model once, after the plugin inventory. */
+    public static function renderMethodology(): void
+    {
+        ?>
+        <details class="panel wpi-quality-method"><summary><?php esc_html_e('How the Plugin Quality Index works','site-internals'); ?></summary>
             <div class="wpi-quality-method-content">
                 <section>
-                    <h4><?php esc_html_e('Category weights · Model 3.1','site-internals'); ?></h4>
+                    <h4><?php echo esc_html(sprintf(/* translators: Scoring model version. */__('Category weights · Model %s','site-internals'),QualityScore::MODEL)); ?></h4>
                     <dl class="wpi-quality-method-weights">
                         <?php foreach (QualityScore::WEIGHTS as $key=>$weight): ?>
                         <div><dt><?php echo esc_html(self::categories()[$key]); ?></dt><dd><?php echo esc_html((string)$weight.'%'); ?></dd></div>
@@ -173,11 +181,10 @@ final class PluginQuality
                 <section>
                     <h4><?php esc_html_e('Coverage and limitations','site-internals'); ?></h4>
                     <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. The last three are not evaluated. Excluded upstream rules and formatting checks limit the static families.','site-internals'); ?></p>
-                    <p><?php esc_html_e('Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection.','site-internals'); ?></p>
+                    <p><?php esc_html_e('Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection. Existing ratings from earlier scoring models remain historical until a new inspection.','site-internals'); ?></p>
                 </section>
             </div>
-            </details>
-        </section>
+        </details>
         <?php
     }
 

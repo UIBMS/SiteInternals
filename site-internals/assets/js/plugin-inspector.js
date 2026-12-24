@@ -120,17 +120,20 @@
             }
             row.append(severity);
             const desc=document.createElement('td'),message=document.createElement('strong'),source=document.createElement('small');
+            const location=finding.file+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
             desc.setAttribute('role','cell');message.textContent=finding.message;
             const profiles=Array.isArray(finding.profiles)?finding.profiles.map(p=>p==='wpcs'?'WPCS':p==='plugin_check'?'Plugin Check':p==='uibms'?'UIBMS':'').filter(Boolean):[];
             source.textContent=finding.code+(profiles.length?' · '+profiles.join(' / '):'');desc.append(message,source);
             if(finding.status){
                 const basis=document.createElement('small');basis.textContent=(t.basis||{})[finding.basis]||'';desc.append(basis);
                 const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=t.raw||'Original scanner evidence';details.append(summary);
+                const path=document.createElement('small');path.textContent=(t.file_path||'Relative file path')+': '+location;details.append(path);
                 for(const e of finding.evidence){const line=document.createElement('small');line.textContent=e.profiles.join(' / ')+' · '+e.type+' · '+e.severity+' · '+e.column;details.append(line);}
                 desc.append(details);
             }row.append(desc);
             const where=document.createElement('td'),code=document.createElement('code');
-            where.setAttribute('role','cell');code.textContent=finding.file+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
+            where.setAttribute('role','cell');code.textContent=finding.file.split(/[\\/]/).pop()+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
+            code.title=location;
             where.append(code);row.append(where);fragment.append(row);
         }
         if(!visible.length){const row=document.createElement('tr'),empty=document.createElement('td');row.setAttribute('role','row');empty.setAttribute('role','cell');empty.colSpan=3;empty.textContent=t.empty;row.append(empty);fragment.append(row);}
@@ -206,7 +209,7 @@
         const staticDone=r.paged===true&&!r.skipped&&!r.unsafe&&!r.truncated;
         
         const pill=q(panel,'[data-wpi-inspect-summary]');
-        const classified=r.filter_counts&&a&&a.model==='3.1';
+        const classified=r.filter_counts&&a&&['3.1','3.2'].includes(a.model);
         if(classified){
             const confirmed=r.filter_counts.status_confirmed,review=r.filter_counts.status_review;
             pill.textContent=confirmed?t.confirmed_findings:review?t.review:t.no_confirmed;
