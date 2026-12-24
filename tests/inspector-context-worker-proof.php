@@ -43,6 +43,7 @@ $main=<<<'SRC'
  * Plugin Name: Context fixture
  * Version: 1.0
  * Requires PHP: 7.4
+ * Requires at least: 6.4
  */
 require_once __DIR__ . '/helper.php';
 echo '<p>' . fixture_escape( $raw ) . '</p>';
@@ -55,12 +56,13 @@ function fixture_callback() {
 		json_validate( $raw );
 	}
 	array_first( $raw );
+	str_contains( $raw, "needle" );
 }
 add_action( 'wp_ajax_fixture', 'fixture_callback' );
 SRC;
 $helper='<?php function fixture_escape( $value ) { return esc_html( $value ); }';
 file_put_contents($root.'/fixture.php',$main);file_put_contents($root.'/helper.php',$helper);
-$target=['file'=>basename($root).'/fixture.php','version'=>'1.0','root'=>dirname($root),'main'=>$root.'/fixture.php','scope'=>$root,'single'=>false,'requires_php'=>'7.4'];
+$target=['file'=>basename($root).'/fixture.php','version'=>'1.0','root'=>dirname($root),'main'=>$root.'/fixture.php','scope'=>$root,'single'=>false,'requires_php'=>'7.4','requires_wp'=>'6.4'];
 $store=new MemoryFixtureStore();$worker=new ProgressivePortableWorker();
 ensure($worker->available(),'native bundled scanner available');
 $controller=new ProgressiveInspectionController($store,$worker,static function()use($target){return $target;});
@@ -69,13 +71,14 @@ for($i=0;$i<30&&$r['code']==='ready';++$i){$j=$r['job'];$r=$controller->dispatch
 ensure($r['code']==='incomplete','completed '.json_encode($r));
 $assessment=$r['report']['assessment'];
 ensure($assessment['files']===2&&$assessment['skipped']===0,'both files analyzed');
-ensure($assessment['model']==='3.3'&&$assessment['limited_families']===['advanced_dataflow'=>2,'cross_version_compatibility'=>2],'targeted family coverage');
-ensure($assessment['php_minimum']===70400&&$assessment['php_maximum']===80500,'declared range');
+ensure($assessment['model']===QualityScore::MODEL&&$assessment['limited_families']===['advanced_dataflow'=>2,'cross_version_compatibility'=>2],'targeted family coverage');
+ensure($assessment['php_minimum']===70400&&$assessment['php_maximum']===80500&&$assessment['wp_minimum']===60400,'declared range');
 foreach($store->findings as $f)if(in_array($f['code'],['WordPress.Security.EscapeOutput.OutputNotEscaped','UIBMS.PHPCompatibility.IntroducedFunction'],true))echo json_encode($f,JSON_UNESCAPED_SLASHES)."\n";
 $basises=array_column($store->findings,'basis');
 ensure(in_array('included_function_return',$basises,true),'actual WPCS cross-file finding validated');
 ensure(in_array('local_dataflow',$basises,true),'actual WPCS local finding validated');
 ensure(in_array('php_version_guard',$basises,true),'actual selected compatibility guard validated');
+ensure( in_array( 'wp_core_polyfill', $basises, true ), 'WordPress header bound to polyfill evidence' );
 ensure(count(array_filter($store->findings,static function($r){return 'WordPress.Security.EscapeOutput.OutputNotEscaped'===$r['code']&&'review'===$r['status'];}))>=1,'unsafe output still reviewable');
 ensure($assessment['counts']['status_exception']>=3,'exception count');
 // Ensure a dependency changed after analysis cannot be scored as if the original proof still held.
@@ -87,3 +90,12 @@ $j=$r['job'];$r=$controller->dispatch(1,1,'advance',$target['file'],$target['ver
 ensure($r['code']==='failed'&&$r['reason']==='stale','dependency mutation rejected');
 file_put_contents($root.'/helper.php',$helper);
 echo "PASS: real bundled WPCS/Plugin Check, job lifecycle, unchanged source verification, complete findings and compatibility marks\n";
+
+
+ // A genuinely long WPCS diagnostic must not turn a successfully parsed file into a skipped file.
+ $long_source = '<?php echo $' . str_repeat( 'x', 5000 ) . ';';
+ $long_rows = NativeStandards::inspect( $long_source, 'long-message.php' );
+ ensure( count( array_filter( $long_rows, static function ( $row ) {
+     return strlen( $row['message'] ) > 4096;
+ } ) ) > 0, 'long upstream diagnostic retained instead of failing file' );
+ echo "PASS: long native scanner diagnostic retained\n";

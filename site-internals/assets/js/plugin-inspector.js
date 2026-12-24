@@ -300,11 +300,11 @@
         if(r.assessment){
             const a=r.assessment;
             Object.assign(meta,{quality_model:a.model,assessed_at:new Date(a.time*1000).toISOString(),
-                php_version:a.php,source_fingerprint:a.fingerprint,standards_bundle:a.bundle,
+                php_version:a.php,php_runtime:a.php_runtime??'',rated_category_weight:a.rated_weight??'',source_fingerprint:a.fingerprint,standards_bundle:a.bundle,
                 grade:a.grade,score:a.score??'',security_review:a.review,unresolved:a.unknown,parser_rejections:a.syntax,
                 provisional:a.provisional??'',score_is_upper_bound:a.score_is_upper_bound??'',critical_security_review:a.critical_review??false,review_deductions:a.review_deductions||{},publishable:a.publishable??'',inspection_coverage:a.coverage??'',file_coverage:a.file_coverage??'',coverage_families:a.families||[],evaluated_families:a.evaluated_families||[],
                 raw_profile_observations:a.raw_findings??'',duplicates_consolidated:a.duplicates??'',documented_observations:a.documented??'',rating_cap:a.cap??'',finding_counts:a.counts||{},
-                limited_families:a.limited_families||{},declared_php_minimum:a.php_minimum??'',selected_php_maximum:a.php_maximum??''});
+                limited_families:a.limited_families||{},declared_php_minimum:a.php_minimum??'',selected_php_maximum:a.php_maximum??'',declared_wordpress_minimum:a.wp_minimum??''});
             for(const [key,value] of Object.entries(a.marks))meta['quality_'+key]=value??'';
         }
         const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-class-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));
@@ -565,4 +565,3 @@
         if(s&&sizes.has(size))changePage(panel,s.filter,1,size);
     });
 })();
-
