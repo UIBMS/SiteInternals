@@ -13,10 +13,15 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: e09fea30c6f06c7d12efc2eea6aef3bb18f67b34
       - name: Validate exact candidate with native PHP
         run: |
           set -euo pipefail
           php -v
+          echo "CANDIDATE_COMMIT=$(git rev-parse HEAD)"
+          echo "CANDIDATE_PRODUCT_TREE=$(git rev-parse HEAD:site-internals)"
+          echo "DEMO_COMMIT=$(git rev-parse origin/demo/btcy-eu)"
+          echo "DEMO_ROOT_TREE=$(git rev-parse origin/demo/btcy-eu^{tree})"
           php -m
           find site-internals/src/Inspector -name '*.php' -print0 | xargs -0 -n1 php -l
           git diff --check ae49523e0916d182eb862a241cd42f7cc9950d9d HEAD -- site-internals tests
@@ -47,6 +52,36 @@ jobs:
           function tokens($s){
               return array_values(array_map(function($t){return is_array($t)?[$t[0],$t[1]]:$t;},array_filter(token_get_all($s,TOKEN_PARSE),function($t){return !is_array($t)||$t[0]!==T_WHITESPACE;})));
           }
+          function split_tokens($code){
+              $tokens=[];$gaps=[];$gap='';
+              foreach(token_get_all($code,TOKEN_PARSE) as $token){
+                  if(is_array($token)&&$token[0]===T_WHITESPACE){$gap.=$token[1];continue;}
+                  $gaps[]=$gap;$gap='';$tokens[] = is_array($token)?[$token[0],$token[1]]:[0,$token];
+              }
+              $gaps[]=$gap;return [$tokens,$gaps];
+          }
+          function project_whitespace($original,$fixed){
+              [$a,$ag]=split_tokens($original);[$b,$bg]=split_tokens($fixed);
+              $i=0;$j=0;$prev=false;$limitA=count($a);$limitB=count($b);
+              while($i<$limitA&&$j<$limitB){
+                  if($a[$i]===$b[$j]){
+                      if($prev&&$i>0&&$a[$i][0]!==T_COMMENT&&$a[$i-1][0]!==T_COMMENT&&$a[$i][0]!==T_DOC_COMMENT&&$a[$i-1][0]!==T_DOC_COMMENT)$ag[$i]=$bg[$j];
+                      $prev=true;++$i;++$j;continue;
+                  }
+                  $prev=false;$next=null;
+                  for($distance=1;$distance<=32&&$next===null;++$distance){
+                      for($da=0;$da<=$distance;++$da){
+                          $db=$distance-$da;
+                          if($i+$da+2>=$limitA||$j+$db+2>=$limitB)continue;
+                          if(array_slice($a,$i+$da,3)===array_slice($b,$j+$db,3)){$next=[$da,$db];break;}
+                      }
+                  }
+                  if($next===null)break;
+                  $i+=$next[0];$j+=$next[1];
+              }
+              $out='';foreach($a as $k=>$token)$out.=$ag[$k].$token[1];
+              return $out.$ag[$limitA];
+          }
           function audit($root,$vendor){
               $config=config($vendor);$rules=new PHP_CodeSniffer\Ruleset($config);$counts=[];$total=0;
               foreach(glob('site-internals/src/Inspector/*.php') as $path){
@@ -60,14 +95,14 @@ jobs:
           if (($argv[1]??'audit')==='audit'){audit($root,$vendor);exit;}
           $config=config($vendor,true);$rules=new PHP_CodeSniffer\Ruleset($config);
           foreach(glob('site-internals/src/Inspector/*.php') as $path){
-              if(in_array(basename($path),['class-source-context.php','class-php-compatibility.php','QualityScore.php','InspectionTarget.php'],true))continue;
+              if(!in_array(basename($path),['InspectionController.php','InspectionJsonlReport.php','InspectionScratch.php','InspectionWorker.php','ParallelInspectionStore.php','ProgressiveInspectionStore.php','ProgressivePortableWorker.php'],true))continue;
               $original=file_get_contents($path);
               $file=new PHP_CodeSniffer\Files\File(realpath($path),$rules,$config);$file->setContent($original);$file->process();
               echo 'FIXABLE '.basename($path).' '.$file->getFixableCount().PHP_EOL;
               if($file->getFixableCount()){
                   $file->fixer->fixFile();
                   $fixed=$file->fixer->getContents();
-                  try {if(tokens($fixed)===tokens($original)){file_put_contents($path,$fixed);echo 'TOKEN IDENTICAL '.basename($path).PHP_EOL;}else echo 'SKIPPED TOKEN CHANGE '.basename($path).PHP_EOL;} catch(Throwable $e){echo 'SKIPPED PARSE '.basename($path).PHP_EOL;}
+                  try {if(tokens($fixed)!==tokens($original))$fixed=project_whitespace($original,$fixed);if(tokens($fixed)===tokens($original)){file_put_contents($path,$fixed);echo 'TOKEN IDENTICAL '.basename($path).PHP_EOL;}else echo 'SKIPPED TOKEN CHANGE '.basename($path).PHP_EOL;} catch(Throwable $e){echo 'SKIPPED PARSE '.basename($path).PHP_EOL;}
               }
               $file->cleanUp();
           }
