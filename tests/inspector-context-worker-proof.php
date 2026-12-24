@@ -71,7 +71,7 @@ for($i=0;$i<30&&$r['code']==='ready';++$i){$j=$r['job'];$r=$controller->dispatch
 ensure($r['code']==='incomplete','completed '.json_encode($r));
 $assessment=$r['report']['assessment'];
 ensure($assessment['files']===2&&$assessment['skipped']===0,'both files analyzed');
-ensure($assessment['model']==='3.3'&&$assessment['limited_families']===['advanced_dataflow'=>2,'cross_version_compatibility'=>2],'targeted family coverage');
+ensure($assessment['model']===QualityScore::MODEL&&$assessment['limited_families']===['advanced_dataflow'=>2,'cross_version_compatibility'=>2],'targeted family coverage');
 ensure($assessment['php_minimum']===70400&&$assessment['php_maximum']===80500&&$assessment['wp_minimum']===60400,'declared range');
 foreach($store->findings as $f)if(in_array($f['code'],['WordPress.Security.EscapeOutput.OutputNotEscaped','UIBMS.PHPCompatibility.IntroducedFunction'],true))echo json_encode($f,JSON_UNESCAPED_SLASHES)."\n";
 $basises=array_column($store->findings,'basis');
