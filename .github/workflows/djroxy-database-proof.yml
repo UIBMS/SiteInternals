@@ -1,0 +1,35 @@
+name: Disposable native database context proof
+on:
+  push:
+    branches: [proof/djroxy-native-database-context]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: eristavi/DJRoxyPlayer
+          ref: 35f762a584afd42c2cd853031681e43b17324b53
+          path: candidate-player
+          persist-credentials: false
+      - name: PHP runtime and exact source
+        run: |
+          set -euo pipefail
+          php -v
+          test "$(git -C candidate-player rev-parse HEAD)" = 35f762a584afd42c2cd853031681e43b17324b53
+          php -l site-internals/src/Inspector/class-source-context.php
+          php -l site-internals/src/Inspector/class-database-proof.php
+          php -l tests/inspector-database-proof.php
+          find candidate-player/plugin/djroxyplayer-lite -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          ( cd candidate-player; python3 tools/build-package.py; echo 'd45935bdc9a76826b4f812a7a798b844ed04da240e0e1ebe35f840b01de4515e  dist/djroxyplayer-lite-1.1.2.zip' | sha256sum -c - )
+      - name: Isolated positive and negative fixtures and real static candidate assessment
+        run: |
+          set -euo pipefail
+          php tests/inspector-context-proof.php
+          php tests/inspector-database-proof.php candidate-player/plugin/djroxyplayer-lite

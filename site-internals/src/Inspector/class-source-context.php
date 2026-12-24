@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-database-proof.php';
+
 /**
  * Indexes token locations, lexical scopes and simple, pure return functions.
  * Unrecognized constructs never establish a safety proof.
@@ -130,6 +132,8 @@ final class Source_Context {
 	 * @var array
 	 */
 	private $dependencies = array();
+	/** @var Database_Proof|null Lazily indexed database evidence. */
+	private $database_proof;
 
 	/**
 	 * Build an inert index. The loader, if supplied, reads only verified local source.
@@ -1041,6 +1045,50 @@ final class Source_Context {
 	}
 
 	/**
+	 * Prove strict decoding is used solely as input to unsigned-byte unpacking.
+	 * An empty string fallback preserves rejection of invalid input without coercion.
+	 *
+	 * @param int $index Scanner token.
+	 * @return string|null Evidence basis.
+	 */
+	private function binary_unpack_proof( int $index ): ?string {
+		$decode = $this->call_at( $index );
+		if ( ! $decode || 'base64_decode' !== $this->global_name( $decode ) || 2 !== count( $decode['args'] ) ) {
+			return null;
+		}
+		$strict = $decode['args'][1];
+		if ( array( 'true' ) !== array_slice( $this->parts, $strict[0], $strict[1] - $strict[0] ) ) {
+			return null;
+		}
+		$start = $decode['start'];
+		$outer = $this->parent( $start );
+		$end   = $this->matching( $outer );
+		if ( $outer < 1 || $end <= $outer ) {
+			return null;
+		}
+		$from = $outer - 1;
+		if ( '\\' === ( $this->parts[ $from - 1 ] ?? '' ) ) {
+			--$from;
+		}
+		$unpack = $this->call( $from, $end + 1 );
+		if ( ! $unpack || 'unpack' !== $this->global_name( $unpack ) || 2 !== count( $unpack['args'] ) || 'C*' !== $this->range_literal( $unpack['args'][0] ) ) {
+			return null;
+		}
+		$data = $unpack['args'][1];
+		if ( $data[0] !== $start ) {
+			return null;
+		}
+		// Use the closing delimiter of the inner call's own parenthesis.
+		$open = $decode['start'] + ( '\\' === ( $this->parts[ $decode['start'] ] ?? '' ) ? 2 : 1 );
+		$decode_end = $this->matching( $open );
+		if ( $decode_end <= $open ) {
+			return null;
+		}
+		$tail = array_slice( $this->parts, $decode_end + 1, $data[1] - $decode_end - 1 );
+		return array( '?', ':', "''" ) === $tail ? 'strict_binary_unpack_fallback' : null;
+	}
+
+	/**
 	 * Original finding.
 	 *
 	 * @param array $row Original finding.
@@ -1062,6 +1110,12 @@ final class Source_Context {
 				return $this->nonce_proof( $index );
 			case 'WordPress.DB.PreparedSQL.NotPrepared':
 				return $this->prepared_query_proof( $index );
+			case 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode':
+				return $this->binary_unpack_proof( $index );
+			case 'WordPress.DB.DirectDatabaseQuery.DirectQuery':
+			case 'WordPress.DB.DirectDatabaseQuery.NoCaching':
+				$this->database_proof = $this->database_proof ?? new Database_Proof( $this );
+				return $this->database_proof->proof( $index, $row['code'] );
 		}
 		return null;
 	}
