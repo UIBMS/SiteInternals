@@ -37,7 +37,7 @@ final class PluginInspectionView
             </div>
             <dialog class="wpi-inspect-dialog" data-wpi-inspect-dialog aria-labelledby="wpi-inspect-dialog-title-<?php echo esc_attr($key); ?>">
                 <header class="wpi-inspect-dialog-header">
-                    <h2 id="wpi-inspect-dialog-title-<?php echo esc_attr($key); ?>"><?php esc_html_e('Plugin Inspector','site-internals'); ?></h2>
+                    <h2 id="wpi-inspect-dialog-title-<?php echo esc_attr($key); ?>" tabindex="-1" autofocus><?php esc_html_e('Plugin Inspector','site-internals'); ?></h2>
                     <button type="button" class="wpi-plugin-small-action" data-wpi-inspect-minimize><?php esc_html_e('Minimize','site-internals'); ?></button>
                     <div class="wpi-inspect-dialog-identity"><strong><?php echo esc_html($name); ?></strong> <span class="wpi-muted"><?php echo esc_html($version); ?></span></div>
                 </header>
@@ -135,6 +135,7 @@ final class PluginInspectionView
             /* translators: %1$s: unique observation count; %2$s: duplicate profile observations; %3$s: documented annotation count. */
             'counts'=>__('%1$s unique observations · %2$s duplicate profile observations consolidated · %3$s documented annotations (not all validated)','site-internals'),
             'raw'=>__('Original scanner evidence','site-internals'),
+            'file_path'=>__('Relative file path','site-internals'),
             'confirmed_findings'=>__('Confirmed static findings','site-internals'),
             'no_confirmed'=>__('No confirmed findings in evaluated checks','site-internals'),
             'saved_report'=>__('Saved inspection report','site-internals'),
