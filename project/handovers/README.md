@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-24 | CLEANUP-COMPONENTS-130 | [Remove retired Plugins & Themes page and unused dependencies (v0.0.130)](CLEANUP-COMPONENTS-130-2026-12-24.md) |
 | 2026-12-24 | PC-14 | [Official Plugin Check 20-error remediation and verified demo promotion (v0.0.129)](PC-14-2026-12-24.md) |
 | 2026-12-24 | PCI-AUDIT-128 | [Five-batch Inspector accuracy, scoring, report recovery and engine cleanup](PCI-AUDIT-128-2026-12-24.md) |
 | 2026-12-24 | PCI-CONTEXT-127 | [Six targeted static-analysis improvements and verified demo promotion](PCI-CONTEXT-127-2026-12-24.md) |
