@@ -1,0 +1,948 @@
+<?php
+/**
+ * Server rules definitions.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Security;
+
+if (!defined( 'ABSPATH' )) {
+exit;
+}
+require_once __DIR__.'/class-policy.php';
+require_once dirname( __DIR__ ).'/Support/class-requestinput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
+/** Bounded, opt-in Apache-compatible root rules. Never edit wp-config.php,
+ * server-wide configuration or an existing WordPress/core file. */
+final class ServerRules
+{
+    const BEGIN='# BEGIN Site Internals Security';
+    const END='# END Site Internals Security';
+    const MAX=131072;
+    const SLUGS=Policy::DEFAULT_PATHS;
+    /**
+     * Pending.
+     *
+     * @var mixed
+     */
+    private static $pending=null;
+    /**
+     * Temps.
+     *
+     * @var mixed
+     */
+    private static $temps=array();
+
+    /**
+     * Ids.
+     *
+     * @return array
+     */
+    public static function ids(): array {
+return array_merge( array_keys( self::SLUGS ),Policy::HOST );}
+    /**
+     * Root.
+     *
+     * @return string|null
+     */
+    private static function root(): ?string
+    {
+        if (!Policy::root_layout()||!Policy::https()||!get_option( 'permalink_structure' )) {
+return null;
+        }
+        $software=RequestInput::server( 'SERVER_SOFTWARE','' );
+        if (!is_string( $software )) {
+return null;
+        }
+        // Exclude OpenLiteSpeed (partial htaccess support) and Nginx unless PHP
+        // is actually behind the supported Apache/LiteSpeed server.
+        if (!preg_match( '/\b(?:Apache|LiteSpeed)\b/i',$software )||stripos( $software,'OpenLiteSpeed' )!==false) {
+return null;
+        }
+        $root=realpath( ABSPATH );
+$document_root=RequestInput::server( 'DOCUMENT_ROOT','' );
+        $doc=is_string( $document_root )&&'' !== $document_root?realpath( $document_root ):false;
+        return false !== $root&&$doc===$root&&!is_link( rtrim( ABSPATH,'/' ) )?$root:null;
+    }
+    /**
+     * Path.
+     *
+     * @return string|null
+     */
+    private static function path(): ?string
+    {
+        $root=self::root();
+if (null === $root) {
+return null;
+        }
+        $p=$root.'/.htaccess';
+        // Existing regular writable file only; never chmod a host file or create
+        // .htaccess on an unknown layout. A supported host can restrict directives.
+        return !is_link( $p )&&is_file( $p )&&realpath( $p )===$p&&is_readable( $p )&&wp_is_writable( $p )&&wp_is_writable( $root )?$p:null;
+    }
+    /**
+     * Read.
+     *
+     * @param string $path Path.
+     * @return string|null
+     */
+    private static function read(string $path): ?string
+    {
+        clearstatcache( true,$path );
+        if (is_link( $path )||!is_file( $path )||realpath( $path )!==$path||!is_readable( $path )||filesize( $path )>self::MAX) {
+return null;
+        }
+        $raw=@file_get_contents( $path,false,null,0,self::MAX+1 );
+        return is_string( $raw )&&strlen( $raw )<=self::MAX&&strpos( $raw,"\0" )===false?$raw:null;
+    }
+    /**
+     * Block.
+     *
+     * @param array $state State.
+     * @return string
+     */
+    private static function block(array $state): string
+    {
+        $ids=array_intersect( self::ids(),$state['managed'] );
+        if (!Policy::has_server_block( $state )) {
+return '';
+        }
+        $named=($state['plugin_path_format']??'0')==='1';
+        $lines=array(self::BEGIN);
+        if (in_array( 'directory_listing',$ids,true )) {
+$lines[]='Options -Indexes';
+        }
+        if ($ids||$state['plugin_paths']) {
+$lines[]='RewriteEngine On';
+        }
+        if (in_array( 'upload_execution',$ids,true )) {
+            // Deny common executable extensions, including path-info and
+            // multi-extension names. Never execute a probe or modify uploads.
+            $lines[]='RewriteRule ^wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$) - [F,L,NC]';
+        }
+        if (in_array( 'sensitive_files',$ids,true )) {
+            $lines[]='RewriteRule (?:^|/)(?:\.git|\.svn|\.hg)(?:/|$) - [F,L,NC]';
+            $lines[]='RewriteRule (?:^|/)(?:\.env(?:\.[A-Za-z0-9_-]+)*|\.htpasswd|wp-config\.php(?:\.[A-Za-z0-9_-]+)*|wp-config(?:\.[A-Za-z0-9_-]+)*\.(?:bak|old|save|sql|zip|tar|gz)|debug\.log(?:\.[A-Za-z0-9_-]+)*)(?:/|$) - [F,L,NC]';
+        }
+        // Static mappings only, with strict path segments and existing physical
+        // targets. Native URLs remain available: no redirect loops, PHP proxy
+        // or assumption that URL obfuscation constitutes access control.
+        $staged=$state['alias_path_staged']??array();
+        if ($staged) {
+$lines[]='# BEGIN Site Internals - WordPress Asset Paths';
+        }
+        foreach ($state['paths'] as $id=>$slug) {
+if (in_array( $id,$ids,true )||in_array( $id,$staged,true )) {
+            $active=in_array( $id,$ids,true );
+            $source=Policy::ALIASES[$id];
+            $exclude='content' === $id?'(?!(?:plugins|themes|uploads)/)':'';
+            $segment='[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
+            $safe=$exclude.'(?!(?:.*\.)?(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$))(?:(?:'.$segment.')/)*'.$segment.'\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)';
+            if ($staged) {
+                $lines[]='# BEGIN Site Internals - Global '.$id;
+                $lines[]='# /'.$source.'/ -> /'.$slug.'/ - '.($active?'Active':'Inactive');
+            }
+            $comment=$active?'':'# ';
+            $lines[]=$comment.'RewriteCond %{REQUEST_FILENAME} !-f';
+            $lines[]=$comment.'RewriteCond %{REQUEST_FILENAME} !-d';
+            $lines[]=$comment.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
+            $lines[]=$comment.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
+            $prefix=(!$active||in_array( $id,$state['absolute'],true ))?'/':'';
+            $lines[]=$comment.'RewriteRule ^'.$slug.'/('.$safe.')$ '.$prefix.$source.'/$1 [L,NC]';
+            if ($staged) {
+$lines[]='# END Site Internals - Global '.$id;
+            }
+        }
+        }
+        if ($staged) {
+$lines[]='# END Site Internals - WordPress Asset Paths';
+        }
+        $entries=$state['plugin_paths'];
+        if ($named) {
+$entries+=$state['plugin_path_drafts']??array();
+        }
+        if ($named&&$entries) {
+ksort( $entries,SORT_STRING );
+$lines[]='# BEGIN Site Internals - Plugin Asset Paths';}
+        foreach ($entries as $folder=>$entry) {
+            $active=isset( $state['plugin_paths'][$folder] );
+            if ($named) {
+                $lines[]='# BEGIN Site Internals - '.$folder;
+                $lines[]='# /'.$entry['path'].'/ - '.($active?'Active':'Inactive');
+            }
+            $prefix=$active?'':'# ';
+            $source='wp-content/plugins/'.$folder;
+            $segment='[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
+            $safe='(?!(?:.*\.)?(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$))(?:(?:'.$segment.')/)*'.$segment.'\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)';
+            $lines[]=$prefix.'RewriteCond %{REQUEST_FILENAME} !-f';
+            $lines[]=$prefix.'RewriteCond %{REQUEST_FILENAME} !-d';
+            $lines[]=$prefix.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 -f';
+            $lines[]=$prefix.'RewriteCond %{DOCUMENT_ROOT}/'.$source.'/$1 !-l';
+            $lines[]=$prefix.'RewriteRule ^'.$entry['path'].'/('.$safe.')$ /'.$source.'/$1 [L,NC]';
+            if ($named) {
+$lines[]='# END Site Internals - '.$folder;
+            }
+        }
+        if ($named&&$entries) {
+$lines[]='# END Site Internals - Plugin Asset Paths';
+        }
+        $lines[]=self::END;
+        return implode( "\n",$lines )."\n";
+    }
+    /**
+     * Locate only our single complete marker, wherever other writers leave it.
+     * Preserve every byte outside it; never adopt a nested foreign marker.
+     *
+     * @param string $raw Raw.
+     * @return array|null
+     */
+    private static function region(string $raw): ?array
+    {
+        $count=preg_match_all( '~^[ \t]*#[ \t]*(BEGIN|END)[ \t]+Site Internals Security[ \t]*(?:\r?\n|\z)~m',$raw,$markers,PREG_SET_ORDER|PREG_OFFSET_CAPTURE );
+        // Also detect malformed marker-like lines so we do not create a
+        // second owner or silently absorb a partial section.
+        $candidates=preg_match_all( '~^[ \t]*#[ \t]*(?:BEGIN|END)[ \t]+Site Internals Security\b~m',$raw );
+        if (false === $count||$candidates!==$count) {
+return null;
+        }
+        if (0 === $count) {
+            if (strpos( $raw,self::BEGIN )!==false||strpos( $raw,self::END )!==false||
+                preg_match( '~^[ \t]*#[ \t]*(?:BEGIN|END)[ \t]+Site Internals - ~m',$raw )) {
+return null;
+            }
+            return array('before'=>'','block'=>'','after'=>$raw);
+        }
+        if (2 !== $count||'BEGIN' !== $markers[0][1][0]||'END' !== $markers[1][1][0]) {
+return null;
+        }
+        $start=$markers[0][0][1];
+$end=$markers[1][0][1]+strlen( $markers[1][0][0] );
+        $before=substr( $raw,0,$start );
+        // Do not mistake a continuation of an external directive for a marker.
+        if ('' !== $before&&substr( rtrim( substr( $before,0,-1 ),"\r \t" ),-1 )==='\\') {
+return null;
+        }
+        $block=substr( $raw,$start,$end-$start );
+        // A foreign # BEGIN/# END inside our section is ambiguous ownership.
+        // Our named global and individual plugin subsections are comments.
+        $inside=substr( $raw,$start+strlen( $markers[0][0][0] ),$markers[1][0][1]-$start-strlen( $markers[0][0][0] ) );
+        if (preg_match_all( '~^[ \t]*#[ \t]*(?:BEGIN|END)[ \t]+([^\r\n]+)[ \t]*(?:\r?\n|\z)~m',$inside,$nested )===false) {
+return null;
+        }
+        foreach ($nested[1] as $name) {
+if (strpos( trim( $name ),'Site Internals - ' )!==0) {
+return null;
+        }
+        }
+        return array('before'=>$before,'block'=>$block,'after'=>substr( $raw,$end ));
+    }
+    /**
+     * Evidence comparison, not write permission. Ignore formatting and
+     * explanatory comments, but never treat changed active directives as verified.
+     *
+     * @param string $block Block.
+     * @param bool   $drafts Drafts.
+     * @return array|null
+     */
+    private static function directives(string $block,bool $drafts): ?array
+    {
+        $out=array();
+        foreach (explode( "\n",$block ) as $line) {
+            $line=trim( $line," \t\r" );
+            if ('' === $line) {
+continue;
+            }
+            // Apache line continuations can change the meaning of following lines.
+            if (substr( $line,-1 )==='\\') {
+return null;
+            }
+            if ('#' === $line[0]) {
+                if (!$drafts||!preg_match( '~^#[ \t]*Rewrite(?:Cond|Rule)[ \t]+~',$line )) {
+continue;
+                }
+                $line='# '.ltrim( substr( $line,1 )," \t" );
+            }
+            $out[]=preg_replace( '~[ \t]+~',' ',$line );
+        }
+        return $out;
+    }
+    /**
+     * Confirmed.
+     *
+     * @param string $raw Raw.
+     * @param array  $state State.
+     * @param bool   $drafts Drafts.
+     * @return bool
+     */
+    private static function confirmed(string $raw,array $state,bool $drafts): bool
+    {
+        $region=self::region( $raw );
+if (null === $region) {
+return false;
+        }
+        $block=self::block( $state );
+        if ('' === $region['block']||'' === $block) {
+return $region['block']===$block;
+        }
+        if ($region['block']===$block) {
+return true;
+        }
+        $actual=self::directives( $region['block'],$drafts );
+        return null !== $actual&&self::directives( $block,$drafts ) === $actual;
+    }
+    /**
+     * Plugin source.
+     *
+     * @param string $file File.
+     * @param array  $plugins Plugins.
+     * @return bool
+     */
+    public static function plugin_source(string $file,array $plugins): bool
+    {
+        $folder=Policy::plugin_folder( $file );
+        if ('' === $folder||!isset( $plugins[$file] )) {
+return false;
+        }
+        foreach ($plugins as $other=>$unused) {
+if ($other!==$file&&strpos( $other,$folder.'/' )===0) {
+return false;
+        }
+        }
+        $root=realpath( ABSPATH );
+if (false === $root) {
+return false;
+        }
+        $dir=$root.'/wp-content/plugins/'.$folder;
+        return realpath( WP_PLUGIN_DIR )===$root.'/wp-content/plugins'&&realpath( $dir )===$dir&&!is_link( $dir )&&realpath( $root.'/wp-content/plugins/'.$file )===$root.'/wp-content/plugins/'.$file;
+    }
+    /**
+     * Standard.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return bool
+     */
+    public static function standard(string $id,array $state): bool
+    {
+        $base=rtrim( (string) get_option( 'home' ),'/' );
+        if (rtrim( WP_CONTENT_URL,'/' )!==$base.'/wp-content'||rtrim( WP_PLUGIN_URL,'/' )!==$base.'/wp-content/plugins'||realpath( WP_CONTENT_DIR )!==realpath( ABSPATH.'wp-content' )) {
+return false;
+        }
+        if (strpos( $id,'plugin:' )===0) {
+            $folder=substr( $id,7 );
+$entry=$state['plugin_paths'][$folder]??null;
+            require_once ABSPATH.'wp-admin/includes/plugin.php';
+            return $entry&&self::plugin_source( $entry['file'],get_plugins() )&&Policy::plugin_path_eligible( $folder,$entry['path'],$state );
+        }
+        if ('uploads' === $id||'upload_execution' === $id) {
+            $u=wp_upload_dir( null,false );
+            if (!empty( $u['error'] )||rtrim( $u['baseurl'],'/' )!==$base.'/wp-content/uploads'||realpath( $u['basedir'] )!==realpath( ABSPATH.'wp-content/uploads' )) {
+return false;
+            }
+        }
+        if (isset( self::SLUGS[$id] )) {
+            $root=realpath( ABSPATH );
+$r=$root.'/'.Policy::ALIASES[$id];
+            if (!is_dir( $r )||realpath( $r )!==$r||is_link( $r )) {
+return false;
+            }
+            if (!Policy::path_eligible( $id,$state['paths'][$id],$state )) {
+return false;
+            }
+        }
+        return true;
+    }
+    /**
+     * No network or filesystem writes: a specific reason for an unavailable control.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return string
+     */
+    public static function status(string $id,array $state): string
+    {
+        if (!in_array( $id,self::ids(),true )||Policy::bypass()) {
+return 'restricted';
+        }
+        if (isset( self::SLUGS[$id] )&&!Policy::path_eligible( $id,$state['paths'][$id],$state )) {
+return 'path_conflict';
+        }
+        if (self::root()===null) {
+return 'host_layout';
+        }
+        $path=self::path();
+if (null === $path) {
+return 'host_file';
+        }
+        if (!self::standard( $id,$state )) {
+return 'asset_layout';
+        }
+        $raw=self::read( $path );
+        if (null === $raw) {
+return 'host_file';
+        }
+        return self::region( $raw )!==null?'available':'drift';
+    }
+    /**
+     * Supports.
+     *
+     * @param string $id Id.
+     * @param array  $state State.
+     * @return bool
+     */
+    public static function supports(string $id,array $state): bool
+    {
+        return self::status( $id,$state )==='available';
+    }
+    /**
+     * Matches.
+     *
+     * @param array $state State.
+     * @param bool  $drafts Drafts.
+     * @return bool
+     */
+    public static function matches(array $state,bool $drafts=true): bool
+    {
+        if (!Policy::has_server_block( $state )) {
+return true;
+        }
+        $path=self::path();
+if (null === $path) {
+return false;
+        }
+        $raw=self::read( $path );
+        return null !== $raw&&self::confirmed( $raw,$state,$drafts );
+    }
+    /**
+     * Present.
+     *
+     * @param array $state State.
+     * @param bool  $drafts Drafts.
+     * @return bool
+     */
+    public static function present(array $state,bool $drafts=true): bool
+    {
+        if (!Policy::has_server_block( $state )) {
+return false;
+        }
+        $root=realpath( ABSPATH );
+if (false === $root) {
+return false;
+        }
+        $raw=self::read( $root.'/.htaccess' );
+        return null !== $raw&&self::confirmed( $raw,$state,$drafts );
+    }
+    /**
+     * Replace.
+     *
+     * @param string $path Path.
+     * @param string $before Before.
+     * @param string $after After.
+     * @return bool
+     */
+    private static function replace(string $path,string $before,string $after): bool
+    {
+        if (strlen( $after )>self::MAX||self::read( $path )!==$before) {
+return false;
+        }
+        // Atomic same-directory replacement, exact original ownership and mode.
+        // Never create a persistent or web-readable backup of host configuration.
+        $mode=fileperms( $path );
+$owner=fileowner( $path );
+$group=filegroup( $path );
+        if (!is_int( $mode )||!is_int( $owner )||!is_int( $group )) {
+return false;
+        }
+        $temp=dirname( $path ).'/.htaccess.wpi-'.bin2hex( random_bytes( 16 ) );
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation of a random same-directory temporary file; WP_Filesystem::put_contents opens for truncation and cannot reserve a new path exclusively.
+        $fp=@fopen( $temp,'xb' );
+if (false === $fp) {
+return false;
+        }
+        self::$temps[]=$temp;
+        $ok=false;
+        try {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Make the exclusively opened temporary file private before writing any host configuration; do not chmod the host file.
+            if (!@chmod( $temp,0600 )||fileowner( $temp )!==$owner||filegroup( $temp )!==$group) {
+return false;
+            }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write only to the same exclusively opened descriptor and require complete byte count and flush before replacement.
+            if (fwrite( $fp,$after )!==strlen( $after )||!fflush( $fp )) {
+return false;
+            }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive, flushed local stream before atomic replacement.
+            fclose( $fp );
+$fp=null;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore the exact existing host file mode on the new temporary file only, immediately before atomic replacement.
+            if (self::read( $path )!==$before||!@chmod( $temp,$mode&0777 )) {
+return false;
+            }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-directory atomic replacement is required; WP_Filesystem_Direct::move(overwrite=true) deletes the original first and can fall back to copy.
+            $ok=@rename( $temp,$path );
+            return $ok&&self::read( $path )===$after;
+        } finally {
+            if (is_resource( $fp )) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive stream even on failure.
+                fclose( $fp );
+            }
+            if ( ! $ok && is_file( $temp ) && ! is_link( $temp ) ) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Clean only our exact temporary file; wp_delete_file applies a filter that can redirect the deletion to another path.
+                @unlink( $temp );
+            }
+        }
+    }
+    /**
+     * Request.
+     *
+     * @param string $relative Relative.
+     * @return array|null
+     */
+    private static function request(string $relative): ?array
+    {
+        $url=home_url( '/'.$relative );
+        $r=wp_safe_remote_get( $url,array('timeout'=>4,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>65536,'headers'=>array('Cache-Control'=>'no-cache, no-store','Pragma'=>'no-cache'),'cookies'=>array()) );
+        if (is_wp_error( $r )) {
+return null;
+        }
+        return array('code'=>(int) wp_remote_retrieve_response_code( $r ),'body'=>wp_remote_retrieve_body( $r ),'type'=>strtolower( (string) wp_remote_retrieve_header( $r,'content-type' ) ));
+    }
+    /**
+     * Write probe.
+     *
+     * @param string $relative Relative.
+     * @param string $body Body.
+     * @return bool
+     */
+    private static function write_probe(string $relative,string $body): bool
+    {
+        $root=realpath( ABSPATH );
+$file=$root.'/'.$relative;
+        if (realpath( dirname( $file ) )!==dirname( $file )||file_exists( $file )||is_link( $file )) {
+return false;
+        }
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Disposable site-route probe must exclusively create a previously nonexistent file, never overwrite a site asset.
+        $fp=@fopen( $file,'xb' );
+if (false === $fp) {
+return false;
+        }
+        self::$temps[]=$file;
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- Explicit, bounded, inert disposable probe at the exact public server route being verified; never user data, core files or persistent storage.
+        $ok=fwrite( $fp,$body )===strlen( $body );
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same exclusive probe stream before HTTP verification.
+        fclose( $fp );
+        return $ok;
+    }
+    /**
+     * Cleanup.
+     */
+    private static function cleanup(): void
+    {
+        foreach (array_reverse( self::$temps ) as $p) {
+            if (is_link( $p )) {
+continue;
+            }
+            if ( is_file( $p ) ) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only the exact disposable file created by this request, without a path-changing deletion filter.
+                @unlink( $p );
+            } elseif ( is_dir( $p ) ) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only our empty probe directory; never recursive deletion.
+                @rmdir( $p );
+            }
+        }
+        self::$temps=array();
+    }
+    /**
+     * Good.
+     *
+     * @param array|null $r R.
+     * @param string     $body Body.
+     * @return bool
+     */
+    private static function good(?array $r,string $body): bool {
+return null !== $r&&200 === $r['code']&&hash_equals( $body,$r['body'] );}
+    /**
+     * Denied.
+     *
+     * @param array|null $r R.
+     * @return bool
+     */
+    private static function denied(?array $r): bool {
+return null !== $r&&in_array( $r['code'],array(403,404),true );}
+    /** A disposable probe validates a specific route, not every server path.
+     * Only the explicit toggle triggers requests. No credentials or real
+     * sensitive file content are requested. */
+    /**
+     * Prefer static asset directories before large libraries or vendor trees.
+     * Bounded local inventory only; never traverse symlinks or write plugin files.
+     *
+     * @param string $dir Dir.
+     * @return array
+     */
+    private static function plugin_candidates(string $dir): array
+    {
+        $queue=array();
+        foreach (array('assets/css','assets/js','assets/client/blocks','assets/client','assets','css','js','build','dist','public','static') as $name) {
+            $path=$dir.'/'.$name;
+            if (is_dir( $path )&&realpath( $path )===$path&&!is_link( $path )) {
+$queue[]=$path;
+            }
+        }
+        $queue[]=$dir;
+$seen=array();
+$files=array();
+$groups=array();
+$visited=0;
+        while ($queue&&$visited<1600) {
+            if (count( $files )>=32) {
+break;}
+            $path=array_shift( $queue );
+            if (isset( $seen[$path] )||realpath( $path )!==$path||is_link( $path )) {
+continue;
+            }
+            $seen[$path]=true;
+$in_directory=0;
+$found_here=0;
+            try {
+                $iterator=new \FilesystemIterator( $path,\FilesystemIterator::SKIP_DOTS );
+                foreach ($iterator as $item) {
+                    if (++$visited>1600||++$in_directory>256||count( $files )>=32) {
+break;
+                    }
+                    if ($item->isLink()) {
+continue;
+                    }
+                    $full=$item->getPathname();
+$relative=substr( $full,strlen( $dir )+1 );
+                    if (!preg_match( '~\A(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z~D',$relative )||preg_match( '~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i',$relative )) {
+continue;
+                    }
+                    if ($item->isDir()) {
+                        if (substr_count( $relative,'/' )<7&&count( $queue )<160&&!isset( $seen[$full] )) {
+$queue[]=$full;
+                        }
+                        continue;
+                    }
+                    if (!$item->isFile()||realpath( $full )!==$full||$item->getSize()<1||$item->getSize()>=65536||!preg_match( '/\.(css|js|mjs)$/i',$relative,$m )) {
+continue;
+                    }
+                    if ($found_here>=8||isset( $files[$relative] )) {
+continue;
+                    }
+                    ++$found_here;
+                    $files[$relative]=strtolower( $m[1] )==='css'?array('text/css'):array('text/javascript','application/javascript','application/x-javascript');
+                    $groups[$path][]=$relative;
+                }
+            } catch (\UnexpectedValueException $error) {
+continue;}
+        }
+        // Give each discovered asset directory a chance within the HTTP budget.
+        $ordered=array();
+        for ($index=0;$index<8;$index++) {
+foreach ($groups as $group) {
+if (isset( $group[$index] )) {
+$ordered[$group[$index]]=$files[$group[$index]];
+        }
+        }
+        }
+        return $ordered;
+    }
+    /**
+     * Verify one bounded, already-public stylesheet or script.
+     *
+     * @param string $folder Folder.
+     * @param array  $next Next.
+     * @return array|null
+     */
+    private static function plugin_plan(string $folder,array $next): ?array
+    {
+        $entry=$next['plugin_paths'][$folder]??null;
+if (!$entry) {
+return null;
+        }
+        $source='wp-content/plugins/'.$folder;
+        $dir=realpath( ABSPATH ).'/'.$source;
+$token=bin2hex( random_bytes( 12 ) );
+        $files=self::plugin_candidates( $dir );
+        if (!$files) {
+return array('error'=>'asset_discovery');
+        }
+        $requests=0;
+        foreach ($files as $relative=>$types) {
+            if (++$requests>6) {
+break;
+            }
+            $original=self::request( $source.'/'.$relative.'?wpi_probe=before-'.$token );
+            if (!$original||200 !== $original['code']||'' === $original['body']||strlen( $original['body'] )>=65536||!in_array( trim( explode( ';',$original['type'] )[0] ),$types,true )) {
+continue;
+            }
+            // Do not take over a URL already serving content or a denied route.
+            $before=self::request( $entry['path'].'/'.$relative.'?wpi_probe=before-'.$token );
+            if (!$before) {
+return array('error'=>'alias_preflight_network');
+            }
+            if (404 !== $before['code']) {
+return array('error'=>'alias_preflight_claimed');
+            }
+            return array('control'=>$source.'/'.$relative.'?wpi_probe=after-'.$token,'body'=>$original['body'],'test'=>$entry['path'].'/'.$relative.'?wpi_probe='.$token,'expect'=>'match','compare'=>$original['body'],'sibling'=>'','types'=>$types);
+        }
+        return array('error'=>'asset_original_unverified');
+    }
+    /**
+     * Plan.
+     *
+     * @param string $id Id.
+     * @param array  $next Next.
+     * @return array|null
+     */
+    private static function plan(string $id,array $next): ?array
+    {
+        if (strpos( $id,'plugin:' )===0) {
+return self::plugin_plan( substr( $id,7 ),$next );
+        }
+        $token=bin2hex( random_bytes( 12 ) );
+$body='.wpi-probe-'.$token.'{color:inherit}';
+        $control='wpi-probe-'.$token.'.css';
+$test='';
+$expect='deny';
+$compare=$body;
+$sibling='';
+        if (!self::write_probe( $control,$body )) {
+return null;
+        }
+        {
+            if (isset( self::SLUGS[$id] )) {
+                $source=Policy::ALIASES[$id];
+                if ('includes' === $id||'plugins' === $id) {
+                    // Use real, small, already-public CSS. No write to core or
+                    // the plugin directory, no truncated dashicons comparison.
+                    $relative='includes' === $id?'css/buttons.min.css':basename( dirname( __DIR__,2 ) ).'/assets/css/uibms-custom.css';
+                    $original=self::request( $source.'/'.$relative.'?wpi_probe='.$token );
+                    if (!$original||200 !== $original['code']||'' === $original['body']||strlen( $original['body'] )>=65536||strpos( $original['type'],'text/css' )!==0) {
+return null;
+                    }
+                    $compare=$original['body'];
+                } else {
+                    $relative='wpi-probe-'.$token.'.css';
+                    if (!self::write_probe( $source.'/'.$relative,$body )||!self::good( self::request( $source.'/'.$relative.'?wpi_probe='.$token ),$body )) {
+return null;
+                    }
+                }
+                $test=$next['paths'][$id].'/'.$relative.'?wpi_probe='.$token;
+                $expect='match';
+            } elseif ('directory_listing' === $id) {
+                $dir='wpi-probe-'.$token;
+$path=realpath( ABSPATH ).'/'.$dir;
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Exclusive unique probe directory: wp_mkdir_p returns success for an existing directory, which must not be claimed for cleanup.
+                if (!@mkdir( $path,0755 )) {
+return null;
+                }
+                self::$temps[]=$path;
+                if (!self::write_probe( $dir.'/marker.css',$body )||!self::good( self::request( $dir.'/marker.css' ),$body )) {
+return null;
+                }
+                $test=$dir.'/';
+$sibling=$dir.'/marker.css';
+            } elseif ('upload_execution' === $id) {
+                // Inert plain text with a PHP extension; no PHP statements.
+                $test='wp-content/uploads/wpi-probe-'.$token.'.php';
+                if (!self::write_probe( $test,$body )) {
+return null;
+                }
+                $sibling='wp-content/uploads/wpi-probe-'.$token.'.css';
+                if (!self::write_probe( $sibling,$body )||!self::good( self::request( $sibling ),$body )) {
+return null;
+                }
+            } elseif ('sensitive_files' === $id) {
+                // Synthetic non-secret backup-shaped filename only.
+                $test='wp-config.wpi-'.$token.'.bak';
+                if (!self::write_probe( $test,$body )) {
+return null;
+                }
+            }
+        }
+        if (!self::good( self::request( $control.'?wpi_probe=before-'.$token ),$body )) {
+return null;
+        }
+        if (strpos( $test,'?' )===false) {
+$test.='?wpi_probe='.$token;
+        }
+        return array('control'=>$control.'?wpi_probe=after-'.$token,'body'=>$body,'test'=>$test,'expect'=>$expect,'compare'=>$compare,'sibling'=>$sibling?$sibling.'?wpi_probe=after-'.$token:'');
+    }
+    /**
+     * Change.
+     *
+     * @param array  $old Old.
+     * @param array  $next Next.
+     * @param string $id Id.
+     * @param bool   $enable Enable.
+     * @return string
+     */
+    public static function change(array $old,array $next,string $id,bool $enable): string
+    {
+        $path=self::path();
+if (null === $path) {
+return 'restricted';
+        }
+        $raw=self::read( $path );
+if (null === $raw) {
+return 'restricted';
+        }
+        $region=self::region( $raw );
+if (null === $region) {
+return 'drift';
+        }
+        // The submitted settings are authoritative for our marker alone.
+        // An absent complete marker can be rebuilt on an explicit save;
+        // never modify or reorder any unmarked or third-party directives.
+        $block=self::block( $next );
+        if ('' === $region['block']&&!Policy::has_server_block( $old )&&'' === $block) {
+return 'saved';
+        }
+        $updated=$region['before'].$block.$region['after'];
+        if ($updated===$raw&&!$enable) {
+return 'saved';
+        }
+        if ($enable&&!self::standard( $id,$next )) {
+return 'asset_layout';
+        }
+        register_shutdown_function( array(self::class,'recover') );
+        try {
+            $plan=$enable?self::plan( $id,$next ):null;
+            if ($enable&&!$plan) {
+return 'probe_preflight';
+            }
+            if ($enable&&isset( $plan['error'] )) {
+return $plan['error'];
+            }
+            if ($updated!==$raw) {
+                self::$pending=array($path,$raw,$updated);
+                if (!self::replace( $path,$raw,$updated )) {
+                    return self::rollback()?'rule_write':'recovery';
+                }
+            } elseif (self::read( $path )!==$raw) {
+return 'rule_write';
+            }
+            // Staging comments or removing active rules requires no HTTP.
+            if (!$enable) {
+return 'saved';
+            }
+            // LiteSpeed/Apache may observe a rewritten .htaccess after a short
+            // delay. Only retry bounded, anonymous GET verification, never the
+            // settings mutation; unique queries avoid stale intermediary caches.
+            $ok=false;
+$failure='control_unverified';
+            for ($attempt=0;$attempt<2;$attempt++) {
+                if ($attempt) {
+usleep( 700000 );
+                }
+                $suffix='&wpi_retry='.$attempt;
+                $control=self::request( $plan['control'].$suffix );
+                $ok=self::good( $control,$plan['body'] );
+                if ($ok&&'' !== $plan['sibling']) {
+$ok=self::good( self::request( $plan['sibling'].$suffix ),$plan['body'] );
+                }
+                if (!$ok) {
+$failure='control_unverified';
+continue;}
+                $test=self::request( $plan['test'].$suffix );
+                $ok='match' === $plan['expect']?(self::good( $test,$plan['compare'] )&&in_array( trim( explode( ';',$test['type'] )[0] ),$plan['types']??array('text/css'),true )):self::denied( $test );
+                if ($ok) {
+break;
+                }
+                $failure='match' === $plan['expect']?(null === $test?'alias_network':(404 === $test['code']?'alias_not_found':(403 === $test['code']?'alias_denied':'alias_unverified'))):'verification_failed';
+            }
+            if (!$ok) {
+return self::rollback()?$failure:'recovery';
+            }
+            // Keep the exact preimage until Policy confirms its DB option write.
+            return 'saved';
+        } catch (\Throwable $error) {
+return self::rollback()?'verification_failed':'recovery';} finally {
+self::cleanup();}
+    }
+    /**
+     * Commit.
+     */
+    public static function commit(): void {
+self::$pending=null;}
+    /**
+     * Rollback.
+     *
+     * @return bool
+     */
+    public static function rollback(): bool
+    {
+        if (null === self::$pending) {
+return true;
+        }
+        list($path,$before,$after)=self::$pending;
+        $raw=self::read( $path );
+        if ($raw===$before) {
+self::$pending=null;
+return true;}
+        if ($raw===$after&&self::replace( $path,$after,$before )) {
+self::$pending=null;
+return true;}
+        // A different plugin may have written outside our marker after the
+        // replacement. Restore our exact preimage without reverting its work.
+        if (null !== $raw) {
+            $current=self::region( $raw );
+$prior=self::region( $before );
+$written=self::region( $after );
+            if (null !== $current&&null !== $prior&&null !== $written) {
+                if ($current['block']===$prior['block']) {
+self::$pending=null;
+return true;}
+                if ('' !== $written['block']&&$current['block']===$written['block']) {
+                    $restored=$current['before'].$prior['block'].$current['after'];
+                    if (self::replace( $path,$raw,$restored )) {
+self::$pending=null;
+return true;}
+                }
+            }
+        }
+        return false;
+    }
+    /**
+     * Recover.
+     */
+    public static function recover(): void {
+try {
+self::rollback();
+self::cleanup();
+} catch ( \Throwable $error ) {
+/* Non-fatal fallback; keep caller resilient. */ unset( $error ); }}
+    /**
+     * Lifecycle removal is local only, no live probes or resetting third-party rules.
+     *
+     * @param array $state State.
+     * @return bool
+     */
+    public static function deactivate(array $state): bool
+    {
+        if (!Policy::has_server_block( $state )) {
+return true;
+        }
+        // Lifecycle can be CLI/non-HTTPS. Remove only the uniquely marked
+        // section, leaving WordPress and other writers' bytes untouched.
+        $root=realpath( ABSPATH );
+if (false === $root) {
+return false;
+        }
+        $path=$root.'/.htaccess';
+$raw=self::read( $path );
+if (null === $raw) {
+return false;
+        }
+        $region=self::region( $raw );
+if (null === $region) {
+return false;
+        }
+        if ('' === $region['block']) {
+return true;
+        }
+        return self::replace( $path,$raw,$region['before'].$region['after'] );
+    }
+}
