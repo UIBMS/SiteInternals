@@ -93,4 +93,3 @@ $context=new Source_Context($source);$rows=FindingAssessment::classify($source,P
 insist(count($rows)===1 && 'review'===$rows[0]['status'],'guard does not cross callback boundary');
 insist(QualityScore::WEIGHTS===['security'=>30,'wordpress'=>30,'performance'=>10,'maintainability'=>10,'conventions'=>10,'compatibility'=>10],'preserved weights');
 echo "PASS: targeted context, local and included flow, WordPress callback recognition, annotation scope, token-specific duplicate evidence, PHP version guards\n";
-
