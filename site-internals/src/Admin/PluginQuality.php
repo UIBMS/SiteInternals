@@ -138,9 +138,44 @@ final class PluginQuality
             <small class="wpi-muted" data-quality-validation><?php echo esc_html($display['validation']??''); ?></small>
             <p class="wpi-inspect-coverage" data-quality-notice <?php if(empty($display['notice']))echo 'hidden'; ?>><?php echo esc_html($display['notice']??''); ?></p></div>
             <details class="wpi-quality-method"><summary><?php esc_html_e('How this score works','site-internals'); ?></summary>
-            <p><?php esc_html_e('Model 3.1: Security 35%, WordPress Compliance 20%, Performance 15%, Maintainability 10%, Coding Conventions 10%, Compatibility 10%. N/A means insufficient evidence; only available category weights are normalized. Whole-number marks and weighted scores round down; weighting uses the exact deductions.','site-internals'); ?></p>
-            <p><?php esc_html_e('Confirmed unique findings deduct 40/20/8/2 points by critical/high/moderate/low severity in their own category, down to zero. Unresolved reviews deduct 10/5/2/0.5 points by severity, limited to 30 points per category. Justified exceptions and duplicates do not deduct points. Confirmed critical/high security findings cap the score at 39/69. Unresolved high security findings cap the score at 79; unresolved critical security findings withhold the grade. Grades: A+ 95, A 90, B 80, C 70, D 60, E 40, F below 40.','site-internals'); ?></p>
-            <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. The last three are not evaluated. Excluded upstream rules and formatting checks limit the static families. Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection.','site-internals'); ?></p>
+            <div class="wpi-quality-method-content">
+                <section>
+                    <h4><?php esc_html_e('Category weights · Model 3.1','site-internals'); ?></h4>
+                    <dl class="wpi-quality-method-weights">
+                        <?php foreach (QualityScore::WEIGHTS as $key=>$weight): ?>
+                        <div><dt><?php echo esc_html(self::categories()[$key]); ?></dt><dd><?php echo esc_html((string)$weight.'%'); ?></dd></div>
+                        <?php endforeach; ?>
+                    </dl>
+                    <p><?php esc_html_e('N/A means insufficient evidence; only available category weights are normalized. Whole-number marks and weighted scores round down; weighting uses the exact deductions.','site-internals'); ?></p>
+                </section>
+                <section>
+                    <h4><?php esc_html_e('Point deductions','site-internals'); ?></h4>
+                    <table class="wpi-quality-method-deductions">
+                        <thead><tr><th scope="col"><?php esc_html_e('Severity','site-internals'); ?></th><th scope="col"><?php esc_html_e('Confirmed','site-internals'); ?></th><th scope="col"><?php esc_html_e('Review','site-internals'); ?></th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row"><?php esc_html_e('Critical','site-internals'); ?></th><td>−40</td><td>−10</td></tr>
+                            <tr><th scope="row"><?php esc_html_e('High','site-internals'); ?></th><td>−20</td><td>−5</td></tr>
+                            <tr><th scope="row"><?php esc_html_e('Moderate','site-internals'); ?></th><td>−8</td><td>−2</td></tr>
+                            <tr><th scope="row"><?php esc_html_e('Low','site-internals'); ?></th><td>−2</td><td>−0.5</td></tr>
+                        </tbody>
+                    </table>
+                    <p><?php esc_html_e('Confirmed unique findings deduct points in their own category, down to zero. Unresolved reviews are limited to 30 points per category. Justified exceptions and duplicates do not deduct points.','site-internals'); ?></p>
+                    <p><?php esc_html_e('Confirmed critical/high security findings cap the score at 39/69. Unresolved high security findings cap the score at 79; unresolved critical security findings withhold the grade.','site-internals'); ?></p>
+                </section>
+                <section>
+                    <h4><?php esc_html_e('Grading scale','site-internals'); ?></h4>
+                    <dl class="wpi-quality-method-grades">
+                        <?php foreach (['A+'=>'95–100','A'=>'90–94','B'=>'80–89','C'=>'70–79','D'=>'60–69','E'=>'40–59','F'=>'0–39'] as $grade=>$range): ?>
+                        <div><dt class="wpi-grade-box" data-grade="<?php echo esc_attr($grade); ?>"><?php echo esc_html($grade); ?></dt><dd><?php echo esc_html($range); ?></dd></div>
+                        <?php endforeach; ?>
+                    </dl>
+                </section>
+                <section>
+                    <h4><?php esc_html_e('Coverage and limitations','site-internals'); ?></h4>
+                    <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. The last three are not evaluated. Excluded upstream rules and formatting checks limit the static families.','site-internals'); ?></p>
+                    <p><?php esc_html_e('Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection.','site-internals'); ?></p>
+                </section>
+            </div>
             </details>
         </section>
         <?php
