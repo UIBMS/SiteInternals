@@ -137,24 +137,176 @@ final class InspectionJsonlReport
             }
         }
     }
-    private function appendRows(array $rows): void
-    {
-        $this->open(true);
-        foreach(array_chunk($rows,64) as $group){
-            $data='';
-            foreach($group as $row){
-                $encoded=json_encode($row,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
-                if(!is_string($encoded)||strlen($encoded)>32768||!in_array($row['type']??null,['error','warning'],true))
-                    throw new InspectionReportFailure('storage_report_data');
-                foreach(FindingAssessment::rowFilters($row) as $filter){
-                    if(!array_key_exists($filter,$this->counts))throw new InspectionReportFailure('storage_report_data');
-                    ++$this->counts[$filter];
-                }
-                $data.=$encoded."\n";
-            }
-            if(strlen($data)>self::MAX_BYTES-$this->bytes)throw new InspectionWorkerFailure('limited');
-            $this->writeBytes($data);$this->bytes+=strlen($data);
+    /**
+     * Encode one finding. Preserve invalid UTF-8 message bytes as base64 alongside
+     * the displayable text rather than discarding an entire plugin report.
+     *
+     * @param array $row Classified finding.
+     * @return string
+     */
+    private static function encode_row( array $row ): string {
+        if ( ! in_array( $row['type'] ?? null, array( 'error', 'warning' ), true ) ||
+            ! in_array( $row['category'] ?? null, FindingAssessment::CATEGORIES, true ) ||
+            ! in_array( $row['status'] ?? null, FindingAssessment::STATUSES, true ) ||
+            ! in_array( $row['level'] ?? null, FindingAssessment::LEVELS, true ) ) {
+            throw new InspectionReportFailure( 'storage_report_data' );
         }
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON error status is needed to preserve invalid UTF-8 bytes before substitution.
+        $encoded = json_encode( $row, $flags );
+        if ( false === $encoded && JSON_ERROR_UTF8 === json_last_error() ) {
+            if ( is_string( $row['message'] ?? null ) && 1 !== preg_match( '//u', $row['message'] ) ) {
+                // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Preserve the exact non-UTF-8 diagnostic bytes as inert report evidence.
+                $row['original_message_base64'] = base64_encode( $row['message'] );
+            }
+            foreach ( $row['evidence'] ?? array() as $key => $evidence ) {
+                if ( is_string( $evidence['message'] ?? null ) && 1 !== preg_match( '//u', $evidence['message'] ) ) {
+                    // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Preserve the exact non-UTF-8 diagnostic bytes as inert report evidence.
+                    $row['evidence'][ $key ]['original_message_base64'] = base64_encode( $evidence['message'] );
+                }
+            }
+            $row['encoding_repaired'] = true;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Encode with native invalid UTF-8 substitution after preserving the original diagnostic bytes.
+            $encoded = json_encode( $row, $flags | JSON_INVALID_UTF8_SUBSTITUTE );
+        }
+        if ( ! is_string( $encoded ) ) {
+            throw new InspectionReportFailure( 'storage_report_data' );
+        }
+        return $encoded;
+    }
+
+    /**
+     * Write complete JSON lines without a finding-size cutoff. The write buffer
+     * is bounded independently of the size of any individual finding.
+     *
+     * @param array $rows Classified findings.
+     * @return void
+     */
+    private function appendRows( array $rows ): void {
+        clearstatcache( true, $this->path );
+        // A vanished empty preflight file has no evidence to lose.
+        $create = 0 === $this->bytes && ! file_exists( $this->path ) && ! is_link( $this->path );
+        $this->open( true, $create );
+        $data = '';
+        foreach ( $rows as $row ) {
+            $line = self::encode_row( $row ) . "\n";
+            if ( strlen( $line ) > self::MAX_BYTES - $this->bytes - strlen( $data ) ) {
+                throw new InspectionWorkerFailure( 'limited' );
+            }
+            foreach ( FindingAssessment::rowFilters( $row ) as $filter ) {
+                if ( ! array_key_exists( $filter, $this->counts ) ) {
+                    throw new InspectionReportFailure( 'storage_report_data' );
+                }
+                ++$this->counts[ $filter ];
+            }
+            if ( strlen( $data ) + strlen( $line ) > 65536 && '' !== $data ) {
+                $this->writeBytes( $data );
+                $this->bytes += strlen( $data );
+                $data = '';
+            }
+            if ( strlen( $line ) >= 65536 ) {
+                $this->writeBytes( $line );
+                $this->bytes += strlen( $line );
+            } else {
+                $data .= $line;
+            }
+        }
+        if ( '' !== $data ) {
+            $this->writeBytes( $data );
+            $this->bytes += strlen( $data );
+        }
+    }
+
+    /**
+     * Check that a relocation can retain every already recorded finding.
+     * An absent empty preflight file is recoverable; a lost nonempty file is not.
+     *
+     * @return void
+     */
+    public function verify_relocation_source(): void {
+        $this->close();
+        if ( 0 === $this->bytes ) {
+            if ( 0 !== $this->counts['all'] ) {
+                throw new InspectionReportFailure( 'storage_report_data' );
+            }
+            return;
+        }
+        try {
+            $this->checkCommitted();
+        } finally {
+            $this->close();
+        }
+    }
+
+    /**
+     * Copy the exact verified prefix to another private report root. The old
+     * file is retained until the database commits the new location.
+     *
+     * @param string $root Verified destination plugin root.
+     * @return self
+     */
+    public function relocate( string $root ): self {
+        $root = InspectionScratch::directory( $root, false );
+        if ( InspectionScratch::canonical( dirname( $this->path ) ) === InspectionScratch::canonical( $root ) ) {
+            throw new InspectionReportFailure( 'storage_report_path' );
+        }
+        $this->close();
+        $new = new self( $root, array( 'token' => $this->token ) );
+        try {
+            if ( $this->bytes > 0 ) {
+                $this->checkCommitted();
+                if ( 0 !== @fseek( $this->handle, 0 ) ) {
+                    throw new InspectionReportFailure( 'storage_report_io' );
+                }
+            }
+            // A previous rolled-back migration may have left this token here.
+            // Only a verified private regular file is reused and truncated.
+            clearstatcache( true, $new->path );
+            $new->open( true, ! file_exists( $new->path ) && ! is_link( $new->path ) );
+            while ( $new->bytes < $this->bytes ) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read only the verified checkpoint extent.
+                $part = @fread( $this->handle, min( 65536, $this->bytes - $new->bytes ) );
+                if ( ! is_string( $part ) || '' === $part ) {
+                    throw new InspectionReportFailure( 'storage_report_io' );
+                }
+                $new->writeBytes( $part );
+                $new->bytes += strlen( $part );
+            }
+            $new->counts = $this->counts;
+            $new->flush();
+            $new->checkCommitted();
+            if ( 0 !== @fseek( $new->handle, $new->bytes ) ) {
+                throw new InspectionReportFailure( 'storage_report_io' );
+            }
+            return $new;
+        } catch ( \Throwable $exception ) {
+            $new->close();
+            throw $exception;
+        } finally {
+            $this->close();
+        }
+    }
+
+    /**
+     * Read a complete line in bounded stream chunks, never past the SQL extent.
+     *
+     * @param int $byte Current byte offset, updated after the read.
+     * @return string
+     */
+    private function read_line( int &$byte ): string {
+        $line = '';
+        while ( $byte < $this->bytes ) {
+            $part = @fgets( $this->handle, min( 65536, $this->bytes - $byte ) + 1 );
+            if ( ! is_string( $part ) || '' === $part ) {
+                throw new InspectionReportFailure( 'storage_report_io' );
+            }
+            $byte += strlen( $part );
+            $line .= $part;
+            if ( "\n" === substr( $part, -1 ) ) {
+                return $line;
+            }
+        }
+        throw new InspectionReportFailure( 'storage_report_io' );
     }
     public function checkpoint(int $errors,int $warnings,array $counts=[]): int
     {
@@ -208,10 +360,8 @@ final class InspectionJsonlReport
         if(!$wanted)return ['rows'=>[],'next_cursor'=>''];[$matched,$byte]=$this->resume($cursor,$filter,$offset);
         if(@fseek($this->handle,$byte)!==0)throw new InspectionReportFailure('storage_report_io');
         while($byte<$this->bytes&&count($rows)<$wanted){
-            $line=@fgets($this->handle,32770);$next=@ftell($this->handle);
-            if(!is_string($line)||substr($line,-1)!=="\n"||!is_int($next)||$next<=$byte||$next>$this->bytes)
-                throw new InspectionReportFailure('storage_report_io');
-            $byte=$next;$row=json_decode($line,true,16);
+            $line = $this->read_line( $byte );
+            $row = json_decode( $line, true, 16 );
             if(!is_array($row)||!in_array($row['type']??null,['error','warning'],true)||!in_array($row['category']??null,FindingAssessment::CATEGORIES,true)||!in_array($row['status']??null,FindingAssessment::STATUSES,true)||!in_array($row['level']??null,FindingAssessment::LEVELS,true))
                 throw new InspectionReportFailure('storage_report_data');
             if($filter!=='all'&&!in_array($filter,FindingAssessment::rowFilters($row),true))continue;
