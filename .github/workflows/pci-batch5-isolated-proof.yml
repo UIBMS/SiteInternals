@@ -12,13 +12,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate exact candidate with native PHP
         run: |
           set -euo pipefail
           php -v
           php -m
           find site-internals/src/Inspector -name '*.php' -print0 | xargs -0 -n1 php -l
-          git diff --check HEAD~1 HEAD
+          git diff --check ae49523e0916d182eb862a241cd42f7cc9950d9d HEAD -- site-internals tests
           node --check site-internals/assets/js/plugin-inspector.js
           for test in accuracy compatibility context context-worker scoring jsonl-reliability; do php "tests/inspector-${test}-proof.php"; done
       - name: Audit WPCS and propose only token-identical whitespace cleanup
