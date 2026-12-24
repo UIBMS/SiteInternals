@@ -1,0 +1,997 @@
+<?php
+/**
+ * Conservative static proofs for WordPress source observations.
+ *
+ * @package Site_Internals
+ */
+
+namespace UIBMS\WPInternals\Inspector;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Indexes token locations, lexical scopes and simple, pure return functions.
+ * Unrecognized constructs never establish a safety proof.
+ */
+final class Source_Context {
+	/**
+	 * Significant source token text.
+	 *
+	 * @var array
+	 */
+	private $parts = array();
+	/**
+	 * Token IDs.
+	 *
+	 * @var array
+	 */
+	private $ids = array();
+	/**
+	 * Source locations by token.
+	 *
+	 * @var array
+	 */
+	private $locations = array();
+	/**
+	 * Tokens by source line and column.
+	 *
+	 * @var array
+	 */
+	private $positions = array();
+	/**
+	 * Scanner coordinate offsets for lines with indentation tabs only.
+	 *
+	 * @var array
+	 */
+	private $scanner_offsets = array();
+	/**
+	 * Lines whose scanner coordinates cannot be matched reliably.
+	 *
+	 * @var array
+	 */
+	private $ambiguous_lines = array();
+	/**
+	 * Matching delimiters in both directions.
+	 *
+	 * @var array
+	 */
+	private $pairs = array();
+	/**
+	 * Enclosing delimiter for each token.
+	 *
+	 * @var array
+	 */
+	private $parents = array();
+	/**
+	 * Names of declared functions and simple return summaries.
+	 *
+	 * @var array
+	 */
+	private $functions = array();
+	/**
+	 * Direct class declarations keyed by body token.
+	 *
+	 * @var array
+	 */
+	private $classes = array();
+	/**
+	 * Names of recognized WordPress callbacks.
+	 *
+	 * @var array
+	 */
+	private $callbacks = array();
+	/**
+	 * Resolved callback contexts by lexical block.
+	 *
+	 * @var array
+	 */
+	private $callback_blocks = array();
+	/**
+	 * Unqualified calls are ambiguous.
+	 *
+	 * @var bool
+	 */
+	private $qualified_only = false;
+	/**
+	 * Constructs that prevent control-flow proofs.
+	 *
+	 * @var bool
+	 */
+	private $uncertain = false;
+	/**
+	 * Verified dependency summary loader.
+	 *
+	 * @var callable|null
+	 */
+	private $dependency;
+	/**
+	 * Cached dependency indexes, local to this source.
+	 *
+	 * @var array
+	 */
+	private $dependencies = array();
+
+	/**
+	 * Build an inert index. The loader, if supplied, reads only verified local source.
+	 *
+	 * @param string        $source     PHP source bytes.
+	 * @param callable|null $dependency Dependency summary loader.
+	 */
+	public function __construct( string $source, ?callable $dependency = null ) {
+		$this->dependency = $dependency;
+		$line             = 1;
+		$column           = 1;
+		$stack            = array();
+		foreach ( token_get_all( $source ) as $token ) {
+			$id   = is_array( $token ) ? $token[0] : 0;
+			$part = is_array( $token ) ? $token[1] : $token;
+			if ( ! in_array( $id, array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) {
+				$i                                   = count( $this->parts );
+				$this->parts[]                       = $part;
+				$this->ids[]                         = $id;
+				$this->locations[]                   = array( $line, $column );
+				$this->positions[ $line ][ $column ] = $i;
+				$this->parents[ $i ]                 = $stack ? end( $stack ) : -1;
+				if ( ( 0 === $id && in_array( $part, array( '(', '[', '{' ), true ) ) || in_array( $id, array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) || ( defined( 'T_ATTRIBUTE' ) && constant( 'T_ATTRIBUTE' ) === $id ) ) {
+					$stack[] = $i;
+				} elseif ( 0 === $id && in_array( $part, array( ')', ']', '}' ), true ) && $stack ) {
+					$open                 = array_pop( $stack );
+					$this->pairs[ $open ] = $i;
+					$this->pairs[ $i ]    = $open;
+				}
+				if ( in_array( $id, array( T_NAMESPACE, T_USE ), true ) ) {
+					$this->qualified_only = true;
+				}
+				if ( in_array( $id, array( T_GOTO, T_HALT_COMPILER, T_EVAL, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES, T_CASE, T_DEFAULT ), true ) ) {
+					$this->uncertain = true;
+				}
+			}
+			$newlines = substr_count( $part, "\n" );
+			$line    += $newlines;
+			$column   = $newlines ? strlen( $part ) - strrpos( $part, "\n" ) : $column + strlen( $part );
+		}
+		// PHPCS expands indentation tabs to four-column tab stops in WPCS.
+		// Do not guess its character positions on mixed or non-ASCII lines.
+		foreach ( explode( "\n", $source ) as $offset => $text ) {
+			$indent = substr( $text, 0, strspn( $text, " \t" ) );
+			if ( preg_match( '/[^\x00-\x7f]/', $text ) || false !== strpos( substr( $text, strlen( $indent ) ), "\t" ) ) {
+				$this->ambiguous_lines[ $offset + 1 ] = true;
+			} elseif ( false !== strpos( $indent, "\t" ) ) {
+				$expanded = 0;
+				$length   = strlen( $indent );
+				for ( $i = 0; $i < $length; ++$i ) {
+					$expanded += "\t" === $indent[ $i ] ? 4 - $expanded % 4 : 1;
+				}
+				$this->scanner_offsets[ $offset + 1 ] = $expanded - strlen( $indent );
+			}
+		}
+		$this->index_functions();
+		$this->index_callbacks();
+	}
+
+	/**
+	 * Token texts.
+	 *
+	 * @return array Token texts.
+	 */
+	public function parts(): array {
+		return $this->parts;
+	}
+
+	/**
+	 * Token index.
+	 *
+	 * @param int $index Token index.
+	 * @return int Token ID.
+	 */
+	public function id( int $index ): int {
+		return $this->ids[ $index ] ?? 0;
+	}
+
+	/**
+	 * Token index.
+	 *
+	 * @param int $index Token index.
+	 * @return array Location.
+	 */
+	public function location( int $index ): array {
+		return $this->locations[ $index ] ?? array( 1, 0 );
+	}
+
+	/**
+	 * Scanner observation.
+	 *
+	 * @param array $row Scanner observation.
+	 * @return int|null Exact token.
+	 */
+	public function position( array $row ): ?int {
+		$line   = $row['line'];
+		$column = $row['column'];
+		if ( isset( $row['tab_width'] ) ) {
+			if ( isset( $this->ambiguous_lines[ $line ] ) || ! in_array( $row['tab_width'], array( 0, 4 ), true ) ) {
+				return null;
+			}
+			if ( 4 === $row['tab_width'] ) {
+				$column -= $this->scanner_offsets[ $line ] ?? 0;
+			}
+		}
+		return $this->positions[ $line ][ $column ] ?? null;
+	}
+
+	/**
+	 * Decode only simple, non-interpolated PHP string literals.
+	 *
+	 * @param string $part Token.
+	 * @return string|null Literal.
+	 */
+	public static function literal( string $part ): ?string {
+		if ( strlen( $part ) < 2 || ! in_array( $part[0], array( "'", '"' ), true ) || substr( $part, -1 ) !== $part[0] || false !== strpos( $part, '\\' ) || false !== strpos( $part, '$' ) ) {
+			return null;
+		}
+		return substr( $part, 1, -1 );
+	}
+
+	/**
+	 * Match a complete direct call, with all arguments split at the correct depth.
+	 *
+	 * @param int $start Start token.
+	 * @param int $end   Exclusive end token.
+	 * @return array|null Call description.
+	 */
+	public function call( int $start, int $end ): ?array {
+		$name = $this->parts[ $start ] ?? '';
+		$open = $start + 1;
+		if ( '\\' === $name ) {
+			// PHP 7 tokenizes a qualified name as multiple tokens. Do not
+			// mistake the final namespace separator for a global function.
+			if ( T_STRING === $this->id( $start - 1 ) || T_NAMESPACE === $this->id( $start - 1 ) || '\\' === ( $this->parts[ $start - 1 ] ?? '' ) ) {
+				return null;
+			}
+			$name .= $this->parts[ $open++ ] ?? '';
+		}
+		if ( '::' === ( $this->parts[ $open ] ?? '' ) ) {
+			$name .= '::' . ( $this->parts[ $open + 1 ] ?? '' );
+			$open += 2;
+		}
+		if ( ! preg_match( '/\A\\\\?[a-zA-Z_][a-zA-Z0-9_]*(?:::[a-zA-Z_][a-zA-Z0-9_]*)?\z/D', $name ) || '(' !== ( $this->parts[ $open ] ?? '' ) || ( $this->pairs[ $open ] ?? -1 ) !== $end - 1 ) {
+			return null;
+		}
+		$args = array();
+		$from = $open + 1;
+		for ( $i = $from; $i < $end - 1; ++$i ) {
+			if ( ( $this->pairs[ $i ] ?? -1 ) > $i ) {
+				$i = $this->pairs[ $i ];
+			} elseif ( ',' === $this->parts[ $i ] ) {
+				$args[] = array( $from, $i );
+				$from   = $i + 1;
+			}
+		}
+		if ( $from < $end - 1 ) {
+			$args[] = array( $from, $end - 1 );
+		}
+		return array(
+			'name'  => strtolower( $name ),
+			'args'  => $args,
+			'start' => $start,
+		);
+	}
+
+	/**
+	 * Call descriptor.
+	 *
+	 * @param array $call Call descriptor.
+	 * @return string|null Unambiguous global function.
+	 */
+	public function global_name( array $call ): ?string {
+		$name = $call['name'];
+		if ( '\\' === $name[0] ) {
+			return substr( $name, 1 );
+		}
+		return $this->qualified_only || isset( $this->functions[ $name ] ) ? null : $name;
+	}
+
+	/**
+	 * Direct call.
+	 *
+	 * @param array  $call Direct call.
+	 * @param string $name Candidate global name.
+	 * @return bool Possible native call.
+	 */
+	public function possible_global( array $call, string $name ): bool {
+		return $this->global_name( $call ) === $name || ( $call['name'] === $name && ! isset( $this->functions[ $name ] ) );
+	}
+
+	/**
+	 * Token.
+	 *
+	 * @param int $index Token.
+	 * @return bool Match expression rather than a legacy function name.
+	 */
+	public function match_expression( int $index ): bool {
+		if ( 'match' !== strtolower( $this->parts[ $index ] ?? '' ) || '(' !== ( $this->parts[ $index + 1 ] ?? '' ) || in_array( $this->parts[ $index - 1 ] ?? '', array( '->', '::', '?->', 'function', '\\', 'new' ), true ) ) {
+			return false;
+		}
+		$close = $this->pairs[ $index + 1 ] ?? -1;
+		return $close > $index && '{' === ( $this->parts[ $close + 1 ] ?? '' );
+	}
+
+	/**
+	 * Expression range.
+	 *
+	 * @param array $range Expression range.
+	 * @return string|null Literal value.
+	 */
+	private function range_literal( array $range ): ?string {
+		return $range[1] === $range[0] + 1 && T_CONSTANT_ENCAPSED_STRING === $this->id( $range[0] ) ? self::literal( $this->parts[ $range[0] ] ) : null;
+	}
+
+	/**
+	 * Locate the start of the current same-block statement.
+	 *
+	 * @param int $index Token.
+	 * @return int Result.
+	 */
+	private function statement_start( int $index ): int {
+		$block = $this->block( $index );
+		for ( $i = $index - 1; $i > $block; --$i ) {
+			if ( isset( $this->pairs[ $i ] ) && $this->pairs[ $i ] < $i ) {
+				if ( '}' === $this->parts[ $i ] ) {
+					return $i + 1;
+				}
+				$i = $this->pairs[ $i ];
+				continue;
+			}
+			if ( ';' === $this->parts[ $i ] || in_array( $this->id( $i ), array( T_OPEN_TAG, T_CLOSE_TAG, T_INLINE_HTML ), true ) ) {
+				return $i + 1;
+			}
+		}
+		return $block + 1;
+	}
+
+	/**
+	 * Token.
+	 *
+	 * @param int $index Token.
+	 * @return int Closest lexical brace or -1.
+	 */
+	private function block( int $index ): int {
+		$parent = $this->parents[ $index ] ?? -1;
+		while ( $parent >= 0 && '{' !== $this->parts[ $parent ] ) {
+			$parent = $this->parents[ $parent ];
+		}
+		return $parent;
+	}
+
+	/**
+	 * Statement start.
+	 *
+	 * @param int $start Statement start.
+	 * @param int $end Exclusive end.
+	 * @return array|null Previous statement.
+	 */
+	private function previous( int $start, int $end ): ?array {
+		if ( $start <= 0 || ';' !== ( $this->parts[ $start - 1 ] ?? '' ) || $start - 1 <= $this->block( $end ) ) {
+			return null;
+		}
+		$from = $this->statement_start( $start - 1 );
+		return $start - $from <= 256 ? array( $from, $start - 1 ) : null;
+	}
+
+	/** Index only unconditional global functions; return proof requires one exact parameter and one return. */
+	private function index_functions(): void {
+		$counts       = array();
+		$class_counts = array();
+		foreach ( $this->ids as $i => $id ) {
+			if ( T_CLASS === $id && T_STRING === $this->id( $i + 1 ) && -1 === $this->parents[ $i ] ) {
+				$class                  = strtolower( $this->parts[ $i + 1 ] );
+				$class_counts[ $class ] = ( $class_counts[ $class ] ?? 0 ) + 1;
+				if ( '{' === ( $this->parts[ $i + 2 ] ?? '' ) ) {
+					$this->classes[ $i + 2 ] = array(
+						'name'  => $class,
+						'final' => T_FINAL === $this->id( $i - 1 ),
+					);
+				}
+			}
+			if ( T_FUNCTION !== $id || T_STRING !== $this->id( $i + 1 ) ) {
+				continue;
+			}
+			$name                     = strtolower( $this->parts[ $i + 1 ] );
+			$this->functions[ $name ] = false;
+			$counts[ $name ]          = ( $counts[ $name ] ?? 0 ) + 1;
+		}
+		if ( $this->qualified_only || $this->uncertain ) {
+			return;
+		}
+		$seen = array();
+		foreach ( $this->ids as $i => $id ) {
+			if ( T_FUNCTION !== $id || T_STRING !== $this->id( $i + 1 ) ) {
+				continue;
+			}
+			$name   = strtolower( $this->parts[ $i + 1 ] );
+			$parent = $this->parents[ $i ];
+			if ( -1 !== $parent ) {
+				$class = $this->classes[ $parent ] ?? null;
+				if ( ! $class || ! $class['final'] || 1 !== $class_counts[ $class['name'] ] || ! ( ( T_STATIC === $this->id( $i - 1 ) && T_PUBLIC === $this->id( $i - 2 ) ) || ( T_PUBLIC === $this->id( $i - 1 ) && T_STATIC === $this->id( $i - 2 ) ) ) ) {
+					continue;
+				}
+				$name                     = $class['name'] . '::' . $name;
+				$this->functions[ $name ] = false;
+			} elseif ( 1 !== $counts[ $name ] ) {
+				continue;
+			}
+			if ( isset( $seen[ $name ] ) ) {
+				$this->functions[ $name ] = false;
+				continue;
+			}
+			$seen[ $name ] = true;
+			if ( '(' !== ( $this->parts[ $i + 2 ] ?? '' ) || T_VARIABLE !== $this->id( $i + 3 ) || ')' !== ( $this->parts[ $i + 4 ] ?? '' ) ) {
+				continue;
+			}
+			$body = $i + 5;
+			if ( ':' === ( $this->parts[ $body ] ?? '' ) && 'string' === ( $this->parts[ $body + 1 ] ?? '' ) ) {
+				$body += 2;
+			}
+			$close = $this->pairs[ $body ] ?? -1;
+			if ( '{' !== ( $this->parts[ $body ] ?? '' ) || T_RETURN !== $this->id( $body + 1 ) || ';' !== ( $this->parts[ $close - 1 ] ?? '' ) ) {
+				continue;
+			}
+			$call = $this->call( $body + 2, $close - 1 );
+			if ( ! $call || 1 !== count( $call['args'] ) ) {
+				continue;
+			}
+			$arg  = $call['args'][0];
+			$kind = $this->escape_kind( $this->global_name( $call ) );
+			if ( $kind && $arg[1] === $arg[0] + 1 && $this->parts[ $arg[0] ] === $this->parts[ $i + 3 ] ) {
+				$this->functions[ $name ] = $kind;
+			}
+		}
+	}
+
+	/**
+	 * Pure return function summaries, no inspected source text.
+	 *
+	 * @return array Pure return function summaries, no inspected source text.
+	 */
+	public function summaries(): array {
+		return $this->functions;
+	}
+
+	/**
+	 * Global function name.
+	 *
+	 * @param string|null $name Global function name.
+	 * @return string|null Output context.
+	 */
+	private function escape_kind( ?string $name ): ?string {
+		return array(
+			'esc_html' => 'html',
+			'esc_attr' => 'attr',
+			'esc_url'  => 'url',
+		)[ $name ] ?? null;
+	}
+
+	/**
+	 * Follow only a direct require/require_once in the same straight-line block.
+	 * The reader verifies the target location and records its source digest.
+	 *
+	 * @param int    $before Statement start.
+	 * @param string $name   Global helper name.
+	 * @return string|null Output context.
+	 */
+	private function included_summary( int $before, string $name ): ?string {
+		if ( ! $this->dependency || $this->qualified_only ) {
+			return null;
+		}
+		$match = null;
+		for ( $step = 0; $step < 16; ++$step ) {
+			$range = $this->previous( $before, $before );
+			if ( ! $range ) {
+				break;
+			}
+			list( $a, $b ) = $range;
+			if ( in_array( $this->id( $a ), array( T_REQUIRE, T_REQUIRE_ONCE ), true ) && $b === $a + 4 && T_DIR === $this->id( $a + 1 ) && '.' === $this->parts[ $a + 2 ] ) {
+				$path = self::literal( $this->parts[ $a + 3 ] );
+				if ( ! is_string( $path ) || '/' !== substr( $path, 0, 1 ) ) {
+					return null;
+				}
+				if ( ! array_key_exists( $path, $this->dependencies ) ) {
+					$this->dependencies[ $path ] = call_user_func( $this->dependency, substr( $path, 1 ) );
+				}
+				$summary = $this->dependencies[ $path ];
+				if ( ! is_array( $summary ) ) {
+					return null;
+				}
+				if ( array_key_exists( $name, $summary ) ) {
+					if ( $match || ! is_string( $summary[ $name ] ) ) {
+						return null;
+					}
+					$match = $summary[ $name ];
+				}
+			} elseif ( T_VARIABLE !== $this->id( $a ) || '=' !== ( $this->parts[ $a + 1 ] ?? '' ) || ! $this->expression_kind( $a + 2, $b, $a, 1, false ) ) {
+				break;
+			}
+			$before = $a;
+		}
+		return $match;
+	}
+
+	/**
+	 * Trace an escaped value through exact calls and straight-line assignments.
+	 * Unknown calls, aliases, references, branches and writes invalidate the trace.
+	 *
+	 * @param int  $a           Start token.
+	 * @param int  $b           Exclusive end.
+	 * @param int  $before      Current statement start.
+	 * @param int  $depth       Proof recursion depth.
+	 * @param bool $allow_cross Allow verified include summaries.
+	 * @return array|null Context and evidence basis.
+	 */
+	private function expression_kind( int $a, int $b, int $before, int $depth = 0, bool $allow_cross = true ): ?array {
+		if ( $depth > 8 || $b - $a > 128 || $a >= $b ) {
+			return null;
+		}
+		$call = $this->call( $a, $b );
+		if ( $call && 1 === count( $call['args'] ) ) {
+			$name = $this->global_name( $call );
+			$kind = $this->escape_kind( $name );
+			if ( $kind ) {
+				return array( $kind, 'wp_output_context' );
+			}
+			$name = ltrim( $call['name'], '\\' );
+			if ( ! $this->qualified_only && is_string( $this->functions[ $name ] ?? null ) ) {
+				return array( $this->functions[ $name ], 'local_function_return' );
+			}
+			if ( $allow_cross && ! isset( $this->functions[ $name ] ) ) {
+				$kind = $this->included_summary( $before, $name );
+				if ( $kind ) {
+					return array( $kind, 'included_function_return' );
+				}
+			}
+		}
+		if ( $b !== $a + 1 || T_VARIABLE !== $this->id( $a ) ) {
+			return null;
+		}
+		$variable = $this->parts[ $a ];
+		for ( $step = 0; $step < 32; ++$step ) {
+			$range = $this->previous( $before, $before );
+			if ( ! $range ) {
+				return null;
+			}
+			list( $start, $end ) = $range;
+			if ( T_VARIABLE !== $this->id( $start ) || '=' !== ( $this->parts[ $start + 1 ] ?? '' ) ) {
+				return null;
+			}
+			if ( $variable === $this->parts[ $start ] ) {
+				$proof = $this->expression_kind( $start + 2, $end, $start, $depth + 1, $allow_cross );
+				return $proof ? array( $proof[0], 'wp_output_context' === $proof[1] ? 'local_dataflow' : $proof[1] ) : null;
+			}
+			// Even a literal assignment can mutate a previously aliased variable.
+			return null;
+		}
+		return null;
+	}
+
+	/**
+	 * Recognize an explicit HTML text or attribute shell, not arbitrary template context.
+	 *
+	 * @param int $index Finding token.
+	 * @return string|null Evidence basis.
+	 */
+	private function output_proof( int $index ): ?string {
+		$start = $this->statement_start( $index );
+		if ( T_ECHO !== $this->id( $start ) || T_CONSTANT_ENCAPSED_STRING !== $this->id( $start + 1 ) || '.' !== ( $this->parts[ $start + 2 ] ?? '' ) ) {
+			return null;
+		}
+		$prefix = self::literal( $this->parts[ $start + 1 ] );
+		if ( null === $prefix ) {
+			return null;
+		}
+		// Find only the next top-level concatenation; nested call arguments are skipped.
+		$a = $start + 3;
+		$b = $a;
+		while ( isset( $this->parts[ $b ] ) && $b - $a <= 128 && ! in_array( $this->parts[ $b ], array( '.', ';', '}' ), true ) ) {
+			$b = max( $b, $this->pairs[ $b ] ?? $b ) + 1;
+		}
+		if ( $index < $a || $index >= $b || '.' !== ( $this->parts[ $b ] ?? '' ) || T_CONSTANT_ENCAPSED_STRING !== $this->id( $b + 1 ) || ';' !== ( $this->parts[ $b + 2 ] ?? '' ) ) {
+			return null;
+		}
+		$suffix = self::literal( $this->parts[ $b + 1 ] );
+		$kind   = null;
+		if ( preg_match( '/\A<(p|span|div|strong|em|li|label)>\z/D', $prefix, $matches ) && '</' . $matches[1] . '>' === $suffix ) {
+			$kind = 'html';
+		} elseif ( preg_match( '/\A<(a|span|div) (title|aria-label)="\z/D', $prefix, $matches ) && '"></' . $matches[1] . '>' === $suffix ) {
+			$kind = 'attr';
+		} elseif ( '<a href="' === $prefix && '"></a>' === $suffix ) {
+			$kind = 'url';
+		}
+		$proof = $this->expression_kind( $a, $b, $start );
+		return $kind && $proof && $kind === $proof[0] ? $proof[1] : null;
+	}
+
+	/**
+	 * Input token.
+	 *
+	 * @param int    $index Input token.
+	 * @param string $code Rule ID.
+	 * @return string|null Evidence basis.
+	 */
+	private function input_proof( int $index, string $code ): ?string {
+		if ( ! in_array( $this->parts[ $index ] ?? '', array( '$_GET', '$_POST', '$_REQUEST', '$_COOKIE' ), true ) || '[' !== ( $this->parts[ $index + 1 ] ?? '' ) || T_CONSTANT_ENCAPSED_STRING !== $this->id( $index + 2 ) || ']' !== ( $this->parts[ $index + 3 ] ?? '' ) ) {
+			return null;
+		}
+		$parent = $this->parents[ $index ];
+		if ( $parent < 1 || '(' !== $this->parts[ $parent ] || ( $this->pairs[ $parent ] ?? -1 ) !== $index + 4 ) {
+			return null;
+		}
+		$start = $parent - 1;
+		if ( '\\' === ( $this->parts[ $start - 1 ] ?? '' ) ) {
+			--$start;
+		}
+		$call = $this->call( $start, $index + 5 );
+		if ( ! $call || in_array( $this->parts[ $start - 1 ] ?? '', array( '->', '::', '?->' ), true ) ) {
+			return null;
+		}
+		if ( 'wp_unslash' !== $this->global_name( $call ) ) {
+			return null;
+		}
+		if ( 'WordPress.Security.ValidatedSanitizedInput.MissingUnslash' === $code ) {
+			return 'wp_unslash_context';
+		}
+		$outer = $this->parents[ $start ];
+		if ( $outer < 1 || ( $this->pairs[ $outer ] ?? -1 ) !== $index + 5 || '(' !== $this->parts[ $outer ] ) {
+			return null;
+		}
+		$from = $outer - 1;
+		if ( '\\' === ( $this->parts[ $from - 1 ] ?? '' ) ) {
+			--$from;
+		}
+		$outer_call = $this->call( $from, $index + 6 );
+		return $outer_call && ! in_array( $this->parts[ $from - 1 ] ?? '', array( '->', '::', '?->' ), true ) && in_array( $this->global_name( $outer_call ), array( 'sanitize_text_field', 'sanitize_textarea_field', 'sanitize_key', 'sanitize_email', 'absint' ), true ) ? 'wp_sanitization_context' : null;
+	}
+
+	/**
+	 * Input token.
+	 *
+	 * @param int $index Input token.
+	 * @return string|null Evidence basis for nonce only.
+	 */
+	private function nonce_proof( int $index ): ?string {
+		if ( ! in_array( $this->parts[ $index ] ?? '', array( '$_GET', '$_POST', '$_REQUEST' ), true ) ) {
+			return null;
+		}
+		$before = $this->statement_start( $index );
+		// An explicit terminating negative guard is also evidence. The
+		// return must occur in the failure branch, not in an inner condition.
+		$guard = $this->negative_guard( $before, 'wp_verify_nonce' );
+		if ( $guard && 2 === count( $guard['args'] ) && null !== $this->range_literal( $guard['args'][1] ) ) {
+			return 'wp_nonce_context';
+		}
+		$range = $this->previous( $before, $before );
+		if ( ! $range ) {
+			return null;
+		}
+		$call = $this->call( $range[0], $range[1] );
+		if ( ! $call || ! $call['args'] || count( $call['args'] ) > 2 ) {
+			return null;
+		}
+		$action = $this->range_literal( $call['args'][0] );
+		if ( null === $action || '' === $action || '-1' === $action ) {
+			return null;
+		}
+		if ( ! in_array( $this->global_name( $call ), array( 'check_admin_referer', 'check_ajax_referer' ), true ) ) {
+			return null;
+		}
+		$capability = $this->negative_guard( $range[0], 'current_user_can' );
+		return $capability && $capability['args'] && null !== $this->range_literal( $capability['args'][0] ) ? 'wp_nonce_capability_context' : 'wp_nonce_context';
+	}
+
+	/**
+	 * Verify an immediately preceding, braced `if ( ! function(...) ) { return; }`.
+	 * Scope and termination are required; a nonce is not a capability check.
+	 *
+	 * @param int    $before Current statement index.
+	 * @param string $name   Exact trusted function name.
+	 * @return array|null Guard call.
+	 */
+	private function negative_guard( int $before, string $name ): ?array {
+		$close = $before - 1;
+		$body  = $this->pairs[ $close ] ?? -1;
+		if ( '}' !== ( $this->parts[ $close ] ?? '' ) || $body < 1 || $close !== $body + 3 || T_RETURN !== $this->id( $body + 1 ) || ';' !== $this->parts[ $body + 2 ] ) {
+			return null;
+		}
+		$condition = $this->pairs[ $body - 1 ] ?? -1;
+		if ( $condition < 1 || T_IF !== $this->id( $condition - 1 ) || $this->statement_start( $condition - 1 ) !== $condition - 1 || '!' !== ( $this->parts[ $condition + 1 ] ?? '' ) ) {
+			return null;
+		}
+		$call = $this->call( $condition + 2, $body - 1 );
+		return $call && $name === $this->global_name( $call ) ? $call : null;
+	}
+
+	/**
+	 * Validate the common local prepared-query pattern without evaluating SQL.
+	 * A literal SELECT template, exact placeholders, direct assignment and one
+	 * immediate read call are required. Dynamic identifiers remain reviewable.
+	 *
+	 * @param int $index Finding token.
+	 * @return string|null Evidence basis.
+	 */
+	private function prepared_query_proof( int $index ): ?string {
+		if ( T_VARIABLE !== $this->id( $index ) ) {
+			return null;
+		}
+		$start = $this->statement_start( $index );
+		// Accept only a direct read-method statement (possibly assigned).
+		$call = $start;
+		if ( T_VARIABLE === $this->id( $start ) && '=' === ( $this->parts[ $start + 1 ] ?? '' ) ) {
+			$call += 2;
+		}
+		if ( '$wpdb' !== ( $this->parts[ $call ] ?? '' ) || '->' !== ( $this->parts[ $call + 1 ] ?? '' ) || ! in_array( $this->parts[ $call + 2 ] ?? '', array( 'get_var', 'get_row', 'get_col', 'get_results' ), true ) || '(' !== ( $this->parts[ $call + 3 ] ?? '' ) || $index !== $call + 4 || ')' !== ( $this->parts[ $index + 1 ] ?? '' ) || ';' !== ( $this->parts[ $index + 2 ] ?? '' ) ) {
+			return null;
+		}
+		$previous = $this->previous( $start, $start );
+		if ( ! $previous ) {
+			return null;
+		}
+		list( $a, $b ) = $previous;
+		if ( $this->parts[ $index ] !== $this->parts[ $a ] || array( '=', '$wpdb', '->', 'prepare', '(' ) !== array_slice( $this->parts, $a + 1, 5 ) || ( $this->pairs[ $a + 5 ] ?? -1 ) !== $b - 1 || T_CONSTANT_ENCAPSED_STRING !== $this->id( $a + 6 ) || ',' !== ( $this->parts[ $a + 7 ] ?? '' ) ) {
+			return null;
+		}
+		$sql = self::literal( $this->parts[ $a + 6 ] );
+		if ( null === $sql || ! preg_match( '/\ASELECT\b/i', $sql ) || preg_match( '/[;\x00-\x1f]|--|\/\*/', $sql ) ) {
+			return null;
+		}
+		// Restrict values to scalar positional placeholders; no percent escapes,
+		// quoted placeholders, interpolated identifiers or array argument form.
+		if ( preg_match( '/[\x22\x27]%[sdf]/', $sql ) || preg_match( '/%(?![sdf])/', $sql ) ) {
+			return null;
+		}
+		$count = preg_match_all( '/%[sdf]/', $sql );
+		$args  = 0;
+		for ( $i = $a + 8; $i < $b - 1; $i += 2 ) {
+			if ( ! in_array( $this->id( $i ), array( T_VARIABLE, T_LNUMBER, T_DNUMBER, T_CONSTANT_ENCAPSED_STRING ), true ) || ( $i + 1 < $b - 1 && ',' !== $this->parts[ $i + 1 ] ) ) {
+				return null;
+			}
+			++$args;
+		}
+		// Bind the receiver to WordPress's global, rather than a lookalike object.
+		$global = $this->previous( $a, $a );
+		if ( ! $global || array( 'global', '$wpdb' ) !== array_slice( $this->parts, $global[0], $global[1] - $global[0] ) ) {
+			return null;
+		}
+		return $count && $count === $args ? 'wp_prepared_query' : null;
+	}
+
+	/** Recognize named WordPress callback registrations. Registration never proves authorization. */
+	private function index_callbacks(): void {
+		foreach ( $this->parts as $i => $part ) {
+			if ( ! in_array( strtolower( $part ), array( 'add_action', 'add_filter', 'register_rest_route' ), true ) || '(' !== ( $this->parts[ $i + 1 ] ?? '' ) || ! isset( $this->pairs[ $i + 1 ] ) ) {
+				continue;
+			}
+			$start = '\\' === ( $this->parts[ $i - 1 ] ?? '' ) ? $i - 1 : $i;
+			if ( in_array( $this->parts[ $start - 1 ] ?? '', array( '->', '::', '?->', 'function' ), true ) ) {
+				continue;
+			}
+			$call = $this->call( $start, $this->pairs[ $i + 1 ] + 1 );
+			if ( ! $call || ! $this->global_name( $call ) ) {
+				continue;
+			}
+			$args = $call['args'];
+			if ( 'register_rest_route' === strtolower( $part ) && isset( $args[2] ) ) {
+				for ( $j = $args[2][0]; $j < $args[2][1]; ++$j ) {
+					$key = self::literal( $this->parts[ $j ] );
+					if ( in_array( $key, array( 'callback', 'permission_callback' ), true ) && '=>' === ( $this->parts[ $j + 1 ] ?? '' ) ) {
+						$end  = $this->callback_end( $j + 2 );
+						$name = $this->callback_name( array( $j + 2, $end ) );
+						if ( $name ) {
+							$this->callbacks[ strtolower( $name ) ] = true;
+						}
+					}
+				}
+			} elseif ( isset( $args[1] ) && null !== $this->range_literal( $args[0] ) ) {
+				$name = $this->callback_name( $args[1] );
+				if ( $name ) {
+					$this->callbacks[ strtolower( $name ) ] = true;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Callback start.
+	 *
+	 * @param int $start Callback start.
+	 * @return int Exclusive end of a literal callback.
+	 */
+	private function callback_end( int $start ): int {
+		if ( T_ARRAY === $this->id( $start ) ) {
+			return ( $this->pairs[ $start + 1 ] ?? $start ) + 1;
+		}
+		return ( $this->pairs[ $start ] ?? $start ) + 1;
+	}
+
+	/**
+	 * Callback tokens.
+	 *
+	 * @param array $range Callback tokens.
+	 * @return string|null Named function or class method.
+	 */
+	private function callback_name( array $range ): ?string {
+		$name = $this->range_literal( $range );
+		if ( null !== $name && preg_match( '/\A[a-zA-Z_][a-zA-Z0-9_]*(?:::[a-zA-Z_][a-zA-Z0-9_]*)?\z/D', $name ) ) {
+			return strtolower( $name );
+		}
+		list( $a, $b ) = $range;
+		if ( T_ARRAY === $this->id( $a ) ) {
+			++$a;
+		}
+		if ( ! in_array( $this->parts[ $a ] ?? '', array( '[', '(' ), true ) || ( $this->pairs[ $a ] ?? -1 ) !== $b - 1 ) {
+			return null;
+		}
+		$class = self::literal( $this->parts[ $a + 1 ] ?? '' );
+		$comma = $a + 2;
+		if ( T_STRING === $this->id( $a + 1 ) && '::' === ( $this->parts[ $a + 2 ] ?? '' ) && 'class' === strtolower( $this->parts[ $a + 3 ] ?? '' ) ) {
+			$class  = $this->parts[ $a + 1 ];
+			$comma += 2;
+		} elseif ( '$this' === ( $this->parts[ $a + 1 ] ?? '' ) ) {
+			$class = $this->class_name( $a );
+		}
+		$method = self::literal( $this->parts[ $comma + 1 ] ?? '' );
+		if ( ! is_string( $class ) || ! is_string( $method ) || ',' !== ( $this->parts[ $comma ] ?? '' ) || $b !== $comma + 3 || ! preg_match( '/\A[a-zA-Z_][a-zA-Z0-9_]*::[a-zA-Z_][a-zA-Z0-9_]*\z/D', $class . '::' . $method ) ) {
+			return null;
+		}
+		return strtolower( $class . '::' . $method );
+	}
+
+	/**
+	 * Token.
+	 *
+	 * @param int $index Token.
+	 * @return string|null Lexically declared class.
+	 */
+	private function class_name( int $index ): ?string {
+		$block = $this->block( $index );
+		while ( $block >= 0 ) {
+			if ( isset( $this->classes[ $block ] ) ) {
+				return $this->classes[ $block ]['name'];
+			}
+			$block = $this->block( $block );
+		}
+		return null;
+	}
+
+	/**
+	 * Finding token.
+	 *
+	 * @param int $index Finding token.
+	 * @return bool Whether a named hook callback is recognized.
+	 */
+	public function callback_context( int $index ): bool {
+		$block    = $this->block( $index );
+		$original = $block;
+		if ( isset( $this->callback_blocks[ $original ] ) ) {
+			return $this->callback_blocks[ $original ];
+		}
+		while ( $block >= 0 ) {
+			for ( $i = $block - 1; $i >= 0 && $block - $i < 128; --$i ) {
+				if ( T_FUNCTION === $this->id( $i ) ) {
+					$class                              = $this->class_name( $i );
+					$name                               = ( $class ? $class . '::' : '' ) . strtolower( $this->parts[ $i + 1 ] ?? '' );
+					$this->callback_blocks[ $original ] = isset( $this->callbacks[ $name ] );
+					return $this->callback_blocks[ $original ];
+				}
+				if ( in_array( $this->parts[ $i ], array( '{', '}', ';' ), true ) ) {
+					break;
+				}
+			}
+			$block = $this->block( $block );
+		}
+		$this->callback_blocks[ $original ] = false;
+		return false;
+	}
+
+	/**
+	 * Original finding.
+	 *
+	 * @param array $row Original finding.
+	 * @return string|null Independent evidence, never inferred from an annotation.
+	 */
+	public function proof( array $row ): ?string {
+		$index = $this->position( $row );
+		if ( null === $index || $this->uncertain ) {
+			return null;
+		}
+		switch ( $row['code'] ) {
+			case 'WordPress.Security.EscapeOutput.OutputNotEscaped':
+				return $this->output_proof( $index );
+			case 'WordPress.Security.ValidatedSanitizedInput.InputNotSanitized':
+			case 'WordPress.Security.ValidatedSanitizedInput.MissingUnslash':
+				return $this->input_proof( $index, $row['code'] );
+			case 'WordPress.Security.NonceVerification.Missing':
+			case 'WordPress.Security.NonceVerification.Recommended':
+				return $this->nonce_proof( $index );
+			case 'WordPress.DB.PreparedSQL.NotPrepared':
+				return $this->prepared_query_proof( $index );
+		}
+		return null;
+	}
+
+	/**
+	 * Function name start.
+	 *
+	 * @param int $index Function name start.
+	 * @return array|null Direct call span.
+	 */
+	public function call_at( int $index ): ?array {
+		$start = '\\' === ( $this->parts[ $index - 1 ] ?? '' ) ? $index - 1 : $index;
+		if ( in_array( $this->parts[ $start - 1 ] ?? '', array( '->', '::', '?->', 'function', 'new', '&' ), true ) || '(' !== ( $this->parts[ $index + 1 ] ?? '' ) || ! isset( $this->pairs[ $index + 1 ] ) ) {
+			return null;
+		}
+		return $this->call( $start, $this->pairs[ $index + 1 ] + 1 );
+	}
+
+	/**
+	 * Scanner finding.
+	 *
+	 * @param array $row Scanner finding.
+	 * @return bool Legacy proof has an exact, unambiguous source operation.
+	 */
+	public function legacy_proof_allowed( array $row ): bool {
+		if ( $this->uncertain || $this->qualified_only ) {
+			return false;
+		}
+		$index = $this->position( $row );
+		if ( null === $index ) {
+			return false;
+		}
+		$call = $this->call_at( $index );
+		$name = $call ? $this->global_name( $call ) : null;
+		return ( 'serialize' === $name && ! isset( $this->functions['hash'] ) ) || ( 'base64_decode' === $name && ! isset( $this->functions['unpack'] ) );
+	}
+
+	/**
+	 * Recognize only positive, braced version/function guards. A guard cannot
+	 * protect syntax that older PHP must parse, or an arbitrary later callback.
+	 *
+	 * @param int    $index   Call token.
+	 * @param string $name    PHP function name.
+	 * @param int    $minimum First version providing this function, as PHP_VERSION_ID.
+	 * @param bool   $before_version Check an upper version bound instead of a lower bound.
+	 * @return bool Guard verified.
+	 */
+	public function guarded( int $index, string $name, int $minimum, bool $before_version = false ): bool {
+		if ( $this->uncertain ) {
+			return false;
+		}
+		$block = $this->block( $index );
+		while ( $block >= 0 ) {
+			$end  = $block - 1;
+			$open = $this->pairs[ $end ] ?? -1;
+			if ( $open < 1 || ')' !== ( $this->parts[ $end ] ?? '' ) || T_IF !== $this->id( $open - 1 ) ) {
+				return false;
+			}
+			$a         = $open + 1;
+			$condition = array_slice( $this->parts, $a, $end - $a );
+			if ( ! $this->qualified_only && 3 === count( $condition ) && 'PHP_VERSION_ID' === $condition[0] && preg_match( '/\A[0-9]{5,6}\z/D', $condition[2] ) && ( $before_version ? ( '<' === $condition[1] && (int) $condition[2] <= $minimum ) : ( '>=' === $condition[1] && (int) $condition[2] >= $minimum ) ) ) {
+				return true;
+			}
+			$call = $this->call( $a, $end );
+			if ( $call && 'function_exists' === $this->global_name( $call ) && 1 === count( $call['args'] ) && strtolower( (string) $this->range_literal( $call['args'][0] ) ) === $name ) {
+				return true;
+			}
+			if ( $call && 'version_compare' === $this->global_name( $call ) && 3 === count( $call['args'] ) ) {
+				$args    = $call['args'];
+				$version = $this->range_literal( $args[1] );
+				if ( ! $this->qualified_only && $args[0][1] === $args[0][0] + 1 && 'PHP_VERSION' === $this->parts[ $args[0][0] ] && is_string( $version ) && preg_match( '/\A(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\z/D', $version, $m ) ) {
+					$version_id = 10000 * (int) $m[1] + 100 * (int) $m[2] + (int) ( $m[3] ?? 0 );
+					if ( $before_version ? ( '<' === $this->range_literal( $args[2] ) && $version_id <= $minimum ) : ( '>=' === $this->range_literal( $args[2] ) && $version_id >= $minimum ) ) {
+						return true;
+					}
+				}
+			}
+			$block = $this->block( $block );
+		}
+		return false;
+	}
+}

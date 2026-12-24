@@ -24,7 +24,7 @@ final class InspectionTarget
         $before=$path===null?null:FS::stat($path);
         if($before===null||FS::kind($before)!=='file'||realpath($path)!==$path||!is_readable($path))return null;
         // Native header is bounded to 8 KiB; no extra-header filters.
-        $header=get_file_data($path,array('name'=>'Plugin Name','version'=>'Version'),'');
+        $header=get_file_data($path,array('name'=>'Plugin Name','version'=>'Version','requires_php'=>'Requires PHP'),'');
         if(!FS::same($before,FS::stat($path))||FS::location($root,$file)!==$path||realpath($path)!==$path||
             !is_string($header['name']??null)||trim($header['name'])===''||($header['version']??null)!==$version)return null;
         // A root single-file plugin is never interpreted as the entire plugin directory.
@@ -33,6 +33,7 @@ final class InspectionTarget
         if(!$single&&FS::root($scope)!==$scope)return null;
         // Metadata checks are not a race-proof snapshot; the isolated worker
         // must independently bind the exact header/identity and reject ambiguous scopes.
-        return array('file'=>$file,'version'=>$version,'root'=>$root,'main'=>$path,'scope'=>$scope,'single'=>$single);
+        return array('file'=>$file,'version'=>$version,'root'=>$root,'main'=>$path,'scope'=>$scope,'single'=>$single,
+            'requires_php'=>is_string($header['requires_php']??null)?$header['requires_php']:'');
     }
 }

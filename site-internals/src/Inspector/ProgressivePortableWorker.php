@@ -6,12 +6,13 @@ require_once __DIR__.'/InspectionWorker.php';
 require_once __DIR__.'/NativeStandards.php';
 require_once __DIR__.'/QualityScore.php';
 require_once __DIR__.'/ProgressiveInspectionStore.php';
+require_once __DIR__ . '/class-php-compatibility.php';
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 
 /** Stable installed source as data. Each request stops at a committed work cursor. */
 final class ProgressivePortableWorker
 {
-    const OMITTED=array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow');
+    const OMITTED=array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow','Compatibility.cross_version');
     private $until;
     public function available(): bool
     {
@@ -111,11 +112,65 @@ final class ProgressivePortableWorker
         $data=str_replace("\r","\n",substr($data,0,8192));
         return preg_match('/^(?:[ \t]*<\?php)?[ \t\/*#@]*'.preg_quote($key,'/').':(.*)$/im',$data,$m)?trim(preg_replace('/\s*(?:\*\/|\?>).*/','',$m[1])):'';
     }
+
+    /**
+     * Read a direct literal dependency within the same verified plugin root.
+     * Only path and digest enter the existing transactional traversal cursor;
+     * no source, symbols or findings are stored in MySQL.
+     *
+     * @param array  $target Verified plugin identity.
+     * @param array  $entry Current source entry.
+     * @param array  $job Active inspection.
+     * @param string $relative Literal path relative to the source directory.
+     * @return array|null Pure return-function summaries.
+     */
+    private function dependency_summary( array $target, array &$entry, array $job, string $relative ): ?array {
+        if ( $target['single'] || ! self::relative( $relative ) || '.php' !== strtolower( substr( $relative, -4 ) ) ) {
+            return null;
+        }
+        $directory = dirname( $entry['path'] );
+        $relative = '.' === $directory ? $relative : $directory . '/' . $relative;
+        if ( ! self::relative( $relative ) || $relative === $entry['path'] ) {
+            return null;
+        }
+        // Bound each optional proof, not the plugin scan. Keep the existing work-row contract.
+        $entry['dependencies'] = $entry['dependencies'] ?? array();
+        if ( count( $entry['dependencies'] ) >= 16 || strlen( $relative ) > 512 ) {
+            return null;
+        }
+        try {
+            $path = self::path( $target, $relative );
+            $stat = FS::stat( $path );
+            if ( ! $stat || 'file' !== FS::kind( $stat ) || $stat['dev'] !== $job['device'] || 1 !== $stat['nlink'] || ! self::fits( $stat['size'] ) ) {
+                return null;
+            }
+            $data = self::read( $target, self::entry( $relative, 'file', $stat ), true );
+            // A cross-file proof cannot rely on syntax the installed parser rejects.
+            token_get_all( $data, TOKEN_PARSE );
+            $context = new Source_Context( $data );
+            $summary = $context->summaries();
+            $entry['dependencies'][ $relative ] = hash( 'sha256', $data );
+            return $summary;
+        } catch ( \Throwable $exception ) {
+            return null;
+        }
+    }
+
+    /** Verify every dependency digest before any assessment is committed. */
+    private function verify_dependencies( array $target, array $entry ): void {
+        foreach ( $entry['dependencies'] ?? array() as $relative => $digest ) {
+            $path = self::path( $target, $relative );
+            $stat = FS::stat( $path );
+            self::need( $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::fits( $stat['size'] ), 'stale' );
+            self::need( is_string( $digest ) && hash_equals( $digest, hash( 'sha256', self::read( $target, self::entry( $relative, 'file', $stat ), true ) ) ), 'stale' );
+        }
+    }
     private function file(array $target,array &$e,array &$job,ProgressiveWorkStore $store): bool
     {
         $fits=self::fits($e['meta']['size']);$data=self::read($target,$e,$fits);
         if(strpos($e['path'],'/')===false&&self::header($data,'Plugin Name')!==''){
             self::need($e['path']===basename($target['main'])&&self::header($data,'Version')===$target['version'],'stale');$job['main_seen']=true;
+            self::need(PHP_Compatibility::version_id(self::header($data,'Requires PHP'))===($job['php_minimum']??null),'stale');
         }
         if(!$fits){
             // Never drop findings already committed for an interrupted file: a later request can try again with sufficient memory.
@@ -124,7 +179,10 @@ final class ProgressivePortableWorker
         $digest=hash('sha256',$data);self::need($e['digest']===null||hash_equals($e['digest'],$digest),'stale');$e['digest']=$digest;
         // Reuse only an authenticated, unexpired analysis for this exact path, source and engine.
         $cache=($store instanceof NativeProgressiveStore||$store instanceof ParallelInspectionStore)?$store->analysisCache():null;
-        $key=InspectionAnalysisCache::key($job['file'],$e['path'],$digest);
+        // Cross-file proofs depend on other source digests, not just this file.
+        // Never reuse a classified result for a file containing an include or require.
+        if(false!==stripos($data,'require')||false!==stripos($data,'include'))$cache=null;
+        $key=InspectionAnalysisCache::key($job['file'],$e['path'],$digest,$job['php_minimum']??null);
         $cached=$cache?$cache->get($key,$e['path']):null;
         if($cached!==null){$facts=$cached['facts'];$findings=$cached['rows'];++$job['cache_hits'];}
         else{
@@ -135,7 +193,12 @@ final class ProgressivePortableWorker
                 $facts=[];
                 $findings=QualityRules::inspect($data,$e['path'],$facts);
                 if(!$facts['syntax'])$findings=array_merge($findings,NativeStandards::inspect($data,$e['path']));
-                $findings=FindingAssessment::classify($data,$findings);
+                $context=new Source_Context($data,function(string $relative)use($target,&$e,$job){return $this->dependency_summary($target,$e,$job,$relative);});
+                $minimum=$job['php_minimum']??null;
+                $findings=array_merge($findings,PHP_Compatibility::inspect($context,$e['path'],$minimum));
+                $facts['context_checked']=!$facts['syntax'];
+                $facts['compatibility_checked']=$minimum!==null;
+                $findings=FindingAssessment::classify($data,$findings,$context);
             }catch(\Throwable $exception){$e['omitted']=true;++$job['skipped'];return true;}
             if($cache)$cache->put($key,$facts,$findings);
         }
@@ -152,6 +215,7 @@ final class ProgressivePortableWorker
             if(!$e['omitted']||is_string($e['digest'])){
                 self::need(self::fits($e['meta']['size']),'limited');self::need(is_string($e['digest'])&&hash_equals($e['digest'],hash('sha256',self::read($target,$e,true))),'stale');
             }
+            $this->verify_dependencies($target,$e);
             return true;
         }
         // Re-enumerate directory names in bounded slices as well as checking metadata;
@@ -172,6 +236,7 @@ final class ProgressivePortableWorker
     }
     public function advance(array $target,array &$job,ProgressiveWorkStore $store): void
     {
+        self::need(PHP_Compatibility::version_id((string)($target['requires_php']??''))===($job['php_minimum']??null),'stale');
         // Report active PHP scan time, excluding pauses, cleanup and final verification.
         $started=hrtime(true);$scanning=$job['phase']==='scan';
         try{
