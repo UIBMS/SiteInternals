@@ -13,6 +13,17 @@ use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 final class ProgressivePortableWorker
 {
     const OMITTED=array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow','Compatibility.cross_version');
+    /** PHP parser peak estimate, in bytes per source byte. */
+    private const TOKEN_MEMORY_FACTOR = 512;
+    /** Reserve memory for request state, scanner and report handling. */
+    private const MEMORY_RESERVE = 16777216;
+    private const MINIMUM_HEADROOM = 8388608;
+    /** No advertised PHP memory limit: use a conservative per-file safety estimate. */
+    private const UNBOUNDED_HOST_HEADROOM = 134217728;
+    private const READ_CHUNK_BYTES = 65536;
+    private const HEADER_BYTES = 8192; // Native WordPress plugin header window.
+    private const DISCOVERY_SLICE = 64;
+    private const VERIFY_SLICE = 256;
     private $until;
     public function available(): bool
     {
@@ -63,7 +74,7 @@ final class ProgressivePortableWorker
         try{
             // PHP has no portable persistent directory cookie. Replay the stable directory cursor without retaining a full list.
             for($i=0;$i<$old;++$i){self::need(readdir($dir)!==false,'stale');}
-            while($seen<64&&($seen===0||$this->remaining())){
+            while($seen<self::DISCOVERY_SLICE&&($seen===0||$this->remaining())){
                 $name=readdir($dir);if($name===false){$done=true;break;}++$e['offset'];++$seen;$digest=hash('sha256',$digest."\0".$name);
                 if($name==='.'||$name==='..')continue;
                 ++$job['discovered'];$relative=$e['path']===''?$name:$e['path'].'/'.$name;
@@ -87,9 +98,9 @@ final class ProgressivePortableWorker
     /** Conservative token-array peak estimate; single-source exceptions are disclosed, not whole-package cutoffs. */
     private static function fits(int $size): bool
     {
-        $limit=self::memoryLimit();$free=$limit===PHP_INT_MAX?134217728:max(0,$limit-memory_get_usage(true));
-        $headroom=max(0,$free-16777216);
-        return $headroom>=8388608&&$size>=0&&$size<=intdiv($headroom,512);
+        $limit=self::memoryLimit();$free=$limit===PHP_INT_MAX?self::UNBOUNDED_HOST_HEADROOM:max(0,$limit-memory_get_usage(true));
+        $headroom=max(0,$free-self::MEMORY_RESERVE);
+        return $headroom>=self::MINIMUM_HEADROOM&&$size>=0&&$size<=intdiv($headroom,self::TOKEN_MEMORY_FACTOR);
     }
     private static function read(array $target,array $e,bool $full): string
     {
@@ -99,17 +110,55 @@ final class ProgressivePortableWorker
         $handle=@fopen($p,'rb');self::need(is_resource($handle),'unsupported');
         try{
             $start=fstat($handle);self::need(is_array($start)&&self::meta($start)===$e['meta'],'stale');
-            $size=$full?$e['meta']['size']:min($e['meta']['size'],8192);$data='';
+            $size=$full?$e['meta']['size']:min($e['meta']['size'],self::HEADER_BYTES);$data='';
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
-            while(strlen($data)<$size){$x=fread($handle,min(65536,$size-strlen($data)));self::need(is_string($x)&&$x!=='','stale');$data.=$x;}
+            while(strlen($data)<$size){$x=fread($handle,min(self::READ_CHUNK_BYTES,$size-strlen($data)));self::need(is_string($x)&&$x!=='','stale');$data.=$x;}
             $end=fstat($handle);self::need(is_array($end)&&self::meta($end)===$e['meta'],'stale');
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
         }finally{fclose($handle);}
         self::need(self::canonical($p)&&($s=FS::stat($p))!==null&&self::meta($s)===$e['meta'],'stale');return $data;
     }
+    /**
+     * Verify the exact opened source descriptor with bounded memory. Unlike
+     * parsing, hashing does not require the full file or token array in memory.
+     *
+     * @param array $target Verified plugin identity.
+     * @param array $entry  Source entry with expected metadata.
+     * @return string SHA-256 digest.
+     */
+    private static function source_digest( array $target, array $entry ): string {
+        $path = self::path( $target, $entry['path'] );
+        $stat = FS::stat( $path );
+        self::need( null !== $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::meta( $stat ) === $entry['meta'], 'stale' );
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Native descriptor identity and bounded reads are required.
+        $handle = @fopen( $path, 'rb' );
+        self::need( is_resource( $handle ), 'unsupported' );
+        try {
+            $start = fstat( $handle );
+            self::need( is_array( $start ) && self::meta( $start ) === $entry['meta'], 'stale' );
+            $context = hash_init( 'sha256' );
+            $remaining = $entry['meta']['size'];
+            while ( $remaining > 0 ) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Hash verified source chunks without loading the complete source.
+                $part = fread( $handle, min( self::READ_CHUNK_BYTES, $remaining ) );
+                self::need( is_string( $part ) && '' !== $part, 'stale' );
+                hash_update( $context, $part );
+                $remaining -= strlen( $part );
+            }
+            $end = fstat( $handle );
+            self::need( is_array( $end ) && self::meta( $end ) === $entry['meta'], 'stale' );
+            $digest = hash_final( $context );
+        } finally {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor.
+            fclose( $handle );
+        }
+        self::need( self::canonical( $path ) && ( $stat = FS::stat( $path ) ) !== null && self::meta( $stat ) === $entry['meta'], 'stale' );
+        return $digest;
+    }
+
     private static function header(string $data,string $key): string
     {
-        $data=str_replace("\r","\n",substr($data,0,8192));
+        $data=str_replace("\r","\n",substr($data,0,self::HEADER_BYTES));
         return preg_match('/^(?:[ \t]*<\?php)?[ \t\/*#@]*'.preg_quote($key,'/').':(.*)$/im',$data,$m)?trim(preg_replace('/\s*(?:\*\/|\?>).*/','',$m[1])):'';
     }
 
@@ -161,8 +210,8 @@ final class ProgressivePortableWorker
         foreach ( $entry['dependencies'] ?? array() as $relative => $digest ) {
             $path = self::path( $target, $relative );
             $stat = FS::stat( $path );
-            self::need( $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::fits( $stat['size'] ), 'stale' );
-            self::need( is_string( $digest ) && hash_equals( $digest, hash( 'sha256', self::read( $target, self::entry( $relative, 'file', $stat ), true ) ) ), 'stale' );
+            self::need( $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'], 'stale' );
+            self::need( is_string( $digest ) && hash_equals( $digest, self::source_digest( $target, self::entry( $relative, 'file', $stat ) ) ), 'stale' );
         }
     }
     private function file(array $target,array &$e,array &$job,ProgressiveWorkStore $store): bool
@@ -214,7 +263,7 @@ final class ProgressivePortableWorker
         $p=self::path($target,$e['path']);$st=FS::stat($p);self::need($st!==null&&self::meta($st)===$e['meta'],'stale');
         if($e['type']==='file'){
             if(!$e['omitted']||is_string($e['digest'])){
-                self::need(self::fits($e['meta']['size']),'limited');self::need(is_string($e['digest'])&&hash_equals($e['digest'],hash('sha256',self::read($target,$e,true))),'stale');
+                self::need( is_string( $e['digest'] ) && hash_equals( $e['digest'], self::source_digest( $target, $e ) ), 'stale' );
             }
             $this->verify_dependencies($target,$e);
             return true;
@@ -225,7 +274,7 @@ final class ProgressivePortableWorker
         $digest=$e['verify_digest']??hash('sha256','directory');
         try{
             for($i=0;$i<$e['verify_offset'];++$i){self::need(readdir($dir)!==false,'stale');}
-            for($n=0;$n<256&&($n===0||$this->remaining());++$n){
+            for($n=0;$n<self::VERIFY_SLICE&&($n===0||$this->remaining());++$n){
                 $name=readdir($dir);if($name===false){$done=true;break;}
                 ++$e['verify_offset'];self::need($e['verify_offset']<=$e['offset'],'stale');$digest=hash('sha256',$digest."\0".$name);
             }
@@ -254,7 +303,7 @@ final class ProgressivePortableWorker
         }
         self::need($this->root($target)['meta']===$job['root_meta'],'stale');
         // Time and per-file memory bound the request. Finding count no longer drives SQL work.
-        for($n=0;$n<256&&($n===0||$this->remaining());++$n){
+        for($n=0;$n<self::VERIFY_SLICE&&($n===0||$this->remaining());++$n){
             $verify=$job['phase']==='verify';$r=$store->next($job['token'],$verify,$verify?$job['verify_after']:0);
             if($r===null){
                 if(!$verify){self::need($job['main_seen'],'stale');$job['phase']='verify';return;}
