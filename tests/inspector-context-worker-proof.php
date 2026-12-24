@@ -35,6 +35,7 @@ final class MemoryFixtureStore implements ProgressiveWorkStore {
 }
 $root=str_replace('\\','/',sys_get_temp_dir()).'/wpi-context-proof-'.bin2hex(random_bytes(8));
 if(!mkdir($root,0700))throw new RuntimeException('fixture directory');
+$root=str_replace('\\','/',realpath($root));
 register_shutdown_function(static function()use($root){foreach(['fixture.php','helper.php'] as $name){if(is_file($root.'/'.$name))unlink($root.'/'.$name);}rmdir($root);});
 $main=<<<'SRC'
 <?php
