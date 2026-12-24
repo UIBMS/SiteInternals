@@ -8,12 +8,12 @@ require_once __DIR__.'/FindingAssessment.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore
 {
-    const MODEL='3.1';
+    const MODEL='3.2';
     // Half-point units avoid accumulating floating-point uncertainty.
     const REVIEW_UNITS=['critical'=>20,'high'=>10,'moderate'=>4,'low'=>1,'informational'=>0];
     const REVIEW_LIMIT=30;
     const HIGH_REVIEW_CAP=79;
-    const WEIGHTS=['security'=>35,'wordpress'=>20,'performance'=>15,'maintainability'=>10,'conventions'=>10,'compatibility'=>10];
+    const WEIGHTS=['security'=>30,'wordpress'=>30,'performance'=>10,'maintainability'=>10,'conventions'=>10,'compatibility'=>10];
     const DEDUCTIONS=['critical'=>40,'high'=>20,'moderate'=>8,'low'=>2,'informational'=>0];
     const FAMILIES=['php_parser','wpcs_static','plugin_check_static','local_static','plugin_check_runtime','advanced_dataflow','cross_version_compatibility'];
     const EVALUATED=['php_parser','wpcs_static','plugin_check_static','local_static'];
@@ -91,7 +91,7 @@ final class QualityScore
     /** Keep the newest three records per plugin. No finding text, absolute paths or source. */
     public static function remember(array $index,array $record): array
     {
-        foreach($index as &$records){if(!is_array($records))continue;foreach($records as &$prior)if(is_array($prior)&&($prior['model']??'')!==self::MODEL)unset($prior['counts'],$prior['lines']);unset($prior);}
+        foreach($index as &$records){if(!is_array($records))continue;foreach($records as &$prior)if(is_array($prior)&&!in_array($prior['model']??'', ['3.1',self::MODEL],true))unset($prior['counts'],$prior['lines']);unset($prior);}
         unset($records,$prior);
         $key=hash('sha256',$record['file']);
         $history=array_slice($index[$key]??[],0,2);
