@@ -13,14 +13,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: f7ae06ed5538bf015812c71ee0171f1b100719ac
+          ref: bc817b2a69c3c3abb6c081e3c88f4f5c7ce95187
       - name: Validate exact final candidate and package
         run: |
           set -euo pipefail
           php -v
-          test "$(git rev-parse HEAD)" = "f7ae06ed5538bf015812c71ee0171f1b100719ac"
-          test "$(git rev-parse HEAD:site-internals)" = "60e5a831b8df0344cb669ddd7005b83d81f13a24"
-          echo "VERIFIED_PRODUCT_TREE=60e5a831b8df0344cb669ddd7005b83d81f13a24"
+          test "$(git rev-parse HEAD)" = "bc817b2a69c3c3abb6c081e3c88f4f5c7ce95187"
+          test "$(git rev-parse HEAD:site-internals)" = "8971fe309eafd9bee022337b32ab47902c5b59a5"
+          echo "VERIFIED_PRODUCT_TREE=8971fe309eafd9bee022337b32ab47902c5b59a5"
           git diff --check ac80992f4406418db458791120790cb9f4fde272 HEAD -- site-internals tests
           find site-internals -name '*.php' -print0 | xargs -0 -n1 php -l >/tmp/inspector-lint.log
           echo "PHP_LINT_FILES=$(wc -l </tmp/inspector-lint.log)"
