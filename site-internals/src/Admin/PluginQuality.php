@@ -89,9 +89,13 @@ final class PluginQuality
         if (!empty($r['critical_review'])) $notes[]=__('Unresolved critical security observations withhold the grade.','site-internals');
         elseif ($r['review']) $notes[]=__('Security findings require review.','site-internals');
         if ($r['syntax']) $notes[]=__('The host PHP parser rejected one or more files. Overall grade withheld.','site-internals');
-        /* translators: %1$d: skipped PHP files; %2$d: unsupported entries. */
-        if ($r['partial'] && ($r['model']??'')!==QualityScore::MODEL) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals'),$r['skipped'],$r['unsafe']);
-        elseif ($r['partial']) $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d. The overall grade is withheld; category marks reflect observed evidence only.','site-internals'),$r['skipped'],$r['unsafe']);
+        if ($r['partial'] && ($r['model']??'')!==QualityScore::MODEL) {
+            /* translators: %1$d: skipped PHP files; %2$d: unsupported entries. */
+            $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals'),$r['skipped'],$r['unsafe']);
+        } elseif ($r['partial']) {
+            /* translators: %1$d: skipped PHP files; %2$d: unsupported entries. */
+            $notes[]=sprintf(__('Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d. The overall grade is withheld; category marks reflect observed evidence only.','site-internals'),$r['skipped'],$r['unsafe']);
+        }
         if(!empty($r['provisional'])&&!$stale)$notes[]=__('Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals');
         /* translators: %d: unresolved dynamic expression count. */
         if ($r['unknown']) $notes[]=sprintf(__('Dynamic expressions not resolved by static checks: %d.','site-internals'),$r['unknown']);
