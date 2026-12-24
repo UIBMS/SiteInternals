@@ -70,6 +70,8 @@ final class InspectionJsonlReport
 {
     const FORMAT='jsonl1';
     const MAX_BYTES=PHP_INT_MAX; // Native stream offset range, not an arbitrary report-size limit.
+    /** Bound individual I/O buffers, never total report size or finding count. */
+    private const STREAM_CHUNK_BYTES = 65536;
     private $path,$token,$bytes,$counts,$handle=null,$write=false;
 
     public function __construct(string $root,array $job)
@@ -106,7 +108,7 @@ final class InspectionJsonlReport
     {
         for($offset=0,$length=strlen($data);$offset<$length;){
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write to verified local descriptor; offsets must match committed bytes.
-            $n=@fwrite($this->handle,substr($data,$offset));
+            $n=@fwrite($this->handle,substr( $data, $offset, self::STREAM_CHUNK_BYTES ));
             if(!is_int($n)||$n<=0)throw new InspectionReportFailure('storage_report_io');
             $offset+=$n;
         }
@@ -199,12 +201,12 @@ final class InspectionJsonlReport
                 }
                 ++$this->counts[ $filter ];
             }
-            if ( strlen( $data ) + strlen( $line ) > 65536 && '' !== $data ) {
+            if ( strlen( $data ) + strlen( $line ) > self::STREAM_CHUNK_BYTES && '' !== $data ) {
                 $this->writeBytes( $data );
                 $this->bytes += strlen( $data );
                 $data = '';
             }
-            if ( strlen( $line ) >= 65536 ) {
+            if ( strlen( $line ) >= self::STREAM_CHUNK_BYTES ) {
                 $this->writeBytes( $line );
                 $this->bytes += strlen( $line );
             } else {
@@ -265,7 +267,7 @@ final class InspectionJsonlReport
             $new->open( true, ! file_exists( $new->path ) && ! is_link( $new->path ) );
             while ( $new->bytes < $this->bytes ) {
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read only the verified checkpoint extent.
-                $part = @fread( $this->handle, min( 65536, $this->bytes - $new->bytes ) );
+                $part = @fread( $this->handle, min( self::STREAM_CHUNK_BYTES, $this->bytes - $new->bytes ) );
                 if ( ! is_string( $part ) || '' === $part ) {
                     throw new InspectionReportFailure( 'storage_report_io' );
                 }
@@ -296,7 +298,7 @@ final class InspectionJsonlReport
     private function read_line( int &$byte ): string {
         $line = '';
         while ( $byte < $this->bytes ) {
-            $part = @fgets( $this->handle, min( 65536, $this->bytes - $byte ) + 1 );
+            $part = @fgets( $this->handle, min( self::STREAM_CHUNK_BYTES, $this->bytes - $byte ) + 1 );
             if ( ! is_string( $part ) || '' === $part ) {
                 throw new InspectionReportFailure( 'storage_report_io' );
             }
