@@ -8,7 +8,7 @@ require_once __DIR__.'/FindingAssessment.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore
 {
-    const MODEL='3.2';
+    const MODEL='3.3';
     // Half-point units avoid accumulating floating-point uncertainty.
     const REVIEW_UNITS=['critical'=>20,'high'=>10,'moderate'=>4,'low'=>1,'informational'=>0];
     const REVIEW_LIMIT=30;
@@ -26,12 +26,14 @@ final class QualityScore
         if (!isset($job['quality'])) {
             $zero=array_fill_keys(array_keys(self::WEIGHTS),0);
             $job['quality']=['points'=>$zero,'review_units'=>$zero,'critical_review'=>false,'unknown'=>0,'syntax'=>0,'review'=>false,'cap'=>100,'duplicates'=>0,
-                'raw'=>0,'documented'=>0,'fingerprint'=>hash('sha256','UIBMS-PHP-1')];
+                'raw'=>0,'documented'=>0,'context_files'=>0,'compatibility_files'=>0,'fingerprint'=>hash('sha256','UIBMS-PHP-1')];
         }
         if(!isset($job['filter_counts']))$job['filter_counts']=FindingAssessment::counts();
         $q=&$job['quality'];
         $q['fingerprint']=hash('sha256',$q['fingerprint']."\0".$path."\0".$digest);
         $q['unknown']+=$facts['unknown'];$q['syntax']+=(int)$facts['syntax'];
+        $q['context_files']+=(int)($facts['context_checked']??false);
+        $q['compatibility_files']+=(int)($facts['compatibility_checked']??false);
         foreach ($rows as $row) {
             $category=$row['category'];$status=$row['status'];$level=$row['level'];
             foreach(array_slice(FindingAssessment::rowFilters($row),2) as $filter)++$job['filter_counts'][$filter];
@@ -67,7 +69,7 @@ final class QualityScore
             $marks[$key]=null;
             // Do not assume compatibility across PHP/WordPress versions from a single host parser.
             // Static compatibility evidence can lower its mark if there is a confirmed observation.
-            if(!$q||!$job['php_files']||($key==='compatibility'&&!$q['points'][$key]&&!$q['review_units'][$key]))continue;
+            if(!$q||!$job['php_files']||($key==='compatibility'&&empty($q['compatibility_files'])&&!$q['points'][$key]&&!$q['review_units'][$key]))continue;
             $exact=max(0,100-$q['points'][$key]-$q['review_units'][$key]/2);
             $marks[$key]=(int)floor($exact);
             $sum+=$exact*$weight;$weights+=$weight;
@@ -84,6 +86,8 @@ final class QualityScore
             'fingerprint'=>$q['fingerprint']??'','unknown'=>$q['unknown']??0,'syntax'=>$q['syntax']??0,
             'review'=>$q['review']??false,'provisional'=>true,'score_is_upper_bound'=>false,'critical_review'=>$q['critical_review']??false,'review_deductions'=>array_map(static function($v){return $v/2;},$q['review_units']??array_fill_keys(array_keys(self::WEIGHTS),0)),'publishable'=>false,'cap'=>$q['cap']??100,'coverage'=>$coverage,'file_coverage'=>$fileCoverage,
             'discovered'=>$discovered,'families'=>self::FAMILIES,'evaluated_families'=>self::EVALUATED,
+            'limited_families'=>array_filter(['advanced_dataflow'=>($q['context_files']??0),'cross_version_compatibility'=>($q['compatibility_files']??0)]),
+            'php_minimum'=>$job['php_minimum']??null,'php_maximum'=>80500,
             'counts'=>$job['filter_counts']??FindingAssessment::counts(),'raw_findings'=>$q['raw']??0,'duplicates'=>$q['duplicates']??0,
             'documented'=>$q['documented']??0,'marks'=>$marks,'score'=>$score,'grade'=>$grade];
     }
@@ -91,7 +95,7 @@ final class QualityScore
     /** Keep the newest three records per plugin. No finding text, absolute paths or source. */
     public static function remember(array $index,array $record): array
     {
-        foreach($index as &$records){if(!is_array($records))continue;foreach($records as &$prior)if(is_array($prior)&&!in_array($prior['model']??'', ['3.1',self::MODEL],true))unset($prior['counts'],$prior['lines']);unset($prior);}
+        foreach($index as &$records){if(!is_array($records))continue;foreach($records as &$prior)if(is_array($prior)&&!in_array($prior['model']??'', ['3.1','3.2',self::MODEL],true))unset($prior['counts'],$prior['lines']);unset($prior);}
         unset($records,$prior);
         $key=hash('sha256',$record['file']);
         $history=array_slice($index[$key]??[],0,2);

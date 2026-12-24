@@ -211,10 +211,13 @@ final class NativeStandards
                         // Match the existing storage and export contract. Never include a path from PHPCS.
                         $message=preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',' ',$message);
                         if(!is_string($message)||$message===''||strlen($message)>4096||preg_match('//u',$message)!==1)throw new \RuntimeException('Invalid upstream finding');
-                        $key=hash('sha256',implode("\0",array($line,$column,$id,$message,$type,(int)$finding['severity'])));
+                        // The profiles can use different tab widths. Keep the
+                        // scanner's original column and its coordinate system.
+                        $tab_width = (int) $config->tabWidth;
+                        $key=hash('sha256',implode("\0",array($line,$column,$id,$message,$type,(int)$finding['severity'],$tab_width)));
                         if(isset($results[$key])){$results[$key]['profiles'][]=$name;continue;}
                         $results[$key]=array('file'=>$relative,'line'=>(int)$line,'column'=>(int)$column,'code'=>$id,
-                            'type'=>$type,'severity'=>(int)$finding['severity'],'message'=>$message,'profiles'=>array($name));
+                            'type'=>$type,'severity'=>(int)$finding['severity'],'message'=>$message,'profiles'=>array($name),'tab_width'=>$tab_width);
                     }
                 }
                 $file->cleanUp();

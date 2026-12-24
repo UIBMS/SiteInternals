@@ -15,9 +15,9 @@ final class InspectionAnalysisCache
         $this->dir=InspectionScratch::directory($root.'/analysis-cache');
         $this->secret=$secret;
     }
-    public static function key(string $plugin,string $path,string $digest): string
+    public static function key(string $plugin,string $path,string $digest,?int $minimum=null): string
     {
-        return hash('sha256',implode("\0",[$plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256]));
+        return hash('sha256',implode("\0",[$plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string)$minimum]));
     }
     private function path(string $key): string
     {
@@ -40,7 +40,7 @@ final class InspectionAnalysisCache
                 !is_array($item['facts']??null)||!is_array($item['rows']??null))return null;
             $facts=$item['facts'];
             foreach(['lines','unknown'] as $name)if(!is_int($facts[$name]??null)||$facts[$name]<0)return null;
-            foreach(['syntax','security','performance'] as $name)if(!is_bool($facts[$name]??null))return null;
+            foreach(['syntax','security','performance','context_checked','compatibility_checked'] as $name)if(!is_bool($facts[$name]??null))return null;
             foreach($item['rows'] as $row){
                 if(!is_array($row)||($row['file']??null)!==$relative||!in_array($row['type']??null,['error','warning'],true)||
                     !is_string($row['code']??null)||!preg_match('/\A[A-Za-z0-9_.-]{1,160}\z/D',$row['code'])||

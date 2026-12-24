@@ -128,7 +128,7 @@
                 const basis=document.createElement('small');basis.textContent=(t.basis||{})[finding.basis]||'';desc.append(basis);
                 const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=t.raw||'Original scanner evidence';details.append(summary);
                 const path=document.createElement('small');path.textContent=(t.file_path||'Relative file path')+': '+location;details.append(path);
-                for(const e of finding.evidence){const line=document.createElement('small');line.textContent=e.profiles.join(' / ')+' · '+e.type+' · '+e.severity+' · '+e.column;details.append(line);}
+                for(const e of finding.evidence){const line=document.createElement('small');line.textContent=e.profiles.join(' / ')+' · '+e.type+' · '+e.severity+' · '+e.column+(e.code&&e.code!==finding.code?' · '+e.code:'')+(e.message&&e.message!==finding.message?' · '+e.message:'');details.append(line);}
                 desc.append(details);
             }row.append(desc);
             const where=document.createElement('td'),code=document.createElement('code');
@@ -222,7 +222,9 @@
             pill.dataset.tone=r.errors+r.warnings||(!r.complete&&!staticDone)?'warning':'success';
         }
         const coverage=q(panel,'[data-wpi-inspect-coverage]');
-        coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?(r.paged===true?(withoutDetails?(t.static_scope_summary||t.static_scope):t.static_scope):t.omitted+' '+r.not_evaluated.join(', ')):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
+        const contextModel=r.assessment&&Object.prototype.hasOwnProperty.call(r.assessment,'limited_families');
+        const scope=contextModel?(withoutDetails?t.static_scope_context_summary:t.static_scope_context):(withoutDetails?(t.static_scope_summary||t.static_scope):t.static_scope);
+        coverage.textContent=[r.truncated?t.truncated:'',r.not_evaluated.length?(r.paged===true?scope:t.omitted+' '+r.not_evaluated.join(', ')):'',(r.skipped||r.unsafe)&&t.skipped?t.skipped.replace('%1$s',String(r.skipped||0)).replace('%2$s',String(r.unsafe||0)):''].filter(Boolean).join(' ');
         coverage.hidden=!coverage.textContent;
         for(const section of panel.querySelectorAll('[data-wpi-inspect-detail]'))section.hidden=withoutDetails;
         const unavailable=q(panel,'[data-wpi-inspect-report-unavailable]');
@@ -301,7 +303,8 @@
                 php_version:a.php,source_fingerprint:a.fingerprint,standards_bundle:a.bundle,
                 grade:a.grade,score:a.score??'',security_review:a.review,unresolved:a.unknown,parser_rejections:a.syntax,
                 provisional:a.provisional??'',score_is_upper_bound:a.score_is_upper_bound??'',critical_security_review:a.critical_review??false,review_deductions:a.review_deductions||{},publishable:a.publishable??'',inspection_coverage:a.coverage??'',file_coverage:a.file_coverage??'',coverage_families:a.families||[],evaluated_families:a.evaluated_families||[],
-                raw_profile_observations:a.raw_findings??'',duplicates_consolidated:a.duplicates??'',documented_observations:a.documented??'',rating_cap:a.cap??'',finding_counts:a.counts||{}});
+                raw_profile_observations:a.raw_findings??'',duplicates_consolidated:a.duplicates??'',documented_observations:a.documented??'',rating_cap:a.cap??'',finding_counts:a.counts||{},
+                limited_families:a.limited_families||{},declared_php_minimum:a.php_minimum??'',selected_php_maximum:a.php_maximum??''});
             for(const [key,value] of Object.entries(a.marks))meta['quality_'+key]=value??'';
         }
         const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-class-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));

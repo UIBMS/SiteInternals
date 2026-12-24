@@ -79,7 +79,7 @@ final class PluginQuality
         $stale=self::stale($r,$version);
         $notes=[];
         if ($stale) $notes[]=__('Previous assessment. Inspect again for the current version and rules.','site-internals');
-        if (($r['model']??'')!==QualityScore::MODEL) $notes[]=__('The previous grade used different weights and rules. It is not recalculated until a new inspection.','site-internals');
+        if (($r['model']??'')!==QualityScore::MODEL) $notes[]=__('The previous assessment used a different scoring model. It is not recalculated until a new inspection.','site-internals');
         if (!empty($r['critical_review'])) $notes[]=__('Unresolved critical security observations withhold the grade.','site-internals');
         elseif ($r['review']) $notes[]=__('Security findings require review.','site-internals');
         if ($r['syntax']) $notes[]=__('The host PHP parser rejected one or more files. Overall grade withheld.','site-internals');
@@ -88,6 +88,18 @@ final class PluginQuality
         if(!empty($r['provisional'])&&!$stale)$notes[]=__('Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals');
         /* translators: %d: unresolved dynamic expression count. */
         if ($r['unknown']) $notes[]=sprintf(__('Dynamic expressions not resolved by static checks: %d.','site-internals'),$r['unknown']);
+        if ( ($r['model'] ?? '' ) === QualityScore::MODEL ) {
+            $limited = $r['limited_families'] ?? array();
+            /* translators: %d: number of PHP files with targeted static context checks. */
+            $notes[] = sprintf( __( 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
+            if ( ! empty( $limited['cross_version_compatibility'] ) && is_int( $r['php_minimum'] ?? null ) ) {
+                $minimum = intdiv( $r['php_minimum'], 10000 ) . '.' . intdiv( $r['php_minimum'] % 10000, 100 );
+                /* translators: %1$s: declared PHP minimum version; %2$d: PHP files evaluated with selected compatibility rules. */
+                $notes[] = sprintf( __( 'Selected compatibility rules: declared PHP %1$s through 8.5, %2$d files. Not a complete version audit.', 'site-internals' ), $minimum, (int) $limited['cross_version_compatibility'] );
+            } else {
+                $notes[] = __( 'Selected compatibility rules not evaluated: no supported declared PHP minimum or insufficient source evidence.', 'site-internals' );
+            }
+        }
         return self::rating($r,$version)+[
             'overall'=>self::rating($r,$version)['score_text'],
             /* translators: %1$s: inspection coverage percentage; %2$s: PHP file coverage percentage. */
@@ -180,8 +192,8 @@ final class PluginQuality
                 </section>
                 <section>
                     <h4><?php esc_html_e('Coverage and limitations','site-internals'); ?></h4>
-                    <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. The last three are not evaluated. Excluded upstream rules and formatting checks limit the static families.','site-internals'); ?></p>
-                    <p><?php esc_html_e('Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only narrow local proof can validate an exception. Same-version edits require a new inspection. Existing ratings from earlier scoring models remain historical until a new inspection.','site-internals'); ?></p>
+                    <p><?php esc_html_e('Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. Targeted context and selected version checks are reported separately because they do not represent complete coverage of the advanced families. Runtime checks are not evaluated.','site-internals'); ?></p>
+                    <p><?php esc_html_e('Parser rejection withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. Same-version edits require a new inspection. Earlier ratings remain historical.','site-internals'); ?></p>
                 </section>
             </div>
         </details>

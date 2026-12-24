@@ -2,6 +2,7 @@
 namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/class-source-context.php';
 
 /** Source is data. Inspected PHPCS annotations never configure or disable the upstream engine. */
 final class FindingAssessment
@@ -41,7 +42,7 @@ final class FindingAssessment
     /** Parse only genuine PHP comments. Accept exact named rules with a rationale; never blanket suppression or phpcs:set. */
     private static function context(string $source): array
     {
-        $annotations=[];$lines=[];$line=1;
+        $annotations=[];$lines=[];$line=1;$occupied=[];
         foreach(token_get_all($source) as $token){
             $id=is_array($token)?$token[0]:0;$part=is_array($token)?$token[1]:$token;
             $end=$line+substr_count($part,"\n");
@@ -52,14 +53,19 @@ final class FindingAssessment
                         if(!preg_match('/^\s*(?:(?:\/\/|#|\/\*+|\*)\s*)?phpcs:(ignore|disable|enable)\s+([A-Za-z0-9_. ,]+?)(?:\s*--\s*(.+?))?\s*(?:\*\/)?\s*$/D',trim($comment),$m))continue;
                         $kind=$m[1];$reason=trim($m[3]??'');
                         if($kind!=='enable'&&strlen($reason)<12)continue;
+                        // PHPCS ignores on a standalone comment apply to the following line;
+                        // a trailing comment applies to its own line, never the next statement.
+                        $at=$line+$offset;
+                        if('ignore'===$kind&&!isset($occupied[$at]))++$at;
                         foreach(preg_split('/\s*,\s*/',trim($m[2])) as $rule)
                             if(preg_match($kind==='enable'?'/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){0,5}$/D':'/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){2,5}$/D',$rule))
-                                $annotations[$line+$offset][]=[$kind,$rule];
+                                $annotations[$at][]=[$kind,$rule];
                     }
                 }
             }elseif(!in_array($id,[T_WHITESPACE,T_OPEN_TAG,T_CLOSE_TAG,T_INLINE_HTML],true)&&$line===$end){
                 // Only token sequences on one physical line participate in the narrow contextual proofs.
                 $lines[$line][]=[$id,$part];
+                $occupied[$line]=true;
             }
             $line=$end;
         }
@@ -134,10 +140,11 @@ final class FindingAssessment
     }
 
     /** Consolidate only equivalent observations across different profiles. Preserve original evidence. */
-    public static function classify(string $source,array $rows): array
+    public static function classify(string $source,array $rows,?Source_Context $context=null): array
     {
         if(!$rows)return [];
-        [$annotations,$lines]=self::context($source);
+        $context=$context??new Source_Context($source);
+        [$annotations,$lines]=false!==stripos($source,'phpcs:')?self::context($source):[[],[]];
         $ordered=array_keys($rows);
         usort($ordered,static function($a,$b)use($rows){return $rows[$a]['line']<=>$rows[$b]['line']?:$a<=>$b;});
         $events=array_keys($annotations);sort($events,SORT_NUMERIC);$active=[];$ignored=[];$cursor=0;$out=[];$groups=[];
@@ -149,34 +156,48 @@ final class FindingAssessment
                     if($kind==='reset')$active=[];
                     elseif($kind==='disable')$active[$rule]=true;
                     elseif($kind==='enable'){foreach(array_keys($active) as $enabled)if(self::matches($enabled,$rule))unset($active[$enabled]);}
-                    elseif($event>=$at-1)$ignored[$event][$rule]=true;
+                    elseif($event===$at)$ignored[$event][$rule]=true;
                 }
             }
             foreach($ignored as $event=>$unused)if($event<$at-1)unset($ignored[$event]);
             $doc=false;
-            foreach(array_keys($active+($ignored[$at]??[])+($ignored[$at-1]??[])) as $rule)if(self::matches($code,$rule)){$doc=true;break;}
+            foreach(array_keys($active+($ignored[$at]??[])) as $rule)if(self::matches($code,$rule)){$doc=true;break;}
             $row['category']=self::category($code);$row['level']=self::level($row,$row['category']);
             $row['documented']=$doc;
-            $proof=$doc?self::exception($row,$lines[$at]??[]):null;
+            $proof=$context->proof($row);
+            if(!$proof&&$doc&&$context->legacy_proof_allowed($row))$proof=self::exception($row,$lines[$at]??[]);
+            if(!$proof&&strpos($code,'UIBMS.PHPCompatibility.')===0&&($row['context_basis']??'')==='php_version_guard')$proof='php_version_guard';
+            unset($row['context_basis']);
             $row['status']=$proof?'exception':(self::confirmed($row,$row['category'])?'confirmed':'review');
             if($proof)$row['level']='informational';
-            $row['basis']=$proof??($row['status']==='confirmed'?'deterministic_static':($doc?'documented_review':'context_required'));
-            $row['evidence']=[['type'=>$row['type'],'severity'=>$row['severity'],'column'=>$row['column'],'profiles'=>$row['profiles']]];
-            $key=hash('sha256',$at."\0".$code."\0".$row['message']);
+            $position=$context->position($row);
+            $row['basis']=$proof??($row['status']==='confirmed'?'deterministic_static':($doc?'documented_review':($position!==null&&$row['category']==='security'&&$context->callback_context($position)?'wp_callback_review':'context_required')));
+            $row['evidence']=[['type'=>$row['type'],'severity'=>$row['severity'],'column'=>$row['column'],'tab_width'=>$row['tab_width']??null,'profiles'=>$row['profiles'],'code'=>$code,'message'=>$row['message']]];
+            // Same rule and exact source operation; normalize presentation only for
+            // known one-observation-per-token rules. Preserve all original evidence.
+            $semantic=in_array($code,['WordPress.Security.EscapeOutput.OutputNotEscaped','WordPress.Security.ValidatedSanitizedInput.InputNotSanitized','WordPress.Security.ValidatedSanitizedInput.MissingUnslash','WordPress.Security.NonceVerification.Missing','WordPress.Security.NonceVerification.Recommended'],true)&&$position!==null;
+            $coordinate=$position!==null?'token:'.$position:'column:'.$row['column'].':'.(string)($row['tab_width']??'raw');
+            $key=hash('sha256',$at."\0".$coordinate."\0".$code."\0".($semantic?'operation':$row['message']));
             $matched=false;$candidates=[];
             foreach($groups[$key]??[] as $prior){
                 // No merging of multiple calls on the same line reported by the same profile.
                 if(array_intersect($row['profiles'],$out[$prior]['profiles']))continue;
-                // WPCS and Plugin Check attach identical messages to nearby token columns.
-                if(abs($out[$prior]['column']-$row['column'])>16)continue;
+                // A nearby token can be a different expression on the same line.
                 $candidates[]=$prior;
             }
             if(count($candidates)===1){
                 $prior=$candidates[0];
                 $out[$prior]['profiles']=array_values(array_unique(array_merge($out[$prior]['profiles'],$row['profiles'])));
                 $out[$prior]['evidence'][]=$row['evidence'][0];
+                $out[$prior]['documented']=$out[$prior]['documented']||$row['documented'];
+                // Never let an exception hide a conflicting review or confirmed observation.
+                $rank=['exception'=>0,'review'=>1,'confirmed'=>2];
+                if($rank[$row['status']]>$rank[$out[$prior]['status']]){
+                    $out[$prior]['status']=$row['status'];$out[$prior]['basis']=$row['basis'];$out[$prior]['level']=$row['level'];
+                }
                 if($row['type']==='error'&&$out[$prior]['type']!=='error'){
-                    $out[$prior]['type']='error';$out[$prior]['column']=$row['column'];$out[$prior]['level']=$row['level'];
+                    $out[$prior]['type']='error';$out[$prior]['column']=$row['column'];
+                    if($out[$prior]['status']===$row['status'])$out[$prior]['level']=$row['level'];
                 }
                 $out[$prior]['severity']=max($out[$prior]['severity'],$row['severity']);
                 $matched=true;

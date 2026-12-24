@@ -76,7 +76,7 @@ final class ProgressiveInspectionController
             }
         }
         if(($detail['report_available']??true)===false){$filter='all';$page=1;$total=$detail['errors']+$detail['warnings'];}
-        $omitted=array_merge(['Compatibility.cross_version'],ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
+        $omitted=array_merge(ProgressivePortableWorker::OMITTED,NativeStandards::EXCLUDED,NativeStandards::COSMETIC);
         if($detail['skipped'])$omitted[]='PHP.files_not_evaluated_due_to_host_or_rule_limits';if($detail['unsafe'])$omitted[]='Filesystem.unsupported_entries';
         return array('assessment'=>$detail['assessment']??null,'paged'=>true,'report_available'=>$detail['report_available']??true,'report_partial'=>$detail['report_partial']??false,'observed_total'=>$detail['observed_total']??($detail['errors']+$detail['warnings']),'report_fault'=>$detail['report_fault']??'','complete'=>false,'truncated'=>false,'php_files'=>$detail['php_files'],'errors'=>$detail['errors'],'warnings'=>$detail['warnings'],
             'skipped'=>$detail['skipped'],'unsafe'=>$detail['unsafe'],'findings'=>$rows,'next_cursor'=>$nextCursor,'retained'=>($detail['report_format']??null)==='jsonl1'&&($detail['report_available']??true),'filter_counts'=>$detail['filter_counts'],'not_evaluated'=>$omitted,'total'=>$total,'page'=>$page,'size'=>$size,'filter'=>$filter);
@@ -112,6 +112,13 @@ final class ProgressiveInspectionController
                     $j=null;
                 }
                 if($j!==null&&!self::validJob($j))return 'storage_session';
+                // Never combine committed results from different analysis models.
+                // Historic reports remain available; an explicit start after expiry uses the new model.
+                if($j!==null&&($j['analysis_model']??null)!==QualityScore::MODEL&&$j['state']==='ready'){
+                    if($op!=='start')return 'expired';
+                    if($j['expires']>$now&& ! self::same($j,$actor,$site,$file,$version))return 'busy';
+                    $j=null;
+                }
                 if($op==='start'){
                     if($j!==null&&$j['state']==='ready'&&($j['expires']>$now||self::same($j,$actor,$site,$file,$version))){
                         if(!self::same($j,$actor,$site,$file,$version))return 'busy';
@@ -125,6 +132,8 @@ final class ProgressiveInspectionController
                         'state'=>'ready','phase'=>'cleanup','created'=>$now,'expires'=>$now+self::TTL,'generation'=>0,'root_meta'=>$root['meta'],'device'=>$root['meta']['dev'],
                         'discovered'=>0,'php_files'=>0,'bytes'=>0,'skipped'=>0,'unsafe'=>0,'errors'=>0,'warnings'=>0,'verify_after'=>0,'report_bytes'=>0,'report_available'=>true,'php_discovered'=>$root['type']==='file'?1:0,'dirs_pending'=>$root['type']==='directory'?1:0,
                         'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
+                    $j['analysis_model']=QualityScore::MODEL;
+                    $j['php_minimum']=PHP_Compatibility::version_id((string)($target['requires_php']??''));
                     if($this->store instanceof ParallelInspectionStore)$this->store->prepareReport($j);
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'storage_session';
