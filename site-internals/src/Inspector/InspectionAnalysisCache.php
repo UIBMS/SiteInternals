@@ -15,9 +15,9 @@ final class InspectionAnalysisCache
         $this->dir=InspectionScratch::directory($root.'/analysis-cache');
         $this->secret=$secret;
     }
-    public static function key(string $plugin,string $path,string $digest,?int $minimum=null): string
+    public static function key(string $plugin,string $path,string $digest,?int $minimum=null, ?int $wp_minimum=null): string
     {
-        return hash('sha256',implode("\0",[$plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string)$minimum]));
+        return hash('sha256',implode("\0",[$plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string)$minimum,(string)$wp_minimum]));
     }
     private function path(string $key): string
     {
