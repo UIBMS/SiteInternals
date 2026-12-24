@@ -1,0 +1,87 @@
+name: Disposable Inspector batch 5 proof
+on:
+  push:
+    branches: ['pci-batch5-isolated-proof-2026-12-24']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate exact candidate with native PHP
+        run: |
+          set -euo pipefail
+          php -v
+          php -m
+          find site-internals/src/Inspector -name '*.php' -print0 | xargs -0 -n1 php -l
+          git diff --check HEAD~1 HEAD
+          node --check site-internals/assets/js/plugin-inspector.js
+          for test in accuracy compatibility context context-worker scoring jsonl-reliability; do php "tests/inspector-${test}-proof.php"; done
+      - name: Audit WPCS and propose only token-identical whitespace cleanup
+        run: |
+          set -euo pipefail
+          cat >/tmp/pci-wpcs.php <<'PHP'
+          <?php
+          $root = getcwd() . '/site-internals/inspector-engine/upstream';
+          $vendor = $root . '/vendor/';
+          define('PHP_CODESNIFFER_VERBOSITY',0);
+          define('PHP_CODESNIFFER_CBF',true);
+          require $vendor.'squizlabs/php_codesniffer/autoload.php';
+          new PHP_CodeSniffer\Util\Tokens();
+          $paths=['wp-coding-standards/wpcs','phpcsstandards/phpcsutils','phpcsstandards/phpcsextra','automattic/vipwpcs','sirbrillig/phpcs-variable-analysis','plugin-check/phpcs-sniffs'];
+          PHP_CodeSniffer\Config::setConfigData('installed_paths',implode(',',array_map(function($p)use($vendor){return $vendor.$p;},$paths)),true);
+          PHP_CodeSniffer\Autoload::addSearchPath($vendor.'phpcsstandards/phpcsutils/PHPCSUtils','PHPCSUtils');
+          PHP_CodeSniffer\Autoload::addSearchPath($vendor.'sirbrillig/phpcs-variable-analysis/VariableAnalysis','VariableAnalysis');
+          function config($vendor,$fix=false){
+              $c=(new ReflectionClass(PHP_CodeSniffer\Config::class))->newInstanceWithoutConstructor();
+              $c->restoreDefaults();$c->dieOnUnknownArg=false;$c->standards=[$vendor.'wp-coding-standards/wpcs/WordPress/ruleset.xml'];$c->quiet=true;
+              $c->exclude=['Generic.PHP.Syntax','WordPress.WP.CronInterval','Universal.Arrays.DuplicateArrayKey','Universal.Arrays.MixedArrayKeyTypes','Universal.Arrays.MixedKeyedUnkeyedArray','WordPressVIPMinimum.Performance.LowExpiryCacheTime'];
+              if($fix)$c->sniffs=['PEAR.Functions.FunctionCallSignature','Squiz.ControlStructures.ControlSignature','Squiz.Functions.FunctionDeclarationArgumentSpacing','WordPress.WhiteSpace.OperatorSpacing','WordPress.WhiteSpace.ControlStructureSpacing','WordPress.Arrays.ArrayDeclarationSpacing','WordPress.Arrays.ArrayKeySpacingRestrictions','Squiz.WhiteSpace.OperatorSpacing','Squiz.WhiteSpace.SuperfluousWhitespace','Generic.WhiteSpace.ScopeIndent','Generic.WhiteSpace.DisallowSpaceIndent','Squiz.Strings.ConcatenationSpacing','Squiz.WhiteSpace.ScopeClosingBrace','Squiz.WhiteSpace.ScopeKeywordSpacing','Squiz.WhiteSpace.SemicolonSpacing'];
+              return $c;
+          }
+          function tokens($s){
+              return array_values(array_map(function($t){return is_array($t)?[$t[0],$t[1]]:$t;},array_filter(token_get_all($s,TOKEN_PARSE),function($t){return !is_array($t)||$t[0]!==T_WHITESPACE;})));
+          }
+          function audit($root,$vendor){
+              $config=config($vendor);$rules=new PHP_CodeSniffer\Ruleset($config);$counts=[];$total=0;
+              foreach(glob('site-internals/src/Inspector/*.php') as $path){
+                  $file=new PHP_CodeSniffer\Files\File(realpath($path),$rules,$config);$file->setContent(file_get_contents($path));$file->process();
+                  $n=$file->getErrorCount()+$file->getWarningCount();$total+=$n;echo basename($path).': '.$n.PHP_EOL;
+                  foreach([$file->getErrors(),$file->getWarnings()] as $findings)foreach($findings as $lines)foreach($lines as $rows)foreach($rows as $row){$id=$row['source'];$counts[$id]=($counts[$id]??0)+1;}
+                  $file->cleanUp();
+              }
+              arsort($counts);echo 'TOTAL '.$total.PHP_EOL;foreach(array_slice($counts,0,35,true) as $id=>$n)echo $id.' '.$n.PHP_EOL;
+          }
+          audit($root,$vendor);
+          $config=config($vendor,true);$rules=new PHP_CodeSniffer\Ruleset($config);
+          foreach(glob('site-internals/src/Inspector/*.php') as $path){
+              $original=file_get_contents($path);
+              $file=new PHP_CodeSniffer\Files\File(realpath($path),$rules,$config);$file->setContent($original);$file->process();
+              if($file->getFixableCount()&&$file->fixer->fixFile()){
+                  $fixed=$file->fixer->getContents();
+                  try {if(tokens($fixed)===tokens($original)){file_put_contents($path,$fixed);echo 'TOKEN IDENTICAL '.basename($path).PHP_EOL;}else echo 'SKIPPED TOKEN CHANGE '.basename($path).PHP_EOL;} catch(Throwable $e){echo 'SKIPPED PARSE '.basename($path).PHP_EOL;}
+              }
+              $file->cleanUp();
+          }
+          echo 'AFTER WHITESPACE ONLY PROPOSAL'.PHP_EOL;
+          audit($root,$vendor);
+          
+          PHP
+          php /tmp/pci-wpcs.php
+          git diff --check -- site-internals/src/Inspector
+          git diff --binary -- site-internals/src/Inspector > /tmp/inspector-format.patch
+          echo "FORMATTING_PATCH_BEGIN"
+          gzip -c /tmp/inspector-format.patch | base64 -w 120
+          echo "FORMATTING_PATCH_END"
+          find site-internals/src/Inspector -name '*.php' -print0 | xargs -0 -n1 php -l
+          for test in accuracy compatibility context context-worker scoring jsonl-reliability; do php "tests/inspector-${test}-proof.php"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-inspector-format-proposal
+          path: /tmp/inspector-format.patch
+          retention-days: 1
