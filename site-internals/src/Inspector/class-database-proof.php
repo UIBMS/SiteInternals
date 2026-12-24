@@ -17,14 +17,14 @@ final class Database_Proof {
 	private $context;
 	/** @var array Significant source tokens. */
 	private $parts;
-	/** @var array Native receiver binding by lexical function. */
-	private $bindings = array();
 	/** @var callable|null Verified dependency loader. */
 	private $dependency;
 	/** @var array|null Lazily resolved schema summaries. */
 	private $schema_summaries;
 	/** @var array|null Local owned-schema summary. */
 	private $local_schema;
+	/** @var array Resolved class names by declaring scope. */
+	private $class_names = array();
 	/** @var array Lexical function body and captured receiver indexes. */
 	private $functions = array();
 	/** @var array Source-positioned native SQL calls. */
@@ -399,6 +399,9 @@ final class Database_Proof {
 		if ( $type < 2 || T_CLASS !== $this->context->id( $type - 2 ) || T_STRING !== $this->context->id( $type - 1 ) ) {
 			return null;
 		}
+		if ( array_key_exists( $type, $this->class_names ) ) {
+			return $this->class_names[ $type ];
+		}
 		$namespace = '';
 		foreach ( $this->parts as $i => $part ) {
 			if ( T_NAMESPACE !== $this->context->id( $i ) ) {
@@ -409,7 +412,8 @@ final class Database_Proof {
 			}
 			$namespace = $this->parts[ $i + 1 ];
 		}
-		return strtolower( ltrim( $namespace . '\\' . $this->parts[ $type - 1 ], '\\' ) );
+		$this->class_names[ $type ] = strtolower( ltrim( $namespace . '\\' . $this->parts[ $type - 1 ], '\\' ) );
+		return $this->class_names[ $type ];
 	}
 
 	/**
@@ -457,6 +461,14 @@ final class Database_Proof {
 				$vars = array();
 				$end  = $this->context->matching( $creator );
 				for ( $j = $creator + 1; $j < $end; ++$j ) {
+					$token = $this->parts[ $j ];
+					if ( isset( $maps[ $token ] ) && '=' !== ( $this->parts[ $j + 1 ] ?? '' ) && ( '[' !== ( $this->parts[ $j + 1 ] ?? '' ) || ']' !== ( $this->parts[ $j + 3 ] ?? '' ) || ';' !== ( $this->parts[ $j + 4 ] ?? '' ) || '=' !== ( $this->parts[ $j - 1 ] ?? '' ) ) ) {
+						$maps = array();
+						$vars = array();
+					}
+					if ( isset( $vars[ $token ] ) && '=' !== ( $this->parts[ $j + 1 ] ?? '' ) && T_ENCAPSED_AND_WHITESPACE !== $this->context->id( $j - 1 ) ) {
+						unset( $vars[ $token ] );
+					}
 					if ( T_VARIABLE === $this->context->id( $j ) && '=' === ( $this->parts[ $j + 1 ] ?? '' ) ) {
 						$variable = $this->parts[ $j ];
 						unset( $maps[ $variable ], $vars[ $variable ] );
@@ -474,8 +486,11 @@ final class Database_Proof {
 						continue;
 					}
 					$range = $call['args'][0];
+					if ( 'array' !== ( $this->parts[ $range[0] ] ?? '' ) || '(' !== ( $this->parts[ $range[0] + 1 ] ?? '' ) || $range[1] - 1 !== $this->context->matching( $range[0] + 1 ) ) {
+						continue;
+					}
 					for ( $k = $range[0]; $k + 3 < $range[1]; ++$k ) {
-						if ( '"' === $this->parts[ $k ] && T_ENCAPSED_AND_WHITESPACE === $this->context->id( $k + 1 ) && 'CREATE TABLE ' === $this->parts[ $k + 1 ] && isset( $vars[ $this->parts[ $k + 2 ] ] ) && T_ENCAPSED_AND_WHITESPACE === $this->context->id( $k + 3 ) && preg_match( '/\A\s*\(/', $this->parts[ $k + 3 ] ) ) {
+						if ( $range[0] + 1 === $this->context->parent( $k ) && '"' === $this->parts[ $k ] && T_ENCAPSED_AND_WHITESPACE === $this->context->id( $k + 1 ) && 'CREATE TABLE ' === $this->parts[ $k + 1 ] && isset( $vars[ $this->parts[ $k + 2 ] ] ) && T_ENCAPSED_AND_WHITESPACE === $this->context->id( $k + 3 ) && preg_match( '/\A\s*\(/', $this->parts[ $k + 3 ] ) ) {
 							$registered[ $vars[ $this->parts[ $k + 2 ] ] ] = true;
 						}
 					}

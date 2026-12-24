@@ -606,7 +606,13 @@ final class Source_Context {
 	 * @return array Pure return function summaries, no inspected source text.
 	 */
 	public function summaries(): array {
-		return $this->functions + array( '@database_schema' => ( new Database_Proof( $this ) )->schema_summary() );
+		// Avoid indexing database operations in unrelated included helpers.
+		foreach ( $this->parts as $part ) {
+			if ( 'dbdelta' === strtolower( ltrim( $part, '\\' ) ) ) {
+				return $this->functions + array( '@database_schema' => ( new Database_Proof( $this ) )->schema_summary() );
+			}
+		}
+		return $this->functions;
 	}
 
 	/**

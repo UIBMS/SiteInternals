@@ -32,4 +32,8 @@ jobs:
         run: |
           set -euo pipefail
           php tests/inspector-context-proof.php
-          php tests/inspector-database-proof.php candidate-player/plugin/djroxyplayer-lite
+          php tests/inspector-accuracy-proof.php
+          php tests/inspector-context-worker-proof.php
+          php tests/inspector-scoring-proof.php
+          php tests/inspector-database-proof.php candidate-player/plugin/djroxyplayer-lite | tee assessment.txt
+          grep -Eq '^ASSESSMENT .*"score":100,"counts":\{"exception":72\}\}' assessment.txt
