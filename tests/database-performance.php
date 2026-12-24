@@ -11,9 +11,9 @@ function nocache_headers(){}
 function wp_verify_nonce($n,$a){return $n==='fixture'&&$a==='wpi_database_observation';}
 function wp_send_json_error($data,$status){throw new RuntimeException($data['code'],$status);}
 function wp_send_json_success($data){$GLOBALS['response']=$data;}
-require ABSPATH.'wp-internals/src/Admin/Menu.php';
-require ABSPATH.'wp-internals/src/Admin/DatabaseTaskManager.php';
-require ABSPATH.'wp-internals/src/Diagnostics/DatabasePerformance.php';
+require ABSPATH.'wp-internals/src/Admin/class-menu.php';
+require ABSPATH.'wp-internals/src/Admin/class-databasetaskmanager.php';
+require ABSPATH.'wp-internals/src/Diagnostics/class-databaseperformance.php';
 use UIBMS\WPInternals\Admin\DatabaseTaskManager as UI;
 use UIBMS\WPInternals\Diagnostics\DatabasePerformance as Collector;
 function dbp($ok,$msg){if(!$ok)throw new RuntimeException($msg);}

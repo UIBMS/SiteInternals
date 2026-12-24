@@ -4,8 +4,8 @@ define( 'ABSPATH', __DIR__ );
 function __( $message, $domain ) { return $message; }
 require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-source-context.php';
 require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-php-compatibility.php';
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/FindingAssessment.php';
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/QualityScore.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-findingassessment.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-qualityscore.php';
 use UIBMS\WPInternals\Inspector\Source_Context;
 use UIBMS\WPInternals\Inspector\PHP_Compatibility;
 use UIBMS\WPInternals\Inspector\FindingAssessment;

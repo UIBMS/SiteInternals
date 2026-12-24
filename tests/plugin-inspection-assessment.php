@@ -1,9 +1,10 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /** Local-only model 3.1 and private report contract regression. */
 define('ABSPATH',dirname(__DIR__).'/wordpress-fixture/');
-require dirname(__DIR__).'/site-internals/src/Inspector/QualityScore.php';
-require dirname(__DIR__).'/site-internals/src/Inspector/NativeStandards.php';
-require dirname(__DIR__).'/site-internals/src/Inspector/InspectionFindingFiles.php';
+require dirname(__DIR__).'/site-internals/src/Inspector/class-qualityscore.php';
+require dirname(__DIR__).'/site-internals/src/Inspector/class-nativestandards.php';
+require dirname(__DIR__).'/site-internals/src/Inspector/class-inspectionfindingfiles.php';
 use UIBMS\WPInternals\Inspector\{FindingAssessment as F,QualityScore as Q,InspectionFindingFiles,InspectionScratch};
 function check($condition,string $message):void{if(!$condition)throw new RuntimeException($message);}
 function observation(int $line,string $code,string $type='error',string $profile='wpcs',int $column=20):array
@@ -67,7 +68,7 @@ check(Q::finish($low,100)['score']===99,'even a half-point review must not round
 $root=InspectionScratch::root(hash('sha256',random_bytes(16)));$token=hash('sha256','advanced-report');
 $j=['errors'=>0,'warnings'=>0,'report_bytes'=>0,'filter_counts'=>F::counts()];
 $spool=new InspectionFindingFiles($root,$token,$j);$spool->append($rows);
-foreach($rows as $row){++$j[$row['type']==='error'?'errors':'warnings'];foreach(array_slice(F::rowFilters($row),2) as $filter)++$j['filter_counts'][$filter];}
+foreach($rows as $row){++$j[$row['type']==='error'?'errors':'warnings'];foreach(array_slice(F::row_filters($row),2) as $filter)++$j['filter_counts'][$filter];}
 $j['report_bytes']=$spool->checkpoint($j['errors'],$j['warnings'],$j['filter_counts']);$spool->close();
 $spool=new InspectionFindingFiles($root,$token,$j);
 check(count($spool->page('status_review',0,50))===7&&count($spool->page('status_exception',0,5))===1,'status filtering');

@@ -10,12 +10,12 @@ function wp_create_nonce($action){return 'fixture-'.$action;}
 function wp_date($format,$time){return (new DateTimeImmutable('@'.$time))->setTimezone(new DateTimeZone('Europe/Nicosia'))->format($format);}
 function size_format($value,$decimals){return number_format($value,$decimals).' B';}
 function number_format_i18n($v,$n){return number_format($v,$n);}
-require ABSPATH.'wp-internals/src/Automation/State.php';
-require ABSPATH.'wp-internals/src/Admin/Automation.php';
-require ABSPATH.'wp-internals/src/Admin/CoreText.php';
-require ABSPATH.'wp-internals/src/Admin/DatabaseText.php';
-require ABSPATH.'wp-internals/src/Admin/RuntimeText.php';
-require ABSPATH.'wp-internals/src/Admin/EvidenceText.php';
+require ABSPATH.'wp-internals/src/Automation/class-state.php';
+require ABSPATH.'wp-internals/src/Admin/class-automation.php';
+require ABSPATH.'wp-internals/src/Admin/class-coretext.php';
+require ABSPATH.'wp-internals/src/Admin/class-databasetext.php';
+require ABSPATH.'wp-internals/src/Admin/class-runtimetext.php';
+require ABSPATH.'wp-internals/src/Admin/class-evidencetext.php';
 use UIBMS\WPInternals\Automation\State;
 use UIBMS\WPInternals\Diagnostics\Finding;
 use UIBMS\WPInternals\Admin\Automation;
@@ -33,4 +33,4 @@ if($mode==='sample'){
     $v=array('storage'=>'ready','state'=>$s,'profiles'=>array('wordpress'=>'overdue','database'=>'never','php'=>'never'),'mail_status'=>'disabled',
         'alerts'=>array(array('id'=>str_repeat('d',32),'profile'=>'wordpress','check_id'=>'core.audit_version','code'=>'core_update_reported','severity'=>'warning','run_id'=>str_repeat('c',32),'context'=>'cron','created_at'=>$at,'state'=>'unread','delivery'=>'suppressed')));
 }elseif($mode==='restricted')$v=array('storage'=>'restricted');
-?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Automation fixture</title><link rel="stylesheet" href="wp-internals/assets/css/uibms.scoped.min.css"><link rel="stylesheet" href="wp-internals/assets/css/uibms-custom.css"><link rel="stylesheet" href="wp-internals/assets/css/admin.css"><style>body{margin:0;background:#f0f0f1;font:13px system-ui}.wrap{margin:10px 20px}@media(max-width:480px){.wrap{margin:10px}}</style></head><body><main class="wrap wpi-wrap"><div id="wpi-dashboard" class="stack" data-uibms data-theme="light" data-palette="custom" data-density="compact" data-shape="sharp" data-border="subtle" data-shadow="default" data-typography="default" data-effects="minimal" data-material="default"><?php \UIBMS\WPInternals\Admin\Settings::automationWorkspace(static function()use($v,$tab){Automation::workspace($v,$tab,'fixture@example.invalid',str_repeat('e',64));},$mode!=='restricted'); ?></div></main></body></html>
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Automation fixture</title><link rel="stylesheet" href="wp-internals/assets/css/uibms.scoped.min.css"><link rel="stylesheet" href="wp-internals/assets/css/uibms-custom.css"><link rel="stylesheet" href="wp-internals/assets/css/admin.css"><style>body{margin:0;background:#f0f0f1;font:13px system-ui}.wrap{margin:10px 20px}@media(max-width:480px){.wrap{margin:10px}}</style></head><body><main class="wrap wpi-wrap"><div id="wpi-dashboard" class="stack" data-uibms data-theme="light" data-palette="custom" data-density="compact" data-shape="sharp" data-border="subtle" data-shadow="default" data-typography="default" data-effects="minimal" data-material="default"><?php \UIBMS\WPInternals\Admin\Settings::automation_workspace(static function()use($v,$tab){Automation::workspace($v,$tab,'fixture@example.invalid',str_repeat('e',64));},$mode!=='restricted'); ?></div></main></body></html>

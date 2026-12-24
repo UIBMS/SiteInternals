@@ -6,13 +6,13 @@ function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['allowe
 function wp_verify_nonce($nonce,$action){return $nonce==='fixture'&&$action==='wpi_navigation';}
 function wp_send_json_error($data,$status){throw new RuntimeException($data['code'],$status);}
 function wp_send_json_success($data){$GLOBALS['result']=$data;}
-require ABSPATH.'wp-internals/src/Admin/Navigation.php';
+require ABSPATH.'wp-internals/src/Admin/class-navigation.php';
 use UIBMS\WPInternals\Admin\Navigation as Nav;
 function expectNav($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 foreach(Nav::VIEWS as $v)expectNav(Nav::view(array('page'=>'wp-internals','wpi_view'=>$v))===$v,'Native view '.$v);
 expectNav(Nav::view(array('page'=>'wp-internals','wpi_select'=>array('fixture')))==='overview','Repeated GET fields');
 foreach(array(array('page'=>'plugins'),array('page'=>'wp-internals','action'=>'delete'),array('page'=>'wp-internals','wpi_view'=>array('core')),array('page'=>'wp-internals','wpi_view'=>'unknown')) as $q)expectNav(Nav::view($q)===null,'Reject non-native route');
-expectNav(Nav::directPost('settings',array('wpi_settings_action'=>'save'))&&!Nav::directPost('overview',array('wpi_settings_action'=>'save')),'Exact native direct POST route');
+expectNav(Nav::direct_post('settings',array('wpi_settings_action'=>'save'))&&!Nav::direct_post('overview',array('wpi_settings_action'=>'save')),'Exact native direct POST route');
 $allowed=true;$count=0;
 $_SERVER['HTTP_X_WPI_NAVIGATION']='1';$_SERVER['HTTP_X_WPI_NAV_NONCE']='fixture';$_SERVER['REQUEST_METHOD']='GET';$_GET=array('page'=>'wp-internals','wpi_view'=>'core');
 $render=static function()use(&$count){++$count;echo '<div id="wpi-dashboard">Fixture</div>';};

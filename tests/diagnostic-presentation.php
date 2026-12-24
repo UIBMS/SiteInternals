@@ -4,8 +4,8 @@ define('ABSPATH',__DIR__.'/');
 function __($s,$domain){return $s;}
 function size_format($v,$n){return number_format($v,$n).' B';}
 function number_format_i18n($v,$n){return number_format($v,$n);}
-require dirname(__DIR__).'/wp-internals/src/Admin/EvidenceText.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/DiagnosticPresentation.php';
+require dirname(__DIR__).'/wp-internals/src/Admin/class-evidencetext.php';
+require dirname(__DIR__).'/wp-internals/src/Admin/class-diagnosticpresentation.php';
 use UIBMS\WPInternals\Admin\EvidenceText;
 use UIBMS\WPInternals\Admin\DiagnosticPresentation;
 function verify($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg.PHP_EOL);exit(1);}}

@@ -1,7 +1,7 @@
 <?php
 // Destructive operations are permitted ONLY against this disposable CI site.
 if(!defined('ABSPATH')||!defined('WP_CLI')||!WP_CLI||getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/DatabaseMaintenance.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-databasemaintenance.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseMaintenance as Work;
 function maint($ok,$message){if(!$ok)WP_CLI::error('POL-06: '.$message);}
 function denied(callable $fn,string $code){try{$fn();}catch(RuntimeException $e){maint($e->getMessage()===$code,'Expected '.$code.', received '.$e->getMessage());return;}maint(false,'Expected denial '.$code);}

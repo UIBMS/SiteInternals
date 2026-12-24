@@ -1,9 +1,9 @@
 <?php
 /** Native MySQL/MariaDB fixture. No access to non-disposable sites. */
 if (!defined('ABSPATH')||getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')throw new RuntimeException('Disposable only');
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Monitoring/PhpStats.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Monitoring/class-phpstats.php';
 use UIBMS\WPInternals\Monitoring\PhpStats as Stats;
-Stats::excludeCurrent();
+Stats::exclude_current();
 global $wpdb,$args;
 $mode=$args[0]??'';
 $user=get_user_by('login','ci_admin');if(!$user)throw new RuntimeException('Missing admin');
@@ -63,7 +63,7 @@ try{
     $isolated=array('at'=>$base,'duration'=>42,'memory'=>2097152,'peak'=>4194304,'limit'=>268435456);
     $prior=$wpdb->num_queries;
     $started=hrtime(true);
-    wpi_passive_expect(Stats::recordIsolated($wpdb,6,$isolated)==='recorded','Isolated sampled writer');
+    wpi_passive_expect(Stats::record_isolated($wpdb,6,$isolated)==='recorded','Isolated sampled writer');
     printf("PASS: isolated selected observation including connection %.3f ms.\n",(hrtime(true)-$started)/1000000);
     wpi_passive_expect($wpdb->num_queries===$prior,'No sampled SQL on application connection');
 }finally{$wpdb->query('ROLLBACK');}

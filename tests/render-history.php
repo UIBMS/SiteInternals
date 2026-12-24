@@ -9,7 +9,7 @@ function admin_url($p=''){return 'https://example.invalid/wp-admin/'.$p;}
 function wp_date($format,$time){return (new DateTimeImmutable('@'.$time))->setTimezone(new DateTimeZone('Europe/Nicosia'))->format($format);}
 function size_format($value,$decimals){return number_format($value,$decimals).' B';}
 function number_format_i18n($v,$n){return number_format($v,$n);}
-require ABSPATH.'wp-internals/src/Admin/History.php';
+require ABSPATH.'wp-internals/src/Admin/class-history.php';
 use UIBMS\WPInternals\Admin\History;
 use UIBMS\WPInternals\History\Contract;
 use UIBMS\WPInternals\Diagnostics\Finding;

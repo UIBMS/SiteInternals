@@ -1,7 +1,8 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 // Standalone local contract fixture; no real plugin scan, DB or CI.
 define('ABSPATH',__DIR__.'/');
-require __DIR__.'/../site-internals/src/Inspector/InspectionController.php';
+require __DIR__.'/../site-internals/src/Inspector/class-inspectioncontroller.php';
 use UIBMS\WPInternals\Inspector\{InspectionController,InspectionJobStore,InspectionWorker,UnavailableWorker};
 final class Store implements InspectionJobStore {
  public $job; public $busy=false; public $calls=0; public $fail=false;

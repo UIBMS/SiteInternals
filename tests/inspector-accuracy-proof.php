@@ -6,7 +6,7 @@
  * @package Site_Internals
  */
 require __DIR__ . '/inspector-context-proof.php';
-require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/QualityRules.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/class-qualityrules.php';
 
 use UIBMS\WPInternals\Inspector\Source_Context;
 use UIBMS\WPInternals\Inspector\PHP_Compatibility;

@@ -1,7 +1,7 @@
 <?php
 // Pure collection/SQL contract test, no live database or real request traffic.
 define('ABSPATH',dirname(__DIR__).'/');define('DB_NAME','fixture');
-require ABSPATH.'wp-internals/src/Monitoring/PhpStats.php';
+require ABSPATH.'wp-internals/src/Monitoring/class-phpstats.php';
 use UIBMS\WPInternals\Monitoring\PhpStats as Stats;
 function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 check(Stats::rate('1')===1&&Stats::rate(100)===100&&Stats::rate('01')===0&&Stats::rate(array(1))===0,'Strict rate');
@@ -15,7 +15,7 @@ $o=Stats::observation(1000.0,1000.125,2097152,4194304);
 check($o===array('at'=>1000,'duration'=>125000,'memory'=>2097152,'peak'=>4194304,'limit'=>-2),'Native metrics');
 check(Stats::observation(1000,999,1,1)===null&&Stats::observation(1000,1001,2,1)===null&&Stats::observation(NAN,1000,1,1)===null,'Invalid measurements withheld');
 check(Stats::observation(1000,1000,0,0)['duration']===0,'Real zero retained');
-check(Stats::memoryLimit('256M')===268435456&&Stats::memoryLimit('-1')===-1&&Stats::memoryLimit('bad')===-2,'Same-request memory limit');
+check(Stats::memory_limit('256M')===268435456&&Stats::memory_limit('-1')===-1&&Stats::memory_limit('bad')===-2,'Same-request memory limit');
 check(count(Stats::LANES)*(Stats::SLOTS+1)===91,'Fixed 91 rows');
 $db=new class {
     public $prefix='fixture_'; public $last_error='';public $log=array();public $busy=false;public $fail=false;public $hidden=false;

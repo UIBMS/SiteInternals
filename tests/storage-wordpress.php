@@ -3,7 +3,7 @@
 if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI || getenv('WPI_DISPOSABLE_TEST_SITE') !== 'yes') {
     exit(1);
 }
-require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/Service.php';
+require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/class-service.php';
 use UIBMS\WPInternals\Diagnostics\Storage;
 use UIBMS\WPInternals\Diagnostics\Service;
 use UIBMS\WPInternals\Diagnostics\RuntimeCheck;

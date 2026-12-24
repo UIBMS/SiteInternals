@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /** Disposable real-MySQL concurrency proof. Never use a production database. */
 if(PHP_SAPI!=='cli'||!isset($argv[1])||!preg_match('/\A[0-9]{4,5}\z/D',$argv[1]))throw new RuntimeException('Supply the disposable loopback MySQL port');
 define('ABSPATH',dirname(__DIR__).'/site-internals/');
@@ -11,9 +12,9 @@ function wp_salt($scheme){return 'isolated-report-proof';}
 function current_user_can($permission){return $GLOBALS['allowed'];}
 function get_current_blog_id(){return 1;}
 function is_multisite(){return false;}
-require dirname(__DIR__).'/site-internals/src/Inspector/InspectionController.php';
-require dirname(__DIR__).'/site-internals/src/Inspector/ProgressiveInspectionController.php';
-require dirname(__DIR__).'/site-internals/src/Inspector/ParallelInspectionStore.php';
+require dirname(__DIR__).'/site-internals/src/Inspector/class-inspectioncontroller.php';
+require dirname(__DIR__).'/site-internals/src/Inspector/class-progressiveinspectioncontroller.php';
+require dirname(__DIR__).'/site-internals/src/Inspector/class-parallelinspectionstore.php';
 use UIBMS\WPInternals\Inspector\{ParallelInspectionStore,ProgressiveInspectionController,NativeProgressiveStore,FindingAssessment,QualityScore,InspectionScratch};
 function proof($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 final class FixtureDb {
@@ -73,7 +74,7 @@ $key=hash('sha256',$file);
 $score=function()use($db){return $db->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key='quality_index'");};
 $job=function()use($db,$key){return json_decode($db->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect_sessions WHERE plugin_key='$key'"),true);};
 $path=function(array $j)use($scope,$key){
-    $root=UIBMS\WPInternals\Inspector\InspectionReportStorage::pluginRoot($scope,$key,$j['report_location'],false);
+    $root=UIBMS\WPInternals\Inspector\InspectionReportStorage::plugin_root($scope,$key,$j['report_location'],false);
     return $root.'/report-'.$j['token'].'.jsonl';
 };
 $first=$finish($run('start'));$previous=$score();$j=$job();$p=$path($j);
@@ -106,7 +107,7 @@ $saved=$run('saved','',0,'all',1,'',2);
 proof($saved['code']==='incomplete'&&$saved['report']['findings']===$first['report']['findings']&&$previous===$score(),'Saved report was not actor-independent or changed score after expiry');
 proof($run('saved','',0,'all',1,'',1,2)['code']==='expired','Wrong-site report accessible');
 $stream=null;$store=new ParallelInspectionStore($db,$file);
-proof($store->exclusive(function()use($store,$file,$j,&$stream){$ref=$store->savedReport($file,'1.0',1,$j['token']);$stream=$store->downloadReport($ref);return 'ready';})==='ready','Download claim failed');
+proof($store->exclusive(function()use($store,$file,$j,&$stream){$ref=$store->saved_report($file,'1.0',1,$j['token']);$stream=$store->download_report($ref);return 'ready';})==='ready','Download claim failed');
 proof(stream_get_contents($stream['handle'],$stream['bytes'])===file_get_contents($p),'Authenticated download bytes differ');fclose($stream['handle']);
 echo "PASS: saved viewing after lease expiry, site scope, and exact streamed attachment.\n";
 $r=$run('start');$next=$job();$p2=$path($next);
@@ -130,15 +131,15 @@ $r=$verify($run('start'));$full=$job();$partialPath=$path($full);
 $prefixRows=array_slice($rows,0,3);
 $prefixBytes=strlen(implode("\n",array_slice($lines,0,3))."\n");
 $checkpoint=$full;$checkpoint['errors']=0;$checkpoint['warnings']=0;$checkpoint['report_bytes']=$prefixBytes;$checkpoint['filter_counts']=FindingAssessment::counts();
-foreach($prefixRows as $row){if($row['type']==='error')++$checkpoint['errors'];else ++$checkpoint['warnings'];foreach(array_slice(FindingAssessment::rowFilters($row),2) as $f)++$checkpoint['filter_counts'][$f];}
+foreach($prefixRows as $row){if($row['type']==='error')++$checkpoint['errors'];else ++$checkpoint['warnings'];foreach(array_slice(FindingAssessment::row_filters($row),2) as $f)++$checkpoint['filter_counts'][$f];}
 $db->query($db->prepare("UPDATE wp_fixture_uibms_wpi_inspect_sessions SET payload=%s WHERE plugin_key=%s",json_encode($checkpoint,JSON_UNESCAPED_SLASHES),$key));
 $store=new ParallelInspectionStore($db,$file);
-proof($store->exclusive(function()use($store,$full){$store->read();$store->discardReport('storage_report_io');$store->write($full);return 'ready';})==='ready','Simulated report failure could not be committed');
+proof($store->exclusive(function()use($store,$full){$store->read();$store->discard_report('storage_report_io');$store->write($full);return 'ready';})==='ready','Simulated report failure could not be committed');
 $r=$finish($r);
 proof($r['report']['retained']&&$r['report']['report_partial']&&$r['report']['observed_total']===count($rows)&&$r['report']['findings']===$prefixRows,'Partial prefix not displayed');
 $saved=$run('saved');proof($saved['report']['report_partial']&&$saved['report']['findings']===$prefixRows,'Partial prefix not retained after reload');
 $stream=null;$store=new ParallelInspectionStore($db,$file);
-proof($store->exclusive(function()use($store,$file,&$stream){$ref=$store->savedReport($file,'1.0',1);$stream=$store->downloadReport($ref);return 'ready';})==='ready','Partial download unavailable');
+proof($store->exclusive(function()use($store,$file,&$stream){$ref=$store->saved_report($file,'1.0',1);$stream=$store->download_report($ref);return 'ready';})==='ready','Partial download unavailable');
 proof($stream['partial']&&$stream['bytes']===$prefixBytes&&stream_get_contents($stream['handle'],$stream['bytes'])===substr(file_get_contents($partialPath),0,$prefixBytes),'Partial download did not match committed prefix');
 fclose($stream['handle']);
 $a=$r['report']['assessment'];$b=$first['report']['assessment'];unset($a['time'],$b['time']);proof($a===$b,'Partial report changed the rating');
@@ -147,7 +148,7 @@ $allowed=false;proof($run('saved')['code']==='storage_permission','Permission by
 echo "PASS: real permission boundary retained.\n";
 
 $other='other/fixture.php';$otherKey=hash('sha256',$other);
-$root=UIBMS\WPInternals\Inspector\InspectionReportStorage::siteRoot($scope,'wp-parent',true);
+$root=UIBMS\WPInternals\Inspector\InspectionReportStorage::site_root($scope,'wp-parent',true);
 $blocked=$root.'/plugin-'.$otherKey;
 file_put_contents($blocked,'fixture');
 $otherRun=function($op,$token='',$gen=0)use($db,$other,$target){
@@ -160,17 +161,17 @@ proof($otherJob['report_location']==='wp-temp','Failed candidate was reused inst
 for($i=0;$i<30&&$r['code']==='ready';$i++)$r=$otherRun('advance',$r['job']['token'],$r['job']['generation']);
 proof($r['code']==='incomplete'&&$r['report']['retained']&&file_get_contents($blocked)==='fixture','Fallback report failure or unsafe path modified');
 echo "PASS: unusable preferred root safely falls back to another private directory.\n";
-$otherPath=UIBMS\WPInternals\Inspector\InspectionReportStorage::pluginRoot($scope,$otherKey,'wp-temp',false).'/report-'.$otherJob['token'].'.jsonl';
+$otherPath=UIBMS\WPInternals\Inspector\InspectionReportStorage::plugin_root($scope,$otherKey,'wp-temp',false).'/report-'.$otherJob['token'].'.jsonl';
 proof(is_file($otherPath),'Fallback report missing before reset');
 // The regression: the preferred candidate is still a non-directory collision.
 $rootCollision=str_replace('\\','/',realpath(sys_get_temp_dir())).'/.uibms-wpi-reports-'.$scope;
 proof(!file_exists($rootCollision)&&!is_link($rootCollision),'Fixture root collision already exists');
 file_put_contents($rootCollision,'unrelated fixture root');
-$allowed=false;proof((new ParallelInspectionStore($db))->resetRatings()==='restricted'&&is_file($otherPath),'Unauthorized reset changed report');$allowed=true;
+$allowed=false;proof((new ParallelInspectionStore($db))->reset_ratings()==='restricted'&&is_file($otherPath),'Unauthorized reset changed report');$allowed=true;
 $active=$run('start');$beforeBusy=$score();
-proof($active['code']==='ready'&&(new ParallelInspectionStore($db))->resetRatings()==='busy'&&$score()===$beforeBusy&&is_file($otherPath),'Active inspection reset guard failed');
+proof($active['code']==='ready'&&(new ParallelInspectionStore($db))->reset_ratings()==='busy'&&$score()===$beforeBusy&&is_file($otherPath),'Active inspection reset guard failed');
 proof($run('cancel',$active['job']['token'],$active['job']['generation'])['code']==='cancelled','Could not cancel isolated fixture claim');
-$reset=(new ParallelInspectionStore($db))->resetRatings();
+$reset=(new ParallelInspectionStore($db))->reset_ratings();
 proof($reset==='reset','Explicit isolated reset did not clean up JSONL reports: '.$reset);
 proof(is_file($blocked)&&file_get_contents($blocked)==='fixture'&&file_get_contents($rootCollision)==='unrelated fixture root','Unrelated candidate collision modified');
 unlink($blocked);unlink($rootCollision);
@@ -183,10 +184,10 @@ $next=$finish($run('start'));$nextPath=$path($job());
 proof($next['report']['retained']&&is_file($nextPath),'New inspection did not work after reset');
 // A malformed entry at an actual report filename must never be traversed or deleted.
 $unsafe=dirname($nextPath).'/report-'.str_repeat('f',64).'.jsonl';mkdir($unsafe);
-proof((new ParallelInspectionStore($db))->resetRatings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
+proof((new ParallelInspectionStore($db))->reset_ratings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
 proof($run('start')['code']==='reset_pending','Incomplete verified cleanup did not retain reset gate');
 rmdir($unsafe);
-proof((new ParallelInspectionStore($db))->resetRatings()==='reset'&&(new ParallelInspectionStore($db))->resetRatings()==='reset','Interrupted or repeated reset failed');
+proof((new ParallelInspectionStore($db))->reset_ratings()==='reset'&&(new ParallelInspectionStore($db))->reset_ratings()==='reset','Interrupted or repeated reset failed');
 echo "PASS: unsafe report entry preserved; other verified reports removed; pending reset recovers and is idempotent.\n";
 
 
@@ -203,7 +204,7 @@ try{
     proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work WHERE kind=2")===0,'MySQL contains finding rows');
 }finally{rmdir($p);}
 echo "PASS: automatic private-location recovery through real MySQL checkpoint, same token and identical report.\n";
-proof((new ParallelInspectionStore($db))->resetRatings()==='reset','Isolated cleanup failed');
+proof((new ParallelInspectionStore($db))->reset_ratings()==='reset','Isolated cleanup failed');
 
 // Commit a synthetic classified row, then force a real write denial while
 // leaving its committed bytes readable. Exercise the exact production store API.
@@ -213,7 +214,7 @@ $appendOne=function(array $finding)use($db,$file){
     return $store->exclusive(function()use($store,$finding){
         $j=$store->read();$store->append($j['token'],2,[$finding]);
         ++$j[$finding['type']==='error'?'errors':'warnings'];
-        foreach(array_slice(FindingAssessment::rowFilters($finding),2) as $filter)++$j['filter_counts'][$filter];
+        foreach(array_slice(FindingAssessment::row_filters($finding),2) as $filter)++$j['filter_counts'][$filter];
         $store->write($j);return 'ready';
     });
 };
@@ -234,5 +235,5 @@ try{
     proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work WHERE kind=2")===0,'MySQL contains finding rows');
 }finally{chmod($sourcePath,0600);}
 proof($run('cancel',$after['token'],$after['generation'])['code']==='cancelled','Synthetic job cleanup failed');
-proof((new ParallelInspectionStore($db))->resetRatings()==='reset','Relocation cleanup failed');
+proof((new ParallelInspectionStore($db))->reset_ratings()==='reset','Relocation cleanup failed');
 echo "PASS: actual write denial on a nonempty committed report recovered to a private alternate location; both rows persisted without SQL findings.\n";

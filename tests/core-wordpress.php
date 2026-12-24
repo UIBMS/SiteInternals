@@ -1,8 +1,8 @@
 <?php
 // Verify actual records created by authenticated HTTP requests in a disposable site.
 if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI || getenv('WPI_DISPOSABLE_TEST_SITE') !== 'yes') { exit(1); }
-require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/Service.php';
-require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/Core.php';
+require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/class-service.php';
+require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/class-corecheck.php';
 use UIBMS\WPInternals\Diagnostics\Service;
 use UIBMS\WPInternals\Diagnostics\CoreCheck;
 use UIBMS\WPInternals\Diagnostics\CoreIntegrityCheck;

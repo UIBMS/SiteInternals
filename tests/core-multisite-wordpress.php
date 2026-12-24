@@ -3,8 +3,8 @@
 if (getenv('WPI_DISPOSABLE_TEST_SITE') !== 'yes' || !defined('WP_CLI') || !WP_CLI || !is_multisite()) {
     throw new RuntimeException('Disposable multisite required');
 }
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/Service.php';
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/CoreWorkflow.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-service.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-coreworkflow.php';
 use UIBMS\WPInternals\Diagnostics\CoreAccess;
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
 use UIBMS\WPInternals\Diagnostics\CoreWorkflow;

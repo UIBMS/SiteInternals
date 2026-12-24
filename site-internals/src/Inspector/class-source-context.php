@@ -521,7 +521,9 @@ final class Source_Context {
 		return false;
 	}
 
-	/** Index only unconditional global functions; return proof requires one exact parameter and one return. */
+	/**
+	 * Index only unconditional global functions; return proof requires one exact parameter and one return.
+	 */
 	private function index_functions(): void {
 		$counts       = array();
 		$class_counts = array();
@@ -908,7 +910,9 @@ final class Source_Context {
 		return $count && $count === $args ? 'wp_prepared_query' : null;
 	}
 
-	/** Recognize named WordPress callback registrations. Registration never proves authorization. */
+	/**
+	 * Recognize named WordPress callback registrations. Registration never proves authorization.
+	 */
 	private function index_callbacks(): void {
 		foreach ( $this->parts as $i => $part ) {
 			if ( ! in_array( strtolower( $part ), array( 'add_action', 'add_filter', 'register_rest_route' ), true ) || '(' !== ( $this->parts[ $i + 1 ] ?? '' ) || ! isset( $this->pairs[ $i + 1 ] ) ) {

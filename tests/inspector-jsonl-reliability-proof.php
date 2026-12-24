@@ -1,11 +1,12 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /**
  * Isolated JSONL integrity, large-volume and relocation regression.
  * No WordPress site or database is used.
  */
 define( 'ABSPATH', __DIR__ );
 function wp_salt( $scheme ) { return 'isolated-batch4-proof'; }
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/InspectionJsonlReport.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-inspectionjsonlreport.php';
 use UIBMS\WPInternals\Inspector\InspectionJsonlReport;
 use UIBMS\WPInternals\Inspector\InspectionScratch;
 use UIBMS\WPInternals\Inspector\InspectionReportFailure;
@@ -21,7 +22,7 @@ function commit_rows( InspectionJsonlReport $report, array &$job, array $rows ):
 	$report->append( $rows );
 	foreach ( $rows as $row ) {
 		++$job[ 'error' === $row['type'] ? 'errors' : 'warnings' ];
-		foreach ( array_slice( FindingAssessment::rowFilters( $row ), 2 ) as $filter ) {
+		foreach ( array_slice( FindingAssessment::row_filters( $row ), 2 ) as $filter ) {
 			++$job['filter_counts'][ $filter ];
 		}
 	}
@@ -116,7 +117,7 @@ try {
 	}
 	$report->close();
 	$report = new InspectionJsonlReport( $roots[1], $job );
-	$report->checkCommitted();
+	$report->check_committed();
 	$report->close();
 	echo "PASS: $total findings, $checkpoint committed bytes, oversized rows, UTF-8 preservation, signed paging, complete download, relocation and rollback\n";
 } finally {

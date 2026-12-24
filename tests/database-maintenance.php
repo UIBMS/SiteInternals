@@ -7,7 +7,7 @@ function wp_die($message,$title='',$args=array()){throw new RuntimeException('de
 function esc_html($s){return htmlspecialchars($s,ENT_QUOTES);}
 function __($s,$domain){return $s;}
 function check_admin_referer($action,$key){throw new RuntimeException('nonce',403);}
-require ABSPATH.'wp-internals/src/Admin/DatabaseMaintenanceView.php';
+require ABSPATH.'wp-internals/src/Admin/class-databasemaintenanceview.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseMaintenance as Work;
 use UIBMS\WPInternals\Admin\DatabaseMaintenanceView as View;
 function dm($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
@@ -34,12 +34,12 @@ dm(Work::selection(array('operation'=>'orphan_relationships','cursor'=>'100:12')
 dm(Work::BATCH===8&&Work::WINDOW===128&&Work::DETAIL_CAP===24&&Work::TTL===300,'Bounded preview');
 $ok=array('Table'=>'ci.links','Op'=>'optimize','Msg_type'=>'status','Msg_text'=>'OK');
 $note=array('Table'=>'ci.links','Op'=>'optimize','Msg_type'=>'note','Msg_text'=>'Table does not support optimize, doing recreate + analyze instead');
-dm(Work::classifyTable(array($note,$ok),'optimize')===array('ok'=>true,'corruption'=>false),'Native note plus OK');
+dm(Work::classify_table(array($note,$ok),'optimize')===array('ok'=>true,'corruption'=>false),'Native note plus OK');
 $warn=$ok;$warn['Msg_type']='warning';$warn['Msg_text']='PRIVATE_DETAIL';
-dm(!Work::classifyTable(array($ok,$warn),'optimize')['ok'],'Warning not success');
+dm(!Work::classify_table(array($ok,$warn),'optimize')['ok'],'Warning not success');
 $bad=array('Table'=>'ci.links','Op'=>'check','Msg_type'=>'error','Msg_text'=>'Table is marked as crashed');
-dm(Work::classifyTable(array($bad),'check')===array('ok'=>false,'corruption'=>true),'Corruption indication, no raw error');
+dm(Work::classify_table(array($bad),'check')===array('ok'=>false,'corruption'=>true),'Corruption indication, no raw error');
 $bad['Msg_text']='Access denied';
-dm(!Work::classifyTable(array($bad),'check')['corruption'],'Denied is not corruption');
-dm(!Work::classifyTable(array(),'check')['ok']&&!Work::classifyTable(array($ok),'repair')['ok'],'Missing/wrong operation not success');
+dm(!Work::classify_table(array($bad),'check')['corruption'],'Denied is not corruption');
+dm(!Work::classify_table(array(),'check')['ok']&&!Work::classify_table(array($ok),'repair')['ok'],'Missing/wrong operation not success');
 echo "PASS: POL-06 restricted route, exact selection, bounded preview, native table result and repair evidence classification.\n";
