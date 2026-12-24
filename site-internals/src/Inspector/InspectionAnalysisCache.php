@@ -55,8 +55,8 @@ final class InspectionAnalysisCache
 			];
 		} catch ( \Throwable $e ) {
 			return null;}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
 		finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
 			if (is_resource( $h ))@fclose( $h );}
 	}
 	public function put( string $key, array $facts, array $rows ): void
@@ -81,8 +81,8 @@ final class InspectionAnalysisCache
 			@fwrite( $h,$bytes );@fflush( $h );
 		} catch ( \Throwable $e ) {
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
 		finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
 			if (is_resource( $h ))@fclose( $h );}
 	}
 	/** Explicit reset: only known disposable cache slots. Reject unsafe paths. */
@@ -109,8 +109,8 @@ final class InspectionAnalysisCache
 			if ( ! preg_match( '/\A[a-f0-9]{3}\.json\z/D',$name ))continue;
 			$path = $this->dir . '/' . $name;$modified = @filemtime( $path );
 			if ($modified === false || $modified + self::TTL > time())continue;
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.unlink_unlink -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
 			try {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.unlink_unlink -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
 				$h = InspectionScratch::open( $path,false );@fclose( $h );if (@unlink( $path ) && ++$removed >= 512)return false;} catch ( \Throwable $e ) {
 				}
 		}

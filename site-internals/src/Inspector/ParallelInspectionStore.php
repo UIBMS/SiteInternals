@@ -63,7 +63,8 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 			try {
 				$this->spool = $this->jsonlJob( $this->job ) ? $this->jsonl( $this->job ) : new InspectionFindingFiles( $this->root(),$token,$this->job );} catch ( InspectionWorkerFailure $e ) {
 				throw $e;} catch ( \Throwable $e ) {
-					throw InspectionStorageFailure::report( $e );}
+					$failure = InspectionStorageFailure::report( $e );
+					throw $failure;}
 		}
 		return $this->spool;
 	}
@@ -195,14 +196,16 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 		];
 		try {
 			return $this->jsonl( $job )->slice( $filter,$offset,$size,$cursor );} catch ( \Throwable $e ) {
-			throw InspectionStorageFailure::report( $e );}
+			$failure = InspectionStorageFailure::report( $e );
+			throw $failure;}
 	}
 	public function downloadReport( array $job ): array
 	{
 		$this->guard();
 		try {
 			return $this->jsonl( $job )->download() + ['partial' => ($job['report_partial'] ?? false) === true];} catch ( \Throwable $e ) {
-			throw InspectionStorageFailure::report( $e );}
+			$failure = InspectionStorageFailure::report( $e );
+			throw $failure;}
 	}
 	private function pruneJsonl( array $keep ): void
 	{
@@ -265,24 +268,36 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 	{
 		try {
 			$r = $this->db->query( $sql );} catch ( \mysqli_sql_exception $e ) {
-			throw InspectionStorageFailure::database( $e->getMessage(),(int)$e->getCode() );}
-			if ($r === false || $this->db->last_error !== '')throw InspectionStorageFailure::database( (string)$this->db->last_error );
+			$failure = InspectionStorageFailure::database( $e->getMessage(),(int)$e->getCode() );
+			throw $failure;}
+			if ( $r === false || $this->db->last_error !== '' ) {
+				$failure = InspectionStorageFailure::database( (string)$this->db->last_error );
+				throw $failure;
+			}
 			return (int)$r;
 	}
 	private function rows( string $sql ): array
 	{
 		try {
 			$r = $this->db->get_results( $sql,ARRAY_A );} catch ( \mysqli_sql_exception $e ) {
-			throw InspectionStorageFailure::database( $e->getMessage(),(int)$e->getCode() );}
-			if ( ! is_array( $r ) || $this->db->last_error !== '')throw InspectionStorageFailure::database( (string)$this->db->last_error );
+			$failure = InspectionStorageFailure::database( $e->getMessage(),(int)$e->getCode() );
+			throw $failure;}
+			if ( ! is_array( $r ) || $this->db->last_error !== '' ) {
+				$failure = InspectionStorageFailure::database( (string)$this->db->last_error );
+				throw $failure;
+			}
 			return $r;
 	}
 	private function scalar( string $sql )
 	{
 		try {
 			$r = $this->db->get_var( $sql );} catch ( \mysqli_sql_exception $e ) {
-			throw InspectionStorageFailure::database( $e->getMessage(),(int)$e->getCode() );}
-			if ($this->db->last_error !== '')throw InspectionStorageFailure::database( (string)$this->db->last_error );
+			$failure = InspectionStorageFailure::database( $e->getMessage(),(int)$e->getCode() );
+			throw $failure;}
+			if ( $this->db->last_error !== '' ) {
+				$failure = InspectionStorageFailure::database( (string)$this->db->last_error );
+				throw $failure;
+			}
 			return $r;
 	}
 	private function guard(): void
@@ -312,7 +327,16 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 	private function confirmedHash( string $expected, $actual, string $reason ): void
 	{
 		$this->guard();
-		if ( ! is_string( $actual ) || ! hash_equals( hash( 'sha256',$expected ),strtolower( $actual ) ))throw new InspectionStorageFailure( $reason );
+		if ( ! is_string( $actual ) || ! hash_equals( hash( 'sha256',$expected ),strtolower( $actual ) ) ) {
+			switch ( $reason ) {
+				case 'storage_rating':
+					throw new InspectionStorageFailure( 'storage_rating' );
+				case 'storage_session':
+					throw new InspectionStorageFailure( 'storage_session' );
+				default:
+					throw new InspectionStorageFailure( 'storage_database' );
+			}
+		}
 	}
 
     /** Create only missing tables; DDL must never run inside the work transaction. */
@@ -674,6 +698,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 			$spool = $this->spool( $token );return $spool instanceof InspectionJsonlReport ? $spool->slice( $filter,$offset,$size )['rows'] : $spool->page( $filter,$offset,$size );} catch ( InspectionWorkerFailure $e ) {
 			throw $e;} catch ( InspectionStorageFailure $e ) {
 				throw $e;} catch ( \Throwable $e ) {
-				throw InspectionStorageFailure::report( $e );}
+				$failure = InspectionStorageFailure::report( $e );
+				throw $failure;}
 	}
 }

@@ -50,8 +50,8 @@ final class InspectionScratch
 	public static function directory( string $path, bool $create = true ): string
 	{
 		clearstatcache( true,$path );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create the private local directory atomically with mode 0700 before validating it.
-        if ( ! file_exists( $path ) && ! is_link( $path ) && $create ) {
+		if ( ! file_exists( $path ) && ! is_link( $path ) && $create ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create the private local directory atomically with mode 0700 before validating it.
 			if ( ! @mkdir( $path,0700 ) && ! is_dir( $path ))throw new \RuntimeException( 'Private directory unavailable' );}
 		$stat = @lstat( $path );$real = realpath( $path );
 		if ( ! $stat || ($stat['mode'] & 0170000) !== 0040000 || is_link( $path ) || ! is_string( $real ) || self::canonical( $real ) !== self::canonical( $path ) ||
@@ -65,8 +65,8 @@ final class InspectionScratch
 		clearstatcache( true,$path );$stat = @lstat( $path );
 		if ( $stat === false ) {
 			if ( ! $create || ! $write || is_link( $path ))throw new \RuntimeException( 'Missing private file' );
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
-            $old = umask( 0077 );try {
+			$old = umask( 0077 );try {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
 				$handle = @fopen( $path,'x+b' );} finally {
 				umask( $old );}
 		} else {

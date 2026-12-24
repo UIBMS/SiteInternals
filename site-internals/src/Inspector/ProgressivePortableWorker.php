@@ -136,12 +136,12 @@ final class ProgressivePortableWorker
 		try {
 			$start = fstat( $handle );self::need( is_array( $start ) && self::meta( $start ) === $e['meta'],'stale' );
 			$size = $full ? $e['meta']['size'] : min( $e['meta']['size'],self::HEADER_BYTES );$data = '';
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
-            while ( strlen( $data ) < $size ) {
+			while ( strlen( $data ) < $size ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
 				$x = fread( $handle,min( self::READ_CHUNK_BYTES,$size - strlen( $data ) ) );self::need( is_string( $x ) && $x !== '','stale' );$data .= $x;}
 			$end = fstat( $handle );self::need( is_array( $end ) && self::meta( $end ) === $e['meta'],'stale' );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
-        } finally {
+		} finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
 			fclose( $handle );}
 		self::need( self::canonical( $p ) && ($s = FS::stat( $p )) !== null && self::meta( $s ) === $e['meta'],'stale' );return $data;
 	}
