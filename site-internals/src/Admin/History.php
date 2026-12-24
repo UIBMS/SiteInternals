@@ -21,13 +21,12 @@ final class History
 {
     private static function t(string $s): string {return TextCatalog::get($s);}
     private static function e($s): void {echo esc_html((string)$s);}
-    private const AREAS=array('core'=>'WordPress','database'=>'Database','runtime'=>'PHP','components'=>'Themes & Plugins','health'=>'Site Health');
+    private const AREAS=array('core'=>'WordPress','database'=>'Database','runtime'=>'PHP','health'=>'Site Health');
     private const LANES=array('manual_web'=>'Manual web','manual_cli'=>'Manual WP-CLI','scheduled_cron'=>'Scheduled WP-Cron',
         'scheduled_cli'=>'Scheduled WP-CLI','legacy'=>'Legacy / unclassified');
     private const RANGES=array('24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','retained'=>'All retained observations');
     public static function title(string $id): string
     {
-        if(strpos($id,'components.')===0){require_once __DIR__.'/ComponentText.php';return ComponentText::title($id);}
         if(strpos($id,'runtime.')===0)return RuntimeText::title($id);
         if(strpos($id,'database.')===0)return DatabaseText::title($id);
         if(strpos($id,'health.')===0)return HealthText::title($id);

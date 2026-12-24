@@ -1188,8 +1188,8 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.129", "Expected PC-14 Plugin Check remediation release.")
-    prior_versions = ("0.0.128",)
+    require(TARGET == "0.0.130", "Expected Plugins & Themes cleanup release.")
+    prior_versions = ("0.0.129",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()
     c.login()
@@ -1260,12 +1260,17 @@ def main():
             require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/site-internals/assets/" + folder + "/" + filename,
                     "Unexpected asset path.")
             require(hashlib.sha256(c.request(link)).hexdigest() == expected_assets[filename], "Deployed asset differs from reviewed archive.")
-        for view in ("overview", "database", "runtime", "components", "health", "site_info", "infrastructure", "frontend", "findings", "settings"):
+        for view in ("overview", "database", "runtime", "plugins", "health", "site_info", "infrastructure", "frontend", "findings", "settings"):
             other_raw = c.request(base + "&wpi_view=" + view)
             other = Page(other_raw)
             require(other.ids.get("wpi-dashboard", {}).get("data-wpi-view") == view
                     and other.ids.get("wpi-dashboard", {}).get("data-wpi-version") == display_version
                     and b'class="panel wpi-core-overview"' not in other_raw and "wpi-core-baseline" not in other.ids, "Unexpected other view or Core layout leak.")
+            if version == TARGET and view == "overview":
+                require(b'data-overview-card="plugins"' in other_raw
+                        and b'data-overview-card="components"' not in other_raw
+                        and b'data-wpi-nav-key="components"' not in other_raw,
+                        "Overview Plugins card or retired components navigation cleanup not confirmed.")
             if version == TARGET:
                 if view == "frontend":
                     require("wpi-frontend" in other.ids and "wpi-frontend-page" in other.ids and b"wpi-frontend-toolbar" in other_raw and b"data-frontend-inventory" not in other_raw,
@@ -1299,6 +1304,14 @@ def main():
                             "Frontend presentation leaked into another view.")
             require("wpi-core-optimization" not in other.ids and "wp-internals-optimization-js" not in other.ids and "wp-internals-optimization-policies-js" not in other.ids and "wpi-policy-optimization" not in other.ids, "Optimization presentation leaked into another view.")
         if version == TARGET:
+            alias_raw = c.request(base + "&wpi_view=components", stage="Read-only retired components alias")
+            alias = Page(alias_raw)
+            require(alias.ids.get("wpi-dashboard", {}).get("data-wpi-view") == "plugins"
+                    and alias.ids.get("wpi-dashboard", {}).get("data-wpi-version") == display_version
+                    and "wpi-plugin-management" in alias.ids
+                    and "wpi-components" not in alias.ids
+                    and b'data-wpi-nav-key="components"' not in alias_raw,
+                    "Retired components view did not alias cleanly to Plugins.")
             report_raw = c.request(base + "&wpi_view=report")
             report = Page(report_raw)
             require(report.ids.get("wpi-dashboard",{}).get("data-wpi-view")=="report"
@@ -1306,7 +1319,8 @@ def main():
                     and "wpi-full-report" in report.ids
                     and b'name="action" value="wpi_full_report"' in report_raw
                     and b'name="wpi_report_nonce"' in report_raw
-                    and report_raw.count(b'name="wpi_sections[]"')==13
+                    and report_raw.count(b'name="wpi_sections[]"')==12
+                    and b'value="components"' not in report_raw
                     and b'value="security"' in report_raw
                     and all(b'value="'+f+b'"' in report_raw for f in (b"pdf",b"html",b"csv",b"json"))
                     and b'data-wpi-report-count' in report_raw

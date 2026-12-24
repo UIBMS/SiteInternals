@@ -22,8 +22,7 @@ final class CoreAccess
         if (!current_user_can('manage_options')) return false;
         $id = $row['check_id'] ?? '';
         if (is_string($id)&&strpos($id,'components.')===0) {
-            require_once __DIR__.'/ComponentAccess.php';
-            return ComponentAccess::allowed($id);
+            return false;
         }
         if (($row['source'] ?? '') === 'core_security_audit' &&
             (!current_user_can('list_users') || !self::network())) return false;

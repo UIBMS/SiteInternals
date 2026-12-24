@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.129
+Stable tag: 0.0.130
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,10 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.130 =
+* Retire the legacy Plugins & Themes diagnostic page (`wpi_view=components`), its exclusive admin/diagnostic classes, batch advisory script, and unused component CSS while preserving every WordPress Plugins page (`wpi_view=plugins`), vulnerability check, custom asset path, and Plugin Inspector function.
+* Repoint the Overview card, Site Information link, and legacy `wpi_view=components` bookmarks to WordPress Plugins (`wpi_view=plugins`). Existing database tables and schema version compatibility remain intact on upgrade.
 
 = 0.0.129 =
 * Resolve all 20 official WordPress Plugin Check errors introduced in 0.0.128: add missing translators comment in PluginQuality, realign existing justified phpcs:ignore comments shifted by formatting in Inspector filesystem helpers, and use pre-constructed safe exception objects / literal allowlisted reasons in ParallelInspectionStore. No scoring, storage, permission or runtime behavior changes.
