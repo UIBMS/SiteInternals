@@ -171,6 +171,7 @@ final class ProgressivePortableWorker
         if(strpos($e['path'],'/')===false&&self::header($data,'Plugin Name')!==''){
             self::need($e['path']===basename($target['main'])&&self::header($data,'Version')===$target['version'],'stale');$job['main_seen']=true;
             self::need(PHP_Compatibility::version_id(self::header($data,'Requires PHP'))===($job['php_minimum']??null),'stale');
+            self::need( PHP_Compatibility::wp_version_id( self::header( $data, 'Requires at least' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
         }
         if(!$fits){
             // Never drop findings already committed for an interrupted file: a later request can try again with sufficient memory.
@@ -182,7 +183,7 @@ final class ProgressivePortableWorker
         // Cross-file proofs depend on other source digests, not just this file.
         // Never reuse a classified result for a file containing an include or require.
         if(false!==stripos($data,'require')||false!==stripos($data,'include'))$cache=null;
-        $key=InspectionAnalysisCache::key($job['file'],$e['path'],$digest,$job['php_minimum']??null);
+        $key=InspectionAnalysisCache::key($job['file'],$e['path'],$digest,$job['php_minimum']??null,$job['wp_minimum']??null);
         $cached=$cache?$cache->get($key,$e['path']):null;
         if($cached!==null){$facts=$cached['facts'];$findings=$cached['rows'];++$job['cache_hits'];}
         else{
@@ -195,7 +196,7 @@ final class ProgressivePortableWorker
                 if(!$facts['syntax'])$findings=array_merge($findings,NativeStandards::inspect($data,$e['path']));
                 $context=new Source_Context($data,function(string $relative)use($target,&$e,$job){return $this->dependency_summary($target,$e,$job,$relative);});
                 $minimum=$job['php_minimum']??null;
-                $findings=array_merge($findings,PHP_Compatibility::inspect($context,$e['path'],$minimum));
+                $findings=array_merge($findings,PHP_Compatibility::inspect($context,$e['path'],$minimum,$job['wp_minimum']??null));
                 $facts['context_checked']=!$facts['syntax'];
                 $facts['compatibility_checked']=$minimum!==null;
                 $findings=FindingAssessment::classify($data,$findings,$context);
@@ -237,6 +238,7 @@ final class ProgressivePortableWorker
     public function advance(array $target,array &$job,ProgressiveWorkStore $store): void
     {
         self::need(PHP_Compatibility::version_id((string)($target['requires_php']??''))===($job['php_minimum']??null),'stale');
+        self::need( PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
         // Report active PHP scan time, excluding pauses, cleanup and final verification.
         $started=hrtime(true);$scanning=$job['phase']==='scan';
         try{
