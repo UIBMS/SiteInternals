@@ -57,22 +57,26 @@ jobs:
               }
               arsort($counts);echo 'TOTAL '.$total.PHP_EOL;foreach(array_slice($counts,0,35,true) as $id=>$n)echo $id.' '.$n.PHP_EOL;
           }
-          audit($root,$vendor);
+          if (($argv[1]??'audit')==='audit'){audit($root,$vendor);exit;}
           $config=config($vendor,true);$rules=new PHP_CodeSniffer\Ruleset($config);
           foreach(glob('site-internals/src/Inspector/*.php') as $path){
+              if(in_array(basename($path),['class-source-context.php','class-php-compatibility.php','QualityScore.php','InspectionTarget.php'],true))continue;
               $original=file_get_contents($path);
               $file=new PHP_CodeSniffer\Files\File(realpath($path),$rules,$config);$file->setContent($original);$file->process();
-              if($file->getFixableCount()&&$file->fixer->fixFile()){
+              echo 'FIXABLE '.basename($path).' '.$file->getFixableCount().PHP_EOL;
+              if($file->getFixableCount()){
+                  $file->fixer->fixFile();
                   $fixed=$file->fixer->getContents();
                   try {if(tokens($fixed)===tokens($original)){file_put_contents($path,$fixed);echo 'TOKEN IDENTICAL '.basename($path).PHP_EOL;}else echo 'SKIPPED TOKEN CHANGE '.basename($path).PHP_EOL;} catch(Throwable $e){echo 'SKIPPED PARSE '.basename($path).PHP_EOL;}
               }
               $file->cleanUp();
           }
-          echo 'AFTER WHITESPACE ONLY PROPOSAL'.PHP_EOL;
-          audit($root,$vendor);
           
           PHP
-          php /tmp/pci-wpcs.php
+          php /tmp/pci-wpcs.php audit
+          php /tmp/pci-wpcs.php fix
+          echo 'AFTER WHITESPACE ONLY PROPOSAL'
+          php /tmp/pci-wpcs.php audit
           git diff --check -- site-internals/src/Inspector
           git diff --binary -- site-internals/src/Inspector > /tmp/inspector-format.patch
           echo "FORMATTING_PATCH_BEGIN"
