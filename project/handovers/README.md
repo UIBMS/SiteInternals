@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-24 | PCI-MODEL-32 | [Mobile presentation refinements and scoring model 3.2](PCI-MODEL-32-2026-12-24.md) |
 | 2026-12-24 | PCI-DESIGN | [Responsive Inspector and quality presentation, verified demo promotion](PCI-DESIGN-2026-12-24.md) |
 | 2026-12-23 | PCI-RESET-HISTORY | [Historical inspection reset correction and deployment checkpoint](PCI-RESET-HISTORY-2026-12-23.md) |
 | 2026-12-23 | PCI-RESET | [Inspector reset and private JSONL cleanup](PCI-RESET-2026-12-23.md) |
