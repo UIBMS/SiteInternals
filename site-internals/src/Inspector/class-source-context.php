@@ -220,6 +220,47 @@ final class Source_Context {
 	}
 
 	/**
+	 * Match a delimiter without accessing or evaluating the inspected source.
+	 *
+	 * @param int $index Token index.
+	 * @return int Matching token, or -1.
+	 */
+	public function matching( int $index ): int {
+		return $this->pairs[ $index ] ?? -1;
+	}
+
+	/**
+	 * Enclosing delimiter.
+	 *
+	 * @param int $index Token index.
+	 * @return int Enclosing token, or -1.
+	 */
+	public function parent( int $index ): int {
+		return $this->parents[ $index ] ?? -1;
+	}
+
+	/**
+	 * Whether a token is a direct member of a declared type.
+	 *
+	 * @param int $index Token index.
+	 * @return bool Direct member.
+	 */
+	public function type_member( int $index ): bool {
+		return isset( $this->type_bodies[ $this->parents[ $index ] ?? -1 ] );
+	}
+
+	/**
+	 * Candidate native function name, resolving explicit simple imports only.
+	 *
+	 * @param string $name Lexical name.
+	 * @return string Candidate function name.
+	 */
+	public function candidate_name( string $name ): string {
+		$name = strtolower( $name );
+		return $this->function_imports[ $name ] ?? ltrim( $name, '\\' );
+	}
+
+	/**
 	 * Scanner observation.
 	 *
 	 * @param array $row Scanner observation.
@@ -255,11 +296,12 @@ final class Source_Context {
 	/**
 	 * Match a complete direct call, with all arguments split at the correct depth.
 	 *
-	 * @param int $start Start token.
-	 * @param int $end   Exclusive end token.
+	 * @param int  $start           Start token.
+	 * @param int  $end             Exclusive end token.
+	 * @param bool $allow_reference Allow first-class callable references for compatibility analysis.
 	 * @return array|null Call description.
 	 */
-	public function call( int $start, int $end ): ?array {
+	public function call( int $start, int $end, bool $allow_reference = false ): ?array {
 		$name = $this->parts[ $start ] ?? '';
 		$open = $start + 1;
 		if ( '\\' === $name ) {
@@ -290,7 +332,7 @@ final class Source_Context {
 		if ( $from < $end - 1 ) {
 			$args[] = array( $from, $end - 1 );
 		}
-		if ( 1 === count( $args ) && $args[0][1] === $args[0][0] + 1 && '...' === $this->parts[ $args[0][0] ] ) {
+		if ( ! $allow_reference && 1 === count( $args ) && $args[0][1] === $args[0][0] + 1 && '...' === $this->parts[ $args[0][0] ] ) {
 			return null;
 		}
 		return array(
@@ -1023,15 +1065,16 @@ final class Source_Context {
 	/**
 	 * Function name start.
 	 *
-	 * @param int $index Function name start.
+	 * @param int  $index           Function name start.
+	 * @param bool $allow_reference Allow first-class callable references for compatibility analysis.
 	 * @return array|null Direct call span.
 	 */
-	public function call_at( int $index ): ?array {
+	public function call_at( int $index, bool $allow_reference = false ): ?array {
 		$start = '\\' === ( $this->parts[ $index - 1 ] ?? '' ) ? $index - 1 : $index;
 		if ( in_array( $this->parts[ $start - 1 ] ?? '', array( '->', '::', '?->', 'function', 'new', '&' ), true ) || '(' !== ( $this->parts[ $index + 1 ] ?? '' ) || ! isset( $this->pairs[ $index + 1 ] ) ) {
 			return null;
 		}
-		return $this->call( $start, $this->pairs[ $index + 1 ] + 1 );
+		return $this->call( $start, $this->pairs[ $index + 1 ] + 1, $allow_reference );
 	}
 
 	/**
@@ -1051,6 +1094,33 @@ final class Source_Context {
 		$call = $this->call_at( $index );
 		$name = $call ? $this->global_name( $call ) : null;
 		return ( 'serialize' === $name && ! isset( $this->functions['hash'] ) ) || ( 'base64_decode' === $name && ! isset( $this->functions['unpack'] ) );
+	}
+
+	/**
+	 * Test a monotonic integer comparison without evaluating inspected code.
+	 *
+	 * @param string $operator Comparison operator.
+	 * @param int    $boundary Literal PHP_VERSION_ID boundary.
+	 * @param int    $minimum Introduction or removal version.
+	 * @param bool   $before  Whether the API is removed at the boundary.
+	 * @return bool Proven version range.
+	 */
+	private static function version_bound( string $operator, int $boundary, int $minimum, bool $before ): bool {
+		if ( $before ) {
+			return ( '<' === $operator && $boundary <= $minimum ) || ( '<=' === $operator && $boundary < $minimum );
+		}
+		return ( '>=' === $operator && $boundary >= $minimum ) || ( '>' === $operator && $boundary >= $minimum - 1 );
+	}
+
+	/**
+	 * Resolve only an exact global version constant on either PHP tokenizer.
+	 *
+	 * @param array  $parts Exact constant tokens.
+	 * @param string $name  Built-in PHP constant.
+	 * @return bool Whether the constant is unambiguous.
+	 */
+	private function version_constant( array $parts, string $name ): bool {
+		return array( '\\', $name ) === $parts || array( '\\' . $name ) === $parts || ( ! $this->qualified_only && array( $name ) === $parts );
 	}
 
 	/**
@@ -1076,7 +1146,7 @@ final class Source_Context {
 			}
 			$a         = $open + 1;
 			$condition = array_slice( $this->parts, $a, $end - $a );
-			if ( ! $this->qualified_only && 3 === count( $condition ) && 'PHP_VERSION_ID' === $condition[0] && T_LNUMBER === $this->id( $a + 2 ) && preg_match( '/\A[1-9][0-9]{4,5}\z/D', $condition[2] ) && ( $before_version ? ( '<' === $condition[1] && (int) $condition[2] <= $minimum ) : ( '>=' === $condition[1] && (int) $condition[2] >= $minimum ) ) ) {
+			if ( count( $condition ) >= 3 && $this->version_constant( array_slice( $condition, 0, -2 ), 'PHP_VERSION_ID' ) && T_LNUMBER === $this->id( $end - 1 ) && preg_match( '/\A[1-9][0-9]{4,5}\z/D', $this->parts[ $end - 1 ] ) && self::version_bound( $this->parts[ $end - 2 ], (int) $this->parts[ $end - 1 ], $minimum, $before_version ) ) {
 				return true;
 			}
 			$call = $this->call( $a, $end );
@@ -1086,9 +1156,9 @@ final class Source_Context {
 			if ( $call && 'version_compare' === $this->global_name( $call ) && 3 === count( $call['args'] ) ) {
 				$args    = $call['args'];
 				$version = $this->range_literal( $args[1] );
-				if ( ! $this->qualified_only && $args[0][1] === $args[0][0] + 1 && 'PHP_VERSION' === $this->parts[ $args[0][0] ] && is_string( $version ) && preg_match( '/\A(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\z/D', $version, $m ) ) {
+				if ( $this->version_constant( array_slice( $this->parts, $args[0][0], $args[0][1] - $args[0][0] ), 'PHP_VERSION' ) && is_string( $version ) && preg_match( '/\A(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\z/D', $version, $m ) ) {
 					$version_id = 10000 * (int) $m[1] + 100 * (int) $m[2] + (int) ( $m[3] ?? 0 );
-					if ( $before_version ? ( '<' === $this->range_literal( $args[2] ) && $version_id <= $minimum ) : ( '>=' === $this->range_literal( $args[2] ) && $version_id >= $minimum ) ) {
+					if ( ( $before_version ? ( '<' === $this->range_literal( $args[2] ) && $version_id <= $minimum ) : ( '>=' === $this->range_literal( $args[2] ) && $version_id >= $minimum ) ) ) {
 						return true;
 					}
 				}
