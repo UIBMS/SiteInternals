@@ -86,9 +86,11 @@ $source='<?php json_validate($x); if(PHP_VERSION_ID >= 80300){json_validate($x);
 $context=new Source_Context($source);$rows=FindingAssessment::classify($source,PHP_Compatibility::inspect($context,'test.php',70400),$context);
 insist(count($rows)===8,'compatibility findings including syntax and removed API');
 insist(count(array_filter($rows,static function($r){return 'exception'===$r['status'];}))===4,'exact PHP guards');
-insist(PHP_Compatibility::inspect($context,'test.php',null)===[],'unknown minimum does not assume target');
+$unknown = PHP_Compatibility::inspect( $context, 'test.php', null );
+insist( 2 === count( $unknown ) && array_unique( array_column( $unknown, 'code' ) ) === array( 'UIBMS.PHPCompatibility.RemovedFunction' ), 'unknown minimum does not assume target but removal evidence remains' );
 $source='<?php if(PHP_VERSION_ID >= 80300){ function fnx(){ json_validate($x); } }';
 $context=new Source_Context($source);$rows=FindingAssessment::classify($source,PHP_Compatibility::inspect($context,'test.php',70400),$context);
 insist(count($rows)===1 && 'review'===$rows[0]['status'],'guard does not cross callback boundary');
 insist(QualityScore::MODEL==='3.3' && QualityScore::WEIGHTS===['security'=>30,'wordpress'=>30,'performance'=>10,'maintainability'=>10,'conventions'=>10,'compatibility'=>10],'preserved weights');
 echo "PASS: targeted context, local and included flow, WordPress callback recognition, annotation scope, token-specific duplicate evidence, PHP version guards\n";
+
