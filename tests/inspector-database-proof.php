@@ -47,6 +47,9 @@ classify_db( str_replace('fixture_records','posts',$schema) . $reader, '$wpdb->g
 classify_db( str_replace('dbDelta','notDbDelta',$schema) . $reader, '$wpdb->get_row', $direct, 'context_required' );
 classify_db( $schema . str_replace('$wpdb->get_row','$tables["records"] = $wpdb->posts; $wpdb->get_row',$reader), '$wpdb->get_row', $direct, 'context_required' );
 classify_db( $schema . 'static function remove(){global $wpdb;$tables=self::tables();$wpdb->query($wpdb->prepare("DROP TABLE IF EXISTS %i",$tables["records"]));}}', '$wpdb->query', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'context_required' );
+$uninstall = 'static function remove(){global $wpdb;if (!\defined(\'WP_UNINSTALL_PLUGIN\')) {return false;}$tables=self::tables();$wpdb->query($wpdb->prepare("DROP TABLE IF EXISTS %i",$tables["records"]));}}';
+classify_db( $schema . $uninstall, '"DROP TABLE IF EXISTS %i"', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'native_owned_uninstall_table' );
+classify_db( str_replace('fixture_records','posts',$schema) . $uninstall, '"DROP TABLE IF EXISTS %i"', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'context_required' );
 echo "PASS: positive and adversarial database and binary fixtures.\n";
 if ( empty( $argv[1] ) ) { exit; }
 $player = realpath( $argv[1] );

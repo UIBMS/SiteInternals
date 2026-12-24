@@ -200,6 +200,7 @@ final class Database_Proof {
 		}
 		$first = $call['args'][0];
 		$sql   = $this->literal( $first );
+		$sql_at = $first[0];
 		$args  = array();
 		if ( null === $sql ) {
 			$prepare = $this->method( $first[0] );
@@ -207,6 +208,7 @@ final class Database_Proof {
 				return null;
 			}
 			$sql  = $this->literal( $prepare['args'][0] );
+			$sql_at = $prepare['args'][0][0];
 			$args = array_slice( $prepare['args'], 1 );
 		}
 		if ( null === $sql || preg_match( '/[;\x00-\x08\x0b\x0c\x0e-\x1f]|--|\/\*|#|%(?![idsf])|[\x22\x27]%[idsf]/', $sql ) ) {
@@ -215,6 +217,7 @@ final class Database_Proof {
 		if ( count( $args ) !== preg_match_all( '/%[idsf]/', $sql ) ) {
 			return null;
 		}
+		$call['sql_at'] = $sql_at;
 		$call['sql'] = preg_replace( '/\s+/', ' ', trim( $sql ) );
 		$call['bound'] = array_map(
 			function ( $range ) {
@@ -692,6 +695,15 @@ final class Database_Proof {
 	 */
 	public function proof( int $index, string $code ): ?string {
 		if ( ! in_array( $code, array( 'WordPress.DB.DirectDatabaseQuery.DirectQuery', 'WordPress.DB.DirectDatabaseQuery.NoCaching', 'WordPress.DB.DirectDatabaseQuery.SchemaChange' ), true ) ) {
+			return null;
+		}
+		// WPCS SchemaChange points at the SQL literal, not the receiver.
+		if ( 'WordPress.DB.DirectDatabaseQuery.SchemaChange' === $code && T_CONSTANT_ENCAPSED_STRING === $this->context->id( $index ) ) {
+			foreach ( $this->queries as $receiver => $candidate ) {
+				if ( $index === $candidate['sql_at'] ) {
+					return $this->owned_operation( $receiver, $code );
+				}
+			}
 			return null;
 		}
 		$owned = $this->owned_operation( $index, $code );
