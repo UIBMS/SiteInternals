@@ -565,5 +565,3 @@
         if(s&&sizes.has(size))changePage(panel,s.filter,1,size);
     });
 })();
-
-
