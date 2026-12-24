@@ -22,6 +22,7 @@ final class ProgressiveInspectionController
             !in_array($j['phase']??null,array('cleanup','scan','verify','done'),true)||!is_bool($j['main_seen']??null)||!is_array($j['root_meta']??null))return false;
         foreach(array('actor','site','created','expires','device','discovered','php_files','bytes','skipped','unsafe','errors','warnings','verify_after','generation','report_bytes','php_discovered','dirs_pending','scan_ms','cache_hits') as $k)
             if(!is_int($j[$k]??null)||$j[$k]<0)return false;
+        if(isset($j['wp_minimum'])&&(!is_int($j['wp_minimum'])||$j['wp_minimum']<10000||$j['wp_minimum']>999999))return false;
         if(array_key_exists('report_available',$j)&&!is_bool($j['report_available']))return false;
         if(isset($j['report_format'])&&($j['report_format']!==InspectionJsonlReport::FORMAT||
             (!in_array($j['report_location']??null,InspectionReportStorage::LOCATIONS,true)&&!(($j['report_available']??true)===false&&($j['report_location']??null)===''))))return false;
@@ -134,6 +135,7 @@ final class ProgressiveInspectionController
                         'scan_ms'=>0,'cache_hits'=>0,'main_seen'=>false,'filter_counts'=>FindingAssessment::counts());
                     $j['analysis_model']=QualityScore::MODEL;
                     $j['php_minimum']=PHP_Compatibility::version_id((string)($target['requires_php']??''));
+                    $j['wp_minimum'] = PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) );
                     if($this->store instanceof ParallelInspectionStore)$this->store->prepareReport($j);
                 }else{
                     if($j===null||!self::same($j,$actor,$site,$file,$version)||!hash_equals($j['token'],$token))return 'storage_session';
