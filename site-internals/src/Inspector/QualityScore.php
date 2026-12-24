@@ -4,6 +4,7 @@ namespace UIBMS\WPInternals\Inspector;
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/QualityRules.php';
 require_once __DIR__.'/FindingAssessment.php';
+require_once __DIR__ . '/class-php-compatibility.php';
 
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore
@@ -87,7 +88,7 @@ final class QualityScore
             'review'=>$q['review']??false,'provisional'=>true,'score_is_upper_bound'=>false,'critical_review'=>$q['critical_review']??false,'review_deductions'=>array_map(static function($v){return $v/2;},$q['review_units']??array_fill_keys(array_keys(self::WEIGHTS),0)),'publishable'=>false,'cap'=>$q['cap']??100,'coverage'=>$coverage,'file_coverage'=>$fileCoverage,
             'discovered'=>$discovered,'families'=>self::FAMILIES,'evaluated_families'=>self::EVALUATED,
             'limited_families'=>array_filter(['advanced_dataflow'=>($q['context_files']??0),'cross_version_compatibility'=>($q['compatibility_files']??0)]),
-            'php_minimum'=>$job['php_minimum']??null,'php_maximum'=>80500,
+            'php_minimum'=>$job['php_minimum']??null,'php_maximum'=>PHP_Compatibility::MAX_VERSION,'wp_minimum'=>$job['wp_minimum']??null,
             'counts'=>$job['filter_counts']??FindingAssessment::counts(),'raw_findings'=>$q['raw']??0,'duplicates'=>$q['duplicates']??0,
             'documented'=>$q['documented']??0,'marks'=>$marks,'score'=>$score,'grade'=>$grade];
     }
