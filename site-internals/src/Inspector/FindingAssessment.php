@@ -31,11 +31,13 @@ final class FindingAssessment
     public static function category(string $code): string
     {
         if ($code==='UIBMS.PHP.Syntax') return 'php_validation';
-        if (preg_match('/Security|Nonce|Sanitiz|EscapeOutput|PreparedSQL|Unescaped|ValidatedInput|Unsafe|Unserializ|RestrictedFunction|ForbiddenFunctions|DisallowRequest/i',$code)) return 'security';
-        if (preg_match('/Performance|CronInterval|Cache|DirectDatabaseQuery|SlowDB|PostsPerPage|NoPaging|RemoteRequest/i',$code)) return 'performance';
         if (preg_match('/^WordPress\.WP\.Deprecated/i',$code)) return 'wordpress';
         if (preg_match('/PHPCompatibility|RemovedFunction|RemovedExtension|NewPHP|^Generic\.PHP\.[^.]*Deprecated/i',$code)) return 'compatibility';
+        if (preg_match('/Security|Nonce|Sanitiz|EscapeOutput|PreparedSQL|Unescaped|ValidatedInput|Unsafe|Unserializ|RestrictedFunction|ForbiddenFunctions|DisallowRequest/i',$code)) return 'security';
+        if (preg_match('/Performance|CronInterval|Cache|DirectDatabaseQuery|SlowDB|PostsPerPage|NoPaging|RemoteRequest/i',$code)) return 'performance';
+        // Formatting/style observations belong to conventions, not WordPress API compliance.
         if (preg_match('/NamingConventions|FileName|LineLength|Formatting|Whitespace|WhiteSpace|Commenting|Documentation|Spacing|Indentation|MixedIndexes|MixedKeyTypes/i',$code)) return 'conventions';
+        if (preg_match('/^(?:PEAR\.Functions\.FunctionCallSignature\.(?:SpaceAfterOpenBracket|SpaceBeforeCloseBracket)|Squiz\.ControlStructures\.ControlSignature\.(?:SpaceAfterKeyword|SpaceAfterCloseParenthesis|NewlineAfterOpenBrace|SpaceAfterCloseBrace)|Squiz\.Functions\.MultiLineFunctionDeclaration\.ContentAfterBrace|Universal\.Arrays\.DisallowShortArraySyntax\.Found|WordPress\.PHP\.YodaConditions\.NotYoda|Generic\.ControlStructures\.InlineControlStructure\.NotAllowed)$/D',$code)) return 'conventions';
         if (preg_match('/^UIBMS\.PHP\.|Maintainability|Complexity|Nesting|FunctionLength|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError|DeadCode/i',$code)) return 'maintainability';
         return 'wordpress';
     }
@@ -199,9 +201,12 @@ final class FindingAssessment
                 if($rank[$row['status']]>$rank[$out[$prior]['status']]){
                     $out[$prior]['status']=$row['status'];$out[$prior]['basis']=$row['basis'];$out[$prior]['level']=$row['level'];
                 }
+                if ( $out[$prior]['status'] === $row['status'] && array_search( $row['level'], self::LEVELS, true ) < array_search( $out[$prior]['level'], self::LEVELS, true ) ) {
+                    $out[$prior]['level'] = $row['level'];
+                    $out[$prior]['basis'] = $row['basis'];
+                }
                 if($row['type']==='error'&&$out[$prior]['type']!=='error'){
                     $out[$prior]['type']='error';$out[$prior]['column']=$row['column'];
-                    if($out[$prior]['status']===$row['status'])$out[$prior]['level']=$row['level'];
                 }
                 $out[$prior]['severity']=max($out[$prior]['severity'],$row['severity']);
                 $matched=true;
