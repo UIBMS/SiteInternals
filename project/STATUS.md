@@ -8,17 +8,19 @@ Snapshot: 2026-12-24. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-MODEL-32 v0.0.126 — Inspector presentation and revised category weights |
-| Main / demo branch plugin version | 0.0.126 on `main` and `demo/btcy-eu` (promotion commit `e52f3c65ad7e5b30836f3d0d07300c7af8eb50c6`); product tree `aec1ec63e5e81499a3dd0c62fc338abc5b461d7e`. Verified active on btcy.eu. |
-| Software PRs | [#395](https://github.com/UIBMS/SiteInternals/pull/395) merged; exact reviewed promotion. |
-| Applicable validation | Local PHP 7.4 lint, JS syntax, exact model/retention proof, Chromium 320/390/600/1000/1280px fixture and saved-report/JSONL/modal full/partial/unavailable proofs. Exact release ZIP/recovery checks passed. No routine CI, full Plugin Check, live scan or reset. |
-| Live demo | [Workflow 51537854737, retry job 159301674973](https://github.com/UIBMS/SiteInternals/actions/runs/51537854737/job/159301674973): successful deployment, exact active 0.0.126 at 08:26:03 UTC; settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
-| Latest software handover | [PCI-MODEL-32](handovers/PCI-MODEL-32-2026-12-24.md) |
-| Current Plugin Inspector work | Model 3.2 uses Security/WordPress 30% each, four other categories 10% each; penalizes unresolved findings separately from confirmed defects; high security review cap 79, critical review withholds grade. Grade boxes across native and Inspector views, guarded reset under Settings > Plugin Inspector. Marks remain provisional/unpublishable; historic marks require explicit reinspection or owner reset. |
+| Latest software batch | PCI-CONTEXT-127 v0.0.127 — six targeted static-analysis improvements |
+| Main / demo branch plugin version | 0.0.127 on `main` and `demo/btcy-eu` (promotion commit `911f645dff2b8e816eb6872effd54deeb83bcb17`); product tree `5dfe635d32225a4b28308db908e2a304487af421`. Verified active on btcy.eu. |
+| Software PRs | [#398](https://github.com/UIBMS/SiteInternals/pull/398), [#399](https://github.com/UIBMS/SiteInternals/pull/399) merged; exact reviewed promotion. |
+| Applicable validation | PHP 7.4 syntax, JS syntax, bundled WPCS and Plugin Check static profiles for both new classes, targeted local regression and real scanner lifecycle/dependency mutation proof. Exact release ZIP/recovery checks and packaging syntax passed. No routine CI, full Plugin Check, live scan or reset. |
+| Live demo | [Workflow 51574501702, retry job 159401806653](https://github.com/UIBMS/SiteInternals/actions/runs/51574501702/job/159401806653): successful deployment, exact active 0.0.127 at 11:26:56 UTC; settings and rating timestamps preserved; 17/17 eligible. No live scan/reset. |
+| Latest software handover | [PCI-CONTEXT-127](handovers/PCI-CONTEXT-127-2026-12-24.md) |
+| Current Plugin Inspector work | Model 3.3 retains the 30/30/10/10/10/10 weights and adds targeted WordPress context, exact-token consolidation, annotation validation, local/cross-file flow and selected PHP version guards. Unproved observations remain reviewable; runtime and comprehensive advanced checks not claimed. Historical grades require explicit reinspection. Private JSONL and guarded reset unchanged. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); demo visual, progressive scan and download acceptance remains with owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-CONTEXT-127 v0.0.127: owner approved six static-analysis improvements in one release. Conservative evidence; previous rating timestamps, settings and reports preserved. Exact reviewed source, local scanner proof and authenticated demo retry passed. [Handover](handovers/PCI-CONTEXT-127-2026-12-24.md).
 
 - PCI-MODEL-32 v0.0.126: owner-approved weights and scoped presentation changes, two-line inventory titles and basename + line/column display, full path preserved in evidence/exports, modal neutral borders and keyboard focus, one methodology after inventory. Model 3.1 records and report counts retained; old marks remain historical, no automatic reinspection. Local proof and exact target ZIP/recovery checks passed; first authenticated deployment stopped before login; owner-authorized retry succeeded and verified installation, settings and rating timestamp preservation. [Handover](handovers/PCI-MODEL-32-2026-12-24.md).
 
