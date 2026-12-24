@@ -146,7 +146,7 @@ print("PASS: verified previous v0.0.126 recovery digest and exact source.")
 
 # Materialize the last verified v0.0.127 recovery archive as well.
 previous = "c1f5687659adfbbb66ca1dbe195bbb175bf7bea6"
-digest = "cfb850ddb99db3b2d444f3fd819b5b19b0c0e0e09596e641ec45d8c1b8da47"
+digest = "cfb850ddb99db3b2d444f3fd819b5b19b0c0e0e0e09596e641ec45d8c1b8da47"
 path = Path("ci/demo/recovery/site-internals-0.0.127.zip")
 subprocess.run(["git","archive","--format=zip","--output="+str(path),previous,"site-internals"],check=True)
 if hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
