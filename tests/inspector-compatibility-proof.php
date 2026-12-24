@@ -6,9 +6,9 @@ if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $option
  * @package Site_Internals
  */
 require __DIR__ . '/inspector-context-proof.php';
-require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/InspectionAnalysisCache.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/class-inspectionanalysiscache.php';
 
-require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/NativeStandards.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/class-nativestandards.php';
 
 use UIBMS\WPInternals\Inspector\Source_Context;
 use UIBMS\WPInternals\Inspector\PHP_Compatibility;

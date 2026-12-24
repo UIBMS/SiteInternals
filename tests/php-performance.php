@@ -8,9 +8,9 @@ function nocache_headers(){}
 function wp_verify_nonce($nonce,$action){return $nonce==='fixture'&&$action==='wpi_php_sample';}
 function wp_send_json_error($data,$status){throw new RuntimeException($data['code'],$status);}
 function wp_send_json_success($data){$GLOBALS['response']=$data;}
-require ABSPATH.'wp-internals/src/Admin/Menu.php';
-require ABSPATH.'wp-internals/src/Admin/PhpPerformance.php';
-require ABSPATH.'wp-internals/src/Diagnostics/PhpPerformance.php';
+require ABSPATH.'wp-internals/src/Admin/class-menu.php';
+require ABSPATH.'wp-internals/src/Admin/class-phpperformance.php';
+require ABSPATH.'wp-internals/src/Diagnostics/class-phpperformance.php';
 use UIBMS\WPInternals\Admin\PhpPerformance as UI;
 use UIBMS\WPInternals\Diagnostics\PhpPerformance as Collector;
 function pol($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
@@ -28,19 +28,19 @@ $partial=Collector::fpm($bad,'secret','host');
 pol(!isset($partial['active'])&&!isset($partial['idle'])&&!isset($partial['total'])&&!isset($partial['queue'])&&!isset($partial['accepted']),'Inconsistent/invalid aggregate readings withheld');
 $allowed=false;$multi=false;$super=false;
 $_GET=array('page'=>'wp-internals','wpi_view'=>'runtime');$_POST=array();$_SERVER['REQUEST_METHOD']='POST';$_SERVER['HTTP_X_WPI_PHP_NONCE']='fixture';
-$deny=static function($status){try{UI::handleSample();throw new LogicException('Expected denial');}catch(RuntimeException $e){pol($e->getCode()===$status,'Expected '.$status.', got '.$e->getCode());}};
+$deny=static function($status){try{UI::handle_sample();throw new LogicException('Expected denial');}catch(RuntimeException $e){pol($e->getCode()===$status,'Expected '.$status.', got '.$e->getCode());}};
 $deny(403);$allowed=true;$multi=true;$deny(403);$super=true;
 $_SERVER['REQUEST_METHOD']='GET';$deny(405);$_SERVER['REQUEST_METHOD']='POST';
 $_SERVER['HTTP_X_WPI_PHP_NONCE']='bad';$deny(403);$_SERVER['HTTP_X_WPI_PHP_NONCE']='fixture';
 $_POST=array('unexpected'=>'1');$deny(400);$_POST=array();$_GET['wpi_view']='core';$deny(400);$_GET['wpi_view']='runtime';
-UI::handleSample();
+UI::handle_sample();
 pol($response['version']===\UIBMS\WPInternals\Admin\Menu::VERSION&&isset($response['sample']['time'],$response['sample']['memory'],$response['sample']['peak']),'Native read-only sample envelope');
 pol($response['sample']['peak']>=$response['sample']['memory'],'Memory scope and peak');
 pol(PHP_SAPI!=='cli'||!isset($response['sample']['active'],$response['sample']['accepted']),'CLI does not fabricate FPM activity');
-$_SERVER['REQUEST_METHOD']='GET';$response=array();UI::handleReport();
+$_SERVER['REQUEST_METHOD']='GET';$response=array();UI::handle_report();
 pol(($response['report']['state']??null)==='unsupported'&&isset($response['runtime']['time'])&&!isset($response['runtime']['elapsed'])&&!isset($response['runtime']['memory']),'Read-only native report with no artificial request duration');
 $_SERVER['REQUEST_METHOD']='POST';
-try{UI::handleReport();throw new LogicException('Expected method denial');}catch(RuntimeException $e){pol($e->getCode()===405,'Report POST denied');}
+try{UI::handle_report();throw new LogicException('Expected method denial');}catch(RuntimeException $e){pol($e->getCode()===405,'Report POST denied');}
 $_SERVER['REQUEST_METHOD']='GET';$_SERVER['HTTP_X_WPI_PHP_NONCE']='bad';
-try{UI::handleReport();throw new LogicException('Expected nonce denial');}catch(RuntimeException $e){pol($e->getCode()===403,'Report nonce required');}
+try{UI::handle_report();throw new LogicException('Expected nonce denial');}catch(RuntimeException $e){pol($e->getCode()===403,'Report nonce required');}
 echo "PASS: POL-01 native aggregate allowlist, genuine zero, restart identity, restricted/malformed readings, host capabilities, method, nonce and read-only sample.\n";

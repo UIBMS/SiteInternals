@@ -1,8 +1,8 @@
 <?php
 // Local contract tests, no WordPress server or credentials.
 define('ABSPATH', dirname(__DIR__).'/');
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/Engine.php';
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/Runtime.php';
+require dirname(__DIR__).'/wp-internals/src/Diagnostics/engine.php';
+require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-runtimediagnostics.php';
 use UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics as R;
 use UIBMS\WPInternals\Diagnostics\Lifecycle as L;
 use UIBMS\WPInternals\Diagnostics\RuntimeCheck;
@@ -30,7 +30,7 @@ class FixtureDB {public $prefix='test_'; public $last_error=''; public $queries=
 $db=new FixtureDB();$reg=new Registry();$reg->add(new RuntimeCheck());foreach(R::IDS as $id){$reg->add(new R($id,$db));}
 $ids=array_merge(array(RuntimeCheck::ID),R::IDS);$r=Runner::execute($reg,$ids,function()use($db){return $db->queries;});
 ok(count($r)===7&&$db->queries===1&&!$db->suppressed,'Seven bounded checks, one SQL read, mode restored');
-foreach($r as $i=>$f){$d=$f->data();ok($d['check_id']===$ids[$i]&&Finding::fromRow($d)->data()===$d,'Stable numeric/boolean evidence contract');ok(!in_array($d['code'],array('check_failed','budget_exhausted'),true),'No runtime failure: '.$d['check_id']);}
+foreach($r as $i=>$f){$d=$f->data();ok($d['check_id']===$ids[$i]&&Finding::from_row($d)->data()===$d,'Stable numeric/boolean evidence contract');ok(!in_array($d['code'],array('check_failed','budget_exhausted'),true),'No runtime failure: '.$d['check_id']);}
 $ext=json_decode($r[2]->data()['evidence'],true);ok(array_keys($ext)===R::EXTENSIONS,'Exact extension allowlist');foreach($ext as $k=>$v){ok(is_bool($v)&&$v===extension_loaded($k),'Actual extension observation');}
 $db->value='invalid private host detail';$f=(new R('runtime.database_advisor',$db))->run()->data();ok($f['code']==='runtime_database_unknown'&&$f['evidence']==='{}','Invalid version remains private');
 echo "PASS: DIA-05 lifecycle dates, stale/unknown reference, numeric limits, extension allowlist, seven bounded measurements and one DB read.\n";

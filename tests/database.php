@@ -1,8 +1,8 @@
 <?php
 define('ABSPATH', dirname(__DIR__) . '/');
 define('ARRAY_A', 'ARRAY_A');
-require dirname(__DIR__) . '/wp-internals/src/Diagnostics/Engine.php';
-require dirname(__DIR__) . '/wp-internals/src/Diagnostics/Database.php';
+require dirname(__DIR__) . '/wp-internals/src/Diagnostics/engine.php';
+require dirname(__DIR__) . '/wp-internals/src/Diagnostics/class-databasecheck.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseCheck;
 use UIBMS\WPInternals\Diagnostics\Registry;
 use UIBMS\WPInternals\Diagnostics\Runner;

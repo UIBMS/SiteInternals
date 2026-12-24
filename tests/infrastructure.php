@@ -26,9 +26,9 @@ function plugins_url($path,$file){return 'https://example.invalid/wp-content/plu
 function wp_enqueue_style($id,...$args){$GLOBALS['styles'][]=$id;}
 function wp_enqueue_script($id,$path,$deps,$version,$footer){$GLOBALS['scripts'][]=array($id,$path,$deps,$version,$footer);}
 function expect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg."\n");exit(1);}}
-require ABSPATH.'wp-internals/src/Diagnostics/Infrastructure.php';
-require ABSPATH.'wp-internals/src/Admin/Infrastructure.php';
-require ABSPATH.'wp-internals/src/Admin/Menu.php';
+require ABSPATH.'wp-internals/src/Diagnostics/class-infrastructure.php';
+require ABSPATH.'wp-internals/src/Admin/class-infrastructure.php';
+require ABSPATH.'wp-internals/src/Admin/class-menu.php';
 use UIBMS\WPInternals\Diagnostics\Infrastructure as C;
 use UIBMS\WPInternals\Admin\Infrastructure as UI;
 use UIBMS\WPInternals\Admin\Menu;
@@ -36,14 +36,14 @@ use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 expect(C::number('0')===0.0&&C::number("32\n")===32.0&&C::number('max')===null&&C::number('-1')===null&&C::number('1e10')===null,'Strict numeric values and unlimited sentinel');
 expect(C::percent(0,100)===0.0&&C::percent(1,0)===null&&C::percent(12,10)===120.0,'Zero, unavailable denominator and over-limit values');
 expect(C::pairs("MemTotal: 1024 kB\nMemAvailable: 512 kB\nSwapTotal: 0 kB\nusage_usec 125\n")===array('MemTotal'=>1048576.0,'MemAvailable'=>524288.0,'SwapTotal'=>0.0,'usage_usec'=>125.0),'OS and cgroup counters; correct binary units');
-$a=C::cpuCounters("cpu  100 0 30 500 20 2 3 1 10 0\ncpu0 50 0 15 250 10 1 1 0\n");
-$b=C::cpuCounters("cpu  110 0 35 525 25 2 3 1 11 0\n");
-expect(abs(C::cpuPercent($a,$b)-100*15/45)<0.001,'Two-sample CPU calculation; guest time not counted twice');
-expect(C::cpuCounters("cpu garbage\n")===null&&C::cpuPercent($a,$a)===null&&C::cpuPercent($b,$a)===null,'Malformed and reset CPU counters are unavailable');
+$a=C::cpu_counters("cpu  100 0 30 500 20 2 3 1 10 0\ncpu0 50 0 15 250 10 1 1 0\n");
+$b=C::cpu_counters("cpu  110 0 35 525 25 2 3 1 11 0\n");
+expect(abs(C::cpu_percent($a,$b)-100*15/45)<0.001,'Two-sample CPU calculation; guest time not counted twice');
+expect(C::cpu_counters("cpu garbage\n")===null&&C::cpu_percent($a,$a)===null&&C::cpu_percent($b,$a)===null,'Malformed and reset CPU counters are unavailable');
 expect(C::quota("200000 100000\n")===2.0&&C::quota("50000 100000\n")===0.5&&C::quota("max 100000\n")===null,'Local cgroup CPU quota');
-$net=C::networkCounters("Inter-| Receive | Transmit\n eth0: 100 1 0 0 0 0 0 0 200 1 0 0 0 0 0 0\n lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n");
+$net=C::network_counters("Inter-| Receive | Transmit\n eth0: 100 1 0 0 0 0 0 0 200 1 0 0 0 0 0 0\n lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n");
 expect($net===array(100.0,200.0,1),'Aggregate network counts; loopback excluded');
-$io=C::ioCounters("8:0 rbytes=1024 wbytes=512 rios=2 wios=3 dbytes=0 dios=0\n");
+$io=C::io_counters("8:0 rbytes=1024 wbytes=512 rios=2 wios=3 dbytes=0 dios=0\n");
 expect($io===array(1536.0,5.0,1),'Cgroup I/O bytes and operations');
 expect(C::rates(array(100,200,1),array(150,300,1),0.5)===array(100.0,200.0)&&C::rates(array(100,200,1),array(99,300,1),0.5)===null&&C::rates(array(100,200,1),array(150,300,2),0.5)===null,'Bounded interval rates; reset or changed device count unavailable');
 $allowed=false;expect(C::collect()===array()&&$calls===0,'Capability checked before collection');
@@ -60,10 +60,10 @@ $base=sys_get_temp_dir().'/wpi-infra-'.bin2hex(random_bytes(6));mkdir($base);mkd
 file_put_contents($base.'/uploads/a.txt','12345');file_put_contents($base.'/plugins/sub/b.txt','1234567');
 $link=@symlink($base.'/plugins',$base.'/uploads/symlink');
 try{
-    $survey=C::surveyRoots(array('uploads'=>$base.'/uploads','plugins'=>$base.'/plugins','nested'=>$base.'/plugins/sub','outside'=>dirname($base)),$base,100,1.0);
+    $survey=C::survey_roots(array('uploads'=>$base.'/uploads','plugins'=>$base.'/plugins','nested'=>$base.'/plugins/sub','outside'=>dirname($base)),$base,100,1.0);
     expect($survey['files']===2&&$survey['categories']['uploads']['bytes']===5&&$survey['categories']['plugins']['bytes']===7,'No duplicate counting or symlink traversal');
     expect($survey['categories']['nested']['state']==='not_measured'&&$survey['categories']['outside']['state']==='not_measured','Overlapping and external roots excluded');
-    $limited=C::surveyRoots(array('uploads'=>$base.'/uploads'),$base,1,1.0);
+    $limited=C::survey_roots(array('uploads'=>$base.'/uploads'),$base,1,1.0);
     expect($limited['entries']<=1&&$limited['partial'],'Entry budget and partial state');
     expect(strpos(json_encode($survey),$base)===false,'No paths in survey results');
 } finally {if($link)unlink($base.'/uploads/symlink');unlink($base.'/uploads/a.txt');unlink($base.'/plugins/sub/b.txt');rmdir($base.'/uploads');rmdir($base.'/plugins/sub');rmdir($base.'/plugins');rmdir($base);}
@@ -74,7 +74,7 @@ $_GET['wpi_view']='infrastructure';$scripts=array();$enqueue('index.php');expect
 $allowed=false;$enqueue('toplevel_page_wp-internals');expect(!$scripts,'No script without capability');
 $allowed=true;$enqueue('toplevel_page_wp-internals');expect(count($scripts)===2&&$scripts[0][0]==='wp-internals-navigation'&&$scripts[1][0]==='wp-internals-infrastructure'&&$scripts[1][2]===array('wp-internals-navigation')&&$scripts[1][3]===Menu::VERSION&&$scripts[1][4]===true,'Navigation plus scoped infrastructure footer script');
 expect(S::defaults()===array('live'=>true,'interval'=>30,'missing_open'=>false),'Approved defaults');
-expect(S::validInterval(1)&&S::validInterval(359999)&&!S::validInterval(0)&&!S::validInterval(360000)&&!S::validInterval('1'),'Strict duration bound');
+expect(S::valid_interval(1)&&S::valid_interval(359999)&&!S::valid_interval(0)&&!S::valid_interval(360000)&&!S::valid_interval('1'),'Strict duration bound');
 $p=array('wpi_duration_hours'=>'00','wpi_duration_minutes'=>'00','wpi_duration_seconds'=>'01','wpi_default_live'=>'1','wpi_missing_open'=>'1');
 expect(S::parse($p)===array('live'=>true,'interval'=>1,'missing_open'=>true),'One-second user preference');
 foreach(array('0','-1','1e1','60','1.5',array('1')) as $bad){$x=$p;$x['wpi_duration_seconds']=$bad;expect(S::parse($x)===null,'Reject invalid seconds');}
@@ -129,21 +129,21 @@ expect(strpos($html,'CPU sample (Current cgroup)')!==false&&strpos($html,'Memory
 expect(strpos($html,'Account resource limits</small><strong>Not collected')!==false,'Cgroup local limits not relabelled as account quotas');
 $fastScoped=UI::payload($scoped,'fast',S::defaults());
 expect($fastScoped['sample']['cpuScope']==='Current cgroup'&&$fastScoped['sample']['memoryScope']==='Current cgroup'&&count($fastScoped['gauges'])===3&&!isset($fastScoped['markup']),'Fast samples preserve exact scope and fragment shape');
-$allowed=false;try{UI::handleSample();expect(false,'Unauthorized endpoint');}catch(JsonResponse $e){expect(!$e->success&&$e->getCode()===403,'Denied sample endpoint');}$allowed=true;
-try{UI::handleSample();expect(false,'GET endpoint denied');}catch(JsonResponse $e){expect($e->getCode()===405,'Sample POST only');}
+$allowed=false;try{UI::handle_sample();expect(false,'Unauthorized endpoint');}catch(JsonResponse $e){expect(!$e->success&&$e->getCode()===403,'Denied sample endpoint');}$allowed=true;
+try{UI::handle_sample();expect(false,'GET endpoint denied');}catch(JsonResponse $e){expect($e->getCode()===405,'Sample POST only');}
 $_SERVER['REQUEST_METHOD']='POST';$_POST=array('wpi_infra_sample'=>'fast');$nonceValid=false;
-try{UI::handleSample();expect(false,'Invalid sample nonce');}catch(RuntimeException $e){expect(!($e instanceof JsonResponse)&&$calls===$before,'Nonce guard before sampler');}
+try{UI::handle_sample();expect(false,'Invalid sample nonce');}catch(RuntimeException $e){expect(!($e instanceof JsonResponse)&&$calls===$before,'Nonce guard before sampler');}
 $nonceValid=true;$_POST['wpi_infra_sample']=array('fast');
-try{UI::handleSample();expect(false,'Forged mode');}catch(JsonResponse $e){expect($e->getCode()===400,'Strict sample allowlist');}
+try{UI::handle_sample();expect(false,'Forged mode');}catch(JsonResponse $e){expect($e->getCode()===400,'Strict sample allowlist');}
 $_POST['wpi_infra_sample']='fast';
-try{UI::handleSample();expect(false,'Sample must emit JSON');}catch(JsonResponse $e){expect($e->success&&$e->data['mode']==='fast'&&$calls===$before,'Authorized compute sample');}
+try{UI::handle_sample();expect(false,'Sample must emit JSON');}catch(JsonResponse $e){expect($e->success&&$e->data['mode']==='fast'&&$calls===$before,'Authorized compute sample');}
 $_GET['wpi_view']='settings';$scripts=array();$enqueue('toplevel_page_wp-internals');expect(count($scripts)===1&&$scripts[0][0]==='wp-internals-navigation','No monitoring script on Settings');
 $settingsClass='UIBMS\\WPInternals\\Admin\\Settings';
-expect($settingsClass::isAutomation(array('wpi_view'=>'automation'))&&$settingsClass::isAutomation(array('wpi_view'=>'settings','wpi_settings_category'=>'automation')),'Legacy and canonical automation routes');
-expect(!$settingsClass::isAutomation(array('wpi_view'=>'settings','wpi_settings_category'=>array('automation')))&&!$settingsClass::isAutomation(array('wpi_view'=>'overview','wpi_settings_category'=>'automation')),'Reject non-scalar and unrelated route');
+expect($settingsClass::is_automation(array('wpi_view'=>'automation'))&&$settingsClass::is_automation(array('wpi_view'=>'settings','wpi_settings_category'=>'automation')),'Legacy and canonical automation routes');
+expect(!$settingsClass::is_automation(array('wpi_view'=>'settings','wpi_settings_category'=>array('automation')))&&!$settingsClass::is_automation(array('wpi_view'=>'overview','wpi_settings_category'=>'automation')),'Reject non-scalar and unrelated route');
 expect(strpos($settingsClass::url('automation','notifications'),'wpi_view=settings&wpi_settings_category=automation&wpi_tab=notifications')!==false,'Canonical notifications URL');
 $multi=true;$super=false;
-expect(!$settingsClass::infrastructureAllowed()&&current_user_can('manage_options'),'Ordinary multisite settings gate remains separate');
-$super=true;expect($settingsClass::infrastructureAllowed(),'Super administrator retains Infrastructure settings');$multi=false;$super=false;
+expect(!$settingsClass::infrastructure_allowed()&&current_user_can('manage_options'),'Ordinary multisite settings gate remains separate');
+$super=true;expect($settingsClass::infrastructure_allowed(),'Super administrator retains Infrastructure settings');$multi=false;$super=false;
 $_GET=array('wpi_view'=>'settings','wpi_settings_category'=>'automation');$scripts=array();$enqueue('toplevel_page_wp-internals');expect(count($scripts)===1&&$scripts[0][0]==='wp-internals-navigation','No monitoring script on relocated Automation');
 echo "PASS: infrastructure parsers, permissions, bounded surveys, typed availability, settings/nonce/restore, fast sample isolation and scoped assets.\n";

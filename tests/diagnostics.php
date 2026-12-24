@@ -3,7 +3,7 @@
 define('ABSPATH', dirname(__DIR__) . '/');
 define('DB_NAME', 'wpi_ci');
 define('ARRAY_A', 'ARRAY_A');
-require dirname(__DIR__) . '/wp-internals/src/Diagnostics/Service.php';
+require dirname(__DIR__) . '/wp-internals/src/Diagnostics/class-service.php';
 use UIBMS\WPInternals\Diagnostics\Check;
 use UIBMS\WPInternals\Diagnostics\Finding;
 use UIBMS\WPInternals\Diagnostics\Registry;
@@ -45,7 +45,7 @@ $real = (new RuntimeCheck())->run();
 $data = $real->data();
 check($data['status'] === 'information' && $data['check_id'] === RuntimeCheck::ID, 'Real informational runtime measurement');
 check(json_decode($data['evidence'], true) === array('php_version_id' => PHP_VERSION_ID), 'Exact numeric evidence');
-check(Finding::fromRow($data)->data() === $data, 'Evidence roundtrip');
+check(Finding::from_row($data)->data() === $data, 'Evidence roundtrip');
 foreach (Finding::STATUSES as $status) {
     check((new Finding('test.status', $status, 'test', 'engine', 'site', 'unknown', array()))->data()['status'] === $status, 'Supported status ' . $status);
 }
@@ -60,7 +60,7 @@ for ($i = 0; $i < 16; $i++) { $large[str_repeat('a', 60) . $i] = PHP_INT_MAX; }
 rejects(static function () use ($large) { new Finding('test.evidence', 'information', 'test', 'engine', 'site', 'high', $large); }, 'Evidence byte cap');
 rejects(static function () { new Finding('test.id', 'invented', 'test', 'engine', 'site', 'high', array()); }, 'Invalid status');
 rejects(static function () { new Finding('test.id', 'healthy', 'test', 'engine', 'site', 'high', array(), '2026-02-31 00:00:00'); }, 'Invalid timestamp');
-rejects(static function () use ($data) { Finding::fromRow(array_merge($data, array('evidence' => '{"secret":"never store this"}'))); }, 'Corrupt stored evidence');
+rejects(static function () use ($data) { Finding::from_row(array_merge($data, array('evidence' => '{"secret":"never store this"}'))); }, 'Corrupt stored evidence');
 $registry = new Registry();
 $registry->add(new RuntimeCheck());
 rejects(static function () use ($registry) { $registry->add(new RuntimeCheck()); }, 'Duplicate registration rejected');

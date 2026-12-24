@@ -52,7 +52,7 @@ function make_due(Store $store,string $kind,string $profile=''): string {
         update_option('wpi_ci_auto_old_token',$e['token'],false);
         return $e['token'];
     });
-    ae(State::validToken($out),'Fixture due state saved');return $out;
+    ae(State::valid_token($out),'Fixture due state saved');return $out;
 }
 function observed_version(string $response): void {
     set_site_transient('update_core',(object)array('last_checked'=>time(),'version_checked'=>get_bloginfo('version'),'updates'=>array((object)array('response'=>$response))));
@@ -106,8 +106,8 @@ case 'check_repeat':
     ae(count($store->inbox())===1,'Repeated unchanged issue not duplicated');
     ae(Scheduler::mark($store->inbox()[0]['id'],'read')==='saved','Authorized local inbox action');
     ae(Scheduler::mark(str_repeat('f',32),'dismissed')==='restricted','Unknown alert not writable');
-    ae(Scheduler::configureMail(true,'invalid')==='restricted','Wrong confirmation rejected');
-    ae(Scheduler::configureMail(true,Grant::fingerprint($admin->user_email))==='saved','Explicit separate email consent');
+    ae(Scheduler::configure_mail(true,'invalid')==='restricted','Wrong confirmation rejected');
+    ae(Scheduler::configure_mail(true,Grant::fingerprint($admin->user_email))==='saved','Explicit separate email consent');
     ae(owned_count(Scheduler::DIGEST)===1,'One digest event');
     make_due($store,'digest');break;
 case 'check_empty':

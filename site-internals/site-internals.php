@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.130
+ * Version: 0.0.131
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -46,7 +46,7 @@ if (function_exists( 'wp_load_alloptions' )) {
         $uibms_wpi_policies=get_option( 'uibms_wpi_optimization_policies' );
         $uibms_wpi_policy=is_array( $uibms_wpi_policies )?($uibms_wpi_policies['core']??null):null;
         if (is_array( $uibms_wpi_policy )&&!empty( $uibms_wpi_policy['rules'] )&&empty( $uibms_wpi_policy['paused'] )) {
-            require_once __DIR__.'/src/Optimization/PolicyRuntime.php';
+            require_once __DIR__.'/src/Optimization/class-policyruntime.php';
             Optimization\PolicyRuntime::register();
         }
         unset( $uibms_wpi_policies,$uibms_wpi_policy );
@@ -58,10 +58,10 @@ if (function_exists( 'wp_load_alloptions' )) {
     if (!is_multisite()&&!(defined( 'UIBMS_WPI_SECURITY_BYPASS' )&&UIBMS_WPI_SECURITY_BYPASS)
         &&(isset( $uibms_wpi_php_options['uibms_wpi_security'] )
             ||$uibms_wpi_login_probe_requested)) {
-        require_once __DIR__.'/src/Security/Policy.php';
+        require_once __DIR__.'/src/Security/class-policy.php';
         $uibms_wpi_security=Security\Policy::read();
         if ($uibms_wpi_security['rules']||$uibms_wpi_security['plugin_paths']||$uibms_wpi_login_probe_requested) {
-            require_once __DIR__.'/src/Security/Runtime.php';
+            require_once __DIR__.'/src/Security/class-runtime.php';
             Security\Runtime::register( $uibms_wpi_security );
         }
         unset( $uibms_wpi_security );
@@ -75,7 +75,7 @@ $uibms_wpi_php_selected=100 === (int) $uibms_wpi_php_rate||random_int( 1,100 )<=
 } catch ( \Throwable $e ) {
 /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         if ($uibms_wpi_php_selected) {
-            require_once __DIR__.'/src/Monitoring/PhpStats.php';
+            require_once __DIR__.'/src/Monitoring/class-phpstats.php';
             Monitoring\PhpStats::register( (int) $uibms_wpi_php_rate );
         }
         unset( $uibms_wpi_php_selected );
@@ -89,7 +89,7 @@ if ((defined( 'DOING_CRON' ) && DOING_CRON) || (defined( 'WP_CLI' ) && WP_CLI)) 
     add_action(
         'uibms_wpi_cron_probe',
         static function ($token) {
-        require_once __DIR__ . '/src/Diagnostics/CoreCronProbe.php';
+        require_once __DIR__ . '/src/Diagnostics/class-corecronprobe.php';
         Diagnostics\CoreCronProbe::observe( $token );
         },
         10,
@@ -98,7 +98,7 @@ if ((defined( 'DOING_CRON' ) && DOING_CRON) || (defined( 'WP_CLI' ) && WP_CLI)) 
     add_action(
         'uibms_wpi_automation_dispatch',
         static function ($token) {
-        require_once __DIR__.'/src/Automation/Scheduler.php';
+        require_once __DIR__.'/src/Automation/class-scheduler.php';
         Automation\Scheduler::dispatch( $token );
         },
         10,
@@ -107,7 +107,7 @@ if ((defined( 'DOING_CRON' ) && DOING_CRON) || (defined( 'WP_CLI' ) && WP_CLI)) 
     add_action(
         'uibms_wpi_automation_digest',
         static function ($token) {
-        require_once __DIR__.'/src/Automation/Scheduler.php';
+        require_once __DIR__.'/src/Automation/class-scheduler.php';
         Automation\Scheduler::digest( $token );
         },
         10,
@@ -126,27 +126,27 @@ $uibms_wpi_admin=is_admin();
 if (($uibms_wpi_admin || (defined( 'WP_CLI' ) && WP_CLI)) && function_exists( 'register_activation_hook' ) && function_exists( 'register_deactivation_hook' )) {
     register_activation_hook(
         __FILE__,
-        static function ($networkWide=false) {
-        require_once __DIR__.'/src/Automation/Scheduler.php';
-        Automation\Scheduler::lifecycle( (bool) $networkWide );
-        require_once __DIR__.'/src/Monitoring/PhpStats.php';
+        static function ($network_wide=false) {
+        require_once __DIR__.'/src/Automation/class-scheduler.php';
+        Automation\Scheduler::lifecycle( (bool) $network_wide );
+        require_once __DIR__.'/src/Monitoring/class-phpstats.php';
         Monitoring\PhpStats::lifecycle();
-        require_once __DIR__.'/src/Optimization/PolicySettings.php';
+        require_once __DIR__.'/src/Optimization/class-policysettings.php';
         Optimization\PolicySettings::lifecycle();
-        require_once __DIR__.'/src/Security/Policy.php';
+        require_once __DIR__.'/src/Security/class-policy.php';
         Security\Policy::lifecycle();
         }
     );
     register_deactivation_hook(
         __FILE__,
-        static function ($networkWide=false) {
-        require_once __DIR__.'/src/Automation/Scheduler.php';
-        Automation\Scheduler::lifecycle( (bool) $networkWide );
-        require_once __DIR__.'/src/Monitoring/PhpStats.php';
+        static function ($network_wide=false) {
+        require_once __DIR__.'/src/Automation/class-scheduler.php';
+        Automation\Scheduler::lifecycle( (bool) $network_wide );
+        require_once __DIR__.'/src/Monitoring/class-phpstats.php';
         Monitoring\PhpStats::lifecycle();
-        require_once __DIR__.'/src/Optimization/PolicySettings.php';
+        require_once __DIR__.'/src/Optimization/class-policysettings.php';
         Optimization\PolicySettings::lifecycle();
-        require_once __DIR__.'/src/Security/Policy.php';
+        require_once __DIR__.'/src/Security/class-policy.php';
         Security\Policy::lifecycle();
         }
     );
@@ -157,7 +157,7 @@ if (!$uibms_wpi_admin || wp_doing_ajax() || is_network_admin() || is_user_admin(
 }
 unset( $uibms_wpi_admin );
 
-require_once __DIR__.'/src/Admin/TextCatalog.php';
+require_once __DIR__.'/src/Admin/class-textcatalog.php';
 
 add_action(
     'admin_menu',
@@ -165,7 +165,7 @@ add_action(
     if (!current_user_can( 'manage_options' )) {
         return;
     }
-    require_once __DIR__ . '/src/Admin/Menu.php';
+    require_once __DIR__ . '/src/Admin/class-menu.php';
     Admin\Menu::register( __FILE__ );
     }
 );
@@ -174,8 +174,8 @@ add_action(
 add_action(
     'admin_post_wpi_run_diagnostics',
     static function () {
-    require_once __DIR__ . '/src/Admin/Menu.php';
-    Admin\Menu::handleRun();
+    require_once __DIR__ . '/src/Admin/class-menu.php';
+    Admin\Menu::handle_run();
     }
 );
 
@@ -183,26 +183,26 @@ add_action(
 add_action(
     'admin_post_wpi_infra_sample',
     static function () {
-    require_once __DIR__ . '/src/Admin/Infrastructure.php';
-    Admin\Infrastructure::handleSample();
+    require_once __DIR__ . '/src/Admin/class-infrastructure.php';
+    Admin\Infrastructure::handle_sample();
     }
 );
 
 add_action(
     'admin_post_wpi_automation',
     static function () {
-    require_once __DIR__.'/src/Admin/Automation.php';
+    require_once __DIR__.'/src/Admin/class-automation.php';
     Admin\Automation::handle();
     }
 );
 
 // Keep the new callback out of the public entrypoint's compiled closure set.
-require_once __DIR__.'/src/Admin/DatabaseMaintenanceRoute.php';
+require_once __DIR__.'/src/Admin/database-maintenance-route.php';
 
 add_action(
     'admin_post_wpi_opt_resources',
     static function () {
-    require_once __DIR__.'/src/Admin/OptimizationResources.php';
+    require_once __DIR__.'/src/Admin/class-optimizationresources.php';
     Admin\OptimizationResources::handle();
     }
 );
@@ -210,7 +210,7 @@ add_action(
 add_action(
     'admin_post_wpi_opt_policy',
     static function () {
-    require_once __DIR__.'/src/Admin/OptimizationPolicyView.php';
+    require_once __DIR__.'/src/Admin/class-optimizationpolicyview.php';
     Admin\OptimizationPolicyView::handle();
     }
 );
@@ -219,7 +219,7 @@ add_action(
 add_action(
     'admin_post_wpi_full_report',
     static function () {
-    require_once __DIR__.'/src/Admin/FullSiteReport.php';
+    require_once __DIR__.'/src/Admin/class-fullsitereport.php';
     Admin\FullSiteReport::handle();
     }
 );
@@ -228,21 +228,21 @@ add_action(
 add_action(
     'admin_post_wpi_security',
     static function () {
-    require_once __DIR__.'/src/Admin/SecurityView.php';
+    require_once __DIR__.'/src/Admin/class-securityview.php';
     Admin\SecurityView::handle();
     }
 );
 
 
-require_once __DIR__.'/src/Admin/PluginManagementRoute.php';
+require_once __DIR__.'/src/Admin/plugin-management-route.php';
 
-require_once __DIR__.'/src/Admin/PluginInspectionRoute.php';
+require_once __DIR__.'/src/Admin/plugin-inspection-route.php';
 
 add_action(
     'load-plugins.php',
     static function () {
-    require_once __DIR__.'/src/Admin/PluginQuality.php';
-    require_once __DIR__.'/src/Admin/Menu.php';
+    require_once __DIR__.'/src/Admin/class-pluginquality.php';
+    require_once __DIR__.'/src/Admin/class-menu.php';
     Admin\PluginQuality::register();
     add_action(
         'admin_enqueue_scripts',

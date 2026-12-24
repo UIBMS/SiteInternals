@@ -76,10 +76,10 @@ class WP_Debug_Data {
     }
 }
 function expect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: $msg\n");exit(1);}}
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/SiteHealth.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/SiteInformation.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/EvidenceText.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/HealthText.php';
+require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-sitehealthcheck.php';
+require dirname(__DIR__).'/wp-internals/src/Admin/class-siteinformation.php';
+require dirname(__DIR__).'/wp-internals/src/Admin/class-evidencetext.php';
+require dirname(__DIR__).'/wp-internals/src/Admin/class-healthtext.php';
 use UIBMS\WPInternals\Diagnostics\SiteHealthCheck;
 use UIBMS\WPInternals\Diagnostics\Registry;
 use UIBMS\WPInternals\Diagnostics\Runner;
@@ -126,17 +126,17 @@ foreach(SiteInformation::SECTIONS as $section=>$spec){if($spec[1]!==null){foreac
 foreach($info as $section){foreach($section['rows'] as $row){$ref=InformationReference::describe($section['key'],$row);expect(is_string($ref[0])&&strlen($ref[0])>0,'Every displayed row explained');}}
 
 // UI-015: summary selection is pure, deterministic, and never exposes new data.
-$facts=SiteInformation::cardFacts(array('key'=>'wp-php-runtime','rows'=>array(
+$facts=SiteInformation::card_facts(array('key'=>'wp-php-runtime','rows'=>array(
     array('Other','ignored','other'),array('Handler','fpm-fcgi','php_sapi'),
     array('PHP version','8.4.28','php_version'),array('Private','PRIVATE_SUMMARY','unknown')
 ),'limited'=>false));
 expect($facts===array(array('PHP version','8.4.28'),array('Handler','fpm-fcgi')),'Summary selects only allowlisted keys in approved order');
-$facts=SiteInformation::cardFacts(array('key'=>'wp-php-limits','rows'=>array(array('Memory','0','memory_limit'),array('Upload',str_repeat('a',81),'upload_max_filesize')),'limited'=>false));
+$facts=SiteInformation::card_facts(array('key'=>'wp-php-limits','rows'=>array(array('Memory','0','memory_limit'),array('Upload',str_repeat('a',81),'upload_max_filesize')),'limited'=>false));
 expect($facts===array(array('Memory limit','0')),'Zero retained; unavailable or oversized summary omitted');
-$facts=SiteInformation::cardFacts(array('key'=>'wp-php-files','rows'=>array(array('INI','/private/ini','php_ini','path')),'limited'=>true));
+$facts=SiteInformation::card_facts(array('key'=>'wp-php-files','rows'=>array(array('INI','/private/ini','php_ini','path')),'limited'=>true));
 expect($facts===array(array('Fields shown','1'),array('List','Capped')),'Path not promoted; count explicitly scoped and capped');
 foreach($info as $section){
-    $facts=SiteInformation::cardFacts($section);
+    $facts=SiteInformation::card_facts($section);
     expect(count($facts)>=1&&count($facts)<=2,'Every section has one or two summary facts');
     expect(strpos(json_encode($facts),'SECRET')===false,'No new private summary fields');
     foreach($facts as $fact){
@@ -178,6 +178,6 @@ $e=EvidenceText::rows(array('check_id'=>'runtime.php_version','evidence'=>'{"php
 $r=new Registry();$r->add(new SiteHealthCheck('health.rest_availability'));$r->add(new SiteHealthCheck('health.ssl_support'));
 try{Runner::execute($r,array('health.ssl_support'),static function(){return 0;},false,true);expect(false,'Extended budget only explicit network');}catch(InvalidArgumentException $e){}
 expect(count(Runner::execute($r,array('health.rest_availability'),static function(){return 0;},false,true))===1,'One native network check allowed');
-$cached='{"good":"14","recommended":2,"critical":1}';expect(\UIBMS\WPInternals\Admin\HealthText::cachedSummary()===array('good'=>14,'recommended'=>2,'critical'=>1),'Cached summary counts');
-$cached='{"good":-1,"recommended":2,"critical":0}';expect(\UIBMS\WPInternals\Admin\HealthText::cachedSummary()===null,'Invalid cached summary unavailable');
+$cached='{"good":"14","recommended":2,"critical":1}';expect(\UIBMS\WPInternals\Admin\HealthText::cached_summary()===array('good'=>14,'recommended'=>2,'critical'=>1),'Cached summary counts');
+$cached='{"good":-1,"recommended":2,"critical":0}';expect(\UIBMS\WPInternals\Admin\HealthText::cached_summary()===null,'Invalid cached summary unavailable');
 echo "PASS: native status mapping, privacy, permissions, same-origin HTTPS, timeout/response cap, request interception, scoped filters, info selection, evidence formatting, supplied extension names, component link provenance, bounded database reads and privacy.\n";

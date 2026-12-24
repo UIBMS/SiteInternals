@@ -1,8 +1,8 @@
 <?php
 // Real WordPress/MySQL/MariaDB persistence and workflow test, disposable CI only.
 if (!defined('ABSPATH')||!defined('WP_CLI')||!WP_CLI||getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes') exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/Service.php';
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/CoreWorkflow.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-service.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-coreworkflow.php';
 use UIBMS\WPInternals\Diagnostics\Service;
 use UIBMS\WPInternals\Diagnostics\Storage;
 use UIBMS\WPInternals\Diagnostics\Finding;
@@ -23,14 +23,14 @@ $requests=0;
 $manifest=array();
 // Real complete scoped fixture, not a sample presented as a complete manifest.
 foreach(new FilesystemIterator(ABSPATH,FilesystemIterator::SKIP_DOTS) as $file){
-    if(!$file->isLink()&&$file->isFile()&&!in_array($file->getFilename(),UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::ROOT_EXCLUDED,true)&&UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::safePath($file->getFilename()))$manifest[$file->getFilename()]=md5_file($file->getPathname());
+    if(!$file->isLink()&&$file->isFile()&&!in_array($file->getFilename(),UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::ROOT_EXCLUDED,true)&&UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::safe_path($file->getFilename()))$manifest[$file->getFilename()]=md5_file($file->getPathname());
 }
 foreach(array('wp-admin','wp-includes') as $dir){
     $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ABSPATH.$dir,FilesystemIterator::SKIP_DOTS));
     foreach($iterator as $file){
         if(!$file->isLink()&&$file->isFile()&&$file->getSize()<8388608){
             $relative=str_replace(DIRECTORY_SEPARATOR,'/',substr($file->getPathname(),strlen(ABSPATH)));
-            if(UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::safePath($relative))$manifest[$relative]=md5_file($file->getPathname());
+            if(UIBMS\WPInternals\Diagnostics\CoreIntegrityScan::safe_path($relative))$manifest[$relative]=md5_file($file->getPathname());
         }
     }
 }
@@ -41,7 +41,7 @@ $mock=static function($pre,$args,$url)use($version,$locale,$manifest,&$requests)
     wpdi_expect($args['timeout']===3&&$args['sslverify']===true&&$args['redirection']===0&&$args['limit_response_size']===1048576,'Bounded HTTP');
     if($url==='https://api.wordpress.org/core/checksums/1.0/?'.http_build_query(array('version'=>$version,'locale'=>$locale),'','&',PHP_QUERY_RFC3986))$body=array('checksums'=>$manifest);
     elseif($url==='https://www.wpvulnerability.net/core/'.$version.'/')$body=array('error'=>0,'updated'=>time(),'data'=>array('version'=>$version,'vulnerability'=>array(array('name'=>'Synthetic core advisory CVE-2026-12345','link'=>'https://example.invalid/advisory','impact'=>array('cvss'=>array('score'=>7.5))))));
-    elseif($url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvdUrl($version))$body=wpdi_nvd_fixture($version);
+    elseif($url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvd_url($version))$body=wpdi_nvd_fixture($version);
     elseif(strpos($url,'https://api.wordpress.org/core/version-check/1.7/?version='.rawurlencode($version).'&locale='.rawurlencode($locale).'&php=')===0)$body=array('offers'=>array(array('response'=>'latest','version'=>$version)));
     else return new WP_Error('wpdi_unexpected','Unexpected test request');
     return array('headers'=>array(),'body'=>json_encode($body),'response'=>array('code'=>200,'message'=>'OK'),'cookies'=>array(),'filename'=>null);
@@ -194,8 +194,8 @@ $paginated=static function($pre,$args,$url)use($version,&$paginationRequests,&$l
     ++$paginationRequests;
     if($url==='https://www.wpvulnerability.net/core/'.$version.'/'){
         $body=array('error'=>0,'updated'=>time(),'data'=>array('version'=>$version,'vulnerability'=>array()));
-    }elseif($url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvdUrl($version,0)||$url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvdUrl($version,50)){
-        $offset=$url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvdUrl($version,0)?0:50;
+    }elseif($url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvd_url($version,0)||$url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvd_url($version,50)){
+        $offset=$url===UIBMS\WPInternals\Diagnostics\CoreIntelligence::nvd_url($version,0)?0:50;
         if($offset===50&&$laterPageFails)return new WP_Error('wpdi_offline','Fixture later page unavailable');
         $count=$offset===0?50:1;
         $body=wpdi_nvd_fixture($version);$entry=$body['vulnerabilities'][0];
@@ -220,7 +220,7 @@ wpdi_expect(Service::run('core_audit_continue','',$id)==='saved','First NVD page
 $session=$reports->get('session');$work=$reports->get('advisory_work');
 wpdi_expect($session['phase']==='vulnerability_nvd'&&$session['nvd_pages']===1&&$work['nvd']['received']===50&&$work['nvd']['partial']&&$paginationRequests===2,'Persisted first page, one request per step');
 wpdi_expect($reports->get('vulnerabilities')===$vr&&$reports->get('vulnerabilities_nvd')===$previousNvd,'Incomplete in-flight scan leaves usable reports unchanged');
-wpdi_expect(CoreWorkflow::continuationDelay($session)>0&&Service::run('core_audit_continue','',$id)==='saved'&&$paginationRequests===2,'Cooldown prevents an early second request');
+wpdi_expect(CoreWorkflow::continuation_delay($session)>0&&Service::run('core_audit_continue','',$id)==='saved'&&$paginationRequests===2,'Cooldown prevents an early second request');
 wpdi_expect($expireFixtureWait()==='saved','Fixture clock advances');
 wpdi_expect(Service::run('core_audit_continue','',$id)==='saved','Second NVD page saved');
 $completedNvd=$reports->get('vulnerabilities_nvd');$completedCombined=$reports->get('vulnerabilities');

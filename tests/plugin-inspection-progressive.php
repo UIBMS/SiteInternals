@@ -2,8 +2,8 @@
 if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /** Focused local disposable fixture; no WordPress server, CI, or network. */
 define('ABSPATH',__DIR__.'/');
-require __DIR__.'/../site-internals/src/Inspector/InspectionController.php';
-require __DIR__.'/../site-internals/src/Inspector/ProgressiveInspectionController.php';
+require __DIR__.'/../site-internals/src/Inspector/class-inspectioncontroller.php';
+require __DIR__.'/../site-internals/src/Inspector/class-progressiveinspectioncontroller.php';
 use UIBMS\WPInternals\Inspector\{ProgressiveWorkStore,ProgressiveInspectionController,ProgressivePortableWorker,PortableRules};
 final class MemoryProgress implements ProgressiveWorkStore {
     public $job=null,$rows=array(),$id=0;

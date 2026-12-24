@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',__DIR__.'/');
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/CoreSecurityAudit.php';
+require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-coresecurityaudit.php';
 use UIBMS\WPInternals\Diagnostics\CoreSecurityAudit as Audit;
 function sexpect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg.PHP_EOL);exit(1);}}
 $roles=array('administrator'=>array('capabilities'=>array('manage_options'=>true,'install_plugins'=>true,'edit_users'=>true)),'subscriber'=>array('capabilities'=>array('read'=>true)),'custom_private_role'=>array('capabilities'=>array('edit_users'=>true,'install_plugins'=>false)));

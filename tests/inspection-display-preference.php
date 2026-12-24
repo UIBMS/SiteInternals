@@ -26,13 +26,13 @@ function check_admin_referer($action,$key){check($action==='wpi_infrastructure_s
 function wp_die(...$args){throw new RuntimeException('Request denied');}
 function disabled($v){if($v)echo 'disabled';}
 function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
-require ABSPATH.'site-internals/src/Admin/TextCatalog.php';
-require ABSPATH.'site-internals/src/Admin/InfrastructureSettings.php';
-require ABSPATH.'site-internals/src/Admin/PluginInspectionView.php';
-require ABSPATH.'site-internals/src/Admin/PluginManagement.php';
-require ABSPATH.'site-internals/src/Admin/Infrastructure.php';
-require ABSPATH.'site-internals/src/Admin/PhpTaskManager.php';
-require ABSPATH.'site-internals/src/Admin/DatabaseTaskManager.php';
+require ABSPATH.'site-internals/src/Admin/class-textcatalog.php';
+require ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
+require ABSPATH.'site-internals/src/Admin/class-plugininspectionview.php';
+require ABSPATH.'site-internals/src/Admin/class-pluginmanagement.php';
+require ABSPATH.'site-internals/src/Admin/class-infrastructure.php';
+require ABSPATH.'site-internals/src/Admin/class-phptaskmanager.php';
+require ABSPATH.'site-internals/src/Admin/class-databasetaskmanager.php';
 use UIBMS\WPInternals\Admin\MonitoringPreferences as M;
 use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 use UIBMS\WPInternals\Admin\PluginInspectionView as V;
@@ -86,7 +86,7 @@ foreach(M::DISPLAY_OPTIONS['database_chart_samples']['choices'] as $value){
 }
 $plugins=array();
 for($i=0;$i<113;++$i)$plugins['fixture-'.$i.'/main.php']=array('Name'=>'Fixture '.$i);
-$window=new ReflectionMethod(G::class,'pageWindow');$window->setAccessible(true);
+$window=new ReflectionMethod(G::class,'page_window');$window->setAccessible(true);
 foreach(M::DISPLAY_OPTIONS['plugin_inventory_page_size']['choices'] as $size){
     $html=screen($base+array('wpi_plugin_inventory_page_size'=>(string)$size));
     $size=M::read()['plugin_inventory_page_size'];

@@ -16,10 +16,10 @@ function admin_url($p){return 'https://example.invalid/wp-admin/'.$p;}
 function wp_nonce_field($a,$n,$r){echo '<input type="hidden" name="'.esc_html($n).'" value="fixture-nonce">';}
 function check_admin_referer($action,$name){if(!$GLOBALS['nonceValid'])throw new RuntimeException('Nonce required');}
 function expect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg."\n");exit(1);}}
-require ABSPATH.'wp-internals/src/Diagnostics/Infrastructure.php';
-require ABSPATH.'wp-internals/src/Diagnostics/CacheServices.php';
-require ABSPATH.'wp-internals/src/Admin/InfrastructureSettings.php';
-require ABSPATH.'wp-internals/src/Admin/Infrastructure.php';
+require ABSPATH.'wp-internals/src/Diagnostics/class-infrastructure.php';
+require ABSPATH.'wp-internals/src/Diagnostics/class-cacheservices.php';
+require ABSPATH.'wp-internals/src/Admin/class-infrastructuresettings.php';
+require ABSPATH.'wp-internals/src/Admin/class-infrastructure.php';
 use UIBMS\WPInternals\Diagnostics\CacheServices as C;
 use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 use UIBMS\WPInternals\Admin\Infrastructure as UI;
@@ -57,15 +57,15 @@ expect(C::endpoint('memcached',array('host'=>'127.0.0.1','password'=>'secret'))=
 expect(C::endpoint('redis',array('host'=>'/tmp/../other.sock','scheme'=>'unix'))===null,'Socket traversal rejected');
 expect(C::endpoint('redis',array('host'=>'127.0.0.1','port'=>'65536'))===null,'Invalid port');
 $sample="# Server\r\nredis_version:7.0.15\r\nvalkey_version:8.1.0\r\nrun_id:private-id\r\nuptime_in_seconds:3600\r\n# Memory\r\nused_memory:1048576\r\nmaxmemory:0\r\nused_memory_peak:2097152\r\n# Stats\r\nkeyspace_hits:90\r\nkeyspace_misses:10\r\nevicted_keys:0\r\nexpired_keys:3\r\n# Clients\r\nconnected_clients:2\r\n# Keyspace\r\ndb0:keys=5,expires=2,avg_ttl=1\r\ndb1:keys=7,expires=3,avg_ttl=1\r\n";
-$r=C::parseRedis($sample);
+$r=C::parse_redis($sample);
 expect($r['engine']==='Valkey'&&$r['version']==='8.1.0'&&$r['items']===12.0&&$r['with_expiry']===5.0&&$r['limit']===0.0&&$r['evictions']===0.0,'Redis/Valkey metric semantics');
 expect(strpos(json_encode($r),'private-id')===false&&strpos(json_encode($r),'db0')===false,'Aggregate only; discard private identifiers');
-expect(!isset(C::parseRedis("redis_version:7.0.0\r\n")['items']),'Missing keyspace not zero');
-expect(!isset(C::parseRedis("# Keyspace\r\ndb0:keys=invalid,expires=2\r\n")['items']),'Malformed keyspace not zero');
-expect(C::parseRedis(str_repeat('x',65537))===array(),'Redis cap');
-$m=C::parseMemcached("STAT version 1.6.25\r\nSTAT bytes 100\r\nSTAT limit_maxbytes 1000\r\nSTAT get_hits 9\r\nSTAT get_misses 1\r\nSTAT curr_items 0\r\nSTAT reclaimed 3\r\nSTAT evictions 0\r\nSTAT pid 42\r\nEND\r\n");
+expect(!isset(C::parse_redis("redis_version:7.0.0\r\n")['items']),'Missing keyspace not zero');
+expect(!isset(C::parse_redis("# Keyspace\r\ndb0:keys=invalid,expires=2\r\n")['items']),'Malformed keyspace not zero');
+expect(C::parse_redis(str_repeat('x',65537))===array(),'Redis cap');
+$m=C::parse_memcached("STAT version 1.6.25\r\nSTAT bytes 100\r\nSTAT limit_maxbytes 1000\r\nSTAT get_hits 9\r\nSTAT get_misses 1\r\nSTAT curr_items 0\r\nSTAT reclaimed 3\r\nSTAT evictions 0\r\nSTAT pid 42\r\nEND\r\n");
 expect($m['engine']==='Memcached'&&$m['items']===0.0&&$m['reclaimed']===3.0&&!isset($m['pid'],$m['expired']),'Memcached expiration and zero distinction');
-expect(C::parseMemcached("STAT bytes 100\r\n")===array(),'Reject truncated stats');
+expect(C::parse_memcached("STAT bytes 100\r\n")===array(),'Reject truncated stats');
 expect(C::collect()['redis']['status']==='not_tested','Default monitoring does not connect even with detected configuration');
 $p=array('wpi_cache_redis_mode'=>'disabled','wpi_cache_redis_monitor'=>'1','wpi_cache_memcached_mode'=>'auto','wpi_cache_memcached_monitor'=>'1','host'=>'169.254.169.254','password'=>'do-not-store');
 $parsed=C::parse($p);
@@ -89,17 +89,17 @@ expect(strpos($payload['markup'],'Valkey 8.1.0')!==false&&strpos($payload['marku
 expect(strpos($payload['markup'],'fixture-secret')===false,'No credentials in full sample');
 expect(strpos($payload['markup'],'data-infra-detail="redis-memory" open')!==false,'Redis memory detail opens by default');
 expect(strpos($payload['markup'],'id="wpi-cache-pane-memcached"')!==false&&strpos($payload['markup'],'id="wpi-cache-pane-opcache"')!==false,'Shared service panes present');
-$extra=C::parseRedis("# Memory\r\nmem_fragmentation_ratio:1.25\r\n# Stats\r\ninstantaneous_ops_per_sec:0\r\ninstantaneous_input_kbps:2.75\r\ninstantaneous_output_kbps:0.0\r\n# Clients\r\nblocked_clients:0\r\n");
+$extra=C::parse_redis("# Memory\r\nmem_fragmentation_ratio:1.25\r\n# Stats\r\ninstantaneous_ops_per_sec:0\r\ninstantaneous_input_kbps:2.75\r\ninstantaneous_output_kbps:0.0\r\n# Clients\r\nblocked_clients:0\r\n");
 expect($extra===array('fragmentation'=>1.25,'ops'=>0.0,'input_kbps'=>2.75,'output_kbps'=>0.0,'blocked'=>0.0),'Optional Redis fields and real zero');
-expect(C::parseRedis("mem_fragmentation_ratio:NaN\r\ninstantaneous_input_kbps:1e6\r\n")===array(),'Malformed optional decimals rejected');
-$op=\UIBMS\WPInternals\Diagnostics\Infrastructure::opcacheMeasurements(array('memory_usage'=>array('used_memory'=>64,'free_memory'=>30,'wasted_memory'=>6),'opcache_statistics'=>array('num_cached_scripts'=>7,'num_cached_keys'=>8,'max_cached_keys'=>64,'hits'=>90,'misses'=>10,'oom_restarts'=>0),'restart_pending'=>false,'cache_full'=>false,'jit'=>array('enabled'=>true,'on'=>false),'scripts'=>array('/private/path.php'=>array())));
+expect(C::parse_redis("mem_fragmentation_ratio:NaN\r\ninstantaneous_input_kbps:1e6\r\n")===array(),'Malformed optional decimals rejected');
+$op=\UIBMS\WPInternals\Diagnostics\Infrastructure::opcache_measurements(array('memory_usage'=>array('used_memory'=>64,'free_memory'=>30,'wasted_memory'=>6),'opcache_statistics'=>array('num_cached_scripts'=>7,'num_cached_keys'=>8,'max_cached_keys'=>64,'hits'=>90,'misses'=>10,'oom_restarts'=>0),'restart_pending'=>false,'cache_full'=>false,'jit'=>array('enabled'=>true,'on'=>false),'scripts'=>array('/private/path.php'=>array())));
 expect($op['op_memory']['percent']===70.0&&$op['op_details']['wasted']===6.0&&$op['op_hits']===90.0&&$op['op_details']['restart_pending']===false&&$op['op_details']['jit_on']===false,'Native OPcache ratios, flags and counters');
 expect(strpos(json_encode($op),'/private/path.php')===false,'No script paths retained');
-$missingOp=\UIBMS\WPInternals\Diagnostics\Infrastructure::opcacheMeasurements(array('opcache_statistics'=>array('hits'=>0,'misses'=>0),'memory_usage'=>array('used_memory'=>0)));
+$missingOp=\UIBMS\WPInternals\Diagnostics\Infrastructure::opcache_measurements(array('opcache_statistics'=>array('hits'=>0,'misses'=>0),'memory_usage'=>array('used_memory'=>0)));
 expect(!isset($missingOp['op_memory'])&&$missingOp['op_hits']===null,'Missing memory denominators and zero request total unavailable');
 $opMarkup=UI::payload(array('time'=>'2026-12-03 12:00:00 UTC','cache'=>$op+array('opcache'=>true)),'full',S::defaults())['markup'];
 expect(strpos($opMarkup,'data-cache-indicator="Wasted memory"')!==false&&strpos($opMarkup,'data-cache-indicator="Memory occupied"')!==false,'OPcache visual ratios rendered');
-ob_start();UI::connectionTestDetails('redis',array('status'=>'stats_partial','connection'=>'verified','authentication'=>'verified',
+ob_start();UI::connection_test_details('redis',array('status'=>'stats_partial','connection'=>'verified','authentication'=>'verified',
     'stats'=>array('memory'=>1048576,'hits'=>90,'misses'=>10,'evictions'=>0),'sections'=>array('memory'=>'partial','stats'=>'partial','server'=>'denied','clients'=>'not_reported','keyspace'=>'timeout')));
 $details=ob_get_clean();
 expect(strpos($details,'90.0%')!==false&&strpos($details,'1.0 MiB')!==false&&strpos($details,'Command not authorized by the service')!==false&&strpos($details,'Collection deadline or read timeout reached')!==false,'Immediate test measurements and safe partial failure explanations');

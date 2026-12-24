@@ -3,9 +3,9 @@ if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $option
 /** Isolated real-native-scanner proof. No WordPress site or plugin execution. */
 define( 'ABSPATH', __DIR__ );
 function __( $message, $domain ) { return $message; }
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/InspectionTarget.php';
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/InspectionController.php';
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/ProgressiveInspectionController.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-inspectiontarget.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-inspectioncontroller.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-progressiveinspectioncontroller.php';
 use UIBMS\WPInternals\Inspector\ProgressiveWorkStore;
 use UIBMS\WPInternals\Inspector\ProgressivePortableWorker;
 use UIBMS\WPInternals\Inspector\ProgressiveInspectionController;
@@ -31,7 +31,7 @@ final class MemoryFixtureStore implements ProgressiveWorkStore {
     }
     public function update(string $token,int $id,array $entry,bool $done): void {$this->entries[$id-1]=['entry'=>$entry,'done'=>$done];}
     public function findings(string $token,string $filter,int $offset,int $size): array {
-        return array_slice(array_values(array_filter($this->findings,static function($r)use($filter){return in_array($filter,FindingAssessment::rowFilters($r),true);})), $offset,$size);
+        return array_slice(array_values(array_filter($this->findings,static function($r)use($filter){return in_array($filter,FindingAssessment::row_filters($r),true);})), $offset,$size);
     }
 }
 $root=str_replace('\\','/',sys_get_temp_dir()).'/wpi-context-proof-'.bin2hex(random_bytes(8));

@@ -1,8 +1,8 @@
 <?php
 /** Disposable fixture only, after the authenticated HTTP scheduling action. */
 if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/CoreCronProbe.php';
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/CoreWorkflow.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-corecronprobe.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-coreworkflow.php';
 use UIBMS\WPInternals\Diagnostics\CoreCronProbe;
 use UIBMS\WPInternals\Diagnostics\CoreReportStore;
 use UIBMS\WPInternals\Diagnostics\CoreWorkflow;

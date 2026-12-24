@@ -2,8 +2,8 @@
 namespace UIBMS\WPInternals\Inspector;
 
 if (!defined('ABSPATH')) exit;
-require_once dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionWorker.php';
-require_once dirname(__DIR__,2).'/site-internals/src/Inspector/InspectionTarget.php';
+require_once dirname(__DIR__,2).'/site-internals/src/Inspector/interface-inspectionworker.php';
+require_once dirname(__DIR__,2).'/site-internals/src/Inspector/class-inspectiontarget.php';
 require_once __DIR__.'/PortableRules.php';
 
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;

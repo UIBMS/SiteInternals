@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.130
+Stable tag: 0.0.131
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,10 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.131 =
+* Comprehensive first-party WordPress Coding Standards (WPCS) compliance pass across all 131 PHP files (reducing first-party WPCS findings from 47,618 to 281 intentional/stdlib items — 99.4% reduction — while maintaining 0 errors / 0 warnings in official WordPress Plugin Check).
+* Fix duplicate array keys in EvidenceText, switch json_encode calls to wp_json_encode, clarify boolean operator precedence, hoist loop size/function calls, tighten strict comparisons and capability checks, split multi-class files into single-structure files, document empty catches, apply full WPCS formatting and Yoda conditions, add complete PHPDoc headers/docblocks, and align first-party files, methods, properties, and variables to WordPress naming conventions.
 
 = 0.0.130 =
 * Retire the legacy Plugins & Themes diagnostic page (`wpi_view=components`), its exclusive admin/diagnostic classes, batch advisory script, and unused component CSS while preserving every WordPress Plugins page (`wpi_view=plugins`), vulnerability check, custom asset path, and Plugin Inspector function.

@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',dirname(__DIR__).'/');
-require ABSPATH.'wp-internals/src/Diagnostics/CoreFunctionTests.php';
+require ABSPATH.'wp-internals/src/Diagnostics/class-corefunctiontests.php';
 use UIBMS\WPInternals\Diagnostics\CoreFunctionCheck;
 use UIBMS\WPInternals\Diagnostics\CoreFunctionTests;
 use UIBMS\WPInternals\Diagnostics\Finding;

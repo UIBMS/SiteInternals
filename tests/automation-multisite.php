@@ -3,7 +3,7 @@
 if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes'||!defined('WP_CLI')||!WP_CLI||!defined('WPI_AUTOMATION_FIXTURE')||!WPI_AUTOMATION_FIXTURE||!is_multisite())throw new RuntimeException('Disposable multisite required');
 global $wpdb;
 if(!preg_match('/\Awpi_ms_(directory|subdomain)_\z/D',$wpdb->prefix))throw new RuntimeException('Unexpected fixture prefix');
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Automation/Scheduler.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Automation/class-scheduler.php';
 use UIBMS\WPInternals\Automation\Scheduler;
 use UIBMS\WPInternals\Automation\Store;
 use UIBMS\WPInternals\Automation\State;
@@ -48,7 +48,7 @@ if($phase==='setup'){
     printf("Multisite callback outcome: %s; snapshot context: %s.\n",$state['profiles']['wordpress']['outcome'],$snapshot['context']??'none');
     am_expect(State::snapshot($snapshot,'wordpress')&&$snapshot['context']==='cli','Real native scheduled multisite snapshot');
     am_expect(count($store->inbox())===1,'Site-local notification');
-    require_once WP_PLUGIN_DIR.'/wp-internals/src/History/Service.php';
+    require_once WP_PLUGIN_DIR.'/wp-internals/src/History/class-service.php';
     $local=\UIBMS\WPInternals\History\Service::read('core.audit_version','scheduled_cli','retained');
     am_expect(count($local['points'])===1&&$local['points'][0]['revision']===1&&$local['points'][0]['run']===$snapshot['run'],'Native local scheduled history');
     am_expect(\UIBMS\WPInternals\History\Service::read('core.audit_integrity','legacy','retained')['state']==='restricted','Installation-wide observations require network authority');

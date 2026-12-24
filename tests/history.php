@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',dirname(__DIR__).'/');
-require ABSPATH.'wp-internals/src/History/Service.php';
+require ABSPATH.'wp-internals/src/History/class-service.php';
 use UIBMS\WPInternals\History\Contract as C;
 use UIBMS\WPInternals\History\Service as H;
 use UIBMS\WPInternals\Diagnostics\Finding;

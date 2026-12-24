@@ -6,9 +6,9 @@ if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $option
  */
 define( 'ABSPATH', __DIR__ );
 function __( $message, $domain ) { return $message; }
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/NativeStandards.php';
-require dirname( __DIR__ ) . '/site-internals/src/Inspector/QualityScore.php';
-require dirname( __DIR__ ) . '/site-internals/src/Admin/PluginQuality.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-nativestandards.php';
+require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-qualityscore.php';
+require dirname( __DIR__ ) . '/site-internals/src/Admin/class-pluginquality.php';
 
 use UIBMS\WPInternals\Inspector\QualityScore;
 use UIBMS\WPInternals\Inspector\FindingAssessment;

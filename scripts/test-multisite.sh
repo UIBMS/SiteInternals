@@ -114,7 +114,7 @@ for mode in directory subdomain; do
     [[ "$status" == 409 ]]
     grep -Fq '"reason":"capability"' "$work/denied.json"
     ! grep -Fq 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "$work/denied.json"
-    wp_test eval 'require_once WP_PLUGIN_DIR."/wp-internals/src/Diagnostics/CoreReportStore.php"; global $wpdb; $r=(new UIBMS\WPInternals\Diagnostics\CoreReportStore($wpdb))->get("session"); if(($r["scan_id"]??"")!==str_repeat("a",32)||($r["phase"]??"")!=="quick_a")exit(1);'
+    wp_test eval 'require_once WP_PLUGIN_DIR."/wp-internals/src/Diagnostics/class-corereportstore.php"; global $wpdb; $r=(new UIBMS\WPInternals\Diagnostics\CoreReportStore($wpdb))->get("session"); if(($r["scan_id"]??"")!==str_repeat("a",32)||($r["phase"]??"")!=="quick_a")exit(1);'
     echo 'PASS: multisite native admin HTTP capability, nonce and continuation boundaries; public query and asset parity.'
     wp_test config set WPI_AUTOMATION_FIXTURE true --raw --type=constant
     cp "$root/tests/automation-mu.php" "$site/wp-content/mu-plugins/wpi-ci-automation.php"

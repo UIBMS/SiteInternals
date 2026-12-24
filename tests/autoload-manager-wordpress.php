@@ -1,6 +1,6 @@
 <?php
 if (!defined('ABSPATH')||!defined('WP_CLI')||!WP_CLI||getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes') exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/AutoloadManager.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-autoloadmanager.php';
 use UIBMS\WPInternals\Diagnostics\AutoloadManager as Work;
 function alcheck($ok,$message){if(!$ok)WP_CLI::error('POL-07: '.$message);}
 function aldeny(callable $fn,string $code){try{$fn();}catch(RuntimeException $e){alcheck($e->getMessage()===$code,'Expected '.$code.', received '.$e->getMessage());return;} alcheck(false,'Expected denial '.$code);}
@@ -47,8 +47,8 @@ $large='acme_pol07_large';add_option($large,str_repeat('x',Work::MAX_ENABLE+1),'
 aldeny(static function()use($w,$large){$w->preview(alid($large),'enable');},'protected');
 $p=$w->preview($offid,'disable');$s=json_decode(get_option(Work::STATE),true);$s['plan']['user']+=1000;update_option(Work::STATE,wp_json_encode($s),false);
 aldeny(static function()use($w,$p){$w->execute($p['token'],true,true);},'stale');
-alcheck(strpos(get_option(Work::STATE),'PRIVATE_POL07_FIXTURE')===false&&!in_array(alflag(alid(Work::STATE)),Work::autoloadValues(),true),'Nonautoload bounded recovery metadata, no raw values');
+alcheck(strpos(get_option(Work::STATE),'PRIVATE_POL07_FIXTURE')===false&&!in_array(alflag(alid(Work::STATE)),Work::autoload_values(),true),'Nonautoload bounded recovery metadata, no raw values');
 $previous=wp_using_ext_object_cache();wp_using_ext_object_cache(true);
-alcheck(!Work::mutationSupported(),'External cache excluded for mutation');wp_using_ext_object_cache($previous);
+alcheck(!Work::mutation_supported(),'External cache excluded for mutation');wp_using_ext_object_cache($previous);
 foreach(array($name,$off,$private,$large,Work::STATE) as $key)delete_option($key);
 echo "PASS: POL-07 native bounded inspection, protected options, enable/disable, exact recovery, cache, immutable payload, stale/replay/expiry/user/backup protections.\n";

@@ -1,7 +1,7 @@
 <?php
 if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/CoreFunctionTests.php';
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/CoreWorkflow.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-corefunctiontests.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-coreworkflow.php';
 use UIBMS\WPInternals\Diagnostics\CoreFunctionCheck;
 use UIBMS\WPInternals\Diagnostics\CoreFunctionTests;
 use UIBMS\WPInternals\Diagnostics\CoreReportStore;

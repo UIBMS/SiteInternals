@@ -1,8 +1,8 @@
 <?php
 // Disposable integration fixture: seed or assert a real DB diagnosis after authorized HTTP POST.
 if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI || getenv('WPI_DISPOSABLE_TEST_SITE') !== 'yes') { exit(1); }
-require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/Service.php';
-require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/Database.php';
+require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/class-service.php';
+require_once WP_PLUGIN_DIR . '/wp-internals/src/Diagnostics/class-databasecheck.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseCheck;
 use UIBMS\WPInternals\Diagnostics\Service;
 function db_expect($ok, $message) { if (!$ok) { WP_CLI::error('DIA-04: ' . $message); } }
@@ -63,7 +63,7 @@ foreach (DatabaseCheck::IDS as $id) {
 }
 WP_CLI::success('DIA-04: real authorized measurements, non-default site prefix, bounded query/row samples, privacy, retention and no cleanup.');
 
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/DatabasePerformance.php';
+require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-databaseperformance.php';
 $before=$wpdb->num_queries;
 $sample=\UIBMS\WPInternals\Diagnostics\DatabasePerformance::collect($wpdb);
 db_expect($wpdb->num_queries-$before===3,'POL-05 native observation has exactly three explicit read queries');

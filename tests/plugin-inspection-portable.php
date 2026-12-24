@@ -2,7 +2,7 @@
 if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 // Synthetic disposable local source only, no WordPress runtime or CI.
 define('ABSPATH',__DIR__.'/');
-require __DIR__.'/../site-internals/src/Inspector/InspectionController.php';
+require __DIR__.'/../site-internals/src/Inspector/class-inspectioncontroller.php';
 require __DIR__.'/legacy-inspector/PortableInspectionWorker.php';
 use UIBMS\WPInternals\Inspector\{InspectionController,PortableInspectionWorker,InspectionWorkerFailure};
 $n=0;function yes($x,$label){global $n;++$n;if(!$x)throw new RuntimeException($label);}
