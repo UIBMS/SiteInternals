@@ -175,7 +175,7 @@ final class CoreIntelligence
             ++$counts[$s===null?'unscored':($s>=9?'critical':($s>=7?'high':($s>=4?'medium':'low')))];
         }
         $bounded=array();$bytes=0;
-        foreach($records as $record){$size=strlen((string)json_encode($record));if($bytes+$size+1>1400000)break;$bounded[]=$record;$bytes+=$size+1;}
+        foreach($records as $record){$size=strlen((string)wp_json_encode($record));if($bytes+$size+1>1400000)break;$bounded[]=$record;$bytes+=$size+1;}
         $partial=count($bounded)!==count($records);$records=$bounded;$counts=self::countRecords($records);
         return array('partial'=>$partial,'scan_id'=>$scanId,'version'=>$version,'provider'=>'WPVulnerability','source_updated'=>$updated,'checked_at'=>gmdate('Y-m-d H:i:s'),'fresh'=>time()-$updated<=self::FRESH_SECONDS,'counts'=>$counts,'malformed'=>$malformed,'not_applicable'=>$notApplicable,'advisories'=>$records);
     }
@@ -302,7 +302,7 @@ final class CoreIntelligence
     }
     public static function parseNvd(array $response,string $version,string $scanId,int $startIndex=0): ?array
     {
-        if(!self::stable($version)||($response['format']??null)!=='NVD_CVE'||($response['version']??null)!=='2.0'||($response['startIndex']??null)!==$startIndex||!is_int($response['totalResults']??null)||$response['totalResults']<0||!is_array($response['vulnerabilities']??null)||count($response['vulnerabilities'])>self::NVD_PAGE||$startIndex<0||$startIndex>=$response['totalResults']&&$startIndex!==0||$startIndex+count($response['vulnerabilities'])>$response['totalResults'])return null;
+        if(!self::stable($version)||($response['format']??null)!=='NVD_CVE'||($response['version']??null)!=='2.0'||($response['startIndex']??null)!==$startIndex||!is_int($response['totalResults']??null)||$response['totalResults']<0||!is_array($response['vulnerabilities']??null)||count($response['vulnerabilities'])>self::NVD_PAGE||$startIndex<0||($startIndex>=$response['totalResults']&&$startIndex!==0)||$startIndex+count($response['vulnerabilities'])>$response['totalResults'])return null;
         if(isset($response['resultsPerPage'])&&(!is_int($response['resultsPerPage'])||$response['resultsPerPage']!==count($response['vulnerabilities'])))return null;
         $timestamp=$response['timestamp']??null;
         if(!is_string($timestamp)||!preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z)?\z/D',$timestamp))return null;
@@ -433,7 +433,7 @@ final class CoreIntelligence
         usort($records,static function($a,$b){$k=(int)!empty($b['kev'])<=>(int)!empty($a['kev']);return $k!==0?$k:(($b['score']??-1)<=>($a['score']??-1));});
         // Reserve headroom for metadata and preserve the highest-priority records.
         $retained=array();$bytes=0;
-        foreach($records as $row){$size=strlen((string)json_encode($row));if($bytes+$size+1>1500000||count($retained)>=self::MAX_ADVISORIES){$partial=true;break;}$retained[]=$row;$bytes+=$size+1;}
+        foreach($records as $row){$size=strlen((string)wp_json_encode($row));if($bytes+$size+1>1500000||count($retained)>=self::MAX_ADVISORIES){$partial=true;break;}$retained[]=$row;$bytes+=$size+1;}
         return array('scan_id'=>$scanId,'version'=>$version,'provider'=>'WPVulnerability + NVD','source_updated'=>$wpv['source_updated']??null,'checked_at'=>gmdate('Y-m-d H:i:s'),'fresh'=>$complete===2,'counts'=>self::countRecords($retained),'malformed'=>$malformed,'not_applicable'=>$excluded,'advisories'=>$retained,'partial'=>$partial,'providers_responded'=>$responded,'providers_complete'=>$complete,'provider_attempts'=>$attempts,'omitted_records'=>count($records)-count($retained));
     }
     public static function vulnerabilities(string $version,string $scanId): ?array

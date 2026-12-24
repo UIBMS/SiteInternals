@@ -43,7 +43,7 @@ final class FrontendView
             <div class="wpi-frontend-toolbar" data-frontend-combo>
                 <span id="wpi-frontend-content-label" class="wpi-frontend-content-label"><?php esc_html_e('Public content','site-internals'); ?></span>
                 <details class="wpi-frontend-combo" <?php if ($result===null&&($search!==''||$type!=='all'||$number>1)): ?>open<?php endif; ?>>
-                    <summary aria-labelledby="wpi-frontend-content-label wpi-frontend-current-label"><span id="wpi-frontend-current-label" data-frontend-current><?php self::e($selectedPost?($selectedPost->post_title?:sprintf(
+                    <summary aria-labelledby="wpi-frontend-content-label wpi-frontend-current-label"><span id="wpi-frontend-current-label" data-frontend-current><?php self::e($selectedPost?($selectedPost->post_title?$selectedPost->post_title:sprintf(
                     /* translators: WordPress post ID of a published item without a title. */
                     __('Untitled (%d)','site-internals'),$selectedPost->ID)):__('Homepage','site-internals')); ?></span></summary>
                     <div class="wpi-frontend-combo-panel">
@@ -67,7 +67,7 @@ final class FrontendView
                             if (!$group) continue; ?>
                             <optgroup label="<?php echo esc_attr($label); ?>">
                             <?php foreach ($group as $post): ?>
-                                <option value="<?php echo esc_attr((string)$post->ID); ?>" <?php selected($choice,(string)$post->ID); ?>><?php self::e($post->post_title?:sprintf(
+                                <option value="<?php echo esc_attr((string)$post->ID); ?>" <?php selected($choice,(string)$post->ID); ?>><?php self::e($post->post_title?$post->post_title:sprintf(
                     /* translators: WordPress post ID of a published item without a title. */
                     __('Untitled (%d)','site-internals'),$post->ID)); ?></option>
                             <?php endforeach; ?>

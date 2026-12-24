@@ -105,16 +105,16 @@ final class DatabaseMaintenance
             throw new \RuntimeException('stale');
         $this->clearOptionCache(self::PLAN);
     }
-    private function locked(callable $fn): array
+    private function locked(callable $callback): array
     {
         if(!self::permitted())throw new \RuntimeException('restricted');
         $old=$this->db->suppress_errors(true);$held=false;
         try{
             if((string)$this->scalar('SELECT GET_LOCK(%s,0)',array($this->lock))!=='1')throw new \RuntimeException('busy');
             $held=true;$this->deadline=microtime(true)+5;
-            return $fn();
+            return $callback();
         }finally{
-            if($held){try{$this->scalar('SELECT RELEASE_LOCK(%s)',array($this->lock));}catch(\Throwable $e){}}
+            if($held){try{$this->scalar('SELECT RELEASE_LOCK(%s)',array($this->lock));}catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }}
             $this->db->suppress_errors($old);
         }
     }
@@ -461,7 +461,7 @@ final class DatabaseMaintenance
             $rows=$this->query(strtoupper($op).' TABLE '.$table.($op==='check'?' QUICK':''));
             foreach($rows as $row){if(!is_string($row['Table']??null)||substr($row['Table'],-strlen('.'.$this->prefix.$sel['table']))!=='.'.$this->prefix.$sel['table'])throw new \RuntimeException('unavailable');}
             $result=self::classifyTable($rows,$op);
-            $after=null;try{$after=$this->tableInfo($sel['table'])['bytes'];}catch(\Throwable $e){}
+            $after=null;try{$after=$this->tableInfo($sel['table'])['bytes'];}catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
             return array('state'=>$result['ok']?'completed':'attention','done'=>$result['ok']?1:0,'corruption'=>$result['corruption'],'before'=>$preview['bytes'],'after'=>$after,'signature'=>hash('sha256',wp_json_encode($preview)));
         }finally{$this->change('SET SESSION lock_wait_timeout=%d',array($old));}
     }

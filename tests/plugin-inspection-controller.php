@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 // Standalone local contract fixture; no real plugin scan, DB or CI.
 define('ABSPATH',__DIR__.'/');
 require __DIR__.'/../site-internals/src/Inspector/InspectionController.php';

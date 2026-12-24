@@ -11,7 +11,10 @@ final class ProgressiveInspectionController
 {
 	const SCHEMA = 8;
 	const TTL = 900; // Inactivity only, refreshed after each acknowledged batch or report page.
-	private $store,$worker,$resolve,$clock;
+	private $store;
+	private $worker;
+	private $resolve;
+	private $clock;
 	public function __construct( ProgressiveWorkStore $store, ProgressivePortableWorker $worker, callable $resolve, ?callable $clock = null )
 	{$this->store = $store;$this->worker = $worker;$this->resolve = $resolve;$this->clock = $clock ?? static function(){return time();};}
 	public static function validJob( array $j ): bool
@@ -49,7 +52,7 @@ final class ProgressiveInspectionController
 		$this->store->write( $j );
 		if ($this->store instanceof ParallelInspectionStore)$j = $this->store->writtenJob();
 	}
-	private function report( array &$j, string $filter, int $page, int $size, string $cursor = '', bool $saved = false ): array
+	private function report( array &$j, string $filter, int $page, int $size, string $cursor = '' ): array
 	{
 		$detail = $this->store instanceof ParallelInspectionStore ? ParallelInspectionStore::detailJob( $j ) : $j;
 		$total = $filter === 'all' ? $detail['errors'] + $detail['warnings'] : ($filter === 'error' ? $detail['errors'] : ($filter === 'warning' ? $detail['warnings'] : $detail['filter_counts'][ $filter ]));
@@ -117,7 +120,7 @@ final class ProgressiveInspectionController
 						$saved = $this->store->savedReport( $file,$version,$site,$token );
 						if ( $saved !== null ) {
 							if ( ! is_array( call_user_func( $this->resolve,$file,$version ) ))return 'stale';
-							$report = $this->report( $saved,$op === 'saved' ? 'all' : $filter,$op === 'saved' ? 1 : $page,$size,$cursor,true );
+							$report = $this->report( $saved,$op === 'saved' ? 'all' : $filter,$op === 'saved' ? 1 : $page,$size,$cursor );
 							$response = [
 							'code' => 'incomplete',
 							'job' => self::publicJob( $saved ),

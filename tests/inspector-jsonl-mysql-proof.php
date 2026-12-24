@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /** Disposable real-MySQL concurrency proof. Never use a production database. */
 if(PHP_SAPI!=='cli'||!isset($argv[1])||!preg_match('/\A[0-9]{4,5}\z/D',$argv[1]))throw new RuntimeException('Supply the disposable loopback MySQL port');
 define('ABSPATH',dirname(__DIR__).'/site-internals/');

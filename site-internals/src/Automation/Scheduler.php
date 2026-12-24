@@ -212,7 +212,7 @@ final class Scheduler
                         try{
                             require_once dirname(__DIR__).'/History/Service.php';
                             \UIBMS\WPInternals\History\Service::scheduled($wpdb,$store,$id,$snapshot,$complete,$grant);
-                        }catch(\Throwable $historyError){ /* Authoritative snapshot remains. */ }
+                        }catch ( \Throwable $historyError ) { /* Authoritative snapshot remains. */ unset( $historyError ); }
                     }
                     return 'saved';
                 });
@@ -321,7 +321,7 @@ final class Scheduler
         }catch(\Throwable $e){return array('storage'=>'restricted');}
     }
     /** Native activation/deactivation: invalidate without creating tables or enumerating sites. */
-    public static function lifecycle(bool $networkWide,bool $activation): void
+    public static function lifecycle(bool $networkWide): void
     {
         try{
             if(!Grant::rotate($networkWide))return;
@@ -334,6 +334,6 @@ final class Scheduler
                 self::retire($store,$s,'event');self::retire($store,$s,'digest');
                 return 'saved';
             });
-        }catch(\Throwable $e){/* A revoked generation cannot authorize another callback. */}
+        }catch ( \Throwable $e ) { /* A revoked generation cannot authorize another callback. */ unset( $e ); }
     }
 }

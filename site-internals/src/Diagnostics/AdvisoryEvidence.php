@@ -27,7 +27,7 @@ final class AdvisoryEvidence
     {
         unset($record['integrity']['hash']);
         // The store uses the same JSON flags; normalized schema fixes field order.
-        $payload=json_encode(array('schema'=>1,'identity'=>$key,'evidence'=>$record),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
+        $payload=wp_json_encode(array('schema'=>1,'identity'=>$key,'evidence'=>$record),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
         if(!is_string($payload))throw new \RuntimeException('Advisory evidence encoding failed');
         return hash('sha256',$payload);
     }

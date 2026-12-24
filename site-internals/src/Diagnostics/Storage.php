@@ -235,13 +235,13 @@ final class Storage
     private function pruneHistory(int $limit,bool $expired): void
     {
         $table="\x60$this->diagnostics\x60";
-        $later="(n.measured_at>d.measured_at OR (n.measured_at=d.measured_at AND n.id>d.id))";
+        $later='(n.measured_at>d.measured_at OR (n.measured_at=d.measured_at AND n.id>d.id))';
         $where="EXISTS (SELECT 1 FROM $table n WHERE n.check_id=d.check_id AND $later)
           AND (d.status IN ('restricted','not_verified') OR EXISTS
           (SELECT 1 FROM $table n WHERE n.check_id=d.check_id AND $later
           AND n.status NOT IN ('restricted','not_verified')))";
         $args=array();
-        if ($expired) { $where.=" AND d.measured_at < %s"; $args[]=$this->cutoff(); }
+        if ($expired) { $where.=' AND d.measured_at < %s'; $args[]=$this->cutoff(); }
         $args[]=$limit;
         $rows=$this->rows($this->db->prepare("SELECT d.id FROM $table d WHERE $where ORDER BY d.id ASC LIMIT %d",$args));
         if (!$rows) { return; }
@@ -252,7 +252,7 @@ final class Storage
             $ids[]=$id;
         }
         $args=array_merge($ids,array($this->lock));
-        $sql="DELETE FROM $table WHERE id IN (".implode(',',array_fill(0,count($ids),'%s')).") AND IS_USED_LOCK(%s)=CONNECTION_ID()";
+        $sql="DELETE FROM $table WHERE id IN (".implode(',',array_fill(0,count($ids),'%s')).') AND IS_USED_LOCK(%s)=CONNECTION_ID()';
         if ($this->query($this->db->prepare($sql,$args)) !== count($ids)) { throw new \RuntimeException('History cleanup unavailable'); }
     }
 
@@ -325,13 +325,13 @@ final class Storage
             // turn a successful original write into a failed scan.
             if ($afterCommit!==null) {
                 try { if ($authorized===null||$authorized()) $afterCommit($runId,$results); }
-                catch (\Throwable $detailError) { /* Primary commit remains authoritative. */ }
+                catch ( \Throwable $detailError ) { /* Primary commit remains authoritative. */ unset( $detailError ); }
             }
             if ($historySite>0 && ($authorized===null||$authorized())) {
                 try {
                     require_once dirname(__DIR__).'/History/Service.php';
                     \UIBMS\WPInternals\History\Service::manual($this->db,$historyPrefix,$historySite,$runId,$historyProducer,$results);
-                } catch (\Throwable $historyError) { /* Primary data is retained. */ }
+                } catch ( \Throwable $historyError ) { /* Primary data is retained. */ unset( $historyError ); }
             }
             return 'saved';
         } catch (\Throwable $error) {

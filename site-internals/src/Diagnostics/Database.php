@@ -5,7 +5,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-final class DatabaseUnavailable extends \RuntimeException {}
+require_once __DIR__ . '/DatabaseUnavailable.php';
 
 /** Explicit, site-scoped measurements. No full-table count, repair or arbitrary SQL. */
 final class DatabaseCheck implements Check

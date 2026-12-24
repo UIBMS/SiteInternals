@@ -99,7 +99,7 @@ final class CoreSecurityAudit
     }
     /** Public pure evaluator for deterministic tests; input IDs/role names
      * exist only transiently. Output contains fixed aggregate names and counts. */
-    public static function evaluate($roleDefinitions,?array $rows,string $default,int $started=0): array
+    public static function evaluate($roleDefinitions,?array $rows,string $defaultRole,int $started=0): array
     {
         if($started===0)$started=hrtime(true);
         $roles=array();$rolesComplete=is_array($roleDefinitions)&&count($roleDefinitions)<=self::MAX_ROLES;
@@ -115,8 +115,8 @@ final class CoreSecurityAudit
         }
         $roleMetrics=array('security_roles_complete'=>$rolesComplete);
         if(is_array($roleDefinitions))$roleMetrics+=array('security_roles_examined'=>$roleCount,'security_privileged_roles'=>$privileged,'security_nonadmin_roles'=>$custom);
-        if($rolesComplete||isset($roles[$default]))$roleMetrics['security_default_role_known']=isset($roles[$default]);
-        if(isset($roles[$default]))$roleMetrics['security_default_role_elevated']=self::elevated($roles[$default]);
+        if($rolesComplete||isset($roles[$defaultRole]))$roleMetrics['security_default_role_known']=isset($roles[$defaultRole]);
+        if(isset($roles[$defaultRole]))$roleMetrics['security_default_role_elevated']=self::elevated($roles[$defaultRole]);
         $counts=array('security_members_examined'=>0,'security_members_evaluated'=>0,'security_members_unverified'=>0,'security_admin_members'=>0,'security_elevated_members'=>0,'security_nonadmin_elevated'=>0,'security_direct_grants'=>0,'security_direct_denials'=>0,'security_override_members'=>0,'security_multiple_roles'=>0,'security_no_role'=>0,'security_session_meta'=>0,'security_app_meta'=>0);
         $caps=array_fill_keys(self::CAPABILITIES,0);
         $complete=$rolesComplete&&$rows!==null&&count($rows)<=self::MAX_MEMBERS;
@@ -126,7 +126,7 @@ final class CoreSecurityAudit
                 if((hrtime(true)-$started)/1000000>=self::MAX_MS){$complete=false;break;}
                 ++$counts['security_members_examined'];
                 $id=$row['member_id']??null;
-                if((!is_string($id)&&!is_int($id))||!preg_match('/\A[1-9]\d{0,19}\z/D',(string)$id)||isset($seen[(string)$id])||($row['duplicate_row']??null)!=='0'&&($row['duplicate_row']??null)!==0){
+                if((!is_string($id)&&!is_int($id))||!preg_match('/\A[1-9]\d{0,19}\z/D',(string)$id)||isset($seen[(string)$id])||(($row['duplicate_row']??null)!=='0'&&($row['duplicate_row']??null)!==0)){
                     ++$counts['security_members_unverified'];$complete=false;continue;
                 }
                 $seen[(string)$id]=true;
@@ -202,7 +202,7 @@ final class CoreSecurityAudit
         $result=self::evaluate($roles,$rows,$default,$started);
         $result['policies']=$policy;
         $result['policy_complete']=$policy['security_config_observed']&&isset($policy['both_urls_https'],$result['roles']['security_default_role_known'])&&(!empty($result['roles']['security_default_role_known'])?isset($result['roles']['security_default_role_elevated']):!empty($result['roles']['security_roles_complete']));
-        $result['policy_attention']=(isset($result['roles']['security_default_role_known'])&&!$result['roles']['security_default_role_known'])||(!empty($policy['registration_enabled'])||!empty($policy['network_registration_enabled']))&&!empty($result['roles']['security_default_role_elevated'])||!empty($policy['auth_placeholder_constants'])||!empty($policy['auth_duplicate_constants'])||!empty($policy['security_short_constants'])||!empty($policy['security_debug_display'])||!empty($policy['security_config_other_write'])||!empty($policy['security_config_other_read']);
+        $result['policy_attention']=(isset($result['roles']['security_default_role_known'])&&!$result['roles']['security_default_role_known'])||((!empty($policy['registration_enabled'])||!empty($policy['network_registration_enabled']))&&!empty($result['roles']['security_default_role_elevated']))||!empty($policy['auth_placeholder_constants'])||!empty($policy['auth_duplicate_constants'])||!empty($policy['security_short_constants'])||!empty($policy['security_debug_display'])||!empty($policy['security_config_other_write'])||!empty($policy['security_config_other_read']);
         $result['complete']=$result['complete']&&$result['policy_complete'];
         $result['format']=self::FORMAT;$result['checked_at']=gmdate('Y-m-d H:i:s');
         return $result;

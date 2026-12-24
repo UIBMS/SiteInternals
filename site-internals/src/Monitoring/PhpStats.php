@@ -87,7 +87,7 @@ final class PhpStats
             if(!is_object($wpdb)||$wpdb->prefix!==$prefix||self::configured()!==$rate)return;
             $o=self::observation(RequestInput::number('REQUEST_TIME_FLOAT'),microtime(true),memory_get_usage(true),memory_get_peak_usage(true),self::memoryLimit(ini_get('memory_limit')));
             if($o===null)return;
-            try{self::recordIsolated($wpdb,self::lane(),$o);}catch(\Throwable $e){}
+            try{self::recordIsolated($wpdb,self::lane(),$o);}catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         },PHP_INT_MAX);
     }
     private static function table($db): ?string
@@ -146,7 +146,7 @@ final class PhpStats
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
                 $indexes=$wpdb->get_results($wpdb->prepare('SHOW INDEX FROM %i',$table),ARRAY_A);
                 if($wpdb->last_error!==''||!is_array($indexes))return false;
-                $primary=array_values(array_filter($indexes?:array(),static function($r){return ($r['Key_name']??null)==='PRIMARY';}));
+                $primary=array_values(array_filter($indexes?$indexes:array(),static function($r){return ($r['Key_name']??null)==='PRIMARY';}));
                 if(array_column($primary,'Column_name')!==array('lane','slot'))return false;
                 update_option(self::SCHEMA,'1',false);
                 if((string)get_option(self::SCHEMA,'')!=='1')return false;
@@ -235,7 +235,7 @@ final class PhpStats
             if(!$writer->ready||is_wp_error($writer->set_prefix($db->prefix)))return 'unavailable';
             return self::record($writer,$lane,$o);
         }catch(\Throwable $e){return 'unavailable';}
-        finally{if($writer!==null){try{$writer->close();}catch(\Throwable $e){}}}
+        finally{if($writer!==null){try{$writer->close();}catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }}}
     }
     /** Nonwaiting advisory lock prevents our writers queuing behind each other.
      * Native SQL/connection/other transaction stalls cannot be hard-interrupted. */
@@ -253,7 +253,7 @@ final class PhpStats
         }catch(\Throwable $e){return 'unavailable';}
         finally{
             try{if($held)$db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
-            catch(\Throwable $e){}
+            catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
             finally{$db->suppress_errors($old);}
         }
     }

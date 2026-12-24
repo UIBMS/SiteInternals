@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /**
  * Isolated regression proof for score arithmetic and evidence coverage.
  * No WordPress site, database or inspected plugin is executed.

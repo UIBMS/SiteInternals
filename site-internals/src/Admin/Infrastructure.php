@@ -37,8 +37,8 @@ final class Infrastructure
     private static function bytes($n): string
     {
         if ($n===null) { return __('Not available', 'site-internals'); }
-        $i=0; $u=array('B','KiB','MiB','GiB','TiB','PiB');
-        while ($n>=1024 && $i<count($u)-1) { $n/=1024; ++$i; }
+        $i=0; $u=array('B','KiB','MiB','GiB','TiB','PiB'); $maxUnit=count($u)-1;
+        while ($n>=1024 && $i<$maxUnit) { $n/=1024; ++$i; }
         return self::num($n,$i>0?1:0).' '.$u[$i];
     }
 

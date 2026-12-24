@@ -29,25 +29,6 @@ interface InspectionWorker
     public function inspect( array $target, string $profile, array $manifest, array $limits ): array;
 }
 
-/** Consistent bounded-progress failure codes; no diagnostic paths or source. */
-final class InspectionWorkerFailure extends \RuntimeException
-{
-	private $reason;
-	public function __construct( string $reason )
-	{
-		$this->reason = in_array( $reason,array('unavailable','limited','unsupported','stale','failed'),true ) ? $reason : 'failed';
-		parent::__construct( 'Inspection worker ' . $this->reason );
-	}
-	public function reason(): string{return $this->reason;}
-}
-
-/** Fail-closed sentinel for unavailable workers; no unsafe fallback. */
-final class UnavailableWorker implements InspectionWorker
-{
-	public function available(): bool { return false; }
-	public function snapshot( array $target, array $limits ): array
-	{ throw new \RuntimeException( 'Inspection worker unavailable' ); }
-	public function inspect( array $target, string $profile, array $manifest, array $limits ): array
-	{ throw new \RuntimeException( 'Inspection worker unavailable' ); }
-}
+require_once __DIR__ . '/InspectionWorkerFailure.php';
+require_once __DIR__ . '/UnavailableWorker.php';
 

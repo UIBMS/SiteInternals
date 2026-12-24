@@ -5,42 +5,21 @@ if ( ! defined( 'ABSPATH' )) exit;
 require_once __DIR__ . '/InspectionJobStore.php';
 require_once __DIR__ . '/InspectionFindingFiles.php';
 require_once __DIR__ . '/InspectionAnalysisCache.php';
-
-/** Private per-inspection work rows. No source bytes or retained report history. */
-interface ProgressiveWorkStore extends InspectionJobStore
-{
-	public function cleanup( string $token ): bool;
-	public function append( string $token, int $kind, array $rows ): void;
-	public function next( string $token, bool $verify, int $after = 0 ): ?array;
-	public function update( string $token, int $id, array $entry, bool $done ): void;
-	public function findings( string $token, string $filter, int $offset, int $size ): array;
-}
-
-/** Stable administrator-facing fault categories; raw database errors never leave PHP. */
-final class InspectionStorageFailure extends \RuntimeException
-{
-	private $reason;
-	public function __construct( string $reason )
-	{
-		$this->reason = in_array( $reason,['storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_rating','storage_permission','storage_cursor'],true ) ? $reason : 'storage_database';
-		parent::__construct( 'Inspection ' . $this->reason );
-	}
-	public function reason(): string{return $this->reason;}
-	public static function report( \Throwable $e ): self
-	{return new self( $e instanceof InspectionReportFailure ? $e->reason() : 'storage_report' );}
-	public static function database( string $message, int $number = 0 ): self
-	{
-        // Recognize only known transient MySQL/MariaDB conditions; never retry
-        // access denial, unsupported SQL, missing tables or data-integrity errors.
-        $temporary = in_array( $number,[1205,1213,1927,2006,2013,2055],true ) ||
-			preg_match( '/lock wait timeout exceeded|deadlock found|mysql server has gone away|lost connection to (?:mysql|mariadb) server|connection (?:was )?killed/i',$message ) === 1;
-		return new self( $temporary ? 'storage_retry' : 'storage_database' );
-	}
-}
+require_once __DIR__ . '/ProgressiveWorkStore.php';
+require_once __DIR__ . '/InspectionStorageFailure.php';
 
 final class NativeProgressiveStore implements ProgressiveWorkStore
 {
-	private $core,$db,$table,$lock,$scope,$root,$job,$spool,$cache,$cacheSecret;
+	private $core;
+	private $db;
+	private $table;
+	private $lock;
+	private $scope;
+	private $root;
+	private $job;
+	private $spool;
+	private $cache;
+	private $cacheSecret;
 	public function __construct( $db )
 	{
 		$prefix = $db->prefix;
@@ -181,7 +160,7 @@ final class NativeProgressiveStore implements ProgressiveWorkStore
 		$this->core->write( $job );$this->job = $job;
 	}
 	private function payload( array $row ): string
-	{$p = json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );if ( ! is_string( $p ) || strlen( $p ) > 32768)throw new \RuntimeException( 'Invalid work row' );return $p;}
+	{$p = wp_json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );if ( ! is_string( $p ) || strlen( $p ) > 32768)throw new \RuntimeException( 'Invalid work row' );return $p;}
 	private function decode( string $p ): array
 	{$r = json_decode( $p,true,16 );if ( ! is_array( $r ) || strlen( $p ) > 32768)throw new \RuntimeException( 'Invalid work row' );return $r;}
 	public function cleanup( string $token ): bool

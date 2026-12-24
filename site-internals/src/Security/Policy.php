@@ -296,7 +296,7 @@ final class Policy
                 if($changed!=='saved')return $changed;
             }
             $written=false;
-            try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
+            try{$written=self::write(self::OPTION,$next,true);}catch ( \Throwable $error ) { /* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
             if($written){
                 if($serverChange)ServerRules::commit();
                 return 'saved';
@@ -323,7 +323,7 @@ final class Policy
         $changed=ServerRules::change($old,$next,$id,$enable);
         if($changed!=='saved')return $changed;
         $written=false;
-        try{$written=self::write(self::OPTION,$next,true);}catch(\Throwable $error){}
+        try{$written=self::write(self::OPTION,$next,true);}catch ( \Throwable $error ) { /* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
         if($written){ServerRules::commit();return 'saved';}
         $restored=ServerRules::rollback();
         $optionRestored=self::write(self::OPTION,$old,true);

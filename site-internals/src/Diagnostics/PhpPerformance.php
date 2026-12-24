@@ -53,7 +53,7 @@ final class PhpPerformance
                     $out+=self::fpm($raw,$secret,is_string($host)?$host:'');
                 }
                 unset($raw);
-            } catch (\Throwable $e) {}
+            } catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         }
         // Reuse the exact Infrastructure aggregate-only OPcache observation.
         $cache=Infrastructure::opcacheStatus();

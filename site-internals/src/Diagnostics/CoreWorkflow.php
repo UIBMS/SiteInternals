@@ -73,7 +73,7 @@ final class CoreWorkflow
             'version'=>CoreIntegrityScan::version(),'locale'=>CoreIntegrityScan::locale(),'started_at'=>gmdate('Y-m-d H:i:s'),
             'updated_at'=>gmdate('Y-m-d H:i:s'),'saved_steps'=>0,'completed_stages'=>0,'expected'=>0,'processed'=>0,'inventory_entries'=>0,'unavailable_stages'=>0);
     }
-    private static function nextAfterIntegrity(array $session): string
+    private static function nextAfterIntegrity(): string
     { return 'file_survey'; }
     private static function unavailableIntegrity(): Finding
     { return new Finding('core.audit_integrity','not_verified','core_audit_integrity_unavailable','wordpress_checksums','site','unknown',array()); }
@@ -125,7 +125,7 @@ final class CoreWorkflow
                     $out=self::saveFinding(self::unavailableIntegrity());
                     if ($out!=='saved') return $out;
                     ++$session['unavailable_stages'];++$session['completed_stages'];
-                    return self::commitSession($reports,$session,self::nextAfterIntegrity($session));
+                    return self::commitSession($reports,$session,self::nextAfterIntegrity());
                 }
                 $work=CoreIntegrityScan::start($id,$version,$locale,$manifest);
                 $reports->put('working',$work);
@@ -153,7 +153,7 @@ final class CoreWorkflow
                 $out=self::saveFinding($finding);
                 if ($out!=='saved') return $out;
                 ++$session['completed_stages'];if (!CoreIntegrityScan::complete($result)) ++$session['unavailable_stages'];
-                return self::commitSession($reports,$session,self::nextAfterIntegrity($session));
+                return self::commitSession($reports,$session,self::nextAfterIntegrity());
             case 'file_survey':
                 $work=$reports->get('file_work');
                 if(!is_array($work)||($work['scan_id']??null)!==$id)$work=CoreFilesystemSurvey::start($id,$version,$locale);
@@ -226,11 +226,13 @@ final class CoreWorkflow
                     $work['nvd']=$nvd;$work['nvd_attempt']=$attempt;$work['nvd_done']=!$more;
                     $work['nvd_next_at']=$more?time()+CoreIntelligence::NVD_PAGE_INTERVAL:0;
                     // Bound the entire persisted normalized work, including older WPV results.
-                    if(strlen((string)json_encode($work,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION))>CoreReportStore::MAX_BYTES){
+                    if(strlen((string)wp_json_encode($work,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION))>CoreReportStore::MAX_BYTES){
                         if(!is_array($nvd))return 'restricted';
                         $nvd['partial']=true;$nvd['pagination_state']='storage_limit';
                         $nvd['seen_ids']=array();
-                        while($nvd['advisories']&&strlen((string)json_encode(array_merge($work,array('nvd'=>$nvd)),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION))>CoreReportStore::MAX_BYTES){
+                        while($nvd['advisories']){
+                            $encoded=(string)wp_json_encode(array_merge($work,array('nvd'=>$nvd)),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
+                            if(strlen($encoded)<=CoreReportStore::MAX_BYTES){break;}
                             array_pop($nvd['advisories']);
                         }
                         $nvd['counts']=array('critical'=>0,'high'=>0,'medium'=>0,'low'=>0,'unscored'=>0);

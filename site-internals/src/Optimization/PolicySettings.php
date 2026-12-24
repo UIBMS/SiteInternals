@@ -35,7 +35,7 @@ final class PolicySettings
     {
         if (!in_array($id,self::ids($section),true)) return null;
         $choices=self::choices($id);
-        return in_array($value,$choices?:array('1'),true)?$value:null;
+        return in_array($value,$choices?$choices:array('1'),true)?$value:null;
     }
 
     public static function read(): array

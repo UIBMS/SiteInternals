@@ -216,10 +216,10 @@ final class SiteInformation
         }
         return null;
     }
-    private static function componentReference(string $name,string $file,string $kind,$description,$website,$cache,string $default): array
+    private static function componentReference(string $name,string $file,string $kind,$description,$website,$cache,string $fallback): array
     {
         $description=self::description($description);
-        $text=$description!==null?$description:$default;
+        $text=$description!==null?$description:$fallback;
         $url=self::productUrl($website);
         if ($url!==null) { return array($text,$url,__('Website','site-internals')); }
         $url=self::directoryLink($cache,$file,$kind);
@@ -404,9 +404,9 @@ final class SiteInformation
         if (!current_user_can('manage_options') || !current_user_can('view_site_health_checks')) { return array(); }
         require_once dirname(__DIR__).'/Diagnostics/SiteHealth.php';
         $schedule=array(\UIBMS\WPInternals\Diagnostics\SiteHealthCheck::class,'noSchedule');
-        $noHttp=static function ($pre) { return new \WP_Error('wpi_info_http_restricted','Network requests are not part of this information refresh.'); };
+        $noHttp=static function () { return new \WP_Error('wpi_info_http_restricted','Network requests are not part of this information refresh.'); };
         add_filter('pre_schedule_event',$schedule,PHP_INT_MAX,2);
-        add_filter('pre_http_request',$noHttp,PHP_INT_MAX,1);
+        add_filter('pre_http_request',$noHttp,PHP_INT_MAX,0);
         $native=array();
         try {
             if (!class_exists('WP_Site_Health',false)) { require_once ABSPATH.'wp-admin/includes/class-wp-site-health.php'; }

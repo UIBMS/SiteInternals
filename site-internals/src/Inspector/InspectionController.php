@@ -152,7 +152,7 @@ final class InspectionController
 		'warnings' => $warnings,
 		'findings' => $findings,
 		'not_evaluated' => array_values( array_unique( $omitted ) ));
-		$encoded = json_encode( $report,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		$encoded = wp_json_encode( $report,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		return is_string( $encoded ) && strlen( $encoded ) <= self::MAX_REPORT_BYTES - 4096 ? $report : null;
 	}
 

@@ -139,7 +139,7 @@ final class CoreIntegrityScan
         }
         if ($work['phase']!=='inventory') return $work;
         $processed=0;
-        while ($work['dir_index']<count($work['queue'])&&$processed<250&&(hrtime(true)-$start)/1000000<self::MAX_SLICE_MS) {
+        while (isset($work['queue'][$work['dir_index']])&&$processed<250&&(hrtime(true)-$start)/1000000<self::MAX_SLICE_MS) {
             if ($work['inventory_count']>=self::MAX_INVENTORY) { $work['inventory_complete']=false;$work['phase']='complete';return $work; }
             $dir=$work['queue'][$work['dir_index']];
             list($state,$path)=self::pathState($root,$dir);
@@ -148,7 +148,10 @@ final class CoreIntegrityScan
             }
             try { $iterator=new \FilesystemIterator($path,\FilesystemIterator::SKIP_DOTS); }
             catch (\Throwable $e) { ++$work['inventory_unverified'];$work['inventory_complete']=false;++$work['dir_index'];$work['dir_offset']=0;continue; }
-            for ($skip=0;$skip<$work['dir_offset']&&$iterator->valid();++$skip) $iterator->next();
+            for ($skip=0;$skip<$work['dir_offset'];++$skip) {
+                if (!$iterator->valid()) { break; }
+                $iterator->next();
+            }
             while ($iterator->valid()&&$processed<250&&$work['inventory_count']<self::MAX_INVENTORY&&(hrtime(true)-$start)/1000000<self::MAX_SLICE_MS) {
                 if ($work['dir_offset']>=self::MAX_DIR_ENTRIES) break;
                 $name=$iterator->getFilename();$rel=$dir===''?$name:$dir.'/'.$name;

@@ -223,7 +223,7 @@ final class CoreAudit implements Check
                 // configuration observation, not proof of public reachability.
                 $pageAttention=$e['front_page_static']&&(empty($e['front_page_public'])||(!empty($e['posts_page_assigned'])&&empty($e['posts_page_public'])));
                 $httpsAttention=wp_get_environment_type()==='production'&&isset($e['both_urls_https'])&&!$e['both_urls_https'];
-                $attention=!$e['home_url_valid']||!$e['site_url_valid']||isset($e['same_url_scheme'])&&!$e['same_url_scheme']||$pageAttention||$httpsAttention;
+                $attention=!$e['home_url_valid']||!$e['site_url_valid']||(isset($e['same_url_scheme'])&&!$e['same_url_scheme'])||$pageAttention||$httpsAttention;
                 return $this->result($e,$attention?'core_audit_url_attention':'core_audit_url_observed',$attention?'warning':'information');
             case 'core.audit_functionality':
                 $upload=wp_get_upload_dir();

@@ -2,34 +2,13 @@
 namespace UIBMS\WPInternals\Automation;
 if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/Grant.php';
+require_once __DIR__.'/ScheduledCoreCheck.php';
 
-use UIBMS\WPInternals\Diagnostics\Check;
-use UIBMS\WPInternals\Diagnostics\Finding;
 use UIBMS\WPInternals\Diagnostics\Registry;
 use UIBMS\WPInternals\Diagnostics\Runner;
-use UIBMS\WPInternals\Diagnostics\CoreAudit;
 use UIBMS\WPInternals\Diagnostics\DatabaseCheck;
 use UIBMS\WPInternals\Diagnostics\RuntimeCheck;
 use UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics;
-
-/** Only the two reviewed context-independent Core observations may use a persisted grant. */
-final class ScheduledCoreCheck implements Check
-{
-    private $id;
-    private $grant;
-    public function __construct(string $id,array $grant)
-    {
-        if(!in_array($id,State::PROFILES['wordpress'],true))throw new \InvalidArgumentException('Unsupported scheduled Core check');
-        $this->id=$id;$this->grant=$grant;
-    }
-    public function id(): string {return $this->id;}
-    public function available(): bool {return Grant::valid($this->grant);}
-    public function run(): Finding
-    {
-        if(!$this->available())return new Finding($this->id,'restricted','prerequisite_unavailable','engine','site','unknown',array());
-        return (new CoreAudit($this->id))->run();
-    }
-}
 
 final class Collector
 {

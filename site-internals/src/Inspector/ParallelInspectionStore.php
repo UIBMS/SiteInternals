@@ -15,8 +15,21 @@ use UIBMS\WPInternals\Diagnostics\ComponentAccess;
  */
 final class ParallelInspectionStore implements ProgressiveWorkStore
 {
-	private $db,$table,$sessions,$scores,$key,$lock,$siteScope,$root,$job,$spool,$cache,$cacheSecret;
-	private $reportFailed = false,$completedReport = false,$reportFault = '';
+	private $db;
+	private $table;
+	private $sessions;
+	private $scores;
+	private $key;
+	private $lock;
+	private $siteScope;
+	private $root;
+	private $job;
+	private $spool;
+	private $cache;
+	private $cacheSecret;
+	private $reportFailed = false;
+	private $completedReport = false;
+	private $reportFault = '';
 	private $report_location = null;
 	private const GATE = '0000000000000000000000000000000000000000000000000000000000000000';
 	private const READY = '{"state":"ready"}';
@@ -139,7 +152,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 		foreach ( InspectionReportStorage::LOCATIONS as $location ) {
 			$job['report_location'] = $location;
 			try {
-				$this->jsonl( $job,true )->initialize();return;} catch ( \Throwable $e ) {/* Try next verified private location. */}
+				$this->jsonl( $job,true )->initialize();return;} catch ( \Throwable $e ) { /* Try next verified private location. */ unset( $e ); }
 		}
 		$job['report_location'] = '';$job['report_available'] = false;$job['report_fault'] = 'storage_report_path';
 	}
@@ -215,7 +228,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 				$root = InspectionReportStorage::pluginRoot( $this->siteScope,$this->key,$location,false );
 				if ( $root !== null && ! isset( $seen[ $root ] ) ) {
 					$seen[ $root ] = true;InspectionJsonlReport::cleanup( $root,$keep );}
-			} catch ( \Throwable $e ) {/* The committed assessment must survive an inaccessible old report. */}
+			} catch ( \Throwable $e ) { /* The committed assessment must survive an inaccessible old report. */ unset( $e ); }
 		}
 	}
     /** Stop writing after a persistent report fault; retain only a verified committed prefix. */
@@ -313,10 +326,10 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 	}
 	private function release(): void
 	{try {
-			$this->db->get_var( $this->db->prepare( 'SELECT RELEASE_LOCK(%s)',$this->lock ) );} catch ( \Throwable $e ) {/* Request teardown releases the original connection's claim. */}}
+			$this->db->get_var( $this->db->prepare( 'SELECT RELEASE_LOCK(%s)',$this->lock ) );} catch ( \Throwable $e ) { /* Request teardown releases the original connection's claim. */ unset( $e ); }}
 	private function rollback(): void
 	{try {
-			$this->db->query( 'ROLLBACK' );} catch ( \Throwable $e ) {/* Preserve the original failure; a lost connection rolls back its own transaction. */}}
+			$this->db->query( 'ROLLBACK' );} catch ( \Throwable $e ) { /* Preserve the original failure; a lost connection rolls back its own transaction. */ unset( $e ); }}
 	private function commit(): void
 	{
 		$this->guard();$this->query( 'COMMIT' );
@@ -446,7 +459,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 		$payload = $this->scalar( $this->db->prepare( "SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s FOR UPDATE",'quality_index' ) );
 		if ( ! is_string( $payload ) || strlen( $payload ) > 2097152)throw new InspectionStorageFailure( 'storage_rating' );
 		$index = json_decode( $payload,true,16 );if ( ! is_array( $index ))throw new InspectionStorageFailure( 'storage_rating' );
-		$new = json_encode( QualityScore::remember( $index,$assessment ),JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+		$new = wp_json_encode( QualityScore::remember( $index,$assessment ),JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 		if ( ! is_string( $new ) || strlen( $new ) > 2097152)throw new InspectionStorageFailure( 'storage_rating' );
 		$this->guard();
 		$this->query( $this->db->prepare( "UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",$new,gmdate( 'Y-m-d H:i:s' ),'quality_index',$this->lock ) );
@@ -484,7 +497,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
         // The aggregate counters and source verification are authoritative, not the optional findings spool.
         $job['report_available'] = ($job['report_available'] ?? true) && ! $this->reportFailed;
 		if ( ! $job['report_available'] ) {
-			$job['report_fault'] = $job['report_fault'] ?? ($this->reportFault ?: 'storage_report');
+			$job['report_fault'] = $job['report_fault'] ?? ($this->reportFault !== '' ? $this->reportFault : 'storage_report');
             // The prior SQL checkpoint identifies a complete verified prefix, even if a later
             // write in the same transaction failed. Never expose a speculative tail.
             if ( ! isset( $job['report_prefix'] ) && ($this->job['token'] ?? null) === $job['token'] && ($this->job['report_bytes'] ?? 0) > 0 && $this->jsonlJob( $this->job ) ) {
@@ -498,7 +511,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 					];
                     // The prefix belongs to the last committed location, not a failed relocation.
                     $job['report_location'] = $this->job['report_location'];
-				} catch ( \Throwable $e ) {/* A missing or unreadable prefix must not be presented. */}
+				} catch ( \Throwable $e ) { /* A missing or unreadable prefix must not be presented. */ unset( $e ); }
 			}
 			$job['report_bytes'] = 0;
 		}
@@ -530,7 +543,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 			}
 			$this->remember( $assessment );
 		}
-		$payload = json_encode( $job,JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+		$payload = wp_json_encode( $job,JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 		if ( ! is_string( $payload ) || strlen( $payload ) > 32768)throw new InspectionStorageFailure( 'storage_session' );
 		$this->guard();
 		$this->query( $this->db->prepare( "INSERT INTO \x60{$this->sessions}\x60 (plugin_key,payload) SELECT %s,%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE payload=VALUES(payload)",$this->key,$payload,$this->lock ) );
@@ -622,7 +635,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 			if ($locked)$this->release();$this->db->suppress_errors( $previous );}
 	}
 	private function payload( array $row ): string
-	{$p = json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );if ( ! is_string( $p ) || strlen( $p ) > 32768)throw new InspectionStorageFailure( 'storage_cursor' );return $p;}
+	{$p = wp_json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );if ( ! is_string( $p ) || strlen( $p ) > 32768)throw new InspectionStorageFailure( 'storage_cursor' );return $p;}
 	private function decode( string $p ): array
 	{$r = json_decode( $p,true,16 );if ( ! is_array( $r ) || strlen( $p ) > 32768)throw new InspectionStorageFailure( 'storage_cursor' );return $r;}
 	public function cleanup( string $token ): bool
@@ -633,14 +646,14 @@ final class ParallelInspectionStore implements ProgressiveWorkStore
 		$n = count( $rows );
 		foreach ( array_chunk( array_column( $rows,'row_id' ),128 ) as $ids ) {
 			$this->guard();$params = array_merge( $ids,[$this->key,$token,$this->lock] );
-			$this->query( $this->db->prepare( "DELETE FROM \x60{$this->table}\x60 WHERE row_id IN (" . implode( ',',array_fill( 0,count( $ids ),'%d' ) ) . ") AND plugin_key=%s AND job_token<>%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",$params ) );
+			$this->query( $this->db->prepare( "DELETE FROM \x60{$this->table}\x60 WHERE row_id IN (" . implode( ',',array_fill( 0,count( $ids ),'%d' ) ) . ') AND plugin_key=%s AND job_token<>%s AND IS_USED_LOCK(%s)=CONNECTION_ID()',$params ) );
 		}
 		$this->guard();
 		if ($this->reportFailed || ($this->job['report_available'] ?? true) === false)return $n < 10000;
 		$cache = $this->analysisCache();$pruned = $cache === null || $cache->prune();
 		if ( $this->jsonlJob( $this->job ) ) {
 			try {
-				InspectionFindingFiles::cleanup( $this->root(),$token );} catch ( \Throwable $e ) {/* Legacy temporary files are independent of the JSONL report. */}
+				InspectionFindingFiles::cleanup( $this->root(),$token );} catch ( \Throwable $e ) { /* Legacy temporary files are independent of the JSONL report. */ unset( $e ); }
 				return $n < 10000;
 		}
 		try {

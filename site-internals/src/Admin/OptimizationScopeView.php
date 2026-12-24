@@ -23,7 +23,12 @@ final class OptimizationScopeView {
         $scope=$config['scope']??array('mode'=>$legacy?'legacy':($core?'global':''),'include'=>'','exclude'=>'');
         $rows=OptimizationResources::pages();
         foreach (array_merge(Scope::ids($scope['include'])??array(),Scope::ids($scope['exclude'])??array()) as $id) {
-            if (!in_array((string)$id,array_column($rows,'value'),true)&&($post=Settings::page($id))) $rows[]=array('value'=>(string)$id,'label'=>$post->post_title);
+            if (!in_array((string)$id,array_column($rows,'value'),true)) {
+                $post=Settings::page($id);
+                if ($post) {
+                    $rows[]=array('value'=>(string)$id,'label'=>$post->post_title);
+                }
+            }
         }
         ?>
         <details class="panel wpi-opt-scope" <?php if (!$core||$legacy): ?>open<?php endif; ?>><summary><?php esc_html_e('Optimization scope','site-internals'); ?><?php if ($core&&!$legacy): ?> · <?php esc_html_e('Global by default','site-internals'); ?><?php endif; ?></summary>

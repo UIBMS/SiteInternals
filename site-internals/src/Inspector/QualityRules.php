@@ -38,7 +38,7 @@ final class QualityRules
 		while ( isset( $tokens[ $index ] ) && ($rank[ $tokens[ $index ] ] ?? 0) > $priority ) {
 			$op = $tokens[ $index++ ];
 			$right = self::number( $tokens,$index,$rank[ $op ],$depth + 1 );
-			if ($right === null || ($op === '/' && $right == 0)) return null;
+			if ($right === null || ($op === '/' && (float) $right === 0.0)) return null;
 			switch ( $op ) {
 				case '+': $value += $right; break;
 				case '-': $value -= $right; break;
@@ -138,8 +138,13 @@ final class QualityRules
 				[$a,$b] = $args[1];
 				if ( in_array( $ids[ $a ] ?? 0,[T_FUNCTION,T_FN],true ) || (($ids[ $a ] ?? 0) === T_STATIC && in_array( $ids[ $a + 1 ] ?? 0,[T_FUNCTION,T_FN],true )) ) {
 					$cronRanges[ $a ] = $b;
-				} elseif ( $b === $a + 1 && is_string( $name = self::literal( [$parts[ $a ]] ) ) && preg_match( '/^\w+$/D',$name ) ) {
-					$callbacks[ strtolower( $name ) ] = true;
+				} elseif ( $b === $a + 1 ) {
+					$name = self::literal( [$parts[ $a ]] );
+					if ( is_string( $name ) && preg_match( '/^\w+$/D',$name ) ) {
+						$callbacks[ strtolower( $name ) ] = true;
+					} else {
+						++$facts['unknown'];
+					}
 				} else ++$facts['unknown'];
 			}
 		}

@@ -33,7 +33,7 @@ final class ComponentAdvisory
         if(!preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D',$slug))return null;
         $item=$cache['response'][$id]??($cache['no_update'][$id]??null);
         $item=is_object($item)?get_object_vars($item):$item;
-        if(!is_array($item)||($item[$kind]??null)!==$id||isset($item['slug'])&&$item['slug']!==$slug)return null;
+        if(!is_array($item)||($item[$kind]??null)!==$id||(isset($item['slug'])&&$item['slug']!==$slug))return null;
         $official='https://wordpress.org/'.$kind.'s/'.$slug;
         $uri=$item['id']??null;$url=$item['url']??null;
         if($uri!==null)return is_string($uri)&&in_array(rtrim($uri,'/'),array('w.org/'.$kind.'s/'.$slug,$official),true)?$slug:null;
@@ -107,9 +107,16 @@ final class ComponentAdvisory
     private static function saveMap(CoreReportStore $s,string $slot,array $map,string $key,array $report): void
     {
         unset($map[$key]);$map[$key]=$report;
-        while(count($map)>self::MAX_ROWS||strlen((string)json_encode(array('schema'=>1,'rows'=>$map),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION))>CoreReportStore::COMPONENT_WORK_BYTES){
+        while ( true ) {
+            $map_count = count($map);
+            $encoded = (string) wp_json_encode(array('schema'=>1,'rows'=>$map),JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
+            if ($map_count <= self::MAX_ROWS && strlen($encoded) <= CoreReportStore::COMPONENT_WORK_BYTES) {
+                break;
+            }
             // Preserve the new report; oldest retained records expire first.
-            if(count($map)<=1)throw new \RuntimeException('Advisory report capacity');
+            if ($map_count <= 1) {
+                throw new \RuntimeException('Advisory report capacity');
+            }
             array_shift($map);
         }
         $s->put($slot,array('schema'=>1,'rows'=>$map));
@@ -143,7 +150,7 @@ final class ComponentAdvisory
         }
         $data=self::compact($state,$slug??'',$row['version'],$report,$extended);
         if($extended)$data=AdvisoryEvidence::seal($key,$data);
-        if(!self::allowed()||!(new ComponentInventory())->verifyHeader($row)&&$state!=='identity_unverified')return 'restricted';
+        if(!self::allowed()||(!(new ComponentInventory())->verifyHeader($row)&&$state!=='identity_unverified'))return 'restricted';
         self::saveMap($s,'advisory_latest',$latest,$key,$data);
         if($state==='recorded')self::saveMap($s,'advisory_usable',$usable,$key,$data);
         return in_array($state,array('unreachable','rate_limited'),true)?$state:'saved';

@@ -110,6 +110,6 @@ final class CoreCronProbe
                 if(!self::valid($r)||$r['id']!==$id||$r['state']!=='pending'||$now<$r['scheduled_at'])return 'restricted';
                 $r['state']='observed';$r['executed_at']=$now;$locked->put('cron_test',$r);return 'saved';
             });
-        }catch(\Throwable $e){/* A missing observation is not a successful execution. */}
+        }catch ( \Throwable $e ) { /* A missing observation is not a successful execution. */ unset( $e ); }
     }
 }

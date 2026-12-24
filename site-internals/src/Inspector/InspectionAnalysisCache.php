@@ -9,7 +9,8 @@ final class InspectionAnalysisCache
 {
 	const TTL = 3600;
 	const MAX_ENTRY = 16384; // 4096 slots x 16 KiB, at most 64 MiB per installation.
-	private $dir,$secret;
+	private $dir;
+	private $secret;
 	public function __construct( string $root, string $secret )
 	{
 		$this->dir = InspectionScratch::directory( $root . '/analysis-cache' );
@@ -63,7 +64,7 @@ final class InspectionAnalysisCache
 	{
 		$h = null;
 		try {
-			$payload = json_encode(
+			$payload = wp_json_encode(
 				[
 				'key' => $key,
 				'expires' => time() + self::TTL,
@@ -79,8 +80,7 @@ final class InspectionAnalysisCache
 			// Incomplete writes cannot be reused: the authenticated payload will fail validation.
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write to the verified native descriptor with the committed byte cursor; WP_Filesystem cannot append to a validated handle.
 			@fwrite( $h,$bytes );@fflush( $h );
-		} catch ( \Throwable $e ) {
-		}
+		} catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
 		finally {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
 			if (is_resource( $h ))@fclose( $h );}
@@ -111,8 +111,7 @@ final class InspectionAnalysisCache
 			if ($modified === false || $modified + self::TTL > time())continue;
 			try {
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.unlink_unlink -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
-				$h = InspectionScratch::open( $path,false );@fclose( $h );if (@unlink( $path ) && ++$removed >= 512)return false;} catch ( \Throwable $e ) {
-				}
+				$h = InspectionScratch::open( $path,false );@fclose( $h );if (@unlink( $path ) && ++$removed >= 512)return false;} catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
 		}
 		return true;
 	}

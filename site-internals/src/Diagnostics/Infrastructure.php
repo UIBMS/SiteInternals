@@ -157,7 +157,7 @@ final class Infrastructure
                     $out['opcache'] = (bool)$status['opcache_enabled'];
                     $out=array_replace($out,self::opcacheMeasurements($status));
                 }
-            } catch (\Throwable $e) {}
+            } catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         }
         return $out;
     }
@@ -184,7 +184,7 @@ final class Infrastructure
                     }
                 }
                 if (is_array($c)) { $out['apcu_entries']=self::number($c['num_entries']??null); }
-            } catch (\Throwable $e) {}
+            } catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         }
         if (function_exists('is_plugin_active')) {
             foreach (array('redis-cache/redis-cache.php'=>'Redis Object Cache',
@@ -300,7 +300,7 @@ final class Infrastructure
         }
         if ($fast) { $out['time']=gmdate('Y-m-d H:i:s').' UTC'; return $out; }
         if (function_exists('sys_getloadavg')) {
-            try { $load=@sys_getloadavg(); if (is_array($load) && count($load)===3 && !in_array(null,array_map(array(self::class,'number'),$load),true)) { $out['load']=$load; } } catch (\Throwable $e) {}
+            try { $load=@sys_getloadavg(); if (is_array($load) && count($load)===3 && !in_array(null,array_map(array(self::class,'number'),$load),true)) { $out['load']=$load; } } catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         }
         if (function_exists('disk_total_space') && function_exists('disk_free_space')) {
             try {
@@ -309,7 +309,7 @@ final class Infrastructure
                     // This is capacity minus bytes reported available, NOT account usage or allocated blocks.
                     $out['disk']=self::metric('WordPress filesystem','PHP disk_total_space / disk_free_space',$total-$free,$total,self::percent($total-$free,$total));
                 }
-            } catch (\Throwable $e) {}
+            } catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         }
         if ($storage) { try { $out['survey']=self::survey(); } catch (\Throwable $e) { $out['survey']=array('entries'=>0,'files'=>0,'categories'=>array(),'partial'=>true,'restricted'=>true); } }
         $out['time']=gmdate('Y-m-d H:i:s').' UTC';
@@ -355,7 +355,9 @@ final class Infrastructure
                 $h=@opendir($current);
                 if (!$h) { $row['state']='partial'; continue; }
                 try {
-                    while (($name=readdir($h))!==false) {
+                    while (true) {
+                        $name=readdir($h);
+                        if ($name===false) { break; }
                         if ($name==='.'||$name==='..') { continue; }
                         if (microtime(true)>=$deadline || count($stack)+$result['entries'] >= $rootEnd) { $row['state']='partial'; break; }
                         $stack[]=$current.DIRECTORY_SEPARATOR.$name;

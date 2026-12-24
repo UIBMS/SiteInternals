@@ -10,9 +10,9 @@ final class RequestInput
 
     /** Missing fields retain the caller's default; malformed present fields
      * return false, never the default. Do not repair a malformed command. */
-    public static function scalar(array $source, string $key, $default = null)
+    public static function scalar(array $source, string $key, $fallback = null)
     {
-        if (!isset($source[$key])) return $default;
+        if (!isset($source[$key])) return $fallback;
         return self::text($source[$key]);
     }
 
@@ -24,10 +24,10 @@ final class RequestInput
         return is_string($clean)&&$clean===$value?$clean:false;
     }
 
-    public static function get(string $key,$default=null)
+    public static function get(string $key,$fallback=null)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request normalization; action handlers own capability and nonce checks.
-        return self::scalar($_GET,$key,$default);
+        return self::scalar($_GET,$key,$fallback);
     }
 
     /** Free-text search may be normalized. It is not a command, identifier,
@@ -40,10 +40,10 @@ final class RequestInput
         return sanitize_text_field(wp_unslash($raw));
     }
 
-    public static function post(string $key,$default=null)
+    public static function post(string $key,$fallback=null)
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; exact operation nonce and capability are enforced by the caller before side effects.
-        return self::scalar($_POST,$key,$default);
+        return self::scalar($_POST,$key,$fallback);
     }
 
     /** Require the nonce in the POST body, not a query-string fallback.
@@ -61,9 +61,9 @@ final class RequestInput
         return check_admin_referer($action,$field)!==false;
     }
 
-    public static function server(string $key,$default=null)
+    public static function server(string $key,$fallback=null)
     {
-        return self::scalar($_SERVER,$key,$default);
+        return self::scalar($_SERVER,$key,$fallback);
     }
 
     /** PHP SAPI numeric metadata is not a string or a form field.

@@ -16,7 +16,7 @@ final class LoginLimits
         if (!Policy::directPeer($state)) return;
         self::$client=$state['client'];
         self::$rules=$rules;
-        add_filter('authenticate',array(self::class,'authenticate'),PHP_INT_MAX,3);
+        add_filter('authenticate',array(self::class,'authenticate'),PHP_INT_MAX,1);
         add_filter('wp_authenticate_user',array(self::class,'beforePassword'),1,1);
         add_action('wp_login_failed',array(self::class,'failed'),10,2);
     }
@@ -42,7 +42,7 @@ final class LoginLimits
         return self::$blocked=$result===true;
     }
     public static function beforePassword($user) {return self::limited()?self::error():$user;}
-    public static function authenticate($user,$username,$password) {return self::limited()?self::error():$user;}
+    public static function authenticate($user) {return self::limited()?self::error():$user;}
     public static function failed($username,$error): void
     {
         $peer=self::peer();if ($peer===null||self::limited()||!is_wp_error($error)||in_array('wpi_login_limited',$error->get_error_codes(),true)) return;

@@ -368,14 +368,14 @@ final class CoreAuditView
         if(is_array($r['fixed_path_sample']??null)){
             echo '<details class="wpi-core-history-row"><summary>'.esc_html(__('Selected installation paths (nonrecursive sample)','site-internals')).'</summary>';
             echo '<p class="wpi-muted">'.esc_html(__('The original fixed-path check includes configuration mode metadata and selected content directories without reading their contents.','site-internals')).'</p>';
-            $sample=array('check_id'=>'core.audit_permissions','status'=>'information','code'=>'core_audit_permission_observed','source'=>'wordpress','scope'=>'site','confidence'=>'limited','evidence'=>json_encode($r['fixed_path_sample']),'measured_at'=>$r['completed_at']??'');
+            $sample=array('check_id'=>'core.audit_permissions','status'=>'information','code'=>'core_audit_permission_observed','source'=>'wordpress','scope'=>'site','confidence'=>'limited','evidence'=>wp_json_encode($r['fixed_path_sample']),'measured_at'=>$r['completed_at']??'');
             self::tableStart(array(__('Measurement','site-internals'),__('Value','site-internals'),__('Explanation','site-internals')));
             foreach(DiagnosticPresentation::rows($sample) as $row)self::row(array_slice($row,0,3));
             self::tableEnd();echo '</details>';
         }
         echo '<p class="wpi-muted">'.esc_html(__('Differences are observations, not proof of compromise. No files or permissions were changed.','site-internals')).'</p>';
     }
-    private static function securityReport(array $r,string $key): void
+    private static function securityReport(array $r): void
     {
         $category='core.audit_security';
         echo '<div class="wpi-core-links"><a href="'.esc_url(self::url(array('wpi_detail'=>'security_latest','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Latest security survey','site-internals')).'</a><a href="'.esc_url(self::url(array('wpi_detail'=>'security_usable','wpi_category'=>$category),'#wpi-core-report')).'">'.esc_html(__('Last complete security survey','site-internals')).'</a></div>';
@@ -388,7 +388,7 @@ final class CoreAuditView
             // The renderer uses the same fixed field labels and evidence formatter
             // as other diagnostics, in chunks within the Finding contract.
             foreach(array_chunk(is_array($values)?$values:array(),12,true) as $chunk){
-                $finding=array('check_id'=>'core.audit_security','status'=>'information','code'=>'core_security_policy_observed','source'=>'core_security_audit','scope'=>'site','confidence'=>'limited','evidence'=>json_encode($chunk),'measured_at'=>$r['checked_at']??'');
+                $finding=array('check_id'=>'core.audit_security','status'=>'information','code'=>'core_security_policy_observed','source'=>'core_security_audit','scope'=>'site','confidence'=>'limited','evidence'=>wp_json_encode($chunk),'measured_at'=>$r['checked_at']??'');
                 foreach(DiagnosticPresentation::rows($finding) as $row)self::row(array_slice($row,0,3));
             }
             self::tableEnd();
@@ -503,7 +503,7 @@ final class CoreAuditView
                 if (strpos($key,'integrity')===0) self::integrity($r,$key);
                 elseif (strpos($key,'vulnerabilities')===0) self::vulnerabilities($r,$key);
                 elseif (in_array($key,array('file_latest','file_usable'),true)) self::fileSurvey($r,$key);
-                elseif (in_array($key,array('security_latest','security_usable'),true)) self::securityReport($r,$key);
+                elseif (in_array($key,array('security_latest','security_usable'),true)) self::securityReport($r);
                 elseif ($key==='cron') {
                     self::cronContext($r);
                     echo '<p class="wpi-muted">'.esc_html(__('Up to 100 recognized WordPress core events are retained from the bounded inventory. Custom events are counted only; arguments and custom names are not stored. Lateness is not proof of failure.','site-internals')).'</p>';

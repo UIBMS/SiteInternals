@@ -153,7 +153,10 @@ final class FindingAssessment
 		$context = $context ?? new Source_Context( $source );
 		[$annotations,$lines] = false !== stripos( $source,'phpcs:' ) ? self::context( $source ) : [[],[]];
 		$ordered = array_keys( $rows );
-		usort( $ordered,static function( $a, $b )use( $rows ){return $rows[ $a ]['line'] <=> $rows[ $b ]['line'] ?: $a <=> $b;} );
+		usort( $ordered,static function( $a, $b )use( $rows ){
+			$cmp = $rows[ $a ]['line'] <=> $rows[ $b ]['line'];
+			return 0 !== $cmp ? $cmp : ($a <=> $b);
+		} );
 		$events = array_keys( $annotations );sort( $events,SORT_NUMERIC );$active = [];$ignored = [];$cursor = 0;$out = [];$groups = [];
 		foreach ( $ordered as $index ) {
 			$row = $rows[ $index ];$at = $row['line'];$code = $row['code'];

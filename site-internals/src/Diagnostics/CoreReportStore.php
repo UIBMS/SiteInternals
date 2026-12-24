@@ -164,7 +164,7 @@ final class CoreReportStore
         if($table===$this->fileTable&&!$this->fileReady){$this->ensureTable($table,self::FILE_KEYS);$this->fileReady=true;}
         if($table===$this->runTable&&!$this->runReady){$this->ensureTable($table,self::RUN_KEYS);$this->runReady=true;}
         if($table===$this->securityTable&&!$this->securityReady){$this->ensureTable($table,self::SECURITY_KEYS);$this->securityReady=true;}
-        $payload=json_encode($data,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
+        $payload=wp_json_encode($data,JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION);
         if (!is_string($payload)||strlen($payload)>$this->limit($key)) throw new \RuntimeException('Report size limit reached');
         $guard='IS_USED_LOCK(%s)=CONNECTION_ID()';
         $sql=$this->db->prepare("INSERT INTO \x60$table\x60 (report_key,payload,updated_at)

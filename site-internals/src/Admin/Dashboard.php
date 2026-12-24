@@ -120,13 +120,13 @@ final class Dashboard
         <?php
     }
 
-    private static function findings($records, $heading, $empty)
+    private static function findings($records, $heading, $emptyMessage)
     {
         ?>
         <section class="panel wpi-results" aria-labelledby="wpi-results-heading">
             <header class="wpi-section-head"><div><h2 id="wpi-results-heading"><?php echo esc_html($heading); ?></h2><p class="wpi-muted"><?php esc_html_e('Latest available records, not a complete site assessment.', 'site-internals'); ?></p></div><span class="wpi-count"><?php echo esc_html(count($records)); ?></span></header>
             <?php if (!$records) : ?>
-                <div class="wpi-empty"><?php self::icon('empty'); ?><h3><?php esc_html_e('Nothing to review yet', 'site-internals'); ?></h3><p><?php echo esc_html($empty); ?></p></div>
+                <div class="wpi-empty"><?php self::icon('empty'); ?><h3><?php esc_html_e('Nothing to review yet', 'site-internals'); ?></h3><p><?php echo esc_html($emptyMessage); ?></p></div>
             <?php else : ?>
                 <div class="wpi-result-list">
                     <?php foreach ($records as $finding) : ?>
@@ -238,11 +238,11 @@ final class Dashboard
     }
 
     /** Native radio selection mirrors Site Information. No JS, requests or saved preference. */
-    private static function diagnosticWorkspace(array $records,$heading,$empty,bool $coreAudit=false,array $auditState=array())
+    private static function diagnosticWorkspace(array $records,$heading,$emptyMessage,bool $coreAudit=false,array $auditState=array())
     {
         // The current modules have at most nine checks. Keep every record accessible
         // through the original disclosure renderer if a future module exceeds this UI cap.
-        if (!$records || count($records) > 16) { self::findings($records,$heading,$empty); return; }
+        if (!$records || count($records) > 16) { self::findings($records,$heading,$emptyMessage); return; }
         $records = array_values($records);
         $selected=0;
         $category=$coreAudit?RequestInput::get('wpi_category'):null;
@@ -309,7 +309,7 @@ final class Dashboard
 
     public static function render(array $view = array('storage' => 'uninitialized', 'findings' => array()))
     {
-        if (!current_user_can(Menu::CAPABILITY)) {
+        if (!current_user_can('manage_options')) {
             wp_die(esc_html__('You are not allowed to view Site Internals.', 'site-internals'), '', array('response' => 403));
             return;
         }

@@ -35,7 +35,7 @@ final class CoreAccess
             $e = json_decode($row['evidence'] ?? '',true);
             if (!is_array($e)) return false;
             foreach (array_keys($e) as $key) {
-                if (strpos($key,'auth_')===0 || strpos($key,'network_')===0 && $key!=='network_admin_access' ||
+                if (strpos($key,'auth_')===0 || (strpos($key,'network_')===0 && $key!=='network_admin_access') ||
                     $key==='super_administrator_count') return false;
             }
         }

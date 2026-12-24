@@ -145,7 +145,7 @@ final class FullSiteReport
             foreach(AutoloadManager::view()['history'] as $r){
                 $items[]=self::item(__('Autoload change','site-internals'),$r['status'],DateDisplay::format($r['at']),__('Recorded flag change; option names, payloads and recovery credentials are omitted.','site-internals'),array(self::fact(__('Stored payload size','site-internals'),size_format($r['bytes'],1))));
             }
-        }catch(\Throwable $error){}
+        }catch ( \Throwable $error ) { /* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
         return $items;
     }
 
@@ -237,7 +237,7 @@ final class FullSiteReport
         return $items;
     }
 
-    private static function report(array $selected,string $level,bool $technical,bool $private): array
+    private static function report(array $selected,string $level,bool $technical,bool $redactSite): array
     {
         list($storage,$records)=self::records();
         $sections=array();
@@ -260,7 +260,7 @@ final class FullSiteReport
             $sections[]=array('section'=>$title,'note'=>$note!==''?$note:(!$items?self::notice($id):''),'items'=>$items);
         }
         $host='';
-        if(!$private){$h=wp_parse_url(home_url('/'),PHP_URL_HOST);if(is_string($h)&&strlen($h)<=253&&preg_match('/\A[a-zA-Z0-9.-]+\z/D',$h))$host=$h;}
+        if(!$redactSite){$h=wp_parse_url(home_url('/'),PHP_URL_HOST);if(is_string($h)&&strlen($h)<=253&&preg_match('/\A[a-zA-Z0-9.-]+\z/D',$h))$host=$h;}
         return array('title'=>__('Full Site Report','site-internals'),'site'=>$host,'generated'=>DateDisplay::format(time()),'detail'=>$level,'scope'=>__('Recorded observations may have different dates and limited coverage. This report is not a complete site assessment. No new scan or repair was performed.','site-internals'),'storage'=>$storage,'sections'=>$sections);
     }
 
@@ -312,11 +312,11 @@ final class FullSiteReport
         self::document($report,$action==='preview'||$format==='pdf');exit;
     }
 
-    private static function document(array $report,bool $print): void
+    private static function document(array $report,bool $printable): void
     {
         ?><!doctype html><html lang="<?php echo esc_attr(get_bloginfo('language')); ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?php echo esc_html($report['title']); ?></title>
         <style>body{font:14px/1.5 system-ui,sans-serif;color:#171717;background:#f4f4f4;margin:0}main{max-width:920px;margin:24px auto;background:#fff;padding:32px;box-sizing:border-box}header{border-top:5px solid #ecc300;border-bottom:1px solid #d3d3d3;padding:16px 0}h1{font-size:26px;margin:0}h2{font-size:19px;border-bottom:1px solid #d3d3d3;padding:8px 0}h3{font-size:15px;margin:0}p{margin:5px 0 12px}.meta{color:#535353}.observation{padding:10px 0;border-bottom:1px solid #eee;break-inside:avoid}table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3d3d3;vertical-align:top}th{background:#f4f4f4}footer{margin-top:24px;color:#535353}.print{padding:10px;background:#fff5c8}@media print{body{background:#fff}main{margin:0;padding:0;max-width:none}.print{display:none}h2{break-after:avoid}thead{display:table-header-group}}</style></head><body><main>
-        <?php if($print): ?><p class="print"><?php esc_html_e('Use your browser’s Print command to print or save this report as PDF.','site-internals'); ?></p><?php endif; ?>
+        <?php if($printable): ?><p class="print"><?php esc_html_e('Use your browser’s Print command to print or save this report as PDF.','site-internals'); ?></p><?php endif; ?>
         <header><strong>Site Internals · UIBMS</strong><h1><?php echo esc_html($report['title']); ?></h1><p class="meta"><?php if($report['site']!=='')echo esc_html($report['site']).' · ';echo esc_html($report['generated']); ?></p></header>
         <p><?php echo esc_html($report['scope']); ?></p>
         <?php if($report['storage']==='restricted'): ?><p><?php esc_html_e('Diagnostic storage is restricted; coverage may be incomplete.','site-internals'); ?></p><?php endif; ?>

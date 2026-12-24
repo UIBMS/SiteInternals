@@ -4,18 +4,7 @@ namespace UIBMS\WPInternals\Inspector;
 if ( ! defined( 'ABSPATH' )) exit;
 require_once __DIR__ . '/InspectionScratch.php';
 require_once __DIR__ . '/FindingAssessment.php';
-
-/** Fixed storage fault reasons; never expose filesystem paths or native warnings. */
-final class InspectionReportFailure extends \RuntimeException
-{
-	private $reason;
-	public function __construct( string $reason )
-	{
-		$this->reason = in_array( $reason,['storage_report_path','storage_report_lost','storage_report_io','storage_report_data'],true ) ? $reason : 'storage_report_data';
-		parent::__construct( 'Inspection ' . $this->reason );
-	}
-	public function reason(): string{return $this->reason;}
-}
+require_once __DIR__ . '/InspectionReportFailure.php';
 
 /**
  * Private JSON lines plus fixed-width offset indexes. MySQL stores no finding rows.
@@ -25,7 +14,11 @@ final class InspectionReportFailure extends \RuntimeException
 final class InspectionFindingFiles
 {
 	const MAX_BYTES = 268435456;
-	private $root,$folder,$handles = [],$cursor,$writable = false;
+	private $root;
+	private $folder;
+	private $handles = [];
+	private $cursor;
+	private $writable = false;
 
 	public function __construct( string $root, string $token, array $job )
 	{
@@ -139,7 +132,7 @@ final class InspectionFindingFiles
 			foreach ( $group as $row ) {
 				$type = $row['type'] ?? null;
 				if ( ! in_array( $type,['error','warning'],true ))throw new InspectionReportFailure( 'storage_report_data' );
-				$encoded = json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+				$encoded = wp_json_encode( $row,JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 				if ( ! is_string( $encoded ) || strlen( $encoded ) > 32768)throw new InspectionReportFailure( 'storage_report_data' );
 				$offset = $this->cursor['rows'] + strlen( $data );
 				$index = pack( 'J',$offset );

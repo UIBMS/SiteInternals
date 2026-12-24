@@ -18,14 +18,14 @@ final class Menu
 
     public static function register($pluginFile)
     {
-        if (!current_user_can(self::CAPABILITY)) {
+        if (!current_user_can('manage_options')) {
             return;
         }
 
         $screen = add_menu_page(
             __('Site Internals by UIBMS', 'site-internals'),
             __('Site Internals', 'site-internals'),
-            self::CAPABILITY,
+            'manage_options',
             self::SLUG,
             array(self::class, 'render'),
             'dashicons-chart-area'
@@ -58,7 +58,7 @@ final class Menu
         });
 
         add_action('admin_enqueue_scripts', static function ($hookSuffix) use ($screen, $pluginFile) {
-            if ($hookSuffix !== $screen || !current_user_can(self::CAPABILITY)) {
+            if ($hookSuffix !== $screen || !current_user_can('manage_options')) {
                 return;
             }
 
@@ -131,7 +131,7 @@ final class Menu
 
     public static function render()
     {
-        if (!current_user_can(self::CAPABILITY)) {
+        if (!current_user_can('manage_options')) {
             wp_die(esc_html__('You are not allowed to view Site Internals.', 'site-internals'), '', array('response' => 403));
             return;
         }
@@ -153,7 +153,7 @@ final class Menu
 
     public static function handleRun()
     {
-        if (!current_user_can(self::CAPABILITY)) {
+        if (!current_user_can('manage_options')) {
             wp_die(esc_html__('You are not allowed to run diagnostics.', 'site-internals'), '', array('response' => 403));
             return;
         }

@@ -36,7 +36,7 @@ final class PhpStatsWriter extends \wpdb
             $handle=null;
             return true;
         }catch(\Throwable $e){return false;}
-        finally{if($handle!==null){try{@mysqli_close($handle);}catch(\Throwable $e){}}} // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_close -- Isolated writer lifecycle; never touch the application transaction.
+        finally{if($handle!==null){try{@mysqli_close($handle);}catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }}} // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_close -- Isolated writer lifecycle; never touch the application transaction.
     }
     public function check_connection($allow_bail=true){return false;}
     public function bail($message,$error_code='500'){return false;}

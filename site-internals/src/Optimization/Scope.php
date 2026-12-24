@@ -16,9 +16,9 @@ final class Scope
         if (!preg_match('/\A[1-9][0-9]{0,9}(?:,[1-9][0-9]{0,9}){0,19}\z/D',$raw)) return null;
         return array_values(array_unique(array_map('intval',explode(',',$raw))));
     }
-    public static function validate(string $scope,string $include,string $exclude,bool $check=false): ?array {
+    public static function validate(string $scope,string $included,string $exclude,bool $check=false): ?array {
         if (!in_array($scope,array('global','home','archives','selected'),true)&&!preg_match('/\Acategory:[1-9][0-9]{0,9}\z/D',$scope)&&!(strpos($scope,'type:')===0&&in_array(substr($scope,5),self::types(),true))) return null;
-        $ids=self::ids($include);$except=self::ids($exclude);
+        $ids=self::ids($included);$except=self::ids($exclude);
         if ($ids===null||$except===null||($scope==='selected'&&!$ids)||($scope!=='selected'&&$ids)) return null;
         if ($check&&strpos($scope,'category:')===0&&!term_exists((int)substr($scope,9),'category')) return null;
         if ($check) foreach (array_merge($ids,$except) as $id) if (Settings::page($id)===null) return null;

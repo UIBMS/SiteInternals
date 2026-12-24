@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 // Isolated foundation gate, not a full WordPress performance benchmark.
 $plugin = dirname(__DIR__) . '/wp-internals/wp-internals.php';
 function expect($condition, $message) {

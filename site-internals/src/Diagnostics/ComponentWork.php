@@ -105,7 +105,7 @@ final class ComponentWork
             }else{
                 $active=is_plugin_active($id);
                 if($self||$active!==$expected||($op==='activate')===$active||
-                    !current_user_can($op==='activate'?'activate_plugin':'deactivate_plugin',$id))return 'restricted';
+                    !($op==='activate'?current_user_can('activate_plugin',$id):current_user_can('deactivate_plugin',$id)))return 'restricted';
                 if($op==='activate'&&is_wp_error(validate_plugin_requirements($id)))return 'restricted';
                 if(!class_exists('WP_Plugin_Dependencies')){
                     // Older core does not enforce Requires Plugins metadata.

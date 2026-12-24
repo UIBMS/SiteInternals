@@ -163,7 +163,10 @@ final class AutoloadManager
                 if ($r['status']==='unknown') $r['flag']='';
                 $items[]=$r;
             }
-            usort($items,static function($a,$b){return ($b['bytes']<=>$a['bytes'])?:($b['id']<=>$a['id']);});
+            usort($items,static function($a,$b){
+                $cmp=$b['bytes']<=>$a['bytes'];
+                return 0!==$cmp?$cmp:($b['id']<=>$a['id']);
+            });
             return array('items'=>$items,'bytes'=>$bytes,'enabled'=>$count,'unknown'=>$unknown,'next'=>$more?$last:0,'at'=>time());
         } finally { $this->db->suppress_errors($old); }
     }
@@ -231,16 +234,16 @@ final class AutoloadManager
     {
         if (!self::mutationSupported()||(string)$this->scalar('SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',array($this->lock))!=='1') throw new \RuntimeException('busy');
     }
-    private function locked(callable $fn): array
+    private function locked(callable $callback): array
     {
         if (!self::mutationSupported()) throw new \RuntimeException('restricted');
         $old=$this->db->suppress_errors(true);$held=false;
         try {
             if ((string)$this->scalar('SELECT GET_LOCK(%s,0)',array($this->lock))!=='1') throw new \RuntimeException('busy');
             $held=true;
-            return $fn();
+            return $callback();
         } finally {
-            if ($held) { try {$this->scalar('SELECT RELEASE_LOCK(%s)',array($this->lock));} catch (\Throwable $e) {} }
+            if ($held) { try {$this->scalar('SELECT RELEASE_LOCK(%s)',array($this->lock));} catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); } }
             $this->db->suppress_errors($old);
         }
     }

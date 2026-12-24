@@ -53,7 +53,7 @@ final class CoreFilesystemSurvey
     }
     private static function inScope(string $relative): bool
     {
-        return $relative==='.'||CoreIntegrityScan::safePath($relative)&&(self::corePath($relative)||strpos($relative,'/')===false&&in_array($relative,self::ROOT_FILES,true));
+        return $relative==='.'||(CoreIntegrityScan::safePath($relative)&&(self::corePath($relative)||(strpos($relative,'/')===false&&in_array($relative,self::ROOT_FILES,true))));
     }
     /** Check every ancestor without following descendant symlinks. Final entry
      * is inspected with lstat; PHP does not offer a portable atomic openat walk. */
@@ -88,7 +88,7 @@ final class CoreFilesystemSurvey
     private static function put(array &$w,string $path,array $row): bool
     {
         if(isset($w['records'][$path])){self::incomplete($w,'directory_changed');++$w['unverified'];return true;}
-        $size=strlen((string)json_encode(array($path=>$row),JSON_UNESCAPED_SLASHES))+2;
+        $size=strlen((string)wp_json_encode(array($path=>$row),JSON_UNESCAPED_SLASHES))+2;
         if(count($w['records'])>=self::MAX_ENTRIES||$w['record_bytes']+$size>self::MAX_SNAPSHOT_BYTES){
             self::incomplete($w,'snapshot_limit');$w['phase']='complete';return false;
         }
@@ -201,7 +201,7 @@ final class CoreFilesystemSurvey
         }
         $start=hrtime(true);$sliceBytes=0;$processed=0;
         if(!isset($w['records']['.']))self::observe($w,$root,$rs,'.',$sliceBytes);
-        while($w['dir_index']<count($w['queue'])&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$sliceBytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(hrtime(true)-$start)/1000000<CoreIntegrityScan::MAX_SLICE_MS){
+        while(isset($w['queue'][$w['dir_index']])&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$sliceBytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(hrtime(true)-$start)/1000000<CoreIntegrityScan::MAX_SLICE_MS){
             if($w['visited']>=self::MAX_ENTRIES){self::incomplete($w,'entry_limit');$w['phase']='complete';break;}
             $dir=$w['queue'][$w['dir_index']];$path=self::location($root,$dir);$st=$path===null?null:self::stat($path);
             if($st===null||self::kind($st)!=='directory'||!is_readable($path)||realpath($path)!==$path){
@@ -224,7 +224,8 @@ final class CoreFilesystemSurvey
                 if(!self::same($st,self::stat($path)))self::incomplete($w,'directory_changed');
             }
             if($w['dir_token']!==self::token($st))self::incomplete($w,'directory_changed');
-            while($w['offset']<count($w['pending'])&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$sliceBytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(hrtime(true)-$start)/1000000<CoreIntegrityScan::MAX_SLICE_MS){
+            $pendingCount=count($w['pending']);
+            while($w['offset']<$pendingCount&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$sliceBytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(hrtime(true)-$start)/1000000<CoreIntegrityScan::MAX_SLICE_MS){
                 if($w['visited']>=self::MAX_ENTRIES){self::incomplete($w,'entry_limit');$w['phase']='complete';break 2;}
                 $rel=$dir==='.'?$w['pending'][$w['offset']]:$dir.'/'.$w['pending'][$w['offset']];
                 $result=self::observe($w,$root,$rs,$rel,$sliceBytes);
@@ -237,7 +238,7 @@ final class CoreFilesystemSurvey
         }
         if($w['dir_index']>=count($w['queue']))$w['phase']='complete';
         // JSON state itself is bounded, including the pending listing and queue.
-        if(strlen((string)json_encode($w,JSON_UNESCAPED_SLASHES))>1900000){
+        if(strlen((string)wp_json_encode($w,JSON_UNESCAPED_SLASHES))>1900000){
             self::incomplete($w,'snapshot_limit');$w['phase']='complete';$w['pending']=null;$w['queue']=array();
         }
         if($w['phase']==='complete'){$w['pending']=null;$w['queue']=array();$w['large']=null;}

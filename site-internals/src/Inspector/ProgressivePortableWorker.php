@@ -135,10 +135,10 @@ final class ProgressivePortableWorker
         $handle = @fopen( $p,'rb' );self::need( is_resource( $handle ),'unsupported' );
 		try {
 			$start = fstat( $handle );self::need( is_array( $start ) && self::meta( $start ) === $e['meta'],'stale' );
-			$size = $full ? $e['meta']['size'] : min( $e['meta']['size'],self::HEADER_BYTES );$data = '';
-			while ( strlen( $data ) < $size ) {
+			$size = $full ? $e['meta']['size'] : min( $e['meta']['size'],self::HEADER_BYTES );$data = '';$dataLen = 0;
+			while ( $dataLen < $size ) {
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
-				$x = fread( $handle,min( self::READ_CHUNK_BYTES,$size - strlen( $data ) ) );self::need( is_string( $x ) && $x !== '','stale' );$data .= $x;}
+				$x = fread( $handle,min( self::READ_CHUNK_BYTES,$size - $dataLen ) );self::need( is_string( $x ) && $x !== '','stale' );$data .= $x;$dataLen = strlen( $data );}
 			$end = fstat( $handle );self::need( is_array( $end ) && self::meta( $end ) === $e['meta'],'stale' );
 		} finally {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
@@ -307,7 +307,10 @@ final class ProgressivePortableWorker
 		try {
 			for ( $i = 0;$i < $e['verify_offset'];++$i ) {
 				self::need( readdir( $dir ) !== false,'stale' );}
-			for ( $n = 0;$n < self::VERIFY_SLICE && ($n === 0 || $this->remaining());++$n ) {
+			for ( $n = 0;$n < self::VERIFY_SLICE;++$n ) {
+				if ( $n > 0 && ! $this->remaining() ) {
+					break;
+				}
 				$name = readdir( $dir );if ( $name === false ) {
 					$done = true;break;}
 				++$e['verify_offset'];self::need( $e['verify_offset'] <= $e['offset'],'stale' );$digest = hash( 'sha256',$digest . "\0" . $name );
@@ -339,7 +342,10 @@ final class ProgressivePortableWorker
 			}
 			self::need( $this->root( $target )['meta'] === $job['root_meta'],'stale' );
         // Time and per-file memory bound the request. Finding count no longer drives SQL work.
-        for ( $n = 0;$n < self::VERIFY_SLICE && ($n === 0 || $this->remaining());++$n ) {
+        for ( $n = 0;$n < self::VERIFY_SLICE;++$n ) {
+				if ( $n > 0 && ! $this->remaining() ) {
+					break;
+				}
 				$verify = $job['phase'] === 'verify';$r = $store->next( $job['token'],$verify,$verify ? $job['verify_after'] : 0 );
 				if ( $r === null ) {
 					if ( ! $verify ) {

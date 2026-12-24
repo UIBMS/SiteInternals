@@ -234,7 +234,7 @@ final class PluginManagement
                 $offer=$latest!==''&&version_compare($latest,$version,'>');
                 $auto=$prefs!==null&&in_array($file,$prefs,true);
                 $canAuto=$canUpdate&&$prefs!==null&&($auto||($autoAllowed&&!self::selfPlugin($file)));
-                $canActivate=$single&&!$network&&!self::selfPlugin($file)&&current_user_can($active?'deactivate_plugin':'activate_plugin',$file);
+                $canActivate=$single&&!$network&&!self::selfPlugin($file)&&($active?current_user_can('deactivate_plugin',$file):current_user_can('activate_plugin',$file));
                 $op=$active?'deactivate':'activate';
                 $advisorySlug=$advisoryAllowed?ComponentAdvisory::installedSlug($file,$version,$advisoryCache):null;
                 $advisoryKey=ComponentAdvisory::key(array('kind'=>'plugin','id'=>$file,'version'=>$version));

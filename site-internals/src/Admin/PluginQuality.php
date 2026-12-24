@@ -143,9 +143,9 @@ final class PluginQuality
             <small class="wpi-muted" data-quality-stamp><?php echo esc_html($display['stamp']??''); ?></small></div>
             <div class="wpi-quality-grid">
                 <div class="wpi-quality-mark">
-                    <span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr($display['grade']??''); ?>"><?php echo esc_html(($display['grade']??'')?:'—'); ?></span>
+                    <span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr($display['grade']??''); ?>"><?php echo esc_html(($display['grade']??'')!==''?$display['grade']:'—'); ?></span>
                     <div class="wpi-quality-score-copy"><small><?php esc_html_e('Weighted score','site-internals'); ?></small>
-                    <strong data-quality-overall><?php echo esc_html(($display['score_text']??'')?:'—'); ?></strong>
+                    <strong data-quality-overall><?php echo esc_html(($display['score_text']??'')!==''?$display['score_text']:'—'); ?></strong>
                     <small class="wpi-grade-status" data-quality-rating-status><?php echo esc_html($display['rating_status']??''); ?></small></div>
                 </div>
                 <div class="wpi-quality-categories">

@@ -219,7 +219,7 @@ final class Contract
             foreach(array('payload_bytes','largest_option_bytes','autoload_bytes','largest_autoload_bytes') as $k)if(self::metric($row,$k)===null)return false;
             if($e['largest_option_bytes']>$e['payload_bytes']||$e['autoload_bytes']>$e['payload_bytes']||
                 $e['largest_autoload_bytes']>$e['autoload_bytes']||$e['largest_autoload_bytes']>$e['largest_option_bytes']||
-                ($e['autoload_rows']===0&&($e['autoload_bytes']!=0||$e['largest_autoload_bytes']!=0)))return false;
+                ($e['autoload_rows']===0&&((float)$e['autoload_bytes']!==0.0||(float)$e['largest_autoload_bytes']!==0.0)))return false;
         }
         if($id==='runtime.lifecycle'){
             $end=$e['security_end']??null;

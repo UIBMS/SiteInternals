@@ -302,7 +302,8 @@ final class ServerRules
             if(is_dir($path)&&realpath($path)===$path&&!is_link($path))$queue[]=$path;
         }
         $queue[]=$dir;$seen=array();$files=array();$groups=array();$visited=0;
-        while($queue&&$visited<1600&&count($files)<32){
+        while($queue&&$visited<1600){
+            if(count($files)>=32){break;}
             $path=array_shift($queue);
             if(isset($seen[$path])||realpath($path)!==$path||is_link($path))continue;
             $seen[$path]=true;$inDirectory=0;$foundHere=0;
@@ -466,7 +467,7 @@ final class ServerRules
         }
         return false;
     }
-    public static function recover(): void {try{self::rollback();self::cleanup();}catch(\Throwable $error){}}
+    public static function recover(): void {try{self::rollback();self::cleanup();}catch ( \Throwable $error ) { /* Non-fatal fallback; keep caller resilient. */ unset( $error ); }}
     /** Lifecycle removal is local only, no live probes or resetting third-party rules. */
     public static function deactivate(array $state): bool
     {

@@ -17,8 +17,8 @@ final class Overview
     private static function bytes(?float $v): string
     {
         if($v===null)return __('Not measured', 'site-internals');
-        $units=array('B','KiB','MiB','GiB','TiB','PiB');$i=0;
-        while($v>=1024&&$i<count($units)-1){$v/=1024;++$i;}
+        $units=array('B','KiB','MiB','GiB','TiB','PiB');$i=0;$maxUnit=count($units)-1;
+        while($v>=1024&&$i<$maxUnit){$v/=1024;++$i;}
         return self::format($v,$i?1:0).' '.$units[$i];
     }
     private static function evidence(array $latest,string $id): array
@@ -67,7 +67,7 @@ final class Overview
                 <?php $offset=0;foreach($c as $key=>$v): if(!$v||!$n)continue; $length=100*$v/$n; ?>
                     <circle class="wpi-overview-ring-segment" data-tone="<?php self::e($key); ?>" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="<?php self::e(number_format($length,5,'.','').' '.number_format(100-$length,5,'.','')); ?>" stroke-dashoffset="<?php self::e(number_format(-$offset,5,'.','')); ?>" transform="rotate(-90 60 60)" />
                 <?php $offset+=$length;endforeach; ?>
-                <text x="60" y="58" text-anchor="middle" class="wpi-overview-ring-number"><?php self::e($n?:'—'); ?></text><text x="60" y="74" text-anchor="middle" class="wpi-overview-ring-caption"><?php self::e(__('Recorded', 'site-internals')); ?></text>
+                <text x="60" y="58" text-anchor="middle" class="wpi-overview-ring-number"><?php self::e($n?$n:'—'); ?></text><text x="60" y="74" text-anchor="middle" class="wpi-overview-ring-caption"><?php self::e(__('Recorded', 'site-internals')); ?></text>
             </svg>
             <dl class="wpi-overview-legend"><?php foreach($labels as $key=>$label): ?><div data-tone="<?php self::e($key); ?>"><dt><i aria-hidden="true"></i><?php self::e(TextCatalog::get($label)); ?></dt><dd><?php self::e($n?$c[$key]:'—'); ?></dd></div><?php endforeach; ?></dl>
         </div><?php
@@ -154,7 +154,7 @@ final class Overview
                     }
                     $advisories=array('checked'=>$checked,'total'=>$total,'matches'=>$matches);
                 }
-            }catch(\Throwable $e){}
+            }catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         }
         return array('total'=>$total,'active'=>$active,'inactive'=>max(0,$total-$active),'updates'=>$updates,'advisories'=>$advisories);
     }

@@ -65,7 +65,7 @@ if (function_exists('wp_load_alloptions')) {
     if(PHP_INT_SIZE>=8&&in_array($uibms_wpi_php_rate,array('1','5','10','100',1,5,10,100),true)&&!is_multisite()){
         // Select before including the collector: unsampled requests do not load it.
         $uibms_wpi_php_selected=false;
-        try{$uibms_wpi_php_selected=(int)$uibms_wpi_php_rate===100||random_int(1,100)<=(int)$uibms_wpi_php_rate;}catch(\Throwable $e){}
+        try{$uibms_wpi_php_selected=(int)$uibms_wpi_php_rate===100||random_int(1,100)<=(int)$uibms_wpi_php_rate;}catch ( \Throwable $e ) { /* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
         if($uibms_wpi_php_selected){
             require_once __DIR__.'/src/Monitoring/PhpStats.php';
             Monitoring\PhpStats::register((int)$uibms_wpi_php_rate);
@@ -103,7 +103,7 @@ $uibms_wpi_admin=is_admin();
 if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('register_activation_hook') && function_exists('register_deactivation_hook')) {
     register_activation_hook(__FILE__,static function($networkWide=false){
         require_once __DIR__.'/src/Automation/Scheduler.php';
-        Automation\Scheduler::lifecycle((bool)$networkWide,true);
+        Automation\Scheduler::lifecycle((bool)$networkWide);
         require_once __DIR__.'/src/Monitoring/PhpStats.php';
         Monitoring\PhpStats::lifecycle();
         require_once __DIR__.'/src/Optimization/PolicySettings.php';
@@ -113,7 +113,7 @@ if (($uibms_wpi_admin || (defined('WP_CLI') && WP_CLI)) && function_exists('regi
     });
     register_deactivation_hook(__FILE__,static function($networkWide=false){
         require_once __DIR__.'/src/Automation/Scheduler.php';
-        Automation\Scheduler::lifecycle((bool)$networkWide,false);
+        Automation\Scheduler::lifecycle((bool)$networkWide);
         require_once __DIR__.'/src/Monitoring/PhpStats.php';
         Monitoring\PhpStats::lifecycle();
         require_once __DIR__.'/src/Optimization/PolicySettings.php';

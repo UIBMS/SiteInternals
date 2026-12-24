@@ -54,12 +54,12 @@ final class State
             if(!is_array($row))return false;
             try { $normalized=Finding::fromRow($row)->data(); if($normalized!==$row)return false; $ids[]=$normalized['check_id']; }catch(\Throwable $e){return false;}
         }
-        $json=json_encode($v);
+        $json=wp_json_encode($v);
         return $ids===self::PROFILES[$profile]&&is_string($json)&&strlen($json)<=self::MAX_SNAPSHOT;
     }
     public static function fitsSnapshots($retained,$attempt): bool
     {
-        $json=json_encode(array($retained,$attempt));
+        $json=wp_json_encode(array($retained,$attempt));
         return is_string($json)&&strlen($json)<=self::MAX_SNAPSHOT;
     }
     public static function conditionKey(string $profile,string $check,string $context): string
@@ -102,7 +102,7 @@ final class State
             ||!self::validTime($m['last_attempt'])||!in_array($m['outcome'],self::MAIL_OUTCOMES,true)
             ||!is_string($m['fingerprint'])||($m['fingerprint']!==''&&!preg_match('/\A[a-f0-9]{64}\z/D',$m['fingerprint']))||($m['enabled']&&$m['fingerprint']==='')
             ||!self::grantShape($m))return false;
-        $encoded=json_encode($s);
+        $encoded=wp_json_encode($s);
         return is_string($encoded)&&strlen($encoded)<=self::MAX_BYTES;
     }
     private static function grantShape(array $p): bool

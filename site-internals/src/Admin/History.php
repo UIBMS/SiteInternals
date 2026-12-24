@@ -132,7 +132,7 @@ final class History
             <details><summary><?php self::e(__('Source and recorded evidence', 'site-internals')); ?></summary>
             <dl class="wpi-history-facts">
                 <?php foreach(array('Source'=>$row['source'],'Scope'=>$row['scope'],'Confidence'=>$row['confidence'],'Execution SAPI'=>$p['sapi'],'Method'=>$p['method'],
-                    'Contract revision'=>$p['revision']?:__('Unknown', 'site-internals'),'Captured'=>DateDisplay::format($p['captured_at']??null),'Result code'=>$row['code']) as $key=>$val): ?>
+                    'Contract revision'=>$p['revision']?$p['revision']:__('Unknown', 'site-internals'),'Captured'=>DateDisplay::format($p['captured_at']??null),'Result code'=>$row['code']) as $key=>$val): ?>
                 <dt><?php self::e(TextCatalog::get($key)); ?></dt><dd><?php self::e($val); ?></dd>
                 <?php endforeach; ?>
                 <?php $facts=EvidenceText::rows($row,true);usort($facts,static function($a,$b){return (int)$b[3]<=>(int)$a[3];});

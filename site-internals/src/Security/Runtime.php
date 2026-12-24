@@ -75,7 +75,7 @@ final class Runtime
             exit;
         }
         if (is_user_logged_in()) return;
-        if (($GLOBALS['pagenow']??'')==='wp-login.php'||$path==='/wp-login.php'||($path==='/wp-admin'||strpos((string)$path,'/wp-admin/')===0||is_admin())&&!in_array(($GLOBALS['pagenow']??''),array('admin-ajax.php','admin-post.php'),true)) self::notFound();
+        if (($GLOBALS['pagenow']??'')==='wp-login.php'||$path==='/wp-login.php'||(($path==='/wp-admin'||strpos((string)$path,'/wp-admin/')===0||is_admin())&&!in_array(($GLOBALS['pagenow']??''),array('admin-ajax.php','admin-post.php'),true))) self::notFound();
     }
     public static function loginUrl($url,$path)
     {

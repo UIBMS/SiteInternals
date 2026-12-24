@@ -106,7 +106,7 @@ final class Store
     {
         return $this->sameSite()&&$this->locked&&(string)$this->scalar($this->db->prepare('SELECT IS_USED_LOCK(%s)=CONNECTION_ID()',$this->lock))==='1';
     }
-    public function exclusive(callable $fn,bool $create=false)
+    public function exclusive(callable $callback,bool $create=false)
     {
         if(!$this->sameSite())return 'restricted';
         $previous=$this->db->suppress_errors(true);
@@ -115,7 +115,7 @@ final class Store
             if((string)$r!=='1')return (string)$r==='0'?'busy':'restricted';
             $this->locked=true;
             $this->ensure($create);
-            return $fn($this);
+            return $callback($this);
         }catch(\Throwable $e){return 'restricted';}
         finally{
             try{if($this->locked)$this->db->get_var($this->db->prepare('SELECT RELEASE_LOCK(%s)',$this->lock));}
@@ -129,7 +129,7 @@ final class Store
         $previous=$this->db->suppress_errors(true);
         try{
             if(!self::initialized())return State::defaults($this->site);
-            $payload=$this->scalar("SELECT IF(OCTET_LENGTH(payload)<=".State::MAX_BYTES.",payload,NULL) FROM \x60$this->state\x60 WHERE slot='state'");
+            $payload=$this->scalar('SELECT IF(OCTET_LENGTH(payload)<='.State::MAX_BYTES.",payload,NULL) FROM \x60$this->state\x60 WHERE slot='state'");
             if(!is_string($payload)||strlen($payload)>State::MAX_BYTES)throw new \RuntimeException('Missing automation state');
             $s=json_decode($payload,true,12);
             if(!is_array($s)||!State::validate($s,$this->site))throw new \RuntimeException('Invalid automation state');
@@ -139,18 +139,18 @@ final class Store
     public function save(array $s): void
     {
         if(!$this->owns()||!State::validate($s,$this->site))throw new \RuntimeException('Invalid automation write');
-        $payload=json_encode($s);
+        $payload=wp_json_encode($s);
         $this->query($this->db->prepare("INSERT INTO \x60$this->state\x60 (slot,payload)
             SELECT 'state',%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE payload=VALUES(payload)",$payload,$this->lock));
         if(!$this->owns()||$this->scalar("SELECT payload FROM \x60$this->state\x60 WHERE slot='state'")!==$payload)throw new \RuntimeException('Automation write unconfirmed');
     }
-    public function atomic(callable $fn)
+    public function atomic(callable $callback)
     {
         if(!$this->owns())throw new \RuntimeException('Automation lock lost');
         $this->query('START TRANSACTION');
         $committed=false;
         try{
-            $r=$fn();
+            $r=$callback();
             if(!$this->owns())throw new \RuntimeException('Automation lock lost');
             $this->query('COMMIT');$committed=true;
             return $r;

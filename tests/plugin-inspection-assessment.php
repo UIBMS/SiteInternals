@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /** Local-only model 3.1 and private report contract regression. */
 define('ABSPATH',dirname(__DIR__).'/wordpress-fixture/');
 require dirname(__DIR__).'/site-internals/src/Inspector/QualityScore.php';

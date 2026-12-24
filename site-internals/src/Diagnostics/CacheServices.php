@@ -237,16 +237,16 @@ final class CacheServices
     }
     private static function bytes($stream,int $size,float $deadline): string
     {
-        $buf='';
-        while(strlen($buf)<$size){
+        $buf='';$bufLen=0;
+        while($bufLen<$size){
             self::remaining($stream,$deadline);
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads at most 4 KiB from a network socket; WP_Filesystem is not a socket API.
-            $part=@fread($stream,min(4096,$size-strlen($buf)));
+            $part=@fread($stream,min(4096,$size-$bufLen));
             if(!is_string($part)||$part===''){
                 $meta=stream_get_meta_data($stream);
                 throw new \RuntimeException(!empty($meta['timed_out'])?'timeout':'reply');
             }
-            $buf.=$part;
+            $buf.=$part;$bufLen=strlen($buf);
         }
         return $buf;
     }

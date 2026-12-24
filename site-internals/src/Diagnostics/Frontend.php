@@ -155,7 +155,11 @@ final class Frontend
     {
         $doc=new \DOMDocument();
         // NONET, no entity expansion or DTD loading. Never render remote markup.
-        if (!@$doc->loadHTML($body,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING)) return array('error'=>'parser');
+        $prevXmlErrors=libxml_use_internal_errors(true);
+        $loaded=$doc->loadHTML($body,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevXmlErrors);
+        if (!$loaded) return array('error'=>'parser');
         $xpath=new \DOMXPath($doc);
         $nodes=$xpath->query('//script|//style|//link[contains(concat(" ",normalize-space(translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"))," ")," stylesheet ")]');
         if ($nodes===false) return array('error'=>'parser');
