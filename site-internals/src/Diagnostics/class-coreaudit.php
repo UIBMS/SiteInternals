@@ -173,11 +173,7 @@ return null; }
      */
     private static function config_file(): ?string
     {
-        foreach (array(ABSPATH.'wp-config.php',dirname( rtrim( ABSPATH,'/\\' ) ).'/wp-config.php') as $path) {
-            if (is_file( $path )) {
-return $path; }
-        }
-        return null;
+        return CoreConfig::config_file();
     }
 
     /**
@@ -188,7 +184,7 @@ return $path; }
     public static function cron_inventory(): array
     {
         $cron=function_exists( '_get_cron_array' )?_get_cron_array():false;
-        $core=array('wp_version_check','wp_update_plugins','wp_update_themes','wp_scheduled_delete','wp_scheduled_auto_draft_delete','wp_site_health_scheduled_check','delete_expired_transients','wp_privacy_delete_old_export_files','wp_delete_temp_updater_backups','wp_maybe_auto_update','wp_update_user_counts');
+        $core=CoreConfig::CORE_CRON_HOOKS;
         $metrics=array('scheduled_events'=>0,'recurring_events'=>0,'overdue_events'=>0,'very_frequent_events'=>0,'same_hook_time_events'=>0,'core_events'=>0,'custom_events'=>0,'missing_admin_callbacks'=>0,'cron_sample_complete'=>true);
         $details=array();
 $schedules=CoreCronObservation::schedules();
@@ -199,9 +195,9 @@ return array($metrics,$details,$observations); }
         $now=time();
 $slots=0;
 $groups=0;
-$started=hrtime( true );
+$started=CoreConfig::monotonic_ms();
         foreach ($cron as $time=>$hooks) {
-            if (++$slots>250 || !is_array( $hooks ) || self::bounded_int( $time,1,PHP_INT_MAX )===null || (hrtime( true )-$started)/1000000>180) {
+            if (++$slots>250 || !is_array( $hooks ) || self::bounded_int( $time,1,PHP_INT_MAX )===null || (CoreConfig::monotonic_ms()-$started)>180) {
 $metrics['cron_sample_complete']=false;
 break; }
             foreach ($hooks as $hook=>$events) {
@@ -210,7 +206,7 @@ $metrics['cron_sample_complete']=false;
 break 2; }
                 $same=0;
                 foreach ($events as $event) {
-                    if ($metrics['scheduled_events']>=1000 || (hrtime( true )-$started)/1000000>180 || !is_array( $event )) {
+                    if ($metrics['scheduled_events']>=1000 || (CoreConfig::monotonic_ms()-$started)>180 || !is_array( $event )) {
 $metrics['cron_sample_complete']=false;
 break 3; }
                     ++$metrics['scheduled_events'];
@@ -270,7 +266,7 @@ $metrics['same_hook_time_events']+=$same-1; }
             case 'core.audit_version':
                 $base=(new CoreCheck( 'core.version' ))->run()->data();
                 $e=json_decode( $base['evidence'],true );
-                $v=get_bloginfo( 'version' );
+                $v=CoreConfig::wp_version();
                 $e['stable_release']=is_string( $v ) && preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D',$v )===1;
                 return $this->result( $e,$base['code'],$base['status'],$base['confidence'] );
             case 'core.audit_installation':
@@ -294,7 +290,7 @@ $e['directory_'.$key]=is_string( $path )&&is_dir( $path ); }
             case 'core.audit_configuration':
                 $env=wp_get_environment_type();
                 $envs=array('local'=>1,'development'=>2,'staging'=>3,'production'=>4);
-                $e=array('environment_code'=>$envs[$env]??0,'wp_debug'=>self::flag( 'WP_DEBUG' ),'debug_display'=>self::flag( 'WP_DEBUG_DISPLAY' ),'debug_log'=>self::flag( 'WP_DEBUG_LOG' ),'script_debug'=>self::flag( 'SCRIPT_DEBUG' ),'development_mode'=>defined( 'WP_DEVELOPMENT_MODE' )&&WP_DEVELOPMENT_MODE!=='','wp_cache_enabled'=>self::flag( 'WP_CACHE' ),'http_block_external'=>self::flag( 'WP_HTTP_BLOCK_EXTERNAL' ),'revisions_enabled'=>!defined( 'WP_POST_REVISIONS' )||(bool) WP_POST_REVISIONS);
+                $e=array('environment_code'=>$envs[$env]??0,'wp_debug'=>self::flag( 'WP_DEBUG' ),'debug_display'=>CoreConfig::debug_display(),'debug_log'=>self::flag( 'WP_DEBUG_LOG' ),'script_debug'=>self::flag( 'SCRIPT_DEBUG' ),'development_mode'=>defined( 'WP_DEVELOPMENT_MODE' )&&WP_DEVELOPMENT_MODE!=='','wp_cache_enabled'=>self::flag( 'WP_CACHE' ),'http_block_external'=>self::flag( 'WP_HTTP_BLOCK_EXTERNAL' ),'revisions_enabled'=>!defined( 'WP_POST_REVISIONS' )||(bool) WP_POST_REVISIONS);
                 if (defined( 'WP_POST_REVISIONS' )) {
 $n=self::bounded_int( WP_POST_REVISIONS,-1,1000000 );
 if (null !== $n) {
@@ -322,7 +318,7 @@ $paths['version']=ABSPATH.WPINC.'/version.php';
                 $config=self::config_file();
 if (null !== $config) {
 $paths['config']=$config; }
-                $e=array('paths_examined'=>0,'paths_missing'=>0,'paths_unreadable'=>0,'paths_writable'=>0,'world_writable_paths'=>0,'group_writable_paths'=>0,'symlink_paths'=>0,'owner_differences'=>0,'permission_unknown'=>0,'file_modifications_allowed'=>wp_is_file_mod_allowed( 'wp_internals_diagnostic' ));
+                $e=array('paths_examined'=>0,'paths_missing'=>0,'paths_unreadable'=>0,'paths_writable'=>0,'world_writable_paths'=>0,'group_writable_paths'=>0,'symlink_paths'=>0,'owner_differences'=>0,'permission_unknown'=>0,'file_modifications_allowed'=>wp_is_file_mod_allowed( 'site_internals_diagnostic' ));
                 $root_owner=@fileowner( ABSPATH );
                 foreach ($paths as $path) {
                     if (!is_string( $path )||(!file_exists( $path )&&!is_link( $path ))) {
@@ -360,7 +356,7 @@ $e['config_world_readable']=(bool) ($mode&0004); } }
                 $partial=$e['permission_unknown']>0||$e['paths_unreadable']>0;
                 return $this->result( $e,$attention?'core_audit_permission_attention':($partial?'core_audit_permission_partial':'core_audit_permission_observed'),$attention?'warning':($partial?'not_verified':'information') );
             case 'core.audit_security':
-                $e=array('force_ssl_admin'=>force_ssl_admin(),'file_editor_disabled'=>self::flag( 'DISALLOW_FILE_EDIT' )||self::flag( 'DISALLOW_FILE_MODS' ),'file_modifications_disabled'=>self::flag( 'DISALLOW_FILE_MODS' ),'registration_enabled'=>(bool) get_option( 'users_can_register' ),'wp_debug'=>self::flag( 'WP_DEBUG' ),'debug_display'=>self::flag( 'WP_DEBUG_DISPLAY' ),'xmlrpc_filter_present'=>has_filter( 'xmlrpc_enabled' )!==false,'rest_auth_filter_present'=>has_filter( 'rest_authentication_errors' )!==false);
+                $e=array('force_ssl_admin'=>force_ssl_admin(),'file_editor_disabled'=>self::flag( 'DISALLOW_FILE_EDIT' )||self::flag( 'DISALLOW_FILE_MODS' ),'file_modifications_disabled'=>self::flag( 'DISALLOW_FILE_MODS' ),'registration_enabled'=>(bool) get_option( 'users_can_register' ),'wp_debug'=>self::flag( 'WP_DEBUG' ),'debug_display'=>CoreConfig::debug_display(),'xmlrpc_filter_present'=>has_filter( 'xmlrpc_enabled' )!==false,'rest_auth_filter_present'=>has_filter( 'rest_authentication_errors' )!==false);
                 $role=get_role( (string) get_option( 'default_role' ) );
                 $e['default_role_known']=null !== $role;
                 $e['default_role_privileged']=null !== $role&&($role->has_cap( 'manage_options' )||$role->has_cap( 'promote_users' )||$role->has_cap( 'edit_users' )||$role->has_cap( 'install_plugins' ));
@@ -397,7 +393,7 @@ $e['alternate_cron']=self::flag( 'ALTERNATE_WP_CRON' );
             case 'core.audit_maintenance':
                 if (!self::network_access()) {
 return $this->blocked(); }
-                $e=array('automatic_updater_disabled'=>self::flag( 'AUTOMATIC_UPDATER_DISABLED' ),'file_modifications_allowed'=>wp_is_file_mod_allowed( 'wp_internals_diagnostic' ),'major_update_filter'=>has_filter( 'allow_major_auto_core_updates' )!==false,'minor_update_filter'=>has_filter( 'allow_minor_auto_core_updates' )!==false,'development_update_filter'=>has_filter( 'allow_dev_auto_core_updates' )!==false,'automatic_update_filter'=>has_filter( 'automatic_updater_disabled' )!==false,'maintenance_present'=>is_file( ABSPATH.'.maintenance' ),'upgrade_directory_present'=>is_dir( WP_CONTENT_DIR.'/upgrade' ));
+                $e=array('automatic_updater_disabled'=>self::flag( 'AUTOMATIC_UPDATER_DISABLED' ),'file_modifications_allowed'=>wp_is_file_mod_allowed( 'site_internals_diagnostic' ),'major_update_filter'=>has_filter( 'allow_major_auto_core_updates' )!==false,'minor_update_filter'=>has_filter( 'allow_minor_auto_core_updates' )!==false,'development_update_filter'=>has_filter( 'allow_dev_auto_core_updates' )!==false,'automatic_update_filter'=>has_filter( 'automatic_updater_disabled' )!==false,'maintenance_present'=>is_file( ABSPATH.'.maintenance' ),'upgrade_directory_present'=>is_dir( WP_CONTENT_DIR.'/upgrade' ));
                 $policy=defined( 'WP_AUTO_UPDATE_CORE' )?WP_AUTO_UPDATE_CORE:null;
                 $e['core_update_policy']=false === $policy?1:(true === $policy?2:('minor' === $policy?3:(is_string( $policy )&&in_array( $policy,array('beta','rc','development','branch-development'),true )?4:0)));
                 if ($e['maintenance_present']&&!is_link( ABSPATH.'.maintenance' )) {
@@ -419,7 +415,7 @@ $e[$key.'_age_seconds']=time()-$v;
 $site=self::address( site_url( '/' ) );
                 $e=array('home_url_valid'=>null !== $home,'site_url_valid'=>null !== $site,'admin_request_ssl'=>is_ssl(),'permalinks_enabled'=>(string) get_option( 'permalink_structure','' )!=='','search_indexing_enabled'=>(bool) get_option( 'blog_public' ),'front_page_static'=>get_option( 'show_on_front' )==='page');
                 if (null !== $home&&null !== $site) {
-$e['both_urls_https']=strtolower( $home['scheme'] )==='https'&&strtolower( $site['scheme'] )==='https';
+$e['both_urls_https']=function_exists( 'wp_is_using_https' )?wp_is_using_https():(strtolower( $home['scheme'] )==='https'&&strtolower( $site['scheme'] )==='https');
 $e['same_url_host']=strcasecmp( $home['host'],$site['host'] )===0;
 $e['same_url_scheme']=strcasecmp( $home['scheme'],$site['scheme'] )===0; }
                 $rules=get_option( 'rewrite_rules',null );
@@ -465,9 +461,14 @@ $c=$role['capabilities']??array();
                 $default=get_role( (string) get_option( 'default_role' ) );
                 $e['default_role_known']=null !== $default;
                 $e['default_role_privileged']=null !== $default&&($default->has_cap( 'manage_options' )||$default->has_cap( 'promote_users' )||$default->has_cap( 'edit_users' )||$default->has_cap( 'install_plugins' ));
-                // Bounded result set, but the aggregate can be expensive on very large sites.
-                $query=new \WP_User_Query( array('role'=>'administrator','number'=>1,'fields'=>'ID','count_total'=>true,'blog_id'=>get_current_blog_id()) );
-                $total=$query->get_total();
+                // Prefer native count_users() on single-site installs; fall back to bounded WP_User_Query.
+                if (!is_multisite()&&function_exists( 'count_users' )) {
+                    $counted=count_users();
+                    $total=$counted['avail_roles']['administrator']??null;
+                } else {
+                    $query=new \WP_User_Query( array('role'=>'administrator','number'=>1,'fields'=>'ID','count_total'=>true,'blog_id'=>get_current_blog_id()) );
+                    $total=$query->get_total();
+                }
 if (is_numeric( $total )&&$total>=0) {
 $e['administrator_count']=(int) $total;
                 }
@@ -495,7 +496,7 @@ $e['network_user_count']=$users;
                     }
                 }
                 if (function_exists( 'is_plugin_active_for_network' )) {
-                    $e['network_plugin_active']=is_plugin_active_for_network( plugin_basename( dirname( __DIR__,2 ).'/site-internals.php' ) );
+                    $e['network_plugin_active']=is_plugin_active_for_network( plugin_basename( CoreConfig::plugin_file() ) );
                 }
                 if (function_exists( 'is_main_site' )) {
 $e['network_main_site']=is_main_site();

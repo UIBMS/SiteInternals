@@ -2690,6 +2690,9 @@
     padding-inline-end: 2.15rem;
     border-radius: var(--radius, 0px);
 }
+#wpi-dashboard[data-wpi-view="core"] select::picker-icon {
+    display: none;
+}
 #wpi-dashboard[data-wpi-view="core"] .wpi-diagnostic-heading-line .wpi-status[data-status="warning"],
 #wpi-dashboard[data-wpi-view="core"] .wpi-diagnostic-heading-line .wpi-status[data-status="optimization"] {
     border-inline-start: 1px solid color-mix(in oklab, var(--color-warning, var(--wpi-accent)) 55%, var(--wpi-line));

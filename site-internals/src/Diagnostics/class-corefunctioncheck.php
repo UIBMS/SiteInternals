@@ -74,12 +74,12 @@ return false;
      * @param string $status Status.
      * @param string $code Code.
      * @param array  $evidence Evidence.
-     * @param int    $started Started.
+     * @param float  $started Started (monotonic ms).
      * @return Finding
      */
-    private function result(string $status,string $code,array $evidence,int $started): Finding
+    private function result(string $status,string $code,array $evidence,float $started): Finding
     {
-        $evidence['duration_ms']=round( min( 60000,max( 0,(hrtime( true )-$started)/1000000 ) ),3 );
+        $evidence['duration_ms']=round( min( 60000,max( 0,CoreConfig::monotonic_ms()-$started ) ),3 );
         return new Finding(
             $this->id,
             $status,
@@ -94,10 +94,10 @@ return false;
      * Round trip.
      *
      * @param bool $ok Ok.
-     * @param int  $start Start.
+     * @param float $start Start (monotonic ms).
      * @return Finding
      */
-    private function round_trip(bool $ok,int $start): Finding
+    private function round_trip(bool $ok,float $start): Finding
     {
 return $this->result( $ok?'healthy':'warning',$ok?'function_test_observed':'function_test_mismatch',array('matched'=>$ok),$start );}
     /**
@@ -108,7 +108,7 @@ return $this->result( $ok?'healthy':'warning',$ok?'function_test_observed':'func
      */
     public function run(): Finding
     {
-        $start=hrtime( true );
+        $start=CoreConfig::monotonic_ms();
         $fixture=array('n'=>7,'text'=>"UIBMS \xc3\xa9",'flag'=>true,'items'=>array(0,null,false));
         switch ($this->id) {
             case 'function.json':

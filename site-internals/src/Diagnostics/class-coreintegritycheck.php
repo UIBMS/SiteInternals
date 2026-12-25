@@ -59,13 +59,13 @@ final class CoreIntegrityCheck implements Check
         if (!CoreAccess::network()) {
 return $this->result( 'restricted','core_audit_network_restricted',array(),'unknown' );
         }
-        $version = get_bloginfo( 'version' );
+        $version = CoreConfig::wp_version();
         $locale = get_locale();
         if (!is_string( $version ) || !preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D', $version )
             || !is_string( $locale ) || !preg_match( '/\A[A-Za-z0-9_]{2,20}\z/D', $locale )) {
             return $this->result( 'not_verified', 'core_integrity_manifest_unavailable', array(), 'unknown' );
         }
-        $url = 'https://api.wordpress.org/core/checksums/1.0/?' . http_build_query(
+        $url = CoreConfig::endpoint( 'checksums' ) . '?' . http_build_query(
             array('version' => $version, 'locale' => $locale),
             '',
             '&',
@@ -73,9 +73,9 @@ return $this->result( 'restricted','core_audit_network_restricted',array(),'unkn
         );
         $response = wp_safe_remote_get(
             $url,
-            array('timeout' => 3, 'redirection' => 0,
+            array('timeout' => CoreConfig::http_timeout(), 'redirection' => 0,
             'sslverify' => true, 'limit_response_size' => self::MAX_RESPONSE,
-            'user-agent' => 'Site Internals/0.0.5',
+            'user-agent' => CoreConfig::user_agent(),
             'cookies' => array(),)
         );
         if (is_wp_error( $response ) || (int) wp_remote_retrieve_response_code( $response ) !== 200) {

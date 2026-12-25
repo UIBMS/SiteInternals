@@ -135,14 +135,14 @@ return array();}
      */
     private static function probe(CoreFunctionCheck $check,$db): Finding
     {
-        $start=hrtime( true );
+        $start=CoreConfig::monotonic_ms();
 $queries=(int) $db->num_queries;
 $memory=memory_get_usage();
         try {
 $f=$check->available()?$check->run():new Finding( $check->id(),'restricted','prerequisite_unavailable','engine','site','unknown',array() );} catch (\Throwable $e) {
 $f=new Finding( $check->id(),'not_verified','check_failed','engine','site','unknown',array() );}
         $media=$check->id()===CoreFunctionCheck::MEDIA;
-        if ((hrtime( true )-$start)/1000000>=($media?2000:500)||(int) $db->num_queries-$queries>=20||memory_get_usage()-$memory>=($media?8388608:1048576)) {
+        if ((CoreConfig::monotonic_ms()-$start)>=($media?2000:500)||(int) $db->num_queries-$queries>=20||memory_get_usage()-$memory>=($media?8388608:1048576)) {
             $d=$f->data();
 $e=json_decode( $d['evidence'],true );
 $e['budget_exceeded']=true;
