@@ -63,7 +63,7 @@ return function_exists( 'extension_loaded' ); }
         if (in_array( $this->id,array('runtime.memory','runtime.request_limits'),true )) {
 return function_exists( 'ini_get' ); }
         if ('runtime.wordpress' === $this->id) {
-return function_exists( 'get_bloginfo' ); }
+return function_exists( 'wp_get_wp_version' ) || function_exists( 'get_bloginfo' ); }
         return 'runtime.database_advisor' !== $this->id || is_object( $this->db );
     }
     /**
@@ -160,14 +160,14 @@ self::add( $data,'wp_max_memory_bytes',self::bytes( WP_MAX_MEMORY_LIMIT,true ) )
                 self::add( $data,'input_variables',self::seconds( ini_get( 'max_input_vars' ) ) );
                 return $this->result( count( $data )===4?'information':'not_verified',count( $data )===4?'runtime_request_limits_observed':'runtime_limit_unknown',$data );
             case 'runtime.wordpress':
-                $v=get_bloginfo( 'version' );
+                $v=function_exists( 'wp_get_wp_version' ) ? wp_get_wp_version() : get_bloginfo( 'version' );
                 if (!is_string( $v ) || !preg_match( '/\A(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?\z/D',$v,$p )) {
                     return $this->result( 'not_verified','runtime_wordpress_unknown',array(),'unknown' );
                 }
                 $data=array('wp_major'=>(int) $p[1],'wp_minor'=>(int) $p[2],'wp_patch'=>(int) ($p[3]??0),'php_version_id'=>PHP_VERSION_ID,'reference_date'=>Lifecycle::REVIEWED_NUMBER);
                 if (!Lifecycle::fresh( $day )) {
 return $this->result( 'not_verified','runtime_reference_stale',$data,'limited' ); }
-                return $this->result( PHP_VERSION_ID<80300?'optimization':'information',PHP_VERSION_ID<80300?'runtime_wordpress_php_baseline':'runtime_wordpress_versions',$data,'limited' );
+                return $this->result( PHP_VERSION_ID<Lifecycle::WP_RECOMMENDED_PHP_ID?'optimization':'information',PHP_VERSION_ID<Lifecycle::WP_RECOMMENDED_PHP_ID?'runtime_wordpress_php_baseline':'runtime_wordpress_versions',$data,'limited' );
             case 'runtime.database_advisor':
                 require_once __DIR__.'/class-databasecheck.php';
                 $finding=(new DatabaseCheck( $this->db,'database.version' ))->run()->data();
