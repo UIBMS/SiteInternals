@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.136
+Stable tag: 0.0.137
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,11 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.137 =
+* Redesign **Infrastructure** (`wpi_view=infrastructure`) with exact UIBMS sharp tokens and UIBMS Orange (`oklch(64.9014% 0.14283 67.594)`) accents strictly scoped to the Infrastructure view: unified sticky left sidebar with live micro-badges, keyboard-only `:focus-visible` outlines, compact single-row header with styled UIBMS Live toggle pill and framed Settings button.
+* Upgrade gauge, KPI, load-average, policy, and clickable detail explanation cards to brighter light-grey surfaces (`oklch(98.5% 0 0)`) matching the parent `--shadow`, with collision-free vertical pill placement eliminating overlapping `Cache instance` pills on Caching services.
+* Add purpose-built Load average bars on **System resources**, directory preview chips + header-aligned `Measure storage` button on **Storage & inodes**, 4-card top KPI strips on **Hosting limits** and **Network & services**, raw count fractions on all Caching rings, paired 2-column Caching detail grids, timestamped snapshot spike warning banner on **Overview**, singular `"1 visible logical CPU"` via `_n()`, and an upgraded UIBMS Orange SVG trend chart with swatch legend and tabular `Sample values` drawer.
 
 = 0.0.136 =
 * Anchor the **Deep scan → Session details** toggle button at the top-right corner on desktop (`>= 42rem`) so clicking between `Session details` and `Hide session details` no longer jumps to the left edge when expanded.
