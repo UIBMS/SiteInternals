@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-24. Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -8,17 +8,19 @@ Snapshot: 2026-12-24. Canonical on `main`. Verify live GitHub state before actin
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-NATIVE-CONTEXT-132 v0.0.132 — contextual native database/binary evidence; DJRoxy Player Lite 1.1.2 verified static assessment 100/100 |
-| Main / demo branch plugin version | 0.0.132 on `main` (`c8a8c5bd41025588803bb921aebb2d2e87104a3c`) and `demo/btcy-eu` (promotion commit `e6ad42c0b18bee0352c4e62bfee695f4a742198e`); product tree `3aa87ca7ae16aba17d66c6850bd4f0b831b45c6c`. Verified active on btcy.eu. |
-| Software commits | Batch `batch/native-context-132` (`8c767678bd24d23a838161b27ae95b212d472506`) merged via PR #403, exact reviewed deployment. DJRoxy Player PR #57 merged at `461416328a60a81535c5e11e6a112b915089a890`. |
-| Applicable validation | Exact isolated PHP lint, native context positive/adversarial tests, existing context/accuracy/worker/scoring proofs, exact 1.1.2 ZIP proof (24 PHP files, six 100 marks, 72 verified exceptions and zero unresolved findings); deployment full packaged PHP lint and ZIP/recovery checks. No routine CI, full new Site Internals WPCS rerun, PHP 7.4 runtime/MySQL integration rerun or live scan/reset. |
-| Live demo | [Workflow 51663482272, job 159698161050](https://github.com/UIBMS/SiteInternals/actions/runs/51663482272/job/159698161050): exact active 0.0.132 verified 20:44:59 UTC; previous recovery verified; settings, controls and saved rating timestamps preserved. [DJRoxy v1.1.2 verified active](https://github.com/eristavi/DJRoxyPlayer/actions/runs/51664056417) at 20:45:47 UTC. No live scan/reset. |
-| Latest software handover | [PCI-NATIVE-CONTEXT-132](handovers/PCI-NATIVE-CONTEXT-132-2026-12-24.md) |
+| Latest software batch | CFG-04 v0.0.139 — personal default period for recorded diagnostic history |
+| Main / demo branch plugin version | 0.0.139 on `main` (product tree `a85945a9116f0a06c25235a645ed571817ae7903`). Demo branch pins v0.0.138 at `98b9022a0d2786a6a809b98b451e727e15750b6d`. |
+| Software commits | [PR #405](https://github.com/UIBMS/SiteInternals/pull/405) merged at `3273aab9946b6adfa04e6b8f6207243a515e2994`. Its v0.0.138 base includes the PHP workspace redesign. |
+| Applicable validation | Changed PHP syntax and focused mock WordPress settings and history checks passed on PHP 7.4 and 8.4. The 960-entry local ZIP matches the reviewed source. |
+| Live demo | [v0.0.138 deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51843700672/job/160280159844) passed on 2026-12-25. CFG-04 is explicitly held from demo promotion. |
+| Latest software handover | [CFG-04](handovers/CFG-04-2026-12-26.md) |
 | Current Plugin Inspector work | Model 3.5 retains 30/30/10/10/10/10 weights and penalties, preserves prior model 3.4 history, independently proves exact native DB/binary exceptions while retaining raw evidence, explicit rated weight, streamed source verification and private JSONL recovery; findings not stored in MySQL. Historical grades require explicit reinspection. Complete runtime/cross-version/dataflow coverage not claimed. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-04 (retention/history policy review); owner manual Plugin Check recheck on v0.0.129 and demo visual, progressive scan and download acceptance remain with owner. Full Site Report integration and DIA-09 remain separate. |
+| Next proposed original milestone | Recurring cleanup CFG-05 (diagnostics defaults). Manual Plugin Check, demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- CFG-04 v0.0.139 adds a personal default period under Settings > Information display > History & changes. Existing storage rules, capacity and evidence freshness continue to govern the records. [Handover](handovers/CFG-04-2026-12-26.md).
 
 - PCI-NATIVE-CONTEXT-132 v0.0.132: model 3.5 independently recognizes exact native database/owned schema operations and strict binary unpacking; raw findings remain visible and weights unchanged. DJRoxy Player Lite 1.1.2 exact ZIP proof 100/100 across all six categories, 72 exceptions and zero unresolved findings. Both plugins updated in place and verified active; preserved existing settings and rating timestamps. No live inspection or reset. [Handover](handovers/PCI-NATIVE-CONTEXT-132-2026-12-24.md).
 
@@ -188,7 +190,7 @@ Snapshot: 2026-12-24. Canonical on `main`. Verify live GitHub state before actin
 
 ## Next exact action
 
-Resume exactly one CFG-04 retention/history review from the [CFG-03 checkpoint](handovers/CFG-03-2026-12-22.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Preserve existing records and fixed safety ceilings; any setting that could delete existing history or permit unsafe storage growth requires explicit owner approval. Re-read latest main; do not overlap an unfinished batch. No unapproved software or explicitly held batches promoted; approved software batches always deploy to btcy.eu under existing safeguards.
+Resume exactly one CFG-05 diagnostics-defaults review from the [CFG-04 checkpoint](handovers/CFG-04-2026-12-26.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Preserve diagnostic coverage and per-request protections. Recheck current main and open work. Demo promotion of these cleanup batches requires separate owner approval.
 
 Owner verifies the mobile Inspector presentation and, when ready, Settings > Plugin Inspector > Reset all ratings on v0.0.126; confirm all saved rating stamps and retained reports disappear. No second assistant-initiated reset without separate approval. Owner refreshes the updated Plugins page, evaluates the progress dialog and explicit minimize/reopen, manually reinspects Kadence Blocks or another selected plugin, reopens the saved report after reload, and tries JSONL/assessment export. If the private storage issue recurs, capture typed reason from scan activity; original host-specific fault remains unverified. Prior stored scores remain; historical missing findings cannot be reconstructed without a new inspection. Existing active legacy sessions remain on their format until completed. Owner may evaluate other plugins, grade boxes, model 3.2 and report speed. No assistant-initiated live scan or reset. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
