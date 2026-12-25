@@ -111,9 +111,26 @@ return 3;
         $own=$admin&&((RequestInput::get( 'page' ))==='wp-internals'||
             in_array(
                 RequestInput::post( 'action',RequestInput::get( 'action' ) ),
-                array('wpi_run_diagnostics','wpi_infra_sample','wpi_automation','wpi_plugin_manage'),
+                array(
+                    'wpi_run_diagnostics',
+                    'wpi_infra_sample',
+                    'wpi_automation',
+                    'wpi_plugin_manage',
+                    'wpi_settings',
+                    'wpi_security',
+                    'wpi_optimization',
+                    'wpi_inspector_start',
+                    'wpi_inspector_step',
+                    'wpi_inspector_cancel',
+                    'wpi_inspector_reset',
+                    'wpi_inspector_download',
+                ),
                 true
-            ));
+            )||
+            '1' === RequestInput::server( 'HTTP_X_WPI_NAVIGATION','' )||
+            '1' === RequestInput::server( 'HTTP_X_WPI_DATABASE_OBSERVATION','' )||
+            '1' === RequestInput::server( 'HTTP_X_WPI_PHP_REPORT','' )||
+            '1' === RequestInput::server( 'HTTP_X_WPI_PHP_SAMPLE','' ));
         return self::category(
             defined( 'WP_CLI' )&&WP_CLI,
             defined( 'DOING_CRON' )&&DOING_CRON,
@@ -131,10 +148,10 @@ return 3;
      */
     public static function memory_limit($value): int
     {
-        if (!is_string( $value )) {
+        if (!is_string( $value ) && !is_int( $value )) {
 return -2;
         }
-        $value=trim( $value );
+        $value=trim( (string) $value );
         if ('-1' === $value) {
 return -1;
         }

@@ -16,6 +16,7 @@ final class Lifecycle
     const REVIEWED = '2026-12-03';
     const REVIEWED_NUMBER = 20261203;
     const VALID_DAYS = 180;
+    const WP_RECOMMENDED_PHP_ID = 80300;
     // Inclusive UTC support-end dates: active, security. Legacy branch dates are
     // authoritative PHP EOL dates, not a claim about a distribution's backports.
     const PHP_DATES = array(
