@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.134
+Stable tag: 0.0.135
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,10 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.135 =
+* Redesign **Deep scan → Session details** (`CoreAuditView::session()`) with exact UIBMS sharp tokens: single-row summary bar with status/stage/unavailable pills, framed `Session details` / `Hide session details` toggle, visual multi-stage pipeline strip showing completed/unavailable/running/pending stages, and 2–4 balanced equal-size grouped cards (`Run overview`, `Stage coverage`, `Filesystem survey`, `NVD advisory lookup`).
+* Format filesystem counts with thousands separators (`4,059`), display human-readable data read (`113.7 MB`) alongside exact formatted bytes (`119,217,708 B`), keep timestamps cleanly single-line, and keep all `data-core-field` live AJAX update hooks intact (with live byte formatting in `core-scan.js`).
 
 = 0.0.134 =
 * Fix `WP_DEBUG_DISPLAY` undefined default reporting (`true` when undefined per WordPress core) across CoreAudit, CoreCheck, and CoreSecurityAudit.
