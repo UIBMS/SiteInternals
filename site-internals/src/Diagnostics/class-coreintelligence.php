@@ -29,7 +29,7 @@ final class CoreIntelligence
      */
     private static function options(): array
     {
-        return array('timeout'=>3,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>self::MAX_RESPONSE,'user-agent'=>'Site Internals/0.0.24','cookies'=>array());
+        return array('timeout'=>CoreConfig::http_timeout(),'redirection'=>0,'sslverify'=>true,'limit_response_size'=>self::MAX_RESPONSE,'user-agent'=>CoreConfig::user_agent(),'cookies'=>array());
     }
     /**
      * Body.
@@ -511,7 +511,7 @@ return null;
         if (!in_array( $kind,array('plugin','theme'),true )||!preg_match( '/\A[a-z0-9][a-z0-9-]{0,63}\z/D',$slug )||!ComponentInventory::stable( $version )) {
 return array('unverified',null);
         }
-        $url='https://www.wpvulnerability.net/'.$kind.'/'.rawurlencode( $slug ).'/';
+        $url=CoreConfig::endpoint( 'wpvulnerability_base' ).$kind.'/'.rawurlencode( $slug ).'/';
         $response=wp_safe_remote_get( $url,self::options() );
         if (is_wp_error( $response )) {
 return array('unreachable',null);
@@ -689,7 +689,7 @@ return false;
      */
     public static function nvd_url(string $version,int $start_index=0): string
     {
-        return 'https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName='.rawurlencode( 'cpe:2.3:a:wordpress:wordpress:'.$version.':*:*:*:*:*:*:*' ).'&isVulnerable&noRejected&resultsPerPage='.self::NVD_PAGE.'&startIndex='.$start_index;
+        return CoreConfig::endpoint( 'nvd_cves' ).'?cpeName='.rawurlencode( 'cpe:2.3:a:wordpress:wordpress:'.$version.':*:*:*:*:*:*:*' ).'&isVulnerable&noRejected&resultsPerPage='.self::NVD_PAGE.'&startIndex='.$start_index;
     }
     /**
      * Parse nvd.
@@ -705,7 +705,7 @@ return false;
         if (!self::stable( $version )||($response['format']??null)!=='NVD_CVE'||($response['version']??null)!=='2.0'||($response['startIndex']??null)!==$start_index||!is_int( $response['totalResults']??null )||$response['totalResults']<0||!is_array( $response['vulnerabilities']??null )||count( $response['vulnerabilities'] )>self::NVD_PAGE||$start_index<0||($start_index>=$response['totalResults']&&0 !== $start_index)||$start_index+count( $response['vulnerabilities'] )>$response['totalResults']) {
 return null;
         }
-        if (isset( $response['resultsPerPage'] )&&(!is_int( $response['resultsPerPage'] )||count( $response['vulnerabilities'] ) !== $response['resultsPerPage'])) {
+        if (isset( $response['resultsPerPage'] )&&(!is_int( $response['resultsPerPage'] )||$response['resultsPerPage']<0||count( $response['vulnerabilities'] )>$response['resultsPerPage'])) {
 return null;
         }
         $timestamp=$response['timestamp']??null;
@@ -847,7 +847,7 @@ return array($attempt,null);
         if ($start_index<0||$start_index>=self::NVD_PAGE*self::NVD_MAX_PAGES||('nvd' !== $provider&&0 !== $start_index)) {
 return array($attempt,null);
         }
-        $url='nvd' === $provider?self::nvd_url( $version,$start_index ):'https://www.wpvulnerability.net/core/'.rawurlencode( $version ).'/';
+        $url='nvd' === $provider?self::nvd_url( $version,$start_index ):CoreConfig::endpoint( 'wpvulnerability_core' ).rawurlencode( $version ).'/';
         $response=wp_safe_remote_get( $url,self::options() );
         if (is_wp_error( $response )) {
 $attempt['state']='unreachable';
@@ -1039,7 +1039,7 @@ $e['advisory_omitted']=$report['omitted_records']??0;
         if (!self::stable( $version )||!preg_match( '/\A[A-Za-z0-9_]{2,20}\z/D',$locale )) {
 return null;
         }
-        $url='https://api.wordpress.org/core/version-check/1.7/?'.http_build_query( array('version'=>$version,'locale'=>$locale,'php'=>PHP_VERSION),'','&',PHP_QUERY_RFC3986 );
+        $url=CoreConfig::endpoint( 'version_check' ).'?'.http_build_query( array('version'=>$version,'locale'=>$locale,'php'=>PHP_VERSION),'','&',PHP_QUERY_RFC3986 );
         $options=self::options();
 $options['body']=array('translations'=>'[]');
         $data=self::body( wp_safe_remote_post( $url,$options ) );

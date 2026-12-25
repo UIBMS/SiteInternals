@@ -92,7 +92,8 @@ final class CoreFilesystemSurvey
      */
     private static function core_path(string $relative): bool
     {
-        return in_array( $relative,self::CORE_DIRS,true )||strpos( $relative,'wp-admin/' )===0||strpos( $relative,'wp-includes/' )===0;
+        $inc=CoreConfig::includes_dir();
+        return in_array( $relative,CoreConfig::core_dirs(),true )||strpos( $relative,'wp-admin/' )===0||strpos( $relative,$inc.'/' )===0;
     }
     /**
      * In scope.
@@ -426,13 +427,13 @@ $rs=null === $root?null:self::stat( $root );
 $w['phase']='complete';
 return $w;
         }
-        $start=hrtime( true );
+        $start=CoreConfig::monotonic_ms();
 $slice_bytes=0;
 $processed=0;
         if (!isset( $w['records']['.'] )) {
 self::observe( $w,$root,$rs,'.',$slice_bytes );
         }
-        while (isset( $w['queue'][$w['dir_index']] )&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$slice_bytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(hrtime( true )-$start)/1000000<CoreIntegrityScan::MAX_SLICE_MS) {
+        while (isset( $w['queue'][$w['dir_index']] )&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$slice_bytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(CoreConfig::monotonic_ms()-$start)<CoreIntegrityScan::MAX_SLICE_MS) {
             if ($w['visited']>=self::MAX_ENTRIES) {
 self::incomplete( $w,'entry_limit' );
 $w['phase']='complete';
@@ -449,7 +450,7 @@ $w['offset']=0;
 continue;
             }
             if (null === $w['pending']) {
-                if ($processed>0&&(hrtime( true )-$start)/1000000>CoreIntegrityScan::MAX_SLICE_MS/2) {
+                if ($processed>0&&(CoreConfig::monotonic_ms()-$start)>CoreIntegrityScan::MAX_SLICE_MS/2) {
 break;
                 }
                 $names=array();
@@ -457,7 +458,7 @@ $seen=0;
                 try {
                     $it=new \FilesystemIterator( $path,\FilesystemIterator::SKIP_DOTS );
                     foreach ($it as $entry) {
-                        if (++$seen>self::MAX_DIR_ENTRIES||(hrtime( true )-$start)/1000000>=CoreIntegrityScan::MAX_SLICE_MS) {
+                        if (++$seen>self::MAX_DIR_ENTRIES||(CoreConfig::monotonic_ms()-$start)>=CoreIntegrityScan::MAX_SLICE_MS) {
 self::incomplete( $w,'directory_listing_limit' );
 break;}
                         $name=$entry->getFilename();
@@ -486,7 +487,7 @@ self::incomplete( $w,'directory_changed' );
 self::incomplete( $w,'directory_changed' );
             }
             $pending_count=count( $w['pending'] );
-            while ($w['offset']<$pending_count&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$slice_bytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(hrtime( true )-$start)/1000000<CoreIntegrityScan::MAX_SLICE_MS) {
+            while ($w['offset']<$pending_count&&$processed<CoreIntegrityScan::MAX_SLICE_FILES&&$slice_bytes<CoreIntegrityScan::MAX_SLICE_BYTES&&(CoreConfig::monotonic_ms()-$start)<CoreIntegrityScan::MAX_SLICE_MS) {
                 if ($w['visited']>=self::MAX_ENTRIES) {
 self::incomplete( $w,'entry_limit' );
 $w['phase']='complete';

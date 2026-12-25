@@ -291,6 +291,44 @@ final class EvidenceText
         'community_end'=>'Community maintenance date, not a vendor support contract.',
         'http_timeout_seconds'=>'Requested transport timeout; DNS and third-party hooks can take longer.',
         'request_intercepted'=>'An intercepted HTTP response is not a verified live network result.',
+        'directory_root'=>'Base directory (ABSPATH) containing WordPress core entry files. Missing or unreadable roots break site bootstrapping.',
+        'directory_admin'=>'Core directory housing the WordPress administration interface (wp-admin).',
+        'directory_includes'=>'Core directory housing WordPress libraries, APIs, and bundled assets (WPINC).',
+        'directory_content'=>'Configured content directory (usually wp-content) holding plugins, themes, uploads, and drop-ins.',
+        'directory_plugins'=>'Directory where installed WordPress plugins are stored (WP_PLUGIN_DIR).',
+        'directory_themes'=>'Directory where installed WordPress themes are stored (get_theme_root()).',
+        'directory_mu_plugins'=>'Optional must-use plugins directory (WPMU_PLUGIN_DIR) for auto-loaded code; absent on many sites.',
+        'uploads_directory'=>'Configured media uploads directory from wp_get_upload_dir(). Missing or unwritable directories block uploads.',
+        'config_file_present'=>'Primary wp-config.php file defining database settings, salts, and runtime constants. Contents are never read.',
+        'config_above_root'=>'Indicates whether wp-config.php resides one directory above ABSPATH (with no parent wp-settings.php), adding isolation.',
+        'htaccess_present'=>'Apache/LiteSpeed rewrite and access-control file at the site root; normally absent on pure Nginx setups.',
+        'core_entry_present'=>'Core bootstrap script (wp-settings.php) that initializes WordPress, plugins, and the active theme.',
+        'core_version_file_present'=>'Canonical version file (version.php inside WPINC) declaring the installed WordPress release.',
+        'environment_code'=>'Environment type reported by wp_get_environment_type() (production, staging, development, or local).',
+        'wp_debug'=>'Master WP_DEBUG switch controlling whether PHP notices and warnings are generated.',
+        'debug_log'=>'Reflects WP_DEBUG_LOG, which writes errors to a log file instead of printing them to visitors.',
+        'script_debug'=>'Reflects SCRIPT_DEBUG, which loads unminified core JavaScript and CSS for development.',
+        'development_mode'=>'Reflects WP_DEVELOPMENT_MODE used to relax caching during core, plugin, or theme development.',
+        'wp_cache_enabled'=>'Reflects WP_CACHE, used by page-caching plugins to enable advanced-cache.php.',
+        'http_block_external'=>'Reflects WP_HTTP_BLOCK_EXTERNAL, restricting outbound HTTP requests to allowlisted hosts.',
+        'revisions_enabled'=>'Indicates whether WordPress stores historical copies of posts and pages for rollback.',
+        'autosave_seconds'=>'Seconds between automatic draft saves in the WordPress editor (AUTOSAVE_INTERVAL).',
+        'trash_days'=>'Days deleted posts and comments stay in Trash before permanent removal (EMPTY_TRASH_DAYS).',
+        'wp_limit_bytes'=>'Configured front-end WordPress memory limit (WP_MEMORY_LIMIT); host caps may still apply.',
+        'wp_admin_limit_bytes'=>'Configured wp-admin WordPress memory limit (WP_MAX_MEMORY_LIMIT); host caps may still apply.',
+        'force_ssl_admin'=>'Reflects FORCE_SSL_ADMIN enforcing HTTPS on login and dashboard requests.',
+        'file_editor_disabled'=>'Reflects DISALLOW_FILE_EDIT (or DISALLOW_FILE_MODS) disabling the built-in theme/plugin code editor.',
+        'file_modifications_disabled'=>'Reflects DISALLOW_FILE_MODS blocking plugin, theme, and core edits or installs from wp-admin.',
+        'registration_enabled'=>'Shows whether visitors can register new accounts themselves via WordPress.',
+        'security_config_observed'=>'Confirms wp-config.php permission mode bits were inspected via lstat without reading file contents.',
+        'security_config_other_read'=>'World/other-read bit on wp-config.php. On shared hosts without strict isolation, verify tightening to 640 or 600.',
+        'security_config_other_write'=>'World/other-write bit on wp-config.php. This should always be No.',
+        'security_short_constants'=>'Counts WordPress authentication keys and salts shorter than 32 bytes (secret values are never retained).',
+        'auth_constants_present'=>'Counts the 8 authentication keys and salts defined in wp-config.php to sign cookies and nonces.',
+        'auth_placeholder_constants'=>'Counts auth keys/salts still holding the default English placeholder phrase.',
+        'auth_duplicate_constants'=>'Counts duplicate auth key/salt values; each of the 8 constants should be unique.',
+        'application_password_support'=>'Indicates whether WordPress Application Passwords for REST API clients are supported.',
+        'multisite_enabled'=>'Indicates whether this installation runs as a standalone site or a WordPress Multisite network.',
         'native_status'=>'WordPress classification translated into Site Internals terminology.',
     );
     /**
@@ -303,7 +341,7 @@ final class EvidenceText
     public static function rows(array $finding, bool $metadata = false): array
     {
         $e=json_decode( $finding['evidence']??'',true,3 );
-        if (!is_array( $e ) || count( $e )>16) {
+        if (!is_array( $e ) || count( $e )>64) {
 return array(); }
         $rows=array();
         $id=$finding['check_id']??'';

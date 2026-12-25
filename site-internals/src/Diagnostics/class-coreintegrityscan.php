@@ -24,7 +24,22 @@ final class CoreIntegrityScan
     const MAX_DIR_ENTRIES=4000;
     const MAX_DIRS=2000;
     const MAX_UNEXPECTED=1000;
-    const ROOT_EXCLUDED=array('wp-config.php','.htaccess','.maintenance','wp-content');
+    const ROOT_EXCLUDED=CoreConfig::ROOT_EXCLUDED;
+    /**
+     * Safe reason for the most recent manifest failure (no raw response or paths).
+     *
+     * @var string
+     */
+    private static $last_manifest_error='';
+    /**
+     * Last manifest error code.
+     *
+     * @return string
+     */
+    public static function last_manifest_error(): string
+    {
+        return self::$last_manifest_error;
+    }
     /**
      * Version.
      *
@@ -32,7 +47,7 @@ final class CoreIntegrityScan
      */
     public static function version(): ?string
     {
-        $v=function_exists( 'wp_get_wp_version' )?wp_get_wp_version():get_bloginfo( 'version' );
+        $v=CoreConfig::wp_version();
         return is_string( $v )&&preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D',$v )?$v:null;
     }
     /**
@@ -77,7 +92,8 @@ return false;
         if (strpos( $path,'/' )===false) {
 return !in_array( $path,self::ROOT_EXCLUDED,true );
         }
-        return strpos( $path,'wp-admin/' )===0||strpos( $path,'wp-includes/' )===0;
+        $inc=CoreConfig::includes_dir();
+        return strpos( $path,'wp-admin/' )===0||strpos( $path,$inc.'/' )===0;
     }
     /**
      * Manifest.
@@ -88,24 +104,34 @@ return !in_array( $path,self::ROOT_EXCLUDED,true );
      */
     public static function manifest(string $version,string $locale): ?array
     {
+        self::$last_manifest_error='';
         if (!preg_match( '/\A\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\z/D',$version )||!preg_match( '/\A[A-Za-z0-9_]{2,20}\z/D',$locale )) {
+self::$last_manifest_error='invalid_version_or_locale';
 return null;
         }
-        $url='https://api.wordpress.org/core/checksums/1.0/?'.http_build_query( array('version'=>$version,'locale'=>$locale),'','&',PHP_QUERY_RFC3986 );
-        $response=wp_safe_remote_get( $url,array('timeout'=>3,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>self::MAX_MANIFEST,'user-agent'=>'Site Internals/0.0.24','cookies'=>array()) );
-        if (is_wp_error( $response )||(int) wp_remote_retrieve_response_code( $response )!==200) {
+        $url=CoreConfig::endpoint( 'checksums' ).'?'.http_build_query( array('version'=>$version,'locale'=>$locale),'','&',PHP_QUERY_RFC3986 );
+        $response=wp_safe_remote_get( $url,array('timeout'=>CoreConfig::http_timeout(),'redirection'=>0,'sslverify'=>true,'limit_response_size'=>self::MAX_MANIFEST,'user-agent'=>CoreConfig::user_agent(),'cookies'=>array()) );
+        if (is_wp_error( $response )) {
+self::$last_manifest_error=strpos( strtolower( (string) $response->get_error_message() ),'timed out' )!==false?'timeout':'unreachable';
+return null;
+        }
+        if ((int) wp_remote_retrieve_response_code( $response )!==200) {
+self::$last_manifest_error='http_'.(int) wp_remote_retrieve_response_code( $response );
 return null;
         }
         $body=wp_remote_retrieve_body( $response );
         if (!is_string( $body )||strlen( $body )>=self::MAX_MANIFEST) {
+self::$last_manifest_error='response_limit';
 return null;
         }
         $decoded=json_decode( $body,true,4 );
         if (!is_array( $decoded )||!isset( $decoded['checksums'] )||!is_array( $decoded['checksums'] )||count( $decoded['checksums'] )>self::MAX_EXPECTED||!$decoded['checksums']) {
+self::$last_manifest_error='invalid_manifest';
 return null;
         }
+        $inc=CoreConfig::includes_dir();
         $expected=array();
-$dirs=array('wp-admin'=>true,'wp-includes'=>true);
+$dirs=array('wp-admin'=>true,$inc=>true);
 $excluded=0;
         foreach ($decoded['checksums'] as $path=>$digest) {
             if (!is_string( $path )||!self::safe_path( $path )||!is_string( $digest )||!preg_match( '/\A[a-f0-9]{32}\z/iD',$digest )) {
@@ -121,7 +147,7 @@ $dirs[$dir]=true;
 $dir=dirname( $dir ); }
         }
         // Reject unrelated or truncated-looking manifests without core entry points.
-        foreach (array('wp-settings.php','wp-admin/admin.php','wp-includes/version.php') as $required) {
+        foreach (array('wp-settings.php','wp-admin/admin.php',$inc.'/version.php') as $required) {
 if (!isset( $expected[$required] )) {
 return null;
         }
@@ -258,13 +284,13 @@ return array('unverified',max( 0,(int) $bytes ),$writable);
         if (null === $root) {
 $work['phase']='unavailable';
 return $work; }
-        $start=hrtime( true );
+        $start=CoreConfig::monotonic_ms();
         if ('hash' === $work['phase']) {
             $paths=array_keys( $work['expected'] );
 $count=count( $paths );
 $files=0;
 $bytes=0;
-            while ($work['cursor']<$count&&$files<self::MAX_SLICE_FILES&&$bytes<self::MAX_SLICE_BYTES&&(hrtime( true )-$start)/1000000<self::MAX_SLICE_MS) {
+            while ($work['cursor']<$count&&$files<self::MAX_SLICE_FILES&&$bytes<self::MAX_SLICE_BYTES&&(CoreConfig::monotonic_ms()-$start)<self::MAX_SLICE_MS) {
                 $path=$paths[$work['cursor']];
                 list($state,$read,$world)=self::inspect( $root,$path,$work['expected'][$path],self::MAX_SLICE_BYTES-$bytes );
                 if ('defer' === $state) {
@@ -289,7 +315,7 @@ $work['phase']='inventory';
 return $work;
         }
         $processed=0;
-        while (isset( $work['queue'][$work['dir_index']] )&&$processed<250&&(hrtime( true )-$start)/1000000<self::MAX_SLICE_MS) {
+        while (isset( $work['queue'][$work['dir_index']] )&&$processed<250&&(CoreConfig::monotonic_ms()-$start)<self::MAX_SLICE_MS) {
             if ($work['inventory_count']>=self::MAX_INVENTORY) {
 $work['inventory_complete']=false;
 $work['phase']='complete';
@@ -315,7 +341,7 @@ continue; }
 break; }
                 $iterator->next();
             }
-            while ($iterator->valid()&&$processed<250&&$work['inventory_count']<self::MAX_INVENTORY&&(hrtime( true )-$start)/1000000<self::MAX_SLICE_MS) {
+            while ($iterator->valid()&&$processed<250&&$work['inventory_count']<self::MAX_INVENTORY&&(CoreConfig::monotonic_ms()-$start)<self::MAX_SLICE_MS) {
                 if ($work['dir_offset']>=self::MAX_DIR_ENTRIES) {
 break;
                 }
@@ -343,7 +369,8 @@ $work['unexpected'][$rel]=$is_link?'symlink':($is_dir?'directory':'file');
 $work['inventory_complete']=false;
                     }
                 }
-                if ($is_dir&&('wp-admin' === $rel||'wp-includes' === $rel||strpos( $rel,'wp-admin/' )===0||strpos( $rel,'wp-includes/' )===0)) {
+                $inc=CoreConfig::includes_dir();
+                if ($is_dir&&('wp-admin' === $rel||$inc === $rel||strpos( $rel,'wp-admin/' )===0||strpos( $rel,$inc.'/' )===0)) {
                     if (count( $work['queue'] )<self::MAX_DIRS) {
 $work['queue'][]=$rel;
                     } else {
