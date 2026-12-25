@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.137
+Stable tag: 0.0.138
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,12 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.138 =
+* Redesign **PHP** (`wpi_view=runtime`) with priority-first positioning, UIBMS sharp tokens, **UIBMS Orange** accents, and brighter shadowed cards strictly scoped to the PHP view: single unified header with live status pill and framed Settings gear button, 4 equal-size clickable top KPI cards (`PHP Runtime`, `Request Performance`, `PHP-FPM Workers`, `OPcache Occupancy`), and 3 peer sub-tabs (`Live Performance`, `Diagnostics & Config`, `Upgrade Advisor`).
+* Group the sticky 7-metric sidebar into **Workload (filtered)** vs **Pool & cache (native)**; fix double-arrow `<select>` controls on `Workload` and `Report window`, awkward fractional Y-axis ticks, `0`-value bar stubs, and the OPcache donut legend color mismatch (`Used`, `Wasted`, `Free`).
+* Upgrade `Diagnostics & Config` with brighter clickable explanation cards, unified `MiB` units, richer `Execution & request limits` header summary, and a compact 14-extension pill grid; upgrade `Upgrade Advisor` with lifecycle highlight cards and a 2×2 orange-numbered checklist.
+* Backend & compliance fixes: switch `runtime.wordpress` to canonical `wp_get_wp_version()`, centralize `Lifecycle::WP_RECOMMENDED_PHP_ID`, expand `PhpStats::lane()` to recognize all Site Internals actions/headers, allow integer `memory_limit` inputs in `PhpStats::memory_limit()`, render `Lifecycle::REVIEWED` / `VALID_DAYS` dynamically instead of hardcoding dates, and remove dead `PhpPerformance::meter()`.
 
 = 0.0.137 =
 * Redesign **Infrastructure** (`wpi_view=infrastructure`) with exact UIBMS sharp tokens and UIBMS Orange (`oklch(64.9014% 0.14283 67.594)`) accents strictly scoped to the Infrastructure view: unified sticky left sidebar with live micro-badges, keyboard-only `:focus-visible` outlines, compact single-row header with styled UIBMS Live toggle pill and framed Settings button.
