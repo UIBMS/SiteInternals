@@ -323,19 +323,154 @@ if ('' !== $row[2]) :
      *
      * @param array    $records Records.
      * @param int|null $expected Expected.
+     * @param bool     $core_audit Whether rendering the WordPress Diagnostics summary cards.
+     * @param array    $audit_state Optional core audit session state.
      */
-    private static function diagnostic_summary(array $records,?int $expected=null)
+    private static function diagnostic_summary(array $records,?int $expected=null,bool $core_audit=false,array $audit_state=array())
     {
         $attention = 0;
-$unverified = 0;
-$last = '';
+        $unverified = 0;
+        $info = 0;
+        $last = '';
+        $attention_names = array();
+        $unverified_names = array();
         foreach ($records as $record) {
             if (in_array( $record['status'],array('critical','warning','optimization'),true )) {
-++$attention; }
-            if (in_array( $record['status'],array('not_verified','restricted'),true )) {
-++$unverified; }
+                ++$attention;
+                $attention_names[] = self::title( $record );
+            } elseif (in_array( $record['status'],array('not_verified','restricted'),true )) {
+                ++$unverified;
+                $unverified_names[] = self::title( $record );
+            } else {
+                ++$info;
+            }
             if ($record['measured_at'] > $last) {
-$last = $record['measured_at']; }
+                $last = $record['measured_at'];
+            }
+        }
+        if ($core_audit) {
+            $recorded_count = count( $records );
+            $total_expected = null !== $expected && $expected > 0 ? $expected : max( 1, $recorded_count );
+            $pct = (int) round( min( 100, ( $recorded_count / $total_expected ) * 100 ) );
+            $session = is_array( $audit_state['session'] ?? null ) ? $audit_state['session'] : array();
+            $mode = (string) ( $session['mode'] ?? '' );
+            $mode_names = array(
+                'deep'            => __( 'Deep scan', 'site-internals' ),
+                'quick'           => __( 'Quick check', 'site-internals' ),
+                'updates'         => __( 'Update check', 'site-internals' ),
+                'integrity'       => __( 'Core integrity', 'site-internals' ),
+                'permissions'     => __( 'Filesystem survey', 'site-internals' ),
+                'vulnerabilities' => __( 'Advisory scan', 'site-internals' ),
+            );
+            $scan_label = $mode_names[ $mode ] ?? __( 'Recorded snapshot', 'site-internals' );
+            $total_stages = 'deep' === $mode ? ( ! empty( $session['security_plan'] ) ? 8 : 7 ) : 0;
+            $completed_stages = isset( $session['completed_stages'] ) ? max( 0, (int) $session['completed_stages'] ) : 0;
+            $saved_steps = isset( $session['saved_steps'] ) ? max( 0, (int) $session['saved_steps'] ) : 0;
+            $scan_time = ! empty( $session['updated_at'] ) ? DateDisplay::format( $session['updated_at'] ) : ( '' !== $last ? DateDisplay::format( $last ) : __( 'No scan yet', 'site-internals' ) );
+            $attention_preview = $attention_names ? implode( ' · ', array_slice( $attention_names, 0, 2 ) ) : __( 'No flagged checks recorded', 'site-internals' );
+            $unverified_preview = $unverified_names ? implode( ' · ', array_slice( $unverified_names, 0, 2 ) ) : __( 'All recorded checks verified', 'site-internals' );
+            ?>
+            <section id="wpi-diagnostic-summary" class="wpi-core-kpi-grid" aria-label="<?php esc_attr_e( 'Recorded diagnostic summary', 'site-internals' ); ?>">
+                <button type="button" class="wpi-core-kpi" data-kpi-filter="all" data-tone="info" data-active="true">
+                    <div class="wpi-core-kpi-top">
+                        <div class="wpi-core-kpi-head">
+                            <span class="wpi-core-kpi-label"><?php esc_html_e( 'Check coverage', 'site-internals' ); ?></span>
+                            <span class="wpi-core-kpi-pill"><?php echo esc_html( $pct . '%' ); ?></span>
+                        </div>
+                        <div class="wpi-core-kpi-value">
+                            <strong><?php echo esc_html( (string) $recorded_count ); ?></strong>
+                            <span>/ <?php echo esc_html( (string) ( null === $expected ? $recorded_count : $expected ) ); ?> <?php esc_html_e( 'checks', 'site-internals' ); ?></span>
+                        </div>
+                        <div class="wpi-core-kpi-bar" aria-hidden="true">
+                            <?php if ($info > 0) : ?>
+                                <span data-seg="info" style="flex:<?php echo esc_attr( (string) $info ); ?>"></span>
+                            <?php endif; ?>
+                            <?php if ($attention > 0) : ?>
+                                <span data-seg="warning" style="flex:<?php echo esc_attr( (string) $attention ); ?>"></span>
+                            <?php endif; ?>
+                            <?php if ($unverified > 0) : ?>
+                                <span data-seg="muted" style="flex:<?php echo esc_attr( (string) $unverified ); ?>"></span>
+                            <?php endif; ?>
+                            <?php if (0 === $recorded_count) : ?>
+                                <span data-seg="empty" style="flex:1"></span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="wpi-core-kpi-foot">
+                        <span><?php echo esc_html( sprintf( /* translators: 1: info count, 2: attention count, 3: unverified count. */ __( '%1$d info · %2$d attention · %3$d unverified', 'site-internals' ), $info, $attention, $unverified ) ); ?></span>
+                    </div>
+                </button>
+
+                <button type="button" class="wpi-core-kpi" data-kpi-filter="warning" data-tone="warning" data-active="false">
+                    <div class="wpi-core-kpi-top">
+                        <div class="wpi-core-kpi-head">
+                            <span class="wpi-core-kpi-label"><?php esc_html_e( 'Needs attention', 'site-internals' ); ?></span>
+                            <span class="wpi-core-kpi-icon" data-tone="warning" aria-hidden="true">&#9650;</span>
+                        </div>
+                        <div class="wpi-core-kpi-value">
+                            <strong><?php echo esc_html( (string) $attention ); ?></strong>
+                            <span><?php esc_html_e( 'flagged checks', 'site-internals' ); ?></span>
+                        </div>
+                        <div class="wpi-core-kpi-detail" title="<?php echo esc_attr( $attention_preview ); ?>"><?php echo esc_html( $attention_preview ); ?></div>
+                    </div>
+                    <div class="wpi-core-kpi-foot">
+                        <span><?php esc_html_e( 'Issues & opportunities', 'site-internals' ); ?></span>
+                        <span class="wpi-core-kpi-cta"><?php esc_html_e( 'Filter →', 'site-internals' ); ?></span>
+                    </div>
+                </button>
+
+                <button type="button" class="wpi-core-kpi" data-kpi-filter="not_verified" data-tone="muted" data-active="false">
+                    <div class="wpi-core-kpi-top">
+                        <div class="wpi-core-kpi-head">
+                            <span class="wpi-core-kpi-label"><?php esc_html_e( 'Not verified', 'site-internals' ); ?></span>
+                            <span class="wpi-core-kpi-icon" data-tone="muted" aria-hidden="true">&#9675;</span>
+                        </div>
+                        <div class="wpi-core-kpi-value">
+                            <strong><?php echo esc_html( (string) $unverified ); ?></strong>
+                            <span><?php esc_html_e( 'incomplete checks', 'site-internals' ); ?></span>
+                        </div>
+                        <div class="wpi-core-kpi-detail" title="<?php echo esc_attr( $unverified_preview ); ?>"><?php echo esc_html( $unverified_preview ); ?></div>
+                    </div>
+                    <div class="wpi-core-kpi-foot">
+                        <span><?php esc_html_e( 'Unavailable evidence', 'site-internals' ); ?></span>
+                        <span class="wpi-core-kpi-cta"><?php esc_html_e( 'Filter →', 'site-internals' ); ?></span>
+                    </div>
+                </button>
+
+                <div class="wpi-core-kpi" data-tone="success">
+                    <div class="wpi-core-kpi-top">
+                        <div class="wpi-core-kpi-head">
+                            <span class="wpi-core-kpi-label"><?php esc_html_e( 'Latest scan', 'site-internals' ); ?></span>
+                            <?php if ($total_stages > 0) : ?>
+                                <span class="wpi-core-kpi-pill" data-tone="success"><?php echo esc_html( $completed_stages . ' / ' . $total_stages ); ?></span>
+                            <?php else : ?>
+                                <span class="wpi-core-kpi-pill" data-tone="success"><?php echo esc_html( (string) $recorded_count ); ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="wpi-core-kpi-value wpi-core-kpi-value--text">
+                            <strong><?php echo esc_html( $scan_label ); ?></strong>
+                            <?php if ($saved_steps > 0) : ?>
+                                <span><?php echo esc_html( sprintf( /* translators: Number of saved steps. */ __( '%d steps', 'site-internals' ), $saved_steps ) ); ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="wpi-core-kpi-bar" aria-hidden="true">
+                            <?php
+                            $bar_total = $total_stages > 0 ? $total_stages : $total_expected;
+                            $bar_done = $total_stages > 0 ? min( $bar_total, $completed_stages ) : min( $bar_total, $recorded_count );
+                            for ( $s = 0; $s < $bar_total; $s++ ) :
+                                ?>
+                                <span data-seg="<?php echo $s < $bar_done ? 'success' : 'empty'; ?>" style="flex:1"></span>
+                            <?php endfor; ?>
+                        </div>
+                    </div>
+                    <div class="wpi-core-kpi-foot">
+                        <span><?php echo esc_html( $scan_time ); ?></span>
+                        <span class="wpi-core-kpi-note"><?php esc_html_e( 'Local read-only', 'site-internals' ); ?></span>
+                    </div>
+                </div>
+            </section>
+            <?php
+            return;
         }
         ?>
         <section id="wpi-diagnostic-summary" class="panel wpi-diagnostic-stats" aria-label="<?php esc_html_e( 'Recorded diagnostic summary','site-internals' ); ?>">
@@ -413,16 +548,208 @@ return strpos( $finding['code']??'','core_audit_update_' )===0?__( 'WordPress.or
     }
 
     /**
+     * Detect whether a measurement label represents a filesystem path or filename.
+     *
+     * @param string $label Measurement label.
+     * @return bool
+     */
+    public static function core_is_path_label(string $label): bool
+    {
+        return 1 === preg_match( '/^(wp-|\/|\.)|\.php$/', $label );
+    }
+
+    /**
+     * Map a formatted evidence row to a compact visual tone for sharp card display.
+     *
+     * @param array $row Formatted evidence row.
+     * @return string
+     */
+    public static function core_value_tone(array $row): string
+    {
+        $tone = (string) ( $row[5] ?? 'neutral' );
+        $val  = trim( (string) ( $row[1] ?? '' ) );
+        if ('attention' === $tone) {
+            return 'warning';
+        }
+        if ('unavailable' === $tone) {
+            return 'muted';
+        }
+        if ('0' === $val || 1 === preg_match( '/^0\s*\/\s*\d+$/', $val )) {
+            return 'zero';
+        }
+        if (1 === preg_match( '/^[\d.,]+(\s*(MB|KB|GB|B|s|days?|\/\s*\d+))?$/', $val ) || 1 === preg_match( '/^\d+\.\d+\.\d+/', $val )) {
+            return 'metric';
+        }
+        if ('positive' === $tone) {
+            return 'positive';
+        }
+        $positives = array( 'Present', 'Completed', 'Valid', 'Match', 'Active', 'Available', 'Configured', 'Known', 'Observed', 'Permitted', 'Published and unprotected', 'Yes', 'Enabled', 'Registered' );
+        $muted     = array( 'Not present', 'Disabled', 'No', 'Inactive', 'Not assigned', 'Not configured', 'Not disabled', 'Not disabled by constant', 'Not disabled by constants', 'Not required', 'Not registered' );
+        if (in_array( $val, $positives, true )) {
+            return 'positive';
+        }
+        if (in_array( $val, $muted, true )) {
+            return 'muted';
+        }
+        return 'neutral';
+    }
+
+    /**
+     * Pick a balanced CSS grid column count for a measurement group.
+     *
+     * @param int $count Number of items in the group.
+     * @return string
+     */
+    public static function core_grid_cols(int $count): string
+    {
+        if ($count <= 2) {
+            return '2';
+        }
+        if (in_array( $count, array( 4, 7, 8 ), true )) {
+            return '4';
+        }
+        return '3';
+    }
+
+    /**
+     * Build a concise group summary pill string from formatted measurement rows.
+     *
+     * @param array $rows Group rows.
+     * @return string
+     */
+    public static function core_group_summary(array $rows): string
+    {
+        $attention = 0;
+        $present   = 0;
+        $absent    = 0;
+        $yes       = 0;
+        $no        = 0;
+        foreach ($rows as $row) {
+            if ('attention' === ( $row[5] ?? '' )) {
+                ++$attention;
+            }
+            $val = (string) ( $row[1] ?? '' );
+            if ('Present' === $val) {
+                ++$present;
+            } elseif ('Not present' === $val) {
+                ++$absent;
+            } elseif ('Yes' === $val) {
+                ++$yes;
+            } elseif ('No' === $val) {
+                ++$no;
+            }
+        }
+        $parts = array();
+        if ($attention > 0) {
+            /* translators: Number of flagged measurements in a group. */
+            $parts[] = sprintf( __( '%d attention', 'site-internals' ), $attention );
+        }
+        if ($present > 0 || $absent > 0) {
+            if ($present > 0) {
+                /* translators: Number of present items in a group. */
+                $parts[] = sprintf( __( '%d present', 'site-internals' ), $present );
+            }
+            if ($absent > 0) {
+                /* translators: Number of absent items in a group. */
+                $parts[] = sprintf( __( '%d not present', 'site-internals' ), $absent );
+            }
+        } elseif ($yes >= 2 || $no >= 2) {
+            if ($yes > 0) {
+                /* translators: Number of Yes values in a group. */
+                $parts[] = sprintf( __( '%d yes', 'site-internals' ), $yes );
+            }
+            if ($no > 0) {
+                /* translators: Number of No values in a group. */
+                $parts[] = sprintf( __( '%d no', 'site-internals' ), $no );
+            }
+        }
+        if ($parts) {
+            return implode( ' · ', $parts );
+        }
+        /* translators: Total number of measurements in a group. */
+        return sprintf( __( '%d items', 'site-internals' ), count( $rows ) );
+    }
+
+    /**
+     * Render one balanced grid of sharp clickable core measurement cards.
+     *
+     * @param string $title Group title.
+     * @param array  $rows Formatted rows.
+     */
+    public static function render_core_card_group(string $title,array $rows): void
+    {
+        if (!$rows) {
+            return;
+        }
+        $cols = self::core_grid_cols( count( $rows ) );
+        ?>
+        <section class="wpi-core-group">
+            <header class="wpi-core-group-head">
+                <h4><?php echo esc_html( $title ); ?></h4>
+                <span class="wpi-core-group-pill"><?php echo esc_html( self::core_group_summary( $rows ) ); ?></span>
+            </header>
+            <div class="wpi-core-card-grid" data-cols="<?php echo esc_attr( $cols ); ?>">
+                <?php
+                foreach ($rows as $row) :
+                    $tone      = self::core_value_tone( $row );
+                    $is_metric = 'metric' === $tone || 'zero' === $tone;
+                    $is_path   = self::core_is_path_label( (string) $row[0] );
+                    $explain   = '' !== ( $row[2] ?? '' )
+                        ? (string) $row[2]
+                        : sprintf(
+                            /* translators: 1: measurement label, 2: recorded value. */
+                            __( 'Read-only observation for %1$s recorded as %2$s.', 'site-internals' ),
+                            (string) $row[0],
+                            (string) $row[1]
+                        );
+                    ?>
+                    <details class="wpi-core-card" data-evidence-key="<?php echo esc_attr( $row[4] ); ?>" data-tone="<?php echo esc_attr( $tone ); ?>"<?php echo 'warning' === $tone ? ' data-flag="warning"' : ''; ?>>
+                        <summary>
+                            <div class="wpi-core-card-top">
+                                <span class="wpi-core-card-label<?php echo $is_path ? ' is-path' : ''; ?>"><?php echo esc_html( $row[0] ); ?></span>
+                                <span class="wpi-core-dot" data-tone="<?php echo esc_attr( $tone ); ?>" aria-hidden="true"></span>
+                            </div>
+                            <div class="wpi-core-card-val">
+                                <?php if ($is_metric) : ?>
+                                    <strong class="wpi-core-card-metric" data-tone="<?php echo esc_attr( $tone ); ?>"><?php echo esc_html( $row[1] ); ?></strong>
+                                <?php else : ?>
+                                    <span class="wpi-core-val-tag" data-tone="<?php echo esc_attr( $tone ); ?>">
+                                        <?php if ('warning' === $tone) : ?>
+                                            <span aria-hidden="true">&#9650;</span>
+                                        <?php endif; ?>
+                                        <span><?php echo esc_html( $row[1] ); ?></span>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                        </summary>
+                        <div class="wpi-core-card-body"><?php echo esc_html( $explain ); ?></div>
+                    </details>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <?php
+    }
+
+    /**
      * UI-020 Option B: use compact cards, preserve all recorded measurements.
      *
      * @param array $rows Rows.
      * @param array $finding Finding.
+     * @param bool  $core_audit Whether to render sharp UIBMS expandable cards.
      */
-    private static function diagnostic_cards(array $rows,array $finding)
+    private static function diagnostic_cards(array $rows,array $finding,bool $core_audit=false)
     {
         $groups=DiagnosticPresentation::groups( $finding['check_id'],$rows );
         if (!$groups) {
-return;
+            return;
+        }
+        if ($core_audit) {
+            echo '<div class="wpi-core-groups">';
+            foreach ($groups as $group) {
+                self::render_core_card_group( $group['title'], $group['rows'] );
+            }
+            echo '</div>';
+            return;
         }
         ?>
         <div class="panel wpi-evidence-groups"
@@ -476,6 +803,22 @@ self::icon( 'warning' );}
 self::findings( $records,$heading,$empty_message );
 return; }
         $records = array_values( $records );
+        if ($core_audit) {
+            // Visually float Security checks first while keeping radio/pane indexes paired 1:1.
+            $area_rank = array( 'Security' => 0, 'Installation' => 1, 'Operations' => 2, 'Access' => 3 );
+            $indexed = array();
+            foreach ($records as $idx => $rec) {
+                $nav = DiagnosticPresentation::nav( $rec['check_id'], self::group( $rec['check_id'] ) );
+                $indexed[] = array( $area_rank[ $nav[0] ] ?? 9, $idx, $rec );
+            }
+            usort(
+                $indexed,
+                static function ($a, $b) {
+                    return $a[0] === $b[0] ? $a[1] <=> $b[1] : $a[0] <=> $b[0];
+                }
+            );
+            $records = array_column( $indexed, 2 );
+        }
         $selected=0;
         $category=$core_audit?RequestInput::get( 'wpi_category' ):null;
         if (is_string( $category )) {
@@ -484,6 +827,17 @@ if ($record['check_id']===$category) {
 $selected=$i;
         }
         }
+        }
+        $core_attention_count = 0;
+        $core_unverified_count = 0;
+        if ($core_audit) {
+            foreach ($records as $rec) {
+                if (in_array( $rec['status'], array( 'critical', 'warning', 'optimization' ), true )) {
+                    ++$core_attention_count;
+                } elseif (in_array( $rec['status'], array( 'not_verified', 'restricted' ), true )) {
+                    ++$core_unverified_count;
+                }
+            }
         }
         ?>
         <section id="wpi-diagnostic-workspace" class="wpi-diagnostic-workspace" aria-labelledby="wpi-results-heading">
@@ -501,7 +855,7 @@ echo ' checked';}
                     <?php
                     if ($core_audit) :
 ?>
-<div class="wpi-diagnostic-search" hidden><label for="wpi-diagnostic-filter"><?php esc_html_e( 'Find a check','site-internals' ); ?></label><input id="wpi-diagnostic-filter" type="search" autocomplete="off" placeholder="<?php esc_html_e( 'Find a check…','site-internals' ); ?>"><p id="wpi-diagnostic-no-match" class="wpi-muted" role="status" hidden><?php esc_html_e( 'No matching categories. Clear the search to see all checks.','site-internals' ); ?></p></div><?php endif; ?>
+<div class="wpi-diagnostic-search" hidden><label for="wpi-diagnostic-filter"><?php esc_html_e( 'Find a check','site-internals' ); ?></label><input id="wpi-diagnostic-filter" type="search" autocomplete="off" placeholder="<?php esc_html_e( 'Find a check…','site-internals' ); ?>"><div class="wpi-core-filter-chips" role="group" aria-label="<?php esc_attr_e( 'Filter checks by status', 'site-internals' ); ?>"><button type="button" class="wpi-core-chip" data-status-filter="all" aria-pressed="true"><?php echo esc_html( sprintf( /* translators: Total checks. */ __( 'All %d', 'site-internals' ), count( $records ) ) ); ?></button><button type="button" class="wpi-core-chip" data-status-filter="warning" aria-pressed="false"><?php echo esc_html( sprintf( /* translators: Attention checks. */ __( 'Attention %d', 'site-internals' ), $core_attention_count ) ); ?></button><button type="button" class="wpi-core-chip" data-status-filter="not_verified" aria-pressed="false"><?php echo esc_html( sprintf( /* translators: Unverified checks. */ __( 'Unverified %d', 'site-internals' ), $core_unverified_count ) ); ?></button></div><p id="wpi-diagnostic-no-match" class="wpi-muted" role="status" hidden><?php esc_html_e( 'No matching categories. Clear the search or filter to see all checks.','site-internals' ); ?></p></div><?php endif; ?>
                     <?php
                     $area='';
 foreach ($records as $i=>$finding) :
@@ -510,7 +864,7 @@ $nav=DiagnosticPresentation::nav( $finding['check_id'],self::group( $finding['ch
 $area=$nav[0];
                         ?>
                         <h3 class="wpi-diagnostic-area"><?php echo esc_html( $area ); ?></h3><?php } ?>
-                        <label class="wpi-diagnostic-item" data-area="<?php echo esc_html( $nav[0] ); ?>" for="wpi-diagnostic-select-<?php echo esc_html( $i ); ?>" id="wpi-diagnostic-label-<?php echo esc_html( $i ); ?>">
+                        <label class="wpi-diagnostic-item" data-area="<?php echo esc_html( $nav[0] ); ?>" data-status="<?php echo esc_attr( in_array( $finding['status'], array( 'critical', 'warning', 'optimization' ), true ) ? 'warning' : ( in_array( $finding['status'], array( 'not_verified', 'restricted' ), true ) ? 'not_verified' : 'info' ) ); ?>" for="wpi-diagnostic-select-<?php echo esc_html( $i ); ?>" id="wpi-diagnostic-label-<?php echo esc_html( $i ); ?>">
                             <span class="wpi-diagnostic-tile"><?php self::icon( $nav[1] ); ?></span>
                             <span class="wpi-diagnostic-item-copy"><strong><?php echo esc_html( self::title( $finding ) ); ?></strong></span>
                             <span class="wpi-diagnostic-nav-status">
@@ -570,12 +924,12 @@ echo ' · '.esc_html( $observed );}
 
                             </header>
                             <section class="wpi-diagnostic-technical" aria-label="<?php esc_html_e( 'Measurements','site-internals' ); ?>">
-                                <header class="wpi-evidence-heading"><h3><?php esc_html_e( 'Measurements','site-internals' ); ?></h3><span class="wpi-muted"><?php echo esc_html( sprintf( TextCatalog::get( '%d available' ),count( $available ) ) ); ?>
+                                <header class="wpi-evidence-heading"><h3><?php esc_html_e( 'Measurements','site-internals' ); ?></h3><div class="wpi-evidence-heading-tools"><?php if ($core_audit && $available) : ?><button type="button" class="wpi-core-toggle-all" hidden><?php esc_html_e( 'Expand all explanations', 'site-internals' ); ?></button><?php endif; ?><span class="wpi-muted"><?php echo esc_html( sprintf( TextCatalog::get( '%d available' ),count( $available ) ) ); ?>
                                 <?php
                                 if ($unavailable) {
 echo ' · '.esc_html( sprintf( TextCatalog::get( '%d unavailable' ),count( $unavailable ) ) );}
 ?>
-</span></header>
+</span></div></header>
                                 <?php
                                 if ($core_audit&&in_array( $finding['check_id'],array('core.audit_integrity','core.audit_configuration','core.audit_vulnerabilities','core.audit_cron','core.audit_maintenance'),true )) :
                                     require_once __DIR__.'/class-corediagnosticpanels.php';
@@ -588,12 +942,12 @@ echo ' · '.esc_html( sprintf( TextCatalog::get( '%d unavailable' ),count( $unav
                                         } 
                                     );
                                 elseif ($available) :
-self::diagnostic_cards( $available,$finding ); else :
+self::diagnostic_cards( $available,$finding,$core_audit ); else :
                                 ?>
                                 <div class="panel"><p class="wpi-muted"><?php esc_html_e( 'No measurements available for this result.','site-internals' ); ?></p></div><?php endif; ?>
                                 <div class="panel wpi-diagnostic-disclosures">
                                 <?php if ($unavailable) : ?>
-                                    <details class="wpi-diagnostic-unavailable"><summary><?php echo esc_html( sprintf( TextCatalog::get( 'Not available / not verified (%d)' ),count( $unavailable ) ) ); ?></summary><?php self::diagnostic_cards( $unavailable,$finding ); ?></details>
+                                    <details class="wpi-diagnostic-unavailable"><summary><?php echo esc_html( sprintf( TextCatalog::get( 'Not available / not verified (%d)' ),count( $unavailable ) ) ); ?></summary><?php self::diagnostic_cards( $unavailable,$finding,$core_audit ); ?></details>
                                 <?php endif; ?>
                                 <details class="wpi-developer"><summary><?php esc_html_e( 'Developer details','site-internals' ); ?></summary>
                                     <dl><?php foreach (array('check_id'=>__( 'Check','site-internals' ),'code'=>__( 'Result code','site-internals' ),'source'=>__( 'Source','site-internals' ),'scope'=>__( 'Scope','site-internals' ),'confidence'=>__( 'Confidence','site-internals' ),'evidence'=>__( 'Raw evidence','site-internals' )) as $key=>$label) : ?>
@@ -863,20 +1217,28 @@ $audit_state=$view['core_audit']??array();
 ?>
                     <div class="panel wpi-core-overview"><?php CoreAuditView::controls( $audit_state ); ?><div class="wpi-core-split">
                     <?php
-                    self::diagnostic_summary( $prepared['actual'],count( $prepared['ordered'] ) );
+                    self::diagnostic_summary( $prepared['actual'],count( $prepared['ordered'] ),true,$audit_state );
 CoreAuditView::session( $audit_state );
 ?>
 </div><?php CoreAuditView::help(); ?></div>
+<nav class="panel wpi-core-subtabs" aria-label="<?php esc_attr_e( 'WordPress diagnostics views', 'site-internals' ); ?>" hidden>
+    <div role="tablist" class="wpi-core-subtab-list">
+        <button type="button" role="tab" data-core-subtab="checks" aria-selected="true"><?php esc_html_e( 'Checks', 'site-internals' ); ?> <span class="wpi-core-subtab-count"><?php echo esc_html( (string) count( $prepared['ordered'] ) ); ?></span></button>
+        <button type="button" role="tab" data-core-subtab="baseline" aria-selected="false"><?php esc_html_e( 'Baseline Diagnostics', 'site-internals' ); ?> <span class="wpi-core-subtab-count"><?php echo esc_html( (string) count( $prepared['legacy'] ) ); ?></span></button>
+        <button type="button" role="tab" data-core-subtab="reports" aria-selected="false"><?php esc_html_e( 'Saved Reports & History', 'site-internals' ); ?></button>
+    </div>
+    <div class="wpi-core-subtab-actions">
+        <?php if (current_user_can( 'view_site_health_checks' )) : ?>
+            <a class="wpi-core-action-link" href="<?php echo esc_url( self::link( 'health' ) ); ?>"><?php esc_html_e( 'Native connectivity checks →', 'site-internals' ); ?></a>
+        <?php endif; ?>
+    </div>
+</nav>
 <?php
 self::diagnostic_workspace( $prepared['ordered'],__( 'Diagnostics','site-internals' ),__( 'Run a check to collect evidence.','site-internals' ),true,$audit_state );
 if (!(RequestInput::get( 'wpi_core_preview','' )==='1'&&RequestInput::get( 'wpi_detail','' )==='vulnerabilities')) {
 CoreAuditView::details( $audit_state );
 } CoreAuditView::legacy( $prepared['legacy'] );
 ?>
-                    <?php
-                    if (current_user_can( 'view_site_health_checks' )) :
-?>
-<a class="wpi-text-action" href="<?php echo esc_url( self::link( 'health' ) ); ?>"><?php esc_html_e( 'Run native connectivity checks in Site Internals', 'site-internals' ); ?><?php self::icon( 'arrow' ); ?></a><?php endif; ?>
                 <?php
                 elseif ('runtime' === $active) :
 require_once __DIR__.'/class-phpperformance.php';
