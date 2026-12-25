@@ -186,14 +186,31 @@ function wpiInitCoreSession() {
         if(!disposed&&!running&&remaining()>0)cooldownTimer=setTimeout(()=>{controls();if(!running&&!inFlight)status.textContent=status.dataset.step;},remaining()+20);
     };
     const stop=()=>{running=false;generation++;controls();status.textContent=status.dataset.paused;};
+    const fmtBytes=bytes=>{
+        const n=Number(bytes);
+        if(!Number.isFinite(n)||n<0)return '';
+        if(n<1024)return Math.round(n).toLocaleString()+' B';
+        const units=['KB','MB','GB','TB'];
+        let val=n/1024,i=0;
+        while(val>=1024&&i<units.length-1){val/=1024;i++;}
+        return val.toFixed(1)+' '+units[i];
+    };
     const update=(s,label,dateLabels)=>{
         const title=panel.querySelector('.wpi-core-phase strong');
         if(title)title.textContent=label;
         panel.dataset.phase=s.phase;
         panel.dataset.saved=s.updated_at||'';
+        const formattedFields=new Set(['file_entries','file_bytes','inventory_entries','file_dirs_done']);
         panel.querySelectorAll('[data-core-field]').forEach(el=>{
             const key=el.dataset.coreField;
-            const v=key==='started_at'||key==='updated_at'?dateLabels?.[key]:s[key];if(typeof v==='number'||typeof v==='string')el.textContent=String(v);
+            const v=key==='started_at'||key==='updated_at'?dateLabels?.[key]:s[key];
+            if(typeof v==='number'||typeof v==='string'){
+                el.textContent=formattedFields.has(key)&&Number.isFinite(Number(v))?Number(v).toLocaleString():String(v);
+            }
+        });
+        panel.querySelectorAll('[data-core-bytes]').forEach(el=>{
+            const v=s[el.dataset.coreBytes];
+            if(typeof v==='number'||typeof v==='string'){const f=fmtBytes(v);if(f)el.textContent=f;}
         });
         const progress=panel.querySelector('#wpi-core-progress-bar'),caption=panel.querySelector('#wpi-core-progress-label');
         if(progress&&caption&&Number.isFinite(s.expected)&&Number.isFinite(s.processed)){
