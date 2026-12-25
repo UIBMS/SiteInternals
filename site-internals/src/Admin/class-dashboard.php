@@ -409,7 +409,7 @@ if ('' !== $row[2]) :
                         </div>
                         <div class="wpi-core-kpi-value">
                             <strong><?php echo esc_html( (string) $attention ); ?></strong>
-                            <span><?php esc_html_e( 'flagged checks', 'site-internals' ); ?></span>
+                            <span><?php echo esc_html( _n( 'flagged check', 'flagged checks', $attention, 'site-internals' ) ); ?></span>
                         </div>
                         <div class="wpi-core-kpi-detail" title="<?php echo esc_attr( $attention_preview ); ?>"><?php echo esc_html( $attention_preview ); ?></div>
                     </div>
@@ -427,7 +427,7 @@ if ('' !== $row[2]) :
                         </div>
                         <div class="wpi-core-kpi-value">
                             <strong><?php echo esc_html( (string) $unverified ); ?></strong>
-                            <span><?php esc_html_e( 'incomplete checks', 'site-internals' ); ?></span>
+                            <span><?php echo esc_html( _n( 'incomplete check', 'incomplete checks', $unverified, 'site-internals' ) ); ?></span>
                         </div>
                         <div class="wpi-core-kpi-detail" title="<?php echo esc_attr( $unverified_preview ); ?>"><?php echo esc_html( $unverified_preview ); ?></div>
                     </div>

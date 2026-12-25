@@ -13,6 +13,7 @@ if (!defined( 'ABSPATH' )) {
 
 /** Fixed, reviewed WordPress checks. Never accept user-supplied paths or URLs. */
 require_once __DIR__.'/class-coreaccess.php';
+require_once __DIR__.'/class-coreconfig.php';
 
 /**
  * Core check class.
@@ -95,7 +96,7 @@ return $this->result( 'restricted','core_audit_network_restricted',array(),'unkn
         switch ($this->id) {
             case 'core.version':
                 // Read existing core update metadata; never force an update request.
-                $version = get_bloginfo( 'version' );
+                $version = CoreConfig::wp_version();
                 $evidence = array();
                 if (is_string( $version ) && preg_match( '/\A(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?(?:[-+].*)?\z/D', $version, $m )) {
                     $evidence = array('major' => (int) $m[1], 'minor' => (int) $m[2], 'patch' => (int) ($m[3] ?? 0));
@@ -140,7 +141,7 @@ return $this->result( 'restricted','core_audit_network_restricted',array(),'unkn
 
             case 'core.debug':
                 $debug = self::flag( 'WP_DEBUG' );
-                $display = self::flag( 'WP_DEBUG_DISPLAY' );
+                $display = CoreConfig::debug_display();
                 $logging = self::flag( 'WP_DEBUG_LOG' );
                 $environment = wp_get_environment_type();
                 $production = 'production' === $environment;
@@ -184,7 +185,7 @@ return $this->result( 'restricted','core_audit_network_restricted',array(),'unkn
                     'plugins_writable' => wp_is_writable( WP_PLUGIN_DIR ),
                     'admin_writable' => wp_is_writable( ABSPATH . 'wp-admin' ),
                     'includes_writable' => wp_is_writable( ABSPATH . WPINC ),
-                    'file_modifications_allowed' => wp_is_file_mod_allowed( 'wp_internals_diagnostic' ),);
+                    'file_modifications_allowed' => wp_is_file_mod_allowed( 'site_internals_diagnostic' ),);
                 return $this->result( 'information', 'core_filesystem_observed', $evidence, 'limited' );
 
             case 'core.dropins':

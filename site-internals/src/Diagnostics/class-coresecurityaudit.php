@@ -210,13 +210,13 @@ return null;
      * @param mixed      $role_definitions Role definitions.
      * @param array|null $rows Rows.
      * @param string     $default_role Default role.
-     * @param int        $started Started.
+     * @param float      $started Started (monotonic ms).
      * @return array
      */
-    public static function evaluate($role_definitions,?array $rows,string $default_role,int $started=0): array
+    public static function evaluate($role_definitions,?array $rows,string $default_role,float $started=0.0): array
     {
-        if (0 === $started) {
-$started=hrtime( true );
+        if (0.0 === $started) {
+$started=CoreConfig::monotonic_ms();
         }
         $roles=array();
 $roles_complete=is_array( $role_definitions )&&count( $role_definitions )<=self::MAX_ROLES;
@@ -224,7 +224,7 @@ $roles_complete=is_array( $role_definitions )&&count( $role_definitions )<=self:
 $privileged=0;
 $custom=0;
         foreach (is_array( $role_definitions )?$role_definitions:array() as $name=>$definition) {
-            if ($role_count>=self::MAX_ROLES||(hrtime( true )-$started)/1000000>=self::MAX_MS) {
+            if ($role_count>=self::MAX_ROLES||(CoreConfig::monotonic_ms()-$started)>=self::MAX_MS) {
 $roles_complete=false;
 break;}
             ++$role_count;
@@ -258,7 +258,7 @@ $role_metrics['security_default_role_elevated']=self::elevated( $roles[$default_
         if (null !== $rows&&$roles_complete) {
             $seen=array();
             foreach (array_slice( $rows,0,self::MAX_MEMBERS ) as $row) {
-                if ((hrtime( true )-$started)/1000000>=self::MAX_MS) {
+                if ((CoreConfig::monotonic_ms()-$started)>=self::MAX_MS) {
 $complete=false;
 break;}
                 ++$counts['security_members_examined'];
@@ -330,7 +330,7 @@ return null;
      */
     private static function policies(): array
     {
-        $e=array('force_ssl_admin'=>(bool) force_ssl_admin(),'security_request_https'=>(bool) is_ssl(),'file_editor_disabled'=>self::flag( 'DISALLOW_FILE_EDIT' )||self::flag( 'DISALLOW_FILE_MODS' ),'file_modifications_disabled'=>self::flag( 'DISALLOW_FILE_MODS' ),'registration_enabled'=>(bool) get_option( 'users_can_register' ),'security_debug_display'=>wp_get_environment_type()==='production'&&self::flag( 'WP_DEBUG' )&&self::flag( 'WP_DEBUG_DISPLAY' ),'security_auth_filter'=>has_filter( 'wp_authenticate_user' )!==false,'security_password_reset_filter'=>has_action( 'validate_password_reset' )!==false,'security_registration_filter'=>has_filter( 'registration_errors' )!==false,'security_cookie_filter'=>has_filter( 'auth_cookie_expiration' )!==false,'security_cap_filter'=>has_filter( 'user_has_cap' )!==false,'security_meta_cap_filter'=>has_filter( 'map_meta_cap' )!==false,'xmlrpc_filter_present'=>has_filter( 'xmlrpc_enabled' )!==false,'rest_auth_filter_present'=>has_filter( 'rest_authentication_errors' )!==false,'security_app_filter'=>has_filter( 'wp_is_application_passwords_available' )!==false,'security_app_user_filter'=>has_filter( 'wp_is_application_passwords_available_for_user' )!==false,'security_multisite'=>(bool) is_multisite());
+        $e=array('force_ssl_admin'=>(bool) force_ssl_admin(),'security_request_https'=>(bool) is_ssl(),'file_editor_disabled'=>self::flag( 'DISALLOW_FILE_EDIT' )||self::flag( 'DISALLOW_FILE_MODS' ),'file_modifications_disabled'=>self::flag( 'DISALLOW_FILE_MODS' ),'registration_enabled'=>(bool) get_option( 'users_can_register' ),'security_debug_display'=>wp_get_environment_type()==='production'&&self::flag( 'WP_DEBUG' )&&CoreConfig::debug_display(),'security_auth_filter'=>has_filter( 'wp_authenticate_user' )!==false,'security_password_reset_filter'=>has_action( 'validate_password_reset' )!==false,'security_registration_filter'=>has_filter( 'registration_errors' )!==false,'security_cookie_filter'=>has_filter( 'auth_cookie_expiration' )!==false,'security_cap_filter'=>has_filter( 'user_has_cap' )!==false,'security_meta_cap_filter'=>has_filter( 'map_meta_cap' )!==false,'xmlrpc_filter_present'=>has_filter( 'xmlrpc_enabled' )!==false,'rest_auth_filter_present'=>has_filter( 'rest_authentication_errors' )!==false,'security_app_filter'=>has_filter( 'wp_is_application_passwords_available' )!==false,'security_app_user_filter'=>has_filter( 'wp_is_application_passwords_available_for_user' )!==false,'security_multisite'=>(bool) is_multisite());
         $home=self::https( home_url( '/' ) );
 $site=self::https( site_url( '/' ) );
         if (null !== $home&&null !== $site) {
@@ -366,7 +366,7 @@ unset( $unique );
         // Fixed metadata only; never open wp-config.php or follow symlinks.
         $e['security_config_observed']=false;
 $e['security_config_symlink']=false;
-        foreach (array(ABSPATH.'wp-config.php',dirname( rtrim( ABSPATH,'/\\' ) ).'/wp-config.php') as $path) {
+        foreach (CoreConfig::config_candidates() as $path) {
             clearstatcache( true,$path );
 $st=@lstat( $path );
 if (!is_array( $st )) {
@@ -405,12 +405,12 @@ $e['super_administrator_count']=count( $admins );
         if (!self::allowed()) {
 return null;
         }
-        $started=hrtime( true );
+        $started=CoreConfig::monotonic_ms();
 $policy=self::policies();
 $roles=wp_roles()->roles;
         $default=get_option( 'default_role','' );
 $default=is_string( $default )?$default:'';
-        $rows=(hrtime( true )-$started)/1000000<self::MAX_MS?self::rows( $db ):null;
+        $rows=(CoreConfig::monotonic_ms()-$started)<self::MAX_MS?self::rows( $db ):null;
         $result=self::evaluate( $roles,$rows,$default,$started );
         $result['policies']=$policy;
         $result['policy_complete']=$policy['security_config_observed']&&isset( $policy['both_urls_https'],$result['roles']['security_default_role_known'] )&&(!empty( $result['roles']['security_default_role_known'] )?isset( $result['roles']['security_default_role_elevated'] ):!empty( $result['roles']['security_roles_complete'] ));

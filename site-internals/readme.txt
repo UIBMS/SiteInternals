@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.133
+Stable tag: 0.0.134
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,14 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.134 =
+* Fix `WP_DEBUG_DISPLAY` undefined default reporting (`true` when undefined per WordPress core) across CoreAudit, CoreCheck, and CoreSecurityAudit.
+* Fix NVD 2.0 final-page validation (`count(vulnerabilities) > resultsPerPage` instead of strict `!==`) so valid partial/single pages are no longer rejected.
+* Raise `EvidenceText::rows()` silent-drop ceiling from 16 to 64 keys so checks like `core.audit_security` (currently at 16 keys) cannot lose all measurements when extended.
+* Guard parent-directory `wp-config.php` lookup with `! is_file( dirname( ABSPATH ) . '/wp-settings.php' )` matching WordPress `wp-load.php`, and standardize canonical `wp_get_wp_version()` and `wp_is_using_https()` usage.
+* Centralize Core diagnostics configuration in `CoreConfig`: dynamic `User-Agent` from live plugin version + `home_url()`, filterable bounded HTTP timeout (default 10 s), `WPINC` directory resolution, `UIBMS_WPI_FILE`, updated WordPress core cron hooks, shared `ROOT_EXCLUDED`, and safe `monotonic_ms()` fallback for `hrtime()`.
+* Fix `Scan mode` double dropdown arrow caused by `::picker-icon` alongside background SVG, singularize `"1 incomplete check"` / `"1 flagged check"` via `_n()`, and enrich `EvidenceText` explanations for directory, config, security, and multisite cards.
 
 = 0.0.133 =
 * Redesign WordPress Diagnostics (`wpi_view=core`) with exact UIBMS design tokens (`shape=sharp`, `--radius: 0px`, lighter grey card surfaces, matching `--shadow`, black links, and monospace file/folder labels).
