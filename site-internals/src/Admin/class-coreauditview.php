@@ -219,27 +219,78 @@ if ('' === $phase) {
 return;
         }
         $active=self::active_phase( $phase );
-$network=CoreAudit::network_access();
+        $network=CoreAudit::network_access();
         $label=$active?__( 'Awaiting continuation','site-internals' ):('complete' === $phase?__( 'Finished','site-internals' ):('cancelled' === $phase?__( 'Cancelled','site-internals' ):__( 'Invalidated','site-internals' )));
+        $state_tone=$active?'warning':('complete' === $phase?'success':'muted');
         $expected=max( 0,(int) ($session['expected']??0) );
-$processed=max( 0,min( $expected,(int) ($session['processed']??0) ) );
-        $total_stages=array('deep'=>!empty( $session['security_plan'] )?8:7,'integrity'=>2,'permissions'=>1,'vulnerabilities'=>2,'updates'=>1)[$session['mode']??'']??0;
+        $processed=max( 0,min( $expected,(int) ($session['processed']??0) ) );
+        $mode=(string) ($session['mode']??'');
+        $total_stages=array('deep'=>!empty( $session['security_plan'] )?8:7,'integrity'=>2,'permissions'=>1,'vulnerabilities'=>2,'updates'=>1)[$mode]??0;
+        $completed_stages=max( 0,(int) ($session['completed_stages']??0) );
+        $unavailable_stages=max( 0,(int) ($session['unavailable_stages']??0) );
+        $saved_steps=max( 0,(int) ($session['saved_steps']??0) );
+        $inventory_entries=max( 0,(int) ($session['inventory_entries']??0) );
+        $has_file=in_array( $phase,array('file_survey','file_finalize'),true )||array_key_exists( 'file_entries',$session )||array_key_exists( 'file_bytes',$session );
+        $has_nvd='vulnerability_nvd' === $phase||array_key_exists( 'nvd_pages',$session )||array_key_exists( 'nvd_received',$session );
+        $file_entries=max( 0,(int) ($session['file_entries']??0) );
+        $file_bytes=max( 0,(int) ($session['file_bytes']??0) );
+        $file_dirs_done=max( 0,(int) ($session['file_dirs_done']??0) );
+        $nvd_pages=max( 0,(int) ($session['nvd_pages']??0) );
+        $nvd_received=max( 0,(int) ($session['nvd_received']??0) );
+        $nvd_total_raw=$session['nvd_total']??null;
+        $nvd_total_label=isset( $nvd_total_raw )&&is_scalar( $nvd_total_raw )?(string) $nvd_total_raw:'—';
+        $file_bytes_human=function_exists( 'size_format' )?size_format( $file_bytes,1 ):number_format_i18n( $file_bytes ).' B';
+        $card_count=2+($has_file?1:0)+($has_nvd?1:0);
+        $stages=array();
+        if ('deep' === $mode) {
+            $stages[]=array(__( 'Quick A','site-internals' ),array('quick_a'));
+            $stages[]=array(__( 'Quick B','site-internals' ),array('quick_b'));
+            if (!empty( $session['security_plan'] )) {
+                $stages[]=array(__( 'Security','site-internals' ),array('security_audit'));
+            }
+            $stages[]=array(__( 'Updates','site-internals' ),array('updates'));
+            $stages[]=array(__( 'Integrity','site-internals' ),array('manifest','hash','inventory','finalize'),'integrity');
+            $stages[]=array(__( 'Filesystem','site-internals' ),array('file_survey','file_finalize'));
+            $stages[]=array(__( 'WPVuln','site-internals' ),array('vulnerabilities'));
+            $stages[]=array(__( 'NVD','site-internals' ),array('vulnerability_nvd'),'nvd');
+        } elseif ('integrity' === $mode) {
+            $stages[]=array(__( 'Manifest','site-internals' ),array('manifest'));
+            $stages[]=array(__( 'Integrity','site-internals' ),array('hash','inventory','finalize'),'integrity');
+        } elseif ('vulnerabilities' === $mode) {
+            $stages[]=array(__( 'WPVuln','site-internals' ),array('vulnerabilities'));
+            $stages[]=array(__( 'NVD','site-internals' ),array('vulnerability_nvd'),'nvd');
+        }
+        $current_stage_idx=-1;
+        if ($active&&$stages) {
+            foreach ($stages as $idx=>$stage_def) {
+                if (in_array( $phase,$stage_def[1],true )) {
+                    $current_stage_idx=$idx;
+                    break;
+                }
+            }
+        }
+        $stage_icons=array('done'=>'✓','unavailable'=>'▲','running'=>'●','pending'=>'○');
         ?>
-        <section id="wpi-core-session" class="panel wpi-core-session wpi-core-session-compact" aria-labelledby="wpi-core-session-heading" data-active="<?php echo $active?'1':'0'; ?>" data-phase="<?php echo esc_html( $phase ); ?>" data-saved="<?php echo esc_html( $session['updated_at']??'' ); ?>" data-wait-seconds="<?php echo esc_html( 'vulnerability_nvd' === $phase?max( 0,min( 6,(int) ($session['nvd_next_at']??0)-time() ) ):0 ); ?>" data-scan-id="<?php echo esc_html( $session['scan_id']??'' ); ?>">
+        <section id="wpi-core-session" class="panel wpi-core-session wpi-core-session-compact" aria-labelledby="wpi-core-session-heading" data-active="<?php echo $active?'1':'0'; ?>" data-phase="<?php echo esc_attr( $phase ); ?>" data-saved="<?php echo esc_attr( $session['updated_at']??'' ); ?>" data-wait-seconds="<?php echo esc_attr( (string) ('vulnerability_nvd' === $phase?max( 0,min( 6,(int) ($session['nvd_next_at']??0)-time() ) ):0) ); ?>" data-scan-id="<?php echo esc_attr( $session['scan_id']??'' ); ?>">
             <div class="wpi-core-session-top">
                 <div class="wpi-core-session-main">
-                    <div class="wpi-core-session-title"><h2 id="wpi-core-session-heading"><?php echo esc_html( self::mode_name( (string) ($session['mode']??'') ) ); ?></h2><span id="wpi-core-state" class="wpi-core-state" data-running="<?php esc_html_e( 'Running','site-internals' ); ?>" data-paused="<?php esc_html_e( 'Awaiting continuation','site-internals' ); ?>"><?php echo esc_html( $label ); ?></span></div>
+                    <div class="wpi-core-session-title">
+                        <h2 id="wpi-core-session-heading"><?php echo esc_html( self::mode_name( $mode ) ); ?></h2>
+                        <span id="wpi-core-state" class="wpi-core-state wpi-session-pill" data-tone="<?php echo esc_attr( $state_tone ); ?>" data-running="<?php esc_attr_e( 'Running','site-internals' ); ?>" data-paused="<?php esc_attr_e( 'Awaiting continuation','site-internals' ); ?>"><?php echo esc_html( $label ); ?></span>
+                        <?php if ($total_stages>0) : ?>
+                            <span class="wpi-session-pill wpi-session-pill-mono" data-tone="info"><span data-core-field="completed_stages"><?php echo esc_html( (string) $completed_stages ); ?></span> / <?php echo esc_html( (string) $total_stages ); ?> <?php esc_html_e( 'stages','site-internals' ); ?></span>
+                        <?php else : ?>
+                            <span class="wpi-session-pill wpi-session-pill-mono" data-tone="info"><span data-core-field="completed_stages"><?php echo esc_html( (string) $completed_stages ); ?></span> <?php esc_html_e( 'stages','site-internals' ); ?></span>
+                        <?php endif; ?>
+                        <span class="wpi-session-pill" data-tone="warning"<?php echo 0 === $unavailable_stages?' hidden':''; ?>><span aria-hidden="true">&#9650;</span> <span data-core-field="unavailable_stages"><?php echo esc_html( (string) $unavailable_stages ); ?></span> <?php esc_html_e( 'unavailable','site-internals' ); ?></span>
+                        <span class="wpi-session-meta-inline"><span data-core-field="saved_steps"><?php echo esc_html( (string) $saved_steps ); ?></span> <?php esc_html_e( 'saved steps','site-internals' ); ?> · <?php esc_html_e( 'Saved','site-internals' ); ?> <time data-core-field="updated_at"><?php echo esc_html( DateDisplay::format( $session['updated_at']??null ) ); ?></time></span>
+                    </div>
                     <?php
                     $phase_label = self::phase( $phase );
                     if ($phase_label !== $label) :
                     ?>
                     <p class="wpi-core-phase"><strong><?php echo esc_html( $phase_label ); ?></strong></p>
                     <?php endif; ?>
-                    <div class="wpi-core-session-meta"><span><span data-core-field="completed_stages"><?php echo esc_html( (int) ($session['completed_stages']??0) ); ?></span>
-                    <?php
-                    if ($total_stages>0) :
-?>
-/ <?php echo esc_html( $total_stages ); ?><?php endif; ?> <?php esc_html_e( 'completed stages','site-internals' ); ?></span><span><span data-core-field="saved_steps"><?php echo esc_html( (int) ($session['saved_steps']??0) ); ?></span> <?php esc_html_e( 'saved steps','site-internals' ); ?></span><span><span data-core-field="unavailable_stages"><?php echo esc_html( (int) ($session['unavailable_stages']??0) ); ?></span> <?php esc_html_e( 'unavailable','site-internals' ); ?></span><span><?php esc_html_e( 'Saved','site-internals' ); ?> <time data-core-field="updated_at"><?php echo esc_html( DateDisplay::format( $session['updated_at']??null ) ); ?></time></span></div>
                 </div>
                 <?php if ($active&&$network&&is_string( $session['scan_id']??null )) : ?>
                     <div class="wpi-core-session-actions wpi-core-resume-actions">
@@ -247,85 +298,192 @@ $processed=max( 0,min( $expected,(int) ($session['processed']??0) ) );
                         <button type="button" id="wpi-core-pause" hidden><?php esc_html_e( 'Pause scan','site-internals' ); ?></button>
                         <?php
                         self::start_form( $session['scan_id'] );
-self::button( 'core_audit_continue',__( 'Next step','site-internals' ) );
-echo '</form>';
-?>
-                        <?php
+                        self::button( 'core_audit_continue',__( 'Next step','site-internals' ) );
+                        echo '</form>';
                         self::start_form( $session['scan_id'] );
-self::button( 'core_audit_cancel',__( 'Cancel scan','site-internals' ) );
-echo '</form>';
-?>
+                        self::button( 'core_audit_cancel',__( 'Cancel scan','site-internals' ) );
+                        echo '</form>';
+                        ?>
                     </div>
                 <?php endif; ?>
             </div>
             <div class="wpi-core-progress" data-progress-phase="hash"
             <?php
             if ('hash' !== $phase||0 === $expected) {
-echo ' hidden';}
-?>
+                echo ' hidden';
+            }
+            ?>
 >
                 <label for="wpi-core-progress-bar"><?php esc_html_e( 'Expected files processed','site-internals' ); ?> <span id="wpi-core-progress-label"><?php echo esc_html( $processed.' / '.$expected ); ?></span></label>
-                <progress id="wpi-core-progress-bar" max="<?php echo esc_html( max( 1,$expected ) ); ?>" value="<?php echo esc_html( $processed ); ?>"><?php echo esc_html( $processed.' / '.$expected ); ?></progress>
+                <progress id="wpi-core-progress-bar" max="<?php echo esc_attr( (string) max( 1,$expected ) ); ?>" value="<?php echo esc_attr( (string) $processed ); ?>"><?php echo esc_html( $processed.' / '.$expected ); ?></progress>
             </div>
             <p class="wpi-core-phase-metrics" data-progress-phase="inventory"
             <?php
             if ('inventory' !== $phase) {
-echo ' hidden';}
-?>
-><?php esc_html_e( 'Inventory entries visited:','site-internals' ); ?> <strong data-core-field="inventory_entries"><?php echo esc_html( (int) ($session['inventory_entries']??0) ); ?></strong></p>
+                echo ' hidden';
+            }
+            ?>
+><?php esc_html_e( 'Inventory entries visited:','site-internals' ); ?> <strong data-core-field="inventory_entries"><?php echo esc_html( number_format_i18n( $inventory_entries ) ); ?></strong></p>
             <p class="wpi-core-phase-metrics" data-progress-phase="file"
             <?php
             if (!in_array( $phase,array('file_survey','file_finalize'),true )) {
-echo ' hidden';}
-?>
-><?php esc_html_e( 'Filesystem paths:','site-internals' ); ?> <strong data-core-field="file_entries"><?php echo esc_html( (int) ($session['file_entries']??0) ); ?></strong> · <?php esc_html_e( 'Bytes read:','site-internals' ); ?> <strong data-core-field="file_bytes"><?php echo esc_html( (int) ($session['file_bytes']??0) ); ?></strong> · <?php esc_html_e( 'Directories visited:','site-internals' ); ?> <strong data-core-field="file_dirs_done"><?php echo esc_html( (int) ($session['file_dirs_done']??0) ); ?></strong></p>
+                echo ' hidden';
+            }
+            ?>
+><?php esc_html_e( 'Filesystem paths:','site-internals' ); ?> <strong data-core-field="file_entries"><?php echo esc_html( number_format_i18n( $file_entries ) ); ?></strong> · <?php esc_html_e( 'Data read:','site-internals' ); ?> <strong data-core-bytes="file_bytes"><?php echo esc_html( $file_bytes_human ); ?></strong> (<span data-core-field="file_bytes"><?php echo esc_html( number_format_i18n( $file_bytes ) ); ?></span> B) · <?php esc_html_e( 'Directories visited:','site-internals' ); ?> <strong data-core-field="file_dirs_done"><?php echo esc_html( number_format_i18n( $file_dirs_done ) ); ?></strong></p>
             <p class="wpi-core-phase-metrics" data-progress-phase="nvd"
             <?php
             if ('vulnerability_nvd' !== $phase) {
-echo ' hidden';}
-?>
-><?php esc_html_e( 'NVD records:','site-internals' ); ?> <strong data-core-field="nvd_received"><?php echo esc_html( (int) ($session['nvd_received']??0) ); ?></strong> / <span data-core-field="nvd_total"><?php echo esc_html( $session['nvd_total']??'—' ); ?></span> · <?php esc_html_e( 'Pages:','site-internals' ); ?> <span data-core-field="nvd_pages"><?php echo esc_html( (int) ($session['nvd_pages']??0) ); ?></span></p>
+                echo ' hidden';
+            }
+            ?>
+><?php esc_html_e( 'NVD records:','site-internals' ); ?> <strong data-core-field="nvd_received"><?php echo esc_html( (string) $nvd_received ); ?></strong> / <span data-core-field="nvd_total"><?php echo esc_html( $nvd_total_label ); ?></span> · <?php esc_html_e( 'Pages:','site-internals' ); ?> <span data-core-field="nvd_pages"><?php echo esc_html( (string) $nvd_pages ); ?></span></p>
             <?php if ($active&&$network&&is_string( $session['scan_id']??null )) : ?>
-                <p id="wpi-core-auto-status" class="wpi-muted" role="status" aria-live="polite" data-running="<?php esc_html_e( 'Running next bounded step…','site-internals' ); ?>" data-waiting="<?php esc_html_e( 'Waiting for the next permitted NVD request…','site-internals' ); ?>" data-paused="<?php esc_html_e( 'Paused. Completed steps are saved.','site-internals' ); ?>" data-error="<?php esc_html_e( 'Response not confirmed. Refresh to see the saved position before retrying.','site-internals' ); ?>"
-                    data-busy="<?php esc_html_e( 'Another request is running. Progress is retained; try again after it finishes.','site-internals' ); ?>"
-                    data-session-changed="<?php esc_html_e( 'The saved scan has changed. Refresh before continuing.','site-internals' ); ?>"
-                    data-no-progress="<?php esc_html_e( 'The scanner made no progress in this step. Progress is retained; retry once or review the host limits.','site-internals' ); ?>"
-                    data-working-state-missing="<?php esc_html_e( 'Required working data is missing. Previous reports are preserved; cancel and start a fresh scan if necessary.','site-internals' ); ?>"
-                    data-storage-unavailable="<?php esc_html_e( 'The server could not save this step. Check diagnostic storage or server resource limits.','site-internals' ); ?>"
-                    data-capability="<?php esc_html_e( 'The required permission is unavailable.','site-internals' ); ?>"
-                    data-auth="<?php esc_html_e( 'Request rejected. Refresh to renew the WordPress session and nonce.','site-internals' ); ?>"
-                    data-http="<?php esc_html_e( 'Unexpected HTTP response:','site-internals' ); ?>"
-                    data-step="<?php esc_html_e( 'One step saved. Use Next step or Resume scan.','site-internals' ); ?>">
+                <p id="wpi-core-auto-status" class="wpi-muted" role="status" aria-live="polite" data-running="<?php esc_attr_e( 'Running next bounded step…','site-internals' ); ?>" data-waiting="<?php esc_attr_e( 'Waiting for the next permitted NVD request…','site-internals' ); ?>" data-paused="<?php esc_attr_e( 'Paused. Completed steps are saved.','site-internals' ); ?>" data-error="<?php esc_attr_e( 'Response not confirmed. Refresh to see the saved position before retrying.','site-internals' ); ?>"
+                    data-busy="<?php esc_attr_e( 'Another request is running. Progress is retained; try again after it finishes.','site-internals' ); ?>"
+                    data-session-changed="<?php esc_attr_e( 'The saved scan has changed. Refresh before continuing.','site-internals' ); ?>"
+                    data-no-progress="<?php esc_attr_e( 'The scanner made no progress in this step. Progress is retained; retry once or review the host limits.','site-internals' ); ?>"
+                    data-working-state-missing="<?php esc_attr_e( 'Required working data is missing. Previous reports are preserved; cancel and start a fresh scan if necessary.','site-internals' ); ?>"
+                    data-storage-unavailable="<?php esc_attr_e( 'The server could not save this step. Check diagnostic storage or server resource limits.','site-internals' ); ?>"
+                    data-capability="<?php esc_attr_e( 'The required permission is unavailable.','site-internals' ); ?>"
+                    data-auth="<?php esc_attr_e( 'Request rejected. Refresh to renew the WordPress session and nonce.','site-internals' ); ?>"
+                    data-http="<?php esc_attr_e( 'Unexpected HTTP response:','site-internals' ); ?>"
+                    data-step="<?php esc_attr_e( 'One step saved. Use Next step or Resume scan.','site-internals' ); ?>">
                     <?php
                     if ('vulnerability_nvd' === $phase&&(int) ($session['nvd_next_at']??0)>time()) {
-esc_html_e( 'Waiting for the next permitted NVD request…','site-internals' );}
-?>
+                        esc_html_e( 'Waiting for the next permitted NVD request…','site-internals' );
+                    }
+                    ?>
 </p>
             <?php endif; ?>
-            <details class="wpi-core-session-detail"><summary><?php esc_html_e( 'Session details','site-internals' ); ?></summary>
-                <div class="wpi-core-detailbody">
-                    <dl class="wpi-core-progress-facts">
-                    <?php
-                    foreach (array('mode'=>__( 'Mode','site-internals' ),'version'=>__( 'WordPress version','site-internals' ),'started_at'=>__( 'Started','site-internals' ),'updated_at'=>__( 'Last saved','site-internals' ),'completed_stages'=>__( 'Stages completed','site-internals' ),'unavailable_stages'=>__( 'Unavailable stages','site-internals' ),'inventory_entries'=>__( 'Inventory entries visited','site-internals' ),'file_entries'=>__( 'Filesystem paths visited','site-internals' ),'file_bytes'=>__( 'Filesystem bytes read','site-internals' ),'nvd_pages'=>__( 'NVD pages read','site-internals' ),'nvd_received'=>__( 'NVD records read','site-internals' ),'nvd_total'=>__( 'NVD reported total','site-internals' )) as $key=>$name) :
-if (strpos( $key,'nvd_' )===0&&'vulnerability_nvd' !== $phase&&!array_key_exists( $key,$session )) {
-continue;
-}if (strpos( $key,'file_' )===0&&!in_array( $phase,array('file_survey','file_finalize'),true )&&!array_key_exists( $key,$session )) {
-continue;}
-?>
-                        <div><dt><?php echo esc_html( $name ); ?></dt><dd
-                        <?php
-                        if ('mode' !== $key) {
-echo ' data-core-field="'.esc_html( $key ).'"';}
-?>
-><?php echo esc_html( 'mode' === $key?self::mode_name( (string) ($session[$key]??'') ):(in_array( $key,array('started_at','updated_at'),true )?DateDisplay::format( $session[$key]??null ):(isset( $session[$key] )&&is_scalar( $session[$key] )?$session[$key]:__( 'Not available','site-internals' ))) ); ?></dd></div>
-                    <?php endforeach; ?>
-                    </dl>
+            <details class="wpi-core-session-detail">
+                <summary class="wpi-session-toggle">
+                    <span class="wpi-session-toggle-closed"><?php esc_html_e( 'Session details','site-internals' ); ?></span>
+                    <span class="wpi-session-toggle-open"><?php esc_html_e( 'Hide session details','site-internals' ); ?></span>
+                </summary>
+                <div class="wpi-core-detailbody wpi-session-detail-body">
+                    <?php if ($stages) : ?>
+                        <div class="wpi-session-pipeline">
+                            <div class="wpi-session-pipeline-head">
+                                <span class="wpi-session-pipeline-label"><?php esc_html_e( 'Stage pipeline','site-internals' ); ?></span>
+                                <span class="wpi-session-pipeline-legend">
+                                    <?php
+                                    echo esc_html(
+                                        sprintf(
+                                            /* translators: 1: completed stage count, 2: total stage count, 3: unavailable stage count. */
+                                            __( '%1$d / %2$d stages completed · %3$d unavailable','site-internals' ),
+                                            $completed_stages,
+                                            $total_stages,
+                                            $unavailable_stages
+                                        )
+                                    );
+                                    ?>
+                                </span>
+                            </div>
+                            <div class="wpi-session-stages" data-cols="<?php echo esc_attr( (string) count( $stages ) ); ?>">
+                                <?php
+                                foreach ($stages as $idx=>$stage_def) :
+                                    $stage_state='pending';
+                                    $stage_key=$stage_def[2]??'';
+                                    if ($active) {
+                                        if ($current_stage_idx>=0&&$idx<$current_stage_idx) {
+                                            $stage_state='done';
+                                        } elseif ($idx===$current_stage_idx) {
+                                            $stage_state='running';
+                                        }
+                                    } elseif ('complete' === $phase) {
+                                        $stage_state='done';
+                                        if ('integrity' === $stage_key&&0 === $expected&&0 === $inventory_entries) {
+                                            $stage_state='unavailable';
+                                        } elseif ('nvd' === $stage_key&&!array_key_exists( 'nvd_received',$session )) {
+                                            $stage_state='unavailable';
+                                        }
+                                    } elseif ($idx<$completed_stages) {
+                                        $stage_state='done';
+                                    }
+                                    ?>
+                                    <div class="wpi-session-stage" data-state="<?php echo esc_attr( $stage_state ); ?>">
+                                        <span class="wpi-session-stage-name"><?php echo esc_html( (string) ($idx+1).'. '.$stage_def[0] ); ?></span>
+                                        <span class="wpi-session-stage-icon" aria-hidden="true"><?php echo esc_html( $stage_icons[$stage_state]??'○' ); ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="wpi-session-cards" data-cols="<?php echo esc_attr( (string) $card_count ); ?>">
+                        <section class="wpi-session-card" data-tone="info">
+                            <div class="wpi-session-card-head">
+                                <h3><?php esc_html_e( 'Run overview','site-internals' ); ?></h3>
+                                <span class="wpi-session-pill wpi-session-pill-mono" data-tone="muted">WP <span data-core-field="version"><?php echo esc_html( isset( $session['version'] )&&is_scalar( $session['version'] )?(string) $session['version']:__( 'N/A','site-internals' ) ); ?></span></span>
+                            </div>
+                            <dl class="wpi-session-kv">
+                                <div><dt><?php esc_html_e( 'Mode','site-internals' ); ?></dt><dd><?php echo esc_html( self::mode_name( $mode ) ); ?></dd></div>
+                                <div><dt><?php esc_html_e( 'Started','site-internals' ); ?></dt><dd data-core-field="started_at"><?php echo esc_html( DateDisplay::format( $session['started_at']??null ) ); ?></dd></div>
+                                <div><dt><?php esc_html_e( 'Last saved','site-internals' ); ?></dt><dd data-core-field="updated_at"><?php echo esc_html( DateDisplay::format( $session['updated_at']??null ) ); ?></dd></div>
+                            </dl>
+                        </section>
+
+                        <section class="wpi-session-card" data-tone="<?php echo $unavailable_stages>0?'warning':'success'; ?>">
+                            <div class="wpi-session-card-head">
+                                <h3><?php esc_html_e( 'Stage coverage','site-internals' ); ?></h3>
+                                <?php if ($unavailable_stages>0) : ?>
+                                    <span class="wpi-session-pill" data-tone="warning">
+                                        <?php
+                                        echo esc_html(
+                                            sprintf(
+                                                /* translators: Number of unavailable stages. */
+                                                __( '%d unavailable','site-internals' ),
+                                                $unavailable_stages
+                                            )
+                                        );
+                                        ?>
+                                    </span>
+                                <?php else : ?>
+                                    <span class="wpi-session-pill" data-tone="<?php echo $active?'info':'success'; ?>"><?php echo esc_html( $active?__( 'In progress','site-internals' ):__( 'Complete','site-internals' ) ); ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <dl class="wpi-session-kv">
+                                <div><dt><?php esc_html_e( 'Stages completed','site-internals' ); ?></dt><dd><span data-core-field="completed_stages"><?php echo esc_html( (string) $completed_stages ); ?></span><?php if ($total_stages>0) : ?> / <?php echo esc_html( (string) $total_stages ); ?><?php endif; ?></dd></div>
+                                <div><dt><?php esc_html_e( 'Saved steps','site-internals' ); ?></dt><dd data-core-field="saved_steps"><?php echo esc_html( (string) $saved_steps ); ?></dd></div>
+                                <div><dt><?php esc_html_e( 'Core inventory','site-internals' ); ?></dt><dd><span data-core-field="inventory_entries"><?php echo esc_html( number_format_i18n( $inventory_entries ) ); ?></span></dd></div>
+                            </dl>
+                        </section>
+
+                        <?php if ($has_file) : ?>
+                            <section class="wpi-session-card" data-tone="<?php echo in_array( $phase,array('file_survey','file_finalize'),true )?'info':'success'; ?>">
+                                <div class="wpi-session-card-head">
+                                    <h3><?php esc_html_e( 'Filesystem survey','site-internals' ); ?></h3>
+                                    <span class="wpi-session-pill" data-tone="<?php echo in_array( $phase,array('file_survey','file_finalize'),true )?'info':'success'; ?>"><?php echo esc_html( in_array( $phase,array('file_survey','file_finalize'),true )?__( 'Scanning…','site-internals' ):__( 'Complete','site-internals' ) ); ?></span>
+                                </div>
+                                <dl class="wpi-session-kv">
+                                    <div><dt><?php esc_html_e( 'Paths visited','site-internals' ); ?></dt><dd data-core-field="file_entries"><?php echo esc_html( number_format_i18n( $file_entries ) ); ?></dd></div>
+                                    <div><dt><?php esc_html_e( 'Data read','site-internals' ); ?></dt><dd data-core-bytes="file_bytes"><?php echo esc_html( $file_bytes_human ); ?></dd></div>
+                                    <div><dt><?php esc_html_e( 'Exact bytes','site-internals' ); ?></dt><dd class="wpi-session-mono-muted"><span data-core-field="file_bytes"><?php echo esc_html( number_format_i18n( $file_bytes ) ); ?></span> B</dd></div>
+                                </dl>
+                            </section>
+                        <?php endif; ?>
+
+                        <?php if ($has_nvd) : ?>
+                            <section class="wpi-session-card" data-tone="<?php echo 'vulnerability_nvd' === $phase?'info':(array_key_exists( 'nvd_received',$session )?'info':'muted'); ?>">
+                                <div class="wpi-session-card-head">
+                                    <h3><?php esc_html_e( 'NVD advisory lookup','site-internals' ); ?></h3>
+                                    <span class="wpi-session-pill wpi-session-pill-mono" data-tone="<?php echo array_key_exists( 'nvd_received',$session )?'success':'muted'; ?>"><?php echo esc_html( array_key_exists( 'nvd_received',$session )?$nvd_received.' / '.$nvd_total_label:__( 'Pending','site-internals' ) ); ?></span>
+                                </div>
+                                <dl class="wpi-session-kv">
+                                    <div><dt><?php esc_html_e( 'Records read','site-internals' ); ?></dt><dd><span data-core-field="nvd_received"><?php echo esc_html( (string) $nvd_received ); ?></span> / <span data-core-field="nvd_total"><?php echo esc_html( $nvd_total_label ); ?></span></dd></div>
+                                    <div><dt><?php esc_html_e( 'Pages fetched','site-internals' ); ?></dt><dd data-core-field="nvd_pages"><?php echo esc_html( (string) $nvd_pages ); ?></dd></div>
+                                    <div><dt><?php esc_html_e( 'Reported total','site-internals' ); ?></dt><dd data-core-field="nvd_total"><?php echo esc_html( $nvd_total_label ); ?></dd></div>
+                                </dl>
+                            </section>
+                        <?php endif; ?>
+                    </div>
+
                     <?php if ($active&&$network&&is_string( $session['scan_id']??null )) : ?>
-                        <p><?php esc_html_e( 'Next step advances one bounded request, not an entire stage. Saved step counts from older releases were not recorded. Cancelling leaves previous completed reports intact. A finished scan may contain incomplete or unavailable results. The unavailable count includes incomplete observations even when a warning was recorded.','site-internals' ); ?></p>
-                    <?php
-                    elseif ('invalidated' === $phase) :
-?>
-<p><?php esc_html_e( 'The installed version or locale changed. Start another scan; previous evidence remains dated.','site-internals' ); ?></p><?php endif; ?>
+                        <p class="wpi-session-note"><?php esc_html_e( 'Next step advances one bounded request, not an entire stage. Saved step counts from older releases were not recorded. Cancelling leaves previous completed reports intact. A finished scan may contain incomplete or unavailable results. The unavailable count includes incomplete observations even when a warning was recorded.','site-internals' ); ?></p>
+                    <?php elseif ('invalidated' === $phase) : ?>
+                        <p class="wpi-session-note"><?php esc_html_e( 'The installed version or locale changed. Start another scan; previous evidence remains dated.','site-internals' ); ?></p>
+                    <?php endif; ?>
                 </div>
             </details>
         </section>
