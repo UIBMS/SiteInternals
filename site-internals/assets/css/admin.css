@@ -3055,13 +3055,28 @@
 #wpi-dashboard[data-wpi-view="core"] [data-core-tab-hidden="1"] { display: none !important; }
 
 /* Deep Scan Session details redesign (v0.0.135) — strictly scoped to wpi_view=core */
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-compact.panel {
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-compact.panel {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 0;
     background: var(--color-surface, var(--wpi-panel));
     border: var(--wpi-border) solid var(--wpi-line);
     border-radius: var(--radius, 0px);
     box-shadow: var(--shadow, 0 0.2rem 0.9rem oklch(0% 0 0 / 0.07));
     padding: var(--wpi-space);
-    gap: 0.75rem;
+}
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-top {
+    flex: none;
+    order: 0;
+    min-block-size: 2.125rem;
+    align-items: center;
+}
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-compact > :is(.wpi-core-progress, .wpi-core-phase-metrics, #wpi-core-auto-status) {
+    order: 0;
+    flex: none;
+    margin-block-start: 0.75rem;
 }
 #wpi-dashboard[data-wpi-view="core"] .wpi-core-session-title {
     display: flex;
@@ -3119,17 +3134,25 @@
     color: var(--wpi-muted);
     font-variant-numeric: tabular-nums;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-detail {
-    border-block-start: var(--wpi-border) solid var(--wpi-line);
-    padding-block-start: 0.65rem;
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail,
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail[open] {
+    position: static;
+    order: 0;
+    flex: none;
+    inline-size: 100%;
+    min-inline-size: 0;
+    border-block-start: 0;
+    padding-block-start: 0;
+    margin: 0;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-detail > summary.wpi-session-toggle {
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail > summary.wpi-session-toggle {
     list-style: none;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
     min-block-size: 2.125rem;
     padding: 0 0.75rem;
+    margin-block-start: 0.65rem;
     font-size: 0.78rem;
     font-weight: 600;
     color: var(--wpi-ink);
@@ -3137,15 +3160,30 @@
     border: var(--wpi-border) solid var(--wpi-line);
     border-radius: var(--radius, 0px);
     cursor: pointer;
+    white-space: nowrap;
+    z-index: 1;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-detail > summary.wpi-session-toggle::-webkit-details-marker { display: none; }
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-detail > summary.wpi-session-toggle:hover {
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail > summary.wpi-session-toggle::-webkit-details-marker { display: none; }
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail > summary.wpi-session-toggle:hover {
     background: var(--wpi-subtle);
     border-color: var(--wpi-focus);
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-detail[open] > summary.wpi-session-toggle .wpi-session-toggle-closed { display: none; }
-#wpi-dashboard[data-wpi-view="core"] .wpi-core-session-detail:not([open]) > summary.wpi-session-toggle .wpi-session-toggle-open { display: none; }
-#wpi-dashboard[data-wpi-view="core"] .wpi-session-detail-body {
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail[open] > summary.wpi-session-toggle .wpi-session-toggle-closed { display: none; }
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail:not([open]) > summary.wpi-session-toggle .wpi-session-toggle-open { display: none; }
+@media (min-width: 42rem) {
+    #wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-top {
+        padding-inline-end: 11.5rem;
+    }
+    #wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-core-session-detail > summary.wpi-session-toggle {
+        position: absolute;
+        inset-block-start: var(--wpi-space);
+        inset-inline-end: var(--wpi-space);
+        margin-block-start: 0;
+    }
+}
+#wpi-dashboard[data-wpi-view="core"] .wpi-core-overview .wpi-session-detail-body {
+    margin-block-start: 0.75rem;
+    border-block-start: var(--wpi-border) solid var(--wpi-line);
     padding-block-start: 0.85rem;
     padding-block-end: 0;
     gap: 0.85rem;
