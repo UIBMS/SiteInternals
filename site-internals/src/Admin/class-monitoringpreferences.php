@@ -21,6 +21,12 @@ final class MonitoringPreferences
     const KEY='wpi_infrastructure_preferences';
     const MAX_HOURS=99;
     const MAX_INTERVAL=359999;
+    const HISTORY_RANGE_LABELS = array(
+        '24h'      => 'Last 24 hours',
+        '7d'       => 'Last 7 days',
+        '30d'      => 'Last 30 days',
+        'retained' => 'All retained observations',
+    );
     const DISPLAY_OPTIONS=array(
         'inspector_page_size'=>array('default'=>InspectionPagination::DEFAULT_SIZE,'choices'=>InspectionPagination::SIZES),
         'success_notice_seconds'=>array('default'=>5,'choices'=>array(5,10,15,30)),
@@ -28,6 +34,7 @@ final class MonitoringPreferences
         'infrastructure_trend_samples'=>array('default'=>12,'choices'=>array(6,12,24,60)),
         'php_report_window'=>array('default'=>12,'choices'=>array(3,6,12)),
         'database_chart_samples'=>array('default'=>60,'choices'=>array(12,30,60)),
+        'history_range'=>array('default'=>'7d','choices'=>array('24h','7d','30d','retained')),
     );
 
     /**
@@ -199,10 +206,11 @@ return null;
             $display[$key]=$current[$key];
             if (array_key_exists( $field,$post )) {
                 $raw=$post[$field];
-                if (!is_string( $raw )||!in_array( $raw,array_map( 'strval',$option['choices'] ),true )) {
-return null;
+                $choice = is_string( $raw ) ? array_search( $raw, array_map( 'strval', $option['choices'] ), true ) : false;
+                if (false === $choice) {
+                    return null;
                 }
-                $display[$key]=(int) $raw;
+                $display[$key] = $option['choices'][$choice];
             }
         }
         $has_php=false;

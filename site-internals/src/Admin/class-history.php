@@ -10,6 +10,7 @@ namespace UIBMS\WPInternals\Admin;
 if (!defined( 'ABSPATH' )) {
 exit; }
 require_once __DIR__.'/class-datedisplay.php';
+require_once __DIR__.'/class-monitoringpreferences.php';
 require_once dirname( __DIR__ ).'/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -45,7 +46,6 @@ echo esc_html( (string) $s );}
     private const AREAS=array('core'=>'WordPress','database'=>'Database','runtime'=>'PHP','health'=>'Site Health');
     private const LANES=array('manual_web'=>'Manual web','manual_cli'=>'Manual WP-CLI','scheduled_cron'=>'Scheduled WP-Cron',
         'scheduled_cli'=>'Scheduled WP-CLI','legacy'=>'Legacy / unclassified',);
-    private const RANGES=array('24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','retained'=>'All retained observations');
     /**
      * Title.
      *
@@ -275,7 +275,11 @@ return;
         if (!Contract::eligible( $id )) {
 unset( $lanes['scheduled_cron'],$lanes['scheduled_cli'] );}
         $lane=self::selected( RequestInput::get( 'wpi_lane' ),array_keys( $lanes ),'legacy' );
-        $range=self::selected( RequestInput::get( 'wpi_range' ),array_keys( self::RANGES ),'7d' );
+        $range = self::selected(
+            RequestInput::get( 'wpi_range' ),
+            MonitoringPreferences::DISPLAY_OPTIONS['history_range']['choices'],
+            MonitoringPreferences::read()['history_range']
+        );
         $before=RequestInput::get( 'wpi_before','' );
 $after=RequestInput::get( 'wpi_after','' );
         $before=is_string( $before )?$before:'invalid';
@@ -450,7 +454,7 @@ $fields=array('page'=>'wp-internals','wpi_view'=>'findings','wpi_tab'=>'history'
                 self::select( 'wpi_area','Diagnostic area',$areas,$area );
                 self::select( 'wpi_check','Recorded check',$checks,$id );
                 self::select( 'wpi_lane','Execution context',self::labels( $lanes ),$lane );
-                self::select( 'wpi_range','Period',self::labels( self::RANGES ),$range );
+                self::select( 'wpi_range','Period',self::labels( MonitoringPreferences::HISTORY_RANGE_LABELS ),$range );
                 $metrics=array(''=>__( 'No chart', 'site-internals' ));
                 foreach (Contract::trend_metrics( $id ) as $key) {
 $metrics[$key]=$points?self::label( $key,$points[0]['finding'] ):TextCatalog::get( str_replace( '_',' ',$key ) );
