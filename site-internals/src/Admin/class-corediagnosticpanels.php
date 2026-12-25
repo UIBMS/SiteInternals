@@ -68,8 +68,10 @@ $items[]=$remaining[$key];
 unset( $remaining[$key] ); }
         }
         if (!$items) {
-return;
+            return;
         }
+        Dashboard::render_core_card_group( $title, $items );
+        return;
         ?>
         <section class="wpi-core-property-panel">
             <h4>
@@ -161,11 +163,20 @@ continue;
 } $severity=self::severity( $entry['score']??null );
 ?>
                 <details class="wpi-core-advisory-row" data-severity="<?php echo esc_attr( $severity ); ?>">
-                    <summary><span class="wpi-core-advisory-name"><strong><?php echo esc_html( $entry['name']??__( 'Unnamed advisory','site-internals' ) ); ?></strong>
-                        <?php
-                        if (!empty( $entry['cves'] )&&is_array( $entry['cves'] )) :
-?>
-<span class="wpi-muted"><?php echo esc_html( implode( ', ',array_filter( $entry['cves'],'is_string' ) ) ); ?></span><?php endif; ?></span>
+                    <?php
+                    $adv_name = (string) ( $entry['name'] ?? __( 'Unnamed advisory', 'site-internals' ) );
+                    $adv_cves = array();
+                    if (!empty( $entry['cves'] ) && is_array( $entry['cves'] )) {
+                        foreach ($entry['cves'] as $cve) {
+                            if (is_string( $cve ) && $cve !== $adv_name) {
+                                $adv_cves[] = $cve;
+                            }
+                        }
+                    }
+                    ?>
+                    <summary><span class="wpi-core-advisory-name"><strong><?php echo esc_html( $adv_name ); ?></strong>
+                        <?php if ($adv_cves) : ?>
+                        <span class="wpi-muted"><?php echo esc_html( implode( ', ', $adv_cves ) ); ?></span><?php endif; ?></span>
                         <span class="wpi-core-severity" data-tone="<?php echo esc_attr( $severity ); ?>"><?php echo esc_html( $labels[$severity] ); ?></span>
                     </summary>
                     <div class="wpi-core-advisory-body">
@@ -238,67 +249,53 @@ return false;
         $matching=null !== $report&&self::report_matches( $report,$finding,$counts );
         $can_load=$total>0&&CoreAudit::network_access();
         $url=admin_url( 'admin.php?'.http_build_query( array('page'=>'wp-internals','wpi_view'=>'core','wpi_category'=>'core.audit_vulnerabilities','wpi_detail'=>'vulnerabilities'),'','&',PHP_QUERY_RFC3986 ) );
+        $severity_notes = array(
+            'critical' => __( 'Highest-urgency advisories (typically CVSS 9.0–10.0), often remotely exploitable without authentication.', 'site-internals' ),
+            'high'     => __( 'Serious flaws (CVSS 7.0–8.9) that can expose data or allow significant unintended control.', 'site-internals' ),
+            'medium'   => __( 'Moderate-impact issues (CVSS 4.0–6.9) usually requiring specific conditions or privileges.', 'site-internals' ),
+            'low'      => __( 'Lower-impact advisories (CVSS 0.1–3.9) with limited exposure or hard-to-meet prerequisites.', 'site-internals' ),
+            'unscored' => __( 'Advisories returned without a CVSS score — common for older CVEs. Review applicability manually.', 'site-internals' ),
+        );
         ?>
         <div class="wpi-core-special" data-core-special="vulnerabilities">
-            <div class="wpi-core-advisory-summary">
-                <?php self::metric( __( 'Advisory summary','site-internals' ),$total,__( 'Potential version-level vulnerabilities','site-internals' ),$total>0?'attention':'neutral',$icon,$total>0?'warning':'shield' ); ?>
-                <section class="wpi-core-property-panel wpi-core-distribution">
-                    <h4>
-                    <?php
-                    $icon( 'layers' );
-esc_html_e( 'Severity distribution','site-internals' );
-?>
-</h4>
-                    <div class="wpi-core-severity-counts">
-                        <?php foreach ($counts as $key=>$count) : ?>
-                            <div data-tone="<?php echo esc_attr( $key ); ?>"><strong><?php echo esc_html( number_format_i18n( $count ) ); ?></strong><span><?php echo esc_html( $labels[$key] ); ?></span></div>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php if ($total>0) : ?>
-                        <div class="wpi-core-severity-bar" aria-hidden="true">
-                        <?php
-                        foreach ($counts as $key=>$count) :
-if (0 === $count) {
-continue;}
-?>
-<span data-tone="<?php echo esc_attr( $key ); ?>" style="flex-grow:<?php echo esc_attr( $count ); ?>"></span><?php endforeach; ?></div>
-                    <?php endif; ?>
-                </section>
+            <div class="wpi-core-severity-strip">
+                <details class="wpi-core-card wpi-core-sev-card" data-tone="<?php echo $total > 0 ? 'warning' : 'zero'; ?>">
+                    <summary>
+                        <div class="wpi-core-card-top">
+                            <span class="wpi-core-card-label"><?php esc_html_e( 'Total', 'site-internals' ); ?></span>
+                            <span class="wpi-core-dot" data-tone="<?php echo $total > 0 ? 'warning' : 'zero'; ?>" aria-hidden="true"></span>
+                        </div>
+                        <div class="wpi-core-card-val"><strong class="wpi-core-card-metric"><?php echo esc_html( number_format_i18n( $total ) ); ?></strong></div>
+                    </summary>
+                    <div class="wpi-core-card-body"><?php esc_html_e( 'All matched WordPress core advisories reported across responding feeds for your version.', 'site-internals' ); ?></div>
+                </details>
+                <?php foreach ($counts as $key => $count) : ?>
+                    <details class="wpi-core-card wpi-core-sev-card" data-sev="<?php echo esc_attr( $key ); ?>">
+                        <summary>
+                            <div class="wpi-core-card-top">
+                                <span class="wpi-core-card-label"><?php echo esc_html( $labels[ $key ] ); ?></span>
+                            </div>
+                            <div class="wpi-core-card-val"><strong class="wpi-core-card-metric" data-tone="<?php echo $count > 0 ? 'metric' : 'zero'; ?>"><?php echo esc_html( number_format_i18n( $count ) ); ?></strong></div>
+                        </summary>
+                        <div class="wpi-core-card-body"><?php echo esc_html( $severity_notes[ $key ] ?? '' ); ?></div>
+                    </details>
+                <?php endforeach; ?>
             </div>
-            <div class="wpi-core-property-grid">
-                <section class="wpi-core-property-panel">
-                    <h4>
-                    <?php
-                    $icon( 'database' );
-esc_html_e( 'Provider coverage','site-internals' );
-?>
-</h4>
-                    <dl>
-                        <div class="wpi-core-property"><dt><?php esc_html_e( 'Source','site-internals' ); ?></dt><dd><?php echo esc_html( ($finding['source']??'')==='core_advisory_sources'?__( 'WPVulnerability and NVD','site-internals' ):__( 'WPVulnerability','site-internals' ) ); ?></dd></div>
-                        <?php
-                        if (isset( $e['providers_complete'] )&&is_int( $e['providers_complete'] )) :
-?>
-<div class="wpi-core-property"><dt><?php esc_html_e( 'Complete provider responses','site-internals' ); ?></dt><dd><?php echo esc_html( number_format_i18n( $e['providers_complete'] ).' / 2' ); ?></dd></div><?php endif; ?>
-                        <?php
-                        if (isset( $e['advisory_omitted'] )&&is_int( $e['advisory_omitted'] )) :
-?>
-<div class="wpi-core-property"><dt><?php esc_html_e( 'Records omitted','site-internals' ); ?></dt><dd><?php echo esc_html( number_format_i18n( $e['advisory_omitted'] ) ); ?></dd></div><?php endif; ?>
-                        <div class="wpi-core-property"><dt><?php esc_html_e( 'Coverage','site-internals' ); ?></dt><dd><?php esc_html_e( 'WordPress version only','site-internals' ); ?></dd></div>
-                    </dl>
-                </section>
-                <section class="wpi-core-property-panel">
-                    <h4>
-                    <?php
-                    $icon( 'clock' );
-esc_html_e( 'Freshness','site-internals' );
-?>
-</h4>
-                    <dl>
-                        <div class="wpi-core-property"><dt><?php esc_html_e( 'Response recency at recording','site-internals' ); ?></dt><dd><?php echo esc_html( isset( $e['advisory_data_fresh'] )&&is_bool( $e['advisory_data_fresh'] )?($e['advisory_data_fresh']?__( 'Recent within scope','site-internals' ):__( 'Incomplete or stale','site-internals' )):__( 'Not verified','site-internals' ) ); ?></dd></div>
-                        <div class="wpi-core-property"><dt><?php esc_html_e( 'Recorded','site-internals' ); ?></dt><dd><?php echo esc_html( DateDisplay::format( $finding['measured_at']??null ) ); ?></dd></div>
-                    </dl>
-                </section>
-            </div>
+            <?php
+            $cov_rows = array(
+                array( __( 'Source', 'site-internals' ), ( $finding['source'] ?? '' ) === 'core_advisory_sources' ? __( 'WPVulnerability and NVD', 'site-internals' ) : __( 'WPVulnerability', 'site-internals' ), __( 'External vulnerability databases queried for WordPress core advisories.', 'site-internals' ), true, 'advisory_source', 'neutral' ),
+            );
+            if (isset( $e['providers_complete'] ) && is_int( $e['providers_complete'] )) {
+                $cov_rows[] = array( __( 'Complete provider responses', 'site-internals' ), number_format_i18n( $e['providers_complete'] ) . ' / 2', __( 'Number of configured advisory feeds returning a complete response.', 'site-internals' ), true, 'providers_complete', $e['providers_complete'] < 2 ? 'attention' : 'positive' );
+            }
+            if (isset( $e['advisory_omitted'] ) && is_int( $e['advisory_omitted'] )) {
+                $cov_rows[] = array( __( 'Records omitted', 'site-internals' ), number_format_i18n( $e['advisory_omitted'] ), __( 'Advisory entries omitted due to response bounds or filtering.', 'site-internals' ), true, 'advisory_omitted', 'neutral' );
+            }
+            $cov_rows[] = array( __( 'Coverage', 'site-internals' ), __( 'WordPress version only', 'site-internals' ), __( 'Covers WordPress core version advisories, not plugins or themes.', 'site-internals' ), true, 'advisory_coverage', 'neutral' );
+            $cov_rows[] = array( __( 'Response recency at recording', 'site-internals' ), isset( $e['advisory_data_fresh'] ) && is_bool( $e['advisory_data_fresh'] ) ? ( $e['advisory_data_fresh'] ? __( 'Recent within scope', 'site-internals' ) : __( 'Incomplete or stale', 'site-internals' ) ) : __( 'Not verified', 'site-internals' ), __( 'Flags incomplete or stale provider responses recorded during this scan.', 'site-internals' ), true, 'advisory_data_fresh', isset( $e['advisory_data_fresh'] ) && true === $e['advisory_data_fresh'] ? 'positive' : 'attention' );
+            $cov_rows[] = array( __( 'Recorded', 'site-internals' ), DateDisplay::format( $finding['measured_at'] ?? null ), __( 'Timestamp when these advisory responses were saved locally.', 'site-internals' ), true, 'advisory_recorded', 'neutral' );
+            Dashboard::render_core_card_group( __( 'Provider coverage & freshness', 'site-internals' ), $cov_rows );
+            ?>
             <?php
             $other=array();
             foreach ($rows as $row) {

@@ -229,7 +229,12 @@ $processed=max( 0,min( $expected,(int) ($session['processed']??0) ) );
             <div class="wpi-core-session-top">
                 <div class="wpi-core-session-main">
                     <div class="wpi-core-session-title"><h2 id="wpi-core-session-heading"><?php echo esc_html( self::mode_name( (string) ($session['mode']??'') ) ); ?></h2><span id="wpi-core-state" class="wpi-core-state" data-running="<?php esc_html_e( 'Running','site-internals' ); ?>" data-paused="<?php esc_html_e( 'Awaiting continuation','site-internals' ); ?>"><?php echo esc_html( $label ); ?></span></div>
-                    <p class="wpi-core-phase"><strong><?php echo esc_html( self::phase( $phase ) ); ?></strong></p>
+                    <?php
+                    $phase_label = self::phase( $phase );
+                    if ($phase_label !== $label) :
+                    ?>
+                    <p class="wpi-core-phase"><strong><?php echo esc_html( $phase_label ); ?></strong></p>
+                    <?php endif; ?>
                     <div class="wpi-core-session-meta"><span><span data-core-field="completed_stages"><?php echo esc_html( (int) ($session['completed_stages']??0) ); ?></span>
                     <?php
                     if ($total_stages>0) :
