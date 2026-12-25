@@ -221,6 +221,44 @@ return null === $m['percent']?self::missing( $s ):self::num( $m['percent'] ).'%'
  return isset( $s['cg_memory']['percent'] )?$s['cg_memory']:($s['memory']??null); }
 
     /**
+     * Pill badge helper for crisp UIBMS status and scope labels.
+     *
+     * @param string $label Label text.
+     * @param string $tone  Tone: muted, orange, success, danger.
+     * @param bool   $mono  Use monospace font.
+     */
+    private static function pill(string $label,string $tone='muted',bool $mono=false): void
+    {
+        $tone=in_array( $tone,array('muted','orange','success','danger'),true )?$tone:'muted';
+        echo '<span class="wpi-infra-pill" data-tone="'.esc_attr( $tone ).'"'.($mono?' data-mono="1"':'').'>'.esc_html( $label ).'</span>';
+    }
+
+    /**
+     * Semantic status tone helper.
+     *
+     * @param string $value Display label.
+     * @return string
+     */
+    private static function status_tone(string $value): string
+    {
+        if (in_array( $value,array(__( 'Connected', 'site-internals' ),__( 'In use', 'site-internals' ),__( 'Enabled', 'site-internals' ),__( 'Runtime enabled', 'site-internals' ),__( 'Present', 'site-internals' ),__( 'Loaded', 'site-internals' ),__( 'WordPress running', 'site-internals' ),__( 'Client loaded', 'site-internals' )),true )) {
+            return 'success';
+        }
+        return 'muted';
+    }
+
+    /**
+     * Decide whether a measurement label should use monospace numerals/text.
+     *
+     * @param string $name Measurement name.
+     * @return bool
+     */
+    private static function is_mono_metric(string $name): bool
+    {
+        return in_array( $name,array('Server version','Round-trip time','PHP version','PHP handler','PHP memory limit','Load average','Hosting environment','Platform','Memory fragmentation ratio','Network input','Network output','Network receive rate','Network send rate','Disk I/O','IOPS'),true );
+    }
+
+    /**
      * Fact.
      *
      * @param string $label Label.
@@ -243,7 +281,7 @@ return null === $m['percent']?self::missing( $s ):self::num( $m['percent'] ).'%'
     {
         $d=self::SECTIONS[$id];
         ?>
-        <header class="panel wpi-infra-pane-head"><div class="wpi-infra-head-copy"><?php self::icon( $d[2] ); ?><div><h3 id="wpi-infra-title-<?php self::e( $id ); ?>"><?php self::e( TextCatalog::get( $d[0] ) ); ?></h3><p class="wpi-muted"><?php self::e( TextCatalog::get( $d[3] ) ); ?></p></div></div><div class="wpi-infra-heading-fact"><?php self::fact( $label,$value ); ?></div></header>
+        <header class="panel wpi-infra-pane-head"><div class="wpi-infra-head-copy"><?php self::icon( $d[2] ); ?><div><h3 id="wpi-infra-title-<?php self::e( $id ); ?>"><?php self::e( TextCatalog::get( $d[0] ) ); ?></h3><p class="wpi-muted"><?php self::e( TextCatalog::get( $d[3] ) ); ?></p></div></div><div class="wpi-infra-heading-fact"><?php self::pill( TextCatalog::get( $label ).': '.$value,'muted' ); ?></div></header>
         <?php
     }
 
@@ -262,12 +300,21 @@ return null === $m['percent']?self::missing( $s ):self::num( $m['percent'] ).'%'
         <dl>
         <?php
         foreach ($rows as $r) :
+            $fmt=$r[3]??'';
 ?>
 <div class="wpi-infra-mini-row"><dt><?php self::e( TextCatalog::get( $r[0] ) ); ?>
 <?php
-if (isset( $r[2] )) :
+if (isset( $r[2] ) && '' !== $r[2]) :
 ?>
-<small><?php self::e( TextCatalog::get( $r[2] ) ); ?></small><?php endif; ?></dt><dd><?php self::e( $r[1] ); ?></dd></div><?php endforeach; ?></dl>
+<small><?php self::e( TextCatalog::get( $r[2] ) ); ?></small><?php endif; ?></dt><dd<?php echo 'mono' === $fmt?' class="wpi-infra-mono"':''; ?>><?php
+if ('pill' === $fmt) {
+    self::pill( (string) $r[1],self::status_tone( (string) $r[1] ) );
+} elseif ('muted_pill' === $fmt) {
+    self::pill( (string) $r[1],'muted' );
+} else {
+    self::e( $r[1] );
+}
+?></dd></div><?php endforeach; ?></dl>
         <?php
         if ('' !== $note) :
 ?>
@@ -311,6 +358,42 @@ if (isset( $r[2] )) :
     }
 
     /**
+     * Equal-size clickable explanation cards for Infrastructure detail accordions.
+     * Retains class wpi-infra-tech-table for CI fragment verification.
+     *
+     * @param array $rows    Measurement rows.
+     * @param bool  $compact Cap grid at 2 columns inside paired accordions.
+     */
+    private static function measurement_cards(array $rows,bool $compact=false): void
+    {
+        $count=count( $rows );
+        $cols=$count<=1?'is-one':($compact||2 === $count?'is-two':'is-auto');
+        ?>
+        <div class="wpi-infra-cards wpi-infra-tech-table <?php echo esc_attr( $cols ); ?>">
+        <?php
+        foreach ($rows as $r) :
+            $label=TextCatalog::get( $r[0] );
+            $val=(string) $r[1];
+            $scope=TextCatalog::get( $r[3] );
+            $note=TextCatalog::get( $r[2] );
+            $mono=self::is_mono_metric( (string) $r[0] );
+            ?>
+            <details class="wpi-infra-mcard">
+                <summary>
+                    <span class="wpi-infra-mcard-name"><?php self::e( $label ); ?></span>
+                    <strong class="wpi-infra-mcard-value"<?php echo $mono?' data-mono="1"':''; ?>><?php self::e( $val ); ?></strong>
+                    <span class="wpi-infra-mcard-meta"><?php self::pill( $scope,'muted' ); ?></span>
+                </summary>
+                <div class="wpi-infra-mcard-body"><?php self::e( $note ); ?></div>
+            </details>
+            <?php
+        endforeach;
+        ?>
+        </div>
+        <?php
+    }
+
+    /**
      * Detail.
      *
      * @param string $id Id.
@@ -319,8 +402,9 @@ if (isset( $r[2] )) :
      * @param array  $facts Facts.
      * @param array  $rows Rows.
      * @param bool   $open Open.
+     * @param bool   $compact Compact 2-column card layout inside paired grids.
      */
-    private static function detail(string $id,string $title,string $icon,array $facts,array $rows,bool $open=false): void
+    private static function detail(string $id,string $title,string $icon,array $facts,array $rows,bool $open=false,bool $compact=false): void
     {
         $reported=array();
 $missing=array();
@@ -332,14 +416,14 @@ $missing[]=$r;
 }
         }
         // Keep useful headline facts, but never let repeated unavailable labels
-        // dominate collapsed cards. Every omitted fact remains in the tables.
+        // dominate collapsed cards. Every omitted fact remains in the cards.
         $facts=array_values(
             array_filter(
                 $facts,
                 static function ($f) {
                 return self::reported( $f[1] );
-                } 
-            ) 
+                }
+            )
         );
         if (!$reported) {
             $scopes=array_values( array_unique( array_column( $rows,3 ) ) );
@@ -371,15 +455,15 @@ echo ' open';
         ?>
         ><summary><span class="wpi-infra-detail-title"><?php self::icon( $icon ); ?><span><?php self::e( TextCatalog::get( $title ) ); ?></span></span><span class="wpi-infra-summary-facts">
         <?php
-        foreach (array_slice( $facts,0,2 ) as $f) {
-self::fact( $f[0],$f[1] );
+        foreach (array_slice( $facts,0,2 ) as $idx=>$f) {
+            self::pill( TextCatalog::get( $f[0] ).': '.$f[1],0 === $idx && $reported && 'success' === self::status_tone( (string) $f[1] )?'success':'muted' );
         }
         ?>
         </span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary>
-        <div class="wpi-infra-detail-body">
+        <div class="wpi-infra-detail-body<?php echo $compact?' is-compact':''; ?>">
             <?php
             if ($reported) :
-self::technical_table( $reported,'Available measurements' ); else :
+self::measurement_cards( $reported,$compact ); else :
 ?>
 <p class="wpi-infra-no-readings"><?php self::e( __( 'No verified measurements in this section.', 'site-internals' ) ); ?></p><?php endif; ?>
             <?php
@@ -400,7 +484,7 @@ echo ' open';}
                 )
             );
                 ?>
-                </span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary><?php self::technical_table( $missing,'Unavailable readings' ); ?></details><?php endif; ?>
+                </span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary><div class="wpi-infra-missing-body"><?php self::measurement_cards( $missing,$compact ); ?></div></details><?php endif; ?>
         </div></details>
         <?php
     }
@@ -423,18 +507,9 @@ echo ' open';}
         $circ=2*M_PI*44;
 $arc=$valid?min( 100,max( 0,$p ) )*$circ/100:0;
         $warn=$valid&&$p>=80;
+        $classes='wpi-infra-metric'.($warn?' is-warning':'').(!$valid?' is-empty':'');
         ?>
-        <div data-infra-gauge="<?php self::e( strtolower( str_replace( ' ','-',$title ) ) ); ?>" data-wpi-overview-time="<?php self::e( $s['time']??'' ); ?>" data-wpi-overview-time-label="<?php self::e( DateDisplay::format( $s['time']??null ) ); ?>" data-wpi-overview-percent="<?php self::e( $valid?$p:'' ); ?>" data-wpi-overview-label="<?php self::e( $label ); ?>" data-wpi-overview-scope="<?php self::e( self::scope( $m,$fallback ) ); ?>" class="wpi-infra-metric
-        <?php
-        if ($warn) {
-echo ' is-warning';
-        }
-        ?>
-        "><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <?php
-        for ($i=0;$i<24;++$i) :
-?>
-<line x1="60" y1="4" x2="60" y2="9" class="wpi-infra-ring-tick" transform="rotate(<?php echo esc_attr( (string) ($i*15) ); ?> 60 60)"/><?php endfor; ?><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/>
+        <div data-infra-gauge="<?php self::e( strtolower( str_replace( ' ','-',$title ) ) ); ?>" data-wpi-overview-time="<?php self::e( $s['time']??'' ); ?>" data-wpi-overview-time-label="<?php self::e( DateDisplay::format( $s['time']??null ) ); ?>" data-wpi-overview-percent="<?php self::e( $valid?$p:'' ); ?>" data-wpi-overview-label="<?php self::e( $label ); ?>" data-wpi-overview-scope="<?php self::e( self::scope( $m,$fallback ) ); ?>" class="<?php echo esc_attr( $classes ); ?>"><strong class="wpi-infra-metric-title"><?php self::e( TextCatalog::get( $title ) ); ?></strong><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/>
 <?php
 if ($valid&&$arc>0) :
 ?>
@@ -448,11 +523,77 @@ self::e( self::num( $p ) );
 } else {
 echo '&#8212;';}
 ?>
-</text></svg><strong><?php self::e( TextCatalog::get( $title ) ); ?></strong><span class="wpi-infra-sr"><?php self::e( $label ); ?></span><span class="wpi-infra-metric-value"><?php self::e( self::metric( $s,$m,$kind ) ); ?></span><small><?php self::e( self::scope( $m,$fallback ) ); ?></small>
+</text></svg><span class="wpi-infra-sr"><?php self::e( $label ); ?></span><span class="wpi-infra-metric-value"><?php self::e( self::metric( $s,$m,$kind ) ); ?></span>
 <?php
 if ('' !== $context) :
 ?>
-<small class="wpi-infra-gauge-context"><?php self::e( TextCatalog::get( $context ) ); ?></small><?php endif; ?></div>
+<small class="wpi-infra-gauge-context"><?php self::e( TextCatalog::get( $context ) ); ?></small><?php endif; ?><div class="wpi-infra-metric-scope"><?php self::pill( self::scope( $m,$fallback ),$warn?'danger':'muted' ); ?></div></div>
+        <?php
+    }
+
+    /**
+     * Load average card for System resources (replaces duplicate Filesystem ring).
+     *
+     * @param array $s Snapshot data.
+     */
+    private static function load_card(array $s): void
+    {
+        $load=isset( $s['load'] ) && is_array( $s['load'] ) && count( $s['load'] )>=3 ? $s['load'] : null;
+        $cores=isset( $s['cores'] ) && is_numeric( $s['cores'] ) && $s['cores']>0 ? (float) $s['cores'] : 1.0;
+        $labels=array(__( '1 min', 'site-internals' ),__( '5 min', 'site-internals' ),__( '15 min', 'site-internals' ));
+        ?>
+        <div class="wpi-infra-load-card<?php echo $load?'':' is-empty'; ?>">
+            <strong class="wpi-infra-metric-title"><?php self::e( __( 'Load average', 'site-internals' ) ); ?></strong>
+            <?php if ($load) : ?>
+            <div class="wpi-infra-load-bars">
+                <?php
+                for ($i=0;$i<3;++$i) :
+                    $val=max( 0.0,(float) $load[$i] );
+                    $pct=min( 100.0,($val/$cores)*100.0 );
+                    ?>
+                    <div class="wpi-infra-load-row">
+                        <div><span><?php self::e( $labels[$i] ); ?></span><strong class="wpi-infra-mono"><?php self::e( self::num( $val,2 ) ); ?></strong></div>
+                        <div class="wpi-infra-bar-css"><span style="inline-size:<?php echo esc_attr( number_format( $pct,1,'.','' ) ); ?>%"></span></div>
+                    </div>
+                <?php endfor; ?>
+            </div>
+            <?php else : ?>
+            <p class="wpi-infra-load-empty"><?php self::e( self::missing( $s ) ); ?></p>
+            <?php endif; ?>
+            <small class="wpi-infra-gauge-context"><?php
+            self::e(
+                isset( $s['cores'] ) ? sprintf(
+                    /* translators: %s: visible logical CPU count. */
+                    _n( 'Relative to %s visible logical CPU', 'Relative to %s visible logical CPUs', (int) $s['cores'], 'site-internals' ),
+                    self::num( $s['cores'] )
+                ) : __( '1 / 5 / 15 min workload', 'site-internals' )
+            );
+            ?></small>
+            <div class="wpi-infra-metric-scope"><?php self::pill( TextCatalog::get( 'Visible OS' ),'muted' ); ?></div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Compact KPI card strip used on Hosting limits and Network & services.
+     *
+     * @param array $items List of array(label, value, note, mono, muted_border).
+     */
+    private static function kpi_strip(array $items): void
+    {
+        ?>
+        <section class="wpi-infra-kpi-strip">
+        <?php foreach ($items as $item) :
+            $mono=!empty( $item[3] );
+            $muted=!empty( $item[4] );
+            ?>
+            <div class="wpi-infra-kpi-card<?php echo $muted?' is-muted':''; ?>">
+                <span class="wpi-infra-kpi-label"><?php self::e( $item[0] ); ?></span>
+                <strong class="wpi-infra-kpi-value"<?php echo $mono?' data-mono="1"':''; ?>><?php self::e( $item[1] ); ?></strong>
+                <small class="wpi-infra-kpi-note"><?php self::e( $item[2] ); ?></small>
+            </div>
+        <?php endforeach; ?>
+        </section>
         <?php
     }
 
@@ -477,7 +618,11 @@ echo ' is-two';
         ">
         <?php
         foreach ($items as $item) {
-self::gauge( $s,$item[0],$item[1],$item[2],$item[3],$item[4]??'' );
+            if ('__load__' === ($item[2]??'')) {
+                self::load_card( $s );
+            } else {
+                self::gauge( $s,$item[0],$item[1],$item[2],$item[3],$item[4]??'' );
+            }
         }
         ?>
         </div>
@@ -497,7 +642,11 @@ $high[]=TextCatalog::get( $r[0] ).' ('.self::scope( $r[1],$r[2] ).')';
             if ($high) {
 echo ' is-warning';}
 ?>
-" id="wpi-infra-resource-scope"><?php self::icon( $high?'alert':'info' ); ?><div><strong><?php self::e( TextCatalog::get( $high?'Detailed snapshot · scoped resource attention':($s?'Native measurement scope':'No snapshot loaded') ) ); ?></strong><p><?php self::e( $high?implode( ', ',$high ).' — '.__( 'At or above 80% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ):TextCatalog::get( $s?'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.':'Refresh information to collect a bounded, read-only snapshot.' ) ); ?></p><p><?php self::e( __( 'Account disk quota, inodes and resource allowances are not collected in this version. They require a separate authoritative source.', 'site-internals' ) ); ?></p></div></div>
+" id="wpi-infra-resource-scope"><?php self::icon( $high?'alert':'info' ); ?><div><div class="wpi-infra-attention-head"><strong><?php self::e( TextCatalog::get( $high?'Detailed snapshot · scoped resource attention':($s?'Native measurement scope':'No snapshot loaded') ) ); ?></strong><?php
+            if ($high && !empty( $s['time'] )) {
+                self::pill( __( 'Detailed snapshot', 'site-internals' ).' · '.DateDisplay::format( $s['time'] ),'danger' );
+            }
+            ?></div><p><?php self::e( $high?implode( ', ',$high ).' — '.__( 'At or above 80% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ):TextCatalog::get( $s?'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.':'Refresh information to collect a bounded, read-only snapshot.' ) ); ?></p><p><?php self::e( __( 'Account disk quota, inodes and resource allowances are not collected in this version. They require a separate authoritative source.', 'site-internals' ) ); ?></p></div></div>
         <?php endif; ?></section>
         <?php
     }
@@ -695,21 +844,25 @@ return null;
      * Deliberately separate from fast CPU/RAM gauge IDs.
      *
      * @param string $label Label.
-     * @param float  $p P.
-     * @param string $sub Sub.
+     * @param float  $p     Percent.
+     * @param string $sub   Raw fraction or subtitle.
+     * @param string $tone  Accent tone: orange or success.
+     * @param string $scope Scope pill text.
      */
-    private static function cache_ring(string $label,float $p,string $sub): void
+    private static function cache_ring(string $label,float $p,string $sub,string $tone='orange',string $scope='Cache instance'): void
     {
         $circ=2*M_PI*44;
 $arc=min( 100,max( 0,$p ) )*$circ/100;
+        $tone=in_array( $tone,array('orange','success','danger'),true )?$tone:'orange';
         ?>
-        <div class="wpi-cache-ring" data-cache-indicator="<?php self::e( $label ); ?>">
+        <div class="wpi-cache-ring" data-cache-indicator="<?php self::e( $label ); ?>" data-tone="<?php echo esc_attr( $tone ); ?>">
+        <strong class="wpi-infra-metric-title"><?php self::e( TextCatalog::get( $label ) ); ?></strong>
         <svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/>
         <?php
         if ($arc>0) :
 ?>
 <circle cx="60" cy="60" r="44" class="wpi-infra-ring-value" stroke-dasharray="<?php self::e( number_format( $arc,4,'.','' ).' '.number_format( $circ,4,'.','' ) ); ?>" transform="rotate(-90 60 60)"/><?php endif; ?><text x="60" y="66" text-anchor="middle" class="wpi-infra-ring-text"><?php self::e( self::num( $p,1 ) ); ?><tspan class="wpi-infra-ring-percent">%</tspan></text></svg>
-        <strong><?php self::e( TextCatalog::get( $label ) ); ?></strong><span class="wpi-infra-sr"><?php self::e( self::num( $p,1 ).'%' ); ?></span><small><?php self::e( $sub ); ?></small></div>
+        <span class="wpi-infra-sr"><?php self::e( self::num( $p,1 ).'%' ); ?></span><span class="wpi-infra-metric-value"><?php self::e( $sub ); ?></span><div class="wpi-infra-metric-scope"><?php self::pill( TextCatalog::get( $scope ),'muted' ); ?></div></div>
         <?php
     }
 
@@ -730,19 +883,19 @@ $arc=min( 100,max( 0,$p ) )*$circ/100;
                 $rings,
                 static function ($r) {
                 return null !== $r[1];
-                } 
-            ) 
+                }
+            )
         );
         $facts=array_values(
             array_filter(
                 $facts,
                 static function ($r) {
                 return self::reported( $r[1] );
-                } 
-            ) 
+                }
+            )
         );
         ?>
-        <section class="panel wpi-cache-visual"><div class="wpi-cache-visual-head"><div class="wpi-infra-head-copy"><?php self::icon( 'database' ); ?><div><h3><?php self::e( TextCatalog::get( $title ) ); ?></h3><p class="wpi-muted"><?php self::e( TextCatalog::get( $scope ) ); ?></p></div></div><div class="wpi-cache-status"><strong><?php self::e( $status ); ?></strong><small><?php self::e( $time ); ?></small></div></div>
+        <section class="panel wpi-cache-visual"><div class="wpi-cache-visual-head"><div class="wpi-infra-head-copy"><?php self::icon( 'database' ); ?><div><h3><?php self::e( TextCatalog::get( $title ) ); ?></h3><p class="wpi-muted"><?php self::e( TextCatalog::get( $scope ) ); ?></p></div></div><div class="wpi-cache-status"><?php self::pill( $status,self::status_tone( $status ) ); ?><small><?php self::e( $time ); ?></small></div></div>
         <div class="wpi-cache-visual-body
         <?php
         if (!$facts) {
@@ -752,7 +905,7 @@ echo ' no-facts';}
         <div class="wpi-cache-rings">
         <?php
         foreach ($rings as $r) {
-self::cache_ring( $r[0],$r[1],$r[2] );}
+self::cache_ring( $r[0],$r[1],$r[2],$r[3]??'orange',$r[4]??'Cache instance' );}
 ?>
         <?php
         if (!$rings) :
@@ -789,11 +942,11 @@ self::fact( $f[0],$f[1] );}
                 $rows,
                 static function ($r) use ($labels) {
                 return in_array( $r[0],$labels,true );
-                } 
-            ) 
+                }
+            )
         );
         if ($group) {
-self::detail( $id,$title,$icon,$facts,$group,$open );
+self::detail( $id,$title,$icon,$facts,$group,$open,true );
         }
     }
 
@@ -828,26 +981,30 @@ array_unshift( $facts,array('Memory used',$used) );
         if ('memcached' === $id) {
 $facts[]=array('Current items',$values['Items']);
         }
-        $rings=array(array('Memory utilization',$memory,$used.' / '.$limit),array('Cache hit ratio',$hit,__( 'Cumulative hit ratio', 'site-internals' )));
+        $hit_sub=isset( $d['hits'],$d['misses'] )?self::num( $d['hits'] ).' / '.self::num( $d['hits']+$d['misses'] ):__( 'Cumulative hit ratio', 'site-internals' );
+        $rings=array(array('Memory utilization',$memory,$used.' / '.$limit,'orange','Cache instance'),array('Cache hit ratio',$hit,$hit_sub,'success','Cumulative'));
         if ('redis' === $id) {
-$rings[]=array('Expiry coverage',$expiry,__( 'Current keys with expiry', 'site-internals' ));
+            $exp_sub=isset( $d['with_expiry'],$d['items'] )?self::num( $d['with_expiry'] ).' / '.self::num( $d['items'] ).' '.__( 'keys', 'site-internals' ):__( 'Current keys with expiry', 'site-internals' );
+$rings[]=array('Expiry coverage',$expiry,$exp_sub,'orange','Keyspace');
         }
         self::cache_visual( $title,self::cache_status( $result ),$rings,$facts,isset( $result['time'] )?DateDisplay::format( $result['time'] ):self::missing( $s ),'Independent diagnostic connection · Cache instance' );
         $memory_keys=array('Memory used','Memory limit','Nominal headroom','Peak allocated memory','Memory fragmentation ratio','Memory utilization');
         $efficiency_keys=array('Cache hits','Cache misses','Hit ratio','Evictions','Expired keys','Reclaimed items');
         $activity_keys=array('Connected clients','Round-trip time','Uptime','Blocked clients','Operations per second','Network input','Network output','Get commands','Set commands','Bytes received','Bytes sent');
         $item_keys=array('Keys','Items','Keys with expiry','Expiry coverage','Total items stored');
+        echo '<div class="wpi-cache-groups-grid">';
         self::cache_group( $id.'-memory','Memory','cpu',$rows,$memory_keys,array(array('Used memory',$used),array('Configured limit',$limit)),true );
-        self::cache_group( $id.'-efficiency','Cache efficiency','gauge',$rows,$efficiency_keys,array(array('Hit ratio',self::cache_percent( $hit,$na )),array('Cache hits',$values['Cache hits'])) );
+        self::cache_group( $id.'-efficiency','Cache efficiency','gauge',$rows,$efficiency_keys,array(array('Hit ratio',self::cache_percent( $hit,$na )),array('Cache hits',$values['Cache hits'])),!empty( $d ) );
         self::cache_group( $id.'-activity','Clients & activity','activity',$rows,$activity_keys,array(array('Connected clients',$values['Connected clients']),array('Round-trip time',$values['Round-trip time'])) );
         self::cache_group( $id.'-items','redis' === $id?'Keyspace':'Item activity','database',$rows,$item_keys,array(array('redis' === $id?'Total keys':'Current items',$values['redis' === $id?'Keys':'Items']),array('redis' === $id?'Keys with expiry':'Total stored',$values['redis' === $id?'Keys with expiry':'Total items stored'])) );
+        echo '</div>';
         $diagnostics=array_values(
             array_filter(
                 $rows,
                 static function ($r) use ($memory_keys,$efficiency_keys,$activity_keys,$item_keys) {
                 return !in_array( $r[0],array_merge( $memory_keys,$efficiency_keys,$activity_keys,$item_keys ),true );
-                } 
-            ) 
+                }
+            )
         );
         self::detail( $id.'-diagnostics','Connection & diagnostics','activity',array(array('Connection',self::cache_status( $result )),array('Statistics sections',$values['Statistics sections']??$na)),$diagnostics,empty( $d )&&!empty( $result ) );
     }
@@ -879,18 +1036,20 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
         $hit=isset( $d['hits'],$d['misses'] )?self::cache_ratio( $d['hits'],$d['hits']+$d['misses'] ):null;
         $scripts=isset( $cache['op_scripts'] )?self::num( $cache['op_scripts'] ):$na;
         $memory=isset( $d['used'],$d['wasted'] )?self::bytes( $d['used']+$d['wasted'] ):$na;
+        $op_hit_sub=isset( $d['hits'],$d['misses'] )?self::num( $d['hits'] ).' / '.self::num( $d['hits']+$d['misses'] ):__( 'Cumulative hit ratio', 'site-internals' );
         self::cache_visual(
             'PHP OPcache',
             $status,
             array(
-            array('Memory occupied',$occupied,$memory.' / '.$bytes( 'total' )),
-            array('Wasted memory',$wasted,__( 'Wasted bytes / total capacity', 'site-internals' )),
-            array('Cache hit ratio',$hit,__( 'Cumulative hit ratio', 'site-internals' )),
+            array('Memory occupied',$occupied,$memory.' / '.$bytes( 'total' ),'orange','OPcache'),
+            array('Wasted memory',$wasted,$bytes( 'wasted' ).' / '.$bytes( 'total' ),'orange','OPcache'),
+            array('Cache hit ratio',$hit,$op_hit_sub,'success','Cumulative'),
             ),
             array(array('Cached scripts',$scripts),array('Cached keys',$n( 'keys' )),array('Restart pending',$flag( 'restart_pending' ))),
             $reported&&isset( $s['time'] )?DateDisplay::format( $s['time'] ):self::missing( $s ),
             'Native PHP runtime · In-memory OPcache instance'
         );
+        echo '<div class="wpi-cache-groups-grid">';
         self::detail(
             'opcache-memory',
             'Memory',
@@ -903,6 +1062,7 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
             array('Total capacity',$bytes( 'total' ),'Used plus free plus wasted bytes.',$scope),
             array('Memory occupied',self::cache_percent( $occupied,$na ),'Used and wasted bytes divided by total capacity.',$scope),
             array('Wasted share',self::cache_percent( $wasted,$na ),'Wasted bytes divided by total capacity.',$scope),),
+            true,
             true
         );
         self::detail(
@@ -913,7 +1073,9 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
             array(
             array('Cache hits',$n( 'hits' ),'Cumulative reported hits.',$scope),
             array('Cache misses',$n( 'misses' ),'Cumulative reported misses.',$scope),
-            array('Hit ratio',self::cache_percent( $hit,$na ),'Hits divided by hits plus misses; no requests means unavailable.',$scope),)
+            array('Hit ratio',self::cache_percent( $hit,$na ),'Hits divided by hits plus misses; no requests means unavailable.',$scope),),
+            $reported,
+            true
         );
         self::detail(
             'opcache-scripts',
@@ -924,7 +1086,9 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
             array('Cached scripts',$scripts,'Aggregate cached script count; no paths collected.',$scope),
             array('Cached keys',$n( 'keys' ),'Reported cached key count.',$scope),
             array('Maximum cached keys',$n( 'key_limit' ),'Reported hash-table capacity; not a script count limit.',$scope),
-            array('Cache full',$flag( 'cache_full' ),'Reported cache-full flag.',$scope),)
+            array('Cache full',$flag( 'cache_full' ),'Reported cache-full flag.',$scope),),
+            false,
+            true
         );
         self::detail(
             'opcache-restarts',
@@ -936,8 +1100,11 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
             array('Restart in progress',$flag( 'restart_in_progress' ),'Reported restart in progress.',$scope),
             array('Out-of-memory restarts',$n( 'oom_restarts' ),'Cumulative reported restart count.',$scope),
             array('Hash restarts',$n( 'hash_restarts' ),'Cumulative reported hash restarts.',$scope),
-            array('Manual restarts',$n( 'manual_restarts' ),'Cumulative reported manual restarts.',$scope),)
+            array('Manual restarts',$n( 'manual_restarts' ),'Cumulative reported manual restarts.',$scope),),
+            false,
+            true
         );
+        echo '</div>';
         self::detail(
             'opcache-diagnostics',
             'Runtime & diagnostics',
@@ -962,9 +1129,9 @@ return self::bool( $s,$d[$k]??null,'Yes','No' );
      */
     private static function cache_workspace(array $s,array $cache,array $redis,array $memcached): void
     {
-        $services=array('redis'=>array('Redis / Valkey',self::cache_status( $redis )),
-            'memcached'=>array('Memcached',self::cache_status( $memcached )),
-            'opcache'=>array('OPcache',!empty( $cache['op_status_reported'] )?self::bool( $s,$cache['opcache']??null,'Runtime enabled','Runtime disabled' ):TextCatalog::get( $s?'Runtime status not reported':'Not measured' )),);
+        $services=array('redis'=>array('Redis / Valkey',self::cache_status( $redis ),__( 'External service', 'site-internals' )),
+            'memcached'=>array('Memcached',self::cache_status( $memcached ),__( 'External service', 'site-internals' )),
+            'opcache'=>array('OPcache',!empty( $cache['op_status_reported'] )?self::bool( $s,$cache['opcache']??null,'Runtime enabled','Runtime disabled' ):TextCatalog::get( $s?'Runtime status not reported':'Not measured' ),__( 'Native PHP runtime', 'site-internals' )),);
         ?>
         <fieldset class="wpi-cache-workspace"><legend class="wpi-infra-sr"><?php self::e( __( 'Choose a cache service', 'site-internals' ) ); ?></legend>
         <?php
@@ -976,11 +1143,11 @@ if ('redis' === $key) {
 echo ' checked';}
 ?>
 ><?php endforeach; ?>
-        <div class="panel wpi-cache-switch">
+        <div class="wpi-cache-switch">
         <?php
         foreach ($services as $key=>$service) :
 ?>
-<label for="wpi-cache-select-<?php self::e( $key ); ?>"><strong><?php self::e( TextCatalog::get( $service[0] ) ); ?></strong><small><?php self::e( $service[1] ); ?></small></label><?php endforeach; ?></div>
+<label for="wpi-cache-select-<?php self::e( $key ); ?>"><span class="wpi-cache-switch-copy"><strong><?php self::e( TextCatalog::get( $service[0] ) ); ?></strong><small><?php self::e( $service[2] ); ?></small></span><?php self::pill( $service[1],self::status_tone( $service[1] ) ); ?></label><?php endforeach; ?></div>
         <div class="wpi-cache-panes">
         <section class="wpi-cache-pane" id="wpi-cache-pane-redis" aria-label="Redis / Valkey"><?php self::service_dashboard( $s,'redis','Redis / Valkey',$redis ); ?></section>
         <section class="wpi-cache-pane" id="wpi-cache-pane-memcached" aria-label="Memcached"><?php self::service_dashboard( $s,'memcached','Memcached',$memcached ); ?></section>
@@ -1015,7 +1182,11 @@ $disk_txt=self::metric( $s,$disk );
 $swap_txt=self::metric( $s,$swap );
         $allocation_scope=isset( $cg_cpu['limit'] )?'Current cgroup':'Visible OS';
         $allocation_label=isset( $cg_cpu['limit'] )?'Local CPU quota':'Visible logical CPUs';
-        $allocation=isset( $cg_cpu['limit'] )?self::num( $cg_cpu['limit'],2 ).' '.__( 'cores (cgroup quota)', 'site-internals' ):(isset( $s['cores'] )?self::num( $s['cores'] ).' '.__( 'visible logical CPUs', 'site-internals' ):$na);
+        $allocation=isset( $cg_cpu['limit'] )?self::num( $cg_cpu['limit'],2 ).' '.__( 'cores (cgroup quota)', 'site-internals' ):(isset( $s['cores'] )?sprintf(
+            /* translators: %s: visible logical CPU count. */
+            _n( '%s visible logical CPU', '%s visible logical CPUs', (int) $s['cores'], 'site-internals' ),
+            self::num( $s['cores'] )
+        ):$na);
         $load=isset( $s['load'] )?implode(
             ' / ',
             array_map(
@@ -1037,7 +1208,7 @@ $backend=__( 'Not verified', 'site-internals' ); }
         $tx=isset( $s['network'][1] )?self::bytes( $s['network'][1] ).'/s':$na;
         $integration=!empty( $cache['integration'] )?implode( ', ',$cache['integration'] ):$na;
         $platform=$s?self::text( $s,$s['os']??null ).(!empty( $s['cg_visible'] )?' / '.__( 'cgroup v2 visible', 'site-internals' ):''):$na;
-        $gauges=array(array('CPU',$cpu,'cpu','Visible OS / cgroup'),array('Memory',$mem,'bytes','Visible OS / cgroup'),array('Filesystem capacity',$disk,'bytes','WordPress filesystem','Unavailable / total bytes · not account quota'),array('Account inodes',null,'count','Hosting account','Not collected · provider source required'));
+        $gauges=array(array('CPU',$cpu,'cpu','Visible OS / cgroup'),array('Memory',$mem,'bytes','Visible OS / cgroup'),array('Filesystem capacity',$disk,'bytes','WordPress filesystem','Used & reserved / total bytes'),array('Account inodes',null,'count','Hosting account','Not collected · provider source required'));
         switch ($id) {
         case 'overview':
             self::head( $id,'Hosting account quotas',__( 'Not collected', 'site-internals' ) );
@@ -1045,8 +1216,8 @@ $backend=__( 'Not verified', 'site-internals' ); }
             ?>
             <div class="wpi-infra-split" id="wpi-infra-overview-context">
             <?php
-            self::list_panel( 'Hosting environment','Visible runtime',array(array('Platform',$platform,'OS visible to PHP'),array($allocation_label,$allocation,$allocation_scope),array('PHP memory limit',$php,'Per PHP request'),array('System load',$load,'Visible OS · 1 / 5 / 15 min')),'Native environment readings do not establish the hosting type or purchased plan.' );
-            self::list_panel( 'Caching infrastructure','Existing services only',array(array('WordPress object cache',$ext),array('Redis / Valkey',self::cache_status( $redis_service )),array('Memcached',self::cache_status( $memcached_service )),array('OPcache',$op,'PHP configuration / runtime')),'A loaded client does not prove that the cache server is connected.' );
+            self::list_panel( 'Hosting environment','Visible runtime',array(array('Platform',$platform,'OS visible to PHP','mono'),array($allocation_label,$allocation,$allocation_scope),array('PHP memory limit',$php,'Per PHP request','mono'),array('System load',$load,'Visible OS · 1 / 5 / 15 min','mono')),'Native environment readings do not establish the hosting type or purchased plan.' );
+            self::list_panel( 'Caching infrastructure','Existing services only',array(array('WordPress object cache',$ext,'','pill'),array('Redis / Valkey',self::cache_status( $redis_service ),'','pill'),array('Memcached',self::cache_status( $memcached_service ),'','pill'),array('OPcache',$op,'PHP configuration / runtime','pill')),'A loaded client does not prove that the cache server is connected.' );
             ?>
             </div>
             <?php
@@ -1065,7 +1236,7 @@ $backend=__( 'Not verified', 'site-internals' ); }
             break;
         case 'system':
             self::head( $id,'Scope',$scope );
-            self::gauges( $s,'Compute resources','Live compute gauges · disk from detailed snapshot',array($gauges[0],$gauges[1],array('Swap',$swap,'bytes','Visible OS'),$gauges[2]) );
+            self::gauges( $s,'Compute resources','Live compute gauges · load average from detailed snapshot',array($gauges[0],$gauges[1],array('Swap',$swap,'bytes','Visible OS'),array('Load average',null,'__load__','Visible OS')) );
             $up=isset( $s['uptime'] )?self::num( $s['uptime']/3600,1 ).' '.__( 'hours', 'site-internals' ):$na;
             self::detail(
                 'processor',
@@ -1101,11 +1272,11 @@ $backend=__( 'Not verified', 'site-internals' ); }
                 'Capacity sources',
                 'Native filesystem readings',
                 array(
-                array('Filesystem capacity',isset( $disk['limit'] )?self::bytes( $disk['limit'] ):$na,'Mounted filesystem'),
-                array('Available bytes',isset( $disk['limit'],$disk['used'] )?self::bytes( $disk['limit']-$disk['used'] ):$na,'Reported available to PHP'),
-                array('Unavailable capacity',isset( $disk['used'] )?self::bytes( $disk['used'] ):$na,'Capacity minus available bytes; may include reservations'),
-                array('Account disk quota',$na,'Hosting account · not collected'),array('Account inode quota',$na,'Hosting account · not collected'),
-                array('Filesystem inode count',$na,'Mounted filesystem · not collected'),),
+                array('Filesystem capacity',isset( $disk['limit'] )?self::bytes( $disk['limit'] ):$na,'Mounted filesystem','mono'),
+                array('Available bytes',isset( $disk['limit'],$disk['used'] )?self::bytes( $disk['limit']-$disk['used'] ):$na,'Reported available to PHP','mono'),
+                array('Unavailable capacity',isset( $disk['used'] )?self::bytes( $disk['used'] ):$na,'Capacity minus available bytes; may include reservations','mono'),
+                array('Account disk quota',$na,'Hosting account · not collected','muted_pill'),array('Account inode quota',$na,'Hosting account · not collected','muted_pill'),
+                array('Filesystem inode count',$na,'Mounted filesystem · not collected','muted_pill'),),
                 'Filesystem capacity is not the storage allowance in your hosting plan.'
             );
             ?>
@@ -1113,8 +1284,13 @@ $backend=__( 'Not verified', 'site-internals' ); }
             <?php
             $survey=$s['survey']??null;
             $labels=array('uploads'=>'Media uploads','backups'=>'Recognized backups (Updraft)','plugins'=>'Plugins','cache'=>'File caches','themes'=>'Themes','logs'=>'Recognized debug log','core_admin'=>'WordPress admin files','core_includes'=>'WordPress includes');
+            $root_paths=array('wp-content/uploads','wp-content/updraft','wp-content/plugins','wp-content/cache','wp-content/themes','wp-content/debug.log','wp-admin','wp-includes');
             ?>
-            <section class="panel wpi-infra-list" id="wpi-infra-storage-survey" data-survey-time="<?php self::e( $survey?($s['time']??''):'' ); ?>"><div class="wpi-infra-section-head"><h3><?php self::e( __( 'WordPress storage breakdown', 'site-internals' ) ); ?></h3><p><?php self::e( $survey?__( 'Last manual survey:', 'site-internals' ).' '.DateDisplay::format( $s['time']??null ):__( 'Bounded inventory · separate from host quota', 'site-internals' ) ); ?></p></div>
+            <section class="panel wpi-infra-list" id="wpi-infra-storage-survey" data-survey-time="<?php self::e( $survey?($s['time']??''):'' ); ?>"><div class="wpi-infra-section-head wpi-infra-survey-head"><div><h3><?php self::e( __( 'WordPress storage breakdown', 'site-internals' ) ); ?></h3><p><?php self::e( $survey?__( 'Last manual survey:', 'site-internals' ).' '.DateDisplay::format( $s['time']??null ):__( 'Bounded inventory · separate from host quota', 'site-internals' ) ); ?></p></div>
+                <?php
+                if ($s) :
+?>
+<button type="submit" class="wpi-infra-secondary wpi-infra-measure-btn<?php echo $survey?'':' is-accent'; ?>" form="wpi-infra-refresh" name="wpi_infra_action" value="storage"><?php self::e( $survey?__( 'Re-measure storage', 'site-internals' ):__( 'Measure storage', 'site-internals' ) ); ?></button><?php endif; ?></div>
                 <?php
                 if ($survey && !empty( $survey['categories'] )) :
                     $max=1;
@@ -1146,12 +1322,8 @@ $v=$valid?$r['bytes']:0;
                 <?php
                 else :
 ?>
-<div class="wpi-infra-empty"><?php self::e( TextCatalog::get( $survey&&!empty( $survey['restricted'] )?'Shared multisite directories are excluded.':'No storage survey collected. Measure selected WordPress directories on demand.' ) ); ?></div><?php endif; ?>
+<div class="wpi-infra-empty"><div><?php self::e( TextCatalog::get( $survey&&!empty( $survey['restricted'] )?'Shared multisite directories are excluded.':'No storage survey collected. Measure selected WordPress directories on demand.' ) ); ?></div><?php if (empty( $survey['restricted'] )) : ?><div class="wpi-infra-dir-chips"><?php foreach ($root_paths as $rp) { self::pill( $rp,'muted',true ); } ?></div><?php endif; ?></div><?php endif; ?>
                 <p class="wpi-infra-note"><?php self::e( __( 'Logical file sizes only, not allocated disk blocks. No symlink traversal, file contents, or account-wide inode claims. Database storage is available separately in Database diagnostics. The survey is not repeated by live refresh.', 'site-internals' ) ); ?></p>
-                <?php
-                if ($s) :
-?>
-<button type="submit" class="wpi-infra-secondary" form="wpi-infra-refresh" name="wpi_infra_action" value="storage"><?php self::e( __( 'Measure storage', 'site-internals' ) ); ?></button><?php endif; ?>
             </section>
             <?php
             self::detail(
@@ -1168,6 +1340,14 @@ $v=$valid?$r['bytes']:0;
             break;
         case 'limits':
             self::head( $id,'Account resource limits',__( 'Not collected', 'site-internals' ) );
+            self::kpi_strip(
+                array(
+                    array(__( 'Logical CPUs', 'site-internals' ),isset( $s['cores'] )?self::num( $s['cores'] ):$na,__( 'Visible OS (not quota)', 'site-internals' ),false,!isset( $s['cores'] )),
+                    array(__( 'Cgroup memory', 'site-internals' ),self::metric( $s,$cg_mem ),__( 'Current cgroup reading', 'site-internals' ),false,!isset( $cg_mem['used'] )),
+                    array(__( 'Cgroup tasks', 'site-internals' ),self::metric( $s,$pids,'count' ),__( 'PIDs controller count', 'site-internals' ),false,!isset( $pids['used'] )),
+                    array(__( 'Throttled periods', 'site-internals' ),isset( $s['throttles'] )?self::num( $s['throttles'] ):$na,__( 'Cumulative cgroup counter', 'site-internals' ),false,!isset( $s['throttles'] )),
+                )
+            );
             self::detail(
                 'limits-cpu',
                 'Native CPU and memory',
@@ -1213,6 +1393,7 @@ $v=$valid?$r['bytes']:0;
         case 'cache':
             self::head( $id,'Read-only service monitoring',__( 'Configured services', 'site-internals' ) );
             self::cache_workspace( $s,$cache,$redis_service,$memcached_service );
+            echo '<div class="wpi-cache-groups-grid">';
             self::detail(
                 'object-cache',
                 'WordPress object cache',
@@ -1224,7 +1405,9 @@ $v=$valid?$r['bytes']:0;
                 array('PhpRedis extension',self::bool( $s,$cache['redis']??null,'Loaded','Not loaded' ),'Client availability does not establish server availability.','PHP runtime'),
                 array('Predis class',self::bool( $s,$cache['predis']??null,'Loaded','Not loaded' ),'A loaded client class is evidence of client availability only.','PHP runtime'),
                 array('Recognized active integrations',$integration,'Known active plugin identities are clues, not a verified cache backend.','WordPress'),
-                array('Service connection',$backend,'The service cards verify independent authorized connections; they do not prove which backend WordPress uses.','Configured service'),)
+                array('Service connection',$backend,'The service cards verify independent authorized connections; they do not prove which backend WordPress uses.','Configured service'),),
+                false,
+                true
             );
             self::detail(
                 'other-cache',
@@ -1236,8 +1419,11 @@ $v=$valid?$r['bytes']:0;
                 array('Memcache extension',self::bool( $s,$cache['memcache']??null,'Loaded','Not loaded' ),'No server connection verified.','PHP runtime'),
                 array('APCu memory',self::metric( $s,$cache['apcu_memory']??null ),'Only permitted shared-memory statistics, no cache keys.','APCu instance'),
                 array('APCu entries',isset( $cache['apcu_entries'] )?self::num( $cache['apcu_entries'] ):$na,'Reported count, not site-specific.','APCu instance'),
-                array('Page cache',$backend,'Integration and externally observed cache behavior require separate evidence.','Website'),)
+                array('Page cache',$backend,'Integration and externally observed cache behavior require separate evidence.','Website'),),
+                false,
+                true
             );
+            echo '</div>';
             ?>
             <p class="wpi-infra-foot"><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=integrations' ) ); ?>"><?php self::e( __( 'Configure connections in Settings → Integrations', 'site-internals' ) ); ?></a></p>
             <?php
@@ -1246,6 +1432,40 @@ $v=$valid?$r['bytes']:0;
             break;
         case 'network':
             self::head( $id,'Scope',$scope );
+            self::kpi_strip(
+                array(
+                    array(__( 'Web server', 'site-internals' ),self::text( $s,$s['web']??null ),__( 'Reported for this request', 'site-internals' ),true,empty( $s['web'] )),
+                    array(__( 'PHP version', 'site-internals' ),self::text( $s,$s['php']??null ),__( 'Current PHP runtime', 'site-internals' ),true,empty( $s['php'] )),
+                    array(__( 'PHP handler', 'site-internals' ),self::text( $s,$s['sapi']??null ),__( 'Server API reported by PHP', 'site-internals' ),true,empty( $s['sapi'] )),
+                    array(__( 'Platform', 'site-internals' ),$platform,__( 'Visible OS & container', 'site-internals' ),true,empty( $s )),
+                )
+            );
+            echo '<div class="wpi-cache-groups-grid">';
+            self::detail(
+                'network',
+                'Network counters',
+                'network',
+                array(array('Receive',$rx),array('Send',$tx)),
+                array(
+                array('Network receive rate',$rx,'Short interval aggregate of visible non-loopback interfaces; virtual interfaces may overlap.','Visible network namespace'),
+                array('Network send rate',$tx,'Not website-specific; no interface identities retained.','Visible network namespace'),
+                array('Account bandwidth quota',$na,'Requires a permitted account-level source.','Hosting account'),),
+                true,
+                true
+            );
+            self::detail(
+                'services',
+                'Service visibility',
+                'shield',
+                array(array('Database',$s?__( 'WordPress running', 'site-internals' ):$na),array('Cache',$backend)),
+                array(
+                array('Database',$s?__( 'WordPress running', 'site-internals' ):$na,'No extra database connectivity test in this module.','WordPress'),
+                array('Object cache',$backend,'No arbitrary network probing.','Configured service'),
+                array('Other services',$backend,'No broad port scanning.','Host'),),
+                true,
+                true
+            );
+            echo '</div>';
             self::detail(
                 'runtime',
                 'Web server and runtime',
@@ -1256,27 +1476,7 @@ $v=$valid?$r['bytes']:0;
                 array('PHP version',self::text( $s,$s['php']??null ),'Current PHP runtime.','PHP'),
                 array('PHP handler',self::text( $s,$s['sapi']??null ),'Server API reported by PHP.','PHP'),
                 array('Hosting environment',$platform,'Visible OS and optional cgroup, not inferred hosting plan.','Host / container'),),
-                true
-            );
-            self::detail(
-                'network',
-                'Network counters',
-                'network',
-                array(array('Receive',$rx),array('Send',$tx)),
-                array(
-                array('Network receive rate',$rx,'Short interval aggregate of visible non-loopback interfaces; virtual interfaces may overlap.','Visible network namespace'),
-                array('Network send rate',$tx,'Not website-specific; no interface identities retained.','Visible network namespace'),
-                array('Account bandwidth quota',$na,'Requires a permitted account-level source.','Hosting account'),)
-            );
-            self::detail(
-                'services',
-                'Service visibility',
-                'shield',
-                array(array('Database',$s?__( 'WordPress running', 'site-internals' ):$na),array('Cache',$backend)),
-                array(
-                array('Database',$s?__( 'WordPress running', 'site-internals' ):$na,'No extra database connectivity test in this module.','WordPress'),
-                array('Object cache',$backend,'No arbitrary network probing.','Configured service'),
-                array('Other services',$backend,'No broad port scanning.','Host'),)
+                false
             );
             break;
         case 'history':
@@ -1295,16 +1495,23 @@ $v=$valid?$r['bytes']:0;
             );
                 ?>
                 </p></section>
+                <section class="panel wpi-infra-list"><div class="wpi-infra-section-head"><h3><?php self::e( TextCatalog::get( 'Monitoring policy' ) ); ?></h3><?php self::pill( TextCatalog::get( 'Read-only' ),'muted' ); ?></div>
+                <div class="wpi-infra-policy-grid">
+                    <div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Default mode' ) ); ?></span><strong><?php self::e( __( 'Live view enabled by default', 'site-internals' ) ); ?></strong></div>
+                    <div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Live sampling' ) ); ?></span><strong><?php self::e( __( 'Personal duration · visible dashboard only', 'site-internals' ) ); ?></strong></div>
+                    <div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Historical collection' ) ); ?></span><strong><?php self::e( __( 'No server persistence', 'site-internals' ) ); ?></strong></div>
+                    <div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Unavailable readings' ) ); ?></span><strong><?php self::e( __( 'Gaps, not zero', 'site-internals' ) ); ?></strong></div>
+                    <div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Retention' ) ); ?></span><strong><?php
+                    self::e(
+                        sprintf(
+                        /* translators: %d: configured number of session-only chart samples. */
+                            __( '%d browser-page samples', 'site-internals' ),
+                            self::$trend_samples
+                        )
+                    );
+                    ?></strong></div>
+                </div></section>
                 <?php
-            self::list_panel(
-                'Monitoring policy',
-                'Read-only',
-                array(array('Default mode',__( 'Live view enabled by default', 'site-internals' )),array('Live sampling',__( 'Personal duration · visible dashboard only', 'site-internals' )),array('Historical collection',__( 'No server persistence', 'site-internals' )),array('Unavailable readings',__( 'Gaps, not zero', 'site-internals' )),array('Retention',sprintf(
-                /* translators: %d: configured number of session-only chart samples. */
-                    __( '%d browser-page samples', 'site-internals' ),
-                    self::$trend_samples
-                ),),)
-            );
             break;
         }
     }
@@ -1337,6 +1544,54 @@ $selected='storage';
     }
 
     /**
+     * Compact live micro-badges for each of the 7 sidebar categories.
+     *
+     * @param array $data Snapshot data.
+     * @return array
+     */
+    private static function sidebar_badges(array $data): array
+    {
+        $cpu=self::cpu( $data );
+        $mem=self::mem( $data );
+        $disk=$data['disk']??null;
+        $pids=$data['cg_processes']??null;
+        $cache=$data['cache']??array();
+        $redis=$cache['services']['redis']??array();
+        $memcached=$cache['services']['memcached']??array();
+        $cache_label='';
+        $cache_tone='muted';
+        if ($data) {
+            $r_status=self::cache_status( $redis );
+            $m_status=self::cache_status( $memcached );
+            if (__( 'Connected', 'site-internals' ) === $r_status || __( 'Connected', 'site-internals' ) === $m_status) {
+                $cache_label=__( 'Connected', 'site-internals' );
+                $cache_tone='success';
+            } elseif (!empty( $cache['op_status_reported'] ) && !empty( $cache['opcache'] )) {
+                $cache_label=__( 'OPcache', 'site-internals' );
+                $cache_tone='success';
+            } else {
+                $cache_label=__( 'Review', 'site-internals' );
+            }
+        }
+        $web=isset( $data['web'] ) && is_string( $data['web'] ) ? strtolower( strtok( $data['web'],' /' ) ) : '';
+        $php=isset( $data['php'] ) && is_string( $data['php'] ) ? implode( '.',array_slice( explode( '.',$data['php'] ),0,2 ) ) : '';
+        $network_badge=$web && $php ? $web.' · '.$php : ($php ? 'PHP '.$php : '');
+        $cpu_pct=isset( $cpu['percent'] ) && is_numeric( $cpu['percent'] ) ? (float) $cpu['percent'] : null;
+        $mem_pct=isset( $mem['percent'] ) && is_numeric( $mem['percent'] ) ? (float) $mem['percent'] : null;
+        $disk_pct=isset( $disk['percent'] ) && is_numeric( $disk['percent'] ) ? (float) $disk['percent'] : null;
+        $limits_badge=isset( $pids['used'] ) ? self::num( $pids['used'] ).' '.__( 'tasks', 'site-internals' ) : (isset( $data['cores'] ) ? self::num( $data['cores'] ).' '.__( 'CPU', 'site-internals' ) : '');
+        return array(
+            'overview'=>array(null !== $mem_pct?self::num( $mem_pct ).'% '.__( 'RAM', 'site-internals' ):'',null !== $mem_pct?'orange':'muted',false),
+            'system'=>array(null !== $cpu_pct?self::num( $cpu_pct ).'% '.__( 'CPU', 'site-internals' ):'',null !== $cpu_pct && $cpu_pct>=80?'danger':'muted',false),
+            'storage'=>array(null !== $disk_pct?self::num( $disk_pct ).'%':'',null !== $disk_pct?'orange':'muted',false),
+            'limits'=>array($limits_badge,'muted',false),
+            'cache'=>array($cache_label,$cache_tone,false),
+            'network'=>array($network_badge,'muted',true),
+            'history'=>array(($data?1:0).'/'.self::$trend_samples,'muted',false),
+        );
+    }
+
+    /**
      * Public rendering helper also used by isolated fixture tests; no request-driven data injection.
      *
      * @param array  $data Data.
@@ -1349,6 +1604,7 @@ $selected='storage';
         $prefs=MonitoringPreferences::normalize( $prefs );
         self::$missing_open=$prefs['missing_open'];
         self::$trend_samples=$prefs['infrastructure_trend_samples'];
+        $badges=self::sidebar_badges( $data );
         ?>
         <section class="panel wpi-infra-header" aria-labelledby="wpi-infra-heading">
         <div class="wpi-infra-head-copy"><?php self::icon( 'server' ); ?><div><h2 id="wpi-infra-heading"><?php self::e( __( 'Infrastructure', 'site-internals' ) ); ?></h2><p class="wpi-muted"><?php self::e( __( 'Understand hosting resources, capacity and existing services.', 'site-internals' ) ); ?></p></div></div>
@@ -1357,12 +1613,12 @@ $selected='storage';
 ?>
 <div class="wpi-infra-controls"><form id="wpi-infra-refresh" class="wpi-infra-actions" method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>" data-sample-url="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-interval="<?php self::e( $prefs['interval'] ); ?>" data-live-default="<?php self::e( $prefs['live']?'1':'0' ); ?>" data-trend-samples="<?php self::e( $prefs['infrastructure_trend_samples'] ); ?>">
         <?php wp_nonce_field( 'wpi_infra_snapshot','wpi_infra_nonce',false ); ?><input type="hidden" name="wpi_infra_section" value="<?php self::e( $selected ); ?>">
-        <label class="wpi-infra-live" hidden><input type="checkbox" id="wpi-infra-live"
+        <label class="wpi-infra-live<?php echo $prefs['live']?' is-active':''; ?>" hidden><input type="checkbox" id="wpi-infra-live"
         <?php
         if ($prefs['live']) {
 echo ' checked';}
 ?>
-><?php self::e( __( 'Live view', 'site-internals' ) ); ?></label>
+><span class="wpi-infra-status-dot<?php echo $prefs['live']?' is-active':''; ?>" id="wpi-infra-status-dot" aria-hidden="true"></span><span id="wpi-infra-live-label-text"><?php self::e( __( 'Live view', 'site-internals' ) ); ?></span></label>
         <details id="wpi-infra-interval" class="wpi-infra-quick-duration" hidden><summary aria-label="<?php self::e( __( 'Change refresh interval', 'site-internals' ) ); ?>"><span id="wpi-infra-interval-label"><?php self::e( InfrastructureSettings::duration_text( $prefs['interval'] ) ); ?></span><span class="wpi-infra-chevron" aria-hidden="true"></span></summary>
             <div class="wpi-infra-quick-pop"><strong><?php self::e( __( 'Custom refresh interval', 'site-internals' ) ); ?></strong><?php InfrastructureSettings::duration( $prefs['interval'],'wpi-infra-duration' ); ?>
             <p class="wpi-infra-duration-help" id="wpi-infra-duration-help" aria-live="polite"><?php self::e( __( 'Minimum interval: 1 second', 'site-internals' ) ); ?></p>
@@ -1370,7 +1626,7 @@ echo ' checked';}
         </details>
         <button type="submit" name="wpi_infra_action" value="refresh" class="primary"><?php self::icon( 'refresh' ); ?><?php self::e( __( 'Refresh information', 'site-internals' ) ); ?></button>
         <a class="wpi-infra-settings-link" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings' ) ); ?>" aria-label="<?php self::e( __( 'Infrastructure settings', 'site-internals' ) ); ?>" title="<?php self::e( __( 'Infrastructure settings', 'site-internals' ) ); ?>"><?php self::icon( 'settings' ); ?></a></form>
-        <div class="wpi-infra-session-status"><span class="wpi-infra-status-dot" id="wpi-infra-status-dot" aria-hidden="true"></span><span id="wpi-infra-live-status" role="status"><?php self::e( __( 'Manual refresh available', 'site-internals' ) ); ?></span></div></div><?php endif; ?></section>
+        <div class="wpi-infra-session-status"><span id="wpi-infra-live-status" role="status"><?php self::e( __( 'Manual refresh available', 'site-internals' ) ); ?></span></div></div><?php endif; ?></section>
         <?php
         if (!$allowed) :
 ?>
@@ -1389,11 +1645,20 @@ if ($selected===$id) {
 echo ' checked';}
 ?>
 ><?php endforeach; ?>
-        <div class="wpi-infra-layout"><div class="wpi-infra-categories">
+        <div class="wpi-infra-layout"><div class="wpi-infra-categories"><div class="wpi-infra-sidebar-head"><span><?php self::e( __( 'Categories', 'site-internals' ) ); ?></span><span><?php
+        self::e(
+            sprintf(
+                /* translators: %d: number of infrastructure category views. */
+                __( '%d views', 'site-internals' ),
+                count( self::SECTIONS )
+            )
+        );
+        ?></span></div>
         <?php
         foreach (self::SECTIONS as $id=>$d) :
+            $b=$badges[$id]??array('','muted',false);
 ?>
-<label class="wpi-infra-category" for="wpi-infra-select-<?php self::e( $id ); ?>"><?php self::icon( $d[2] ); ?><span><strong><?php self::e( TextCatalog::get( $d[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $d[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></label><?php endforeach; ?></div>
+<label class="wpi-infra-category" for="wpi-infra-select-<?php self::e( $id ); ?>"><?php self::icon( $d[2] ); ?><span class="wpi-infra-cat-copy"><strong><?php self::e( TextCatalog::get( $d[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $d[1] ) ); ?></small></span><span class="wpi-infra-pill wpi-infra-nav-badge" data-infra-badge="<?php self::e( $id ); ?>" data-tone="<?php echo esc_attr( $b[1] ); ?>"<?php echo $b[2]?' data-mono="1"':''; ?><?php echo '' === $b[0]?' hidden':''; ?>><?php self::e( $b[0] ); ?></span></label><?php endforeach; ?></div>
         <?php self::panes( $data,$prefs ); ?></div></fieldset>
         <?php self::snapshot( $data ); ?>
         <div class="wpi-infra-bottom"><span id="wpi-infra-fast-time"><?php self::e( __( 'Live compute sample:', 'site-internals' ).' '.(isset( $data['time'] )?DateDisplay::format( $data['time'] ):__( 'Not measured', 'site-internals' )) ); ?></span><span><?php self::e( __( 'Read-only · No shell access · No stored measurements', 'site-internals' ) ); ?></span></div>
@@ -1429,8 +1694,9 @@ echo ' checked';}
     {
         $cpu=self::cpu( $data );
 $mem=self::mem( $data );
+        $badges=self::sidebar_badges( $data );
         ?>
-        <span class="wpi-infra-snapshot" id="wpi-infra-snapshot" data-time="<?php self::e( $data['time']??'' ); ?>" data-time-label="<?php self::e( DateDisplay::format( $data['time']??null ) ); ?>" data-clock-label="<?php self::e( DateDisplay::clock( $data['time']??null ) ); ?>" data-cpu="<?php self::e( $cpu['percent']??'' ); ?>" data-cpu-scope="<?php self::e( $cpu['scope']??'' ); ?>" data-memory="<?php self::e( $mem['percent']??'' ); ?>" data-memory-scope="<?php self::e( $mem['scope']??'' ); ?>"><?php self::e( $data?__( 'Detailed snapshot:', 'site-internals' ).' '.DateDisplay::format( $data['time'] ):__( 'No snapshot loaded', 'site-internals' ) ); ?></span>
+        <span class="wpi-infra-snapshot" id="wpi-infra-snapshot" data-time="<?php self::e( $data['time']??'' ); ?>" data-time-label="<?php self::e( DateDisplay::format( $data['time']??null ) ); ?>" data-clock-label="<?php self::e( DateDisplay::clock( $data['time']??null ) ); ?>" data-cpu="<?php self::e( $cpu['percent']??'' ); ?>" data-cpu-scope="<?php self::e( $cpu['scope']??'' ); ?>" data-memory="<?php self::e( $mem['percent']??'' ); ?>" data-memory-scope="<?php self::e( $mem['scope']??'' ); ?>" data-badge-overview="<?php self::e( $badges['overview'][0] ); ?>" data-badge-overview-tone="<?php self::e( $badges['overview'][1] ); ?>" data-badge-system="<?php self::e( $badges['system'][0] ); ?>" data-badge-system-tone="<?php self::e( $badges['system'][1] ); ?>" data-badge-storage="<?php self::e( $badges['storage'][0] ); ?>" data-badge-storage-tone="<?php self::e( $badges['storage'][1] ); ?>" data-badge-limits="<?php self::e( $badges['limits'][0] ); ?>" data-badge-cache="<?php self::e( $badges['cache'][0] ); ?>" data-badge-cache-tone="<?php self::e( $badges['cache'][1] ); ?>" data-badge-network="<?php self::e( $badges['network'][0] ); ?>"><?php self::e( $data?__( 'Detailed snapshot:', 'site-internals' ).' '.DateDisplay::format( $data['time'] ):__( 'No snapshot loaded', 'site-internals' ) ); ?></span>
         <?php
     }
 
