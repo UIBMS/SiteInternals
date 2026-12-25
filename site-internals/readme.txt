@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.132
+Stable tag: 0.0.133
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,12 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.133 =
+* Redesign WordPress Diagnostics (`wpi_view=core`) with exact UIBMS design tokens (`shape=sharp`, `--radius: 0px`, lighter grey card surfaces, matching `--shadow`, black links, and monospace file/folder labels).
+* Upgrade top summary into 4 equal-size scannable cards (`Check coverage` segmented status bar, `Needs attention` with flagged check names, `Not verified` with blocker context, and `Latest scan` stage bar + `Details` comparison toggle) with instant sidebar filtering.
+* Add peer sub-tabs (`Checks`, `Baseline Diagnostics`, `Saved History`), sticky sidebar with `Security` floated first and quick status filter chips, balanced 2/3/4-column uniform measurement cards with click-anywhere explanation accordions (no label or arrow), group summary pills, and an expand/collapse-all toggle.
+* Fix double dropdown arrows on core select controls, duplicate `Finished` status text, stray amber border pipe in warning headings, duplicate CVE labels in advisory rows, and inconsistent `constant`/`constants` wording.
 
 = 0.0.132 =
 * Recognize independently verified native SQL, custom table and strict binary-data operations; preserve raw evidence and historical scores (model 3.5).

@@ -147,7 +147,7 @@ $pair=array('Enabled','Disabled');
                 } elseif (in_array( $key,array('file_modifications_allowed'),true )) {
 $pair=array('Permitted','Not permitted');
                 } elseif ('file_editor_disabled' === $key) {
-$pair=array('Disabled by constants','Not disabled by constants');
+$pair=array('Disabled by constant','Not disabled by constant');
                 } elseif ('file_modifications_disabled' === $key) {
 $pair=array('Disabled by constant','Not disabled by constant');
                 } elseif ('automatic_updater_disabled' === $key||'fatal_handler_disabled' === $key) {

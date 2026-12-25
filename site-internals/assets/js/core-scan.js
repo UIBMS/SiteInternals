@@ -79,10 +79,21 @@ function wpiInitDiagnosticSearch() {
     if(!search||!input||!empty)return;
     const labels=[...workspace.querySelectorAll('.wpi-diagnostic-item')];
     const headings=[...workspace.querySelectorAll('.wpi-diagnostic-area')];
+    const chips=[...workspace.querySelectorAll('[data-status-filter]')];
+    const kpiButtons=[...document.querySelectorAll('[data-kpi-filter]')];
+    let statusFilter='all';
     const findRadio=label=>document.getElementById(label.htmlFor);
+    const syncStatusUI=()=>{
+        for(const chip of chips)chip.setAttribute('aria-pressed',chip.dataset.statusFilter===statusFilter?'true':'false');
+        for(const kpi of kpiButtons)kpi.dataset.active=kpi.dataset.kpiFilter===statusFilter?'true':'false';
+    };
     const filter=()=>{
         const query=input.value.trim().toLocaleLowerCase();
-        const matches=labels.filter(label=>(label.textContent+' '+label.dataset.area).toLocaleLowerCase().includes(query));
+        const matches=labels.filter(label=>{
+            const okText=(label.textContent+' '+label.dataset.area).toLocaleLowerCase().includes(query);
+            const okStatus=statusFilter==='all'||label.dataset.status===statusFilter;
+            return okText&&okStatus;
+        });
         const matched=new Set(matches);
         for(const label of labels){
             label.hidden=!matched.has(label);
@@ -102,7 +113,27 @@ function wpiInitDiagnosticSearch() {
             const first=findRadio(matches[0]);if(first)first.checked=true;
         }
         empty.hidden=matches.length!==0;
+        syncStatusUI();
     };
+    for(const chip of chips){
+        chip.addEventListener('click',()=>{statusFilter=chip.dataset.statusFilter||'all';filter();});
+    }
+    for(const kpi of kpiButtons){
+        kpi.addEventListener('click',()=>{statusFilter=kpi.dataset.kpiFilter||'all';filter();});
+    }
+    // Wire Expand / Collapse all explanations toggle inside each pane.
+    for(const btn of workspace.querySelectorAll('.wpi-core-toggle-all')){
+        const pane=btn.closest('.wpi-diagnostic-pane');
+        if(!pane)continue;
+        btn.hidden=false;
+        btn.addEventListener('click',()=>{
+            const cards=[...pane.querySelectorAll('details.wpi-core-card')];
+            if(!cards.length)return;
+            const shouldOpen=cards.some(d=>!d.open);
+            for(const d of cards)d.open=shouldOpen;
+            btn.textContent=shouldOpen?'Collapse all explanations':'Expand all explanations';
+        });
+    }
     // Native radio focus can scroll to the hidden input. Anchor only explicit category selection.
     let pendingAnchor=0;
     const anchor=()=>{
@@ -292,6 +323,29 @@ function wpiInitCoreBaseline(){
     collapse.addEventListener('click',()=>rows.forEach(row=>{row.open=false;}));
     toolbar.dataset.ready='1';toolbar.hidden=false;
 }
-function wpiInitCorePage(){wpiInitCoreBaseline();wpiInitCoreControls();wpiInitDiagnosticSearch();return wpiInitCoreSession();}
+function wpiInitCoreSubtabs(){
+    'use strict';
+    const nav=document.querySelector('.wpi-core-subtabs');
+    if(!nav||nav.dataset.ready)return;
+    const workspace=document.querySelector('#wpi-diagnostic-workspace');
+    const baseline=document.querySelector('#wpi-core-baseline');
+    const reports=[...document.querySelectorAll('#wpi-core-report, #wpi-core-history')];
+    const buttons=[...nav.querySelectorAll('[data-core-subtab]')];
+    if(!workspace||!buttons.length)return;
+    const hasReports=reports.length>0;
+    const reportsBtn=buttons.find(b=>b.dataset.coreSubtab==='reports');
+    if(reportsBtn&&!hasReports)reportsBtn.hidden=true;
+    const params=new URLSearchParams(location.search);
+    const initial=hasReports&&(params.has('wpi_detail')||params.has('wpi_history'))?'reports':(location.hash==='#wpi-core-baseline'?'baseline':'checks');
+    const setTab=tab=>{
+        for(const b of buttons)b.setAttribute('aria-selected',b.dataset.coreSubtab===tab?'true':'false');
+        workspace.dataset.coreTabHidden=tab==='checks'?'0':'1';
+        if(baseline)baseline.dataset.coreTabHidden=tab==='baseline'?'0':'1';
+        for(const r of reports)r.dataset.coreTabHidden=tab==='reports'?'0':'1';
+    };
+    for(const b of buttons)b.addEventListener('click',()=>setTab(b.dataset.coreSubtab));
+    nav.dataset.ready='1';nav.hidden=false;setTab(initial);
+}
+function wpiInitCorePage(){wpiInitCoreBaseline();wpiInitCoreControls();wpiInitDiagnosticSearch();wpiInitCoreSubtabs();return wpiInitCoreSession();}
 if(window.wpiNavigation)window.wpiNavigation.register('core',wpiInitCorePage);
 else wpiInitCorePage();
