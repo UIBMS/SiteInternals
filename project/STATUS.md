@@ -13,12 +13,15 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Software commits | [PR #409](https://github.com/UIBMS/SiteInternals/pull/409) merged at `969a8a7f694924a3d0a5628482eddbe11cfb3157`. |
 | Applicable validation | Changed PHP syntax and focused Automation state and settings markup checks passed locally on PHP 7.4 and 8.4. The 960-entry ZIP matched the reviewed source. |
 | Live demo | [v0.0.138 deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51843700672/job/160280159844) passed on 2026-12-25. Cleanup promotion remains held. |
+| Current owner review | [INF-01 v0.0.142 draft PR #411](https://github.com/UIBMS/SiteInternals/pull/411) — hierarchical cgroup v2 limits and repaired fixtures, locally validated, not merged or deployed. [Current handover](handovers/INF-01-2026-12-26.md) |
 | Latest software handover | [CFG-06](handovers/CFG-06-2026-12-26.md) |
 | Current Plugin Inspector work | Model 3.5 retains 30/30/10/10/10/10 weights and penalties, preserves prior model 3.4 history, independently proves exact native DB/binary exceptions while retaining raw evidence, explicit rated weight, streamed source verification and private JSONL recovery; findings not stored in MySQL. Historical grades require explicit reinspection. Complete runtime/cross-version/dataflow coverage not claimed. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-07 (Optimizer and Security settings audit). Manual Plugin Check and demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
+| Next proposed original milestone | INF-01 owner review before merge. Recurring cleanup stopped by owner; do not resume CFG-07 or reactivate its schedule. Manual Plugin Check and demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- INF-01 v0.0.142 is a reviewed-source candidate only; [PR #411](https://github.com/UIBMS/SiteInternals/pull/411) remains open for Revaz. Main and demo versions above are unchanged at the candidate checkpoint. Local PHP 7.4/8.4 checks and exact ZIP comparison passed. No CI, deployment or live changes. [Handover](handovers/INF-01-2026-12-26.md).
 
 - CFG-06 v0.0.141 aligns the existing Automation settings forms with the scheduler and persisted state validation. The default interval remains 24 hours within the existing 1–168 hour range. Warnings and critical findings remain the default severity. [Handover](handovers/CFG-06-2026-12-26.md).
 
