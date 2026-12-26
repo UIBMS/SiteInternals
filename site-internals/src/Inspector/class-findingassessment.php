@@ -91,10 +91,10 @@ return 'security';
 return 'performance';
         }
         // Formatting/style observations belong to conventions, not WordPress API compliance.
-        if (preg_match( '/NamingConventions|FileName|LineLength|Formatting|Whitespace|WhiteSpace|Commenting|Documentation|Spacing|Indentation|MixedIndexes|MixedKeyTypes|ByteOrderMark|DisallowShortOpenTag|DisallowAlternativePHPTags|CodeAnalysis\.Heredoc|CodeAnalysis\.ShortURL/i',$code )) {
+        if (preg_match( '/NamingConventions|FileName|LineLength|Formatting|Whitespace|WhiteSpace|Commenting|Documentation|Spacing|Indentation|MixedIndexes|MixedKeyTypes|ByteOrderMark|DisallowShortOpenTag|DisallowAlternativePHPTags|CodeAnalysis\.Heredoc|CodeAnalysis\.ShortURL|EmbeddedPhp/i',$code )) {
 return 'conventions';
         }
-        if (preg_match( '/^(?:PEAR\.Functions\.FunctionCallSignature\.(?:SpaceAfterOpenBracket|SpaceBeforeCloseBracket)|Squiz\.ControlStructures\.ControlSignature\.(?:SpaceAfterKeyword|SpaceAfterCloseParenthesis|NewlineAfterOpenBrace|SpaceAfterCloseBrace)|Squiz\.Functions\.MultiLineFunctionDeclaration\.ContentAfterBrace|Universal\.Arrays\.DisallowShortArraySyntax\.Found|WordPress\.PHP\.YodaConditions\.NotYoda|Generic\.ControlStructures\.InlineControlStructure\.NotAllowed)$/D',$code )) {
+        if (preg_match( '/^(?:PEAR\.Functions\.FunctionCallSignature\.|Squiz\.ControlStructures\.ControlSignature\.|Squiz\.Functions\.MultiLineFunctionDeclaration\.|Universal\.Arrays\.DisallowShortArraySyntax\.Found$|WordPress\.PHP\.YodaConditions\.NotYoda$|Generic\.ControlStructures\.InlineControlStructure\.NotAllowed$)/',$code )) {
 return 'conventions';
         }
         if (preg_match( '/^UIBMS\.PHP\.|Maintainability|Complexity|Nesting|FunctionLength|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError|DeadCode|DiscourageGoto/i',$code )) {

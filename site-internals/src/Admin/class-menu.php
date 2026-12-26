@@ -22,7 +22,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.145';
+    const VERSION = '0.0.146';
 
     /**
      * Register.

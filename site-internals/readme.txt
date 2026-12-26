@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.145
+Stable tag: 0.0.146
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.146 =
+* Recognize safe unserialize() with explicit allowed_classes => false in Source_Context, route EmbeddedPhp and PEAR FunctionCallSignature sniffs to Coding Conventions, and remove 8 shadowed duplicate keys in EvidenceText.
 
 = 0.0.145 =
 * Introduce Plugin Inspector Model 4.0 fair rating system with codebase size normalization, per-rule diminishing returns, third-party vendor isolation, real critical severity tier, documented phpcs:ignore review relief, readme.txt Requires PHP fallback, broadened contextual proofs, and token-accurate analysis cache checks.

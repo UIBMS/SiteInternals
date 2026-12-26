@@ -100,6 +100,10 @@ $r_vendor = QualityScore::finish( $vendor_job, 1700000000 );
 verify_score( 100 === $r_vendor['score'] && 1 === $r_vendor['vendor_files'] && 2 === $r_vendor['vendor_findings'], 'Third-party vendor libraries do not penalize first-party quality marks' );
 $crit_rows = FindingAssessment::classify( '<?php eval($x);', array( array( 'file' => 'a.php', 'line' => 1, 'column' => 7, 'code' => 'Generic.PHP.ForbiddenFunctions.Found', 'type' => 'error', 'severity' => 7, 'message' => 'The use of function eval() is forbidden', 'profiles' => array( 'plugin_check' ) ) ) );
 verify_score( 'critical' === $crit_rows[0]['level'] && 'security' === $crit_rows[0]['category'], 'Dangerous sinks now resolve to critical security severity' );
+$safe_unser = FindingAssessment::classify( "<?php namespace Demo; @unserialize( \$raw, array( 'allowed_classes' => false, 'max_depth' => 4 ) );", array( array( 'file' => 'a.php', 'line' => 1, 'column' => 24, 'code' => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize', 'type' => 'warning', 'severity' => 5, 'message' => 'unserialize() found.', 'profiles' => array( 'wpcs' ) ) ) );
+verify_score( 'exception' === $safe_unser[0]['status'] && 'informational' === $safe_unser[0]['level'] && 'unserialize_no_classes' === $safe_unser[0]['basis'], 'unserialize() with allowed_classes => false is proven safe even inside namespaces' );
+$unsafe_unser = FindingAssessment::classify( '<?php unserialize( $raw );', array( array( 'file' => 'a.php', 'line' => 1, 'column' => 7, 'code' => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize', 'type' => 'warning', 'severity' => 5, 'message' => 'unserialize() found.', 'profiles' => array( 'wpcs' ) ) ) );
+verify_score( 'review' === $unsafe_unser[0]['status'] && 'critical' === $unsafe_unser[0]['level'], 'Bare unserialize() remains critical security review' );
 foreach ( array(
 	'PEAR.Functions.FunctionCallSignature.SpaceAfterOpenBracket' => 'conventions',
 	'Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace' => 'conventions',

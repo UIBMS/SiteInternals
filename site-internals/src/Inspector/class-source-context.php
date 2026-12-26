@@ -1154,6 +1154,42 @@ final class Source_Context {
 	}
 
 	/**
+	 * Prove unserialize() explicitly disables object instantiation via allowed_classes => false.
+	 *
+	 * @param int $index Scanner token.
+	 * @return string|null Evidence basis.
+	 */
+	private function safe_unserialize_proof( int $index ): ?string {
+		$call = $this->call_at( $index );
+		if ( ! $call || ! $this->possible_global( $call, 'unserialize' ) || 2 !== count( $call['args'] ) ) {
+			return null;
+		}
+		list( $a, $b ) = $call['args'][1];
+		$open          = $a;
+		if ( T_ARRAY === $this->id( $open ) ) {
+			++$open;
+		}
+		if ( ! in_array( $this->parts[ $open ] ?? '', array( '(', '[' ), true ) || ( $this->pairs[ $open ] ?? -1 ) !== $b - 1 ) {
+			return null;
+		}
+		for ( $i = $open + 1; $i < $b - 1; ++$i ) {
+			if ( ( $this->pairs[ $i ] ?? -1 ) > $i ) {
+				$i = $this->pairs[ $i ];
+				continue;
+			}
+			if ( T_CONSTANT_ENCAPSED_STRING === $this->id( $i ) && 'allowed_classes' === self::literal( $this->parts[ $i ] ) && '=>' === ( $this->parts[ $i + 1 ] ?? '' ) ) {
+				$val  = strtolower( $this->parts[ $i + 2 ] ?? '' );
+				$next = $this->parts[ $i + 3 ] ?? '';
+				if ( 'false' === $val && in_array( $next, array( ',', ')', ']' ), true ) ) {
+					return 'unserialize_no_classes';
+				}
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Original finding.
 	 *
 	 * @param array $row Original finding.
@@ -1177,6 +1213,8 @@ final class Source_Context {
 				return $this->prepared_query_proof( $index );
 			case 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode':
 				return $this->binary_unpack_proof( $index );
+			case 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize':
+				return $this->safe_unserialize_proof( $index );
 			case 'WordPress.DB.DirectDatabaseQuery.DirectQuery':
 			case 'WordPress.DB.DirectDatabaseQuery.NoCaching':
 			case 'WordPress.DB.DirectDatabaseQuery.SchemaChange':
