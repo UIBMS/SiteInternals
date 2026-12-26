@@ -566,8 +566,20 @@ final class Source_Context {
 			$this->functions[ $name ] = false;
 			$counts[ $name ]          = ( $counts[ $name ] ?? 0 ) + 1;
 		}
-		if ( $this->qualified_only || $this->uncertain ) {
+		if ( $this->uncertain ) {
 			return;
+		}
+		if ( $this->qualified_only && empty( $this->function_imports ) ) {
+			// Single-namespace files can still prove pure helpers whose return calls are explicitly global (e.g. \esc_html).
+			$namespace_count = 0;
+			foreach ( $this->ids as $token_id ) {
+				if ( T_NAMESPACE === $token_id ) {
+					++$namespace_count;
+				}
+			}
+			if ( 1 !== $namespace_count ) {
+				return;
+			}
 		}
 		$seen = array();
 		foreach ( $this->ids as $i => $id ) {
@@ -637,9 +649,13 @@ final class Source_Context {
 	 */
 	private function escape_kind( ?string $name ): ?string {
 		return array(
-			'esc_html' => 'html',
-			'esc_attr' => 'attr',
-			'esc_url'  => 'url',
+			'esc_html'     => 'html',
+			'esc_textarea' => 'html',
+			'wp_kses_post' => 'html',
+			'absint'       => 'html',
+			'intval'       => 'html',
+			'esc_attr'     => 'attr',
+			'esc_url'      => 'url',
 		)[ $name ] ?? null;
 	}
 
@@ -711,7 +727,7 @@ final class Source_Context {
 				return array( $kind, 'wp_output_context' );
 			}
 			$name = ltrim( $call['name'], '\\' );
-			if ( ! $this->qualified_only && is_string( $this->functions[ $name ] ?? null ) ) {
+			if ( is_string( $this->functions[ $name ] ?? null ) ) {
 				return array( $this->functions[ $name ], 'local_function_return' );
 			}
 			if ( $allow_cross && ! isset( $this->functions[ $name ] ) ) {
@@ -770,9 +786,9 @@ final class Source_Context {
 		}
 		$suffix = self::literal( $this->parts[ $b + 1 ] );
 		$kind   = null;
-		if ( preg_match( '/\A<(p|span|div|strong|em|li|label)>\z/D', $prefix, $matches ) && '</' . $matches[1] . '>' === $suffix ) {
+		if ( preg_match( '/\A<(p|span|div|strong|em|li|label|td|th|h[1-6]|small|code|dd|dt)(?: [a-z][a-z0-9-]*(?:="[a-zA-Z0-9 _:-]*")?)*>\z/D', $prefix, $matches ) && '</' . $matches[1] . '>' === $suffix ) {
 			$kind = 'html';
-		} elseif ( preg_match( '/\A<(a|span|div) (title|aria-label)="\z/D', $prefix, $matches ) && '"></' . $matches[1] . '>' === $suffix ) {
+		} elseif ( preg_match( '/\A<(a|span|div|input|button) (title|aria-label|value|class|placeholder)="\z/D', $prefix, $matches ) && '"></' . $matches[1] . '>' === $suffix ) {
 			$kind = 'attr';
 		} elseif ( '<a href="' === $prefix && '"></a>' === $suffix ) {
 			$kind = 'url';
@@ -819,7 +835,22 @@ final class Source_Context {
 			--$from;
 		}
 		$outer_call = $this->call( $from, $index + 6 );
-		return $outer_call && ! in_array( $this->parts[ $from - 1 ] ?? '', array( '->', '::', '?->' ), true ) && in_array( $this->global_name( $outer_call ), array( 'sanitize_text_field', 'sanitize_textarea_field', 'sanitize_key', 'sanitize_email', 'absint' ), true ) ? 'wp_sanitization_context' : null;
+		$sanitizers = array(
+			'sanitize_text_field',
+			'sanitize_textarea_field',
+			'sanitize_key',
+			'sanitize_email',
+			'sanitize_title',
+			'sanitize_url',
+			'esc_url_raw',
+			'sanitize_file_name',
+			'rest_sanitize_boolean',
+			'wp_kses_post',
+			'absint',
+			'intval',
+			'floatval',
+		);
+		return $outer_call && ! in_array( $this->parts[ $from - 1 ] ?? '', array( '->', '::', '?->' ), true ) && in_array( $this->global_name( $outer_call ), $sanitizers, true ) ? 'wp_sanitization_context' : null;
 	}
 
 	/**
@@ -869,7 +900,22 @@ final class Source_Context {
 	private function negative_guard( int $before, string $name ): ?array {
 		$close = $before - 1;
 		$body  = $this->pairs[ $close ] ?? -1;
-		if ( '}' !== ( $this->parts[ $close ] ?? '' ) || $body < 1 || $close !== $body + 3 || T_RETURN !== $this->id( $body + 1 ) || ';' !== $this->parts[ $body + 2 ] ) {
+		if ( '}' !== ( $this->parts[ $close ] ?? '' ) || $body < 1 || $close < $body + 2 || $close > $body + 32 || ';' !== ( $this->parts[ $close - 1 ] ?? '' ) ) {
+			return null;
+		}
+		$terminates = false;
+		$first_id   = $this->id( $body + 1 );
+		if ( T_RETURN === $first_id ) {
+			$terminates = ( $close === $body + 3 ) || ( $close === $body + 4 && in_array( strtolower( $this->parts[ $body + 2 ] ?? '' ), array( 'false', 'null', '0' ), true ) );
+		} elseif ( T_EXIT === $first_id ) {
+			$terminates = true;
+		} else {
+			$exit_call = $this->call( $body + 1, $close - 1 );
+			if ( $exit_call && in_array( $this->global_name( $exit_call ), array( 'wp_die', 'wp_send_json_error' ), true ) ) {
+				$terminates = true;
+			}
+		}
+		if ( ! $terminates ) {
 			return null;
 		}
 		$condition = $this->pairs[ $body - 1 ] ?? -1;

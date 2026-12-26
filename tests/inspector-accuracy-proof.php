@@ -22,6 +22,8 @@ assert_proof( '<?php namespace X; use function Fake\esc_html as escape_html; $sa
 assert_proof( '<?php namespace X; use function esc_html as escape_html; namespace Y; $safe=escape_html($raw); echo "<p>" . $safe . "</p>";', '$safe', null );
 assert_proof( '<?php namespace X; function esc_html($raw){return $raw;} $safe=esc_html($raw); echo "<p>" . $safe . "</p>";', '$safe', null );
 assert_proof( '<?php if($flag): $safe=esc_html($raw); endif; echo "<p>" . $safe . "</p>";', '$safe', null );
+assert_proof( '<?php $safe=esc_html($raw); echo \'<p class="notice">\' . $safe . \'</p>\';', '$safe', 'local_dataflow' );
+assert_proof( '<?php namespace Acme; function safe_wrap($raw){return \esc_html($raw);} echo "<p>" . safe_wrap($raw) . "</p>";', 'safe_wrap', 'local_function_return' );
 
 foreach ( array(
     'if (PHP_VERSION_ID >= 070400) {array_key_first($items);}' => 'review',

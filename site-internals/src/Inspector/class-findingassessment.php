@@ -81,23 +81,23 @@ return 'php_validation';
         if (preg_match( '/^WordPress\.WP\.Deprecated/i',$code )) {
 return 'wordpress';
         }
-        if (preg_match( '/PHPCompatibility|RemovedFunction|RemovedExtension|NewPHP|^Generic\.PHP\.[^.]*Deprecated/i',$code )) {
+        if (preg_match( '/PHPCompatibility|RemovedFunction|RemovedExtension|NewPHP|^Generic\.PHP\.[^.]*Deprecated|^Squiz\.PHP\.DiscouragedFunctions/i',$code )) {
 return 'compatibility';
         }
-        if (preg_match( '/Security|Nonce|Sanitiz|EscapeOutput|PreparedSQL|Unescaped|ValidatedInput|Unsafe|Unserializ|RestrictedFunction|ForbiddenFunctions|DisallowRequest/i',$code )) {
+        if (preg_match( '/Security|Nonce|Sanitiz|EscapeOutput|PreparedSQL|Unescaped|ValidatedInput|Unsafe|Unserializ|RestrictedFunction|ForbiddenFunctions|DisallowRequest|BacktickOperator|Squiz\.PHP\.Eval/i',$code )) {
 return 'security';
         }
         if (preg_match( '/Performance|CronInterval|Cache|DirectDatabaseQuery|SlowDB|PostsPerPage|NoPaging|RemoteRequest/i',$code )) {
 return 'performance';
         }
         // Formatting/style observations belong to conventions, not WordPress API compliance.
-        if (preg_match( '/NamingConventions|FileName|LineLength|Formatting|Whitespace|WhiteSpace|Commenting|Documentation|Spacing|Indentation|MixedIndexes|MixedKeyTypes/i',$code )) {
+        if (preg_match( '/NamingConventions|FileName|LineLength|Formatting|Whitespace|WhiteSpace|Commenting|Documentation|Spacing|Indentation|MixedIndexes|MixedKeyTypes|ByteOrderMark|DisallowShortOpenTag|DisallowAlternativePHPTags|CodeAnalysis\.Heredoc|CodeAnalysis\.ShortURL/i',$code )) {
 return 'conventions';
         }
         if (preg_match( '/^(?:PEAR\.Functions\.FunctionCallSignature\.(?:SpaceAfterOpenBracket|SpaceBeforeCloseBracket)|Squiz\.ControlStructures\.ControlSignature\.(?:SpaceAfterKeyword|SpaceAfterCloseParenthesis|NewlineAfterOpenBrace|SpaceAfterCloseBrace)|Squiz\.Functions\.MultiLineFunctionDeclaration\.ContentAfterBrace|Universal\.Arrays\.DisallowShortArraySyntax\.Found|WordPress\.PHP\.YodaConditions\.NotYoda|Generic\.ControlStructures\.InlineControlStructure\.NotAllowed)$/D',$code )) {
 return 'conventions';
         }
-        if (preg_match( '/^UIBMS\.PHP\.|Maintainability|Complexity|Nesting|FunctionLength|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError|DeadCode/i',$code )) {
+        if (preg_match( '/^UIBMS\.PHP\.|Maintainability|Complexity|Nesting|FunctionLength|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError|DeadCode|DiscourageGoto/i',$code )) {
 return 'maintainability';
         }
         return 'wordpress';
@@ -263,7 +263,17 @@ return 'strict_binary_unpack';
 return 'high';
         }
         if ( 'security' === $category ) {
-            if (preg_match( '/NonceVerification\.Recommended|ReplacementsWrongNumber/',$row['code'] )) {
+            $code = (string) ( $row['code'] ?? '' );
+            $msg  = (string) ( $row['message'] ?? '' );
+            if (
+                0 === strpos( $code, 'Generic.PHP.BacktickOperator' )
+                || 0 === strpos( $code, 'Squiz.PHP.Eval' )
+                || false !== stripos( $code, 'serialize_unserialize' )
+                || ( false !== stripos( $code, 'ForbiddenFunctions' ) && 1 === preg_match( '/\b(?:eval|create_function|proc_open|passthru|exec|shell_exec|system|popen)\b/i', $msg ) )
+            ) {
+                return 'critical';
+            }
+            if (preg_match( '/NonceVerification\.Recommended|ReplacementsWrongNumber/',$code )) {
 return 'moderate';
             }
             return 'error' === $row['type'] ? 'high' : 'moderate';
@@ -289,7 +299,7 @@ return true;
         if ('wordpress' === $category && in_array( $row['code'],array('WordPress.WP.I18n.MissingArg','WordPress.WP.I18n.TextDomainMismatch','WordPress.WP.I18n.NonSingularStringLiteralText'),true )) {
 return true;
         }
-        return 'conventions' === $category && preg_match( '/^(?:WordPress|Generic|Squiz|PSR[0-9]+|PEAR|Universal|NormalizedArrays)\.(?:NamingConventions|Files\.LineLength|Files\.FileName|WhiteSpace|Formatting)\./',$row['code'] );
+        return 'conventions' === $category && preg_match( '/^(?:WordPress|Generic|Squiz|PSR[0-9]+|PEAR|Universal|NormalizedArrays)\.(?:WhiteSpace|Formatting)\./',$row['code'] );
     }
 
     /**

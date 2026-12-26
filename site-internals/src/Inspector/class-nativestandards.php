@@ -29,6 +29,26 @@ final class NativeStandards
     'Universal.Arrays.MixedArrayKeyTypes',
         'Universal.Arrays.MixedKeyedUnkeyedArray',
     'WordPressVIPMinimum.Performance.LowExpiryCacheTime',);
+    /**
+     * Third-party vendor directory names aligned with plugin-review.xml exclusions.
+     *
+     * @var string[]
+     */
+    public const VENDOR_DIRS = array(
+        'vendor',
+        'vendors',
+        'node_modules',
+        'tgm-plugin-activation',
+        'freemius',
+        'dompdf',
+        'cmb2',
+        'redux-framework',
+        'cherry-framework',
+        'titan-framework',
+        'guzzlehttp',
+        'plugin-update-checker',
+        'composer_directory',
+    );
     // Cosmetic-only formatting sniffs, excluded from the administrator's quality assessment.
     public const COSMETIC = array(
         'NormalizedArrays.Arrays.ArrayBraceSpacing',
@@ -282,6 +302,24 @@ ob_end_clean();
     }
 
     /**
+     * Determine whether a relative plugin path belongs to a known third-party vendor directory.
+     *
+     * @param string $relative Normalized relative plugin path.
+     * @return bool
+     */
+    public static function is_vendor_path( string $relative ): bool
+    {
+        $segments = explode( '/', strtolower( str_replace( '\\', '/', $relative ) ) );
+        array_pop( $segments );
+        foreach ( $segments as $segment ) {
+            if ( in_array( $segment, self::VENDOR_DIRS, true ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Inspect a PHP string with genuine upstream rule IDs and messages.
      *
      * @param string $code Code.
@@ -294,6 +332,7 @@ ob_end_clean();
         if ('' === $relative || strpos( $relative,'\\' ) !== false || preg_match( '/[\x00-\x1f\x7f]/',$relative ) || array_intersect( explode( '/',$relative ),array('','.','..') )) {
             throw new \RuntimeException( 'Invalid relative path' );
         }
+        $is_vendor = self::is_vendor_path( $relative );
         $level = ob_get_level();
 ob_start();
         // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently.
@@ -303,6 +342,9 @@ $libxml = libxml_use_internal_errors( true );
             self::boot();
             $results = array();
             foreach ( self::$profiles as $name => $profile ) {
+                if ( $is_vendor && 'wpcs' === $name ) {
+                    continue;
+                }
                 list($config,$rules) = $profile;
                 $file = new \PHP_CodeSniffer\Files\File( self::$root . '/source/' . $relative,$rules,$config );
                 $file->setContent( $code );

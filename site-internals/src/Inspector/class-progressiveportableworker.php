@@ -497,6 +497,25 @@ return $data;
         }
     }
     /**
+     * Check whether source contains an actual PHP include or require language token.
+     *
+     * @param string $data Raw PHP source.
+     * @return bool
+     */
+    private static function has_include_token( string $data ): bool
+    {
+        if ( false === stripos( $data, 'require' ) && false === stripos( $data, 'include' ) ) {
+            return false;
+        }
+        foreach ( token_get_all( $data ) as $token ) {
+            if ( is_array( $token ) && in_array( $token[0], array( T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE ), true ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * File.
      *
      * @param array                $target Target.
@@ -514,8 +533,19 @@ $data = self::read( $target,$e,$fits );
             self::need( self::header( $data,'Plugin Name' ) !== '' && self::header( $data,'Version' ) === $target['version'],'stale' );
 $job['main_seen'] = true;
             $job['source_stamp'] = InspectionTarget::stamp( $job['root_meta'], $e['meta'] );
-            self::need( PHP_Compatibility::version_id( self::header( $data,'Requires PHP' ) ) === ($job['php_minimum'] ?? null),'stale' );
-            self::need( PHP_Compatibility::wp_version_id( self::header( $data, 'Requires at least' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
+            $header_php = self::header( $data, 'Requires PHP' );
+            $header_wp  = self::header( $data, 'Requires at least' );
+            if ( ! $target['single'] && ( '' === $header_php || '' === $header_wp ) ) {
+                $readme = InspectionTarget::readme_requirements( $target['scope'] );
+                if ( '' === $header_php ) {
+                    $header_php = $readme['requires_php'];
+                }
+                if ( '' === $header_wp ) {
+                    $header_wp = $readme['requires_wp'];
+                }
+            }
+            self::need( PHP_Compatibility::version_id( $header_php ) === ($job['php_minimum'] ?? null),'stale' );
+            self::need( PHP_Compatibility::wp_version_id( $header_wp ) === ( $job['wp_minimum'] ?? null ), 'stale' );
         }
         if ( ! $fits ) {
             // Never drop findings already committed for an interrupted file: a later request can try again with sufficient memory.
@@ -528,9 +558,9 @@ $e['digest'] = $digest;
         // Reuse only an authenticated, unexpired analysis for this exact path, source and engine.
         $cache = ($store instanceof NativeProgressiveStore || $store instanceof ParallelInspectionStore) ? $store->analysis_cache() : null;
         // Cross-file proofs depend on other source digests, not just this file.
-        // Never reuse a classified result for a file containing an include or require.
-        if (false !== stripos( $data,'require' ) || false !== stripos( $data,'include' )) {
-$cache = null;
+        // Never reuse a classified result for a file containing an actual include or require token.
+        if ( self::has_include_token( $data ) ) {
+            $cache = null;
         }
         $key = InspectionAnalysisCache::key( $job['file'],$e['path'],$digest,$job['php_minimum'] ?? null,$job['wp_minimum'] ?? null );
         $cached = $cache ? $cache->get( $key,$e['path'] ) : null;
@@ -566,6 +596,7 @@ $findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) 
                     $findings = array_merge( $findings,PHP_Compatibility::inspect( $context,$e['path'],$minimum,$job['wp_minimum'] ?? null ) );
                     $facts['context_checked'] = ! $facts['syntax'];
                     $facts['compatibility_checked'] = null !== $minimum;
+                    $facts['vendor'] = NativeStandards::is_vendor_path( $e['path'] );
                     $findings = FindingAssessment::classify( $data,$findings,$context );
                 } catch ( \Throwable $exception ) {
                     if ( $exception instanceof InspectionStorageFailure || $exception instanceof InspectionWorkerFailure ) {
