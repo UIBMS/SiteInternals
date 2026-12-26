@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.147
+Stable tag: 0.0.148
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.148 =
+* Add unweighted Third-party libraries indicator row to Plugin Quality Index with standalone vendor_mark, vendor_summary counts, and first-party file count across PHP rendering and live JS updates.
 
 = 0.0.147 =
 * Harden bundled static analysis engine by pruning 14 dead CLI-only files and neutralizing all remaining eval/shell calls with updated TREE_SHA256 pin; introduce Model 4.1 with universal PHP security and compatibility scoring for third-party vendor libraries, cap unresolved critical security reviews at 59 (E) instead of withholding the grade, rate bare unserialize() as high security review, and recognize action-scheduler/phpseclib as third-party vendor directories.

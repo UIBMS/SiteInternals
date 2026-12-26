@@ -97,12 +97,13 @@ $base_facts = array( 'unknown' => 0, 'syntax' => false, 'lines' => 200, 'context
 QualityScore::collect( $vendor_job, $base_facts, array(), 'fixture.php', 'd1' );
 QualityScore::collect( $vendor_job, $base_facts, array( observation( 'conventions', 'confirmed', 'high' ), observation( 'wordpress', 'review', 'moderate' ) ), 'vendor/guzzlehttp/client.php', 'd2' );
 $r_vendor = QualityScore::finish( $vendor_job, 1700000000 );
-verify_score( 100 === $r_vendor['score'] && 1 === $r_vendor['vendor_files'] && 2 === $r_vendor['vendor_findings'], 'Third-party vendor libraries do not penalize first-party WordPress convention marks' );
+verify_score( 100 === $r_vendor['score'] && 1 === $r_vendor['vendor_files'] && 2 === $r_vendor['vendor_findings'] && 100 === $r_vendor['vendor_mark'], 'Third-party vendor libraries do not penalize first-party WordPress convention marks and score 100 when PHP-safe' );
+verify_score( null === result()['vendor_mark'] && 'None' === PluginQuality::vendor_display( result() )['label'], 'Zero vendor files show None' );
 $vendor_sec_job = array( 'file' => 'fixture/fixture.php', 'version' => '1.0', 'php_files' => 2, 'php_discovered' => 2, 'skipped' => 0, 'unsafe' => 0, 'php_minimum' => 70400 );
 QualityScore::collect( $vendor_sec_job, $base_facts, array(), 'fixture.php', 'd1' );
 QualityScore::collect( $vendor_sec_job, $base_facts, array( observation( 'security', 'review', 'critical' ) ), 'library/lib/action-scheduler/bad.php', 'd2' );
 $r_vsec = QualityScore::finish( $vendor_sec_job, 1700000000 );
-verify_score( 59 === $r_vsec['score'] && 'E' === $r_vsec['grade'] && 1 === $r_vsec['vendor_files'], 'Third-party vendor critical PHP security sinks honestly cap score at E (59)' );
+verify_score( 59 === $r_vsec['score'] && 'E' === $r_vsec['grade'] && 1 === $r_vsec['vendor_files'] && 59 === $r_vsec['vendor_mark'] && 1 === $r_vsec['vendor_summary']['critical'], 'Third-party vendor critical PHP security sinks honestly cap both overall and vendor_mark at E (59)' );
 $crit_rows = FindingAssessment::classify( '<?php eval($x);', array( array( 'file' => 'a.php', 'line' => 1, 'column' => 7, 'code' => 'Generic.PHP.ForbiddenFunctions.Found', 'type' => 'error', 'severity' => 7, 'message' => 'The use of function eval() is forbidden', 'profiles' => array( 'plugin_check' ) ) ) );
 verify_score( 'critical' === $crit_rows[0]['level'] && 'security' === $crit_rows[0]['category'], 'Dangerous sinks resolve to critical security severity' );
 $safe_unser = FindingAssessment::classify( "<?php namespace Demo; @unserialize( \$raw, array( 'allowed_classes' => false, 'max_depth' => 4 ) );", array( array( 'file' => 'a.php', 'line' => 1, 'column' => 24, 'code' => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize', 'type' => 'warning', 'severity' => 5, 'message' => 'unserialize() found.', 'profiles' => array( 'wpcs' ) ) ) );

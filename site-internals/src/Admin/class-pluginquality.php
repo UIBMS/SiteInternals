@@ -169,6 +169,52 @@ echo 'hidden';
     }
 
     /**
+     * Format the unweighted Third-party libraries indicator for PHP and JS rendering.
+     *
+     * @param array $r Saved assessment.
+     * @return array
+     */
+    public static function vendor_display( array $r ): array {
+        $summary  = is_array( $r['vendor_summary'] ?? null ) ? $r['vendor_summary'] : array();
+        $files    = (int) ( $summary['files'] ?? ( $r['vendor_files'] ?? 0 ) );
+        $findings = (int) ( $summary['findings'] ?? ( $r['vendor_findings'] ?? 0 ) );
+        $mark     = $r['vendor_mark'] ?? null;
+        $rated    = $files > 0 && is_int( $mark ) && $mark >= 0 && $mark <= 100;
+        if ( 0 === $files ) {
+            return array(
+                'present' => false,
+                'mark'    => null,
+                'label'   => __( 'None', 'site-internals' ),
+                'note'    => __( 'No third-party vendor directories detected.', 'site-internals' ),
+            );
+        }
+        $parts = array();
+        /* translators: %d: third-party vendor PHP file count. */
+        $parts[] = sprintf( __( '%d vendor files', 'site-internals' ), $files );
+        if ( ! empty( $summary['critical'] ) ) {
+            /* translators: %d: critical security observations in vendor files. */
+            $parts[] = sprintf( __( '%d critical', 'site-internals' ), (int) $summary['critical'] );
+        }
+        if ( ! empty( $summary['high'] ) ) {
+            /* translators: %d: high security observations in vendor files. */
+            $parts[] = sprintf( __( '%d high', 'site-internals' ), (int) $summary['high'] );
+        }
+        if ( ! empty( $summary['compatibility'] ) ) {
+            /* translators: %d: compatibility observations in vendor files. */
+            $parts[] = sprintf( __( '%d compat', 'site-internals' ), (int) $summary['compatibility'] );
+        } elseif ( empty( $summary['critical'] ) && empty( $summary['high'] ) ) {
+            /* translators: %d: total universal observations in vendor files. */
+            $parts[] = sprintf( __( '%d observations', 'site-internals' ), $findings );
+        }
+        return array(
+            'present' => true,
+            'mark'    => $rated ? $mark : null,
+            'label'   => $rated ? $mark . '/100' : __( 'N/A', 'site-internals' ),
+            'note'    => implode( ' · ', $parts ),
+        );
+    }
+
+    /**
      * Fields.
      *
      * @param array  $r R.
@@ -250,6 +296,7 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
                 $r['model']
             ),
             'notice'=>implode( ' ',$notes ),
+            'vendor'=>self::vendor_display( $r ),
             'validation'=>$stale?__( 'Previous PHP validation','site-internals' ):($r['syntax']?__( 'PHP syntax: review needed','site-internals' ):($r['partial']?__( 'PHP syntax: incomplete','site-internals' ):__( 'PHP syntax: passed on the installed PHP version','site-internals' ))),
         );
     }
@@ -310,6 +357,15 @@ echo 'hidden';}
                     <?php if (isset( $r['marks']['php'] )) : ?>
                     <div class="wpi-quality-line" data-quality-legacy><span><?php esc_html_e( 'Previous PHP mark','site-internals' ); ?></span><strong><?php echo esc_html( $r['marks']['php'].'/100' ); ?></strong></div>
                     <?php endif; ?>
+                    <?php $vendor = $display['vendor'] ?? self::vendor_display( $r ?? array() ); ?>
+                    <div class="wpi-quality-vendor" data-quality-vendor>
+                        <div class="wpi-quality-line">
+                            <span class="wpi-quality-vendor-label"><?php esc_html_e( 'Third-party libraries', 'site-internals' ); ?><small class="wpi-muted"><?php esc_html_e( 'Unweighted · info', 'site-internals' ); ?></small></span>
+                            <meter aria-label="<?php esc_attr_e( 'Third-party libraries', 'site-internals' ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $vendor['mark'] ?? 0 ) ); ?>" <?php echo null === $vendor['mark'] ? 'hidden' : ''; ?>></meter>
+                            <strong data-quality-vendor-score><?php echo esc_html( $vendor['label'] ); ?></strong>
+                        </div>
+                        <small class="wpi-muted wpi-quality-vendor-note" data-quality-vendor-note><?php echo esc_html( $vendor['note'] ); ?></small>
+                    </div>
                 </div>
             </div>
             <div class="wpi-quality-evidence"><p class="wpi-muted" data-quality-coverage><?php echo esc_html( $display['coverage']??'' ); ?></p>

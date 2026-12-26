@@ -195,6 +195,13 @@
                 meter.hidden=!rated;meter.value=rated?score:0;
                 set(line,'strong',rated?score+'/100':(t.quality_na||'N/A'));
             }
+            const vendorRow=q(quality,'[data-quality-vendor]');
+            if(vendorRow&&d.vendor){
+                const vMeter=q(vendorRow,'meter'),vRated=Number.isInteger(d.vendor.mark)&&d.vendor.mark>=0&&d.vendor.mark<=100;
+                if(vMeter){vMeter.hidden=!vRated;vMeter.value=vRated?d.vendor.mark:0;}
+                set(vendorRow,'[data-quality-vendor-score]',d.vendor.label||'');
+                set(vendorRow,'[data-quality-vendor-note]',d.vendor.note||'');
+            }
             const group=panel.closest('.wpi-plugin-group');
             if(group){
                 const badge=q(group,'[data-quality-compact-grade]'),score=q(group,'[data-quality-compact-score]');

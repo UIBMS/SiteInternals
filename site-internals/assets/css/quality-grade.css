@@ -128,6 +128,10 @@
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line > span {min-inline-size:0;overflow-wrap:anywhere;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter {block-size:.5rem;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-line meter[hidden] {display:none!important;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-vendor {margin-block-start:calc(var(--wpi-space)*.35);padding-block-start:calc(var(--wpi-space)*.55);border-block-start:var(--wpi-border) dashed var(--wpi-line);display:grid;gap:.2rem;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-vendor-label {display:grid;line-height:1.25;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-vendor-label small {font-size:.75rem;font-weight:400;}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-vendor-note {font-size:.75rem;line-height:1.35;overflow-wrap:anywhere;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-evidence {font-size:.8125rem;line-height:1.5;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-method {min-inline-size:0;}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-quality-method-content {display:grid;gap:var(--wpi-space);padding-block:calc(var(--wpi-space)*.5);}
