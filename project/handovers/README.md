@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-26 | CFG-05 | [Full Site Report default export format](CFG-05-2026-12-26.md) |
 | 2026-12-25 | CFG-04 | [Personal default period for diagnostic history](CFG-04-2026-12-26.md) |
 | 2026-12-24 | WPCS-COMPLIANCE-131 | [Full first-party WordPress Coding Standards compliance across 131 PHP files (v0.0.131)](WPCS-COMPLIANCE-131-2026-12-24.md) |
 | 2026-12-24 | CLEANUP-COMPONENTS-130 | [Remove retired Plugins & Themes page and unused dependencies (v0.0.130)](CLEANUP-COMPONENTS-130-2026-12-24.md) |
