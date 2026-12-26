@@ -345,7 +345,7 @@ echo esc_html( $status );
             if (isset( $attempt_note[$outcome] )) :
 ?>
 <p class="wpi-plugin-advisory-note" role="status"><?php echo esc_html( $attempt_note[$outcome] ); ?></p><?php endif; ?>
-            <details id="wpi-plugin-advisory-details-<?php echo esc_attr( $element_key ); ?>" class="wpi-plugin-vulnerability-details">
+            <details id="wpi-plugin-advisory-details-<?php echo esc_attr( $element_key ); ?>" class="wpi-plugin-vulnerability-details" open>
                 <summary aria-label="<?php esc_attr_e( 'Show or hide vulnerability check details','site-internals' ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Vulnerability check details','site-internals' ); ?></span></summary>
                 <div class="wpi-plugin-advisory-body">
                     <?php

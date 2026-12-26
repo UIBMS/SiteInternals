@@ -15,7 +15,7 @@
             const show = panel.dataset.wpiTabPanel === tabId;
             panel.hidden = !show;
             if (show && tabId === 'vulns') {
-                const inner = panel.querySelector('details.wpi-plugin-subsection');
+                const inner = panel.querySelector('details.wpi-plugin-vulnerability-details');
                 if (inner) {
                     inner.open = true;
                 }
