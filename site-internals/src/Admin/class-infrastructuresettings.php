@@ -335,6 +335,19 @@ echo ' checked';}
                 );
                 ?>
             </section>
+            <section class="panel wpi-infra-settings-card">
+                <header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Full Site Report', 'site-internals' ) ); ?></h3></header>
+                <?php
+                self::display_select(
+                    $prefs,
+                    'report_format',
+                    __( 'Default export format', 'site-internals' ),
+                    __( 'Preselects the format when opening Full Site Report. You can choose a different format for each export.', 'site-internals' ),
+                    false,
+                    MonitoringPreferences::REPORT_FORMAT_LABELS
+                );
+                ?>
+            </section>
             <?php self::policies( 'Information structure','Measurement, value, scope and explanation.',array(array('Technical table · Available first','Responsive stacked rows on narrow screens.','Always enabled')) ); ?>
         </section>
         <section class="wpi-infra-settings-pane" id="wpi-settings-pane-privacy">

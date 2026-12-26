@@ -3975,6 +3975,8 @@ final class TextCatalog
                 return __( 'Target number of open table instances cached by the database server.', 'site-internals' );
             case 'Tasks':
                 return __( 'Tasks', 'site-internals' );
+            case 'Print / Save as PDF':
+                return __( 'Print / Save as PDF', 'site-internals' );
             case 'Technical summary':
                 return __( 'Technical summary', 'site-internals' );
             case 'Technical table preferences.':

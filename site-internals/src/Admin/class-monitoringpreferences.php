@@ -21,6 +21,12 @@ final class MonitoringPreferences
     const KEY='wpi_infrastructure_preferences';
     const MAX_HOURS=99;
     const MAX_INTERVAL=359999;
+    const REPORT_FORMAT_LABELS = array(
+        'pdf'  => 'Print / Save as PDF',
+        'html' => 'HTML',
+        'csv'  => 'CSV',
+        'json' => 'JSON',
+    );
     const HISTORY_RANGE_LABELS = array(
         '24h'      => 'Last 24 hours',
         '7d'       => 'Last 7 days',
@@ -35,6 +41,7 @@ final class MonitoringPreferences
         'php_report_window'=>array('default'=>12,'choices'=>array(3,6,12)),
         'database_chart_samples'=>array('default'=>60,'choices'=>array(12,30,60)),
         'history_range'=>array('default'=>'7d','choices'=>array('24h','7d','30d','retained')),
+        'report_format'=>array('default'=>'pdf','choices'=>array('pdf','html','csv','json')),
     );
 
     /**
