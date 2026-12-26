@@ -321,7 +321,7 @@
     gap: 1rem;
     padding: .8rem 1rem;
     min-block-size: auto;
-    background: var(--wpi-s-header);
+    background: var(--wpi-s-surface);
     color: var(--wpi-s-ink);
     cursor: pointer;
     border: 0;
@@ -334,8 +334,12 @@
     background: var(--wpi-s-header-hover);
 }
 #wpi-dashboard[data-wpi-view="security"] details.wpi-security-group[open] > summary.wpi-s-group-head {
+    background: var(--wpi-s-header);
     box-shadow: inset 3px 0 0 var(--wpi-s-accent);
     border-block-end: 1px solid var(--wpi-s-hairline);
+}
+#wpi-dashboard[data-wpi-view="security"] details.wpi-security-group[open] > summary.wpi-s-group-head:hover {
+    background: var(--wpi-s-header-hover);
 }
 #wpi-dashboard[data-wpi-view="security"] .wpi-s-group-main {
     display: flex;
