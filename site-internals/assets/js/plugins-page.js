@@ -2,9 +2,43 @@
 (function () {
     'use strict';
 
-    function switchTab(card, tabId) {
+    const TAB_STORAGE_PREFIX = 'wpi-plugin-active-tab:';
+
+    function storageKey(card) {
+        const key = card && card.dataset ? card.dataset.wpiPluginKey : '';
+        return key ? TAB_STORAGE_PREFIX + key : '';
+    }
+
+    function readSavedTab(card) {
+        try {
+            const key = storageKey(card);
+            return key ? (window.sessionStorage.getItem(key) || '') : '';
+        } catch (err) {
+            return '';
+        }
+    }
+
+    function saveActiveTab(card, tabId) {
+        try {
+            const key = storageKey(card);
+            if (key && tabId) {
+                window.sessionStorage.setItem(key, tabId);
+            }
+        } catch (err) {
+            // Storage may be unavailable in restricted contexts.
+        }
+    }
+
+    function switchTab(card, tabId, persist) {
         if (!card || !tabId) {
             return;
+        }
+        const targetTab = card.querySelector('[data-wpi-tab="' + tabId + '"]');
+        if (!targetTab) {
+            return;
+        }
+        if (persist !== false) {
+            saveActiveTab(card, tabId);
         }
         const tabs = card.querySelectorAll('[data-wpi-tab]');
         for (const tab of tabs) {
@@ -104,6 +138,22 @@
         }
     }
 
+    function restoreTabs() {
+        const cards = document.querySelectorAll('#wpi-plugin-management [data-wpi-plugin-card]');
+        for (const card of cards) {
+            const defaultTab = card.dataset.wpiDefaultTab || 'quality';
+            if (card.dataset.wpiHasFeedback === '1') {
+                saveActiveTab(card, defaultTab);
+                switchTab(card, defaultTab, false);
+                continue;
+            }
+            const saved = readSavedTab(card);
+            if (saved && saved !== defaultTab) {
+                switchTab(card, saved, false);
+            }
+        }
+    }
+
     document.addEventListener('click', function (event) {
         if (!(event.target instanceof Element)) {
             return;
@@ -166,4 +216,10 @@
             applyFilters(root);
         }
     });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', restoreTabs);
+    } else {
+        restoreTabs();
+    }
 })();

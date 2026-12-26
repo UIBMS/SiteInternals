@@ -475,8 +475,9 @@ $path_draft=null;
                 $path_value=$path_entry['path']??$path_draft['path']??'';
                 $path_prepared=null !== $path_draft&&'1' === $security['plugin_path_format']&&$rules_present;
                 $path_supported=$can_path&&ServerRules::plugin_source( $file,$plugins );
-                $path_feedback=$target===$key&&in_array( $feedback_op,array('custom_path','custom_path_toggle'),true );
-                $update_feedback=$target===$key&&'refresh' === $feedback_op;
+                $path_feedback     = $target === $key && in_array( $feedback_op, array( 'custom_path', 'custom_path_toggle' ), true );
+                $controls_feedback = $target === $key && in_array( $feedback_op, array( 'activate', 'deactivate', 'auto', 'refresh' ), true );
+                $vuln_feedback     = $target === $key && 0 === strpos( $feedback_result, 'advisory_' );
 
                 $active=is_plugin_active( $file );
                 $network=is_plugin_active_for_network( $file );
@@ -535,10 +536,13 @@ $previous=null;
                         $adv_label = __( 'Not checked', 'site-internals' );
                     }
                 }
-                $default_tab = $path_feedback ? 'asset_path' : ( $update_feedback ? 'controls' : ( $target === $key && 'vulnerability' === $feedback_op ? 'vulns' : 'quality' ) );
+                $default_tab = $path_feedback ? 'asset_path' : ( $controls_feedback ? 'controls' : ( $vuln_feedback ? 'vulns' : 'quality' ) );
                 ?>
                 <details id="wpi-plugin-<?php echo esc_attr( $key ); ?>" class="panel wpi-opt-group wpi-plugin-group"
                     data-wpi-plugin-card
+                    data-wpi-plugin-key="<?php echo esc_attr( $key ); ?>"
+                    data-wpi-default-tab="<?php echo esc_attr( $default_tab ); ?>"
+                    data-wpi-has-feedback="<?php echo ( $path_feedback || $controls_feedback || $vuln_feedback ) ? '1' : '0'; ?>"
                     data-plugin-name="<?php echo esc_attr( strtolower( $name ) ); ?>"
                     data-plugin-desc="<?php echo esc_attr( strtolower( $description ) ); ?>"
                     data-plugin-active="<?php echo $active ? '1' : '0'; ?>"

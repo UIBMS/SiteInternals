@@ -328,7 +328,19 @@ if ($report['source_at']>0) :
     public static function render(string $plugin,string $key,string $element_key,?array $report,?array $previous,bool $eligible,bool $allowed,string $outcome,callable $form,callable $icon): void
     {
         list($tone,$status,$status_icon)=self::status( $report,$key,$eligible );
-        $attempt_note=array('advisory_busy'=>__( 'Another check is in progress. Try again shortly.','site-internals' ),'advisory_restricted'=>__( 'Check unavailable for this plugin identity or permission.','site-internals' ),'advisory_failed'=>__( 'Check could not be completed. Try again.','site-internals' ));
+        $attempt_note = array(
+            'advisory_saved'               => array( 'success', __( 'Vulnerability check completed and saved.', 'site-internals' ) ),
+            'advisory_cached'              => array( 'neutral', __( 'Using the cached advisory response. Source data has not updated yet.', 'site-internals' ) ),
+            'advisory_partial'             => array( 'warning', __( 'Check completed, though some advisory records could not be evaluated.', 'site-internals' ) ),
+            'advisory_no_advisory_list'    => array( 'neutral', __( 'Check completed. The provider supplied no advisory list for this plugin.', 'site-internals' ) ),
+            'advisory_unreachable'         => array( 'warning', __( 'Advisory provider is currently unreachable. Try again later.', 'site-internals' ) ),
+            'advisory_rate_limited'        => array( 'warning', __( 'Advisory checks are temporarily rate-limited. Try again later.', 'site-internals' ) ),
+            'advisory_identity_unverified' => array( 'warning', __( 'Plugin identity could not be verified with WordPress.org.', 'site-internals' ) ),
+            'advisory_unverified'          => array( 'warning', __( 'Advisory response could not be verified.', 'site-internals' ) ),
+            'advisory_busy'                => array( 'warning', __( 'Another check is in progress. Try again shortly.', 'site-internals' ) ),
+            'advisory_restricted'          => array( 'warning', __( 'Check unavailable for this plugin identity or permission.', 'site-internals' ) ),
+            'advisory_failed'              => array( 'warning', __( 'Check could not be completed. Try again.', 'site-internals' ) ),
+        );
         ?>
         <section class="wpi-plugin-vulnerabilities" aria-label="<?php esc_attr_e( 'Known vulnerabilities','site-internals' ); ?>">
             <div class="wpi-plugin-vulnerability-heading">
@@ -341,10 +353,8 @@ echo esc_html( $status );
 </span>
                 <?php $form(); ?>
             </div>
-            <?php
-            if (isset( $attempt_note[$outcome] )) :
-?>
-<p class="wpi-plugin-advisory-note" role="status"><?php echo esc_html( $attempt_note[$outcome] ); ?></p><?php endif; ?>
+            <?php if ( isset( $attempt_note[ $outcome ] ) ) : ?>
+<p class="wpi-plugin-advisory-note" data-tone="<?php echo esc_attr( $attempt_note[ $outcome ][0] ); ?>" role="status"><?php echo esc_html( $attempt_note[ $outcome ][1] ); ?></p><?php endif; ?>
             <details id="wpi-plugin-advisory-details-<?php echo esc_attr( $element_key ); ?>" class="wpi-plugin-vulnerability-details" open>
                 <summary aria-label="<?php esc_attr_e( 'Show or hide vulnerability check details','site-internals' ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Vulnerability check details','site-internals' ); ?></span></summary>
                 <div class="wpi-plugin-advisory-body">

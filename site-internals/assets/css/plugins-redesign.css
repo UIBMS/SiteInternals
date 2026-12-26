@@ -807,6 +807,22 @@
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-plugin-vulnerability-details > summary {
     display: none;
 }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-plugin-advisory-note {
+    margin: 0;
+    padding: .45rem .65rem;
+    font-size: .75rem;
+    border-inline-start: 3px solid var(--wpi-p-border);
+    background: var(--wpi-p-subtle);
+    color: var(--wpi-ink);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-plugin-advisory-note[data-tone="success"] {
+    border-inline-start-color: var(--wpi-p-success);
+    color: var(--wpi-p-success);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-plugin-advisory-note[data-tone="warning"] {
+    border-inline-start-color: var(--wpi-p-warning);
+    color: var(--wpi-p-warning);
+}
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-plugin-advisory-body {
     padding: 0;
     border: 0;
@@ -1010,16 +1026,30 @@
     font-size: .74rem;
     min-block-size: auto;
     line-height: 1.25;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
     background-color: var(--wpi-panel);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 12px 12px;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-pagination select {
     border-radius: 0px;
     border: 1px solid var(--wpi-p-border);
-    padding: .28rem 1.7rem .28rem .5rem;
+    padding: .28rem 1.75rem .28rem .5rem;
     font-size: .74rem;
     min-block-size: auto;
     line-height: 1.25;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
     background-color: var(--wpi-panel);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.45rem center;
+    background-size: 12px 12px;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-paging-controls button,
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-export-controls button {
