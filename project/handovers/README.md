@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-26 | INF-01 | [Visible cgroup v2 hierarchy and related test repairs](INF-01-2026-12-26.md) |
 | 2026-12-26 | CFG-06 | [Shared Automation setting defaults and validation](CFG-06-2026-12-26.md) |
 | 2026-12-26 | CFG-05 | [Full Site Report default export format](CFG-05-2026-12-26.md) |
 | 2026-12-25 | CFG-04 | [Personal default period for diagnostic history](CFG-04-2026-12-26.md) |
