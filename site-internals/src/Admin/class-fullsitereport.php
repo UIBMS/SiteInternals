@@ -12,6 +12,7 @@ exit;
 }
 
 require_once __DIR__.'/class-datedisplay.php';
+require_once __DIR__.'/class-monitoringpreferences.php';
 require_once dirname( __DIR__ ).'/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Diagnostics\Service;
@@ -326,6 +327,7 @@ $map['maintenance']=array(__( 'Recorded history','site-internals' ),'',true);
 echo '<p class="panel">'.esc_html__( 'Report access is restricted.','site-internals' ).'</p>';
 return;}
         list($storage,$records)=self::records();
+        $format = MonitoringPreferences::read()['report_format'];
         $map=self::availability( $records,$storage,self::optimizations(),self::maintenance() );
         $count=count(
             array_filter(
@@ -364,7 +366,11 @@ echo ' · '.esc_html( $entry[1] );}
                     <label class="wpi-report-toggle"><input type="checkbox" name="wpi_private" value="1" checked><?php esc_html_e( 'Exclude site address and component names','site-internals' ); ?></label>
                     <p class="wpi-muted"><?php esc_html_e( 'Credentials, raw payloads and filesystem paths are always excluded.','site-internals' ); ?></p>
                     <div class="wpi-report-export"><p><strong><span data-wpi-report-count><?php echo esc_html( (string) $count ); ?></span> <?php esc_html_e( 'sections selected','site-internals' ); ?></strong></p>
-                    <label><?php esc_html_e( 'Format','site-internals' ); ?><select name="wpi_format"><option value="pdf"><?php esc_html_e( 'Print / Save as PDF','site-internals' ); ?></option><option value="html">HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select></label>
+                    <label><?php esc_html_e( 'Format', 'site-internals' ); ?><select name="wpi_format">
+                        <?php foreach (MonitoringPreferences::DISPLAY_OPTIONS['report_format']['choices'] as $choice) : ?>
+                            <option value="<?php echo esc_attr( $choice ); ?>"<?php selected( $format, $choice ); ?>><?php echo esc_html( TextCatalog::get( MonitoringPreferences::REPORT_FORMAT_LABELS[$choice] ) ); ?></option>
+                        <?php endforeach; ?>
+                    </select></label>
                     <div class="wpi-report-actions"><button type="submit" name="wpi_report_action" value="preview"><?php esc_html_e( 'Preview report','site-internals' ); ?></button><button type="submit" name="wpi_report_action" value="export" class="primary"><?php esc_html_e( 'Export report','site-internals' ); ?></button></div></div>
                 </section>
             </form>
@@ -491,11 +497,11 @@ return;
         }
         $selected=RequestInput::post_list( 'wpi_sections',count( self::sections() ) );
         $level=RequestInput::post( 'wpi_detail','standard' );
-$format=RequestInput::post( 'wpi_format','pdf' );
+$format=RequestInput::post( 'wpi_format',MonitoringPreferences::DISPLAY_OPTIONS['report_format']['default'] );
 $action=RequestInput::post( 'wpi_report_action','preview' );
         $technical=RequestInput::post( 'wpi_technical','0' );
 $private=RequestInput::post( 'wpi_private','0' );
-        if (!is_array( $selected )||!$selected||array_diff( $selected,array_keys( self::sections() ) )||!in_array( $level,array('executive','standard','technical'),true )||!in_array( $format,array('pdf','html','csv','json'),true )||!in_array( $action,array('preview','export'),true )||!in_array( $technical,array('0','1'),true )||!in_array( $private,array('0','1'),true )) {
+        if (!is_array( $selected )||!$selected||array_diff( $selected,array_keys( self::sections() ) )||!in_array( $level,array('executive','standard','technical'),true )||!in_array( $format,MonitoringPreferences::DISPLAY_OPTIONS['report_format']['choices'],true )||!in_array( $action,array('preview','export'),true )||!in_array( $technical,array('0','1'),true )||!in_array( $private,array('0','1'),true )) {
             wp_die( esc_html__( 'Select valid report sections and options.','site-internals' ),'',array('response'=>400) );
 return;
         }

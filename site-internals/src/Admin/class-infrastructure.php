@@ -1356,9 +1356,9 @@ $v=$valid?$r['bytes']:0;
                 array(
                 array('Logical CPUs',isset( $s['cores'] )?self::num( $s['cores'] ):$na,'Logical processors visible to the runtime; not an account quota.','Visible OS'),
                 array('Physical memory',self::metric( $s,$s['memory']??null ),'Used versus total visible RAM.','Visible OS'),
-                array('Local CPU quota',isset( $cg_cpu['limit'] )?self::num( $cg_cpu['limit'],2 ).' '.__( 'cores', 'site-internals' ):$na,'Reported cgroup quota; ancestor or provider constraints may be stricter.','Current cgroup'),
-                array('Cgroup memory',self::metric( $s,$cg_mem ),'Reported current usage and local memory limit.','Current cgroup'),
-                array('Throttled periods',isset( $s['throttles'] )?self::num( $s['throttles'] ):$na,'Cumulative cgroup counter, not a fault count for the last day.','Current cgroup'),),
+                array('Local CPU quota',isset( $cg_cpu['limit'] )?self::num( $cg_cpu['limit'],2 ).' '.__( 'cores', 'site-internals' ):$na,__( 'Smallest known CPU quota in the visible cgroup hierarchy. Limits outside the visible namespace are not known.', 'site-internals' ).' '.($cg_cpu['source']??''),'Current cgroup'),
+                array('Cgroup memory',self::metric( $s,$cg_mem ),__( 'Usage and limit from the same visible cgroup level; the least known memory headroom is selected.', 'site-internals' ).' '.($cg_mem['source']??''),'Current cgroup'),
+                array('Throttled periods',isset( $s['throttles'] )?self::num( $s['throttles'] ):$na,__( 'Cumulative counter at the selected CPU quota level, not a fault count for the last day.', 'site-internals' ).' '.($cg_cpu['source']??''),'Current cgroup'),),
                 true
             );
             self::detail(
@@ -1368,7 +1368,7 @@ $v=$valid?$r['bytes']:0;
                 array(array('Entry processes',$na),array('Tasks',self::metric( $s,$pids,'count' ))),
                 array(
                 array('Entry processes',$na,'Concurrent entries reported by the hosting provider.','Hosting account'),
-                array('Cgroup tasks',self::metric( $s,$pids,'count' ),'PIDs controller counts tasks, not necessarily distinct processes.','Current cgroup'),)
+                array('Cgroup tasks',self::metric( $s,$pids,'count' ),__( 'PIDs controller counts tasks, not necessarily distinct processes; the least known task headroom is selected.', 'site-internals' ).' '.($pids['source']??''),'Current cgroup'),)
             );
             self::detail(
                 'limits-io',

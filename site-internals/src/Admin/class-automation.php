@@ -239,7 +239,11 @@ self::button( 'Reconcile existing schedules' );
 ?>
 </form>
                 </div>
-                <datalist id="wpi-auto-hours"><option value="1"><option value="6"><option value="12"><option value="24"><option value="168"></datalist>
+                <datalist id="wpi-auto-hours">
+                    <?php foreach (array( State::MIN_HOURS, 6, 12, State::DEFAULT_HOURS, State::MAX_HOURS ) as $hours) : ?>
+                        <option value="<?php echo esc_attr( (string) $hours ); ?>">
+                    <?php endforeach; ?>
+                </datalist>
                 <?php
                 foreach (State::PROFILES as $id=>$checks) :
 $p=$s['profiles'][$id];
@@ -256,8 +260,13 @@ self::hidden( 'wpi_profile',$id );
 echo ' checked';}
 ?>
 > <?php self::e( __( 'Enable scheduled diagnostics', 'site-internals' ) ); ?></label>
-                        <label for="wpi-hours-<?php echo esc_attr( $id ); ?>"><?php self::e( __( 'Interval (hours, 1–168)', 'site-internals' ) ); ?></label>
-                        <input id="wpi-hours-<?php echo esc_attr( $id ); ?>" name="wpi_hours" type="number" min="1" max="168" step="1" list="wpi-auto-hours" value="<?php self::e( $p['hours'] ); ?>" required>
+                        <label for="wpi-hours-<?php echo esc_attr( $id ); ?>"><?php self::e( sprintf(
+                            /* translators: 1: minimum hours, 2: maximum hours. */
+                            __( 'Interval (hours, %1$d–%2$d)', 'site-internals' ),
+                            State::MIN_HOURS,
+                            State::MAX_HOURS
+                        ) ); ?></label>
+                        <input id="wpi-hours-<?php echo esc_attr( $id ); ?>" name="wpi_hours" type="number" min="<?php echo esc_attr( (string) State::MIN_HOURS ); ?>" max="<?php echo esc_attr( (string) State::MAX_HOURS ); ?>" step="1" list="wpi-auto-hours" value="<?php self::e( $p['hours'] ); ?>" required>
                         <label for="wpi-first-<?php echo esc_attr( $id ); ?>"><?php self::e( __( 'First run in site timezone (optional)', 'site-internals' ) ); ?></label>
                         <input id="wpi-first-<?php echo esc_attr( $id ); ?>" name="wpi_first" type="datetime-local">
                         <p class="wpi-muted"><?php self::e( __( 'Leave empty to start after the interval. Saving an enabled profile authorizes a new schedule. Ambiguous daylight-saving times are rejected.', 'site-internals' ) ); ?></p>
@@ -315,13 +324,16 @@ continue;
                 <article class="panel stack"><h3><?php self::e( __( 'Notification preferences', 'site-internals' ) ); ?></h3>
                     <?php self::begin( 'severity' ); ?>
                     <fieldset><legend><?php self::e( __( 'Notify about', 'site-internals' ) ); ?></legend>
-                    <?php foreach (array('warning'=>'Warnings and critical findings','critical'=>'Critical findings only') as $v=>$label) : ?>
+                    <?php
+                    $severity_labels = array( 'warning' => 'Warnings and critical findings', 'critical' => 'Critical findings only' );
+                    foreach (State::ALERT_SEVERITIES as $v) :
+                    ?>
                         <label><input type="radio" name="wpi_severity" value="<?php echo esc_attr( $v ); ?>"
                         <?php
                         if ($s['severity']===$v) {
 echo ' checked';}
 ?>
-> <?php self::e( TextCatalog::get( $label ) ); ?></label>
+> <?php self::e( TextCatalog::get( $severity_labels[$v] ) ); ?></label>
                     <?php endforeach; ?>
                     </fieldset><?php self::button( 'Save preferences' ); ?></form>
                 </article>

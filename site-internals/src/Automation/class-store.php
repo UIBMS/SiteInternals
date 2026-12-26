@@ -384,7 +384,7 @@ throw new \RuntimeException( 'Automation alert capacity exceeded' );
                 if (!State::valid_token( $r['id'] )||!State::valid_token( $r['run_id'] )||!isset( State::PROFILES[$r['profile']] )
                     ||!in_array( $r['check_id'],State::PROFILES[$r['profile']],true )||!is_string( $r['code'] )
                     ||!\UIBMS\WPInternals\Diagnostics\Finding::valid_identifier( $r['code'] )
-                    ||!preg_match( '/\A[1-9][0-9]{0,11}\z/D',(string) $r['created_at'] )||!in_array( $r['context'],array('cron','cli'),true )||!in_array( $r['severity'],array('warning','critical'),true )||!in_array( $r['state'],array('unread','read','dismissed'),true )
+                    ||!preg_match( '/\A[1-9][0-9]{0,11}\z/D',(string) $r['created_at'] )||!in_array( $r['context'],array('cron','cli'),true )||!in_array( $r['severity'],State::ALERT_SEVERITIES,true )||!in_array( $r['state'],array('unread','read','dismissed'),true )
                     ||!in_array( $r['delivery'],array('pending','claimed','accepted','failed','unknown','suppressed'),true )) {
                     throw new \RuntimeException( 'Malformed automation alert' );
                 }
