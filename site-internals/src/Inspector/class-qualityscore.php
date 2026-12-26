@@ -17,7 +17,7 @@ require_once __DIR__ . '/class-php-compatibility.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore {
 
-	const MODEL = '3.5';
+	const MODEL = '3.6';
 	// Half-point units avoid accumulating floating-point uncertainty.
 	const REVIEW_UNITS           = array(
 		'critical'      => 20,
@@ -74,10 +74,10 @@ final class QualityScore {
 	 * @param array  $facts  Static evidence facts.
 	 * @param array  $rows   Classified findings.
 	 * @param string $path   Relative file path.
-	 * @param string $digest Source fingerprint.
+	 * @param string|null $digest Source fingerprint; null for an omitted-file observation.
 	 * @return void
 	 */
-	public static function collect( array &$job, array $facts, array $rows, string $path, string $digest ): void {
+	public static function collect( array &$job, array $facts, array $rows, string $path, ?string $digest ): void {
 		if ( ! isset( $job['quality'] ) ) {
 			$zero           = array_fill_keys( array_keys( self::WEIGHTS ), 0 );
 			$job['quality'] = array(
@@ -100,7 +100,9 @@ final class QualityScore {
 			$job['filter_counts'] = FindingAssessment::counts();
 		}
 		$q                         =& $job['quality'];
-		$q['fingerprint']          = hash( 'sha256', $q['fingerprint'] . "\0" . $path . "\0" . $digest );
+		if ( null !== $digest ) {
+			$q['fingerprint'] = hash( 'sha256', $q['fingerprint'] . "\0" . $path . "\0" . $digest );
+		}
 		$q['unknown']             += $facts['unknown'];
 		$q['syntax']              += (int) $facts['syntax'];
 		$q['context_files']       += (int) ( $facts['context_checked'] ?? false );
@@ -197,7 +199,7 @@ final class QualityScore {
 			$sum          += $units * $weight;
 			$weights      += $weight;
 		}
-		$score = $weights && ! $partial && ! $q['syntax'] && ! $q['critical_review'] ? intdiv( $sum, 2 * $weights ) : null;
+		$score = array_sum( self::WEIGHTS ) === $weights && ! $partial && ! $q['syntax'] && ! $q['critical_review'] ? intdiv( $sum, 2 * $weights ) : null;
 		if ( null !== $score ) {
 			$score = min( $q['cap'], $score );
 		}
@@ -216,9 +218,11 @@ final class QualityScore {
 			'time'                 => $now,
 			'files'                => $files,
 			'skipped'              => $job['skipped'],
+			'omissions'            => $job['omissions'] ?? null,
 			'unsafe'               => $job['unsafe'],
 			'partial'              => (bool) $partial,
 			'fingerprint'          => $q['fingerprint'] ?? '',
+			'source_stamp'         => $job['source_stamp'] ?? null,
 			'unknown'              => $q['unknown'] ?? 0,
 			'syntax'               => $q['syntax'] ?? 0,
 			'review'               => $q['review'] ?? false,
@@ -271,7 +275,7 @@ final class QualityScore {
 				continue;
 			}
 			foreach ( $records as &$prior ) {
-				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', self::MODEL ), true ) ) {
+				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', self::MODEL ), true ) ) {
 					unset( $prior['counts'], $prior['lines'] );
 				}
 			}

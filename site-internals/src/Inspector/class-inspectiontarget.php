@@ -32,6 +32,45 @@ final class InspectionTarget {
 	}
 
 	/**
+	 * Cheap freshness hint for the selected main file and plugin root. This is
+	 * not a complete source hash; nested edits still require a new inspection.
+	 *
+	 * @param array $root Root stat metadata.
+	 * @param array $main Main file stat metadata.
+	 * @return string
+	 */
+	public static function stamp( array $root, array $main ): string {
+		$values = array();
+		foreach ( array( $root, $main ) as $meta ) {
+			foreach ( array( 'dev', 'ino', 'mode', 'size', 'mtime', 'ctime', 'uid', 'gid', 'nlink' ) as $key ) {
+				$values[] = (string) $meta[ $key ];
+			}
+		}
+		return hash( 'sha256', implode( ':', $values ) );
+	}
+
+	/**
+	 * Observe only two local metadata entries, without a source or directory scan.
+	 *
+	 * @param string $file Native plugin identifier.
+	 * @param string $version Expected version.
+	 * @return string|null
+	 */
+	public static function current_stamp( string $file, string $version ): ?string {
+		if ( ! defined( 'WP_PLUGIN_DIR' ) || ! self::valid( $file, $version ) ) {
+			return null;
+		}
+		$root = FS::root( WP_PLUGIN_DIR );
+		$path = null === $root ? null : FS::location( $root, $file );
+		$main = null === $path ? null : FS::stat( $path );
+		if ( ! $main || 'file' !== FS::kind( $main ) || 1 !== $main['nlink'] || realpath( $path ) !== $path ) {
+			return null;
+		}
+		$scope = false === strpos( $file, '/' ) ? $main : FS::stat( dirname( $path ) );
+		return null === $scope ? null : self::stamp( $scope, $main );
+	}
+
+	/**
 	 * Resolve only the exact native main-file candidate, without an inventory walk.
 	 *
 	 * @param string $file    Native relative main-file identifier.

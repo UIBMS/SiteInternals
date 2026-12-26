@@ -195,10 +195,18 @@ $facts['security'] = true;
         $cron_ranges = array();
         $total = count( $parts );
         for ( $i = 0;$i < $total;++$i ) {
-            if (T_STRING !== $ids[ $i ] || ($parts[ $i + 1 ] ?? '') !== '(' || ! isset( $matching[ $i + 1 ] )) {
-continue;
-            }
+            // PHP 7 splits a global call into separator and identifier; PHP 8
+            // emits a single fully-qualified token. Never treat Foo\bar as global.
             $fn = strtolower( $parts[ $i ] );
+            $global = defined( 'T_NAME_FULLY_QUALIFIED' ) && constant( 'T_NAME_FULLY_QUALIFIED' ) === $ids[ $i ] && preg_match( '/^\\\\[a-z_][a-z0-9_]*$/D', $fn );
+            if ( ( T_STRING !== $ids[ $i ] && ! $global ) || ($parts[ $i + 1 ] ?? '') !== '(' || ! isset( $matching[ $i + 1 ] ) ) {
+                continue;
+            }
+            if ( $global ) {
+                $fn = substr( $fn, 1 );
+            } elseif ( '\\' === ( $parts[ $i - 1 ] ?? '' ) && ( in_array( $ids[ $i - 2 ] ?? 0, array( T_STRING, T_NAMESPACE ), true ) || '\\' === ( $parts[ $i - 2 ] ?? '' ) ) ) {
+                continue;
+            }
             if (in_array( $parts[ $i - 1 ] ?? '',array('->','::','?->','function'),true )) {
 continue;
             }

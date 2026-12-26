@@ -8,6 +8,7 @@ function get_current_user_id(){return 42;}
 function get_current_blog_id(){return 1;}
 function get_user_option($key){check($key==='wpi_infrastructure_preferences','Existing option');return $GLOBALS['stored'];}
 function update_user_option($user,$key,$record,$global){check($user===42&&$key==='wpi_infrastructure_preferences'&&$global===false,'Personal site-scoped write');$GLOBALS['stored']=$record;++$GLOBALS['writes'];return true;}
+function wp_json_encode($v,$flags=0,$depth=512){return json_encode($v,$flags,$depth);}
 function wp_unslash($s){return stripslashes($s);}
 function sanitize_text_field($s){return trim(strip_tags($s));}
 function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
@@ -44,7 +45,7 @@ use UIBMS\WPInternals\Support\InspectionPagination as P;
 function screen($post=null){$_GET=array('wpi_settings_category'=>'display');$_SERVER['REQUEST_METHOD']=$post===null?'GET':'POST';$_POST=$post??array();$_REQUEST=$_POST;ob_start();try{S::render();return ob_get_contents();}finally{ob_end_clean();}}
 function selected($html,$key,$value){
     return preg_match('/<select[^>]* name="wpi_'.preg_quote($key,'/').'"[^>]*>(.*?)<\/select>/s',$html,$matches)
-        &&strpos($matches[1],'value="'.$value.'" selected>')!==false;
+        &&preg_match('/value="'.preg_quote((string)$value,'/').'"\s+selected\s*>/', $matches[1])===1;
 }
 $legacy=$stored;
 $base=array('wpi_settings_action'=>'save','wpi_settings_category'=>'display','wpi_settings_nonce'=>'valid','wpi_duration_hours'=>'00','wpi_duration_minutes'=>'00','wpi_duration_seconds'=>'27','wpi_missing_open'=>'1');
@@ -58,7 +59,7 @@ foreach(P::SIZES as $size){
     check(M::read()['inspector_page_size']===$size&&selected($html,'inspector_page_size',$size),'Save and render');
     check(M::infrastructure(M::read())===array('live'=>false,'interval'=>27,'missing_open'=>true)&&M::read()['php']===$legacy['php'],'Preserve monitoring and PHP');
     ob_start();V::render('demo','demo/demo.php','1.0',false,static function(){},M::read()['inspector_page_size']);$view=ob_get_clean();
-    check(strpos($view,'value="'.$size.'" selected>'.$size.'</option>')!==false,'Inspector initial selection');
+    check(preg_match('/value="'.$size.'"\s+selected\s*>'.$size.'<\/option>/', $view)===1,'Inspector initial selection');
 }
 foreach(array('success_notice_seconds','plugin_inventory_page_size','infrastructure_trend_samples','php_report_window','database_chart_samples') as $key){
     foreach(M::DISPLAY_OPTIONS[$key]['choices'] as $value){
@@ -77,7 +78,7 @@ foreach(M::DISPLAY_OPTIONS['infrastructure_trend_samples']['choices'] as $value)
 foreach(M::DISPLAY_OPTIONS['php_report_window']['choices'] as $value){
     screen($base+array('wpi_php_report_window'=>(string)$value));
     ob_start();T::render(true,static function(){},M::read()['php_report_window']);$html=ob_get_clean();
-    check(preg_match('/<option value="'.$value.'" selected>/', $html)===1,'PHP runtime value');
+    check(preg_match('/<option value="'.$value.'"\s+selected\s*>/', $html)===1,'PHP runtime value');
 }
 foreach(M::DISPLAY_OPTIONS['database_chart_samples']['choices'] as $value){
     screen($base+array('wpi_database_chart_samples'=>(string)$value));
@@ -107,7 +108,7 @@ foreach(M::DISPLAY_OPTIONS as $key=>$option){
         screen($base+array('wpi_'.$key=>$bad));
         check($writes===$n&&$stored===$before,'Invalid input rejected: '.$key);
     }
-    check(M::normalize(array($key=>(string)$option['default']))[$key]===$option['default'],'Malformed stored value normalized');
+    check(M::normalize(array($key=>array('invalid')))[$key]===$option['default'],'Malformed stored value normalized');
 }
 screen($base+array('wpi_success_notice_seconds'=>'10','wpi_plugin_inventory_page_size'=>'100'));
 check($stored===$before&&$writes===$n,'Malformed field rejects entire save');

@@ -281,7 +281,21 @@ final class Source_Context {
 				$column -= $this->scanner_offsets[ $line ] ?? 0;
 			}
 		}
-		return $this->positions[ $line ][ $column ] ?? null;
+		$index = $this->positions[ $line ][ $column ] ?? null;
+		// PHP 7 reports the global namespace separator as a separate token.
+		// Normalize only the exact known operation, never an adjacent arbitrary call.
+		if ( 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' === ( $row['code'] ?? '' ) ) {
+			if ( null !== $index && '\\' === ( $this->parts[ $index ] ?? '' ) && 'base64_decode' === strtolower( $this->parts[ $index + 1 ] ?? '' ) && $this->location( $index + 1 ) === array( $line, $column + 1 ) ) {
+				return $index + 1;
+			}
+			if ( null === $index && $column > 1 ) {
+				$previous = $this->positions[ $line ][ $column - 1 ] ?? null;
+				if ( null !== $previous && '\\base64_decode' === strtolower( $this->parts[ $previous ] ?? '' ) ) {
+					return $previous;
+				}
+			}
+		}
+		return $index;
 	}
 
 	/**
@@ -1101,15 +1115,6 @@ final class Source_Context {
 	 */
 	public function proof( array $row ): ?string {
 		$index = $this->position( $row );
-		// PHPCS may report the identifier immediately after a namespace separator.
-		if ( null === $index && 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' === $row['code'] && $row['column'] > 1 ) {
-			$adjusted = $row;
-			--$adjusted['column'];
-			$token = $this->position( $adjusted );
-			if ( null !== $token && '\\base64_decode' === ( $this->parts[ $token ] ?? '' ) ) {
-				$index = $token;
-			}
-		}
 		if ( null === $index || $this->uncertain_at( $index ) ) {
 			return null;
 		}

@@ -40,6 +40,9 @@ classify_db( '<?php final class T { const K="owned"; const OTHER="other"; static
 classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", (string) \base64_decode($raw,true)); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'strict_binary_unpack_cast' );
 classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", (string) \base64_decode($raw,false)); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'context_required' );
 classify_db( '<?php namespace Fixture; function decode($raw){ return \base64_decode($raw,true); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'context_required' );
+// The upstream finding may start at either the global namespace separator or the identifier.
+classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", (string) \base64_decode($raw,true)); }', 'base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'strict_binary_unpack_cast' );
+classify_db( '<?php namespace Fixture; function decode($raw){ return \unpack("C*", (string) Other\base64_decode($raw,true)); }', '\base64_decode', 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode', 'context_required' );
 $schema = '<?php final class Owned { static function tables(){global $wpdb;return array("records"=>$wpdb->prefix . "fixture_records");} static function create(){$tables=self::tables();$name=$tables["records"];\dbDelta(array("CREATE TABLE $name (id bigint)"));} ';
 $reader = 'static function read(){global $wpdb;$tables=self::tables();$wpdb->get_row($wpdb->prepare("SELECT id FROM %i WHERE id = %d",$tables["records"],1));}}';
 classify_db( $schema . $reader, '$wpdb->get_row', $direct, 'native_custom_table_read' );
@@ -50,6 +53,7 @@ classify_db( $schema . 'static function remove(){global $wpdb;$tables=self::tabl
 $uninstall = 'static function remove(){global $wpdb;if (!\defined(\'WP_UNINSTALL_PLUGIN\')) {return false;}$tables=self::tables();$wpdb->query($wpdb->prepare("DROP TABLE IF EXISTS %i",$tables["records"]));}}';
 classify_db( $schema . $uninstall, '"DROP TABLE IF EXISTS %i"', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'native_owned_uninstall_table' );
 classify_db( str_replace('fixture_records','posts',$schema) . $uninstall, '"DROP TABLE IF EXISTS %i"', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'context_required' );
+classify_db( str_replace('\defined','Other\defined',$schema . $uninstall), '"DROP TABLE IF EXISTS %i"', 'WordPress.DB.DirectDatabaseQuery.SchemaChange', 'context_required' );
 echo "PASS: positive and adversarial database and binary fixtures.\n";
 if ( empty( $argv[1] ) ) { exit; }
 $player = realpath( $argv[1] );

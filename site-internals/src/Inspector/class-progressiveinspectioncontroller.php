@@ -78,6 +78,17 @@ return false;
 return false;
             }
         }
+        if ( isset( $j['omissions'] ) ) {
+            $omissions = $j['omissions'];
+            if ( ! is_array( $omissions ) || array_keys( $omissions ) !== array( 'memory', 'analysis' ) ||
+                ! is_int( $omissions['memory'] ) || ! is_int( $omissions['analysis'] ) ||
+                $omissions['memory'] < 0 || $omissions['analysis'] < 0 || $omissions['memory'] + $omissions['analysis'] !== $j['skipped'] ) {
+                return false;
+            }
+        }
+        if ( isset( $j['source_stamp'] ) && ( ! is_string( $j['source_stamp'] ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $j['source_stamp'] ) ) ) {
+            return false;
+        }
         if (isset( $j['wp_minimum'] ) && ( ! is_int( $j['wp_minimum'] ) || $j['wp_minimum'] < 10000 || $j['wp_minimum'] > 999999)) {
 return false;
         }

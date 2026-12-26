@@ -63,3 +63,18 @@ foreach ( array(
 }
 
 echo "PASS: Batch 1 security proofs, explicit imports, branch scope, native function identity, version literals and array indexing\n";
+
+// Equivalent native cache calls must be detected on both tokenizers.
+foreach ( array( 'wp_cache_set', '\wp_cache_set' ) as $name ) {
+    $facts = array();
+    $rows = QualityRules::inspect( '<?php ' . $name . '("fixture", 1, "test", 60);', 'fixture.php', $facts );
+    if ( ! in_array( 'UIBMS.Performance.CacheExpiry', array_column( $rows, 'code' ), true ) ) {
+        throw new RuntimeException( 'Native cache call missed: ' . $name );
+    }
+}
+$facts = array();
+$rows = QualityRules::inspect( '<?php Other\wp_cache_set("fixture", 1, "test", 60);', 'fixture.php', $facts );
+if ( in_array( 'UIBMS.Performance.CacheExpiry', array_column( $rows, 'code' ), true ) ) {
+    throw new RuntimeException( 'Non-global cache call treated as WordPress API' );
+}
+echo "PASS: local native function token parity\n";

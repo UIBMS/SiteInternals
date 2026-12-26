@@ -209,9 +209,13 @@
         const staticDone=r.paged===true&&!r.skipped&&!r.unsafe&&!r.truncated;
         
         const pill=q(panel,'[data-wpi-inspect-summary]');
-        const classified=r.filter_counts&&a&&['3.1','3.2'].includes(a.model);
+        // The classified schema is stable across model versions; do not treat newer
+        // justified exceptions as unresolved merely because a model number changed.
+        const validCounts=c=>c&&Number.isSafeInteger(c.status_confirmed)&&c.status_confirmed>=0&&
+            Number.isSafeInteger(c.status_review)&&c.status_review>=0;
+        const classified=a&&(validCounts(a.counts)?a.counts:validCounts(r.filter_counts)?r.filter_counts:null);
         if(classified){
-            const confirmed=r.filter_counts.status_confirmed,review=r.filter_counts.status_review;
+            const confirmed=classified.status_confirmed,review=classified.status_review;
             pill.textContent=confirmed?t.confirmed_findings:review?t.review:t.no_confirmed;
             pill.dataset.tone=confirmed||review?'warning':'neutral';
             const counts=(t.counts||'%1$s observations · %2$s duplicates · %3$s documented')
@@ -304,7 +308,7 @@
                 grade:a.grade,score:a.score??'',security_review:a.review,unresolved:a.unknown,parser_rejections:a.syntax,
                 provisional:a.provisional??'',score_is_upper_bound:a.score_is_upper_bound??'',critical_security_review:a.critical_review??false,review_deductions:a.review_deductions||{},publishable:a.publishable??'',inspection_coverage:a.coverage??'',file_coverage:a.file_coverage??'',coverage_families:a.families||[],evaluated_families:a.evaluated_families||[],
                 raw_profile_observations:a.raw_findings??'',duplicates_consolidated:a.duplicates??'',documented_observations:a.documented??'',rating_cap:a.cap??'',finding_counts:a.counts||{},
-                limited_families:a.limited_families||{},declared_php_minimum:a.php_minimum??'',selected_php_maximum:a.php_maximum??'',declared_wordpress_minimum:a.wp_minimum??''});
+                limited_families:a.limited_families||{},file_omissions:a.omissions||{},declared_php_minimum:a.php_minimum??'',selected_php_maximum:a.php_maximum??'',declared_wordpress_minimum:a.wp_minimum??''});
             for(const [key,value] of Object.entries(a.marks))meta['quality_'+key]=value??'';
         }
         const controls=Array.from(panel.querySelectorAll('[data-wpi-inspect-start],[data-wpi-inspect-size],[data-wpi-inspect-filter],[data-wpi-inspect-class-filter],[data-wpi-inspect-page],[data-wpi-inspect-export-format],[data-wpi-inspect-export]'));
