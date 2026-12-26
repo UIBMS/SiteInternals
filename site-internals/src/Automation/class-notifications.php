@@ -37,7 +37,7 @@ final class Notifications
     {
         $status=$row['status'];
 $code=$row['code'];
-        if (in_array( $status,array('warning','critical'),true )) {
+        if (in_array( $status,State::ALERT_SEVERITIES,true )) {
             $next=array('code'=>$code,'severity'=>$status);
             $fresh=null === $previous||$previous['code']!==$code||('warning' === $previous['severity']&&'critical' === $status);
             return array($next,$fresh);

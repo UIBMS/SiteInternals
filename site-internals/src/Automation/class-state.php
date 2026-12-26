@@ -19,6 +19,9 @@ final class State
     const FORMAT=1;
     const MIN_HOURS=1;
     const MAX_HOURS=168;
+    const DEFAULT_HOURS=24;
+    const DEFAULT_SEVERITY='warning';
+    const ALERT_SEVERITIES=array('warning','critical');
     const GAP=300;
     const MAIL_GAP=86400;
     const MAX_SNAPSHOT=16384;
@@ -61,7 +64,19 @@ final class State
      */
     public static function hours($v): ?int
     {
- return is_string( $v )&&preg_match( '/\A[1-9][0-9]{0,2}\z/D',$v )&& (int) $v<=self::MAX_HOURS?(int) $v:null; }
+        return is_string( $v ) && preg_match( '/\A[1-9][0-9]{0,2}\z/D', $v ) && self::valid_hours( (int) $v ) ? (int) $v : null;
+    }
+
+    /**
+     * Validate the typed interval used by stored profiles and the scheduler.
+     *
+     * @param mixed $value Interval in hours.
+     * @return bool
+     */
+    public static function valid_hours($value): bool
+    {
+        return is_int( $value ) && $value >= self::MIN_HOURS && $value <= self::MAX_HOURS;
+    }
     /**
      * Profile.
      *
@@ -69,7 +84,7 @@ final class State
      */
     public static function profile(): array
     {
-        return array('enabled'=>false,'hours'=>24,'actor'=>0,'life'=>'','network'=>'','generation'=>'','due'=>0,
+        return array('enabled'=>false,'hours'=>self::DEFAULT_HOURS,'actor'=>0,'life'=>'','network'=>'','generation'=>'','due'=>0,
             'started'=>0,'finished'=>0,'outcome'=>'never','snapshot'=>null,'attempt'=>null,'conditions'=>array(),);
     }
     /**
@@ -81,7 +96,7 @@ final class State
     public static function defaults(int $site): array
     {
         return array('format'=>self::FORMAT,'site'=>$site,'profiles'=>array_fill_keys( array_keys( self::PROFILES ),self::profile() ),
-            'event'=>null,'retired'=>null,'digest'=>null,'retired_digest'=>null,'severity'=>'warning','mail'=>array('enabled'=>false,'actor'=>0,
+            'event'=>null,'retired'=>null,'digest'=>null,'retired_digest'=>null,'severity'=>self::DEFAULT_SEVERITY,'mail'=>array('enabled'=>false,'actor'=>0,
             'life'=>'','network'=>'','generation'=>'','fingerprint'=>'','last_attempt'=>0,'outcome'=>'disabled',),
             'alert_status'=>'ready','last_dispatch'=>0,);
     }
@@ -185,13 +200,13 @@ $keys[]=$id.':cli';}
         $d=self::defaults( $site );
         if (array_keys( $s )!==array_keys( $d )||self::FORMAT !== $s['format']||$s['site']!==$site
             ||!is_array( $s['profiles'] )||array_keys( $s['profiles'] )!==array_keys( self::PROFILES )
-            ||!self::event( $s['event'] )||!self::event( $s['retired'] )||!self::event( $s['digest'] )||!self::event( $s['retired_digest'] )||(null !== $s['event']&&null !== $s['retired'])||(null !== $s['digest']&&null !== $s['retired_digest'])||!in_array( $s['severity'],array('warning','critical'),true )
+            ||!self::event( $s['event'] )||!self::event( $s['retired'] )||!self::event( $s['digest'] )||!self::event( $s['retired_digest'] )||(null !== $s['event']&&null !== $s['retired'])||(null !== $s['digest']&&null !== $s['retired_digest'])||!in_array( $s['severity'],self::ALERT_SEVERITIES,true )
             ||!in_array( $s['alert_status'],array('ready','restricted','capacity'),true )||!self::valid_time( $s['last_dispatch'] )) {
 return false;
         }
         foreach ($s['profiles'] as $id=>$p) {
             if (!is_array( $p )||array_keys( $p )!==array_keys( self::profile() )||!is_bool( $p['enabled'] )
-                ||!is_int( $p['hours'] )||$p['hours']<self::MIN_HOURS||$p['hours']>self::MAX_HOURS
+                ||!self::valid_hours( $p['hours'] )
                 ||!self::valid_time( $p['actor'] )||!self::valid_time( $p['due'] )||!self::valid_time( $p['started'] )||!self::valid_time( $p['finished'] )
                 ||!in_array( $p['outcome'],self::OUTCOMES,true )||!self::snapshot( $p['snapshot'],$id )||!self::snapshot( $p['attempt'],$id )
                 ||!self::fits_snapshots( $p['snapshot'],$p['attempt'] )
@@ -207,7 +222,7 @@ return false;
             foreach ($p['conditions'] as $check=>$condition) {
                 if (!in_array( $check,self::condition_keys( $id ),true )||!is_array( $condition )
                     ||array_keys( $condition )!==array('code','severity')||!is_string( $condition['code'] )
-                    ||!Finding::valid_identifier( $condition['code'] )||!in_array( $condition['severity'],array('warning','critical'),true )) {
+                    ||!Finding::valid_identifier( $condition['code'] )||!in_array( $condition['severity'],self::ALERT_SEVERITIES,true )) {
 return false;
                 }
             }
