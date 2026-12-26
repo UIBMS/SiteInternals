@@ -381,12 +381,14 @@
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-tablist {
     display: flex;
-    gap: .15rem;
+    gap: .25rem;
     border-block-end: 1px solid var(--wpi-p-hairline);
     overflow-x: auto;
-    margin-block-end: 1rem;
-    scrollbar-width: thin;
+    overflow-y: hidden;
+    margin-block-end: 1.15rem;
+    scrollbar-width: none;
 }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-tablist::-webkit-scrollbar { display: none; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-tab {
     padding: .65rem .9rem;
     font-size: .78rem;
@@ -430,11 +432,180 @@
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-quality {
     border: 0;
-    padding: .5rem 0 0;
+    padding: 0;
+    margin: 0;
     background: transparent;
     box-shadow: none;
 }
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-grade-large { border-radius: 0px; }
+/* Exact mockup 2-column Quality & Inspector layout */
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qgrid {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qleft {
+    display: grid;
+    gap: .7rem;
+    padding-inline-end: 1.25rem;
+    border-inline-end: 1px solid var(--wpi-p-hairline);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qscore-head {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qleft .wpi-grade-large {
+    inline-size: 3.6rem;
+    block-size: 3.6rem;
+    font-size: 1.55rem;
+    border-radius: 0px;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qeyebrow {
+    display: block;
+    font-size: .68rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--wpi-muted);
+    margin: 0;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qnum {
+    display: block;
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--wpi-ink);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qstatus {
+    font-size: .76rem;
+    font-weight: 550;
+    color: var(--wpi-muted);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qmeta {
+    display: grid;
+    gap: .35rem;
+    padding-block-start: .7rem;
+    margin: 0;
+    border-block-start: 1px solid var(--wpi-p-hairline);
+    font-size: .76rem;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qmeta > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qmeta dt { color: var(--wpi-muted); margin: 0; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qmeta dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qmeta dd.wpi-p-qok { color: var(--wpi-p-success); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright {
+    display: grid;
+    gap: .75rem;
+    min-inline-size: 0;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-categories {
+    display: grid;
+    gap: .6rem;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line {
+    display: grid;
+    grid-template-columns: minmax(130px, 175px) minmax(0, 1fr) 48px;
+    gap: .75rem;
+    align-items: center;
+    font-size: .78rem;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line > span { font-weight: 500; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line meter {
+    inline-size: 100%;
+    block-size: 5px;
+    border-radius: 0px;
+    border: 0;
+    background: var(--wpi-p-hairline);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line meter::-webkit-meter-bar {
+    background: var(--wpi-p-hairline);
+    border: 0;
+    border-radius: 0px;
+    height: 5px;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line meter::-webkit-meter-optimum-value {
+    background: var(--wpi-p-success);
+    border-radius: 0px;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line meter::-webkit-meter-suboptimum-value {
+    background: var(--wpi-p-warning);
+    border-radius: 0px;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line meter::-webkit-meter-even-less-good-value {
+    background: var(--wpi-p-danger);
+    border-radius: 0px;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line strong {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-vendor {
+    margin: 0;
+    padding-block-start: .65rem;
+    border-block-start: 1px dashed var(--wpi-p-border);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qfooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    padding-block-start: .7rem;
+    border-block-start: 1px solid var(--wpi-p-hairline);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits {
+    font-size: .75rem;
+    color: var(--wpi-muted);
+    max-inline-size: 58ch;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits > summary::-webkit-details-marker { display: none; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits > summary::before { content: '▸'; font-size: .7rem; transition: transform 100ms ease; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits[open] > summary::before { transform: rotate(90deg); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits p { margin: .4rem 0 0; line-height: 1.5; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qactions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-inline-start: auto;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-ghost {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--wpi-muted);
+    font-size: .76rem;
+    font-weight: 500;
+    padding: .35rem .55rem;
+    cursor: pointer;
+    min-block-size: auto;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-ghost:hover { color: var(--wpi-ink); background: var(--wpi-p-subtle); }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-uninspected {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    display: grid;
+    gap: .45rem;
+    justify-items: center;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-uninspected p { margin: 0; font-size: .78rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-uninspected .wpi-p-qactions { margin-inline-start: 0; padding-block-start: .35rem; }
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qactions [hidden],
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qactions button[hidden] { display: none !important; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-plugin-inspection-results {
     border: 0;
     padding: 0;
@@ -533,4 +704,9 @@
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace { padding: 0 .85rem 1rem; }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-p-controls-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-p-meta-col { padding-inline-start: 0; border-inline-start: 0; padding-block-start: .85rem; border-block-start: 1px solid var(--wpi-p-hairline); }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qgrid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qleft { padding-inline-end: 0; border-inline-end: 0; padding-block-end: .85rem; border-block-end: 1px solid var(--wpi-p-hairline); }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line { grid-template-columns: minmax(0, 1fr) 48px; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line meter { grid-column: 1 / -1; grid-row: 2; }
+    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qright .wpi-quality-line strong { grid-column: 2; grid-row: 1; }
 }
