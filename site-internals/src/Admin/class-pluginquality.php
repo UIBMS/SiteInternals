@@ -316,47 +316,60 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
     /**
      * Render.
      *
-     * @param array|null $r R.
-     * @param string     $version Version.
+     * @param array|null    $r R.
+     * @param string        $version Version.
+     * @param callable|null $actions Optional footer actions renderer (right-aligned beneath Third-party libraries).
      */
-    public static function render(?array $r,string $version): void
+    public static function render(?array $r,string $version,?callable $actions=null): void
     {
         $display=$r?self::fields( $r,$version ):array();
+        $stale=$r?self::stale( $r,$version ):false;
+        $php_range='—';
+        if ($r && is_int( $r['php_minimum']??null )) {
+            $php_min=intdiv( $r['php_minimum'],10000 ).'.'.intdiv( $r['php_minimum']%10000,100 );
+            $php_max=is_int( $r['php_maximum']??null )?intdiv( $r['php_maximum'],10000 ).'.'.intdiv( $r['php_maximum']%10000,100 ):'8.5';
+            $php_range=$php_min.'–'.$php_max;
+        }
+        $syntax_ok=$r && !$stale && empty( $r['syntax'] ) && empty( $r['partial'] );
+        $cov_summary=$r && is_int( $r['coverage']??null )
+            ?sprintf( /* translators: %d: static coverage percentage. */ __( 'Coverage & limits · %d%% static coverage','site-internals' ),(int) $r['coverage'] )
+            :__( 'Coverage & limits','site-internals' );
         ?>
-        <section class="wpi-quality" data-wpi-quality 
-        <?php
-        if (!$r) {
-echo 'hidden';}
-?>
->
-            <div class="wpi-quality-head"><strong><?php esc_html_e( 'Plugin Quality Index','site-internals' ); ?></strong>
-            <small class="wpi-muted" data-quality-stamp><?php echo esc_html( $display['stamp']??'' ); ?></small></div>
-            <div class="wpi-quality-grid">
-                <div class="wpi-quality-mark">
-                    <span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr( $display['grade']??'' ); ?>"><?php echo esc_html( ($display['grade']??'')!==''?$display['grade']:'—' ); ?></span>
-                    <div class="wpi-quality-score-copy"><small><?php esc_html_e( 'Weighted score','site-internals' ); ?></small>
-                    <strong data-quality-overall><?php echo esc_html( ($display['score_text']??'')!==''?$display['score_text']:'—' ); ?></strong>
-                    <small class="wpi-grade-status" data-quality-rating-status><?php echo esc_html( $display['rating_status']??'' ); ?></small></div>
-                </div>
-                <div class="wpi-quality-categories">
-                <?php
-                foreach (self::categories() as $key=>$name) :
-$value=$r['marks'][$key]??null;
-?>
-                    <div class="wpi-quality-line" data-quality-key="<?php echo esc_attr( $key ); ?>">
-                        <span><?php echo esc_html( $name ); ?></span>
-                        <meter aria-label="<?php echo esc_attr( $name ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ($value??0) ); ?>" 
-                        <?php
-                        if (null === $value) {
-echo 'hidden';}
-?>
-></meter>
-                        <strong><?php echo esc_html( null === $value?__( 'N/A','site-internals' ):$value.'/100' ); ?></strong>
+        <section class="wpi-quality" data-wpi-quality <?php if (!$r) { echo 'hidden'; } ?>>
+            <div class="wpi-p-qgrid">
+                <div class="wpi-p-qleft">
+                    <div class="wpi-p-qscore-head">
+                        <span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr( $display['grade']??'' ); ?>"><?php echo esc_html( ($display['grade']??'')!==''?$display['grade']:'—' ); ?></span>
+                        <div>
+                            <small class="wpi-p-qeyebrow"><?php esc_html_e( 'Overall score','site-internals' ); ?></small>
+                            <strong class="wpi-p-qnum" data-quality-overall><?php echo esc_html( ($display['score_text']??'')!==''?$display['score_text']:'—' ); ?></strong>
+                        </div>
                     </div>
-                <?php endforeach; ?>
-                    <?php if (isset( $r['marks']['php'] )) : ?>
-                    <div class="wpi-quality-line" data-quality-legacy><span><?php esc_html_e( 'Previous PHP mark','site-internals' ); ?></span><strong><?php echo esc_html( $r['marks']['php'].'/100' ); ?></strong></div>
-                    <?php endif; ?>
+                    <small class="wpi-grade-status wpi-p-qstatus" data-quality-rating-status><?php echo esc_html( $display['rating_status']??'' ); ?></small>
+                    <dl class="wpi-p-qmeta">
+                        <div><dt><?php esc_html_e( 'PHP files','site-internals' ); ?></dt><dd data-quality-files><?php echo esc_html( $r?number_format_i18n( (int) ( $r['files']??0 ) ):'0' ); ?></dd></div>
+                        <div><dt><?php esc_html_e( 'File coverage','site-internals' ); ?></dt><dd data-quality-file-cov><?php echo esc_html( $r && is_int( $r['file_coverage']??null )?$r['file_coverage'].'%':__( 'Unknown','site-internals' ) ); ?></dd></div>
+                        <div><dt><?php esc_html_e( 'Declared PHP','site-internals' ); ?></dt><dd data-quality-php-range><?php echo esc_html( $php_range ); ?></dd></div>
+                        <div><dt><?php esc_html_e( 'Syntax check','site-internals' ); ?></dt><dd class="<?php echo $syntax_ok?'wpi-p-qok':''; ?>" data-quality-validation><?php echo esc_html( $syntax_ok?__( 'Passed','site-internals' ):($stale?__( 'Outdated','site-internals' ):(!empty( $r['syntax'] )?__( 'Review needed','site-internals' ):__( 'Incomplete','site-internals' ))) ); ?></dd></div>
+                    </dl>
+                    <small class="wpi-muted" data-quality-stamp hidden><?php echo esc_html( $display['stamp']??'' ); ?></small>
+                </div>
+                <div class="wpi-p-qright">
+                    <div class="wpi-quality-categories">
+                        <?php
+                        foreach (self::categories() as $key=>$name) :
+                            $value=$r['marks'][$key]??null;
+                            ?>
+                            <div class="wpi-quality-line" data-quality-key="<?php echo esc_attr( $key ); ?>">
+                                <span><?php echo esc_html( $name ); ?></span>
+                                <meter aria-label="<?php echo esc_attr( $name ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ($value??0) ); ?>" <?php if (null === $value) { echo 'hidden'; } ?>></meter>
+                                <strong><?php echo esc_html( null === $value?__( 'N/A','site-internals' ):$value.'/100' ); ?></strong>
+                            </div>
+                        <?php endforeach; ?>
+                        <?php if (isset( $r['marks']['php'] )) : ?>
+                            <div class="wpi-quality-line" data-quality-legacy><span><?php esc_html_e( 'Previous PHP mark','site-internals' ); ?></span><strong><?php echo esc_html( $r['marks']['php'].'/100' ); ?></strong></div>
+                        <?php endif; ?>
+                    </div>
                     <?php $vendor = $display['vendor'] ?? self::vendor_display( $r ?? array() ); ?>
                     <details class="wpi-quality-vendor" data-quality-vendor>
                         <summary class="wpi-quality-vendor-summary">
@@ -368,16 +381,18 @@ echo 'hidden';}
                             <small class="wpi-muted wpi-quality-vendor-note" data-quality-vendor-note><?php echo esc_html( $vendor['note'] ); ?></small>
                         </div>
                     </details>
+                    <div class="wpi-p-qfooter">
+                        <details class="wpi-p-qlimits">
+                            <summary><?php echo esc_html( $cov_summary ); ?></summary>
+                            <p class="wpi-muted" data-quality-coverage><?php echo esc_html( $display['coverage']??'' ); ?></p>
+                            <p class="wpi-muted" data-quality-notice <?php if (empty( $display['notice'] )) { echo 'hidden'; } ?>><?php echo esc_html( $display['notice']??'' ); ?></p>
+                        </details>
+                        <?php if (null !== $actions) : ?>
+                            <div class="wpi-p-qactions"><?php $actions(); ?></div>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
-            <div class="wpi-quality-evidence"><p class="wpi-muted" data-quality-coverage><?php echo esc_html( $display['coverage']??'' ); ?></p>
-            <small class="wpi-muted" data-quality-validation><?php echo esc_html( $display['validation']??'' ); ?></small>
-            <p class="wpi-inspect-coverage" data-quality-notice 
-            <?php
-            if (empty( $display['notice'] )) {
-echo 'hidden';}
-?>
-><?php echo esc_html( $display['notice']??'' ); ?></p></div>
         </section>
         <?php
     }

@@ -91,6 +91,21 @@
     const filterTotal=(r,key)=>key==='all'?r.errors+r.warnings:key==='error'?r.errors:key==='warning'?r.warnings:(r.filter_counts||{})[key];
     const validFilter=key=>['all','error','warning'].includes(key)||typeof filterLabel(key)==='string';
     const matches=(f,key)=>key==='all'||f.type===key||key==='category_'+f.category||key==='status_'+f.status||key==='severity_'+f.level;
+    function ruleExplanation(finding){
+        const book=t.explanations;
+        if(!book||!finding)return '';
+        const code=typeof finding.code==='string'?finding.code:'';
+        if(book.exact&&Object.prototype.hasOwnProperty.call(book.exact,code))return book.exact[code];
+        if(book.prefixes){
+            let best='',text='';
+            for(const prefix of Object.keys(book.prefixes)){
+                if(code.indexOf(prefix)===0&&prefix.length>best.length){best=prefix;text=book.prefixes[prefix];}
+            }
+            if(text)return text;
+        }
+        if(book.categories&&finding.category&&Object.prototype.hasOwnProperty.call(book.categories,finding.category))return book.categories[finding.category];
+        return '';
+    }
     const validFinding=f=>f&&['error','warning'].includes(f.type)&&typeof f.message==='string'&&typeof f.file==='string'&&typeof f.code==='string'&&
         (!f.status||(Object.prototype.hasOwnProperty.call(t.statuses||{},f.status)&&Object.prototype.hasOwnProperty.call(t.levels||{},f.level)&&Object.prototype.hasOwnProperty.call(t.categories||{},f.category)&&Array.isArray(f.evidence)));
     function renderPage(panel){
@@ -125,7 +140,12 @@
             const location=finding.file+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
             desc.setAttribute('role','cell');message.textContent=finding.message;
             const profiles=Array.isArray(finding.profiles)?finding.profiles.map(p=>p==='wpcs'?'WPCS':p==='plugin_check'?'Plugin Check':p==='uibms'?'UIBMS':'').filter(Boolean):[];
-            source.textContent=finding.code+(profiles.length?' · '+profiles.join(' / '):'');desc.append(message,source);
+            const explainText=ruleExplanation(finding);
+            source.className='wpi-inspect-rule-code';
+            source.textContent=finding.code+(profiles.length?' · '+profiles.join(' / '):'');
+            desc.append(message);
+            if(explainText){const explain=document.createElement('small');explain.className='wpi-inspect-explain';explain.textContent=explainText;desc.append(explain);}
+            desc.append(source);
             if(finding.status){
                 const basis=document.createElement('small');basis.textContent=(t.basis||{})[finding.basis]||'';desc.append(basis);
                 const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=t.raw||'Original scanner evidence';details.append(summary);

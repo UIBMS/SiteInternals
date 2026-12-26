@@ -22,7 +22,7 @@ final class Menu
 {
     const CAPABILITY = 'manage_options';
     const SLUG = 'wp-internals';
-    const VERSION = '0.0.149';
+    const VERSION = '0.0.156';
 
     /**
      * Register.
@@ -101,7 +101,9 @@ final class Menu
                 self::VERSION
             );
             wp_enqueue_style( 'wp-internals-quality-grade',plugins_url( 'assets/css/quality-grade.css',$plugin_file ),array('wp-internals-admin'),self::VERSION );
+            wp_enqueue_style( 'wp-internals-plugins-redesign',plugins_url( 'assets/css/plugins-redesign.css',$plugin_file ),array('wp-internals-quality-grade'),self::VERSION );
             wp_enqueue_script( 'wp-internals-navigation',plugins_url( 'assets/js/navigation.js',$plugin_file ),array(),self::VERSION,true );
+            wp_enqueue_script( 'wp-internals-plugins-page',plugins_url( 'assets/js/plugins-page.js',$plugin_file ),array('wp-internals-navigation'),self::VERSION,true );
             if (current_user_can( 'activate_plugins' )&&!is_multisite()) {
                 require_once __DIR__.'/class-plugininspectionview.php';
                 wp_enqueue_script( 'wp-internals-plugin-inspector',plugins_url( 'assets/js/plugin-inspector.js',$plugin_file ),array('wp-internals-navigation'),self::VERSION,true );
