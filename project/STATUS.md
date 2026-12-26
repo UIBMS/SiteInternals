@@ -8,17 +8,19 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-QA-01–03 v0.0.143 — Inspector reliability, evidence accuracy, and assessment/report integrity |
-| Main / demo branch plugin version | 0.0.143 on `main` and pinned demo branch (product tree `2542ddd7b8724639965ac3a289647e34093c7b71`, demo head `08d7ae3891b1e3b065bfbb78ded87cdb670630ff`). |
-| Software commits | [PR #414](https://github.com/UIBMS/SiteInternals/pull/414) merged at `610ae5eb5f4a0602ce125fc8f24df11c612f96db` (reviewed exact source). |
-| Applicable validation | 133 first-party PHP files linted and eight focused proofs passed on each of PHP 7.4.33 and 8.4.27; native bundled-engine proof on 8.4, two Node UI proofs, 130,000-finding private report proof and exact ZIP comparison passed. See limitations in handover. |
-| Live demo | [Deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51940776503/job/160590591816): verified v0.0.143 active in place at 11:28:11 UTC (13:28:11 Cyprus) on 2026-12-26; observed settings and rating timestamps preserved; 22/22 plugins eligible; read-only, no scan/reset. |
-| Latest software handover | [PCI-QA-01–03](handovers/PCI-QA-01-03-2026-12-26.md) |
-| Current Plugin Inspector work | Model 3.6 retains approved 30/30/10/10/10/10 weights and penalties, preserves prior assessments, improves precise native-function evidence, adaptive per-file analysis, omission accounting, source-change indication and report summaries; withholds overall grade if any category is unrated. Findings remain in private JSONL, not MySQL. Explicit reinspection updates prior grades; nested-only edits are not automatically detected. Static selected-rule coverage only, not public certification. |
+| Latest software batch | PCI-RESOURCES-01 v0.0.144 — Inspector resource preferences and retained report fault detail. |
+| Main / demo branch plugin version | 0.0.144 on `main` (product tree `40e7422b3f8d3b76443e908b513978467888f4b7`); pinned demo branch remains 0.0.143 (head `08d7ae3891b1e3b065bfbb78ded87cdb670630ff`). |
+| Software commits | [PR #416](https://github.com/UIBMS/SiteInternals/pull/416) merged at `9803a5e1c773274531abb6051859253907543b42` (reviewed exact source). |
+| Applicable validation | Modified PHP syntax and focused preferences, authorization and 130,000-finding report proofs passed on PHP 7.4.33 and 8.4.27; native-engine and snapshot proof on 8.4, JS UI proofs and exact 764-file source ZIP passed. Legacy monolithic fixture fails on baseline too; PHP 7.4 native engine, 8.5 and real MySQL not exercised. |
+| Live demo | Last verified active v0.0.143 at 13:28:11 Cyprus on 2026-12-26, [deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51940776503/job/160590591816); v0.0.144 demo promotion blocked pending separate owner approval. No live scan/reset/settings change. |
+| Latest software handover | [PCI-RESOURCES-01](handovers/PCI-RESOURCES-01-2026-12-26.md) |
+| Current Plugin Inspector work | Site-wide analysis memory and optional report size preferences for new sessions; preserves default unlimited JSONL size, reports typed partial-storage fault. Model 3.6 weights and penalties unchanged. Earlier WooCommerce partial-detail cause unconfirmed. Existing reports/ratings preserved; no automatic reinspection. Static selected-rule coverage only, not public certification. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner acceptance of progressive inspection, mobile filtering, saved reports/downloads and official Plugin Check comparison; restricted-host infrastructure acceptance remains open. Cleanup stopped; do not resume CFG-07 or reactivate any schedule. Full Site Report integration and DIA-09 remain separate. |
+| Next proposed original milestone | Owner approval for pinned v0.0.144 demo promotion; owner acceptance of progressive inspection, saved reports/downloads and official Plugin Check comparison. Restricted-host infrastructure acceptance remains open. Cleanup stopped; do not resume CFG-07 or reactivate any schedule. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-RESOURCES-01 v0.0.144: [PR #416](https://github.com/UIBMS/SiteInternals/pull/416) merged. Native guarded site preferences for analysis memory headroom and per-report optional size budget; zero automatic/unlimited defaults; job snapshots, partial-report cause persistence, host safety guards retained. Focused local checks passed; no new live deployment pending specific owner approval. [Handover](handovers/PCI-RESOURCES-01-2026-12-26.md).
 
 - PCI-QA-01–03 v0.0.143: merged [PR #414](https://github.com/UIBMS/SiteInternals/pull/414). Corrected PHP 7/8 qualified calls, adaptive per-file memory checks and explicit typed omissions, main-header selection, missing-category grade withholding, source stamp and report count consistency. Historical reports and assessments retained; no dependency or weight changes. [Handover](handovers/PCI-QA-01-03-2026-12-26.md).
 
