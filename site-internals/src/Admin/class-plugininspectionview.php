@@ -326,9 +326,10 @@ return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','s
             'exporting'=>__( 'Preparing export…','site-internals' ),
             /* translators: %1$s: exported finding count; %2$s: total findings. */
             'export_progress'=>__( 'Exporting %1$s / %2$s findings…','site-internals' ),
+            'export_requested'=>__( 'Download requested. Check your browser downloads; a converted report has a completion marker.', 'site-internals' ),
             'export_ready'=>__( 'Download prepared.','site-internals' ),
             'export_failed'=>__( 'Export unavailable. The inspection may have expired or changed. No partial file was downloaded.','site-internals' ),
-            'export_large'=>__( 'Export exceeds the 64 MiB browser download limit. No partial file was downloaded.','site-internals' ),
+            'export_large'=>__( 'Legacy browser export exceeds the safe browser memory limit. Use a retained report export. No partial file was downloaded.','site-internals' ),
             'export_busy'=>__( 'An export is in progress.','site-internals' ),
         );
     }

@@ -285,21 +285,21 @@
             evidence:Array.isArray(f.evidence)?f.evidence:[],
             profiles:Array.isArray(f.profiles)?f.profiles.filter(p=>p==='wpcs'||p==='plugin_check'||p==='uibms'):[]};
     }
-    function downloadJsonl(panel,s){
+    function downloadRetained(panel,s,format){
         if(!s||s.report.retained!==true||typeof s.nonces.download!=='string')return;
         const form=document.createElement('form');form.method='POST';form.action=endpoint(panel).href;form.target='_blank';form.rel='noopener';form.hidden=true;
-        const fields={action:'wpi_plugin_inspect',wpi_inspect_operation:'download',wpi_plugin_file:panel.dataset.file,wpi_plugin_version:panel.dataset.version,wpi_inspect_profile:panel.dataset.profile,wpi_inspect_token:s.token,wpi_inspect_nonce:s.nonces.download};
+        const fields={action:'wpi_plugin_inspect',wpi_inspect_operation:'download',wpi_plugin_file:panel.dataset.file,wpi_plugin_version:panel.dataset.version,wpi_inspect_profile:panel.dataset.profile,wpi_inspect_token:s.token,wpi_inspect_nonce:s.nonces.download,wpi_inspect_format:format};
         for(const [name,value] of Object.entries(fields)){const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);}
         document.body.append(form);try{form.submit();}finally{form.remove();}
     }
     async function exportReport(panel,button){
         const s=state.get(panel),select=q(panel,'[data-wpi-inspect-export-format]');
         const format=select&&select.value;
-        if(format==='jsonl'&&s&&!s.loading&&!active.has(runKey(panel))&&!exporting.has(panel)){downloadJsonl(panel,s);return;}
+        if(s&&s.report.retained===true&&typeof s.nonces.download==='string'&&!s.loading&&!active.has(runKey(panel))&&!exporting.has(panel)&&(format==='jsonl'||Object.prototype.hasOwnProperty.call(exportFormats,format))){downloadRetained(panel,s,format);set(panel,'[data-wpi-inspect-export-status]',t.export_requested||'Download requested.');return;}
         if(!s||s.report.report_available===false||!Object.prototype.hasOwnProperty.call(exportFormats,format)||s.loading||active.has(runKey(panel))||exporting.has(panel))return;
         const r=s.report,total=r.errors+r.warnings;
         const meta={plugin:panel.dataset.file,version:panel.dataset.version,profile:panel.dataset.profile,
-            complete:r.complete===true,truncated:r.truncated===true,report_partial:r.report_partial===true,observed_total:r.observed_total??total,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
+            complete:r.complete===true,truncated:r.truncated===true,report_partial:r.report_partial===true,report_fault:r.report_fault||'',observed_total:r.observed_total??total,php_files:r.php_files,errors:r.errors,warnings:r.warnings,
             skipped:r.skipped||0,unsafe:r.unsafe||0,not_evaluated:r.not_evaluated.slice()};
         if(r.assessment){
             const a=r.assessment;

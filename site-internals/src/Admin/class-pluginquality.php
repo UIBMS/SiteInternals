@@ -13,6 +13,7 @@ exit;
 require_once dirname( __DIR__ ).'/Diagnostics/class-corereportstore.php';
 require_once dirname( __DIR__ ).'/Diagnostics/class-componentaccess.php';
 require_once dirname( __DIR__ ).'/Inspector/class-qualityscore.php';
+require_once dirname( __DIR__ ).'/Inspector/class-inspectorresources.php';
 require_once dirname( __DIR__ ).'/Inspector/class-nativestandards.php';
 use UIBMS\WPInternals\Diagnostics\{ComponentAccess,CoreReportStore};
 use UIBMS\WPInternals\Inspector\{QualityScore,NativeStandards,InspectionTarget};
@@ -27,6 +28,7 @@ final class PluginQuality
      * @var mixed
      */
     private static $index=array();
+    private static $ratings=array();
     /**
      * Allowed.
      *
@@ -50,14 +52,22 @@ return null;
         }
         global $wpdb;
         $site=(int) get_current_blog_id();
-        if (!isset( self::$index[$site] )) {
+        if ( ! array_key_exists( $file, self::$ratings[$site] ?? array() ) ) {
             try {
-                $store=new CoreReportStore( $wpdb,false,false,false,false,true );
-                self::$index[$site]=$store->get( 'quality_index' )??array();
-            } catch (\Throwable $e) {
-self::$index[$site]=array(); }
+                $store = new CoreReportStore( $wpdb,false,false,false,false,true );
+                $history = $store->get( QualityScore::storage_key( $file ) );
+                if ( null === $history ) {
+                    if ( ! isset( self::$index[$site] ) ) {
+                        self::$index[$site] = $store->get( 'quality_index' ) ?? array();
+                    }
+                    $history = self::$index[$site][hash( 'sha256', $file )] ?? array();
+                }
+                self::$ratings[$site][$file] = QualityScore::history( $history, $file )[0] ?? null;
+            } catch ( \Throwable $e ) {
+                self::$ratings[$site][$file] = null;
+            }
         }
-        $r=self::$index[$site][hash( 'sha256',$file )][0]??null;
+        $r = self::$ratings[$site][$file];
         if (!is_array( $r ) || ($r['file']??'')!==$file || !is_string( $r['version']??null ) ||
             !is_int( $r['time']??null ) || !is_array( $r['marks']??null ) ||
             !(array_keys( $r['marks'] )===array_keys( QualityScore::WEIGHTS )||
@@ -198,7 +208,7 @@ $notes[]=__( 'The host PHP parser rejected one or more files. Overall grade with
             $notes[]=sprintf( __( 'Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d.','site-internals' ),$r['skipped'],$r['unsafe'] );
         } elseif ($r['partial']) {
             /* translators: %1$d: skipped PHP files; %2$d: unsupported entries. */
-            $notes[]=sprintf( __( 'Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d. The overall grade is withheld; category marks reflect observed evidence only.','site-internals' ),$r['skipped'],$r['unsafe'] );
+            $notes[]=sprintf( __( 'Partial evidence. Skipped PHP files: %1$d. Unsupported entries: %2$d. The overall grade and category marks are withheld for incomplete source coverage.','site-internals' ),$r['skipped'],$r['unsafe'] );
         }
         if (!empty( $r['provisional'] )&&!$stale) {
 $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals' );
@@ -206,6 +216,10 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
         if ( is_array( $r['omissions'] ?? null ) && ! empty( $r['skipped'] ) ) {
             /* translators: %1$d: files omitted for estimated memory; %2$d: files omitted after analyzer failure. */
             $notes[] = sprintf( __( 'File omissions: %1$d memory preflight, %2$d analyzer failure. Individual reasons are available in retained findings.', 'site-internals' ), (int) ( $r['omissions']['memory'] ?? 0 ), (int) ( $r['omissions']['analysis'] ?? 0 ) );
+        }
+        if ( in_array( $r['report_fault'] ?? '', \UIBMS\WPInternals\Inspector\InspectorResources::REPORT_FAULTS, true ) ) {
+            /* translators: %s: report storage failure category. */
+            $notes[] = sprintf( __( 'Detailed report storage issue: %s.', 'site-internals' ), $r['report_fault'] );
         }
         if ( $r['unknown'] ) {
             /* translators: %d: unresolved dynamic expression count. */

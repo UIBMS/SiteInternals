@@ -333,12 +333,8 @@ $job['report_fault'] = 'storage_report_path';
     public function saved_report( string $file, string $version, int $site, string $token = '' ): ?array
     {
         $this->guard();
-        $payload = $this->scalar( $this->db->prepare( "SELECT payload FROM `{$this->scores}` WHERE report_key=%s",'quality_index' ) );
-        if ( ! is_string( $payload ) || strlen( $payload ) > 2097152) {
-return null;
-        }
-        $index = json_decode( $payload,true,16 );
-$score = $index[ $this->key ][0] ?? null;
+        $history = $this->rating_history( $file );
+        $score = $history[0] ?? null;
         $ref = $score['report_ref'] ?? null;
         if ( ! is_array( $score ) || ! is_array( $ref ) || ($score['file'] ?? null) !== $file || ($score['version'] ?? null) !== $version ||
             ($ref['site'] ?? null) !== $site || ($ref['format'] ?? null) !== InspectionJsonlReport::FORMAT ||
@@ -876,25 +872,34 @@ throw new InspectionStorageFailure( 'storage_session' );
      * @param array $assessment Assessment.
      * @throws InspectionStorageFailure On failure.
      */
-    private function remember( array $assessment ): void
-    {
-        // Serialize only competing completed ratings; ordinary scanning never locks the index.
-        $this->query( $this->db->prepare( "INSERT INTO \x60{$this->scores}\x60 (report_key,payload,updated_at) SELECT %s,%s,%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE report_key=VALUES(report_key)",'quality_index','[]',gmdate( 'Y-m-d H:i:s' ),$this->lock ) );
-        $payload = $this->scalar( $this->db->prepare( "SELECT payload FROM \x60{$this->scores}\x60 WHERE report_key=%s FOR UPDATE",'quality_index' ) );
-        if ( ! is_string( $payload ) || strlen( $payload ) > 2097152) {
-throw new InspectionStorageFailure( 'storage_rating' );
+    /** Prefer the per-plugin row, with read-only legacy fallback. */
+    private function rating_history( string $file ): array {
+        $key = QualityScore::storage_key( $file );
+        $payload = $this->scalar( $this->db->prepare( "SELECT payload FROM `{$this->scores}` WHERE report_key=%s", $key ) );
+        if ( null === $payload ) {
+            $legacy = $this->scalar( $this->db->prepare( "SELECT payload FROM `{$this->scores}` WHERE report_key=%s", 'quality_index' ) );
+            if ( null === $legacy ) { return array(); }
+            if ( ! is_string( $legacy ) || strlen( $legacy ) > 2097152 ) { throw new InspectionStorageFailure( 'storage_rating' ); }
+            $index = json_decode( $legacy, true, 16 );
+            if ( ! is_array( $index ) ) { throw new InspectionStorageFailure( 'storage_rating' ); }
+            $history = $index[ hash( 'sha256', $file ) ] ?? array();
+        } else {
+            if ( ! is_string( $payload ) || strlen( $payload ) > 32768 ) { throw new InspectionStorageFailure( 'storage_rating' ); }
+            $history = json_decode( $payload, true, 16 );
+            if ( ! is_array( $history ) ) { throw new InspectionStorageFailure( 'storage_rating' ); }
         }
-        $index = json_decode( $payload,true,16 );
-if ( ! is_array( $index )) {
-throw new InspectionStorageFailure( 'storage_rating' );
-        }
-        $new = wp_json_encode( QualityScore::remember( $index,$assessment ),JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
-        if ( ! is_string( $new ) || strlen( $new ) > 2097152) {
-throw new InspectionStorageFailure( 'storage_rating' );
-        }
+        try { return QualityScore::history( $history, $file ); }
+        catch ( \Throwable $e ) { throw new InspectionStorageFailure( 'storage_rating' ); }
+    }
+
+    private function remember( array $assessment ): void {
+        $key = QualityScore::storage_key( $assessment['file'] );
+        $history = $this->rating_history( $assessment['file'] );
+        $new = wp_json_encode( QualityScore::remember_history( $history, $assessment ), JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+        if ( ! is_string( $new ) || strlen( $new ) > 32768 ) { throw new InspectionStorageFailure( 'storage_rating' ); }
         $this->guard();
-        $this->query( $this->db->prepare( "UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",$new,gmdate( 'Y-m-d H:i:s' ),'quality_index',$this->lock ) );
-        $this->confirmed_hash( $new,$this->scalar( $this->db->prepare( "SELECT SHA2(payload,256) FROM \x60{$this->scores}\x60 WHERE report_key=%s",'quality_index' ) ),'storage_rating' );
+        $this->query( $this->db->prepare( "INSERT INTO `{$this->scores}` (report_key,payload,updated_at) SELECT %s,%s,%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_at=VALUES(updated_at)", $key, $new, gmdate( 'Y-m-d H:i:s' ), $this->lock ) );
+        $this->confirmed_hash( $new, $this->scalar( $this->db->prepare( "SELECT SHA2(payload,256) FROM `{$this->scores}` WHERE report_key=%s", $key ) ), 'storage_rating' );
     }
     /**
      * Write.
@@ -989,6 +994,11 @@ $job['report_bytes'] = 0;
 $job['report_fault'] = $job['report_fault'] ?? 'storage_report_lost';}
                 }
             }
+            if ( ! empty( $job['report_fault'] ) && in_array( $job['report_fault'], InspectorResources::REPORT_FAULTS, true ) ) {
+                $assessment['report_fault'] = $job['report_fault'];
+            }
+            $job['assessment'] = $assessment;
+            unset( $job['assessment']['report_ref'] );
             $this->remember( $assessment );
         }
         $payload = wp_json_encode( $job,JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
@@ -1045,6 +1055,7 @@ $transaction = false;
 return 'busy';}
                 $this->query( $this->db->prepare( "UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",self::PENDING,self::GATE,$this->lock ) );
                 $this->query( $this->db->prepare( "UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",'[]',gmdate( 'Y-m-d H:i:s' ),'quality_index',$this->lock ) );
+                $this->query( $this->db->prepare( "DELETE FROM `{$this->scores}` WHERE report_key REGEXP '^[a-f0-9]{32}$' AND IS_USED_LOCK(%s)=CONNECTION_ID()", $this->lock ) );
             }
             $this->commit();
 $transaction = false;

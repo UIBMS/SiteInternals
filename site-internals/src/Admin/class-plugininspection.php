@@ -51,19 +51,38 @@ return 'wpi_plugin_inspect_'.hash( 'sha256',implode( "\n",array($op,$file,$versi
      * @param string $version Version.
      * @param string $token Token.
      */
-    private static function download(string $file,string $version,string $token): void
+    private static function download(string $file,string $version,string $token,string $format): void
     {
         global $wpdb;
         $stream=null;
+        $meta = array();
         try {
             $store=new ParallelInspectionStore( $wpdb,$file );
             $result=$store->exclusive(
-                function () use ($store,$file,$version,$token,&$stream) {
+                function () use ($store,$file,$version,$token,&$stream,&$meta) {
                 $job=$store->saved_report( $file,$version,(int) get_current_blog_id(),$token );
                 if (!$job||!is_array( InspectionTarget::resolve( $file,$version ) )) {
                 return 'expired';
                 }
                 $stream=$store->download_report( $job );
+                $meta = array(
+                    'plugin' => $file, 'version' => $version, 'profile' => 'native',
+                    'complete' => false, 'truncated' => false,
+                    'report_partial' => ! empty( $job['report_partial'] ),
+                    'report_fault' => $job['report_fault'] ?? '',
+                    'observed_total' => $job['observed_total'], 'php_files' => $job['php_files'],
+                    'errors' => $job['errors'], 'warnings' => $job['warnings'],
+                    'skipped' => $job['skipped'], 'unsafe' => $job['unsafe'], 'assessment' => $job['assessment'],
+                );
+                $meta['not_evaluated'] = array_merge( ProgressivePortableWorker::OMITTED, \UIBMS\WPInternals\Inspector\NativeStandards::EXCLUDED, \UIBMS\WPInternals\Inspector\NativeStandards::COSMETIC );
+                if ( $job['skipped'] ) { $meta['not_evaluated'][] = 'PHP.files_not_evaluated_due_to_host_or_rule_limits'; }
+                if ( $job['unsafe'] ) { $meta['not_evaluated'][] = 'Filesystem.unsupported_entries'; }
+                // Preserve the established export summary fields alongside the full assessment.
+                $a = $job['assessment'];
+                $fields = array( 'quality_model'=>'model', 'php_version'=>'php', 'php_runtime'=>'php_runtime', 'rated_category_weight'=>'rated_weight', 'source_fingerprint'=>'fingerprint', 'standards_bundle'=>'bundle', 'grade'=>'grade', 'score'=>'score', 'security_review'=>'review', 'unresolved'=>'unknown', 'parser_rejections'=>'syntax', 'provisional'=>'provisional', 'score_is_upper_bound'=>'score_is_upper_bound', 'critical_security_review'=>'critical_review', 'review_deductions'=>'review_deductions', 'publishable'=>'publishable', 'inspection_coverage'=>'coverage', 'file_coverage'=>'file_coverage', 'coverage_families'=>'families', 'evaluated_families'=>'evaluated_families', 'raw_profile_observations'=>'raw_findings', 'duplicates_consolidated'=>'duplicates', 'documented_observations'=>'documented', 'rating_cap'=>'cap', 'finding_counts'=>'counts', 'limited_families'=>'limited_families', 'file_omissions'=>'omissions', 'declared_php_minimum'=>'php_minimum', 'selected_php_maximum'=>'php_maximum', 'declared_wordpress_minimum'=>'wp_minimum' );
+                foreach ( $fields as $key => $field ) { $meta[$key] = $a[$field] ?? ''; }
+                $meta['assessed_at'] = gmdate( 'Y-m-d\TH:i:s\Z', $a['time'] );
+                foreach ( $a['marks'] as $key => $value ) { $meta['quality_' . $key] = $value ?? ''; }
                 return 'ready';
                 }
             );
@@ -79,13 +98,23 @@ return;}
 return;
         }
         // Fixed safe filename; the plugin identity/version are validated by the request and do not enter headers.
-        header( 'Content-Type: application/x-ndjson; charset=UTF-8' );
-        header( 'Content-Disposition: attachment; filename="'.(!empty( $stream['partial'] )?'plugin-inspection-partial.jsonl':'plugin-inspection.jsonl').'"' );
+        $formats = \UIBMS\WPInternals\Inspector\InspectionExport::FORMATS;
+        $extension = 'markdown' === $format ? 'md' : $format;
+        header( 'Content-Type: ' . $formats[$format] . '; charset=UTF-8' );
+        header( 'Content-Disposition: attachment; filename="' . ( ! empty( $stream['partial'] ) ? 'plugin-inspection-partial.' : 'plugin-inspection.' ) . $extension . '"' );
         header( 'X-Content-Type-Options: nosniff' );
-        header( 'Content-Length: '.(string) $stream['bytes'] );
+        if ( 'jsonl' === $format ) { header( 'Content-Length: '.(string) $stream['bytes'] ); }
         $left=$stream['bytes'];
 $handle=$stream['handle'];
         try {
+            if ( 'jsonl' !== $format ) {
+                \UIBMS\WPInternals\Inspector\InspectionExport::stream( $handle, $left, $format, $meta, static function ( $chunk ) {
+                    if ( connection_aborted() ) { throw new \RuntimeException( 'Export interrupted' ); }
+                    // Attachment data was encoded for its exact output format.
+                    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+                    echo $chunk;
+                } );
+            } else {
             while ($left>0&&!connection_aborted()) {
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Bounded reads of the verified private descriptor.
                 $chunk=@fread( $handle,min( $left,65536 ) );
@@ -95,6 +124,9 @@ break;
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Raw JSONL attachment with fixed media type and no HTML execution.
                 echo $chunk;
             }
+            }
+        } catch ( \Throwable $e ) {
+            // No success marker on an interrupted converted export.
         } finally {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified stream.
             fclose( $handle );
@@ -137,7 +169,13 @@ return;
 return;
         }
         if ('download' === $op) {
-self::download( $file,$version,$token );
+require_once dirname( __DIR__ ) . '/Inspector/class-inspectionexport.php';
+            $format = RequestInput::post( 'wpi_inspect_format', 'jsonl' );
+            if ( ! is_string( $format ) || ! isset( \UIBMS\WPInternals\Inspector\InspectionExport::FORMATS[$format] ) ) {
+                wp_send_json_error( array( 'code' => 'invalid' ), 400 );
+                return;
+            }
+            self::download( $file,$version,$token,$format );
 return;}
         // Unsupported hosting fails closed before storage or source resolution.
         $worker=new ProgressivePortableWorker();

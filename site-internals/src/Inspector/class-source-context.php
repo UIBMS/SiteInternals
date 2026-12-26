@@ -141,6 +141,10 @@ final class Source_Context {
 	 * @param string        $source     PHP source bytes.
 	 * @param callable|null $dependency Dependency summary loader.
 	 */
+	private $legacy_attributes = array();
+
+	public function legacy_attributes(): array { return $this->legacy_attributes; }
+
 	public function __construct( string $source, ?callable $dependency = null ) {
 		$this->dependency = $dependency;
 		$line             = 1;
@@ -149,7 +153,10 @@ final class Source_Context {
 		foreach ( token_get_all( $source ) as $token ) {
 			$id   = is_array( $token ) ? $token[0] : 0;
 			$part = is_array( $token ) ? $token[1] : $token;
-			if ( ! in_array( $id, array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) {
+			if ( ! defined( 'T_ATTRIBUTE' ) && T_COMMENT === $id && 0 === strpos( $part, '#[' ) ) {
+                $this->legacy_attributes[] = array( $line, $column );
+            }
+            if ( ! in_array( $id, array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) {
 				$i                                   = count( $this->parts );
 				$this->parts[]                       = $part;
 				$this->ids[]                         = $id;
@@ -1218,17 +1225,24 @@ final class Source_Context {
 		$block = $this->block( $index );
 		while ( $block >= 0 ) {
 			$end  = $block - 1;
+            $negate = false;
+            if ( T_ELSE === $this->id( $end ) && '}' === ( $this->parts[ $end - 1 ] ?? '' ) ) {
+                $if_block = $this->pairs[ $end - 1 ] ?? -1;
+                if ( $if_block < 1 ) { return false; }
+                $end = $if_block - 1;
+                $negate = true;
+            }
 			$open = $this->pairs[ $end ] ?? -1;
 			if ( $open < 1 || ')' !== ( $this->parts[ $end ] ?? '' ) || T_IF !== $this->id( $open - 1 ) ) {
 				return false;
 			}
 			$a         = $open + 1;
 			$condition = array_slice( $this->parts, $a, $end - $a );
-			if ( count( $condition ) >= 3 && $this->version_constant( array_slice( $condition, 0, -2 ), 'PHP_VERSION_ID' ) && T_LNUMBER === $this->id( $end - 1 ) && preg_match( '/\A[1-9][0-9]{4,5}\z/D', $this->parts[ $end - 1 ] ) && self::version_bound( $this->parts[ $end - 2 ], (int) $this->parts[ $end - 1 ], $minimum, $before_version ) ) {
+			if ( count( $condition ) >= 3 && $this->version_constant( array_slice( $condition, 0, -2 ), 'PHP_VERSION_ID' ) && T_LNUMBER === $this->id( $end - 1 ) && preg_match( '/\A[1-9][0-9]{4,5}\z/D', $this->parts[ $end - 1 ] ) && self::version_bound( $negate ? ( array( '<' => '>=', '<=' => '>', '>' => '<=', '>=' => '<' )[ $this->parts[ $end - 2 ] ] ?? '' ) : $this->parts[ $end - 2 ], (int) $this->parts[ $end - 1 ], $minimum, $before_version ) ) {
 				return true;
 			}
 			$call = $this->call( $a, $end );
-			if ( $call && 'function_exists' === $this->global_name( $call ) && 1 === count( $call['args'] ) && strtolower( (string) $this->range_literal( $call['args'][0] ) ) === $name ) {
+			if ( ! $negate && $call && 'function_exists' === $this->global_name( $call ) && 1 === count( $call['args'] ) && strtolower( (string) $this->range_literal( $call['args'][0] ) ) === $name ) {
 				return true;
 			}
 			if ( $call && 'version_compare' === $this->global_name( $call ) && 3 === count( $call['args'] ) ) {
@@ -1236,7 +1250,9 @@ final class Source_Context {
 				$version = $this->range_literal( $args[1] );
 				if ( $this->version_constant( array_slice( $this->parts, $args[0][0], $args[0][1] - $args[0][0] ), 'PHP_VERSION' ) && is_string( $version ) && preg_match( '/\A(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\z/D', $version, $m ) ) {
 					$version_id = 10000 * (int) $m[1] + 100 * (int) $m[2] + (int) ( $m[3] ?? 0 );
-					if ( ( $before_version ? ( '<' === $this->range_literal( $args[2] ) && $version_id <= $minimum ) : ( '>=' === $this->range_literal( $args[2] ) && $version_id >= $minimum ) ) ) {
+					$operator = $this->range_literal( $args[2] );
+					if ( $negate ) { $operator = array( '<' => '>=', '>=' => '<' )[ $operator ] ?? ''; }
+					if ( $before_version ? ( '<' === $operator && $version_id <= $minimum ) : ( '>=' === $operator && $version_id >= $minimum ) ) {
 						return true;
 					}
 				}
