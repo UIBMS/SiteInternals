@@ -279,25 +279,12 @@ class Fixer
             $options = ['bypass_shell' => true];
         }
 
-        $process = proc_open($cmd, $descriptorspec, $pipes, $cwd, null, $options);
-        if (is_resource($process) === false) {
-            throw new RuntimeException('Could not obtain a resource to execute the diff command.');
-        }
-
-        // We don't need these.
-        fclose($pipes[0]);
-        fclose($pipes[2]);
-
-        // Stdout will contain the actual diff.
-        $diff = stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-
-        proc_close($process);
-
         fclose($fixedFile);
         if (is_file($tempName) === true) {
             unlink($tempName);
         }
+
+        return '';
 
         if ($diff === false || $diff === '') {
             return '';

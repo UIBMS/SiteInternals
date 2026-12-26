@@ -268,10 +268,12 @@ return 'high';
             if (
                 0 === strpos( $code, 'Generic.PHP.BacktickOperator' )
                 || 0 === strpos( $code, 'Squiz.PHP.Eval' )
-                || false !== stripos( $code, 'serialize_unserialize' )
                 || ( false !== stripos( $code, 'ForbiddenFunctions' ) && 1 === preg_match( '/\b(?:eval|create_function|proc_open|passthru|exec|shell_exec|system|popen)\b/i', $msg ) )
             ) {
                 return 'critical';
+            }
+            if ( false !== stripos( $code, 'serialize_unserialize' ) ) {
+                return 'high';
             }
             if (preg_match( '/NonceVerification\.Recommended|ReplacementsWrongNumber/',$code )) {
 return 'moderate';

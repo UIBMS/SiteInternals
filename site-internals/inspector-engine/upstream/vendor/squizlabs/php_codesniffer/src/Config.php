@@ -230,18 +230,7 @@ class Config
 
         // Figure out what the terminal width needs to be for "auto".
         if ($name === 'reportWidth' && $this->settings[$name] === 'auto') {
-            if (function_exists('shell_exec') === true) {
-                $dimensions = shell_exec('stty size 2>&1');
-                if (is_string($dimensions) === true && preg_match('|\d+ (\d+)|', $dimensions, $matches) === 1) {
-                    $this->settings[$name] = (int) $matches[1];
-                }
-            }
-
-            if ($this->settings[$name] === 'auto') {
-                // If shell_exec wasn't available or didn't yield a usable value, set to the default.
-                // This will prevent subsequent retrievals of the reportWidth from making another call to stty.
-                $this->settings[$name] = self::DEFAULT_REPORT_WIDTH;
-            }
+            $this->settings[$name] = self::DEFAULT_REPORT_WIDTH;
         }
 
         return $this->settings[$name];
@@ -1585,19 +1574,8 @@ class Config
             return self::$executablePaths[$name];
         }
 
-        if (stripos(PHP_OS, 'WIN') === 0) {
-            $cmd = 'where '.escapeshellarg($name).' 2> nul';
-        } else {
-            $cmd = 'which '.escapeshellarg($name).' 2> /dev/null';
-        }
-
-        $result = exec($cmd, $output, $retVal);
-        if ($retVal !== 0) {
-            $result = null;
-        }
-
-        self::$executablePaths[$name] = $result;
-        return $result;
+        self::$executablePaths[$name] = null;
+        return null;
 
     }//end getExecutablePath()
 

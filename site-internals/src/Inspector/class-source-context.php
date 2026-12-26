@@ -1154,6 +1154,38 @@ final class Source_Context {
 	}
 
 	/**
+	 * Detect universal PHP unserialize() calls in third-party vendor files where
+	 * the WordPress Coding Standards profile is intentionally skipped.
+	 *
+	 * @param string $file Relative file path.
+	 * @return array Static observations.
+	 */
+	public function vendor_security_findings( string $file ): array {
+		$rows = array();
+		foreach ( $this->parts as $i => $part ) {
+			if ( 'unserialize' !== strtolower( ltrim( $part, '\\' ) ) ) {
+				continue;
+			}
+			$call = $this->call_at( $i );
+			if ( ! $call || ! $this->possible_global( $call, 'unserialize' ) ) {
+				continue;
+			}
+			list( $line, $column ) = $this->location( $i );
+			$rows[]                = array(
+				'file'     => $file,
+				'line'     => $line,
+				'column'   => $column,
+				'type'     => 'warning',
+				'code'     => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize',
+				'severity' => 5,
+				'message'  => __( 'unserialize() found in third-party library. Verify allowed_classes => false or trusted input.', 'site-internals' ),
+				'profiles' => array( 'uibms' ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
 	 * Prove unserialize() explicitly disables object instantiation via allowed_classes => false.
 	 *
 	 * @param int $index Scanner token.

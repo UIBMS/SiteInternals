@@ -52,20 +52,7 @@ class SyntaxSniff implements Sniff
      */
     public function process(File $phpcsFile, $stackPtr)
     {
-        if ($this->phpPath === null) {
-            $this->phpPath = Config::getExecutablePath('php');
-        }
-
-        $cmd     = $this->getPhpLintCommand($phpcsFile);
-        $output  = shell_exec($cmd);
-        $matches = [];
-        if (preg_match('/^.*error:(.*) in .* on line ([0-9]+)/m', trim($output), $matches) === 1) {
-            $error = trim($matches[1]);
-            $line  = (int) $matches[2];
-            $phpcsFile->addErrorOnLine("PHP syntax error: $error", $line, 'PHPSyntax');
-        }
-
-        // Ignore the rest of the file.
+        // Shell-based PHP linting is disabled in Site Internals; native TOKEN_PARSE checks syntax safely.
         return $phpcsFile->numTokens;
 
     }//end process()

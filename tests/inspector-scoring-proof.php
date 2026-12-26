@@ -72,7 +72,7 @@ $r = result( array(), 70400, array(), array( 'syntax' => true, 'context_checked'
 verify_score( 14 === $r['coverage'] && null === $r['score'] && array_fill_keys( array_keys( QualityScore::WEIGHTS ), null ) === $r['marks'], 'Parser rejection cannot pass static rule families' );
 $r = result( array_fill( 0, 100, observation( 'wordpress', 'review', 'moderate' ) ) );
 verify_score( $r['marks']['wordpress'] >= 70 && $r['marks']['wordpress'] < 100 && $r['review_deductions']['wordpress'] <= 30, 'Per-rule diminishing returns and review cap' );
-foreach ( array( array( 'confirmed', 'high', 69 ), array( 'confirmed', 'critical', 39 ), array( 'review', 'high', 98 ), array( 'review', 'critical', null ) ) as list( $status, $level, $score ) ) {
+foreach ( array( array( 'confirmed', 'high', 69 ), array( 'confirmed', 'critical', 39 ), array( 'review', 'high', 98 ), array( 'review', 'critical', 59 ) ) as list( $status, $level, $score ) ) {
 	$r = result( array( observation( 'security', $status, $level ) ) );
 	verify_score( $score === $r['score'], 'Security grade cap: ' . $status . ' ' . $level );
 }
@@ -97,13 +97,18 @@ $base_facts = array( 'unknown' => 0, 'syntax' => false, 'lines' => 200, 'context
 QualityScore::collect( $vendor_job, $base_facts, array(), 'fixture.php', 'd1' );
 QualityScore::collect( $vendor_job, $base_facts, array( observation( 'conventions', 'confirmed', 'high' ), observation( 'wordpress', 'review', 'moderate' ) ), 'vendor/guzzlehttp/client.php', 'd2' );
 $r_vendor = QualityScore::finish( $vendor_job, 1700000000 );
-verify_score( 100 === $r_vendor['score'] && 1 === $r_vendor['vendor_files'] && 2 === $r_vendor['vendor_findings'], 'Third-party vendor libraries do not penalize first-party quality marks' );
+verify_score( 100 === $r_vendor['score'] && 1 === $r_vendor['vendor_files'] && 2 === $r_vendor['vendor_findings'], 'Third-party vendor libraries do not penalize first-party WordPress convention marks' );
+$vendor_sec_job = array( 'file' => 'fixture/fixture.php', 'version' => '1.0', 'php_files' => 2, 'php_discovered' => 2, 'skipped' => 0, 'unsafe' => 0, 'php_minimum' => 70400 );
+QualityScore::collect( $vendor_sec_job, $base_facts, array(), 'fixture.php', 'd1' );
+QualityScore::collect( $vendor_sec_job, $base_facts, array( observation( 'security', 'review', 'critical' ) ), 'library/lib/action-scheduler/bad.php', 'd2' );
+$r_vsec = QualityScore::finish( $vendor_sec_job, 1700000000 );
+verify_score( 59 === $r_vsec['score'] && 'E' === $r_vsec['grade'] && 1 === $r_vsec['vendor_files'], 'Third-party vendor critical PHP security sinks honestly cap score at E (59)' );
 $crit_rows = FindingAssessment::classify( '<?php eval($x);', array( array( 'file' => 'a.php', 'line' => 1, 'column' => 7, 'code' => 'Generic.PHP.ForbiddenFunctions.Found', 'type' => 'error', 'severity' => 7, 'message' => 'The use of function eval() is forbidden', 'profiles' => array( 'plugin_check' ) ) ) );
-verify_score( 'critical' === $crit_rows[0]['level'] && 'security' === $crit_rows[0]['category'], 'Dangerous sinks now resolve to critical security severity' );
+verify_score( 'critical' === $crit_rows[0]['level'] && 'security' === $crit_rows[0]['category'], 'Dangerous sinks resolve to critical security severity' );
 $safe_unser = FindingAssessment::classify( "<?php namespace Demo; @unserialize( \$raw, array( 'allowed_classes' => false, 'max_depth' => 4 ) );", array( array( 'file' => 'a.php', 'line' => 1, 'column' => 24, 'code' => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize', 'type' => 'warning', 'severity' => 5, 'message' => 'unserialize() found.', 'profiles' => array( 'wpcs' ) ) ) );
 verify_score( 'exception' === $safe_unser[0]['status'] && 'informational' === $safe_unser[0]['level'] && 'unserialize_no_classes' === $safe_unser[0]['basis'], 'unserialize() with allowed_classes => false is proven safe even inside namespaces' );
 $unsafe_unser = FindingAssessment::classify( '<?php unserialize( $raw );', array( array( 'file' => 'a.php', 'line' => 1, 'column' => 7, 'code' => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize', 'type' => 'warning', 'severity' => 5, 'message' => 'unserialize() found.', 'profiles' => array( 'wpcs' ) ) ) );
-verify_score( 'review' === $unsafe_unser[0]['status'] && 'critical' === $unsafe_unser[0]['level'], 'Bare unserialize() remains critical security review' );
+verify_score( 'review' === $unsafe_unser[0]['status'] && 'high' === $unsafe_unser[0]['level'], 'Bare unserialize() is high security review without triggering critical execution-sink cap' );
 foreach ( array(
 	'PEAR.Functions.FunctionCallSignature.SpaceAfterOpenBracket' => 'conventions',
 	'Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace' => 'conventions',

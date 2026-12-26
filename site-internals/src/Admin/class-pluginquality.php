@@ -117,7 +117,7 @@ $status=__( 'Not rated','site-internals' );
 $status=__( 'Outdated · inspect again','site-internals' );
             } elseif (!empty( $r['syntax'] )) {
 $status=__( 'PHP review needed','site-internals' );
-            } elseif (!empty( $r['critical_review'] )) {
+            } elseif (!empty( $r['critical_review'] ) && !is_int( $r['score']??null )) {
 $status=__( 'Critical security review · grade withheld','site-internals' );
             } elseif (!empty( $r['partial'] )) {
 $status=__( 'Incomplete inspection · grade withheld','site-internals' );
@@ -126,7 +126,7 @@ $status=__( 'Insufficient coverage','site-internals' );
             } elseif (in_array( $r['grade']??null,array('A+','A','B','C','D','E','F'),true )) {
                 $grade=$r['grade'];
 $score=$r['score'].'/100';
-                $status=!empty( $r['review'] )?__( 'Provisional · Security review','site-internals' ):(!empty( $r['counts']['status_review'] )?__( 'Provisional · Review required','site-internals' ):__( 'Provisional','site-internals' ));
+                $status=!empty( $r['critical_review'] )?__( 'Provisional · Critical security review','site-internals' ):(!empty( $r['review'] )?__( 'Provisional · Security review','site-internals' ):(!empty( $r['counts']['status_review'] )?__( 'Provisional · Review required','site-internals' ):__( 'Provisional','site-internals' )));
             }
         }
         return array('grade'=>$grade,'score_text'=>$score,'rating_status'=>$status,'label'=>trim( implode( ' · ',array_filter( array($grade,$score,$status) ) ) ));
@@ -186,7 +186,12 @@ $notes[]=__( 'Previous assessment. Inspect again for the current version and rul
 $notes[]=__( 'The previous assessment used a different scoring model. It is not recalculated until a new inspection.','site-internals' );
         }
         if (!empty( $r['critical_review'] )) {
-$notes[]=__( 'Unresolved critical security observations withhold the grade.','site-internals' );
+            if (is_int( $r['score']??null )) {
+                /* translators: %d: score ceiling applied for unresolved critical security observations. */
+                $notes[]=sprintf( __( 'Unresolved critical security observations cap the score at %d (E).','site-internals' ),QualityScore::CRITICAL_REVIEW_CAP );
+            } else {
+                $notes[]=__( 'Unresolved critical security observations withhold the grade.','site-internals' );
+            }
         } elseif ($r['review']) {
 $notes[]=__( 'Security findings require review.','site-internals' );
         }
@@ -219,8 +224,8 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
                 $notes[] = sprintf( __( 'Available categories represent %d%% of the total model weight; the overall score is normalized across rated categories.', 'site-internals' ), (int) $r['rated_weight'] );
             }
             if ( ! empty( $r['vendor_files'] ) ) {
-                /* translators: %1$d: third-party vendor PHP file count; %2$d: vendor observations excluded from first-party scoring. */
-                $notes[] = sprintf( __( 'Third-party vendor files (%1$d) are tracked separately (%2$d observations) so library conventions do not penalize first-party plugin quality.', 'site-internals' ), (int) $r['vendor_files'], (int) ( $r['vendor_findings'] ?? 0 ) );
+                /* translators: %1$d: third-party vendor PHP file count; %2$d: universal PHP security and compatibility observations in vendor libraries. */
+                $notes[] = sprintf( __( 'Third-party vendor files (%1$d) are checked for universal PHP security, syntax and PHP version compatibility (%2$d observations), while WordPress-only conventions are excluded.', 'site-internals' ), (int) $r['vendor_files'], (int) ( $r['vendor_findings'] ?? 0 ) );
             }
             /* translators: %d: number of PHP files with targeted static context checks. */
             $notes[] = sprintf( __( 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
@@ -357,8 +362,8 @@ echo 'hidden';}
                         </p>
                     <p>
                     <?php
-                        /* translators: %1$d: confirmed critical cap; %2$d: confirmed high cap. */
-                        echo esc_html( sprintf( __( 'Confirmed critical/high security findings are never diluted by codebase size and cap the score at %1$d/%2$d. Unresolved critical security findings withhold the grade; heuristic high security reviews deduct points without imposing an arbitrary grade ceiling.', 'site-internals' ), QualityScore::CRITICAL_CONFIRMED_CAP, QualityScore::HIGH_CONFIRMED_CAP ) );
+                        /* translators: %1$d: confirmed critical cap; %2$d: confirmed high cap; %3$d: unresolved critical review cap. */
+                        echo esc_html( sprintf( __( 'Confirmed critical/high security findings are never diluted by codebase size and cap the score at %1$d/%2$d. Unresolved critical security sinks (eval, command execution, backticks) cap the score at %3$d (E) instead of hiding the grade; grade withholding is reserved for incomplete file coverage or PHP syntax errors.', 'site-internals' ), QualityScore::CRITICAL_CONFIRMED_CAP, QualityScore::HIGH_CONFIRMED_CAP, QualityScore::CRITICAL_REVIEW_CAP ) );
                         ?>
                         </p>
                 </section>

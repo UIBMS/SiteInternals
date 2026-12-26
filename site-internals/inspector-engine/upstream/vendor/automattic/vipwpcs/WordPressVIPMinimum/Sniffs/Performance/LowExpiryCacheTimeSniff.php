@@ -183,7 +183,8 @@ class LowExpiryCacheTimeSniff extends AbstractFunctionParameterSniff {
 			}
 		}
 
-		$time = @eval( "return $tokensAsString;" ); // phpcs:ignore Squiz.PHP.Eval,WordPress.PHP.NoSilencedErrors -- No harm here.
+		// Dynamic expression evaluation is disabled in Site Internals; handled safely by QualityRules.
+		$time = false;
 
 		if ( $time === false ) {
 			/*

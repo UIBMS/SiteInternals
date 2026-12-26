@@ -17,7 +17,7 @@ require_once __DIR__ . '/class-php-compatibility.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore {
 
-	const MODEL                  = '4.0';
+	const MODEL                  = '4.1';
 	const SIZE_BASELINE_LINES    = 1000;
 	const MIN_RATED_WEIGHT       = 90;
 	// Half-point units retained for methodology display; internal math uses centi-points (100 = 1 point).
@@ -29,6 +29,7 @@ final class QualityScore {
 		'informational' => 0,
 	);
 	const REVIEW_LIMIT           = 30;
+	const CRITICAL_REVIEW_CAP    = 59;
 	const CRITICAL_CONFIRMED_CAP = 39;
 	const HIGH_CONFIRMED_CAP     = 69;
 	const GRADES                 = array(
@@ -170,23 +171,24 @@ final class QualityScore {
 			}
 			if ( $is_vendor ) {
 				++$q['vendor_findings'];
-				// Third-party vendor libraries do not penalize first-party quality marks unless a confirmed critical security defect is present.
-				if ( 'confirmed' !== $status || 'security' !== $category || 'critical' !== $level ) {
+				// Third-party vendor libraries are evaluated for universal PHP security and version compatibility only, not WordPress conventions.
+				if ( ! in_array( $category, array( 'security', 'compatibility' ), true ) ) {
 					continue;
 				}
 			}
 			if ( ! isset( self::WEIGHTS[ $category ] ) ) {
 				continue;
 			}
-			$rule_key                           = $category . '|' . ( '' !== $code ? $code : $level );
-			$occurrence                         = ( $q['rule_counts'][ $rule_key ] ?? 0 ) + 1;
-			$q['rule_counts'][ $rule_key ]      = $occurrence;
-			$percent                            = self::repetition_percent( $occurrence );
+			$rule_key                      = $category . '|' . ( '' !== $code ? $code : $level );
+			$occurrence                    = ( $q['rule_counts'][ $rule_key ] ?? 0 ) + 1;
+			$q['rule_counts'][ $rule_key ] = $occurrence;
+			$percent                       = self::repetition_percent( $occurrence );
 			if ( 'review' === $status ) {
 				if ( 'security' === $category ) {
 					$q['review'] = true;
 					if ( 'critical' === $level ) {
 						$q['critical_review'] = true;
+						$q['cap']             = min( self::CRITICAL_REVIEW_CAP, $q['cap'] );
 					}
 				}
 				$base_cp = self::REVIEW_UNITS[ $level ] * 50;
@@ -271,7 +273,7 @@ final class QualityScore {
 			$sum                      += $remaining_cp * $weight;
 			$weights                  += $weight;
 		}
-		$score = $weights >= self::MIN_RATED_WEIGHT && ! $partial && ! $q['syntax'] && ! $q['critical_review'] ? intdiv( $sum, 100 * $weights ) : null;
+		$score = $weights >= self::MIN_RATED_WEIGHT && ! $partial && ! $q['syntax'] ? intdiv( $sum, 100 * $weights ) : null;
 		if ( null !== $score ) {
 			$score = min( $q['cap'], $score );
 		}
@@ -346,7 +348,7 @@ final class QualityScore {
 				continue;
 			}
 			foreach ( $records as &$prior ) {
-				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', self::MODEL ), true ) ) {
+				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '4.0', self::MODEL ), true ) ) {
 					unset( $prior['counts'], $prior['lines'] );
 				}
 			}

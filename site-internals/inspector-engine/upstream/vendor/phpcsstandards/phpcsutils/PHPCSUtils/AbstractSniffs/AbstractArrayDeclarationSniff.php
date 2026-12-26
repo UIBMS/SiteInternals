@@ -593,16 +593,8 @@ abstract class AbstractArrayDeclarationSniff implements Sniff
             $content .= $this->tokens[$i]['content'];
         }
 
-        try {
-            // The PHP_EOL is to prevent getting parse errors when the key is a heredoc/nowdoc.
-            $key = @eval('return ' . $content . ';' . \PHP_EOL);
-        } catch (Throwable $e) { // phpcs:ignore PHPCompatibility.Interfaces.NewInterfaces.throwableFound
-            // The code didn't evaluate cleanly on PHP >= 7.0. Bow out.
-            return;
-        } catch (Exception $e) {
-            // The code didn't evaluate cleanly on PHP < 7.0. Bow out.
-            return;
-        }
+        // Dynamic key evaluation is disabled in Site Internals; handled safely by QualityRules.
+        return;
 
         /*
          * Ok, so now we know the base value of the key, let's determine whether it is

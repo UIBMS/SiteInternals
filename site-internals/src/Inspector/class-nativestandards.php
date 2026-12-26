@@ -19,7 +19,7 @@ require_once __DIR__ . '/class-inspectionscratch.php';
  */
 final class NativeStandards
 {
-    public const ARCHIVE_SHA256 = '01f957603bb212e329f11ecd8dbb06a94533bd5739fc5e56d5f74e4e76c165f5';
+    public const ARCHIVE_SHA256 = 'f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29';
     // These official sniffs execute shell commands or evaluate source-derived expressions.
     // They must not be registered inside a WordPress request.
     public const EXCLUDED = array(
@@ -48,6 +48,8 @@ final class NativeStandards
         'guzzlehttp',
         'plugin-update-checker',
         'composer_directory',
+        'action-scheduler',
+        'phpseclib',
     );
     // Cosmetic-only formatting sniffs, excluded from the administrator's quality assessment.
     public const COSMETIC = array(
@@ -110,9 +112,9 @@ final class NativeStandards
         'WordPress.WhiteSpace.ObjectOperatorSpacing',
         'WordPress.WhiteSpace.OperatorSpacing',
     );
-    /** Number of files in the exact pinned upstream tree (not a scan limit). */
-    private const TREE_FILE_COUNT = 606;
-    private const TREE_SHA256 = '21f9c109686b52311bd240c31c18ef867741bdcefc41623e8070097f68028dfb';
+    /** Number of files in the exact pinned hardened upstream tree (not a scan limit). */
+    private const TREE_FILE_COUNT = 592;
+    private const TREE_SHA256 = 'f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29';
     /**
      * Root.
      *
@@ -320,6 +322,23 @@ ob_end_clean();
     }
 
     /**
+     * Determine whether a sniff rule represents a universal PHP security hazard
+     * applicable to framework-agnostic third-party libraries (not WordPress-only conventions).
+     *
+     * @param string $code Rule identifier.
+     * @return bool
+     */
+    public static function is_universal_php_security_rule( string $code ): bool
+    {
+        return 0 === strpos( $code, 'Generic.PHP.BacktickOperator' )
+            || 0 === strpos( $code, 'Generic.PHP.ForbiddenFunctions' )
+            || 0 === strpos( $code, 'Squiz.PHP.Eval' )
+            || 0 === strpos( $code, 'PluginCheck.CodeAnalysis.ForbiddenFunctions' )
+            || 0 === strpos( $code, 'WordPress.PHP.RestrictedPHPFunctions' )
+            || 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize' === $code;
+    }
+
+    /**
      * Inspect a PHP string with genuine upstream rule IDs and messages.
      *
      * @param string $code Code.
@@ -363,6 +382,9 @@ foreach ( $findings as $finding ) {
                         $message = $finding['message'] ?? '';
                         if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9_.-]{1,160}\z/D',$id ) || ! is_string( $message )) {
 throw new \RuntimeException( 'Invalid upstream finding' );
+                        }
+                        if ( $is_vendor && ! self::is_universal_php_security_rule( $id ) ) {
+                            continue;
                         }
                         // Match the existing storage and export contract. Never include a path from PHPCS.
                         $message = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',' ',$message );

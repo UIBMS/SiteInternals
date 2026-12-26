@@ -594,9 +594,13 @@ $findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) 
                     );
                     $minimum = $job['php_minimum'] ?? null;
                     $findings = array_merge( $findings,PHP_Compatibility::inspect( $context,$e['path'],$minimum,$job['wp_minimum'] ?? null ) );
+                    $is_vendor = NativeStandards::is_vendor_path( $e['path'] );
+                    if ( $is_vendor && ! $facts['syntax'] ) {
+                        $findings = array_merge( $findings, $context->vendor_security_findings( $e['path'] ) );
+                    }
                     $facts['context_checked'] = ! $facts['syntax'];
                     $facts['compatibility_checked'] = null !== $minimum;
-                    $facts['vendor'] = NativeStandards::is_vendor_path( $e['path'] );
+                    $facts['vendor'] = $is_vendor;
                     $findings = FindingAssessment::classify( $data,$findings,$context );
                 } catch ( \Throwable $exception ) {
                     if ( $exception instanceof InspectionStorageFailure || $exception instanceof InspectionWorkerFailure ) {

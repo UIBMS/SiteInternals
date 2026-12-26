@@ -249,12 +249,7 @@ final class CronIntervalSniff extends Sniff {
 					// Deal correctly with WP time constants.
 					$value = str_replace( array_keys( $this->wp_time_constants ), array_values( $this->wp_time_constants ), $value );
 
-					// If all parentheses, digits and operators, eval!
-					if ( preg_match( '#^[\s\d()+*/-]+$#', $value ) > 0 ) {
-						$interval = eval( "return ( $value );" ); // phpcs:ignore Squiz.PHP.Eval -- No harm here.
-						break;
-					}
-
+					// Dynamic expression evaluation is disabled in Site Internals; handled safely by QualityRules.
 					$this->confused( $stackPtr );
 					return;
 				}

@@ -208,21 +208,7 @@ class Common
             return $isTTY;
         }
 
-        // Next try is detecting whether we have `tty` installed and use that.
-        if (defined('PHP_WINDOWS_VERSION_PLATFORM') === true) {
-            $devnull = 'NUL';
-            $which   = 'where';
-        } else {
-            $devnull = '/dev/null';
-            $which   = 'which';
-        }
-
-        $tty = trim(shell_exec("$which tty 2> $devnull"));
-        if (empty($tty) === false) {
-            exec("tty -s 2> $devnull", $output, $returnValue);
-            $isTTY = ($returnValue === 0);
-            return $isTTY;
-        }
+        // Shell-based tty probing is disabled in Site Internals embedded mode; fall through to fstat.
 
         // Finally we will use fstat.  The solution borrowed from
         // https://stackoverflow.com/questions/11327367/detect-if-a-php-script-is-being-run-interactively-or-not

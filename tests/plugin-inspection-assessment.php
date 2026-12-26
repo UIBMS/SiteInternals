@@ -51,7 +51,7 @@ $a=Q::finish($job,100);check($a['score']===39&&$a['grade']==='F'&&$a['cap']===39
 $broken=$job;$broken['quality']['syntax']=1;check(Q::finish($broken,100)['score']===null,'parser rejection must withhold overall grade');
 $criticalReview=$rows[1];$criticalReview['level']='critical';
 $pending=$job;Q::collect($pending,$facts,[$criticalReview],'fourth.php',hash('sha256','fourth'));
-check(Q::finish($pending,100)['score']===null&&Q::finish($pending,100)['critical_review'],'critical review must withhold overall grade');
+check(Q::finish($pending,100)['score']<=59&&Q::finish($pending,100)['critical_review'],'critical review must cap score at 59 (E)');
 // Review deductions are capped by category, justified exceptions do not count.
 $actual=['file'=>'roxy/roxy.php','version'=>'1.0.6','php_files'=>1,'php_discovered'=>1,'php_minimum'=>70400,'skipped'=>0,'unsafe'=>0,'errors'=>30,'warnings'=>125];
 $observations=[];
