@@ -39,8 +39,9 @@ final class PluginInspectionView
      * @param bool     $supported Supported.
      * @param callable $icon Icon.
      * @param int      $page_size Page size.
+     * @param string   $part Optional render slice: all|attrs|quality|findings.
      */
-    public static function render(string $key,string $file,string $version,bool $supported,callable $icon,int $page_size=InspectionPagination::DEFAULT_SIZE): void
+    public static function render(string $key,string $file,string $version,bool $supported,callable $icon,int $page_size=InspectionPagination::DEFAULT_SIZE,string $part='all'): void
     {
         $profile='native';
         $saved=PluginQuality::read( $file );
@@ -49,6 +50,18 @@ unset( $summary['report_ref'] );
         $plugins=function_exists( 'get_plugins' )?get_plugins():array();
 $name=$plugins[$file]['Name']??$file;
         $eligible=$supported&&InspectionController::valid_request( 'start',$file,$version,$profile,'' );
+        if ( 'attrs' === $part ) {
+            echo 'data-wpi-inspection'
+                . ' data-endpoint="' . esc_url( admin_url( 'admin-post.php' ) ) . '"'
+                . ' data-file="' . esc_attr( $file ) . '"'
+                . ' data-version="' . esc_attr( $version ) . '"'
+                . ' data-profile="' . esc_attr( $profile ) . '"'
+                . ' data-plugin-name="' . esc_attr( $name ) . '"'
+                . ' data-nonce="' . esc_attr( $eligible ? wp_create_nonce( PluginInspection::nonce( 'start', $file, $version, $profile ) ) : '' ) . '"'
+                . ' data-saved-nonce="' . esc_attr( InspectionController::valid_request( 'saved', $file, $version, $profile, '' ) ? wp_create_nonce( PluginInspection::nonce( 'saved', $file, $version, $profile ) ) : '' ) . '"';
+            return;
+        }
+        if ( 'all' === $part ) :
         ?>
         <section class="wpi-plugin-inspection" data-wpi-inspection
             data-endpoint="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
@@ -56,6 +69,8 @@ $name=$plugins[$file]['Name']??$file;
             data-profile="<?php echo esc_attr( $profile ); ?>" data-plugin-name="<?php echo esc_attr( $name ); ?>"
             data-nonce="<?php echo esc_attr( $eligible?wp_create_nonce( PluginInspection::nonce( 'start',$file,$version,$profile ) ):'' ); ?>"
             data-saved-nonce="<?php echo esc_attr( InspectionController::valid_request( 'saved',$file,$version,$profile,'' )?wp_create_nonce( PluginInspection::nonce( 'saved',$file,$version,$profile ) ):'' ); ?>">
+        <?php endif; ?>
+        <?php if ( 'all' === $part || 'quality' === $part ) : ?>
             <div class="wpi-plugin-action">
                 <div class="wpi-plugin-action-title"><?php $icon( 'search' ); ?><div><strong><?php esc_html_e( 'Plugin Inspector','site-internals' ); ?></strong><p class="wpi-muted"><?php esc_html_e( 'Static code and best-practice analysis of the plugin.','site-internals' ); ?></p></div></div>
                 <div class="wpi-plugin-inspector"><button id="wpi-plugin-inspect-<?php echo esc_attr( $key ); ?>" type="button" class="wpi-plugin-command" data-wpi-inspect-start <?php disabled( !$eligible ); ?>><?php $icon( 'search' ); ?><span data-wpi-inspect-label><?php echo esc_html( $saved?__( 'Inspect again','site-internals' ):__( 'Inspect plugin','site-internals' ) ); ?></span></button><small class="wpi-plugin-planned" data-wpi-inspect-status role="status" aria-live="polite"><?php echo esc_html( $eligible?($saved?PluginQuality::rating( $saved,$version )['rating_status']:__( 'Not inspected','site-internals' )):($supported?__( 'Plugin identity unsupported','site-internals' ):__( 'Inspection unavailable','site-internals' )) ); ?></small><button type="button" class="wpi-plugin-small-action" data-wpi-inspect-progress hidden><?php esc_html_e( 'View progress','site-internals' ); ?></button></div>
@@ -90,6 +105,8 @@ if (!$saved) {
 echo 'hidden';}
 ?>
 ><?php esc_html_e( 'Export assessment','site-internals' ); ?></button></div>
+        <?php endif; ?>
+        <?php if ( 'all' === $part || 'findings' === $part ) : ?>
             <div id="wpi-plugin-inspection-results-<?php echo esc_attr( $key ); ?>" class="wpi-plugin-inspection-results" data-wpi-inspect-results hidden>
                 <div class="wpi-inspect-result-head">
                     <div class="wpi-inspect-result-source"><strong data-wpi-inspect-source><?php esc_html_e( 'WordPress Coding Standards · Plugin Check (static)','site-internals' ); ?></strong></div>
@@ -162,7 +179,10 @@ echo ' selected';}
                 </div>
                 <div class="wpi-inspect-footer"><span class="wpi-muted"><?php esc_html_e( 'Saved marks persist. New detailed reports are retained in a private JSONL file until replaced by a completed inspection.','site-internals' ); ?></span><span class="wpi-muted"><?php esc_html_e( 'Full Site Report integration planned','site-internals' ); ?></span></div>
             </div>
+        <?php endif; ?>
+        <?php if ( 'all' === $part ) : ?>
         </section>
+        <?php endif; ?>
         <?php
     }
 
