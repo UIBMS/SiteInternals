@@ -5,7 +5,7 @@ $allowed=true;$multi=false;$option=array();$writes=0;$nonceValid=false;
 function current_user_can($cap){return $GLOBALS['allowed']&&in_array($cap,array('manage_options','view_site_health_checks'),true);}
 function is_multisite(){return $GLOBALS['multi'];}
 function is_super_admin(){return false;}
-function get_option($key,$default=array()){return $key==='wpi_cache_monitoring'?$GLOBALS['option']:$default;}
+function get_option($key,$default=array()){if($key==='date_format')return 'Y-m-d';if($key==='time_format')return 'H:i:s';return $key==='wpi_cache_monitoring'?$GLOBALS['option']:$default;}
 function update_option($key,$value,$autoload){if($key!=='wpi_cache_monitoring'||$autoload!==false)throw new RuntimeException('Unexpected option');$GLOBALS['option']=$value;++$GLOBALS['writes'];return true;}
 function get_user_option($key){return array();}
 function __($s,$d){return $s;}
@@ -16,13 +16,28 @@ function admin_url($p){return 'https://example.invalid/wp-admin/'.$p;}
 function wp_nonce_field($a,$n,$r){echo '<input type="hidden" name="'.esc_html($n).'" value="fixture-nonce">';}
 function check_admin_referer($action,$name){if(!$GLOBALS['nonceValid'])throw new RuntimeException('Nonce required');}
 function expect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg."\n");exit(1);}}
-require ABSPATH.'wp-internals/src/Diagnostics/class-infrastructure.php';
-require ABSPATH.'wp-internals/src/Diagnostics/class-cacheservices.php';
-require ABSPATH.'wp-internals/src/Admin/class-infrastructuresettings.php';
-require ABSPATH.'wp-internals/src/Admin/class-infrastructure.php';
+function wp_unslash($s){return stripslashes($s);}
+function sanitize_text_field($s){return trim(strip_tags($s));}
+function esc_attr($s){return esc_html($s);}
+function wp_date($format,$timestamp=null,$timezone=null){return gmdate($format,$timestamp??time());}
+function esc_html__($s,$d){return esc_html($s);}
+function esc_attr__($s,$d){return esc_attr($s);}
+function _n($one,$many,$n,$d){return $n===1?$one:$many;}
+function wp_die($message,...$args){throw new RuntimeException($message);}
+require_once ABSPATH.'site-internals/src/Admin/class-textcatalog.php';
+require_once ABSPATH.'site-internals/src/Diagnostics/class-infrastructure.php';
+require_once ABSPATH.'site-internals/src/Diagnostics/class-cacheservices.php';
+require_once ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
+require_once ABSPATH.'site-internals/src/Admin/class-infrastructure.php';
 use UIBMS\WPInternals\Diagnostics\CacheServices as C;
 use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 use UIBMS\WPInternals\Admin\Infrastructure as UI;
+function render_settings(){
+    if($GLOBALS['nonceValid']&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
+        $_POST['wpi_settings_nonce']='fixture-nonce';$_REQUEST=$_POST;
+    }
+    S::render();
+}
 if(in_array($argv[1]??'',array('probe','probe-settings','probe-dashboard'),true)){
     $config=json_decode($argv[2],true,16,JSON_THROW_ON_ERROR);
     define('WPI_CACHE_ENDPOINTS',array($argv[3]=>$config));
@@ -31,7 +46,7 @@ if(in_array($argv[1]??'',array('probe','probe-settings','probe-dashboard'),true)
         $_POST=array('wpi_settings_action'=>'test_'.$argv[3],
             'wpi_cache_redis_mode'=>$argv[3]==='redis'?'manual':'disabled',
             'wpi_cache_memcached_mode'=>$argv[3]==='memcached'?'manual':'disabled');
-        ob_start();S::render();$html=ob_get_clean();
+        ob_start();render_settings();$html=ob_get_clean();
         echo json_encode(array('markup'=>$html,'writes'=>$writes),JSON_THROW_ON_ERROR);exit;
     }
     if($argv[1]==='probe-dashboard'){
@@ -72,22 +87,22 @@ $parsed=C::parse($p);
 expect($parsed===array('redis'=>array('mode'=>'disabled','monitor'=>false),'memcached'=>array('mode'=>'auto','monitor'=>true)),'Only allowed nonsecret preferences; disabled overrides monitor');
 $x=$p;$x['wpi_cache_redis_mode']=array('auto');expect(C::parse($x)===null,'Forged mode rejected');
 $_GET=array('wpi_settings_category'=>'integrations');$_SERVER['REQUEST_METHOD']='GET';$_POST=array();
-ob_start();S::render();$html=ob_get_clean();expect($writes===0&&strpos($html,'wpi-cache-redis')!==false&&strpos($html,'fixture-secret')===false&&strpos($html,'manual-secret')===false,'Inert settings GET, no credentials rendered');
+ob_start();render_settings();$html=ob_get_clean();expect($writes===0&&strpos($html,'wpi-cache-redis')!==false&&strpos($html,'fixture-secret')===false&&strpos($html,'manual-secret')===false,'Inert settings GET, no credentials rendered');
 $_SERVER['REQUEST_METHOD']='POST';$_POST=$p+array('wpi_settings_action'=>'save_cache');
-try{S::render();expect(false,'Nonce required');}catch(RuntimeException $e){expect($writes===0,'No mutation before nonce');}
+try{render_settings();expect(false,'Nonce required');}catch(RuntimeException $e){expect($writes===0,'No mutation before nonce');}
 $nonceValid=true;
-ob_start();S::render();$html=ob_get_clean();expect($writes===1&&$option===$parsed&&strpos($html,'Site-wide cache monitoring preferences saved.')!==false,'Save site option only');
+ob_start();render_settings();$html=ob_get_clean();expect($writes===1&&$option===$parsed&&strpos($html,'Site-wide cache monitoring preferences saved.')!==false,'Save site option only');
 expect(C::collect()['redis']['status']==='disabled','Disabled service never probed');
-$_POST['wpi_settings_action']='test_redis';ob_start();S::render();$html=ob_get_clean();expect($writes===1&&strpos($html,'Monitoring disabled')!==false,'Explicit test does not write or bypass disabled');
+$_POST['wpi_settings_action']='test_redis';ob_start();render_settings();$html=ob_get_clean();expect($writes===1&&strpos($html,'Monitoring disabled')!==false,'Explicit test does not write or bypass disabled');
 $allowed=false;expect(C::resolve('redis','auto')===null&&C::probe('redis','manual')['status']==='restricted','Permission checked before endpoint selection');
-ob_start();S::render();$html=ob_get_clean();expect($writes===1&&strpos($html,'wpi-cache-redis')===false,'Unauthorized settings no connection controls');
+ob_start();render_settings();$html=ob_get_clean();expect($writes===1&&strpos($html,'wpi-cache-redis')===false,'Unauthorized settings no connection controls');
 $allowed=true;$multi=true;expect(C::probe('redis','manual')['status']==='restricted','Multisite site administrator restricted');
 $multi=false;
 $data=array('time'=>'2026-12-03 12:00:00 UTC','cache'=>array('services'=>array('redis'=>array('status'=>'connected','time'=>'2026-12-03 12:00:00 UTC','latency'=>0.25,'stats'=>$r),'memcached'=>array('status'=>'connected','stats'=>$m))));
 $payload=UI::payload($data,'full',S::defaults());
 expect(strpos($payload['markup'],'Valkey 8.1.0')!==false&&strpos($payload['markup'],'Memcached 1.6.25')!==false&&strpos($payload['markup'],'No configured limit')!==false,'Available-first rendered service data');
 expect(strpos($payload['markup'],'fixture-secret')===false,'No credentials in full sample');
-expect(strpos($payload['markup'],'data-infra-detail="redis-memory" open')!==false,'Redis memory detail opens by default');
+expect(preg_match('/data-infra-detail="redis-memory"\s+open\s*>/',$payload['markup'])===1,'Redis memory detail opens by default');
 expect(strpos($payload['markup'],'id="wpi-cache-pane-memcached"')!==false&&strpos($payload['markup'],'id="wpi-cache-pane-opcache"')!==false,'Shared service panes present');
 $extra=C::parse_redis("# Memory\r\nmem_fragmentation_ratio:1.25\r\n# Stats\r\ninstantaneous_ops_per_sec:0\r\ninstantaneous_input_kbps:2.75\r\ninstantaneous_output_kbps:0.0\r\n# Clients\r\nblocked_clients:0\r\n");
 expect($extra===array('fragmentation'=>1.25,'ops'=>0.0,'input_kbps'=>2.75,'output_kbps'=>0.0,'blocked'=>0.0),'Optional Redis fields and real zero');

@@ -156,27 +156,111 @@ return null; }
     }
 
     /**
-     * Cgroup.
+     * Resolve the current v2 directory within the visible hierarchy.
+     * The root and membership come only from the OS in production.
      *
+     * @param string      $root_path Mount root.
+     * @param string|null $text Membership.
+     * @return array|null
+     */
+    private static function cgroup(string $root_path, ?string $text): ?array
+    {
+        if (!function_exists( 'realpath' ) || null === $text ||
+            !preg_match( '~(?:\A|\n)0::(/[A-Za-z0-9_./:@+-]*)\r?(?:\n|\z)~D', $text, $m ) ||
+            strlen( $m[1] ) > 2048) {
+            return null;
+        }
+        foreach (explode( '/', $m[1] ) as $part) {
+            if ('..' === $part || '.' === $part) {
+                return null;
+            }
+        }
+        $root = @realpath( $root_path );
+        if (false === $root) {
+            return null;
+        }
+        $dir = @realpath( $root . $m[1] );
+        // Reject symlink aliases as well as paths outside the mount. The
+        // validated membership length also bounds the ancestor traversal.
+        if (false === $dir || ($dir !== $root && strpos( $dir, $root . '/' ) !== 0) ||
+            $dir !== rtrim( $root . $m[1], '/' )) {
+            return null;
+        }
+        return null !== self::cgroup_read( $dir, 'cgroup.controllers' ) ? array($root, $dir) : null;
+    }
+
+    /**
+     * Read a fixed controller file without following a symlink.
+     *
+     * @param string $dir Validated directory.
+     * @param string $file Fixed controller filename.
      * @return string|null
      */
-    private static function cgroup(): ?string
+    private static function cgroup_read(string $dir, string $file): ?string
     {
-        if (!function_exists( 'realpath' )) {
-return null; }
-        $text = self::read( '/proc/self/cgroup' );
-        if (null === $text || !preg_match( '~(?:\A|\n)0::(/[A-Za-z0-9_./:@+-]*)\r?(?:\n|\z)~D', $text, $m ) || strlen( $m[1] ) > 2048) {
-return null; }
-        foreach (explode( '/', $m[1] ) as $part) {
-if ('..' === $part || '.' === $part) {
-return null; } }
-        $root = @realpath( '/sys/fs/cgroup' );
-        if (false === $root) {
-return null; }
-        $dir = @realpath( $root . $m[1] );
-        if (false === $dir || ($dir !== $root && strpos( $dir, $root . '/' ) !== 0)) {
-return null; }
-        return self::read( $dir . '/cgroup.controllers' ) !== null ? $dir : null;
+        $path = $dir . '/' . $file;
+        try {
+            return @realpath( $path ) === $path && @is_file( $path ) ? self::read( $path ) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Add the relative source level without retaining private host paths.
+     *
+     * @param string $source Controller files.
+     * @param int    $depth Parent distance.
+     * @return string
+     */
+    private static function cgroup_source(string $source, int $depth): string
+    {
+        return 0 === $depth ? $source : $source . ' (ancestor level ' . $depth . ')';
+    }
+
+    /**
+     * Select each limiting controller independently. Memory and PID
+     * headroom compare absolute remaining quantities, not percentages.
+     *
+     * @param array $group Validated root and leaf.
+     * @param bool  $fast Compute-only sample.
+     * @return array
+     */
+    private static function cgroup_limits(array $group, bool $fast): array
+    {
+        list($root, $leaf) = $group;
+        $result = array('cpu_dir'=>$leaf, 'cpu_depth'=>0, 'quota'=>null, 'cg_memory'=>null, 'cg_processes'=>null);
+        $controllers = array('cg_memory'=>'memory');
+        if (!$fast) {
+            $controllers['cg_processes'] = 'pids';
+        }
+        $headroom = array();
+        for ($dir = $leaf, $depth = 0; ; $dir = dirname( $dir ), ++$depth) {
+            $quota = self::quota( self::cgroup_read( $dir, 'cpu.max' ) );
+            if (null !== $quota && (null === $result['quota'] || $quota < $result['quota'])) {
+                $result['quota'] = $quota;
+                $result['cpu_dir'] = $dir;
+                $result['cpu_depth'] = $depth;
+            }
+            foreach ($controllers as $key => $controller) {
+                $used = self::number( self::cgroup_read( $dir, $controller . '.current' ) );
+                $limit = self::number( self::cgroup_read( $dir, $controller . '.max' ) );
+                if (null === $used) {
+                    continue;
+                }
+                $source = self::cgroup_source( 'cgroup v2 ' . $controller . '.current / ' . $controller . '.max', $depth );
+                if (0 === $depth || (null !== $limit && (!isset( $headroom[$key] ) || $limit - $used < $headroom[$key]))) {
+                    $result[$key] = self::metric( 'Current cgroup', $source, $used, $limit, self::percent( $used, $limit ) );
+                    if (null !== $limit) {
+                        $headroom[$key] = $limit - $used;
+                    }
+                }
+            }
+            if ($dir === $root) {
+                break;
+            }
+        }
+        return $result;
     }
 
     /**
@@ -421,6 +505,21 @@ return null; }
      */
     public static function collect(bool $storage = false,bool $fast = false): array
     {
+        return self::collect_snapshot( $storage, $fast, '/sys/fs/cgroup', null );
+    }
+
+    /**
+     * Internal collection seam for deterministic local filesystem fixtures.
+     * No request parameter or setting can supply the root or membership.
+     *
+     * @param bool        $storage Survey storage.
+     * @param bool        $fast Compute-only sample.
+     * @param string      $cgroup_root Visible mount.
+     * @param string|null $membership Optional synthetic membership.
+     * @return array
+     */
+    private static function collect_snapshot(bool $storage, bool $fast, string $cgroup_root, ?string $membership): array
+    {
         if (!self::permitted()) {
 return array(); }
         $out=array('time'=>gmdate( 'Y-m-d H:i:s' ) . ' UTC', 'cpu'=>null, 'memory'=>null,'swap'=>null,'disk'=>null,
@@ -429,7 +528,8 @@ return array(); }
             'web'=>self::text( RequestInput::server( 'SERVER_SOFTWARE' ) ),'php_limit'=>function_exists( 'ini_get' )?self::text( ini_get( 'memory_limit' ) ):null,
             'php_peak'=>memory_get_peak_usage( true ),'cache'=>$fast?array():self::cache(),'survey'=>null,'cg_visible'=>false,'network'=>null,'io'=>null,);
         if (PHP_OS_FAMILY === 'Linux') {
-            $dir=self::cgroup();
+            $group=self::cgroup( $cgroup_root, $membership ?? self::read( '/proc/self/cgroup' ) );
+            $dir=$group[1]??null;
 $out['cg_visible']=null !== $dir;
             $mem=self::pairs( self::read( '/proc/meminfo' ) );
             $total=$mem['MemTotal']??null;
@@ -450,26 +550,29 @@ $first=self::cpu_counters( $stat );
 $out['cores']=$n; }
             }
             $quota=null;
-$cg_first=array();
-$cg_start=microtime( true );
-$io_first=null;
+            $cpu_dir=null;
+            $cpu_depth=0;
+            $cg_first=array();
+            $cg_start=microtime( true );
+            $io_first=null;
+            $io_start=$cg_start;
             $net_first=$fast?null:self::network_counters( self::read( '/proc/net/dev' ) );
-$net_start=microtime( true );
-            if (null !== $dir) {
-                $quota=self::quota( self::read( $dir.'/cpu.max' ) );
-                $cg_first=self::pairs( self::read( $dir.'/cpu.stat' ) );
-$io_first=$fast?null:self::io_counters( self::read( $dir.'/io.stat' ) );
-                $used=self::number( self::read( $dir.'/memory.current' ) );
-$limit=self::number( self::read( $dir.'/memory.max' ) );
-                if (null !== $used) {
-$out['cg_memory']=self::metric( 'Current cgroup','cgroup v2 memory.current / memory.max',$used,$limit,self::percent( $used,$limit ) ); }
-                if (!$fast) {
-                    $used=self::number( self::read( $dir.'/pids.current' ) );
-$limit=self::number( self::read( $dir.'/pids.max' ) );
-                    if (null !== $used) {
-$out['cg_processes']=self::metric( 'Current cgroup','cgroup v2 pids.current / pids.max',$used,$limit,self::percent( $used,$limit ) ); }
-                }
+            $net_start=microtime( true );
+            if (null !== $group) {
+                $limits=self::cgroup_limits( $group, $fast );
+                $quota=$limits['quota'];
+                $cpu_dir=$limits['cpu_dir'];
+                $cpu_depth=$limits['cpu_depth'];
+                $out['cg_memory']=$limits['cg_memory'];
+                $out['cg_processes']=$limits['cg_processes'];
+                $io_start=microtime( true );
+                $io_first=$fast?null:self::io_counters( self::cgroup_read( $dir, 'io.stat' ) );
+                $cg_start=microtime( true );
+                $cg_first=self::pairs( self::cgroup_read( $cpu_dir, 'cpu.stat' ) );
                 $out['throttles']=$cg_first['nr_throttled']??null;
+                if (null !== $quota) {
+                    $out['cg_cpu']=self::metric( 'Current cgroup', self::cgroup_source( 'cgroup v2 cpu.stat / cpu.max', $cpu_depth ), null, $quota );
+                }
             }
             // One short, explicit sampling interval, no persistent baseline or worker.
             if ((null !== $first || isset( $cg_first['usage_usec'] ) || null !== $net_first || null !== $io_first) && function_exists( 'usleep' )) {
@@ -478,19 +581,19 @@ $out['cg_processes']=self::metric( 'Current cgroup','cgroup v2 pids.current / pi
                 $p=self::cpu_percent( $first,$last );
                 if (null !== $p) {
 $out['cpu']=self::metric( 'Visible OS','/proc/stat (two samples)',null,null,$p ); }
-                if (null !== $dir && isset( $cg_first['usage_usec'] )) {
-                    $last=self::pairs( self::read( $dir.'/cpu.stat' ) );
+                if (null !== $cpu_dir && isset( $cg_first['usage_usec'] )) {
+                    $last=self::pairs( self::cgroup_read( $cpu_dir, 'cpu.stat' ) );
 $elapsed=(microtime( true )-$cg_start)*1000000;
                     if (isset( $last['usage_usec'] ) && $last['usage_usec'] >= $cg_first['usage_usec'] && $elapsed>0) {
                         $used=($last['usage_usec']-$cg_first['usage_usec'])/$elapsed;
-                        $out['cg_cpu']=self::metric( 'Current cgroup','cgroup v2 cpu.stat / cpu.max',$used,$quota,self::percent( $used,$quota ) );
+                        $out['cg_cpu']=self::metric( 'Current cgroup',self::cgroup_source( 'cgroup v2 cpu.stat / cpu.max', $cpu_depth ),$used,$quota,self::percent( $used,$quota ) );
                     }
                     $out['throttles']=$last['nr_throttled']??$out['throttles'];
                 }
                 if (!$fast) {
                     $out['network']=self::rates( $net_first,self::network_counters( self::read( '/proc/net/dev' ) ),microtime( true )-$net_start );
                     if (null !== $dir) {
-$out['io']=self::rates( $io_first,self::io_counters( self::read( $dir.'/io.stat' ) ),microtime( true )-$cg_start ); }
+$out['io']=self::rates( $io_first,self::io_counters( self::cgroup_read( $dir, 'io.stat' ) ),microtime( true )-$io_start ); }
                 }
             }
             if ($fast) {
