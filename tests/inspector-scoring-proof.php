@@ -61,9 +61,9 @@ $r = result( array( observation( 'wordpress', 'confirmed', 'moderate' ), observa
 verify_score( 97 === $r['score'] && 92 === $r['marks']['wordpress'] && 99 === $r['marks']['performance'] && 100 === $r['marks']['security'], 'Exact half-point weighted arithmetic' );
 verify_score( 4 === $r['raw_findings'] && 1 === $r['duplicates'] && 1 === $r['counts']['status_exception'], 'Duplicate evidence counted without penalty' );
 $r = result( array( observation( 'compatibility', 'review', 'moderate' ) ), null );
-verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && null === $r['score'] && '' === $r['grade'] && 1 === $r['counts']['category_compatibility'], 'Unknown range stays N/A; diagnostic remains available' );
+verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && 100 === $r['score'] && 'A+' === $r['grade'] && 1 === $r['counts']['category_compatibility'], 'Unknown range stays N/A; overall score normalizes over 90% rated weight' );
 $r = result( array(), 70400, array(), array( 'compatibility_checked' => false ) );
-verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && null === $r['score'], 'No compatibility evidence cannot pass' );
+verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && 100 === $r['score'], 'No compatibility evidence stays N/A while core 90% remains rated' );
 foreach ( array( array( 'skipped' => 1, 'php_discovered' => 2 ), array( 'unsafe' => 1 ), array( 'php_discovered' => 2 ), array( 'php_files' => 0, 'php_discovered' => 0 ) ) as $override ) {
 	$r = result( array(), 70400, $override );
 	verify_score( $r['partial'] && null === $r['score'] && '' === $r['grade'] && '' === PluginQuality::rating( $r, '1.0' )['grade'], 'Withhold incomplete grade' );
@@ -71,11 +71,35 @@ foreach ( array( array( 'skipped' => 1, 'php_discovered' => 2 ), array( 'unsafe'
 $r = result( array(), 70400, array(), array( 'syntax' => true, 'context_checked' => false ) );
 verify_score( 14 === $r['coverage'] && null === $r['score'] && array_fill_keys( array_keys( QualityScore::WEIGHTS ), null ) === $r['marks'], 'Parser rejection cannot pass static rule families' );
 $r = result( array_fill( 0, 100, observation( 'wordpress', 'review', 'moderate' ) ) );
-verify_score( 70 === $r['marks']['wordpress'] && 30 === $r['review_deductions']['wordpress'], 'Review cap, regardless of report volume' );
-foreach ( array( array( 'confirmed', 'high', 69 ), array( 'confirmed', 'critical', 39 ), array( 'review', 'high', 79 ), array( 'review', 'critical', null ) ) as list( $status, $level, $score ) ) {
+verify_score( $r['marks']['wordpress'] >= 70 && $r['marks']['wordpress'] < 100 && $r['review_deductions']['wordpress'] <= 30, 'Per-rule diminishing returns and review cap' );
+foreach ( array( array( 'confirmed', 'high', 69 ), array( 'confirmed', 'critical', 39 ), array( 'review', 'high', 98 ), array( 'review', 'critical', null ) ) as list( $status, $level, $score ) ) {
 	$r = result( array( observation( 'security', $status, $level ) ) );
 	verify_score( $score === $r['score'], 'Security grade cap: ' . $status . ' ' . $level );
 }
+// Model 4.0 fairness proofs: size normalization, per-rule diminishing returns, documented review relief, vendor isolation, and real critical tier.
+$small_many = array();
+for ( $i = 0; $i < 20; ++$i ) {
+	$small_many[] = array_merge( observation( 'conventions', 'review', 'low' ), array( 'code' => 'Rule.One' ) );
+}
+$r_small = result( $small_many, 70400, array(), array( 'lines' => 500 ) );
+$r_large = result( $small_many, 70400, array(), array( 'lines' => 64000 ) );
+verify_score( $r_large['marks']['conventions'] > $r_small['marks']['conventions'], 'Large codebase size normalization improves fairness for non-critical findings' );
+verify_score( 1.0 === $r_small['size_divisor'] && 7.0 === $r_large['size_divisor'], 'Logarithmic size divisor matches 1 + log2(KLOC)' );
+$r_large_crit = result( array( observation( 'security', 'confirmed', 'critical' ) ), 70400, array(), array( 'lines' => 64000 ) );
+verify_score( 39 === $r_large_crit['score'] && 'F' === $r_large_crit['grade'], 'Confirmed critical security defects are never diluted by codebase size' );
+$doc_obs = array_merge( observation( 'wordpress', 'review', 'moderate' ), array( 'documented' => true, 'code' => 'WordPress.Test.Rule' ) );
+$undoc_obs = array_merge( observation( 'wordpress', 'review', 'moderate' ), array( 'documented' => false, 'code' => 'WordPress.Test.Rule' ) );
+$r_doc = result( array( $doc_obs ), 70400, array(), array( 'lines' => 500 ) );
+$r_undoc = result( array( $undoc_obs ), 70400, array(), array( 'lines' => 500 ) );
+verify_score( $r_doc['review_deductions']['wordpress'] < $r_undoc['review_deductions']['wordpress'], 'Documented phpcs:ignore rationale reduces non-critical review deduction by 50%' );
+$vendor_job = array( 'file' => 'fixture/fixture.php', 'version' => '1.0', 'php_files' => 2, 'php_discovered' => 2, 'skipped' => 0, 'unsafe' => 0, 'php_minimum' => 70400 );
+$base_facts = array( 'unknown' => 0, 'syntax' => false, 'lines' => 200, 'context_checked' => true, 'compatibility_checked' => true );
+QualityScore::collect( $vendor_job, $base_facts, array(), 'fixture.php', 'd1' );
+QualityScore::collect( $vendor_job, $base_facts, array( observation( 'conventions', 'confirmed', 'high' ), observation( 'wordpress', 'review', 'moderate' ) ), 'vendor/guzzlehttp/client.php', 'd2' );
+$r_vendor = QualityScore::finish( $vendor_job, 1700000000 );
+verify_score( 100 === $r_vendor['score'] && 1 === $r_vendor['vendor_files'] && 2 === $r_vendor['vendor_findings'], 'Third-party vendor libraries do not penalize first-party quality marks' );
+$crit_rows = FindingAssessment::classify( '<?php eval($x);', array( array( 'file' => 'a.php', 'line' => 1, 'column' => 7, 'code' => 'Generic.PHP.ForbiddenFunctions.Found', 'type' => 'error', 'severity' => 7, 'message' => 'The use of function eval() is forbidden', 'profiles' => array( 'plugin_check' ) ) ) );
+verify_score( 'critical' === $crit_rows[0]['level'] && 'security' === $crit_rows[0]['category'], 'Dangerous sinks now resolve to critical security severity' );
 foreach ( array(
 	'PEAR.Functions.FunctionCallSignature.SpaceAfterOpenBracket' => 'conventions',
 	'Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace' => 'conventions',

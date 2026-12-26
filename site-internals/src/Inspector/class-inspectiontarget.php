@@ -71,6 +71,42 @@ final class InspectionTarget {
 	}
 
 	/**
+	 * Read optional fallback PHP and WordPress minimum headers from readme.txt.
+	 *
+	 * @param string $scope Canonical plugin directory path.
+	 * @return array{requires_php:string,requires_wp:string}
+	 */
+	public static function readme_requirements( string $scope ): array {
+		$defaults = array(
+			'requires_php' => '',
+			'requires_wp'  => '',
+		);
+		if ( ! function_exists( 'get_file_data' ) ) {
+			return $defaults;
+		}
+		foreach ( array( 'readme.txt', 'README.txt' ) as $candidate ) {
+			$readme = $scope . '/' . $candidate;
+			$stat   = FS::stat( $readme );
+			if ( null === $stat || 'file' !== FS::kind( $stat ) || 1 !== $stat['nlink'] || str_replace( '\\', '/', (string) realpath( $readme ) ) !== $readme || ! is_readable( $readme ) ) {
+				continue;
+			}
+			$data = get_file_data(
+				$readme,
+				array(
+					'requires_php' => 'Requires PHP',
+					'requires_wp'  => 'Requires at least',
+				),
+				''
+			);
+			return array(
+				'requires_php' => is_string( $data['requires_php'] ?? null ) ? trim( $data['requires_php'] ) : '',
+				'requires_wp'  => is_string( $data['requires_wp'] ?? null ) ? trim( $data['requires_wp'] ) : '',
+			);
+		}
+		return $defaults;
+	}
+
+	/**
 	 * Resolve only the exact native main-file candidate, without an inventory walk.
 	 *
 	 * @param string $file    Native relative main-file identifier.
@@ -113,6 +149,17 @@ final class InspectionTarget {
 		}
 		// Metadata checks are not a race-proof snapshot; the worker independently binds
 		// the exact header/identity and rejects ambiguous scopes.
+		$requires_php = is_string( $header['requires_php'] ?? null ) ? trim( $header['requires_php'] ) : '';
+		$requires_wp  = is_string( $header['requires_wp'] ?? null ) ? trim( $header['requires_wp'] ) : '';
+		if ( ! $single && ( '' === $requires_php || '' === $requires_wp ) ) {
+			$readme = self::readme_requirements( $scope );
+			if ( '' === $requires_php ) {
+				$requires_php = $readme['requires_php'];
+			}
+			if ( '' === $requires_wp ) {
+				$requires_wp = $readme['requires_wp'];
+			}
+		}
 		return array(
 			'file'         => $file,
 			'version'      => $version,
@@ -120,8 +167,8 @@ final class InspectionTarget {
 			'main'         => $path,
 			'scope'        => $scope,
 			'single'       => $single,
-			'requires_php' => is_string( $header['requires_php'] ?? null ) ? $header['requires_php'] : '',
-			'requires_wp'  => is_string( $header['requires_wp'] ?? null ) ? $header['requires_wp'] : '',
+			'requires_php' => $requires_php,
+			'requires_wp'  => $requires_wp,
 		);
 	}
 }
