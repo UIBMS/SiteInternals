@@ -91,12 +91,12 @@ return;
         return '' !== $path && strlen( $path ) <= 4096 && preg_match( '//u',$path ) === 1 && ! preg_match( '/[\x00-\x1f\x7f\\\\]/',$path )
             && ! array_intersect( explode( '/',$path ),array('','.','..') );
     }
-    /**
-     * Meta.
-     *
-     * @param array $s S.
-     * @return array
-     */
+    /** Recognize conventional PHP source suffixes, without executing the file. */
+    public static function php_source( string $name ): bool {
+        return 1 === preg_match( '/\.(?:php[0-9]?|phtml|inc|phps|pht)$/iD', $name );
+    }
+
+    /** File identity metadata. */
     private static function meta( array $s ): array
     {
 $out = array();
@@ -222,7 +222,7 @@ $kind = FS::kind( $stat );
 continue;}
                 if ( 'directory' === $kind ) {
                     ++$job['dirs_pending'];
-$entries[] = self::entry( $relative,$kind,$stat );} elseif ( strtolower( substr( $name,-4 ) ) === '.php' ) {
+$entries[] = self::entry( $relative,$kind,$stat );} elseif ( self::php_source( $name ) ) {
                     ++$job['php_discovered'];
 $entries[] = self::entry( $relative,$kind,$stat );}
                 // Non-PHP media and other assets are never opened or counted against source coverage.
@@ -451,7 +451,7 @@ return $data;
      * @return array|null Pure return-function summaries.
      */
     private function dependency_summary( array $target, array &$entry, array $job, string $relative ): ?array {
-        if ( $target['single'] || ! self::relative( $relative ) || '.php' !== strtolower( substr( $relative, -4 ) ) ) {
+        if ( $target['single'] || ! self::relative( $relative ) || ! self::php_source( $relative ) ) {
             return null;
         }
         $directory = dirname( $entry['path'] );
@@ -554,7 +554,7 @@ $findings = $cached['rows'];
                     $facts = array();
                     $findings = QualityRules::inspect( $data,$e['path'],$facts );
                     if ( ! $facts['syntax']) {
-$findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) );
+                        $findings = array_merge( $findings, NativeStandards::inspect( $data,$e['path'] ) );
                     }
                     $context = new Source_Context(
                         $data,

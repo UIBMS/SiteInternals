@@ -268,7 +268,7 @@ return true;
     private function limit(string $key): int
     {
 if ($this->inspection_only) {
-return 'quality_index' === $key?2097152:16384;
+return 'quality_index' === $key?2097152:32768;
     }return $this->component_work_only?('maintenance' === $key?16384:self::COMPONENT_WORK_BYTES):($this->function_only?16384:($this->cron_only?1024:self::MAX_BYTES));}
     /**
      * Valid key.
@@ -278,6 +278,7 @@ return 'quality_index' === $key?2097152:16384;
      */
     private function valid_key(string $key): void
     {
+ if ( $this->inspection_only && preg_match( '/\A[a-f0-9]{32}\z/D', $key ) ) { return; }
  if (!in_array( $key,$this->inspection_only?self::INSPECTION_KEYS:($this->component_work_only?self::COMPONENT_WORK_KEYS:($this->function_only?self::FUNCTION_KEYS:($this->cron_only?self::CRON_KEYS:array_merge( self::KEYS,self::ADVISORY_KEYS,self::FILE_KEYS,self::RUN_KEYS,self::SECURITY_KEYS )))),true )) {
 throw new \InvalidArgumentException( 'Unknown report slot' ); } }
     /**
@@ -321,7 +322,12 @@ throw new \RuntimeException( 'Unexpected report schema' );
         if (count( $indexes )!==1||'PRIMARY' !== $indexes[0]['Key_name']||'report_key' !== $indexes[0]['Column_name']||0 !== (int) $indexes[0]['Non_unique']) {
 throw new \RuntimeException( 'Unexpected report index' );
         }
-        if ($this->component_work_only||$this->inspection_only) {
+        if ( $this->inspection_only ) {
+            $unexpected = $this->rows( "SELECT report_key FROM $table WHERE report_key NOT IN ('inspection_job','quality_index') AND report_key NOT REGEXP '^[a-f0-9]{32}$' LIMIT 1" );
+            if ( $unexpected ) { throw new \RuntimeException( 'Unexpected Inspector slots' ); }
+            return;
+        }
+        if ($this->component_work_only) {
             $observed=$this->rows( "SELECT report_key FROM $table LIMIT 5" );
             if (count( $observed )>count( $keys )||array_diff( array_column( $observed,'report_key' ),$keys )) {
 throw new \RuntimeException( 'Unexpected component slots' );
@@ -489,7 +495,7 @@ throw new \RuntimeException( 'Inspector reset requires lock' );
         }
         $this->query(
             $this->db->prepare(
-                "DELETE FROM \x60{$this->inspection_table}\x60 WHERE report_key IN (%s,%s) AND IS_USED_LOCK(%s)=CONNECTION_ID()",
+                "DELETE FROM \x60{$this->inspection_table}\x60 WHERE (report_key IN (%s,%s) OR report_key REGEXP '^[a-f0-9]{32}$') AND IS_USED_LOCK(%s)=CONNECTION_ID()",
                 'inspection_job',
                 'quality_index',
                 $this->lock

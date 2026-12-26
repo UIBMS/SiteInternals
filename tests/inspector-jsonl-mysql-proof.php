@@ -72,7 +72,7 @@ $finish=function($r)use($advance){
 };
 $scope=hash_hmac('sha256',DB_NAME.':'.$db->prefix.':'.ABSPATH,wp_salt('auth'));
 $key=hash('sha256',$file);
-$score=function()use($db){return $db->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key='quality_index'");};
+$score=function()use($db,$file){$ratingKey=UIBMS\WPInternals\Inspector\QualityScore::storage_key($file);return $db->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key='$ratingKey'");};
 $job=function()use($db,$key){return json_decode($db->get_var("SELECT payload FROM wp_fixture_uibms_wpi_inspect_sessions WHERE plugin_key='$key'"),true);};
 $path=function(array $j)use($scope,$key){
     $root=UIBMS\WPInternals\Inspector\InspectionReportStorage::plugin_root($scope,$key,$j['report_location'],false);

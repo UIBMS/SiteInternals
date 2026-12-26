@@ -38,7 +38,7 @@ final class MemoryFixtureStore implements ProgressiveWorkStore {
 $root=str_replace('\\','/',sys_get_temp_dir()).'/wpi-context-proof-'.bin2hex(random_bytes(8));
 if(!mkdir($root,0700))throw new RuntimeException('fixture directory');
 $root=str_replace('\\','/',realpath($root));
-register_shutdown_function(static function()use($root){foreach(['fixture.php','helper.php','sparse.php','oversized.php','secondary.php'] as $name){if(is_file($root.'/'.$name))unlink($root.'/'.$name);}rmdir($root);});
+register_shutdown_function(static function()use($root){foreach(['fixture.php','helper.inc','sparse.php','oversized.php','secondary.php'] as $name){if(is_file($root.'/'.$name))unlink($root.'/'.$name);}rmdir($root);});
 $main=<<<'SRC'
 <?php
 /**
@@ -47,7 +47,7 @@ $main=<<<'SRC'
  * Requires PHP: 7.4
  * Requires at least: 6.4
  */
-require_once __DIR__ . '/helper.php';
+require_once __DIR__ . '/helper.inc';
 echo '<p>' . fixture_escape( $raw ) . '</p>';
 function fixture_callback() {
 	$safe = esc_html( $raw );
@@ -63,7 +63,7 @@ function fixture_callback() {
 add_action( 'wp_ajax_fixture', 'fixture_callback' );
 SRC;
 $helper='<?php function fixture_escape( $value ) { return esc_html( $value ); }';
-file_put_contents($root.'/fixture.php',$main);file_put_contents($root.'/helper.php',$helper);
+file_put_contents($root.'/fixture.php',$main);file_put_contents($root.'/helper.inc',$helper);
 $target=['file'=>basename($root).'/fixture.php','version'=>'1.0','root'=>dirname($root),'main'=>$root.'/fixture.php','scope'=>$root,'single'=>false,'requires_php'=>'7.4','requires_wp'=>'6.4'];
 $store=new MemoryFixtureStore();$worker=new ProgressivePortableWorker();
 ensure($worker->available(),'native bundled scanner available');
@@ -92,10 +92,10 @@ $r=$controller->dispatch(1,1,'start',$target['file'],$target['version']);ensure(
 ensure($store->job['resources']===$GLOBALS['inspector_fixture_resources'],'new job uses updated preferences');
 for($i=0;$i<30&&$r['code']==='ready'&&$r['job']['phase']!=='verify';++$i){$j=$r['job'];$r=$controller->dispatch(1,1,'advance',$target['file'],$target['version'],$j['token'],$j['generation']);}
 ensure($r['job']['phase']==='verify','reached verification');
-file_put_contents($root.'/helper.php','<?php function fixture_escape( $value ) { return $value; }');
+file_put_contents($root.'/helper.inc','<?php function fixture_escape( $value ) { return $value; }');
 $j=$r['job'];$r=$controller->dispatch(1,1,'advance',$target['file'],$target['version'],$j['token'],$j['generation']);
 ensure($r['code']==='failed'&&$r['reason']==='stale','dependency mutation rejected');
-file_put_contents($root.'/helper.php',$helper);
+file_put_contents($root.'/helper.inc',$helper);
 echo "PASS: real bundled WPCS/Plugin Check, job lifecycle, unchanged source verification, complete findings and compatibility marks\n";
 
 

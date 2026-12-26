@@ -78,8 +78,14 @@ return $this->store->exclusive(
         if ( isset( $job['assessment'] ) && 'incomplete' === $job['state'] ) {
             $prior = $this->store->get( 'inspection_job' );
             if ( ($prior['token'] ?? '') !== $job['token'] || ($prior['state'] ?? '') === 'ready' ) {
-                $index = $this->store->get( 'quality_index' ) ?? array();
-                $this->store->put( 'quality_index',QualityScore::remember( $index,$job['assessment'] ) );
+                $file = $job['assessment']['file'];
+                $key = QualityScore::storage_key( $file );
+                $history = $this->store->get( $key );
+                if ( null === $history ) {
+                    $index = $this->store->get( 'quality_index' ) ?? array();
+                    $history = $index[hash( 'sha256', $file )] ?? array();
+                }
+                $this->store->put( $key, QualityScore::remember_history( $history, $job['assessment'] ) );
             }
         }
         $this->store->put( 'inspection_job',$job );

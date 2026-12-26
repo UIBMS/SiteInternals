@@ -110,12 +110,36 @@ return null;
      */
     private static function literal( array $parts )
     {
-        if (count( $parts ) !== 1) {
-return null;
+        $negative = count( $parts ) === 2 && '-' === $parts[0];
+        if ( count( $parts ) !== 1 && ! $negative ) {
+            return null;
         }
-        $s = $parts[0];
-        if (preg_match( '/^(0|[1-9][0-9]{0,17})$/D',$s )) {
-return (int) $s;
+        $s = $parts[ $negative ? 1 : 0 ];
+        if ( ! $negative ) {
+            $lower = strtolower( $s );
+            if ( 'true' === $lower || 'false' === $lower ) {
+                return 'true' === $lower ? 1 : 0;
+            }
+            if ( 'null' === $lower ) {
+                return '';
+            }
+        }
+        $digits = str_replace( '_', '', $s );
+        // Bound to exact integers representable on every supported 64-bit host.
+        if ( preg_match( '/\A(?:0|[1-9][0-9]{0,17})\z/D', $digits ) ) {
+            return ( $negative ? -1 : 1 ) * (int) $digits;
+        }
+        if ( preg_match( '/\A0[xX][0-9a-fA-F]{1,14}\z/D', $digits ) ) {
+            return ( $negative ? -1 : 1 ) * (int) hexdec( substr( $digits, 2 ) );
+        }
+        if ( preg_match( '/\A0[bB][01]{1,56}\z/D', $digits ) ) {
+            return ( $negative ? -1 : 1 ) * (int) bindec( substr( $digits, 2 ) );
+        }
+        if ( preg_match( '/\A0(?:[oO])?[0-7]{1,18}\z/D', $digits ) ) {
+            return ( $negative ? -1 : 1 ) * (int) octdec( preg_replace( '/\A0[oO]/', '0', $digits ) );
+        }
+        if ( $negative ) {
+            return null;
         }
         if (strlen( $s ) < 2 || ("'" !== $s[0] && '"' !== $s[0]) || substr( $s,-1 ) !== $s[0] ||
             strpos( $s,'\\' ) !== false || strpos( $s,'$' ) !== false) {
@@ -133,7 +157,7 @@ return null;
      * @param array  $facts Facts.
      * @return array
      */
-    public static function inspect( string $code, string $file, array &$facts ): array
+    public static function inspect( string $code, string $file, array &$facts, ?Source_Context $context = null ): array
     {
         $facts = array(
         'lines' => 0,
@@ -167,17 +191,23 @@ return null;
         $matching = array();
         $stack    = array();
         $line = 1;
+        $column = 1;
+        $columns = array();
         foreach ( $raw as $token ) {
             $id = is_array( $token ) ? $token[0] : 0;
             $s = is_array( $token ) ? $token[1] : $token;
             $start = $line;
-            $line += substr_count( $s,"\n" );
+            $start_column = $column;
+            $newlines = substr_count( $s, "\n" );
+            $column = $newlines ? strlen( $s ) - strrpos( $s, "\n" ) : $column + strlen( $s );
+            $line += $newlines;
             if (in_array( $id,array(T_WHITESPACE,T_COMMENT,T_DOC_COMMENT,T_OPEN_TAG,T_CLOSE_TAG,T_INLINE_HTML),true )) {
 continue;
             }
             $i = count( $parts );
             $parts[] = $s;
 $lines[] = $start;
+$columns[] = $start_column;
 $ids[] = $id;
             if (T_CURLY_OPEN === $id || T_DOLLAR_OPEN_CURLY_BRACES === $id || (defined( 'T_ATTRIBUTE' ) && constant( 'T_ATTRIBUTE' ) === $id) ||
                 ( ! $id && in_array( $s,array('(','[','{'),true ))) {
@@ -193,6 +223,25 @@ $facts['security'] = true;
         unset( $raw );
         $facts['lines'] = count( array_unique( $lines ) );
         $cron_ranges = array();
+        $native = array();
+        if ( preg_match( '/wp_cache_(?:set|add|replace)|add_filter/i', $code ) ) {
+            require_once __DIR__ . '/class-source-context.php';
+            $context = $context ?? new Source_Context( $code );
+            $positions = $context->parts();
+            $native = array();
+            foreach ( $positions as $position => $part ) {
+                $candidate = $context->candidate_name( ( '\\' === ( $positions[ $position - 1 ] ?? '' ) ? '\\' : '' ) . $part );
+                if ( in_array( $candidate, array( 'wp_cache_set', 'wp_cache_add', 'wp_cache_replace', 'add_filter' ), true ) ) {
+                    $call = $context->call_at( $position );
+                    if ( $call && $context->global_name( $call ) === $candidate ) {
+                        $loc = $context->location( $position );
+                        $native[ $loc[0] . ':' . $loc[1] . ':' . $candidate ] = true;
+                    } elseif ( $call && $context->possible_global( $call, $candidate ) ) {
+                        ++$facts['unknown']; // Unresolved namespace fallback is not a confirmed native call.
+                    }
+                }
+            }
+        }
         $total = count( $parts );
         for ( $i = 0;$i < $total;++$i ) {
             // PHP 7 splits a global call into separator and identifier; PHP 8
@@ -217,7 +266,7 @@ $facts['security'] = true;
 $facts['performance'] = true;
             }
             $cache = in_array( $fn,array('wp_cache_set','wp_cache_add','wp_cache_replace'),true );
-            if ( ! $cache && 'add_filter' !== $fn) {
+            if ( ( ! $cache && 'add_filter' !== $fn ) || ! isset( $native[ $lines[$i] . ':' . $columns[$i] . ':' . $fn ] )) {
 continue;
             }
             $args = self::segments( $parts,$matching,$i + 1 );
@@ -284,7 +333,7 @@ $emit( 'Performance.CronInterval','Custom schedule is shorter than 15 minutes. R
             }
         }
         foreach ( $matching as $open => $close ) {
-            $prev = $parts[ $open - 1 ] ?? '';
+            $prev = strtolower( $parts[ $open - 1 ] ?? '' );
             if ( '[' === $parts[ $open ] ) {
                 if ( ! in_array( $prev,array('','=', '(', '[', ',', '=>',';',':','?','??','return','yield','+'),true ) || ($parts[ $close + 1 ] ?? '') === '=') {
 continue;
@@ -337,14 +386,16 @@ continue;
                 $next = PHP_INT_MAX === $next ? null : $next + 1;
             } else {
                 $keyed = true;
-                $key   = $arrow === $a + 1 ? self::literal( array( $parts[ $a ] ) ) : null;
+                $key   = $arrow - $a <= 2 ? self::literal( array_slice( $parts, $a, $arrow - $a ) ) : null;
                 if ( null === $key ) {
                     ++$facts['unknown'];
                     $next = null;
                     continue;
                 }
                 $types[ gettype( $key ) ] = true;
-                if ( is_int( $key ) && null !== $next && $key >= $next ) {
+                if ( is_int( $key ) && $key < 0 && 0 === $next ) {
+                    $next = null; // Automatic keys after negative keys differ before PHP 8.3.
+                } elseif ( is_int( $key ) && null !== $next && $key >= $next ) {
                     $next = PHP_INT_MAX === $key ? null : $key + 1;
                 }
             }

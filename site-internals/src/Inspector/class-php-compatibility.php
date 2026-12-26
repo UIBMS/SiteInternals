@@ -228,6 +228,11 @@ final class PHP_Compatibility {
 		}
 		if ( null !== $minimum ) {
 			$rows = array_merge( $rows, self::syntax( $context, $file, $minimum ) );
+            if ( $minimum < 80000 && ! defined( 'T_ATTRIBUTE' ) ) {
+                foreach ( $context->legacy_attributes() as $location ) {
+                    $rows[] = array( 'file' => $file, 'line' => $location[0], 'column' => $location[1], 'type' => 'error', 'code' => 'UIBMS.PHPCompatibility.NewSyntax', 'severity' => 5, 'message' => __( 'Possible PHP 8 attribute syntax; verify that older PHP preserves the declaration.', 'site-internals' ), 'profiles' => array( 'uibms' ), 'context_basis' => '' );
+                }
+            }
 		}
 		return $rows;
 	}
@@ -279,7 +284,10 @@ final class PHP_Compatibility {
 		if ( ! preg_match( '/\A[?a-z_()][a-z0-9_?&|()]*\z/D', $type ) ) {
 			return null;
 		}
-		$union        = false !== strpos( $type, '|' );
+		if ( preg_match( '/[?|&(]true(?:$|[|&)])|^true[|&]/D', $type ) || in_array( $type, array( '?false', '?null' ), true ) ) {
+            return array( 80200, __( 'Literal true or nullable literal types', 'site-internals' ) );
+        }
+        $union        = false !== strpos( $type, '|' );
 		$intersection = false !== strpos( $type, '&' );
 		if ( $union && $intersection ) {
 			return array( 80200, __( 'Combined intersection and union types', 'site-internals' ) );

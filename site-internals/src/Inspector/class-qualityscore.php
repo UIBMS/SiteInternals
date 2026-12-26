@@ -17,7 +17,7 @@ require_once __DIR__ . '/class-php-compatibility.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore {
 
-	const MODEL = '3.6';
+	const MODEL = '3.7';
 	// Half-point units avoid accumulating floating-point uncertainty.
 	const REVIEW_UNITS           = array(
 		'critical'      => 20,
@@ -190,7 +190,7 @@ final class QualityScore {
 			$marks[ $key ] = null;
 			// Host parser rejection does not amount to passing the static rules.
 			// A missing declared PHP minimum leaves the compatibility range unknown.
-			if ( ! $q || ! $parsed || ( 'compatibility' === $key && ( ! is_int( $job['php_minimum'] ?? null ) || $q['compatibility_files'] !== $files ) ) ) {
+			if ( $partial || ! $parsed || ! empty( $q['syntax'] ) || ( 'compatibility' === $key && ( ! is_int( $job['php_minimum'] ?? null ) || $q['compatibility_files'] !== $files ) ) ) {
 				continue;
 			}
 			// Half-point arithmetic is exact, including rounding at grade boundaries.
@@ -207,7 +207,7 @@ final class QualityScore {
 		// A failed parser check is still an evaluated check, but the other three
 		// complete static families were not run for that file.
 		$coverage      = $discovered > 0 && ! $job['unsafe'] ? (int) round( 100 * ( $files + ( count( self::EVALUATED ) - 1 ) * $parsed ) / ( count( self::FAMILIES ) * $discovered ) ) : null;
-		$file_coverage = $discovered > 0 && ! $job['unsafe'] ? (int) round( 100 * $files / $discovered ) : null;
+		$file_coverage = $discovered > 0 && ! $job['unsafe'] ? ( $files === $discovered ? 100 : min( 99, (int) floor( 100 * $files / $discovered ) ) ) : null;
 		return array(
 			'model'                => self::MODEL,
 			'bundle'               => NativeStandards::ARCHIVE_SHA256,
@@ -269,13 +269,33 @@ final class QualityScore {
 	 * @param array $record New assessment.
 	 * @return array
 	 */
+    /** New per-plugin row fits the existing varchar(32) key; legacy index remains readable. */
+    public static function storage_key( string $file ): string {
+        return substr( hash( 'sha256', $file ), 0, 32 );
+    }
+
+    /** Validate existing history before updating; refuse a key collision. */
+    public static function history( array $history, string $file ): array {
+        foreach ( $history as $record ) {
+            if ( ! is_array( $record ) || ( $record['file'] ?? null ) !== $file ) {
+                throw new \RuntimeException( 'Invalid Inspector rating history' );
+            }
+        }
+        return $history;
+    }
+
+    public static function remember_history( array $history, array $record ): array {
+        $key = hash( 'sha256', $record['file'] );
+        return self::remember( array( $key => self::history( $history, $record['file'] ) ), $record )[ $key ];
+    }
+
 	public static function remember( array $index, array $record ): array {
 		foreach ( $index as &$records ) {
 			if ( ! is_array( $records ) ) {
 				continue;
 			}
 			foreach ( $records as &$prior ) {
-				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', self::MODEL ), true ) ) {
+				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', self::MODEL ), true ) ) {
 					unset( $prior['counts'], $prior['lines'] );
 				}
 			}
@@ -293,6 +313,6 @@ final class QualityScore {
 		array_unshift( $history, $record );
 		unset( $index[ $key ] );
 		$index = array( $key => $history ) + $index;
-		return array_slice( $index, 0, 256, true );
+		return $index;
 	}
 }
