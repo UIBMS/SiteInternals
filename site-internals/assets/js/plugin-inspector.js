@@ -12,9 +12,11 @@
     const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const q=(p,selector)=>p.querySelector(selector);
     const dialogs=new WeakMap();
-    function modalStatus(panel,message){
-        const d=dialogs.get(panel);if(!d||!d.running||d.last===message)return;
+    function modalStatus(panel,message,appendLog=true){
+        const d=dialogs.get(panel);if(!d||!d.running)return;
         d.last=message;d.status.textContent=message;
+        if(!appendLog||d.lastLog===message)return;
+        d.lastLog=message;
         const follow=d.log.scrollHeight-d.log.scrollTop-d.log.clientHeight<48;
         const line=document.createElement('div'),time=document.createElement('time'),copy=document.createElement('span');
         time.textContent=new Date().toLocaleTimeString();copy.textContent=message;line.append(time,copy);d.log.append(line);
@@ -24,7 +26,7 @@
     }
     function openModal(panel){
         const dialog=q(panel,'[data-wpi-inspect-dialog]');if(!dialog||typeof dialog.showModal!=='function')return;
-        const d={dialog,log:q(dialog,'[data-wpi-inspect-log]'),status:q(dialog,'[data-wpi-inspect-dialog-status]'),meter:q(dialog,'[data-wpi-inspect-meter]'),counts:q(dialog,'[data-wpi-inspect-dialog-counts]'),control:q(dialog,'[data-wpi-inspect-minimize]'),running:true,last:'',stage:'',hint:q(dialog,'[data-wpi-inspect-dialog-hint]')};
+        const d={dialog,log:q(dialog,'[data-wpi-inspect-log]'),status:q(dialog,'[data-wpi-inspect-dialog-status]'),meter:q(dialog,'[data-wpi-inspect-meter]'),counts:q(dialog,'[data-wpi-inspect-dialog-counts]'),control:q(dialog,'[data-wpi-inspect-minimize]'),running:true,last:'',lastLog:'',stage:'',hint:q(dialog,'[data-wpi-inspect-dialog-hint]'),reportFallbackLogged:false,lastMilestoneAt:0,lastMilestoneBucket:-1,startedAt:Date.now()};
         d.log.replaceChildren();d.meter.hidden=false;d.meter.removeAttribute('value');d.counts.textContent='';d.control.textContent=t.dialog_minimize||'Minimize';
         if(d.hint)d.hint.hidden=false;
         dialog.oncancel=event=>event.preventDefault();
@@ -472,7 +474,7 @@
         try{
             const ready=await beginOrResume();
             // Keep the inspection alive across fragment navigation in the same document.
-            set(panel,'[data-wpi-inspect-status]',t.running);
+            const inlineStatus=q(panel,'[data-wpi-inspect-status]');if(inlineStatus)inlineStatus.textContent=t.running;
             let data;
             {
                 let current=ready;
@@ -483,19 +485,37 @@
                     if(!j||j.token!==token||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!=='native'||
                         !Number.isSafeInteger(j.generation)||j.generation<0||!Number.isSafeInteger(j.php_files)||!Number.isSafeInteger(j.errors)||!Number.isSafeInteger(j.warnings))throw Error('failed');
                     let progress=(t.progress||t.running).replace('%1$s',String(j.php_files)).replace('%2$s',String(j.errors+j.warnings));
-                    if(j.phase==='cleanup')progress=t.preparing_storage||t.running;
-                    else if(j.phase==='verify')progress=t.verifying;
-                    else if(Number.isSafeInteger(j.php_discovered)&&Number.isSafeInteger(j.dirs_pending)&&Number.isSafeInteger(j.scan_ms)&&Number.isSafeInteger(j.skipped)){
+                    let shouldLog=false;
+                    const dlg=dialogs.get(panel);
+                    if(j.phase==='cleanup'){
+                        progress=t.preparing_storage||t.running;
+                        shouldLog=false;
+                    }else if(j.phase==='verify'){
+                        progress=t.verifying;
+                        shouldLog=!dlg||dlg.lastLog!==progress;
+                    }else if(Number.isSafeInteger(j.php_discovered)&&Number.isSafeInteger(j.dirs_pending)&&Number.isSafeInteger(j.scan_ms)&&Number.isSafeInteger(j.skipped)){
                         const processed=j.php_files+j.skipped,totalKnown=j.dirs_pending===0,seconds=j.scan_ms/1000;
                         const rate=seconds>0?processed/seconds:0;
                         if(totalKnown&&t.progress_total)progress=t.progress_total.replace('%1$s',String(processed)).replace('%2$s',String(j.php_discovered)).replace('%3$s',String(j.errors+j.warnings));
                         if(seconds>0&&rate>0&&t.progress_rate)progress+=' · '+t.progress_rate.replace('%1$s',String(Math.round(seconds))).replace('%2$s',rate.toFixed(1));
                         if(totalKnown&&rate>0&&processed<j.php_discovered&&t.progress_eta)progress+=' · '+t.progress_eta.replace('%1$s',String(Math.ceil((j.php_discovered-processed)/rate)));
                         if(Number.isSafeInteger(j.cache_hits)&&j.cache_hits>0&&t.progress_reused)progress+=' · '+t.progress_reused.replace('%1$s',String(j.cache_hits));
+                        if(dlg&&processed>0){
+                            const now=Date.now();
+                            if(totalKnown&&j.php_discovered>0){
+                                const bucket=Math.floor((processed/j.php_discovered)*4);
+                                if(bucket>dlg.lastMilestoneBucket){dlg.lastMilestoneBucket=bucket;dlg.lastMilestoneAt=now;shouldLog=true;}
+                            }else if(now-dlg.lastMilestoneAt>=30000||dlg.lastMilestoneAt===0){
+                                dlg.lastMilestoneAt=now;shouldLog=true;
+                            }
+                        }
                     }
-                    if(j.report_available===false&&t.report_unavailable_running)progress+=' · '+t.report_unavailable_running+(j.report_fault?' ('+j.report_fault+')':'');
+                    if(j.report_available===false&&dlg&&!dlg.reportFallbackLogged){
+                        dlg.reportFallbackLogged=true;
+                        modalStatus(panel,'Detailed report storage is unavailable on this host. Continuing safely — your quality score and category marks will still be saved.',true);
+                    }
                     modalProgress(panel,j);
-                    if(dialogs.has(panel)){modalStatus(panel,progress);const status=q(panel,'[data-wpi-inspect-status]');if(status)status.textContent=t.running;}
+                    if(dlg){modalStatus(panel,progress,shouldLog);const status=q(panel,'[data-wpi-inspect-status]');if(status)status.textContent=t.running;}
                     else set(panel,'[data-wpi-inspect-status]',progress);
                     data=await advanceSafely(panel,token,nonces,j,size);
                     if(data.code==='incomplete')break;

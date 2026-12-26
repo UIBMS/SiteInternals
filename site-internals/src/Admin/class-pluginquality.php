@@ -358,14 +358,16 @@ echo 'hidden';}
                     <div class="wpi-quality-line" data-quality-legacy><span><?php esc_html_e( 'Previous PHP mark','site-internals' ); ?></span><strong><?php echo esc_html( $r['marks']['php'].'/100' ); ?></strong></div>
                     <?php endif; ?>
                     <?php $vendor = $display['vendor'] ?? self::vendor_display( $r ?? array() ); ?>
-                    <div class="wpi-quality-vendor" data-quality-vendor>
-                        <div class="wpi-quality-line">
+                    <details class="wpi-quality-vendor" data-quality-vendor>
+                        <summary class="wpi-quality-vendor-summary">
                             <span class="wpi-quality-vendor-label"><?php esc_html_e( 'Third-party libraries', 'site-internals' ); ?><small class="wpi-muted"><?php esc_html_e( 'Unweighted · info', 'site-internals' ); ?></small></span>
-                            <meter aria-label="<?php esc_attr_e( 'Third-party libraries', 'site-internals' ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $vendor['mark'] ?? 0 ) ); ?>" <?php echo null === $vendor['mark'] ? 'hidden' : ''; ?>></meter>
                             <strong data-quality-vendor-score><?php echo esc_html( $vendor['label'] ); ?></strong>
+                        </summary>
+                        <div class="wpi-quality-vendor-body">
+                            <meter aria-label="<?php esc_attr_e( 'Third-party libraries', 'site-internals' ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $vendor['mark'] ?? 0 ) ); ?>" <?php echo null === $vendor['mark'] ? 'hidden' : ''; ?>></meter>
+                            <small class="wpi-muted wpi-quality-vendor-note" data-quality-vendor-note><?php echo esc_html( $vendor['note'] ); ?></small>
                         </div>
-                        <small class="wpi-muted wpi-quality-vendor-note" data-quality-vendor-note><?php echo esc_html( $vendor['note'] ); ?></small>
-                    </div>
+                    </details>
                 </div>
             </div>
             <div class="wpi-quality-evidence"><p class="wpi-muted" data-quality-coverage><?php echo esc_html( $display['coverage']??'' ); ?></p>
