@@ -61,9 +61,9 @@ $r = result( array( observation( 'wordpress', 'confirmed', 'moderate' ), observa
 verify_score( 97 === $r['score'] && 92 === $r['marks']['wordpress'] && 99 === $r['marks']['performance'] && 100 === $r['marks']['security'], 'Exact half-point weighted arithmetic' );
 verify_score( 4 === $r['raw_findings'] && 1 === $r['duplicates'] && 1 === $r['counts']['status_exception'], 'Duplicate evidence counted without penalty' );
 $r = result( array( observation( 'compatibility', 'review', 'moderate' ) ), null );
-verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && 100 === $r['score'] && 1 === $r['counts']['category_compatibility'], 'Unknown range stays N/A; diagnostic remains available' );
+verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && null === $r['score'] && '' === $r['grade'] && 1 === $r['counts']['category_compatibility'], 'Unknown range stays N/A; diagnostic remains available' );
 $r = result( array(), 70400, array(), array( 'compatibility_checked' => false ) );
-verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'], 'No compatibility evidence cannot pass' );
+verify_score( null === $r['marks']['compatibility'] && 90 === $r['rated_weight'] && null === $r['score'], 'No compatibility evidence cannot pass' );
 foreach ( array( array( 'skipped' => 1, 'php_discovered' => 2 ), array( 'unsafe' => 1 ), array( 'php_discovered' => 2 ), array( 'php_files' => 0, 'php_discovered' => 0 ) ) as $override ) {
 	$r = result( array(), 70400, $override );
 	verify_score( $r['partial'] && null === $r['score'] && '' === $r['grade'] && '' === PluginQuality::rating( $r, '1.0' )['grade'], 'Withhold incomplete grade' );
@@ -90,4 +90,8 @@ foreach ( array(
 ) as $code => $category ) {
 	verify_score( $category === FindingAssessment::category( $code ), 'Category: ' . $code );
 }
+$old = array_merge( result(), array( 'model' => '3.5' ) );
+$index = QualityScore::remember( array(), $old );
+$index = QualityScore::remember( $index, result() );
+verify_score( '3.5' === $index[ hash( 'sha256', $old['file'] ) ][1]['model'] && isset( $index[ hash( 'sha256', $old['file'] ) ][1]['counts'] ), 'Model 3.5 history remains intact' );
 echo "PASS: weights, arithmetic, grade boundaries, evidence coverage, N/A compatibility, security caps, history and classification\n";

@@ -23,6 +23,10 @@ final class ProgressivePortableWorker
     const OMITTED = array('PluginCheck.standalone_and_runtime','Advanced.context_and_dataflow','Compatibility.cross_version');
     /** PHP parser peak estimate, in bytes per source byte. */
     private const TOKEN_MEMORY_FACTOR = 512;
+    /** Conservative lexer-only bound; the upstream analyzer is substantially heavier. */
+    private const LEXER_MEMORY_FACTOR = 256;
+    private const ANALYSIS_BYTES_FACTOR = 32;
+    private const ANALYSIS_TOKEN_FACTOR = 4096;
     /** Reserve memory for request state, scanner and report handling. */
     private const MEMORY_RESERVE = 16777216;
     private const MINIMUM_HEADROOM = 8388608;
@@ -259,18 +263,94 @@ return 0;
         );
     }
     /**
-     * Conservative token-array peak estimate; single-source exceptions are disclosed, not whole-package cutoffs.
+     * Safe estimated request headroom after the reserved application memory.
      *
-     * @param int $size Size.
-     * @return bool
+     * @return int
      */
-    private static function fits( int $size ): bool
+    private static function headroom(): int
     {
         $limit = self::memory_limit();
-$free = PHP_INT_MAX === $limit ? self::UNBOUNDED_HOST_HEADROOM : max( 0,$limit - memory_get_usage( true ) );
-        $headroom = max( 0,$free - self::MEMORY_RESERVE );
-        return $headroom >= self::MINIMUM_HEADROOM && $size >= 0 && $size <= intdiv( $headroom,self::TOKEN_MEMORY_FACTOR );
+        $free = PHP_INT_MAX === $limit ? self::UNBOUNDED_HOST_HEADROOM : max( 0, $limit - memory_get_usage( true ) );
+        return max( 0, $free - self::MEMORY_RESERVE );
     }
+
+    /**
+     * Test the existing conservative byte-only estimate, or the lexer preflight bound.
+     *
+     * @param int $size Source bytes.
+     * @param int $factor Estimated memory per byte.
+     * @return bool
+     */
+    private static function fits( int $size, int $factor = self::TOKEN_MEMORY_FACTOR ): bool
+    {
+        $headroom = self::headroom();
+        return $headroom >= self::MINIMUM_HEADROOM && $size >= 0 && $size <= intdiv( $headroom, $factor );
+    }
+
+    /**
+     * A larger sparse source can fit even when the worst-case byte estimate fails.
+     * Lexer memory is independently bounded; count lines as well as native tokens
+     * because upstream tokenizers split multiline tokens. Never parse fragments.
+     *
+     * @param string $data Verified source bytes.
+     * @return bool
+     */
+    private static function fits_source( string $data ): bool
+    {
+        $size = strlen( $data );
+        if ( self::fits( $size ) ) {
+            return true;
+        }
+        if ( ! self::fits( $size, self::LEXER_MEMORY_FACTOR ) ) {
+            return false;
+        }
+        $tokens = count( token_get_all( $data ) );
+        $units = $tokens + substr_count( $data, "\n" ) + 1;
+        $headroom = self::headroom();
+        if ( $size > intdiv( $headroom, self::ANALYSIS_BYTES_FACTOR ) ) {
+            return false;
+        }
+        return $units <= intdiv( $headroom - $size * self::ANALYSIS_BYTES_FACTOR, self::ANALYSIS_TOKEN_FACTOR );
+    }
+
+    /**
+     * Keep a typed, paginated observation for each omitted file without claiming
+     * it was analyzed. No raw exception text or absolute filesystem path is retained.
+     *
+     * @param array $entry Source entry.
+     * @param array $job Committed scan state.
+     * @param ProgressiveWorkStore $store Work store.
+     * @param string $reason Fixed omission reason.
+     * @return bool
+     */
+    private static function omit( array &$entry, array &$job, ProgressiveWorkStore $store, string $reason ): bool
+    {
+        $entry['omitted'] = true;
+        ++$job['skipped'];
+        $memory = 'memory' === $reason;
+        $job['omissions'] = $job['omissions'] ?? array( 'memory' => 0, 'analysis' => 0 );
+        ++$job['omissions'][ $memory ? 'memory' : 'analysis' ];
+        $code = $memory ? 'UIBMS.Inspection.MemoryBudget' : 'UIBMS.Inspection.AnalysisFailure';
+        $message = $memory
+            ? __( 'File not analyzed: the estimated parser and ruleset memory exceeds safe request headroom.', 'site-internals' )
+            : __( 'File not analyzed: the static analyzer could not finish this source. Other files were inspected independently.', 'site-internals' );
+        $row = array(
+            'file' => $entry['path'], 'line' => 1, 'column' => 0,
+            'type' => 'warning', 'severity' => 1, 'code' => $code, 'message' => $message,
+            'profiles' => array( 'uibms' ), 'category' => 'php_validation',
+            'status' => 'review', 'level' => 'informational', 'documented' => false,
+            'basis' => $memory ? 'host_memory_budget' : 'scanner_failure',
+            'evidence' => array( array(
+                'type' => 'warning', 'severity' => 1, 'column' => 0, 'tab_width' => null,
+                'profiles' => array( 'uibms' ), 'code' => $code, 'message' => $message,
+            ) ),
+        );
+        QualityScore::collect( $job, array( 'unknown' => 0, 'syntax' => false ), array( $row ), $entry['path'], null );
+        $store->append( $job['token'], 2, array( $row ) );
+        ++$job['warnings'];
+        return true;
+    }
+
     /**
      * Read.
      *
@@ -429,20 +509,19 @@ return $data;
      */
     private function file( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
     {
-        $fits = self::fits( $e['meta']['size'] );
+        $fits = self::fits( $e['meta']['size'], self::LEXER_MEMORY_FACTOR );
 $data = self::read( $target,$e,$fits );
-        if ( strpos( $e['path'],'/' ) === false && self::header( $data,'Plugin Name' ) !== '' ) {
-            self::need( basename( $target['main'] ) === $e['path'] && self::header( $data,'Version' ) === $target['version'],'stale' );
+        if ( basename( $target['main'] ) === $e['path'] ) {
+            self::need( self::header( $data,'Plugin Name' ) !== '' && self::header( $data,'Version' ) === $target['version'],'stale' );
 $job['main_seen'] = true;
+            $job['source_stamp'] = InspectionTarget::stamp( $job['root_meta'], $e['meta'] );
             self::need( PHP_Compatibility::version_id( self::header( $data,'Requires PHP' ) ) === ($job['php_minimum'] ?? null),'stale' );
             self::need( PHP_Compatibility::wp_version_id( self::header( $data, 'Requires at least' ) ) === ( $job['wp_minimum'] ?? null ), 'stale' );
         }
         if ( ! $fits ) {
             // Never drop findings already committed for an interrupted file: a later request can try again with sufficient memory.
             self::need( null === $e['cursor'],'limited' );
-$e['omitted'] = true;
-++$job['skipped'];
-return true;
+return self::omit( $e, $job, $store, 'memory' );
         }
         $digest = hash( 'sha256',$data );
 self::need( null === $e['digest'] || hash_equals( $e['digest'],$digest ),'stale' );
@@ -463,11 +542,15 @@ $findings = $cached['rows'];
             try {
                 NativeStandards::prepare();} catch ( \Throwable $exception ) {
                 throw new InspectionWorkerFailure( 'unavailable' );}
-                if ( ! self::fits( $e['meta']['size'] ) ) {
-                    $e['omitted'] = true;
-++$job['skipped'];
-return true;}
             // A single PHP file is the atomic unit for upstream static rules.
+            try {
+                $fits_source = self::fits_source( $data );
+            } catch ( \Throwable $exception ) {
+                return self::omit( $e, $job, $store, 'analysis' );
+            }
+            if ( ! $fits_source ) {
+                return self::omit( $e, $job, $store, 'memory' );
+            }
             try {
                     $facts = array();
                     $findings = QualityRules::inspect( $data,$e['path'],$facts );
@@ -486,9 +569,11 @@ $findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) 
                     $facts['compatibility_checked'] = null !== $minimum;
                     $findings = FindingAssessment::classify( $data,$findings,$context );
                 } catch ( \Throwable $exception ) {
-                    $e['omitted'] = true;
-++$job['skipped'];
-return true;}
+                    if ( $exception instanceof InspectionStorageFailure || $exception instanceof InspectionWorkerFailure ) {
+                        throw $exception;
+                    }
+                    return self::omit( $e, $job, $store, 'analysis' );
+                }
                 if ($cache) {
 $cache->put( $key,$facts,$findings );
                 }

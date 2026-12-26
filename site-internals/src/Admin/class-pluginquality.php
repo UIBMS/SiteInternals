@@ -15,7 +15,8 @@ require_once dirname( __DIR__ ).'/Diagnostics/class-componentaccess.php';
 require_once dirname( __DIR__ ).'/Inspector/class-qualityscore.php';
 require_once dirname( __DIR__ ).'/Inspector/class-nativestandards.php';
 use UIBMS\WPInternals\Diagnostics\{ComponentAccess,CoreReportStore};
-use UIBMS\WPInternals\Inspector\{QualityScore,NativeStandards};
+use UIBMS\WPInternals\Inspector\{QualityScore,NativeStandards,InspectionTarget};
+require_once dirname( __DIR__ ).'/Inspector/class-inspectiontarget.php';
 
 /** Both plugin inventories read the same per-site snapshot. No inspection on GET. */
 final class PluginQuality
@@ -87,8 +88,16 @@ return null;
      */
     public static function stale(array $r,string $version): bool
     {
-        return $r['version']!==$version || ($r['model']??'')!==QualityScore::MODEL ||
-            ($r['bundle']??'')!==NativeStandards::ARCHIVE_SHA256 || ($r['php_runtime']??'')!==PHP_VERSION;
+        if ( $r['version'] !== $version || ( $r['model'] ?? '' ) !== QualityScore::MODEL ||
+            ( $r['bundle'] ?? '' ) !== NativeStandards::ARCHIVE_SHA256 || ( $r['php_runtime'] ?? '' ) !== PHP_VERSION ) {
+            return true;
+        }
+        // No background inventory walk: detect main-file or root replacement on admin reads.
+        if ( defined( 'WP_PLUGIN_DIR' ) ) {
+            $stamp = InspectionTarget::current_stamp( $r['file'] ?? '', $version );
+            return ! is_string( $stamp ) || ! is_string( $r['source_stamp'] ?? null ) || ! hash_equals( $r['source_stamp'], $stamp );
+        }
+        return false;
     }
 
     /**
@@ -194,15 +203,20 @@ $notes[]=__( 'The host PHP parser rejected one or more files. Overall grade with
         if (!empty( $r['provisional'] )&&!$stale) {
 $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not confirmed defects. Unavailable checks are not passed. Not a verified public rating.','site-internals' );
         }
+        if ( is_array( $r['omissions'] ?? null ) && ! empty( $r['skipped'] ) ) {
+            /* translators: %1$d: files omitted for estimated memory; %2$d: files omitted after analyzer failure. */
+            $notes[] = sprintf( __( 'File omissions: %1$d memory preflight, %2$d analyzer failure. Individual reasons are available in retained findings.', 'site-internals' ), (int) ( $r['omissions']['memory'] ?? 0 ), (int) ( $r['omissions']['analysis'] ?? 0 ) );
+        }
         if ( $r['unknown'] ) {
             /* translators: %d: unresolved dynamic expression count. */
             $notes[] = sprintf( __( 'Dynamic expressions not resolved by static checks: %d.', 'site-internals' ), $r['unknown'] );
         }
         if ( ($r['model'] ?? '' ) === QualityScore::MODEL ) {
             $limited = $r['limited_families'] ?? array();
+            $notes[] = __( 'Source snapshot: main-file and plugin-root metadata are checked on display. Nested same-version changes require reinspection.', 'site-internals' );
             if ( isset( $r['rated_weight'] ) && $r['rated_weight'] < 100 ) {
                 /* translators: %d: total weight of the categories with available marks. */
-                $notes[] = sprintf( __( 'Available categories represent %d%% of the total model weight; unavailable categories are excluded from the weighted average.', 'site-internals' ), (int) $r['rated_weight'] );
+                $notes[] = sprintf( __( 'Available categories represent %d%% of the total model weight. The overall grade is withheld until every category can be rated.', 'site-internals' ), (int) $r['rated_weight'] );
             }
             /* translators: %d: number of PHP files with targeted static context checks. */
             $notes[] = sprintf( __( 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
@@ -316,7 +330,7 @@ echo 'hidden';}
                         <div><dt><?php echo esc_html( self::categories()[$key] ); ?></dt><dd><?php echo esc_html( (string) $weight.'%' ); ?></dd></div>
                         <?php endforeach; ?>
                     </dl>
-                    <p><?php esc_html_e( 'N/A means insufficient evidence; only available category weights are normalized. Whole-number marks and weighted scores round down; weighting uses the exact deductions.','site-internals' ); ?></p>
+                    <p><?php esc_html_e( 'N/A means insufficient evidence; an unavailable category withholds the overall grade. Whole-number marks and weighted scores round down; weighting uses the exact deductions.','site-internals' ); ?></p>
                 </section>
                 <section>
                     <h4><?php esc_html_e( 'Point deductions','site-internals' ); ?></h4>
@@ -360,7 +374,7 @@ echo 'hidden';}
                 <section>
                     <h4><?php esc_html_e( 'Coverage and limitations','site-internals' ); ?></h4>
                     <p><?php esc_html_e( 'Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. Targeted context and selected version checks are reported separately because they do not represent complete coverage of the advanced families. Runtime checks are not evaluated.','site-internals' ); ?></p>
-                    <p><?php esc_html_e( 'Parser rejection or incomplete file coverage withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. A supported declared minimum PHP version is required for a compatibility mark. Same-version edits require a new inspection. Earlier ratings remain historical.','site-internals' ); ?></p>
+                    <p><?php esc_html_e( 'Parser rejection or incomplete file coverage withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. A supported declared minimum PHP version is required for a compatibility mark. Ratings describe the inspected source snapshot. Main-file and root metadata changes invalidate the rating; nested same-version edits require a new inspection. Earlier ratings remain historical.','site-internals' ); ?></p>
                 </section>
             </div>
         </details>

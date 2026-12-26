@@ -37,7 +37,7 @@ final class MemoryFixtureStore implements ProgressiveWorkStore {
 $root=str_replace('\\','/',sys_get_temp_dir()).'/wpi-context-proof-'.bin2hex(random_bytes(8));
 if(!mkdir($root,0700))throw new RuntimeException('fixture directory');
 $root=str_replace('\\','/',realpath($root));
-register_shutdown_function(static function()use($root){foreach(['fixture.php','helper.php'] as $name){if(is_file($root.'/'.$name))unlink($root.'/'.$name);}rmdir($root);});
+register_shutdown_function(static function()use($root){foreach(['fixture.php','helper.php','sparse.php','oversized.php','secondary.php'] as $name){if(is_file($root.'/'.$name))unlink($root.'/'.$name);}rmdir($root);});
 $main=<<<'SRC'
 <?php
 /**
@@ -100,3 +100,61 @@ echo "PASS: real bundled WPCS/Plugin Check, job lifecycle, unchanged source veri
      return strlen( $row['message'] ) > 4096;
  } ) ) > 0, 'long upstream diagnostic retained instead of failing file' );
  echo "PASS: long native scanner diagnostic retained\n";
+// Verify the pinned profiles and exact exclusions, while source annotations remain inert.
+$profile_property = new ReflectionProperty( NativeStandards::class, 'profiles' );
+$profile_property->setAccessible( true );
+$profiles = $profile_property->getValue();
+ensure( array( 'wpcs', 'plugin_check' ) === array_keys( $profiles ), 'both official static profiles loaded' );
+foreach ( $profiles as list( $config, $rules ) ) {
+    ensure( false === $config->annotations && ! array_intersect( array_keys( $rules->sniffCodes ), NativeStandards::EXCLUDED ), 'unsafe sniffs and target annotations remain disabled' );
+}
+$annotated = NativeStandards::inspect( '<?php /* phpcs:disable */ echo $_GET["fixture"];', 'untrusted.php' );
+ensure( in_array( 'WordPress.Security.EscapeOutput.OutputNotEscaped', array_column( $annotated, 'code' ), true ), 'target annotation cannot suppress official observation' );
+echo "PASS: pinned official static profile coverage and exclusion policy\n";
+
+// Use the full actual bundled scanner for a sparse file larger than the previous
+// conservative byte-only threshold, and explicitly report an omitted source.
+$j = $store->job;
+$r = $controller->dispatch( 1, 1, 'cancel', $target['file'], $target['version'], $j['token'], $j['generation'] );
+ensure( 'cancelled' === $r['code'], 'cancel stale fixture session before a new inspection' );
+ini_set( 'memory_limit', '-1' );
+file_put_contents( $root . '/sparse.php', '<?php /* ' . str_repeat( 'x', 300 * 1024 ) . ' */' );
+file_put_contents( $root . '/oversized.php', '<?php /* ' . str_repeat( 'x', 600 * 1024 ) . ' */' );
+file_put_contents( $root . '/secondary.php', "<?php\n/*\nPlugin Name: Secondary fixture\nVersion: 2.0\n*/\n" );
+$r = $controller->dispatch( 1, 1, 'start', $target['file'], $target['version'] );
+for ( $i = 0; $i < 40 && 'ready' === $r['code']; ++$i ) {
+    $j = $r['job'];
+    $r = $controller->dispatch( 1, 1, 'advance', $target['file'], $target['version'], $j['token'], $j['generation'] );
+}
+ensure( 'incomplete' === $r['code'], 'large file report completion: ' . json_encode( $r ) );
+$a = $r['report']['assessment'];
+ensure( 4 === $a['files'] && 1 === $a['skipped'] && null === $a['score'] && 80 === $a['file_coverage'] && array( 'memory' => 1, 'analysis' => 0 ) === $a['omissions'], 'sparse file analyzed, oversized file explicitly omitted' );
+$omissions = array_values( array_filter( $store->findings, static function ( $row ) { return 'UIBMS.Inspection.MemoryBudget' === $row['code']; } ) );
+ensure( 1 === count( $omissions ) && 'oversized.php' === $omissions[0]['file'] && 'host_memory_budget' === $omissions[0]['basis'], 'exact skipped-file observation' );
+foreach ( array( 5, 10, 20, 50 ) as $size ) {
+    $page = $controller->dispatch( 1, 1, 'page', $target['file'], $target['version'], $r['job']['token'], 0, 'category_php_validation', 1, $size );
+    ensure( 'incomplete' === $page['code'] && 1 === $page['report']['total'] && $omissions === $page['report']['findings'], 'typed observation retained through every supported page size' );
+}
+define( 'WP_PLUGIN_DIR', dirname( $root ) );
+require_once dirname( __DIR__ ) . '/site-internals/src/Admin/class-pluginquality.php';
+ensure( ! UIBMS\WPInternals\Admin\PluginQuality::stale( $a, $target['version'] ), 'exact source metadata snapshot initially current' );
+file_put_contents( $target['main'], $main . "\n// same version, changed source\n" );
+ensure( UIBMS\WPInternals\Admin\PluginQuality::stale( $a, $target['version'] ), 'same-version main file modification invalidates rating' );
+echo "PASS: adaptive large-file preflight, typed omissions, secondary header, report pagination and same-version source stamp\n";
+
+// An injected analyzer exception must become a typed omission rather than a
+// successful assessment or a leaked exception message. Restore the pinned profile.
+$profile_property->setValue( null, array( 'wpcs' => array( null, null ) ) );
+try {
+    $r = $controller->dispatch( 1, 1, 'start', $target['file'], $target['version'] );
+    for ( $i = 0; $i < 40 && 'ready' === $r['code']; ++$i ) {
+        $j = $r['job'];
+        $r = $controller->dispatch( 1, 1, 'advance', $target['file'], $target['version'], $j['token'], $j['generation'] );
+    }
+    ensure( 'incomplete' === $r['code'] && null === $r['report']['assessment']['score'] && 4 === $r['report']['assessment']['omissions']['analysis'], 'analyzer exceptions disclosed and grade withheld' );
+    $faults = array_filter( $store->findings, static function ( $row ) { return 'UIBMS.Inspection.AnalysisFailure' === $row['code']; } );
+    ensure( 4 === count( $faults ), 'typed analyzer failure per file' );
+} finally {
+    $profile_property->setValue( null, $profiles );
+}
+echo "PASS: analyzer failure isolation and explicit omission evidence\n";
