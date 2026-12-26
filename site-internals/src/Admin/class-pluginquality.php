@@ -216,7 +216,11 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
             $notes[] = __( 'Source snapshot: main-file and plugin-root metadata are checked on display. Nested same-version changes require reinspection.', 'site-internals' );
             if ( isset( $r['rated_weight'] ) && $r['rated_weight'] < 100 ) {
                 /* translators: %d: total weight of the categories with available marks. */
-                $notes[] = sprintf( __( 'Available categories represent %d%% of the total model weight. The overall grade is withheld until every category can be rated.', 'site-internals' ), (int) $r['rated_weight'] );
+                $notes[] = sprintf( __( 'Available categories represent %d%% of the total model weight; the overall score is normalized across rated categories.', 'site-internals' ), (int) $r['rated_weight'] );
+            }
+            if ( ! empty( $r['vendor_files'] ) ) {
+                /* translators: %1$d: third-party vendor PHP file count; %2$d: vendor observations excluded from first-party scoring. */
+                $notes[] = sprintf( __( 'Third-party vendor files (%1$d) are tracked separately (%2$d observations) so library conventions do not penalize first-party plugin quality.', 'site-internals' ), (int) $r['vendor_files'], (int) ( $r['vendor_findings'] ?? 0 ) );
             }
             /* translators: %d: number of PHP files with targeted static context checks. */
             $notes[] = sprintf( __( 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
@@ -330,7 +334,7 @@ echo 'hidden';}
                         <div><dt><?php echo esc_html( self::categories()[$key] ); ?></dt><dd><?php echo esc_html( (string) $weight.'%' ); ?></dd></div>
                         <?php endforeach; ?>
                     </dl>
-                    <p><?php esc_html_e( 'N/A means insufficient evidence; an unavailable category withholds the overall grade. Whole-number marks and weighted scores round down; weighting uses the exact deductions.','site-internals' ); ?></p>
+                    <p><?php esc_html_e( 'N/A means insufficient evidence. When only Compatibility is unrated (missing Requires PHP in the main header and readme.txt), the overall score is normalized across the remaining 90% weight. Whole-number marks and weighted scores round down; weighting uses the exact deductions.', 'site-internals' ); ?></p>
                 </section>
                 <section>
                     <h4><?php esc_html_e( 'Point deductions','site-internals' ); ?></h4>
@@ -348,13 +352,13 @@ echo 'hidden';}
                     <p>
                     <?php
                         /* translators: %d: maximum review deduction per category. */
-                        echo esc_html( sprintf( __( 'Confirmed unique findings deduct points in their own category, down to zero. Unresolved reviews are limited to %d points per category. Justified exceptions and duplicates do not deduct points.', 'site-internals' ), QualityScore::REVIEW_LIMIT ) );
+                        echo esc_html( sprintf( __( 'Non-critical deductions scale logarithmically above 1,000 lines of first-party PHP and use per-rule diminishing returns so large codebases are rated fairly. Documented phpcs:ignore rationales reduce non-critical review uncertainty by 50%%. Unresolved reviews are capped at %d points per category. Third-party vendor directories are tracked separately. Justified exceptions and duplicates do not deduct points.', 'site-internals' ), QualityScore::REVIEW_LIMIT ) );
                         ?>
                         </p>
                     <p>
                     <?php
-                        /* translators: %1$d: confirmed critical cap; %2$d: confirmed high cap; %3$d: unresolved high cap. */
-                        echo esc_html( sprintf( __( 'Confirmed critical/high security findings cap the score at %1$d/%2$d. Unresolved high security findings cap the score at %3$d; unresolved critical security findings withhold the grade.', 'site-internals' ), QualityScore::CRITICAL_CONFIRMED_CAP, QualityScore::HIGH_CONFIRMED_CAP, QualityScore::HIGH_REVIEW_CAP ) );
+                        /* translators: %1$d: confirmed critical cap; %2$d: confirmed high cap. */
+                        echo esc_html( sprintf( __( 'Confirmed critical/high security findings are never diluted by codebase size and cap the score at %1$d/%2$d. Unresolved critical security findings withhold the grade; heuristic high security reviews deduct points without imposing an arbitrary grade ceiling.', 'site-internals' ), QualityScore::CRITICAL_CONFIRMED_CAP, QualityScore::HIGH_CONFIRMED_CAP ) );
                         ?>
                         </p>
                 </section>

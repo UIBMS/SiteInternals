@@ -12,6 +12,7 @@ exit;
 }
 require_once __DIR__ . '/class-inspectionfindingfiles.php';
 require_once __DIR__ . '/class-inspectionreportstorage.php';
+require_once __DIR__ . '/class-inspectorresources.php';
 
 /** One newline-delimited JSON finding file per lease. SQL commits the exact byte
  * extent and aggregate counts; a failed batch's tail is truncated before reuse.
@@ -40,6 +41,8 @@ final class InspectionJsonlReport
      * @var mixed
      */
     private $bytes;
+    /** Optional administrator budget, snapshotted for the new inspection. */
+    private $report_mib = 0;
     /**
      * Counts.
      *
@@ -70,6 +73,12 @@ final class InspectionJsonlReport
     {
         $this->token = $job['token'] ?? '';
         $this->bytes = $job['report_bytes'] ?? 0;
+        if ( isset( $job['resources'] ) ) {
+            if ( ! InspectorResources::valid_snapshot( $job['resources'] ) ) {
+                throw new InspectionReportFailure( 'storage_report_data' );
+            }
+            $this->report_mib = $job['resources']['report_mib'];
+        }
         if ( ! preg_match( '/\A[a-f0-9]{64}\z/D',$this->token ) || ! is_int( $this->bytes ) || $this->bytes < 0 || $this->bytes > self::MAX_BYTES) {
             throw new InspectionReportFailure( 'storage_report_data' );
         }
@@ -191,7 +200,7 @@ return;} catch ( InspectionReportFailure $e ) {
                 $this->close();
 $this->bytes = $bytes;
 $this->counts = $counts;
-                if ($attempt >= 1 || $e->reason() === 'storage_report_data') {
+                if ($attempt >= 1 || in_array( $e->reason(), array( 'storage_report_data', 'storage_report_budget' ), true )) {
 throw $e;
                 }
                 }
@@ -256,6 +265,9 @@ throw $e;
             if ( strlen( $line ) > self::MAX_BYTES - $this->bytes - strlen( $data ) ) {
                 throw new InspectionWorkerFailure( 'limited' );
             }
+            if ( $this->report_mib > 0 && strlen( $line ) > $this->report_mib * InspectorResources::MIB - $this->bytes - strlen( $data ) ) {
+                throw new InspectionReportFailure( 'storage_report_budget' );
+            }
             foreach ( FindingAssessment::row_filters( $row ) as $filter ) {
                 if ( ! array_key_exists( $filter, $this->counts ) ) {
                     throw new InspectionReportFailure( 'storage_report_data' );
@@ -317,7 +329,7 @@ throw $e;
             throw new InspectionReportFailure( 'storage_report_path' );
         }
         $this->close();
-        $new = new self( $root, array( 'token' => $this->token ) );
+        $new = new self( $root, array( 'token' => $this->token, 'resources' => array( 'memory_mib' => 0, 'report_mib' => $this->report_mib ) ) );
         try {
             if ( $this->bytes > 0 ) {
                 $this->check_committed();

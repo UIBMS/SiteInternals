@@ -28,7 +28,7 @@ final class InspectionStorageFailure extends \RuntimeException
 	 */
 	public function __construct( string $reason )
 	{
-		$this->reason = in_array( $reason,array('storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_rating','storage_permission','storage_cursor'),true ) ? $reason : 'storage_database';
+		$this->reason = in_array( $reason,array('storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_report_budget','storage_rating','storage_permission','storage_cursor'),true ) ? $reason : 'storage_database';
 		parent::__construct( 'Inspection ' . $this->reason );
 	}
 	/**

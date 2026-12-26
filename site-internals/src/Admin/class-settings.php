@@ -22,7 +22,7 @@ final class Settings
         'privacy'=>array('Data & privacy','Read-only monitoring policy'),
         'integrations'=>array('Integrations','Cache service connectivity'),
     );
-    const INSPECTOR=array('Plugin Inspector','Inspection data');
+    const INSPECTOR=array('Plugin Inspector','Resources and inspection data');
     const AUTOMATION=array('Automation','Schedules and notifications');
     /**
      * T.
