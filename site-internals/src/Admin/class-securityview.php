@@ -372,7 +372,7 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
                 }
                 $group_pct=$group_total>0?(int) round( ($group_on/$group_total)*100 ):0;
                 $group_all_on=$group_on===$group_total;
-                $group_open=in_array( $index,array(1,2,5),true )||in_array( $item_result,array_keys( $items ),true );
+                $group_open=in_array( $item_result,array_keys( $items ),true );
                 ?>
                 <details id="wpi-security-group-<?php echo esc_attr( (string) $index ); ?>" class="wpi-opt-group wpi-security-group" <?php if ($group_open) : ?>open<?php endif; ?>>
                     <summary class="wpi-s-group-head">
