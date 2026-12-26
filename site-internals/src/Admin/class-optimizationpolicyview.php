@@ -251,7 +251,7 @@ self::redirect( $section,'unconfirmed' );
                 <div data-opt-result class="wpi-o-notice" role="status"><p><?php echo esc_html( $messages[$result] ); ?></p></div>
             <?php endif; ?>
 
-            <div class="wpi-o-card wpi-o-kpis" role="region" aria-label="<?php esc_attr_e( 'Optimization summary','site-internals' ); ?>">
+            <div class="wpi-o-kpis" role="region" aria-label="<?php esc_attr_e( 'Optimization summary','site-internals' ); ?>">
                 <div class="wpi-o-kpi">
                     <div class="wpi-o-kpi-label"><?php esc_html_e( 'Controls','site-internals' ); ?></div>
                     <div class="wpi-o-kpi-val"><?php echo esc_html( (string) ($allowed?$total_controls:0) ); ?></div>

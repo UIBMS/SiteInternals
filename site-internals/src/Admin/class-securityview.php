@@ -310,7 +310,7 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
                 <p class="wpi-s-notice"><?php esc_html_e( 'The managed rules do not match the saved settings. The next path or server-control change will refresh the Site Internals section; other sections remain unchanged.','site-internals' ); ?></p>
             <?php endif; ?>
 
-            <div class="wpi-s-card wpi-s-kpis" role="region" aria-label="<?php esc_attr_e( 'Security summary','site-internals' ); ?>">
+            <div class="wpi-s-kpis" role="region" aria-label="<?php esc_attr_e( 'Security summary','site-internals' ); ?>">
                 <div class="wpi-s-kpi">
                     <div class="wpi-s-kpi-label"><?php esc_html_e( 'Controls','site-internals' ); ?></div>
                     <div class="wpi-s-kpi-val"><?php echo esc_html( (string) $total_controls ); ?></div>

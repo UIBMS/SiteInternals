@@ -129,17 +129,24 @@
 }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-notice p { margin: 0; }
 
-/* Unified 6-tile KPI strip */
+/* Separated 6-tile KPI cards */
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpis {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: .65rem;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
 }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi {
     padding: .85rem 1rem;
-    border-inline-end: 1px solid var(--wpi-o-hairline);
+    background: var(--wpi-o-surface);
+    border: 1px solid var(--wpi-o-hairline);
+    border-radius: 0px;
+    box-shadow: var(--wpi-o-shadow);
     min-inline-size: 0;
 }
-#wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi:last-child { border-inline-end: 0; }
 #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi-label {
     font-size: .68rem;
     font-weight: 600;
@@ -757,16 +764,12 @@
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpis {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi:nth-child(3) { border-inline-end: 0; }
-    #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi:nth-child(-n+3) { border-block-end: 1px solid var(--wpi-o-hairline); }
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-guide-grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
 }
 @media (max-width: 720px) {
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi:nth-child(2n) { border-inline-end: 0; }
-    #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-kpi:nth-child(-n+4) { border-block-end: 1px solid var(--wpi-o-hairline); }
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-cols-head,
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-group-progress,
     #wpi-dashboard[data-wpi-view="optimization"] .wpi-o-scope-text { display: none; }
