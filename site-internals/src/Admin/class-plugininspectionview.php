@@ -107,6 +107,19 @@ echo 'hidden';}
 ><?php esc_html_e( 'Export assessment','site-internals' ); ?></button></div>
         <?php endif; ?>
         <?php if ( 'all' === $part || 'findings' === $part ) : ?>
+            <div class="wpi-p-findings-empty" data-wpi-findings-empty>
+                <p>
+                    <?php
+                    if ( isset( $saved['report_ref'] ) && ( $saved['version'] ?? '' ) === $version ) {
+                        esc_html_e( 'Loading your saved detailed report… Click "View saved report" under Quality & Inspector if it does not appear.', 'site-internals' );
+                    } elseif ( $saved ) {
+                        esc_html_e( 'Detailed findings are only retained for the most recent current-version inspection. Run "Inspect again" to generate a full findings table.', 'site-internals' );
+                    } else {
+                        esc_html_e( 'No findings recorded yet. Run an inspection from Quality & Inspector to view detailed observations.', 'site-internals' );
+                    }
+                    ?>
+                </p>
+            </div>
             <div id="wpi-plugin-inspection-results-<?php echo esc_attr( $key ); ?>" class="wpi-plugin-inspection-results" data-wpi-inspect-results hidden>
                 <div class="wpi-inspect-result-head">
                     <div class="wpi-inspect-result-source"><strong data-wpi-inspect-source><?php esc_html_e( 'WordPress Coding Standards · Plugin Check (static)','site-internals' ); ?></strong></div>

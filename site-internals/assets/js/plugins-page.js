@@ -32,6 +32,13 @@
                     inner.open = true;
                 }
             }
+            if (show && tabId === 'findings') {
+                const results = card.querySelector('[data-wpi-inspect-results]');
+                const savedBtn = card.querySelector('[data-wpi-inspect-saved]');
+                if (results && results.hidden && savedBtn && !savedBtn.hidden && !savedBtn.disabled) {
+                    savedBtn.click();
+                }
+            }
         }
     }
 
