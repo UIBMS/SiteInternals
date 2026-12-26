@@ -392,6 +392,7 @@ return null;
         'filter_counts' => $counts,
         'assessment' => $score,
         'report_partial' => $partial,
+        'report_fault' => in_array( $ref['fault'] ?? '', InspectorResources::REPORT_FAULTS, true ) ? $ref['fault'] : '',
         'observed_total' => $ref['observed_total'] ?? ($ref['errors'] + $ref['warnings']),);
     }
     /**
@@ -476,7 +477,7 @@ $this->spool = null;}
      */
     public static function is_report_failure( InspectionStorageFailure $e ): bool
     {
-return in_array( $e->reason(),array('storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data'),true );}
+return in_array( $e->reason(),array('storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_report_budget'),true );}
     /**
      * Translate a retained prefix into the same bounded paging descriptor as a full report.
      *
@@ -977,6 +978,7 @@ $assessment['report_ref'] += array(
                         'partial' => true,
                         'counts' => $detail['filter_counts'],
                         'observed_total' => $detail['observed_total'],
+                        'fault' => $job['report_fault'] ?? 'storage_report',
                         );
                         }
                         $this->completed_report = true;
@@ -1231,11 +1233,11 @@ throw $e;
                     if ( ! self::is_report_failure( $e ) ) {
                         throw $e;
                     }
-                    if ( 'storage_report_data' === $e->reason() || ! $this->recover_report( $rows ) ) {
+                    if ( in_array( $e->reason(), array( 'storage_report_data', 'storage_report_budget' ), true ) || ! $this->recover_report( $rows ) ) {
                         $this->discard_report( $e->reason() );
                     }
                 } catch ( InspectionReportFailure $e ) {
-                    if ( 'storage_report_data' === $e->reason() || ! $this->recover_report( $rows ) ) {
+                    if ( in_array( $e->reason(), array( 'storage_report_data', 'storage_report_budget' ), true ) || ! $this->recover_report( $rows ) ) {
                         $this->discard_report( $e->reason() );
                     }
                 }

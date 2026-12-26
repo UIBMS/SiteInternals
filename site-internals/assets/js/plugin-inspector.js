@@ -49,7 +49,7 @@
     }
     const set=(p,selector,value)=>{const el=q(p,selector);if(el)el.textContent=String(value);if(selector==='[data-wpi-inspect-status]')modalStatus(p,String(value));};
     const messages={};
-    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid','storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_rating','storage_permission','storage_cursor','inspection_internal'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
+    for(const code of ['unavailable','limited','unsupported','stale','busy','expired','failed','reset_pending','network','gateway','invalid_response','nonce','restricted','invalid','storage_retry','storage_database','storage_schema','storage_session','storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_report_budget','storage_rating','storage_permission','storage_cursor','inspection_internal'])messages[code]=t[code]||t.failed||'Inspection unavailable.';
     function endpoint(panel){
         const url=new URL(panel.dataset.endpoint,location.href);
         if(url.origin!==location.origin||!url.pathname.endsWith('/admin-post.php')||url.username||url.password||url.search||url.hash)throw Error('failed');
@@ -176,7 +176,7 @@
         const saved=q(panel,'[data-wpi-inspect-saved]');if(saved)saved.hidden=r.retained!==true;
         const quality=q(panel,'[data-wpi-quality]'),a=r.assessment,d=r.display;
         const summary=q(panel,'[data-wpi-summary-export]');if(summary&&a){summary.dataset.summary=JSON.stringify(a);summary.hidden=false;}
-        const partial=q(panel,'[data-wpi-inspect-partial]');if(partial){partial.hidden=!r.report_partial;partial.textContent=r.report_partial?(t.partial_report||'Partial report: %1$s / %2$s observations').replace('%1$s',String(r.errors+r.warnings)).replace('%2$s',String(r.observed_total)):'';}
+        const partial=q(panel,'[data-wpi-inspect-partial]');if(partial){partial.hidden=!r.report_partial;partial.textContent=r.report_partial?(t.partial_report||'Partial report: %1$s / %2$s observations').replace('%1$s',String(r.errors+r.warnings)).replace('%2$s',String(r.observed_total))+(r.report_fault==='storage_report_budget'?' '+messages.storage_report_budget:r.report_fault&&Object.prototype.hasOwnProperty.call(messages,r.report_fault)?' '+(t.report_fault_detail||'Report storage reason: %s.').replace('%s',r.report_fault):''):'';}
         if(quality&&a&&d){
             const grade=['A+','A','B','C','D','E','F'].includes(d.grade)?d.grade:'';
             const gradeBox=q(quality,'[data-quality-grade]');

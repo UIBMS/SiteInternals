@@ -271,6 +271,9 @@ return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','s
             'storage_report_path'=>__( 'Private inspection storage is unavailable or cannot be verified as safe. Check the hosting filesystem configuration. Your previous saved rating is unchanged.','site-internals' ),
             'storage_report_lost'=>__( 'Committed temporary inspection files are missing or incomplete. Select Inspect plugin to rebuild the report. Your previous saved rating is unchanged.','site-internals' ),
             'storage_report_io'=>__( 'Private report storage repeatedly rejected a read or write. Check available disk space and filesystem access, then inspect again.','site-internals' ),
+            /* translators: %s: specific report storage failure. */
+            'report_fault_detail'=>__( 'Report storage reason: %s.','site-internals' ),
+            'storage_report_budget'=>__( 'The administrator-configured report size budget was reached. Increase the budget in Settings → Plugin Inspector or use 0 for no limit, then inspect again.','site-internals' ),
             'storage_report_data'=>__( 'The inspection report could not be validated. Previous saved ratings are retained.','site-internals' ),
             'report_retry'=>__( 'Reconnecting after a private report read or write interruption.','site-internals' ),
             'report_unavailable_running'=>__( 'Continuing without detailed report storage','site-internals' ),

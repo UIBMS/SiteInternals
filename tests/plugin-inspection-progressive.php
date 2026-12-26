@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('get_option')) { function get_option($key, $default = false) { return $default; } }
 if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
 /** Focused local disposable fixture; no WordPress server, CI, or network. */
 define('ABSPATH',__DIR__.'/');

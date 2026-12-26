@@ -26,7 +26,7 @@
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
     const views=new Set(['overview','core','database','runtime','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','security','plugins','report']);
     const files={core:'core-scan.js',infrastructure:'infrastructure.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
-    const actions=new Set(['wpi_run_diagnostics','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security','wpi_plugin_manage']); // Inspector reset uses a native confirmed POST and redirect.
+    const actions=new Set(['wpi_run_diagnostics','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security','wpi_plugin_manage','wpi_inspector_resources']); // Inspector reset uses a native confirmed POST and redirect.
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
