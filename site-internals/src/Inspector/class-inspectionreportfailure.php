@@ -27,7 +27,7 @@ final class InspectionReportFailure extends \RuntimeException
 	 */
 	public function __construct( string $reason )
 	{
-		$this->reason = in_array( $reason,array('storage_report_path','storage_report_lost','storage_report_io','storage_report_data'),true ) ? $reason : 'storage_report_data';
+		$this->reason = in_array( $reason,array('storage_report_path','storage_report_lost','storage_report_io','storage_report_data','storage_report_budget'),true ) ? $reason : 'storage_report_data';
 		parent::__construct( 'Inspection ' . $this->reason );
 	}
 	/**

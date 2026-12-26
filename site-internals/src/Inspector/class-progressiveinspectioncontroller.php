@@ -102,7 +102,10 @@ return false;
         if (($j['report_available'] ?? true) === false && 0 !== $j['report_bytes']) {
 return false;
         }
-        if (isset( $j['report_fault'] ) && ! in_array( $j['report_fault'],array('storage_report','storage_report_path','storage_report_lost','storage_report_io','storage_report_data','limited'),true )) {
+        if ( isset( $j['resources'] ) && ! InspectorResources::valid_snapshot( $j['resources'] ) ) {
+            return false;
+        }
+        if (isset( $j['report_fault'] ) && ! in_array( $j['report_fault'],InspectorResources::REPORT_FAULTS,true )) {
 return false;
         }
         if ( isset( $j['report_prefix'] ) ) {
@@ -409,6 +412,7 @@ return array('code' => 'unavailable');
                             'main_seen' => false,
                             'filter_counts' => FindingAssessment::counts(),);
                         $j['analysis_model'] = QualityScore::MODEL;
+                        $j['resources'] = InspectorResources::read();
                         $j['php_minimum'] = PHP_Compatibility::version_id( (string) ($target['requires_php'] ?? '') );
                         $j['wp_minimum'] = PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) );
                         if ($this->store instanceof ParallelInspectionStore) {

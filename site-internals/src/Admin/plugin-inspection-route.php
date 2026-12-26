@@ -28,3 +28,12 @@ add_action(
     InspectorSettings::handle();
     }
 );
+
+// Separate authenticated preference save; never performs a reset or inspection.
+add_action(
+    'admin_post_wpi_inspector_resources',
+    static function () {
+        require_once __DIR__ . '/class-inspectorsettings.php';
+        InspectorSettings::save_resources();
+    }
+);

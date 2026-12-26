@@ -15,6 +15,7 @@ require_once __DIR__ . '/class-nativestandards.php';
 require_once __DIR__ . '/class-qualityscore.php';
 require_once __DIR__ . '/class-nativeprogressivestore.php';
 require_once __DIR__ . '/class-php-compatibility.php';
+require_once __DIR__ . '/class-inspectorresources.php';
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
 
 /** Stable installed source as data. Each request stops at a committed work cursor. */
@@ -30,8 +31,6 @@ final class ProgressivePortableWorker
     /** Reserve memory for request state, scanner and report handling. */
     private const MEMORY_RESERVE = 16777216;
     private const MINIMUM_HEADROOM = 8388608;
-    /** No advertised PHP memory limit: use a conservative per-file safety estimate. */
-    private const UNBOUNDED_HOST_HEADROOM = 134217728;
     private const READ_CHUNK_BYTES = 65536;
     private const HEADER_BYTES = 8192; // Native WordPress plugin header window.
     private const DISCOVERY_SLICE = 64;
@@ -267,10 +266,10 @@ return 0;
      *
      * @return int
      */
-    private static function headroom(): int
+    private static function headroom( int $memory_mib = 0 ): int
     {
         $limit = self::memory_limit();
-        $free = PHP_INT_MAX === $limit ? self::UNBOUNDED_HOST_HEADROOM : max( 0, $limit - memory_get_usage( true ) );
+        $free = InspectorResources::available_memory( $limit, memory_get_usage( true ), $memory_mib );
         return max( 0, $free - self::MEMORY_RESERVE );
     }
 
@@ -281,9 +280,9 @@ return 0;
      * @param int $factor Estimated memory per byte.
      * @return bool
      */
-    private static function fits( int $size, int $factor = self::TOKEN_MEMORY_FACTOR ): bool
+    private static function fits( int $size, int $factor = self::TOKEN_MEMORY_FACTOR, int $memory_mib = 0 ): bool
     {
-        $headroom = self::headroom();
+        $headroom = self::headroom( $memory_mib );
         return $headroom >= self::MINIMUM_HEADROOM && $size >= 0 && $size <= intdiv( $headroom, $factor );
     }
 
@@ -295,18 +294,18 @@ return 0;
      * @param string $data Verified source bytes.
      * @return bool
      */
-    private static function fits_source( string $data ): bool
+    private static function fits_source( string $data, int $memory_mib = 0 ): bool
     {
         $size = strlen( $data );
-        if ( self::fits( $size ) ) {
+        if ( self::fits( $size, self::TOKEN_MEMORY_FACTOR, $memory_mib ) ) {
             return true;
         }
-        if ( ! self::fits( $size, self::LEXER_MEMORY_FACTOR ) ) {
+        if ( ! self::fits( $size, self::LEXER_MEMORY_FACTOR, $memory_mib ) ) {
             return false;
         }
         $tokens = count( token_get_all( $data ) );
         $units = $tokens + substr_count( $data, "\n" ) + 1;
-        $headroom = self::headroom();
+        $headroom = self::headroom( $memory_mib );
         if ( $size > intdiv( $headroom, self::ANALYSIS_BYTES_FACTOR ) ) {
             return false;
         }
@@ -468,7 +467,7 @@ return $data;
         try {
             $path = self::path( $target, $relative );
             $stat = FS::stat( $path );
-            if ( ! $stat || 'file' !== FS::kind( $stat ) || $stat['dev'] !== $job['device'] || 1 !== $stat['nlink'] || ! self::fits( $stat['size'] ) ) {
+            if ( ! $stat || 'file' !== FS::kind( $stat ) || $stat['dev'] !== $job['device'] || 1 !== $stat['nlink'] || ! self::fits( $stat['size'], self::TOKEN_MEMORY_FACTOR, $job['resources']['memory_mib'] ?? 0 ) ) {
                 return null;
             }
             $data = self::read( $target, self::entry( $relative, 'file', $stat ), true );
@@ -509,7 +508,7 @@ return $data;
      */
     private function file( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool
     {
-        $fits = self::fits( $e['meta']['size'], self::LEXER_MEMORY_FACTOR );
+        $fits = self::fits( $e['meta']['size'], self::LEXER_MEMORY_FACTOR, $job['resources']['memory_mib'] ?? 0 );
 $data = self::read( $target,$e,$fits );
         if ( basename( $target['main'] ) === $e['path'] ) {
             self::need( self::header( $data,'Plugin Name' ) !== '' && self::header( $data,'Version' ) === $target['version'],'stale' );
@@ -544,7 +543,7 @@ $findings = $cached['rows'];
                 throw new InspectionWorkerFailure( 'unavailable' );}
             // A single PHP file is the atomic unit for upstream static rules.
             try {
-                $fits_source = self::fits_source( $data );
+                $fits_source = self::fits_source( $data, $job['resources']['memory_mib'] ?? 0 );
             } catch ( \Throwable $exception ) {
                 return self::omit( $e, $job, $store, 'analysis' );
             }
