@@ -8,17 +8,19 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | CFG-05 v0.0.140 — personal default Full Site Report export format |
-| Main / demo branch plugin version | 0.0.140 on `main` (product tree `3b15db9d1ea7e83c01bc29505ba4c168154bb534`). Demo branch pins v0.0.138 at `98b9022a0d2786a6a809b98b451e727e15750b6d`. |
-| Software commits | [PR #407](https://github.com/UIBMS/SiteInternals/pull/407) merged at `8ba9eed380a870458cd5b9199c130d61106b491e`. |
-| Applicable validation | Changed PHP syntax, focused report format and previous history-preference fixtures on PHP 7.4 and 8.4, and exact 960-entry ZIP comparison passed locally. |
+| Latest software batch | CFG-06 v0.0.141 — shared Automation settings defaults and validation |
+| Main / demo branch plugin version | 0.0.141 on `main` (product tree `e5b06758a137fa84aff118a5f0dc1a818905a084`). Demo branch pins v0.0.138 at `98b9022a0d2786a6a809b98b451e727e15750b6d`. |
+| Software commits | [PR #409](https://github.com/UIBMS/SiteInternals/pull/409) merged at `969a8a7f694924a3d0a5628482eddbe11cfb3157`. |
+| Applicable validation | Changed PHP syntax and focused Automation state and settings markup checks passed locally on PHP 7.4 and 8.4. The 960-entry ZIP matched the reviewed source. |
 | Live demo | [v0.0.138 deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51843700672/job/160280159844) passed on 2026-12-25. Cleanup promotion remains held. |
-| Latest software handover | [CFG-05](handovers/CFG-05-2026-12-26.md) |
+| Latest software handover | [CFG-06](handovers/CFG-06-2026-12-26.md) |
 | Current Plugin Inspector work | Model 3.5 retains 30/30/10/10/10/10 weights and penalties, preserves prior model 3.4 history, independently proves exact native DB/binary exceptions while retaining raw evidence, explicit rated weight, streamed source verification and private JSONL recovery; findings not stored in MySQL. Historical grades require explicit reinspection. Complete runtime/cross-version/dataflow coverage not claimed. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Recurring cleanup CFG-06 (Automation and integration preferences). Manual Plugin Check and demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
+| Next proposed original milestone | Recurring cleanup CFG-07 (Optimizer and Security settings audit). Manual Plugin Check and demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- CFG-06 v0.0.141 aligns the existing Automation settings forms with the scheduler and persisted state validation. The default interval remains 24 hours within the existing 1–168 hour range. Warnings and critical findings remain the default severity. [Handover](handovers/CFG-06-2026-12-26.md).
 
 - CFG-05 v0.0.140 adds Default export format under Settings > Information display > Full Site Report. Print/PDF remains the default. The report form accepts a choice for each export and continues to use its existing privacy and coverage rules. [Handover](handovers/CFG-05-2026-12-26.md).
 
@@ -192,7 +194,7 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 
 ## Next exact action
 
-Resume exactly one CFG-06 Automation and integration preference review from the [CFG-05 checkpoint](handovers/CFG-05-2026-12-26.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Preserve opt-in and existing grants. Recheck current main and open work. Demo promotion of these cleanup batches requires separate owner approval.
+Resume exactly one CFG-07 Optimizer and Security settings audit from the [CFG-06 checkpoint](handovers/CFG-06-2026-12-26.md) and [ordered cleanup backlog](handovers/CFG-01-2026-12-22.md). Preserve the approved switches, security boundaries and native safeguards. Recheck current main and open work. Demo promotion of these cleanup batches requires separate owner approval.
 
 Owner verifies the mobile Inspector presentation and, when ready, Settings > Plugin Inspector > Reset all ratings on v0.0.126; confirm all saved rating stamps and retained reports disappear. No second assistant-initiated reset without separate approval. Owner refreshes the updated Plugins page, evaluates the progress dialog and explicit minimize/reopen, manually reinspects Kadence Blocks or another selected plugin, reopens the saved report after reload, and tries JSONL/assessment export. If the private storage issue recurs, capture typed reason from scan activity; original host-specific fault remains unverified. Prior stored scores remain; historical missing findings cannot be reconstructed without a new inspection. Existing active legacy sessions remain on their format until completed. Owner may evaluate other plugins, grade boxes, model 3.2 and report speed. No assistant-initiated live scan or reset. First explicit scan cleans up legacy SQL findings. Actual activation/deactivation, update checks, and preference mutation are not authorized as assistant tests. Owner also reviews Full Site Report and explicit export formats; no new scan, repair or settings action authorized. Core Optimizer feature scope frozen; active runtime and persistent save acceptance remain pending. DIA-09 safe remediation follows owner review. Fresh manual Plugin Check and comprehensive public-release validation remain open. No public release authorized.
 
