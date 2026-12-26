@@ -171,6 +171,68 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
         return '';
     }
     /**
+     * Short subtitle per control group for the redesigned accordion header.
+     *
+     * @param int $index 1-based group index.
+     * @return string
+     */
+    private static function group_subtitle(int $index): string
+    {
+        $map=array(
+            1=>__( 'Lock down built-in editors, XML-RPC, registration, debug leaks, and admin HTTPS.','site-internals' ),
+            2=>__( 'Alternate login route, brute-force limits, and credential-safe error messages.','site-internals' ),
+            3=>__( 'Serve eligible public static assets from custom alias paths. Original URLs remain intact.','site-internals' ),
+            4=>__( 'Reduce passive version and user-account discovery on public endpoints.','site-internals' ),
+            5=>__( 'Reversible Apache/LiteSpeed rules protecting directories, uploads, and sensitive files.','site-internals' ),
+            6=>__( 'Standard browser hardening headers applied to WordPress responses.','site-internals' ),
+        );
+        return $map[$index]??'';
+    }
+
+    /**
+     * Enforcement label + tone for the aligned column.
+     *
+     * @param string $id Control ID.
+     * @param array  $state Policy state.
+     * @param bool   $on Configured on.
+     * @param bool   $active Confirmed active.
+     * @param bool   $server Uses server rules.
+     * @return array{0:string,1:string} Label and tone ('live'|'warning'|'muted').
+     */
+    private static function enforcement_badge(string $id,array $state,bool $on,bool $active,bool $server): array
+    {
+        if ($server) {
+            if ($on&&$active) {
+                return array(__( 'Verified','site-internals' ),'live');
+            }
+            if (isset( Policy::ALIASES[$id] )) {
+                return array(in_array( $id,$state['alias_path_staged'],true )?__( 'Prepared','site-internals' ):__( 'Not prepared','site-internals' ),'muted');
+            }
+            if ('upload_execution' === $id&&!$on) {
+                return array(__( 'Recommended','site-internals' ),'warning');
+            }
+            return array($on?__( 'Review','site-internals' ):__( 'Inactive','site-internals' ),$on?'warning':'muted');
+        }
+        if ('login_url' === $id) {
+            return array($on?__( 'Active','site-internals' ):__( 'Pending proof','site-internals' ),$on?'live':'muted');
+        }
+        if ('rate' === $id||'lockout' === $id) {
+            $mode=$state['client']['mode']??'none';
+            if ('cloudflare' === $mode) {
+                return array(__( 'Cloudflare','site-internals' ),$on?'live':'muted');
+            }
+            if ('direct' === $mode) {
+                return array(__( 'Direct IP','site-internals' ),$on?'live':'muted');
+            }
+            return array(__( 'Needs IP mode','site-internals' ),'warning');
+        }
+        if (in_array( $id,array('hsts','frame','nosniff','referrer'),true )) {
+            return array(__( 'Header','site-internals' ),'muted');
+        }
+        return array(__( 'Runtime hook','site-internals' ),'muted');
+    }
+
+    /**
      * Render.
      *
      * @param callable $icon Icon.
@@ -178,176 +240,294 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
     public static function render(callable $icon): void
     {
         $allowed=Policy::allowed();
-$state=$allowed?Policy::confirmed():Policy::blank();
-$valid=$allowed&&Policy::valid( $state );
+        $state=$allowed?Policy::confirmed():Policy::blank();
+        $valid=$allowed&&Policy::valid( $state );
         $intact=$allowed&&ServerRules::matches( $state );
-$configured=count( $state['rules'] );
-$enabled=0;
-foreach (array_keys( $state['rules'] ) as $id) {
-if (Policy::effective( $state,$id )&&(!in_array( $id,ServerRules::ids(),true )||$intact)) {
-++$enabled;
+        $configured=count( $state['rules'] );
+        $total_controls=count( Policy::IDS );
+        $enabled=0;
+        foreach (array_keys( $state['rules'] ) as $id) {
+            if (Policy::effective( $state,$id )&&(!in_array( $id,ServerRules::ids(),true )||$intact)) {
+                ++$enabled;
+            }
         }
-}
+        $server_on=0;
+        foreach (Policy::HOST as $hid) {
+            if (isset( $state['rules'][$hid] )&&Policy::effective( $state,$hid )&&$intact) {
+                ++$server_on;
+            }
+        }
+        $paths_on=0;
+        foreach (array_keys( Policy::ALIASES ) as $aid) {
+            if (isset( $state['rules'][$aid] )&&Policy::effective( $state,$aid )&&$intact) {
+                ++$paths_on;
+            }
+        }
+        $client_mode=$state['client']['mode']??'none';
+        $client_label='direct' === $client_mode?__( 'Direct','site-internals' ):('cloudflare' === $client_mode?__( 'Cloudflare','site-internals' ):__( 'Not set','site-internals' ));
         $result=RequestInput::get( 'wpi_security_result','' );
-$item_result=RequestInput::get( 'wpi_security_item','' );
-$item_kind=RequestInput::get( 'wpi_security_kind','' );
+        $item_result=RequestInput::get( 'wpi_security_item','' );
+        $item_kind=RequestInput::get( 'wpi_security_kind','' );
         $messages=array('saved'=>__( 'Settings saved.','site-internals' ),'stale'=>__( 'Settings changed in another request. Review before retrying.','site-internals' ),'review'=>__( 'Nothing was applied. Complete the required configuration or recovery review first.','site-internals' ),'busy'=>__( 'Another operation is in progress or the database lock is unavailable. No settings were changed.','site-internals' ),'invalid'=>__( 'Nothing was applied. Review the selected settings.','site-internals' ),'unconfirmed'=>__( 'The saved configuration could not be confirmed. Reload before retrying.','site-internals' ),'restricted'=>__( 'The host does not permit the required operation or the preliminary check failed. The rule was not enabled.','site-internals' ),'drift'=>__( 'Site Internals could not identify a single complete rule section. Check its BEGIN and END markers; other server rules were left untouched.','site-internals' ),'verification_failed'=>__( 'Verification failed. The previous configuration was retained or restored.','site-internals' ),'recovery'=>__( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.','site-internals' ));
         foreach (array('host_layout','host_file','asset_layout','path_conflict','probe_preflight','rule_write','control_unverified','alias_network','alias_not_found','alias_denied','alias_unverified') as $code) {
-$messages[$code]=self::server_message( $code );
+            $messages[$code]=self::server_message( $code );
         }
         ?>
         <section id="wpi-security" class="wpi-opt-workspace" data-wpi-security data-security-result="<?php echo esc_attr( is_string( $result )&&isset( $messages[$result] )?$result:'' ); ?>" data-security-result-item="<?php echo esc_attr( in_array( $item_result,Policy::IDS,true )?$item_result:'' ); ?>">
-            <header class="wpi-opt-heading">
-                <div class="wpi-module-intro"><span class="wpi-module-icon"><?php $icon( 'shield' ); ?></span><div><h2><?php esc_html_e( 'WordPress Security','site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'Opt-in native hardening controls. Changes are saved automatically.','site-internals' ); ?></p></div></div>
-                <?php
-                if ($allowed) :
-?>
-<form method="post" class="wpi-opt-actions" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><?php self::fields( $state,'restore' ); ?><button type="submit">
-<?php
-$icon( 'refresh' );
-esc_html_e( 'Restore defaults','site-internals' );
-?>
-</button></form><?php endif; ?>
+            <header class="wpi-s-header">
+                <div>
+                    <div class="wpi-s-title-row">
+                        <h2><?php esc_html_e( 'WordPress Security','site-internals' ); ?></h2>
+                        <span class="wpi-s-title-meta">
+                            <?php
+                            /* translators: 1: total controls, 2: enabled controls. */
+                            echo esc_html( sprintf( __( '%1$d controls · %2$d enabled · Auto-save on','site-internals' ), $total_controls, $enabled ) );
+                            ?>
+                        </span>
+                    </div>
+                    <p class="wpi-s-subtitle"><?php esc_html_e( 'Opt-in native hardening controls and reversible server rules. Changes save automatically.','site-internals' ); ?></p>
+                </div>
+                <?php if ($allowed) : ?>
+                <div class="wpi-s-header-actions">
+                    <button type="button" class="wpi-s-btn" data-wpi-s-toggle-all data-label-expand="<?php esc_attr_e( 'Expand all','site-internals' ); ?>" data-label-collapse="<?php esc_attr_e( 'Collapse all','site-internals' ); ?>"><?php esc_html_e( 'Expand all','site-internals' ); ?></button>
+                    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><?php self::fields( $state,'restore' ); ?><button type="submit" class="wpi-s-btn"><?php esc_html_e( 'Restore defaults','site-internals' ); ?></button></form>
+                </div>
+                <?php endif; ?>
             </header>
-            <?php
-            if (!$allowed) :
-?>
-<p class="panel"><?php esc_html_e( 'These controls require a permitted administrator on a single-site installation.','site-internals' ); ?></p>
-<?php
-return;
-endif;
-?>
-            <p data-security-save-status role="status" aria-live="polite" class="wpi-muted"><?php esc_html_e( 'Automatic saving requires JavaScript.','site-internals' ); ?></p>
-            <?php
-            if (is_string( $result )&&isset( $messages[$result] )&&!in_array( $item_result,Policy::IDS,true )) :
-?>
-<div class="wpi-notice" role="status" 
-<?php
-if ('saved' === $result) :
-?>
-data-wpi-success<?php endif; ?>><p><?php echo esc_html( $messages[$result] ); ?></p></div><?php endif; ?>
-            <?php
-            if (Policy::bypass()||($configured&&!$valid)) :
-?>
-<p class="wpi-notice"><?php esc_html_e( 'WordPress security runtime is bypassed or site identity changed. Managed server rules may remain in effect. Restore defaults or review recovery.','site-internals' ); ?></p><?php endif; ?>
-            <?php
-            if (Policy::has_server_block( $state )&&!$intact) :
-?>
-<p class="wpi-notice"><?php esc_html_e( 'The managed rules do not match the saved settings. The next path or server-control change will refresh the Site Internals section; other sections remain unchanged.','site-internals' ); ?></p><?php endif; ?>
-            <div class="wpi-opt-summary"><section class="panel"><span class="wpi-module-icon"><?php $icon( 'settings' ); ?></span><div><p><?php esc_html_e( 'Security controls','site-internals' ); ?></p><strong><?php echo esc_html( (string) count( Policy::IDS ) ); ?></strong></div></section><section class="panel"><span class="wpi-module-icon"><?php $icon( 'check' ); ?></span><div><p><?php esc_html_e( 'Enabled controls','site-internals' ); ?></p><strong><?php echo esc_html( (string) $enabled ); ?></strong></div></section></div>
+            <?php if (!$allowed) : ?>
+                <p class="wpi-s-card" style="padding:1rem;"><?php esc_html_e( 'These controls require a permitted administrator on a single-site installation.','site-internals' ); ?></p>
+                <?php
+                return;
+            endif;
+            ?>
+            <?php if (is_string( $result )&&isset( $messages[$result] )&&!in_array( $item_result,Policy::IDS,true )) : ?>
+                <div class="wpi-s-notice" role="status" <?php if ('saved' === $result) : ?>data-wpi-success<?php endif; ?>><p><?php echo esc_html( $messages[$result] ); ?></p></div>
+            <?php endif; ?>
+            <?php if (Policy::bypass()||($configured&&!$valid)) : ?>
+                <p class="wpi-s-notice"><?php esc_html_e( 'WordPress security runtime is bypassed or site identity changed. Managed server rules may remain in effect. Restore defaults or review recovery.','site-internals' ); ?></p>
+            <?php endif; ?>
+            <?php if (Policy::has_server_block( $state )&&!$intact) : ?>
+                <p class="wpi-s-notice"><?php esc_html_e( 'The managed rules do not match the saved settings. The next path or server-control change will refresh the Site Internals section; other sections remain unchanged.','site-internals' ); ?></p>
+            <?php endif; ?>
+
+            <div class="wpi-s-card wpi-s-kpis" role="region" aria-label="<?php esc_attr_e( 'Security summary','site-internals' ); ?>">
+                <div class="wpi-s-kpi">
+                    <div class="wpi-s-kpi-label"><?php esc_html_e( 'Controls','site-internals' ); ?></div>
+                    <div class="wpi-s-kpi-val"><?php echo esc_html( (string) $total_controls ); ?></div>
+                </div>
+                <div class="wpi-s-kpi">
+                    <div class="wpi-s-kpi-label"><?php esc_html_e( 'Enabled','site-internals' ); ?></div>
+                    <div class="wpi-s-kpi-val" data-tone="success"><?php echo esc_html( (string) $enabled ); ?></div>
+                </div>
+                <div class="wpi-s-kpi">
+                    <div class="wpi-s-kpi-label"><?php esc_html_e( 'Disabled','site-internals' ); ?></div>
+                    <div class="wpi-s-kpi-val" data-tone="muted"><?php echo esc_html( (string) max( 0,$total_controls-$enabled ) ); ?></div>
+                </div>
+                <div class="wpi-s-kpi">
+                    <div class="wpi-s-kpi-label"><?php esc_html_e( 'Server Rules','site-internals' ); ?></div>
+                    <div class="wpi-s-kpi-val"><?php echo esc_html( (string) $server_on ); ?><small>/<?php echo esc_html( (string) count( Policy::HOST ) ); ?></small></div>
+                </div>
+                <div class="wpi-s-kpi">
+                    <div class="wpi-s-kpi-label"><?php esc_html_e( 'Custom Paths','site-internals' ); ?></div>
+                    <div class="wpi-s-kpi-val"><?php echo esc_html( (string) $paths_on ); ?><small>/<?php echo esc_html( (string) count( Policy::ALIASES ) ); ?></small></div>
+                </div>
+                <div class="wpi-s-kpi">
+                    <div class="wpi-s-kpi-label"><?php esc_html_e( 'Client IP Mode','site-internals' ); ?></div>
+                    <div class="wpi-s-kpi-val wpi-s-kpi-val-text"><?php echo esc_html( $client_label ); ?></div>
+                </div>
+            </div>
+
+            <div class="wpi-s-card wpi-s-toolbar">
+                <div class="wpi-s-toolbar-left">
+                    <input type="search" class="wpi-s-input wpi-s-search" placeholder="<?php esc_attr_e( 'Filter security controls…','site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter security controls','site-internals' ); ?>" data-wpi-s-search>
+                    <div class="wpi-s-seg" role="group" aria-label="<?php esc_attr_e( 'Filter controls','site-internals' ); ?>">
+                        <button type="button" data-wpi-s-filter="all" aria-pressed="true"><?php esc_html_e( 'All','site-internals' ); ?></button>
+                        <button type="button" data-wpi-s-filter="on" aria-pressed="false"><?php esc_html_e( 'Enabled','site-internals' ); ?></button>
+                        <button type="button" data-wpi-s-filter="off" aria-pressed="false"><?php esc_html_e( 'Off','site-internals' ); ?></button>
+                        <button type="button" data-wpi-s-filter="runtime" aria-pressed="false"><?php esc_html_e( 'WordPress','site-internals' ); ?></button>
+                        <button type="button" data-wpi-s-filter="server" aria-pressed="false"><?php esc_html_e( 'Server rules','site-internals' ); ?></button>
+                    </div>
+                </div>
+                <p data-security-save-status role="status" aria-live="polite" class="wpi-s-save-status"><?php esc_html_e( 'Automatic saving requires JavaScript.','site-internals' ); ?></p>
+            </div>
+
+            <div class="wpi-s-grid wpi-s-cols-head" aria-hidden="true">
+                <span class="wpi-s-col-label"><?php esc_html_e( 'Control group / setting','site-internals' ); ?></span>
+                <span class="wpi-s-col-label"><?php esc_html_e( 'Scope','site-internals' ); ?></span>
+                <span class="wpi-s-col-label"><?php esc_html_e( 'Enforcement','site-internals' ); ?></span>
+                <span class="wpi-s-col-label"><?php esc_html_e( 'Status','site-internals' ); ?></span>
+            </div>
+
+            <div class="wpi-s-groups">
             <?php
             $index=0;
-foreach (self::catalogue() as $heading=>$items) :
-++$index;
-?>
-                <details id="wpi-security-group-<?php echo esc_attr( (string) $index ); ?>" class="panel wpi-opt-group wpi-security-group" 
-                <?php
-                if ($index<=2) :
-?>
-open<?php endif; ?>>
-                    <summary class="wpi-security-summary"><span>
-                    <?php
-                    $icon( 'layers' );
-echo esc_html( $heading );
-?>
-</span></summary>
+            foreach (self::catalogue() as $heading=>$items) :
+                ++$index;
+                $group_total=count( $items );
+                $group_on=0;
+                foreach ($items as $gid=>$gitem) {
+                    if (isset( $state['rules'][$gid] )) {
+                        ++$group_on;
+                    }
+                }
+                $group_pct=$group_total>0?(int) round( ($group_on/$group_total)*100 ):0;
+                $group_all_on=$group_on===$group_total;
+                $group_open=in_array( $index,array(1,2,5),true )||in_array( $item_result,array_keys( $items ),true );
+                ?>
+                <details id="wpi-security-group-<?php echo esc_attr( (string) $index ); ?>" class="wpi-opt-group wpi-security-group" <?php if ($group_open) : ?>open<?php endif; ?>>
+                    <summary class="wpi-s-group-head">
+                        <span class="wpi-s-group-main">
+                            <span class="wpi-s-caret" aria-hidden="true">▸</span>
+                            <span class="wpi-s-group-copy">
+                                <span class="wpi-s-group-title">
+                                    <strong><?php echo esc_html( $heading ); ?></strong>
+                                    <span class="wpi-s-badge" data-tone="<?php echo $group_all_on?'success':'muted'; ?>">
+                                        <?php
+                                        /* translators: 1: enabled controls in group, 2: total controls in group. */
+                                        echo esc_html( sprintf( __( '%1$d / %2$d on','site-internals' ), $group_on, $group_total ) );
+                                        ?>
+                                    </span>
+                                </span>
+                                <span class="wpi-s-group-desc"><?php echo esc_html( self::group_subtitle( $index ) ); ?></span>
+                            </span>
+                        </span>
+                        <span class="wpi-s-group-progress" aria-hidden="true">
+                            <span class="wpi-s-meter"><span style="width:<?php echo esc_attr( (string) $group_pct ); ?>%;"></span></span>
+                            <span class="wpi-s-pct"><?php echo esc_html( $group_pct.'%' ); ?></span>
+                        </span>
+                    </summary>
+                    <div class="wpi-s-group-body">
                     <?php
                     foreach ($items as $id=>$item) :
-$on=isset( $state['rules'][$id] );
-$server=in_array( $id,ServerRules::ids(),true );
-$active=Policy::effective( $state,$id )&&(!$server||$intact);
-$available=$on||Policy::available( $id,$state );
-$row_message=$item_result===$id&&is_string( $result )&&isset( $messages[$result] )?$messages[$result]:'';
-$server_status=$server?ServerRules::status( $id,$state ):'';
-?>
-                        <form class="wpi-opt-row wpi-security-row" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-toggle>
-                            <?php self::fields( $state,'toggle',$id ); ?>
-                            <div class="wpi-opt-row-icon"><?php $icon( $item[2] ); ?></div>
-                            <label class="wpi-opt-name" for="wpi-security-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[0] ); ?></label>
-                            <div class="wpi-opt-description"><p id="wpi-security-help-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[1] ); ?></p>
-                            <?php
-                            if (!$available||$server||in_array( $id,array('login_url','rate','lockout'),true )||($on&&!$active)) :
-?>
-<p class="wpi-muted"><?php echo esc_html( ($on&&!$active?__( 'Configured; enforcement not confirmed. ','site-internals' ):'').self::explanation( $id,$state,$intact ).($on&&$active&&$server?' '.__( 'Last activation verified the managed rule; current enforcement is not continuously tested.','site-internals' ):'') ); ?></p><?php endif; ?>
-<?php
-if ('' !== $row_message&&'saved' !== $result) :
-?>
-<p class="wpi-muted" role="status"><?php echo esc_html( $row_message ); ?></p><?php endif; ?></div>
-                            <div class="wpi-opt-switch-cell"><label class="wpi-opt-toggle"><input role="switch" type="checkbox" id="wpi-security-<?php echo esc_attr( $id ); ?>" name="wpi_security_enabled" value="1" aria-describedby="wpi-security-help-<?php echo esc_attr( $id ); ?>" <?php checked( $on ); ?> <?php disabled( !$available ); ?> data-security-confirmed="<?php echo esc_attr( $on?'1':'0' ); ?>" 
-                            <?php
-                            if ($server) :
-?>
-data-security-availability="<?php echo esc_attr( $server_status ); ?>"<?php endif; ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e( 'Off','site-internals' ); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e( 'On','site-internals' ); ?></span></label><span data-security-switch-status class="wpi-opt-switch-status" role="status" aria-live="polite" 
-<?php
-if ('' !== $row_message) :
-?>
-data-tone="<?php echo esc_attr( 'saved' === $result?($on?'active':'configuration'):'notSaved' ); ?>"<?php endif; ?>
-<?php
-if ('' !== $row_message&&'saved' === $result) :
-?>
-data-wpi-security-success<?php endif; ?>>
-<?php
-if ('' !== $row_message) {
-echo esc_html( 'saved' !== $result?__( 'Not saved','site-internals' ):('alias_path' === $item_kind?__( 'Path saved','site-internals' ):($on?__( 'Active','site-internals' ):__( 'Disabled','site-internals' ))) );}
-?>
-</span>
-<?php
-if ($available) :
-?>
-<noscript><button type="submit"><?php esc_html_e( 'Apply','site-internals' ); ?></button></noscript><?php endif; ?></div>
-                        </form>
-                        <?php if ('login_url' === $id) : ?>
-                            <form method="post" class="wpi-security-login" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-slug>
-                                <?php self::fields( $state,'slug' ); ?>
-                                <label for="wpi-security-slug"><?php esc_html_e( 'Custom login slug','site-internals' ); ?></label>
-                                <input id="wpi-security-slug" name="wpi_security_slug" type="text" value="<?php echo esc_attr( $state['slug'] ); ?>" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" <?php disabled( $on||Policy::bypass() ); ?>>
-                                <?php
-                                if (!$on&&!Policy::bypass()) :
-?>
-<noscript><button type="submit"><?php esc_html_e( 'Apply','site-internals' ); ?></button></noscript><a data-wpi-native target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( add_query_arg( 'wpi_login_probe',wp_create_nonce( 'wpi_login_probe_'.$state['slug'] ),home_url( '/'.$state['slug'].'/' ) ) ); ?>"><?php esc_html_e( 'Verify login route','site-internals' ); ?></a><span class="wpi-muted"><?php esc_html_e( 'Refresh this page after verification.','site-internals' ); ?></span><?php endif; ?>
+                        $on=isset( $state['rules'][$id] );
+                        $server=in_array( $id,ServerRules::ids(),true );
+                        $active=Policy::effective( $state,$id )&&(!$server||$intact);
+                        $available=$on||Policy::available( $id,$state );
+                        $row_message=$item_result===$id&&is_string( $result )&&isset( $messages[$result] )?$messages[$result]:'';
+                        $server_status=$server?ServerRules::status( $id,$state ):'';
+                        list($enforce_label,$enforce_tone)=self::enforcement_badge( $id,$state,$on,$active,$server );
+                        $scope_slug=$server?'server':'runtime';
+                        $scope_label=$server?__( 'Server rule','site-internals' ):__( 'WordPress','site-internals' );
+                        $explain_text=(!$available||$server||in_array( $id,array('login_url','rate','lockout'),true )||($on&&!$active))
+                            ?trim( ($on&&!$active?__( 'Configured; enforcement not confirmed. ','site-internals' ):'').self::explanation( $id,$state,$intact ).($on&&$active&&$server?' '.__( 'Last activation verified the managed rule.','site-internals' ):'') )
+                            :'';
+                        ?>
+                        <div class="wpi-s-item" data-wpi-s-item data-s-name="<?php echo esc_attr( strtolower( $item[0] ) ); ?>" data-s-desc="<?php echo esc_attr( strtolower( $item[1] ) ); ?>" data-s-on="<?php echo $on?'1':'0'; ?>" data-s-scope="<?php echo esc_attr( $scope_slug ); ?>">
+                            <form class="wpi-s-grid wpi-s-row" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-toggle>
+                                <?php self::fields( $state,'toggle',$id ); ?>
+                                <div class="wpi-s-row-copy">
+                                    <label class="wpi-s-name" for="wpi-security-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[0] ); ?></label>
+                                    <p id="wpi-security-help-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[1] ); ?></p>
+                                    <?php if ('' !== $explain_text) : ?>
+                                        <p class="wpi-s-note"><?php echo esc_html( $explain_text ); ?></p>
+                                    <?php endif; ?>
+                                    <?php if ('' !== $row_message&&'saved' !== $result) : ?>
+                                        <p class="wpi-s-note" role="status" style="color:var(--wpi-s-danger);"><?php echo esc_html( $row_message ); ?></p>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="wpi-s-scope"><?php echo esc_html( $scope_label ); ?></div>
+                                <div>
+                                    <?php if ('warning' === $enforce_tone) : ?>
+                                        <span class="wpi-s-badge" data-tone="warning"><?php echo esc_html( $enforce_label ); ?></span>
+                                    <?php else : ?>
+                                        <span class="wpi-s-enforce" data-live="<?php echo 'live' === $enforce_tone?'1':'0'; ?>"><?php if ('live' === $enforce_tone) : ?><span class="wpi-s-dot" aria-hidden="true"></span><?php endif; ?><?php echo esc_html( $enforce_label ); ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="wpi-s-switch-cell">
+                                    <label class="wpi-opt-toggle">
+                                        <input role="switch" type="checkbox" id="wpi-security-<?php echo esc_attr( $id ); ?>" name="wpi_security_enabled" value="1" aria-describedby="wpi-security-help-<?php echo esc_attr( $id ); ?>" <?php checked( $on ); ?> <?php disabled( !$available ); ?> data-security-confirmed="<?php echo esc_attr( $on?'1':'0' ); ?>" <?php if ($server) : ?>data-security-availability="<?php echo esc_attr( $server_status ); ?>"<?php endif; ?>>
+                                        <span class="wpi-opt-switch" aria-hidden="true"></span>
+                                        <span class="wpi-opt-toggle-off"><?php esc_html_e( 'Off','site-internals' ); ?></span>
+                                        <span class="wpi-opt-toggle-on"><?php esc_html_e( 'On','site-internals' ); ?></span>
+                                    </label>
+                                    <span data-security-switch-status class="wpi-opt-switch-status" role="status" aria-live="polite" <?php if ('' !== $row_message) : ?>data-tone="<?php echo esc_attr( 'saved' === $result?($on?'active':'configuration'):'notSaved' ); ?>"<?php endif; ?> <?php if ('' !== $row_message&&'saved' === $result) : ?>data-wpi-security-success<?php endif; ?>><?php if ('' !== $row_message) { echo esc_html( 'saved' !== $result?__( 'Not saved','site-internals' ):('alias_path' === $item_kind?__( 'Path saved','site-internals' ):($on?__( 'Active','site-internals' ):__( 'Disabled','site-internals' ))) ); } ?></span>
+                                    <?php if ($available) : ?><noscript><button type="submit" class="wpi-s-btn"><?php esc_html_e( 'Apply','site-internals' ); ?></button></noscript><?php endif; ?>
+                                </div>
                             </form>
-                        <?php endif; ?>
-                        <?php if (isset( Policy::ALIASES[$id] )) : ?>
-                            <form method="post" class="wpi-security-login" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-slug>
-                                <?php self::fields( $state,'alias_path',$id ); ?>
-                                <span class="wpi-muted"><?php esc_html_e( 'Original path','site-internals' ); ?></span><code id="wpi-security-original-<?php echo esc_attr( $id ); ?>" data-security-original-path="<?php echo esc_attr( '/'.Policy::ALIASES[$id].'/' ); ?>"><?php echo esc_html( '/'.Policy::ALIASES[$id].'/' ); ?></code><span aria-hidden="true">→</span>
-                                <label for="wpi-security-path-<?php echo esc_attr( $id ); ?>"><?php esc_html_e( 'Custom public path','site-internals' ); ?></label>
-                                <span aria-hidden="true">/</span><input id="wpi-security-path-<?php echo esc_attr( $id ); ?>" name="wpi_security_slug" type="text" value="<?php echo esc_attr( $state['paths'][$id] ); ?>" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" required data-security-path <?php disabled( $on||Policy::bypass() ); ?>><span aria-hidden="true">/</span>
-                                <?php
-                                if (!$on&&!Policy::bypass()) :
-?>
-<noscript><button type="submit"><?php esc_html_e( 'Apply','site-internals' ); ?></button></noscript><span class="wpi-muted"><?php esc_html_e( 'Saving prepares the inactive rule. Enable the switch to verify and activate it.','site-internals' ); ?></span>
-<?php
-else :
-?>
-<span class="wpi-muted"><?php esc_html_e( 'Turn off the switch before editing the path.','site-internals' ); ?></span><?php endif; ?>
-                            </form>
-                        <?php endif; ?>
-                        <?php if ('lockout' === $id) : ?>
-                            <form method="post" class="wpi-security-login" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                                <?php self::fields( $state,'client' ); ?>
-                                <label for="wpi-security-client"><?php esc_html_e( 'Client address source','site-internals' ); ?></label>
-                                <select id="wpi-security-client" name="wpi_security_slug" <?php disabled( Policy::bypass() ); ?>>
-                                    <option value="none" <?php selected( $state['client']['mode'],'none' ); ?>><?php esc_html_e( 'Not configured','site-internals' ); ?></option>
-                                    <option value="direct" <?php selected( $state['client']['mode'],'direct' ); ?>><?php esc_html_e( 'Direct / securely normalized (I confirm)','site-internals' ); ?></option>
-                                    <option value="cloudflare" <?php selected( $state['client']['mode'],'cloudflare' ); ?>><?php esc_html_e( 'Cloudflare (verify edge addresses)','site-internals' ); ?></option>
-                                </select>
-                                <button type="submit" <?php disabled( Policy::bypass() ); ?>><?php esc_html_e( 'Apply / refresh','site-internals' ); ?></button>
-                                <span class="wpi-muted"><?php esc_html_e( 'Select Direct only when the server reliably provides the visitor address. Cloudflare verifies the connection peer against its published ranges; refresh within 30 days. Changing source disables both limits until re-enabled.','site-internals' ); ?></span>
-                            </form>
-                        <?php endif; ?>
+
+                            <?php if ('login_url' === $id) : ?>
+                                <form method="post" class="wpi-s-sub" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-slug>
+                                    <?php self::fields( $state,'slug' ); ?>
+                                    <label for="wpi-security-slug"><?php esc_html_e( 'Custom slug','site-internals' ); ?></label>
+                                    <span class="wpi-s-slash-group">
+                                        <span class="wpi-s-slash">/</span>
+                                        <input id="wpi-security-slug" class="wpi-s-input wpi-s-mono" name="wpi_security_slug" type="text" value="<?php echo esc_attr( $state['slug'] ); ?>" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" <?php disabled( $on||Policy::bypass() ); ?>>
+                                        <span class="wpi-s-slash">/</span>
+                                    </span>
+                                    <?php if (!$on&&!Policy::bypass()) : ?>
+                                        <noscript><button type="submit" class="wpi-s-btn"><?php esc_html_e( 'Save','site-internals' ); ?></button></noscript>
+                                        <a class="wpi-s-btn wpi-s-btn-accent" data-wpi-native target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( add_query_arg( 'wpi_login_probe',wp_create_nonce( 'wpi_login_probe_'.$state['slug'] ),home_url( '/'.$state['slug'].'/' ) ) ); ?>"><?php esc_html_e( 'Verify login route','site-internals' ); ?></a>
+                                        <span class="wpi-s-sub-hint"><?php esc_html_e( 'Verify reachability first, then refresh to enable.','site-internals' ); ?></span>
+                                    <?php endif; ?>
+                                </form>
+                            <?php endif; ?>
+
+                            <?php if (isset( Policy::ALIASES[$id] )) : ?>
+                                <form method="post" class="wpi-s-sub" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-slug>
+                                    <?php self::fields( $state,'alias_path',$id ); ?>
+                                    <code id="wpi-security-original-<?php echo esc_attr( $id ); ?>" class="wpi-s-mono" data-security-original-path="<?php echo esc_attr( '/'.Policy::ALIASES[$id].'/' ); ?>"><?php echo esc_html( '/'.Policy::ALIASES[$id].'/' ); ?></code>
+                                    <span class="wpi-s-slash" aria-hidden="true">→</span>
+                                    <span class="wpi-s-slash-group">
+                                        <span class="wpi-s-slash">/</span>
+                                        <input id="wpi-security-path-<?php echo esc_attr( $id ); ?>" class="wpi-s-input wpi-s-mono" name="wpi_security_slug" type="text" value="<?php echo esc_attr( $state['paths'][$id] ); ?>" maxlength="63" pattern="[a-z][a-z0-9-]{2,62}" aria-label="<?php esc_attr_e( 'Custom public path','site-internals' ); ?>" required data-security-path <?php disabled( $on||Policy::bypass() ); ?>>
+                                        <span class="wpi-s-slash">/</span>
+                                    </span>
+                                    <button type="submit" class="wpi-s-btn" <?php disabled( $on||Policy::bypass() ); ?>><?php esc_html_e( 'Save','site-internals' ); ?></button>
+                                    <span class="wpi-s-sub-hint"><?php echo esc_html( $on?__( 'Turn off the switch to edit this path.','site-internals' ):__( 'Original URLs stay active.','site-internals' ) ); ?></span>
+                                </form>
+                            <?php endif; ?>
+
+                            <?php if ('lockout' === $id) : ?>
+                                <form method="post" class="wpi-s-sub" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                                    <?php self::fields( $state,'client' ); ?>
+                                    <label for="wpi-security-client"><?php esc_html_e( 'Client address source','site-internals' ); ?></label>
+                                    <select id="wpi-security-client" class="wpi-s-select" name="wpi_security_slug" <?php disabled( Policy::bypass() ); ?>>
+                                        <option value="none" <?php selected( $state['client']['mode'],'none' ); ?>><?php esc_html_e( 'Not configured','site-internals' ); ?></option>
+                                        <option value="direct" <?php selected( $state['client']['mode'],'direct' ); ?>><?php esc_html_e( 'Direct / securely normalized (I confirm)','site-internals' ); ?></option>
+                                        <option value="cloudflare" <?php selected( $state['client']['mode'],'cloudflare' ); ?>><?php esc_html_e( 'Cloudflare (verify edge addresses)','site-internals' ); ?></option>
+                                    </select>
+                                    <button type="submit" class="wpi-s-btn" <?php disabled( Policy::bypass() ); ?>><?php esc_html_e( 'Apply / refresh','site-internals' ); ?></button>
+                                    <span class="wpi-s-sub-hint"><?php esc_html_e( 'Changing source pauses both login limits until re-enabled.','site-internals' ); ?></span>
+                                </form>
+                            <?php endif; ?>
+                        </div>
                     <?php endforeach; ?>
+                    </div>
                 </details>
             <?php endforeach; ?>
-            <details class="panel wpi-security-guide">
-                <summary><?php esc_html_e( 'Compatibility and emergency recovery','site-internals' ); ?></summary>
-                <p><?php esc_html_e( 'Use Restore defaults to turn off all Site Internals security options and remove its managed server-rule section. If you cannot log in, use your hosting panel to deactivate the plugin. Normal WordPress deactivation removes its managed server rules; filesystem-only deactivation may leave them in place.','site-internals' ); ?></p>
-                <p><?php esc_html_e( 'If automatic removal is unavailable, use your hosting file manager to remove only the Site Internals Security marker block from the root .htaccess, preserving every other directive. Site Internals refreshes only its marked section and preserves other plugins’ sections. Browser HSTS may remain cached until it expires.','site-internals' ); ?></p>
-                <p><?php esc_html_e( 'Automatic server rules require a standard HTTPS single-site layout and compatible Apache/LiteSpeed configuration. Nginx-only, OpenLiteSpeed and restricted hosts require server-level support. No wp-config.php edit is needed.','site-internals' ); ?></p>
-                <p><?php esc_html_e( 'Custom public paths apply to eligible static files in the standard WordPress directories shown above. Original URLs, stored content and physical files remain unchanged. Saved inactive rules are comments only. Review compatibility and clear affected caches after changing paths. Custom locations and handlers may still require host configuration.','site-internals' ); ?></p>
-                <p><?php esc_html_e( 'Review diagnostic evidence in WordPress, Plugins & Themes and Site Health. Full Site Report includes configuration only; it does not expose the login slug, aliases or client identifiers.','site-internals' ); ?></p>
+            <p class="wpi-s-card wpi-s-empty" data-wpi-s-empty hidden><?php esc_html_e( 'No security controls match your filters.','site-internals' ); ?></p>
+            </div>
+
+            <details class="wpi-s-card wpi-s-guide">
+                <summary>
+                    <span style="display:inline-flex;align-items:center;gap:.5rem;"><span class="wpi-s-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Compatibility and emergency recovery','site-internals' ); ?></span>
+                    <span style="font-weight:400;"><?php esc_html_e( 'Single-site · Apache / LiteSpeed','site-internals' ); ?></span>
+                </summary>
+                <div class="wpi-s-guide-grid">
+                    <div>
+                        <strong><?php esc_html_e( 'Safe rollback','site-internals' ); ?></strong>
+                        <p><?php esc_html_e( 'Use Restore defaults to turn off all controls and remove the managed .htaccess marker block. Deactivating the plugin in WordPress also removes its managed rules.','site-internals' ); ?></p>
+                    </div>
+                    <div>
+                        <strong><?php esc_html_e( 'Hosting requirements','site-internals' ); ?></strong>
+                        <p><?php esc_html_e( 'Automatic server rules require a standard HTTPS single-site layout with Apache/LiteSpeed. Nginx-only hosts need server-level equivalents. No wp-config.php edits are needed.','site-internals' ); ?></p>
+                    </div>
+                    <div>
+                        <strong><?php esc_html_e( 'Emergency bypass','site-internals' ); ?></strong>
+                        <p><?php esc_html_e( 'Define UIBMS_WPI_SECURITY_BYPASS to pause all runtime rules immediately. Full Site Report exports configuration state only — never login slugs, aliases, or visitor IPs.','site-internals' ); ?></p>
+                    </div>
+                </div>
             </details>
-            <p class="wpi-muted"><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_security' ) ); ?>"><?php esc_html_e( 'Security configuration diagnostics','site-internals' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_vulnerabilities' ) ); ?>"><?php esc_html_e( 'Known vulnerabilities','site-internals' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_integrity' ) ); ?>"><?php esc_html_e( 'Core integrity','site-internals' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=report' ) ); ?>"><?php esc_html_e( 'Full Site Report','site-internals' ); ?></a></p>
+
+            <p class="wpi-s-foot-links">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_security' ) ); ?>"><?php esc_html_e( 'Security configuration diagnostics','site-internals' ); ?></a>
+                <span aria-hidden="true">·</span>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_vulnerabilities' ) ); ?>"><?php esc_html_e( 'Known vulnerabilities','site-internals' ); ?></a>
+                <span aria-hidden="true">·</span>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_integrity' ) ); ?>"><?php esc_html_e( 'Core integrity','site-internals' ); ?></a>
+                <span aria-hidden="true">·</span>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=report' ) ); ?>"><?php esc_html_e( 'Full Site Report','site-internals' ); ?></a>
+            </p>
         </section>
         <?php
     }
