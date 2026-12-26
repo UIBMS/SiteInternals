@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-26 | PCI-QA-04/05 | [Detector, coverage, ratings and streaming exports — pending verification](PCI-QA-04-05-2026-12-26.md) |
 | 2026-12-26 | PCI-RESOURCES-01 | [Administrator Inspector resource preferences and retained report reasons](PCI-RESOURCES-01-2026-12-26.md) |
 | 2026-12-26 | PCI-QA-01–03 | [Inspector reliability, accuracy and assessment/report integrity (v0.0.143)](PCI-QA-01-03-2026-12-26.md) |
 | 2026-12-26 | INF-01 | [Visible cgroup v2 hierarchy and related test repairs](INF-01-2026-12-26.md) |

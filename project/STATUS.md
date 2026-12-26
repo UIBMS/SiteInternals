@@ -13,12 +13,15 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Software commits | [PR #416](https://github.com/UIBMS/SiteInternals/pull/416) merged at `9803a5e1c773274531abb6051859253907543b42` (reviewed exact source). |
 | Applicable validation | Modified PHP syntax and focused preferences, authorization and 130,000-finding report proofs passed on PHP 7.4.33 and 8.4.27; native-engine and snapshot proof on 8.4, JS UI proofs and exact 764-file source ZIP passed. Legacy monolithic fixture fails on baseline too; PHP 7.4 native engine, 8.5 and real MySQL not exercised. |
 | Live demo | Last verified active v0.0.143 at 13:28:11 Cyprus on 2026-12-26, [deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51940776503/job/160590591816); v0.0.144 demo promotion blocked pending separate owner approval. No live scan/reset/settings change. |
+| Pending software candidate | [PCI-QA-04/05 v0.0.145, draft PR #418](https://github.com/UIBMS/SiteInternals/pull/418) — local proof passed; real database rating/reset acceptance blocked. Do not merge or deploy before verification. |
 | Latest software handover | [PCI-RESOURCES-01](handovers/PCI-RESOURCES-01-2026-12-26.md) |
 | Current Plugin Inspector work | Site-wide analysis memory and optional report size preferences for new sessions; preserves default unlimited JSONL size, reports typed partial-storage fault. Model 3.6 weights and penalties unchanged. Earlier WooCommerce partial-detail cause unconfirmed. Existing reports/ratings preserved; no automatic reinspection. Static selected-rule coverage only, not public certification. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
 | Next proposed original milestone | Owner approval for pinned v0.0.144 demo promotion; owner acceptance of progressive inspection, saved reports/downloads and official Plugin Check comparison. Restricted-host infrastructure acceptance remains open. Cleanup stopped; do not resume CFG-07 or reactivate any schedule. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
+
+- PCI-QA-04/05: [draft PR #418](https://github.com/UIBMS/SiteInternals/pull/418), exact candidate v0.0.145; [candidate handover](handovers/PCI-QA-04-05-2026-12-26.md). Fixes additional detector, coverage, retention and export issues. Main and demo versions unchanged. Real database proof remains a merge blocker. No cleanup automation resumed.
 
 - PCI-RESOURCES-01 v0.0.144: [PR #416](https://github.com/UIBMS/SiteInternals/pull/416) merged. Native guarded site preferences for analysis memory headroom and per-report optional size budget; zero automatic/unlimited defaults; job snapshots, partial-report cause persistence, host safety guards retained. Focused local checks passed; no new live deployment pending specific owner approval. [Handover](handovers/PCI-RESOURCES-01-2026-12-26.md).
 
