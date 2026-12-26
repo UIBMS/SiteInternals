@@ -1026,14 +1026,14 @@
     font-size: .74rem;
     min-block-size: auto;
     line-height: 1.25;
-    appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
     background-color: var(--wpi-panel);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.55rem center;
-    background-size: 12px 12px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.55rem center !important;
+    background-size: 12px 12px !important;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-pagination select {
     border-radius: 0px;
@@ -1042,14 +1042,14 @@
     font-size: .74rem;
     min-block-size: auto;
     line-height: 1.25;
-    appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
     background-color: var(--wpi-panel);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.45rem center;
-    background-size: 12px 12px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.45rem center !important;
+    background-size: 12px 12px !important;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-paging-controls button,
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-export-controls button {
@@ -1103,6 +1103,20 @@
     padding: 0;
     font-size: .72rem;
     color: var(--wpi-muted);
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-explain {
+    display: block;
+    margin-block: .22rem .18rem;
+    font-size: .75rem;
+    line-height: 1.45;
+    color: var(--wpi-ink);
+    max-inline-size: 62ch;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-rule-code {
+    font-family: var(--font-family-mono, ui-monospace, monospace);
+    font-size: .69rem;
+    color: var(--wpi-p-quiet);
+    margin-block-end: .12rem;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-table details {
     margin-block-start: .25rem;

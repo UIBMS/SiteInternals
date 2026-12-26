@@ -11,6 +11,7 @@ if (!defined( 'ABSPATH' )) {
 exit;
 }
 require_once __DIR__.'/class-plugininspection.php';
+require_once __DIR__.'/class-findingexplanation.php';
 
 use UIBMS\WPInternals\Inspector\InspectionController;
 use UIBMS\WPInternals\Support\InspectionPagination;
@@ -236,6 +237,7 @@ return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','s
              'categories'=>self::category_labels(),
             'statuses'=>self::status_labels(),
             'levels'=>self::severity_labels(),
+            'explanations'=>FindingExplanation::bundle(),
             'basis'=>array('hash_only_serialization'=>__( 'Serialized data is used directly as digest input. No deserialization at this location.','site-internals' ),
                 'strict_binary_unpack'=>__( 'Strict base64 decoding directly into an unsigned byte array.','site-internals' ),
                 'strict_binary_unpack_cast'=>__( 'Strict base64 decoding with an explicit string cast directly into unsigned-byte unpacking.','site-internals' ),
