@@ -25,7 +25,7 @@ These are not additional original DIA milestones. Completion evidence is in the 
 
 | Work | Scope | Reference |
 |---|---|---|
-| INF-01 | Owner-approved infrastructure correctness batch: visible cgroup v2 ancestor limits and repair of three local fixtures. | [Candidate and acceptance evidence](handovers/INF-01-2026-12-26.md); owner review required before merge. |
+| INF-01 | Owner-approved infrastructure correctness batch: visible cgroup v2 ancestor limits and repair of three local fixtures. | [Implementation and deployment evidence](handovers/INF-01-2026-12-26.md); v0.0.142 deployed, restricted-host diagnostic acceptance pending. |
 | INF-001–005 | Read-only native hosting/cache observability, available-first scoped evidence, configurable visible live monitoring, explicit bounded read-only cache connections | [Principles](PRINCIPLES.md), [INF-005](../docs/INF-005.md) |
 | WPDI-01–05 | Lightweight core advisories, bounded filesystem changes/permissions, security/privileges, Cron observation and explicit local function tests | [DIA-05 consolidation](handovers/DIA-05-consolidation-2026-12-04.md), [Core final acceptance](handovers/CORE-final-acceptance-2026-12-04.md) |
 | WPDI-11 | Focused Core/multisite integration and acceptance | [Handover](handovers/WPDI-11-2026-12-04.md) |

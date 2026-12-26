@@ -8,20 +8,19 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | CFG-06 v0.0.141 — shared Automation settings defaults and validation |
-| Main / demo branch plugin version | 0.0.141 on `main` (product tree `e5b06758a137fa84aff118a5f0dc1a818905a084`). Demo branch pins v0.0.138 at `98b9022a0d2786a6a809b98b451e727e15750b6d`. |
-| Software commits | [PR #409](https://github.com/UIBMS/SiteInternals/pull/409) merged at `969a8a7f694924a3d0a5628482eddbe11cfb3157`. |
-| Applicable validation | Changed PHP syntax and focused Automation state and settings markup checks passed locally on PHP 7.4 and 8.4. The 960-entry ZIP matched the reviewed source. |
-| Live demo | [v0.0.138 deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51843700672/job/160280159844) passed on 2026-12-25. Cleanup promotion remains held. |
-| Current owner review | [INF-01 v0.0.142 draft PR #411](https://github.com/UIBMS/SiteInternals/pull/411) — hierarchical cgroup v2 limits and repaired fixtures, locally validated, not merged or deployed. [Current handover](handovers/INF-01-2026-12-26.md) |
-| Latest software handover | [CFG-06](handovers/CFG-06-2026-12-26.md) |
+| Latest software batch | INF-01 v0.0.142 — visible cgroup v2 hierarchy and related test repairs |
+| Main / demo branch plugin version | 0.0.142 on `main` and demo (product tree `6fec016e63383c2bf9332e12024ef4697962d0f5`). Demo branch pins the reviewed source at `338efd0ab43ce1076a0cbec961090173c3f58234`. |
+| Software commits | [PR #411](https://github.com/UIBMS/SiteInternals/pull/411) merged at `e8b008cab72149d5bb5834fd1a9b300f4bed9ea3`; [documentation #412](https://github.com/UIBMS/SiteInternals/pull/412) merged. |
+| Applicable validation | PHP 7.4.33 and 8.4.27: 136 PHP files linted per runtime, both local assertion suites and 66 fixture combinations per runtime passed. Exact ZIP and recovery verification passed. |
+| Live demo | [v0.0.142 deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51914000307/job/160505561392) verified active in-place on 2026-12-26 at 07:17:33 UTC; existing observed settings preserved. Includes previously merged CFG-04–06. |
+| Latest software handover | [INF-01](handovers/INF-01-2026-12-26.md) |
 | Current Plugin Inspector work | Model 3.5 retains 30/30/10/10/10/10 weights and penalties, preserves prior model 3.4 history, independently proves exact native DB/binary exceptions while retaining raw evidence, explicit rated weight, streamed source verification and private JSONL recovery; findings not stored in MySQL. Historical grades require explicit reinspection. Complete runtime/cross-version/dataflow coverage not claimed. |
 | Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | INF-01 owner review before merge. Recurring cleanup stopped by owner; do not resume CFG-07 or reactivate its schedule. Manual Plugin Check and demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
+| Next proposed original milestone | INF-01 deployed; actual restricted-host diagnostic acceptance remains with the owner. Recurring cleanup stopped by owner; do not resume CFG-07 or reactivate its schedule. Manual Plugin Check and demo visual, progressive scan and download acceptance remain with the owner. Full Site Report integration and DIA-09 remain separate. |
 
 ## Working state
 
-- INF-01 v0.0.142 is a reviewed-source candidate only; [PR #411](https://github.com/UIBMS/SiteInternals/pull/411) remains open for Revaz. Main and demo versions above are unchanged at the candidate checkpoint. Local PHP 7.4/8.4 checks and exact ZIP comparison passed. No CI, deployment or live changes. [Handover](handovers/INF-01-2026-12-26.md).
+- INF-01 v0.0.142 merged and deployed with explicit owner approval; [PR #411](https://github.com/UIBMS/SiteInternals/pull/411) and canonical checkpoint #412 merged. Local PHP 7.4/8.4 checks and exact ZIP/recovery comparison passed. The deployment verified active identity and preserved observed settings; no live diagnostic scan, CI tests or cleanup automation reactivation. [Handover](handovers/INF-01-2026-12-26.md).
 
 - CFG-06 v0.0.141 aligns the existing Automation settings forms with the scheduler and persisted state validation. The default interval remains 24 hours within the existing 1–168 hour range. Warnings and critical findings remain the default severity. [Handover](handovers/CFG-06-2026-12-26.md).
 
