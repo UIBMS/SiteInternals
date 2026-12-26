@@ -191,7 +191,7 @@ $m['outcome']=$outcome;
      */
     public static function configure(string $profile,bool $enabled,int $hours,?int $first=null): string
     {
-        if (!self::permitted()||!isset( State::PROFILES[$profile] )||$hours<State::MIN_HOURS||$hours>State::MAX_HOURS) {
+        if (!self::permitted()||!isset( State::PROFILES[$profile] )||!State::valid_hours( $hours )) {
 return 'restricted';
         }
         $now=time();
@@ -238,7 +238,7 @@ return 'restricted';}
      */
     public static function severity(string $severity): string
     {
-        if (!self::permitted()||!in_array( $severity,array('warning','critical'),true )) {
+        if (!self::permitted()||!in_array( $severity,State::ALERT_SEVERITIES,true )) {
 return 'restricted';
         }
         try {

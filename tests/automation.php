@@ -1,7 +1,8 @@
 <?php
 define('ABSPATH',dirname(__DIR__).'/');
-require ABSPATH.'wp-internals/src/Automation/class-notifications.php';
-require ABSPATH.'wp-internals/src/Automation/class-scheduler.php';
+require ABSPATH.'site-internals/src/Automation/class-notifications.php';
+require ABSPATH.'site-internals/src/Automation/class-scheduler.php';
+function wp_json_encode($value) { return json_encode($value); }
 use UIBMS\WPInternals\Automation\State;
 use UIBMS\WPInternals\Automation\Notifications;
 use UIBMS\WPInternals\Automation\Scheduler;
@@ -9,6 +10,21 @@ use UIBMS\WPInternals\Diagnostics\Finding;
 function expect_auto($ok,string $label): void {if(!$ok){fwrite(STDERR,"FAIL: $label\n");exit(1);}}
 $s=State::defaults(1);
 expect_auto(State::validate($s,1),'Inert default state');
+expect_auto($s['profiles']['php']['hours']===24&&$s['severity']==='warning'&&!$s['mail']['enabled'],'Legacy defaults preserved');
+foreach(array(1,48,168) as $hours){
+    $configured=$s;
+    $configured['profiles']['php']['hours']=$hours;
+    $configured['severity']='critical';
+    expect_auto(State::hours((string)$hours)===$hours&&State::validate($configured,1),'Existing interval and severity accepted unchanged');
+}
+foreach(array(0,169,'48') as $bad){
+    $configured=$s;
+    $configured['profiles']['php']['hours']=$bad;
+    expect_auto(!State::validate($configured,1),'Invalid stored interval rejected');
+}
+$configured=$s;
+$configured['severity']='information';
+expect_auto(!State::validate($configured,1),'Invalid stored severity rejected');
 expect_auto(!State::validate($s,2),'Site binding');
 expect_auto(State::due($s,100000)===null&&State::next_due($s,100000)===null,'No default due event');
 foreach(array('1'=>1,'6'=>6,'24'=>24,'168'=>168) as $value=>$expected)expect_auto(State::hours((string)$value)===$expected,'Whole hours accepted');
