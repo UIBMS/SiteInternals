@@ -76,7 +76,7 @@ $name=$plugins[$file]['Name']??$file;
             if ($eligible) {
 echo 'hidden';}
 ?>
-><?php esc_html_e( 'Inspection requires standard PHP tokenizer, XML and compression support, and a regular plugin with an exact version. No inspection was performed.','site-internals' ); ?></p>
+><?php esc_html_e( 'Inspection requires PHP tokenizer, SimpleXML and XMLWriter support, and a regular plugin with an exact version. No inspection was performed.','site-internals' ); ?></p>
             <noscript><p class="wpi-plugin-inspection-unavailable wpi-muted"><?php esc_html_e( 'Inspection requires JavaScript.','site-internals' ); ?></p></noscript>
             <?php PluginQuality::render( $saved,$version ); ?>
             <div class="wpi-inspect-report-actions"><button type="button" class="wpi-plugin-small-action" data-wpi-inspect-saved 
@@ -206,6 +206,9 @@ return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','s
             'levels'=>self::severity_labels(),
             'basis'=>array('hash_only_serialization'=>__( 'Serialized data is used directly as digest input. No deserialization at this location.','site-internals' ),
                 'strict_binary_unpack'=>__( 'Strict base64 decoding directly into an unsigned byte array.','site-internals' ),
+                'strict_binary_unpack_cast'=>__( 'Strict base64 decoding with an explicit string cast directly into unsigned-byte unpacking.','site-internals' ),
+                'host_memory_budget'=>__( 'Safe request memory was insufficient; this file is excluded from coverage.','site-internals' ),
+                'scanner_failure'=>__( 'The analyzer could not finish this file; it is excluded from coverage.','site-internals' ),
                 'wp_output_context'=>__( 'The output expression is escaped for the verified HTML context.','site-internals' ),
                 'local_dataflow'=>__( 'The escaped value is traced to its preceding local assignment.','site-internals' ),
                 'local_function_return'=>__( 'A directly resolved function or static method returns the appropriate escaped value.','site-internals' ),

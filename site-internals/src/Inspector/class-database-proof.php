@@ -689,7 +689,11 @@ final class Database_Proof {
 			// Explicit core uninstall context is required for a schema-change exception.
 			$scope = $this->scope( $index );
 			for ( $i = $scope + 1; $i < $index; ++$i ) {
-				if ( array( 'if', '(', '!', '\\defined', '(', "'WP_UNINSTALL_PLUGIN'", ')', ')', '{', 'return', 'false', ';', '}' ) === array_slice( $this->parts, $i, 13 ) && $this->context->parent( $i ) === $scope ) {
+				$prefix = array( 'if', '(', '!' );
+				$guard = array( '\\defined', '(', "'WP_UNINSTALL_PLUGIN'", ')', ')', '{', 'return', 'false', ';', '}' );
+				$legacy_guard = array_merge( array( '\\', 'defined' ), array_slice( $guard, 1 ) );
+				if ( $this->context->parent( $i ) === $scope && $prefix === array_slice( $this->parts, $i, 3 ) &&
+					( $guard === array_slice( $this->parts, $i + 3, count( $guard ) ) || $legacy_guard === array_slice( $this->parts, $i + 3, count( $legacy_guard ) ) ) ) {
 					return 'native_owned_uninstall_table';
 				}
 			}
