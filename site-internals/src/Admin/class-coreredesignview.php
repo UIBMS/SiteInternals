@@ -210,8 +210,9 @@ final class CoreRedesignView {
 		}
 		switch ( $finding['check_id'] ) {
 			case 'core.audit_version':
+				$ver = isset( $ev['version'] ) && '' !== (string) $ev['version'] ? (string) $ev['version'] : get_bloginfo( 'version' );
 				return array(
-					'value' => isset( $ev['version'] ) ? 'WP ' . (string) $ev['version'] : 'WP',
+					'value' => 'WP ' . $ver,
 					'unit'  => __( 'recorded', 'site-internals' ),
 				);
 			case 'core.audit_permissions':

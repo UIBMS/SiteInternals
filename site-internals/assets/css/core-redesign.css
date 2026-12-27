@@ -36,6 +36,10 @@
 	color: var(--wpi-c-ink);
 }
 
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign [hidden] {
+	display: none !important;
+}
+
 #wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign * {
 	box-sizing: border-box;
 }
@@ -52,7 +56,7 @@
 }
 
 /* Buttons */
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -62,6 +66,7 @@
 	font-weight: 600;
 	line-height: 1.25;
 	min-block-size: auto;
+	height: auto;
 	border-radius: 0;
 	border: 1px solid var(--wpi-c-border);
 	background: var(--wpi-c-surface);
@@ -72,28 +77,28 @@
 	box-shadow: var(--wpi-c-shadow-sm);
 	transition: background 100ms ease, border-color 100ms ease;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn:hover:not(:disabled) {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn:hover:not(:disabled) {
 	background: var(--wpi-c-subtle);
 	border-color: var(--wpi-c-focus);
 	color: var(--wpi-c-ink);
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn:disabled {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn:disabled {
 	opacity: .45;
 	cursor: not-allowed;
 	box-shadow: none;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn-accent {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn.wpi-c-btn-accent {
 	background: var(--wpi-c-accent);
 	color: var(--wpi-c-on-accent);
-	border-color: color-mix(in oklab, var(--wpi-c-accent), #000 14%);
+	border: 1px solid color-mix(in oklab, var(--wpi-c-accent), #000 14%);
 	font-weight: 700;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn-accent:hover:not(:disabled) {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn.wpi-c-btn-accent:hover:not(:disabled) {
 	background: color-mix(in oklab, var(--wpi-c-accent), #000 6%);
 	border-color: color-mix(in oklab, var(--wpi-c-accent), #000 22%);
 	color: var(--wpi-c-on-accent);
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn-ghost {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn-ghost {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -102,22 +107,26 @@
 	box-shadow: none;
 	color: var(--wpi-c-muted);
 	padding: 4px 8px;
+	min-block-size: auto;
 	font-size: 12px;
 	font-weight: 600;
 	cursor: pointer;
 	text-decoration: none;
 	white-space: nowrap;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-btn-ghost:hover {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-btn-ghost:hover {
 	background: var(--wpi-c-header);
 	color: var(--wpi-c-ink);
 }
 
-/* Inputs & Select (single clean chevron) */
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-select {
+/* Inputs & Select (single clean chevron; overrides admin.css inline-size:100%) */
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign select.wpi-c-select {
 	appearance: none;
 	-webkit-appearance: none;
 	-moz-appearance: none;
+	inline-size: auto;
+	width: auto;
+	flex: 0 0 auto;
 	padding: 6px 30px 6px 10px;
 	min-block-size: auto;
 	height: auto;
@@ -239,12 +248,15 @@
 	align-items: center;
 	gap: 8px;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-header-actions form {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions form.wpi-core-action {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: 8px;
 	margin: 0;
+}
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions {
+	flex: 0 0 auto;
 }
 #wpi-dashboard[data-wpi-view="core"] .wpi-c-auto-choice {
 	display: inline-flex;
@@ -479,7 +491,7 @@
 
 #wpi-dashboard[data-wpi-view="core"] .wpi-c-stage-stats {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: minmax(0, 0.72fr) minmax(0, 0.65fr) minmax(0, 1.5fr);
 	gap: 8px;
 	padding-block-start: 10px;
 	border-top: 1px solid var(--wpi-c-hairline);
@@ -497,6 +509,7 @@
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 	color: var(--wpi-c-ink);
+	white-space: nowrap;
 }
 #wpi-dashboard[data-wpi-view="core"] .wpi-c-telemetry-grid {
 	margin-block-start: 10px;
@@ -1157,5 +1170,8 @@
 	#wpi-dashboard[data-wpi-view="core"] .wpi-c-search {
 		min-width: 0;
 		width: 100%;
+	}
+	#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions form.wpi-core-action {
+		flex-wrap: wrap;
 	}
 }
