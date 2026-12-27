@@ -19,6 +19,12 @@ use UIBMS\WPInternals\Inspector\InspectionScratch;
 use UIBMS\WPInternals\Inspector\FindingAssessment;
 function prove( $ok, $why ) { if ( ! $ok ) { throw new RuntimeException( $why ); } }
 prove( R::read() === R::DEFAULTS, 'default policy' );
+$legacy = array( 'memory_mib' => 256, 'report_mib' => 128 );
+$GLOBALS['resource_opts'][R::OPTION] = $legacy;
+prove( R::read() === $legacy + array( 'cache_minutes' => 60 ) && R::valid_snapshot( $legacy ), 'legacy saved budgets and job snapshot preserved' );
+prove( R::valid_snapshot( $legacy + array( 'cache_minutes' => 0 ) ) && ! R::valid_snapshot( $legacy + array( 'cache_minutes' => 61 ) ), 'strict new snapshot policy' );
+$GLOBALS['resource_opts'][R::OPTION] = $legacy + array( 'cache_minutes' => 'invalid' );
+prove( R::read() === $legacy + array( 'cache_minutes' => 60 ), 'malformed new policy does not discard legacy budgets' );
 foreach ( array( '-1', '31', '1e6', '1.5', '0001', '999999999999999999999999', array( 512 ) ) as $bad ) {
     prove( null === R::parse( array( 'memory_mib' => $bad, 'report_mib' => '0' ) ), 'reject malformed memory' );
 }

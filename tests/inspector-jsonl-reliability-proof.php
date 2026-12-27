@@ -70,6 +70,17 @@ try {
 	verify_report( $legacy_key !== $key && null === $cache->get( $key, $row['file'] ), 'Old potentially lossy cache entries must not be reused' );
 	$cache->put( $key, $facts, array( $row ) );
 	verify_report( array( $row ) === $cache->get( $key, $row['file'] )['rows'], 'Valid analysis cache round-trip changed' );
+	$short_key = InspectionAnalysisCache::key( 'fixture/fixture.php', $row['file'], 'digest', 70400, 60400, 15 );
+	verify_report( $short_key !== $key && null === $cache->get( $short_key, $row['file'] ), 'Short policy must not reuse longer-policy entry' );
+	$started = time();
+	$cache->put( $short_key, $facts, array( $row ), 15 );
+	$slot = $base . '/analysis-cache/' . substr( $short_key, 0, 3 ) . '.json';
+	$payload = json_decode( substr( file_get_contents( $slot ), 65 ), true );
+	verify_report( $payload['expires'] >= $started + 900 && $payload['expires'] <= time() + 900, 'Selected expiry is applied' );
+	verify_report( array( $row ) === $cache->get( $short_key, $row['file'] )['rows'], 'Short-policy cache works' );
+	$disabled_key = InspectionAnalysisCache::key( 'fixture/fixture.php', $row['file'], 'disabled', 70400, 60400, 0 );
+	$cache->put( $disabled_key, $facts, array( $row ), 0 );
+	verify_report( null === $cache->get( $disabled_key, $row['file'] ), 'Disabled cache does not write' );
 	$report = new InspectionJsonlReport( $roots[0], $job );
 	$report->initialize();
 	// Empty preflight loss can safely be recovered without losing any findings.

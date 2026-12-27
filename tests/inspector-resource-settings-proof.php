@@ -52,9 +52,20 @@ prove( 403 === save_request( array_diff_key( $valid, array( 'wpi_inspector_resou
 prove( 403 === save_request( array_replace( $valid, array( 'wpi_inspector_resources_nonce' => 'wrong' ) ) ), 'nonce guard' );
 prove( R::DEFAULTS === R::read(), 'no unauthorized changes' );
 prove( false !== strpos( save_request( $valid ), 'wpi_inspector_resources_result=saved' ), 'AJAX receipt' );
-prove( array( 'memory_mib' => 256, 'report_mib' => 1024 ) === R::read(), 'persisted new preferences' );
+prove( array( 'memory_mib' => 256, 'report_mib' => 1024, 'cache_minutes' => 60 ) === R::read(), 'persisted new preferences' );
 prove( false !== strpos( save_request( array_replace( $valid, array( 'memory_mib' => array( 512 ) ) ) ), 'wpi_inspector_resources_result=invalid' ), 'malformed save rejected' );
-prove( array( 'memory_mib' => 256, 'report_mib' => 1024 ) === R::read(), 'invalid save unchanged' );
-prove( false !== strpos( save_request( array_replace( $valid, array( 'memory_mib' => '0', 'report_mib' => '0' ) ) ), 'wpi_inspector_resources_result=saved' ), 'restored defaults' );
+prove( array( 'memory_mib' => 256, 'report_mib' => 1024, 'cache_minutes' => 60 ) === R::read(), 'invalid save unchanged' );
+foreach ( R::CACHE_CHOICES as $minutes ) {
+    prove( false !== strpos( save_request( $valid + array( 'cache_minutes' => (string) $minutes ) ), 'wpi_inspector_resources_result=saved' ), 'accepted cache preference' );
+    prove( $minutes === R::read()['cache_minutes'], 'cache persisted' );
+}
+prove( false !== strpos( save_request( $valid + array( 'cache_minutes' => '0' ) ), 'wpi_inspector_resources_result=saved' ), 'disable cache' );
+$before = R::read();
+foreach ( array( '1', '61', '015', '-1', array( 15 ), '15.0' ) as $bad ) {
+    prove( false !== strpos( save_request( $valid + array( 'cache_minutes' => $bad ) ), 'wpi_inspector_resources_result=invalid' ), 'invalid cache rejected' );
+    prove( R::read() === $before, 'invalid save unchanged' );
+}
+prove( false !== strpos( save_request( $valid ), 'wpi_inspector_resources_result=saved' ) && R::read() === $before, 'legacy form preserves saved cache policy' );
+prove( false !== strpos( save_request( array_replace( $valid, array( 'memory_mib' => '0', 'report_mib' => '0', 'cache_minutes' => '60' ) ) ), 'wpi_inspector_resources_result=saved' ), 'restored defaults' );
 prove( R::DEFAULTS === R::read(), 'read-back defaults' );
 echo "PASS: authenticated POST, exact operation, capability/actor/nonce, AJAX receipt, persistence and malformed save rejection.\n";

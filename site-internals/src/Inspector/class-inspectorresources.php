@@ -16,7 +16,10 @@ final class InspectorResources {
     const MIB = 1048576;
     const MIN_MEMORY_MIB = 32;
     const AUTOMATIC_UNLIMITED_HOST_MIB = 128;
-    const DEFAULTS = array( 'memory_mib' => 0, 'report_mib' => 0 );
+    const CACHE_MAX_MINUTES = 60; // Existing maximum cache reuse and pruning horizon.
+    const CACHE_DEFAULT_MINUTES = self::CACHE_MAX_MINUTES;
+    const CACHE_CHOICES = array( 0, 15, 30, self::CACHE_MAX_MINUTES );
+    const DEFAULTS = array( 'memory_mib' => 0, 'report_mib' => 0, 'cache_minutes' => self::CACHE_DEFAULT_MINUTES );
     const REPORT_FAULTS = array( 'storage_report', 'storage_report_path', 'storage_report_lost', 'storage_report_io', 'storage_report_data', 'storage_report_budget', 'limited' );
 
     /** Largest whole MiB representable on the installed PHP runtime. */
@@ -25,9 +28,9 @@ final class InspectorResources {
     }
 
     /** Strict integer parsing; zero means automatic memory / unlimited report. */
-    public static function parse( array $input ): ?array {
+    public static function parse( array $input, int $previous_cache_minutes = self::CACHE_DEFAULT_MINUTES ): ?array {
         $result = array();
-        foreach ( self::DEFAULTS as $key => $default ) {
+        foreach ( array( 'memory_mib', 'report_mib' ) as $key ) {
             $value = $input[ $key ] ?? null;
             if ( ! is_int( $value ) && ( ! is_string( $value ) || ! preg_match( '/\A(?:0|[1-9][0-9]*)\z/D', $value ) ) ) {
                 return null;
@@ -43,18 +46,37 @@ final class InspectorResources {
             }
             $result[ $key ] = $number;
         }
+        // Old forms and stored preferences did not have this field.
+        $cache = array_key_exists( 'cache_minutes', $input ) ? $input['cache_minutes'] : $previous_cache_minutes;
+        if ( ! is_int( $cache ) && ! is_string( $cache ) ) {
+            return null;
+        }
+        $choice = array_search( (string) $cache, array_map( 'strval', self::CACHE_CHOICES ), true );
+        if ( false === $choice ) {
+            return null;
+        }
+        $result['cache_minutes'] = self::CACHE_CHOICES[ $choice ];
         return $result;
     }
 
     /** Invalid or missing persisted data falls back to safe, historical defaults. */
     public static function read(): array {
         $saved = get_option( self::OPTION, self::DEFAULTS );
-        return is_array( $saved ) ? ( self::parse( $saved ) ?? self::DEFAULTS ) : self::DEFAULTS;
+        if ( ! is_array( $saved ) ) {
+            return self::DEFAULTS;
+        }
+        $parsed = self::parse( $saved );
+        if ( null !== $parsed ) {
+            return $parsed;
+        }
+        // A malformed new cache field must not discard valid existing budgets.
+        unset( $saved['cache_minutes'] );
+        return self::parse( $saved ) ?? self::DEFAULTS;
     }
 
     /** Persist only validated values using the native, non-autoloaded site option. */
     public static function save( array $value ): bool {
-        if ( ! self::valid_snapshot( $value ) ) {
+        if ( self::parse( $value ) !== $value ) {
             return false;
         }
         if ( get_option( self::OPTION, self::DEFAULTS ) !== $value ) {
@@ -65,7 +87,18 @@ final class InspectorResources {
 
     /** Validate new snapshots without invalidating existing jobs or reports. */
     public static function valid_snapshot( $value ): bool {
-        return is_array( $value ) && self::parse( $value ) === $value;
+        if ( ! is_array( $value ) ) {
+            return false;
+        }
+        $parsed = self::parse( $value );
+        if ( null === $parsed ) {
+            return false;
+        }
+        // Jobs started before COM-03 keep their original one-hour reuse policy.
+        if ( ! array_key_exists( 'cache_minutes', $value ) ) {
+            unset( $parsed['cache_minutes'] );
+        }
+        return $parsed === $value;
     }
 
     /** No PHP ini mutation; the actual finite host ceiling always wins. */

@@ -119,6 +119,18 @@ echo ' data-wpi-success';
                     <p id="wpi-inspector-report-help"><?php esc_html_e( '0 = no administrator-imposed report size limit. Otherwise limit each new report individually. A report that reaches this budget retains only committed findings and is clearly marked partial. Existing reports are not removed. Actual disk quotas and filesystem permissions still apply.', 'site-internals' ); ?></p></div>
                     <input type="number" id="wpi-inspector-report" name="report_mib" min="0" max="<?php echo esc_attr( (string) InspectorResources::maximum_mib() ); ?>" step="1" required aria-describedby="wpi-inspector-report-help" value="<?php echo esc_attr( (string) $prefs['report_mib'] ); ?>">
                 </div>
+                <div class="wpi-infra-setting-row">
+                    <div><label for="wpi-inspector-cache"><strong><?php esc_html_e( 'Reuse file analysis for', 'site-internals' ); ?></strong></label>
+                    <p id="wpi-inspector-cache-help"><?php esc_html_e( 'Reuse only matching source and engine results. Choose Disabled to analyze every file afresh. Applies to new inspections only; existing reports and cache files are not deleted by saving.', 'site-internals' ); ?></p></div>
+                    <select id="wpi-inspector-cache" name="cache_minutes" aria-describedby="wpi-inspector-cache-help">
+                        <?php foreach ( InspectorResources::CACHE_CHOICES as $minutes ) : ?>
+                            <option value="<?php echo esc_attr( (string) $minutes ); ?>"<?php selected( $prefs['cache_minutes'], $minutes ); ?>><?php
+                            /* translators: %d: minutes of file analysis reuse. */
+                            echo esc_html( 0 === $minutes ? __( 'Disabled', 'site-internals' ) : sprintf( __( '%d minutes', 'site-internals' ), $minutes ) );
+                            ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <div class="wpi-infra-actions"><button type="submit" class="primary"><?php esc_html_e( 'Save preferences', 'site-internals' ); ?></button></div>
             </form>
         </section>
@@ -134,7 +146,7 @@ echo ' data-wpi-success';
         if ( ! RequestInput::check_post_nonce( self::RESOURCE_ACTION, 'wpi_inspector_resources_nonce' ) ) {
             return;
         }
-        $new = InspectorResources::parse( RequestInput::post_fields() );
+        $new = InspectorResources::parse( RequestInput::post_fields(), InspectorResources::read()['cache_minutes'] );
         $result = 'invalid';
         if ( null !== $new ) {
             $result = InspectorResources::save( $new ) ? 'saved' : 'failed';

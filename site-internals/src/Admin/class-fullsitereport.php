@@ -327,7 +327,9 @@ $map['maintenance']=array(__( 'Recorded history','site-internals' ),'',true);
 echo '<p class="panel">'.esc_html__( 'Report access is restricted.','site-internals' ).'</p>';
 return;}
         list($storage,$records)=self::records();
-        $format = MonitoringPreferences::read()['report_format'];
+        $prefs = MonitoringPreferences::read();
+        $format = $prefs['report_format'];
+        $detail = $prefs['report_detail'];
         $map=self::availability( $records,$storage,self::optimizations(),self::maintenance() );
         $count=count(
             array_filter(
@@ -360,7 +362,11 @@ echo ' · '.esc_html( $entry[1] );}
                     <p class="wpi-muted"><?php esc_html_e( 'Temporary live readings are not saved. Sections without retained evidence can be included as limitations.','site-internals' ); ?></p>
                 </section>
                 <section class="panel wpi-report-options"><h3><?php esc_html_e( 'Report options','site-internals' ); ?></h3>
-                    <label><?php esc_html_e( 'Detail level','site-internals' ); ?><select name="wpi_detail"><option value="executive"><?php esc_html_e( 'Executive','site-internals' ); ?></option><option value="standard" selected><?php esc_html_e( 'Standard','site-internals' ); ?></option><option value="technical"><?php esc_html_e( 'Technical','site-internals' ); ?></option></select></label>
+                    <label><?php esc_html_e( 'Detail level','site-internals' ); ?><select name="wpi_detail">
+                        <?php foreach ( MonitoringPreferences::DISPLAY_OPTIONS['report_detail']['choices'] as $choice ) : ?>
+                            <option value="<?php echo esc_attr( $choice ); ?>"<?php selected( $detail, $choice ); ?>><?php echo esc_html( TextCatalog::get( MonitoringPreferences::REPORT_DETAIL_LABELS[$choice] ) ); ?></option>
+                        <?php endforeach; ?>
+                    </select></label>
                     <div><strong><?php esc_html_e( 'Data source','site-internals' ); ?></strong><p><?php esc_html_e( 'Latest recorded evidence and current configuration','site-internals' ); ?></p></div>
                     <label class="wpi-report-toggle"><input type="checkbox" name="wpi_technical" value="1"><?php esc_html_e( 'Include technical evidence','site-internals' ); ?></label>
                     <label class="wpi-report-toggle"><input type="checkbox" name="wpi_private" value="1" checked><?php esc_html_e( 'Exclude site address and component names','site-internals' ); ?></label>
@@ -496,12 +502,12 @@ return;}
 return;
         }
         $selected=RequestInput::post_list( 'wpi_sections',count( self::sections() ) );
-        $level=RequestInput::post( 'wpi_detail','standard' );
+        $level=RequestInput::post( 'wpi_detail',MonitoringPreferences::DISPLAY_OPTIONS['report_detail']['default'] );
 $format=RequestInput::post( 'wpi_format',MonitoringPreferences::DISPLAY_OPTIONS['report_format']['default'] );
 $action=RequestInput::post( 'wpi_report_action','preview' );
         $technical=RequestInput::post( 'wpi_technical','0' );
 $private=RequestInput::post( 'wpi_private','0' );
-        if (!is_array( $selected )||!$selected||array_diff( $selected,array_keys( self::sections() ) )||!in_array( $level,array('executive','standard','technical'),true )||!in_array( $format,MonitoringPreferences::DISPLAY_OPTIONS['report_format']['choices'],true )||!in_array( $action,array('preview','export'),true )||!in_array( $technical,array('0','1'),true )||!in_array( $private,array('0','1'),true )) {
+        if (!is_array( $selected )||!$selected||array_diff( $selected,array_keys( self::sections() ) )||!in_array( $level,MonitoringPreferences::DISPLAY_OPTIONS['report_detail']['choices'],true )||!in_array( $format,MonitoringPreferences::DISPLAY_OPTIONS['report_format']['choices'],true )||!in_array( $action,array('preview','export'),true )||!in_array( $technical,array('0','1'),true )||!in_array( $private,array('0','1'),true )) {
             wp_die( esc_html__( 'Select valid report sections and options.','site-internals' ),'',array('response'=>400) );
 return;
         }

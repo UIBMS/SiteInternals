@@ -68,13 +68,13 @@ $target=['file'=>basename($root).'/fixture.php','version'=>'1.0','root'=>dirname
 $store=new MemoryFixtureStore();$worker=new ProgressivePortableWorker();
 ensure($worker->available(),'native bundled scanner available');
 $controller=new ProgressiveInspectionController($store,$worker,static function()use($target){return $target;});
-$GLOBALS['inspector_fixture_resources'] = array('memory_mib'=>64,'report_mib'=>128);
+$GLOBALS['inspector_fixture_resources'] = array('memory_mib'=>64,'report_mib'=>128,'cache_minutes'=>15);
 $r=$controller->dispatch(1,1,'start',$target['file'],$target['version']);ensure($r['code']==='ready','start '.json_encode($r));
 ensure($store->job['resources']===$GLOBALS['inspector_fixture_resources'],'new job snapshots configured resources');
-$GLOBALS['inspector_fixture_resources'] = array('memory_mib'=>0,'report_mib'=>0);
+$GLOBALS['inspector_fixture_resources'] = array('memory_mib'=>0,'report_mib'=>0,'cache_minutes'=>0);
 for($i=0;$i<30&&$r['code']==='ready';++$i){$j=$r['job'];$r=$controller->dispatch(1,1,'advance',$target['file'],$target['version'],$j['token'],$j['generation']);}
 ensure($r['code']==='incomplete','completed '.json_encode($r));
-ensure($store->job['resources']===array('memory_mib'=>64,'report_mib'=>128),'in-progress job retains its original policy');
+ensure($store->job['resources']===array('memory_mib'=>64,'report_mib'=>128,'cache_minutes'=>15),'in-progress job retains its original policy');
 $assessment=$r['report']['assessment'];
 ensure($assessment['files']===2&&$assessment['skipped']===0,'both files analyzed');
 ensure($assessment['model']===QualityScore::MODEL&&$assessment['limited_families']===['advanced_dataflow'=>2,'cross_version_compatibility'=>2],'targeted family coverage');
