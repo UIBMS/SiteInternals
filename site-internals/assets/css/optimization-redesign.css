@@ -23,7 +23,9 @@
 
 #wpi-dashboard[data-wpi-view="optimization"] #wpi-policy-optimization {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
+    min-inline-size: 0;
     max-inline-size: 100%;
 }
 

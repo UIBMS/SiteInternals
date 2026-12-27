@@ -17,7 +17,18 @@
 
 #wpi-dashboard[data-wpi-view="plugins"] #wpi-plugin-management {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--wpi-space);
+    min-inline-size: 0;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-list {
+    min-inline-size: 0;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-card,
+#wpi-dashboard[data-wpi-view="plugins"] details.wpi-plugin-group {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    box-sizing: border-box;
 }
 
 /* Header bar */

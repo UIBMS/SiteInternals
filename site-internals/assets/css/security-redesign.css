@@ -24,7 +24,9 @@
 
 #wpi-dashboard[data-wpi-view="security"] #wpi-security {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
+    min-inline-size: 0;
     max-inline-size: 100%;
 }
 
