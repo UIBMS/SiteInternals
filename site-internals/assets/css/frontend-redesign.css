@@ -755,6 +755,7 @@
 	background: var(--wpi-f-subtle);
 	padding: 10px 14px;
 	border-bottom: 1px solid var(--wpi-f-border);
+	max-inline-size: 0;
 }
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign dl.wpi-f-meta-strip {
 	display: grid;
@@ -794,6 +795,10 @@
 	margin-block-start: 10px;
 	border: 1px solid var(--wpi-f-hairline);
 	background: #fafafa;
+	inline-size: 100%;
+	max-inline-size: 100%;
+	min-inline-size: 0;
+	overflow: hidden;
 }
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-bar {
 	display: flex;
@@ -852,14 +857,12 @@
 	line-height: 1.55;
 	color: var(--wpi-f-ink);
 	max-height: 220px;
+	max-inline-size: 100%;
 	overflow: auto;
-	white-space: pre;
-	background: transparent;
-	border: 0;
-}
-#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign pre.wpi-f-code-pre.is-wrap {
 	white-space: pre-wrap;
 	word-break: break-word;
+	background: transparent;
+	border: 0;
 }
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-note {
 	margin-block-start: 8px;

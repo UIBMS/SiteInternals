@@ -308,7 +308,6 @@
 		panel.querySelectorAll('[data-wpi-f-code]').forEach(function (wrap) {
 			const pre = wrap.querySelector('pre.wpi-f-code-pre');
 			const formatBtn = wrap.querySelector('[data-wpi-f-format]');
-			const wrapBtn = wrap.querySelector('[data-wpi-f-wrap]');
 			const copyBtn = wrap.querySelector('[data-wpi-f-copy]');
 			if (!pre) {
 				return;
@@ -328,12 +327,6 @@
 					isFormatted = !isFormatted;
 					formatBtn.setAttribute('aria-pressed', isFormatted ? 'true' : 'false');
 					highlightCodeNode(pre, raw, lang, isFormatted);
-				});
-			}
-			if (wrapBtn) {
-				wrapBtn.addEventListener('click', function () {
-					const on = pre.classList.toggle('is-wrap');
-					wrapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
 				});
 			}
 			if (copyBtn) {
