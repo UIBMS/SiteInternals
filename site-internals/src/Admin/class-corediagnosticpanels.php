@@ -333,7 +333,7 @@ data-core-preview-url="<?php echo esc_url( $url . '&wpi_core_preview=1' ); ?>"<?
 					<?php
 					if ( $can_load ) :
 						?>
-<a href="<?php echo esc_url( $url . '#wpi-core-report' ); ?>"><?php esc_html_e( 'Open saved advisory report', 'site-internals' ); ?></a><?php endif; ?>
+<a href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Open saved advisory report', 'site-internals' ); ?></a><?php endif; ?>
 				<?php endif; ?>
 			</section>
 			<p class="wpi-muted"><?php esc_html_e( 'Version-level candidates only. Review affected ranges and vendor patches. Coverage does not establish exploitability or site security.', 'site-internals' ); ?></p>

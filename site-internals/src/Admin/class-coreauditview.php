@@ -84,7 +84,7 @@ final class CoreAuditView {
 				'&',
 				PHP_QUERY_RFC3986
 			)
-		) . $anchor; }
+		) . ( in_array( $anchor, array( '#wpi-core-report', '#wpi-core-history' ), true ) ? '' : $anchor ); }
 	/**
 	 * Phase.
 	 *
