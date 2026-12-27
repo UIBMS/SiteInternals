@@ -236,7 +236,7 @@ final class CoreFilesystemSurvey {
 		if ( realpath( $path ) !== $path || ! is_readable( $path ) || self::location( $root, $relative ) !== $path || ! self::same( $before, self::stat( $path ) ) ) {
 			return array( null, 0 );
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$h = @fopen( $path, 'rb' );
 		if ( ! $h ) {
 			return array( null, 0 );
@@ -303,7 +303,7 @@ final class CoreFilesystemSurvey {
 		if ( realpath( $path ) !== $path || ! is_readable( $path ) || self::location( $root, $relative ) !== $path || ! self::same( $before, self::stat( $path ) ) ) {
 			$w['large'] = null;
 			return null;}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$h = @fopen( $path, 'rb' );
 		if ( ! $h ) {
 			$w['large'] = null;

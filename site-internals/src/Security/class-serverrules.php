@@ -90,30 +90,36 @@ final class ServerRules {
 		clearstatcache( true, $path );
 		// A missing, restricted, replaced or nonregular path is not a valid
 		// configuration snapshot. Keep absolute paths out of PHP warnings.
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 		$before = @lstat( $path );
 		if ( ! is_array( $before ) || 0100000 !== ( $before['mode'] & 0170000 ) ||
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
 			$before['size'] < 0 || $before['size'] > self::MAX || @realpath( $path ) !== $path ) {
 			return null;
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Native bounded descriptor read verifies file identity; WP_Filesystem cannot provide this contract.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded descriptor read verifies file identity; WP_Filesystem cannot provide this contract. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$handle = @fopen( $path, 'rb' );
 		if ( false === $handle ) {
 			return null;
 		}
 		try {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
 			if ( ! self::same_snapshot( $before, @fstat( $handle ) ) ) {
 				return null;
 			}
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native descriptor read with length/shape verification; read errors do not expose host paths.
 			$raw = @stream_get_contents( $handle, self::MAX + 1 );
 			clearstatcache( true, $path );
 			if ( ! is_string( $raw ) || strlen( $raw ) !== $before['size'] || strpos( $raw, "\0" ) !== false ||
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
 				! self::same_snapshot( $before, @fstat( $handle ) ) ||
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths. Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
 				! self::same_snapshot( $before, @lstat( $path ) ) || @realpath( $path ) !== $path ) {
 				return null;
 			}
 			return $raw;
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close only the verified configuration descriptor.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close only the verified configuration descriptor. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
 			@fclose( $handle );
 		}
 	}
@@ -492,7 +498,7 @@ final class ServerRules {
 			return false;
 		}
 		$temp = dirname( $path ) . '/.htaccess.wpi-' . bin2hex( random_bytes( 16 ) );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation of a random same-directory temporary file; WP_Filesystem::put_contents opens for truncation and cannot reserve a new path exclusively.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive creation of a random same-directory temporary file; WP_Filesystem::put_contents opens for truncation and cannot reserve a new path exclusively. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$fp = @fopen( $temp, 'xb' );
 		if ( false === $fp ) {
 			return false;
@@ -500,7 +506,7 @@ final class ServerRules {
 		self::$temps[] = $temp;
 		$ok            = false;
 		try {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Make the exclusively opened temporary file private before writing any host configuration; do not chmod the host file.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- Make the exclusively opened temporary file private before writing any host configuration; do not chmod the host file. Set the required permissions on the verified temporary rule file; failure aborts the guarded operation without exposing paths.
 			if ( ! @chmod( $temp, 0600 ) || fileowner( $temp ) !== $owner || filegroup( $temp ) !== $group ) {
 				return false;
 			}
@@ -511,11 +517,11 @@ final class ServerRules {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive, flushed local stream before atomic replacement.
 			fclose( $fp );
 			$fp = null;
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore the exact existing host file mode on the new temporary file only, immediately before atomic replacement.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- Restore the exact existing host file mode on the new temporary file only, immediately before atomic replacement. Set the required permissions on the verified temporary rule file; failure aborts the guarded operation without exposing paths.
 			if ( self::read( $path ) !== $before || ! @chmod( $temp, $mode & 0777 ) ) {
 				return false;
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-directory atomic replacement is required; WP_Filesystem_Direct::move(overwrite=true) deletes the original first and can fall back to copy.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- Same-directory atomic replacement is required; WP_Filesystem_Direct::move(overwrite=true) deletes the original first and can fall back to copy. Atomic replacement of the verified server-rule file; boolean failure is checked and recovery remains in effect without exposing paths.
 			$ok = @rename( $temp, $path );
 			return $ok && self::read( $path ) === $after;
 		} finally {
@@ -524,7 +530,7 @@ final class ServerRules {
 				fclose( $fp );
 			}
 			if ( ! $ok && is_file( $temp ) && ! is_link( $temp ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Clean only our exact temporary file; wp_delete_file applies a filter that can redirect the deletion to another path.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Clean only our exact temporary file; wp_delete_file applies a filter that can redirect the deletion to another path. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
 				@unlink( $temp );
 			}
 		}
@@ -573,7 +579,7 @@ final class ServerRules {
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || file_exists( $file ) || is_link( $file ) ) {
 			return false;
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Disposable site-route probe must exclusively create a previously nonexistent file, never overwrite a site asset.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Disposable site-route probe must exclusively create a previously nonexistent file, never overwrite a site asset. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$fp = @fopen( $file, 'xb' );
 		if ( false === $fp ) {
 			return false;
@@ -594,10 +600,10 @@ final class ServerRules {
 				continue;
 			}
 			if ( is_file( $p ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only the exact disposable file created by this request, without a path-changing deletion filter.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Delete only the exact disposable file created by this request, without a path-changing deletion filter. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
 				@unlink( $p );
 			} elseif ( is_dir( $p ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only our empty probe directory; never recursive deletion.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only our empty probe directory; never recursive deletion. Remove only the verified owned empty directory; failure follows the existing cleanup/recovery policy without exposing host paths.
 				@rmdir( $p );
 			}
 		}
@@ -789,7 +795,7 @@ final class ServerRules {
 		} elseif ( 'directory_listing' === $id ) {
 			$dir  = 'wpi-probe-' . $token;
 			$path = realpath( ABSPATH ) . '/' . $dir;
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Exclusive unique probe directory: wp_mkdir_p returns success for an existing directory, which must not be claimed for cleanup.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive unique probe directory: wp_mkdir_p returns success for an existing directory, which must not be claimed for cleanup. Create the guarded private/owned directory; failure is checked against the required directory state without exposing paths.
 			if ( ! @mkdir( $path, 0755 ) ) {
 				return null;
 			}

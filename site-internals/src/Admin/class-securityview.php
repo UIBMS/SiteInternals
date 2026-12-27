@@ -234,7 +234,7 @@ final class SecurityView {
 	 *
 	 * @param callable $icon Icon.
 	 */
-	public static function render( callable $icon ): void {
+	public static function render( callable $icon ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Retain the existing public render callback signature for backwards compatibility.
 		$allowed        = Policy::allowed();
 		$state          = $allowed ? Policy::confirmed() : Policy::blank();
 		$valid          = $allowed && Policy::valid( $state );
@@ -440,19 +440,62 @@ final class SecurityView {
 									<?php if ( 'warning' === $enforce_tone ) : ?>
 										<span class="wpi-s-badge" data-tone="warning"><?php echo esc_html( $enforce_label ); ?></span>
 									<?php else : ?>
-										<span class="wpi-s-enforce" data-live="<?php echo 'live' === $enforce_tone ? '1' : '0'; ?>"><?php if ( 'live' === $enforce_tone ) : ?><span class="wpi-s-dot" aria-hidden="true"></span><?php endif; ?><?php echo esc_html( $enforce_label ); ?></span>
+										<?php
+										echo '<span class="wpi-s-enforce" data-live="';
+										echo 'live' === $enforce_tone ? '1' : '0';
+										echo '">';
+										if ( 'live' === $enforce_tone ) :
+											echo '<span class="wpi-s-dot" aria-hidden="true"></span>';
+endif;
+										echo esc_html( $enforce_label );
+										echo "</span>\n";
+										?>
 									<?php endif; ?>
 								</div>
 								<div class="wpi-s-switch-cell">
 									<label class="wpi-opt-toggle">
-										<input role="switch" type="checkbox" id="wpi-security-<?php echo esc_attr( $id ); ?>" name="wpi_security_enabled" value="1" aria-describedby="wpi-security-help-<?php echo esc_attr( $id ); ?>" <?php checked( $on ); ?> <?php disabled( ! $available ); ?> data-security-confirmed="<?php echo esc_attr( $on ? '1' : '0' ); ?>" <?php if ( $server ) : ?>data-security-availability="<?php echo esc_attr( $server_status ); ?>"<?php endif; ?>>
+						<?php
+						echo "\t\t\t\t<input role=\"switch\" type=\"checkbox\" id=\"wpi-security-";
+						echo esc_attr( $id );
+						echo '" name="wpi_security_enabled" value="1" aria-describedby="wpi-security-help-';
+						echo esc_attr( $id );
+						echo '" ';
+						checked( $on );
+						echo ' ';
+						disabled( ! $available );
+						echo ' data-security-confirmed="';
+						echo esc_attr( $on ? '1' : '0' );
+						echo '" ';
+						if ( $server ) :
+							echo 'data-security-availability="';
+							echo esc_attr( $server_status );
+							echo '"';
+endif;
+						echo ">\n";
+						?>
 										<span class="wpi-opt-switch" aria-hidden="true"></span>
 										<span class="wpi-opt-toggle-off"><?php esc_html_e( 'Off', 'site-internals' ); ?></span>
 										<span class="wpi-opt-toggle-on"><?php esc_html_e( 'On', 'site-internals' ); ?></span>
 									</label>
-									<span data-security-switch-status class="wpi-opt-switch-status" role="status" aria-live="polite" <?php if ( '' !== $row_message ) : ?>data-tone="<?php echo esc_attr( 'saved' === $result ? ( $on ? 'active' : 'configuration' ) : 'notSaved' ); ?>"<?php endif; ?> <?php echo ( '' !== $row_message && 'saved' === $result ) ? 'data-wpi-security-success' : ''; ?>><?php if ( '' !== $row_message ) {
-										echo esc_html( 'saved' !== $result ? __( 'Not saved', 'site-internals' ) : ( 'alias_path' === $item_kind ? __( 'Path saved', 'site-internals' ) : ( $on ? __( 'Active', 'site-internals' ) : __( 'Disabled', 'site-internals' ) ) ) ); } ?></span>
-									<?php if ( $available ) : ?><noscript><button type="submit" class="wpi-s-btn"><?php esc_html_e( 'Apply', 'site-internals' ); ?></button></noscript><?php endif; ?>
+						<?php
+						echo "\t\t\t<span data-security-switch-status class=\"wpi-opt-switch-status\" role=\"status\" aria-live=\"polite\" ";
+						if ( '' !== $row_message ) :
+							echo 'data-tone="';
+							echo esc_attr( 'saved' === $result ? ( $on ? 'active' : 'configuration' ) : 'notSaved' );
+							echo '"';
+endif;
+						echo ' ';
+						echo ( '' !== $row_message && 'saved' === $result ) ? 'data-wpi-security-success' : '';
+						echo '>';
+						if ( '' !== $row_message ) {
+										echo esc_html( 'saved' !== $result ? __( 'Not saved', 'site-internals' ) : ( 'alias_path' === $item_kind ? __( 'Path saved', 'site-internals' ) : ( $on ? __( 'Active', 'site-internals' ) : __( 'Disabled', 'site-internals' ) ) ) ); }
+						echo "</span>\n\t\t\t\t\t\t\t\t\t";
+						if ( $available ) :
+							echo '<noscript><button type="submit" class="wpi-s-btn">';
+							esc_html_e( 'Apply', 'site-internals' );
+							echo '</button></noscript>';
+endif;
+						?>
 								</div>
 							</form>
 

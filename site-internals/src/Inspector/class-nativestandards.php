@@ -258,20 +258,25 @@ final class NativeStandards {
 		foreach ( $standards as $name => $standard ) {
 			// Config's CLI constructor reads argv/stdin and searches the working directory.
 			// Initialize the official Config object with its public defaults instead.
-			$reflection              = new \ReflectionClass( \PHP_CodeSniffer\Config::class );
-			$config                  = $reflection->newInstanceWithoutConstructor();
+			$reflection = new \ReflectionClass( \PHP_CodeSniffer\Config::class );
+			$config     = $reflection->newInstanceWithoutConstructor();
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
 			$config->dieOnUnknownArg = false;
 			$config->restoreDefaults();
-			$config->standards       = array( $standard );
-			$config->exclude         = array_merge( self::EXCLUDED, self::COSMETIC );
-			$config->annotations     = false;
-			$config->cache           = false;
-			$config->parallel        = 1;
-			$config->quiet           = true;
-			$config->reportWidth     = 80;
-			$config->errorSeverity   = 1;
+			$config->standards   = array( $standard );
+			$config->exclude     = array_merge( self::EXCLUDED, self::COSMETIC );
+			$config->annotations = false;
+			$config->cache       = false;
+			$config->parallel    = 1;
+			$config->quiet       = true;
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
+			$config->reportWidth = 80;
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
+			$config->errorSeverity = 1;
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
 			$config->warningSeverity = 1;
 			$rules                   = new \PHP_CodeSniffer\Ruleset( $config );
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
 			if ( ! $rules->sniffCodes || array_intersect( $config->exclude, array_keys( $rules->sniffCodes ) ) ) {
 				throw new \RuntimeException( 'Ruleset safety policy not applied' );
 			}
@@ -287,12 +292,12 @@ final class NativeStandards {
 	public static function prepare(): void {
 		$level = ob_get_level();
 		ob_start();
-        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently.
+        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
 		$errors = error_reporting();
 		$libxml = libxml_use_internal_errors( true );
 		try {
 			self::boot();} finally {
-            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Restore the host reporting level even when the upstream library throws.
+            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the host reporting level even when the upstream library throws. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
 			error_reporting( $errors );
 			libxml_clear_errors();
 			libxml_use_internal_errors( $libxml );
@@ -350,7 +355,7 @@ final class NativeStandards {
 		$is_vendor = self::is_vendor_path( $relative );
 		$level     = ob_get_level();
 		ob_start();
-        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently.
+        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
 		$errors = error_reporting();
 		$libxml = libxml_use_internal_errors( true );
 		try {
@@ -391,6 +396,7 @@ final class NativeStandards {
 								}
 								// The profiles can use different tab widths. Keep the
 								// scanner's original column and its coordinate system.
+								// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
 								$tab_width = (int) $config->tabWidth;
 								$key       = hash( 'sha256', implode( "\0", array( $line, $column, $id, $message, $type, (int) $finding['severity'], $tab_width ) ) );
 								if ( isset( $results[ $key ] ) ) {
@@ -415,7 +421,7 @@ final class NativeStandards {
 			}
 			return array_values( $results );
 		} finally {
-            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting -- Restore the host reporting level even when the upstream library throws.
+            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the host reporting level even when the upstream library throws. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
 			error_reporting( $errors );
 			libxml_clear_errors();
 			libxml_use_internal_errors( $libxml );

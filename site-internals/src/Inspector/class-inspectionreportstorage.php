@@ -31,6 +31,7 @@ final class InspectionReportStorage {
 			if ( '' === $path ) {
 				continue;
 			}
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
 			$real = @realpath( $path );
 			if ( ! is_string( $real ) || ! is_dir( $real ) ) {
 				throw new InspectionReportFailure( 'storage_report_path' );
@@ -54,6 +55,7 @@ final class InspectionReportStorage {
 		if ( '' === $path ) {
 			return null;
 		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
 		$real = @realpath( $path );
 		if ( ! is_string( $real ) || ! is_dir( $real ) ) {
 			return null;

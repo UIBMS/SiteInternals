@@ -22,6 +22,7 @@ final class LocalFilesystem {
 	 */
 	public static function stat( string $path ): ?array {
 		clearstatcache( true, $path );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 		$s = @lstat( $path );
 		return is_array( $s ) ? $s : null;}
 	/**

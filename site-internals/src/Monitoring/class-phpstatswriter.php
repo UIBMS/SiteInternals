@@ -51,13 +51,13 @@ final class PhpStatsWriter extends \wpdb {
 				return false;
 			}
 			$flags = defined( 'MYSQL_CLIENT_FLAGS' ) ? MYSQL_CLIENT_FLAGS : 0;
-            // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_real_connect -- Isolated writer lifecycle; never touch the application transaction.
+            // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_real_connect, WordPress.PHP.NoSilencedErrors.Discouraged -- Isolated writer lifecycle; never touch the application transaction. Independent optional writer connection; failure is checked and connection warnings must not disclose endpoint or credential details.
 			if ( ! @mysqli_real_connect( $handle, $host, $this->dbuser, $this->dbpassword, $this->dbname, $port, $socket, $flags ) ) {
 				return false;
 			}
 			// Fresh sessions can have a server-configured autocommit default.
 			// Set it on this private connection only; never on global wpdb.
-            // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_autocommit -- Isolated writer lifecycle; never touch the application transaction.
+            // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_autocommit, WordPress.PHP.NoSilencedErrors.Discouraged -- Isolated writer lifecycle; never touch the application transaction. Independent optional writer transaction mode; failure prevents writes and must not emit database connection details.
 			if ( ! @mysqli_autocommit( $handle, true ) ) {
 				return false;
 			}
@@ -71,7 +71,7 @@ final class PhpStatsWriter extends \wpdb {
 		} finally {
 			if ( null !== $handle ) {
 				try {
-                    // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_close -- Isolated writer lifecycle; never touch the application transaction.
+                    // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_close, WordPress.PHP.NoSilencedErrors.Discouraged -- Isolated writer lifecycle; never touch the application transaction. Release the isolated writer connection after completion; cleanup warnings must not disclose connection details.
 					@mysqli_close( $handle );
 				} catch ( \Throwable $e ) {
 					/* Non-fatal fallback; keep caller resilient. */ unset( $e );

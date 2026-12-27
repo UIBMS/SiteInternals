@@ -94,6 +94,7 @@ final class Collector {
 			throw new \RuntimeException( 'Scheduled collection restricted' );
 		}
 		$registry = new Registry();
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic profile identifier used for dispatch.
 		if ( 'wordpress' === $profile ) {
 			require_once dirname( __DIR__ ) . '/Diagnostics/class-coreaudit.php';
 		}
@@ -104,6 +105,7 @@ final class Collector {
 			require_once dirname( __DIR__ ) . '/Diagnostics/class-runtimediagnostics.php';
 		}
 		foreach ( State::PROFILES[ $profile ] as $id ) {
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic profile identifier used for dispatch.
 			if ( 'wordpress' === $profile ) {
 				$check = new ScheduledCoreCheck( $id, $grant );
 			} elseif ( 'database' === $profile ) {

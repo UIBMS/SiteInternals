@@ -60,6 +60,7 @@ final class RuntimeDiagnostics implements Check {
 			return function_exists( 'extension_loaded' ); }
 		if ( in_array( $this->id, array( 'runtime.memory', 'runtime.request_limits' ), true ) ) {
 			return function_exists( 'ini_get' ); }
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable persisted runtime diagnostic ID, not user-facing WordPress prose.
 		if ( 'runtime.wordpress' === $this->id ) {
 			return function_exists( 'wp_get_wp_version' ) || function_exists( 'get_bloginfo' ); }
 		return 'runtime.database_advisor' !== $this->id || is_object( $this->db );
@@ -157,6 +158,7 @@ final class RuntimeDiagnostics implements Check {
 				self::add( $data, 'execution_seconds', self::seconds( ini_get( 'max_execution_time' ) ) );
 				self::add( $data, 'input_variables', self::seconds( ini_get( 'max_input_vars' ) ) );
 				return $this->result( count( $data ) === 4 ? 'information' : 'not_verified', count( $data ) === 4 ? 'runtime_request_limits_observed' : 'runtime_limit_unknown', $data );
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable persisted runtime diagnostic ID, not user-facing WordPress prose.
 			case 'runtime.wordpress':
 				$v = function_exists( 'wp_get_wp_version' ) ? wp_get_wp_version() : get_bloginfo( 'version' );
 				if ( ! is_string( $v ) || ! preg_match( '/\A(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?\z/D', $v, $p ) ) {

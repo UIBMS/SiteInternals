@@ -80,6 +80,7 @@ final class InspectionScratch {
 	 */
 	public static function reset_directory( string $path, bool $listed = false ): ?string {
 		clearstatcache( true, $path );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 		$stat = @lstat( $path );
 		if ( false === $stat ) {
 			if ( ! $listed && ! file_exists( $path ) && ! is_link( $path ) ) {
@@ -104,11 +105,12 @@ final class InspectionScratch {
 	public static function directory( string $path, bool $create = true ): string {
 		clearstatcache( true, $path );
 		if ( ! file_exists( $path ) && ! is_link( $path ) && $create ) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create the private local directory atomically with mode 0700 before validating it.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Create the private local directory atomically with mode 0700 before validating it. Create the guarded private/owned directory; failure is checked against the required directory state without exposing paths.
 			if ( ! @mkdir( $path, 0700 ) && ! is_dir( $path ) ) {
 				throw new \RuntimeException( 'Private directory unavailable' );
 			}
 		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 		$stat = @lstat( $path );
 		$real = realpath( $path );
 		if ( ! $stat || ( $stat['mode'] & 0170000 ) !== 0040000 || is_link( $path ) || ! is_string( $real ) || self::canonical( $real ) !== self::canonical( $path ) ||
@@ -130,13 +132,14 @@ final class InspectionScratch {
 	 */
 	public static function open( string $path, bool $create, bool $write = true, bool $exclusive = false ) {
 		clearstatcache( true, $path );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 		$stat = @lstat( $path );
 		if ( false === $stat ) {
 			if ( ! $create || ! $write || is_link( $path ) ) {
 				throw new \RuntimeException( 'Missing private file' );
 			}
 			$old = umask( 0077 );try {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 				$handle = @fopen( $path, 'x+b' );} finally {
 				umask( $old );}
 		} else {
@@ -147,7 +150,7 @@ final class InspectionScratch {
 				( DIRECTORY_SEPARATOR !== '\\' && ( $stat['mode'] & 0077 ) !== 0 ) ) {
 				throw new \RuntimeException( 'Unsafe private file' );
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 			$handle = @fopen( $path, $write ? 'r+b' : 'rb' );
 		}
 		if ( ! is_resource( $handle ) ) {
@@ -155,6 +158,7 @@ final class InspectionScratch {
 		}
 		$actual = fstat( $handle );
 		clearstatcache( true, $path );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 		$current = @lstat( $path );
 		if ( ! $actual || ! $current || ( $current['mode'] & 0170000 ) !== 0100000 || 1 !== $current['nlink'] || ( DIRECTORY_SEPARATOR !== '\\' && ( $current['mode'] & 0077 ) !== 0 ) ||
 			$actual['dev'] !== $current['dev'] || $actual['ino'] !== $current['ino'] || is_link( $path ) ) {

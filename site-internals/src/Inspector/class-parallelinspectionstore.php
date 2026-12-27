@@ -1034,6 +1034,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			try {
 				$root = InspectionScratch::root( $this->site_scope, false );
 				if ( null !== $root ) {
+					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
 					$entries = @scandir( $root );
 					if ( ! is_array( $entries ) ) {
 						throw new \RuntimeException( 'Private reset unavailable' );
@@ -1074,7 +1075,8 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 						continue;
 					}
 					$seen[ $report_root ] = true;
-					$entries              = @scandir( $report_root );
+					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
+					$entries = @scandir( $report_root );
 					if ( ! is_array( $entries ) ) {
 						throw new \RuntimeException( 'Private reset unavailable' );
 					}

@@ -259,15 +259,21 @@ final class AutoloadView {
 					?>
 						</small></div>
 				<div><small><?php self::e( __( 'Stored payload', 'site-internals' ) ); ?></small><strong><?php self::e( size_format( $item['bytes'], 1 ) ); ?></strong></div>
-				<div><small><?php self::e( __( 'Autoload', 'site-internals' ) ); ?></small><strong><?php self::e(
-					TextCatalog::get(
-						array(
-							'enabled'  => 'Enabled',
-							'disabled' => 'Disabled',
-							'unknown'  => 'Unknown',
-						)[ $item['status'] ]
-					)
-				); ?></strong>
+			<?php
+			echo "\t<div><small>";
+			self::e( __( 'Autoload', 'site-internals' ) );
+			echo '</small><strong>';
+			self::e(
+				TextCatalog::get(
+					array(
+						'enabled'  => 'Enabled',
+						'disabled' => 'Disabled',
+						'unknown'  => 'Unknown',
+					)[ $item['status'] ]
+				)
+			);
+			echo "</strong>\n";
+			?>
 					<?php
 					if ( '' !== $item['flag'] ) :
 						?>

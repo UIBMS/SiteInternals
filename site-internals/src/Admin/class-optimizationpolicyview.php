@@ -189,7 +189,7 @@ final class OptimizationPolicyView {
 	 *
 	 * @param callable $icon Icon.
 	 */
-	public static function render( callable $icon ): void {
+	public static function render( callable $icon ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Retain the existing public render callback signature for backwards compatibility.
 		$section        = 'core';
 		$all            = Policy::read();
 		$config         = $all[ $section ];
@@ -273,7 +273,16 @@ final class OptimizationPolicyView {
 				</div>
 				<div class="wpi-o-kpi">
 					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Autosave', 'site-internals' ); ?></div>
-					<div class="wpi-o-kpi-val"><?php if ( '' !== $autosave_val ) : ?><?php echo esc_html( $autosave_val ); ?><small>s</small><?php else : ?><?php esc_html_e( 'Default', 'site-internals' ); ?><?php endif; ?></div>
+		<?php
+		echo "\t\t\t<div class=\"wpi-o-kpi-val\">";
+		if ( '' !== $autosave_val ) :
+			echo esc_html( $autosave_val );
+			echo '<small>s</small>';
+else :
+	esc_html_e( 'Default', 'site-internals' );
+endif;
+echo "</div>\n";
+?>
 				</div>
 			</div>
 
@@ -384,8 +393,26 @@ final class OptimizationPolicyView {
 									<?php endif; ?>
 								</div>
 								<div class="wpi-o-switch-cell">
-									<label class="wpi-opt-toggle"><input role="switch" <?php if ( Policy::needs_page( $section, array( $id => '1' ) ) ) :
-										?>data-opt-scope-required<?php endif; ?> type="checkbox" id="wpi-policy-<?php echo esc_attr( $id ); ?>" name="wpi_policy_enabled[<?php echo esc_attr( $id ); ?>]" value="1" aria-describedby="wpi-policy-help-<?php echo esc_attr( $id ); ?>"<?php checked( $on ); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e( 'Off', 'site-internals' ); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e( 'On', 'site-internals' ); ?></span></label>
+							<?php
+							echo "\t\t<label class=\"wpi-opt-toggle\"><input role=\"switch\" ";
+							if ( Policy::needs_page( $section, array( $id => '1' ) ) ) :
+
+								echo 'data-opt-scope-required';
+endif;
+							echo ' type="checkbox" id="wpi-policy-';
+							echo esc_attr( $id );
+							echo '" name="wpi_policy_enabled[';
+							echo esc_attr( $id );
+							echo ']" value="1" aria-describedby="wpi-policy-help-';
+							echo esc_attr( $id );
+							echo '"';
+							checked( $on );
+							echo '><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off">';
+							esc_html_e( 'Off', 'site-internals' );
+							echo '</span><span class="wpi-opt-toggle-on">';
+							esc_html_e( 'On', 'site-internals' );
+							echo "</span></label>\n";
+							?>
 									<span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span>
 								</div>
 							</div>

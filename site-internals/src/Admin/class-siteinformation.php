@@ -966,6 +966,7 @@ final class SiteInformation {
 	private static function icon( string $id ): void {
 		echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 		switch ( is_string( $id ) ? $id : '' ) {
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category used for dispatch.
 			case 'wordpress':
 				echo '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>';
 				break;

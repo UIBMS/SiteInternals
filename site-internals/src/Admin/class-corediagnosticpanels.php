@@ -199,10 +199,10 @@ endforeach;
 	/**
 	 * Vulnerabilities.
 	 *
-	 * @param array    $finding Finding.
-	 * @param array    $e E.
-	 * @param array    $rows Rows.
-	 * @param array    $state State.
+	 * @param array $finding Finding.
+	 * @param array $e E.
+	 * @param array $rows Rows.
+	 * @param array $state State.
 	 * @return bool
 	 */
 	private static function vulnerabilities( array $finding, array $e, array $rows, array $state ): bool {

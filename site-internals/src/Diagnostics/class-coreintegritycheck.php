@@ -122,7 +122,7 @@ final class CoreIntegrityCheck implements Check {
 				++$unavailable;
 				continue;
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The integrity check needs a bounded stream and metadata from the opened descriptor; WP_Filesystem::get_contents() would buffer the whole file.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- The integrity check needs a bounded stream and metadata from the opened descriptor; WP_Filesystem::get_contents() would buffer the whole file. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 			$handle = @fopen( $resolved, 'rb' );
 			if ( ! $handle ) {
 				++$unavailable;

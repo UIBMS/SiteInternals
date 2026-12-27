@@ -254,23 +254,32 @@ final class PhpPerformance {
 		<article class="wpi-result php-record" data-php-check="<?php echo esc_html( $id ); ?>">
 			<div class="record-head"><h3><?php echo esc_html( RuntimeText::title( $id ) ); ?></h3><?php $status( $r ); ?></div>
 			<p class="muted"><?php echo esc_html( sprintf( TextCatalog::get( 'Recorded %s · PHP runtime' ), DateDisplay::format( $r['measured_at'] ) ) ); ?></p>
-			<?php if ( 'runtime.extensions' === $id ) :
+		<?php
+		echo "\t";
+		if ( 'runtime.extensions' === $id ) :
 				$e = json_decode( $r['evidence'], true );
-				?>
+
+			?>
 				<div class="wpi-php-ext-grid">
-				<?php foreach ( \UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics::EXTENSIONS as $name ) :
-					$state = $e[ $name ] ?? null;
-					$tone  = true === $state ? 'success' : ( false === $state ? 'danger' : 'muted' );
-					$label = true === $state ? __( 'Loaded', 'site-internals' ) : ( false === $state ? __( 'Not loaded', 'site-internals' ) : __( 'Not verified', 'site-internals' ) );
-					?>
+			<?php
+			echo "\t";
+			foreach ( \UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics::EXTENSIONS as $name ) :
+				$state = $e[ $name ] ?? null;
+				$tone  = true === $state ? 'success' : ( false === $state ? 'danger' : 'muted' );
+				$label = true === $state ? __( 'Loaded', 'site-internals' ) : ( false === $state ? __( 'Not loaded', 'site-internals' ) : __( 'Not verified', 'site-internals' ) );
+
+				?>
 					<div class="wpi-php-ext-chip" data-evidence-key="<?php echo esc_attr( $name ); ?>" data-tone="<?php echo esc_attr( $tone ); ?>" title="<?php echo esc_attr( $label ); ?>"><span class="wpi-php-ext-name"><?php echo esc_html( $name ); ?></span><span class="wpi-php-ext-dot" aria-label="<?php echo esc_attr( $label ); ?>"></span></div>
 				<?php endforeach; ?>
 				</div>
 			<?php elseif ( $rows ) : ?>
 				<div class="wpi-php-cards">
-				<?php foreach ( $rows as $row ) :
+				<?php
+				echo '';
+				foreach ( $rows as $row ) :
 					$val  = self::format_unit_value( $row, $r['evidence'] );
 					$mono = in_array( $row[4], array( 'php_version_id', 'php_memory_bytes', 'wp_memory_bytes', 'wp_max_memory_bytes', 'upload_bytes', 'post_bytes', 'execution_seconds', 'input_variables', 'wp_version', 'version' ), true );
+
 					?>
 					<details class="wpi-php-mcard" data-evidence-key="<?php echo esc_attr( $row[4] ); ?>">
 						<summary>
@@ -378,7 +387,13 @@ final class PhpPerformance {
 				?>
 <details class="panel disclosure" id="<?php echo esc_html( 'wpi-php-' . $key ); ?>" open><summary>
 				<?php self::group_icon( $key ); ?><span class="disclosure-title"><?php echo esc_html( TextCatalog::get( $group[0] ) ); ?></span><span class="disclosure-summary wpi-php-pill" data-tone="muted"><?php echo esc_html( self::summary( $group[1], $records ) ); ?></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body">
-				<?php foreach ( $group[1] as $id ) { self::record( $id, $records, $status, $explain );} ?></div></details><?php endforeach; ?>
+				<?php
+				echo '';
+				foreach ( $group[1] as $id ) {
+					self::record( $id, $records, $status, $explain );}
+				echo '</div></details>';
+endforeach;
+			?>
 		</div>
 
 		<div class="diagnostics wpi-php-tab-panel" data-php-tab="advisor" data-php-tab-hidden="1">
@@ -397,27 +412,35 @@ final class PhpPerformance {
 				<div class="panel wpi-php-lifecycle-card" data-tone="<?php echo esc_attr( isset( $records['runtime.database_advisor'] ) ? $db_tone : 'muted' ); ?>">
 					<div class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'Database lifecycle', 'site-internals' ); ?></span><span class="wpi-php-pill" data-tone="<?php echo esc_attr( isset( $records['runtime.database_advisor'] ) ? $db_tone : 'muted' ); ?>"><?php echo esc_html( isset( $records['runtime.database_advisor'] ) ? self::status_text( $records['runtime.database_advisor']['status'] ) : __( 'Not checked', 'site-internals' ) ); ?></span></div>
 					<strong class="wpi-php-kpi-value" data-mono="1"><?php echo esc_html( $db_label ); ?></strong>
-					<small class="wpi-php-kpi-sub"><?php echo esc_html(
-						isset( $db_ev['community_end'] ) ? sprintf(
+		<?php
+		echo "\t\t\t<small class=\"wpi-php-kpi-sub\">";
+		echo esc_html(
+			isset( $db_ev['community_end'] ) ? sprintf(
 						/* translators: %s: community maintenance end date. */
-							__( 'Community maintenance until %s', 'site-internals' ),
-							DateDisplay::calendar( (int) $db_ev['community_end'] )
-						) : __( 'Run PHP diagnostics to check database lifecycle.', 'site-internals' )
-					); ?></small>
+				__( 'Community maintenance until %s', 'site-internals' ),
+				DateDisplay::calendar( (int) $db_ev['community_end'] )
+			) : __( 'Run PHP diagnostics to check database lifecycle.', 'site-internals' )
+		);
+		echo "</small>\n";
+		?>
 				</div>
 			</div>
 			<?php $adv = self::GROUPS['advisor']; ?>
 			<details class="panel disclosure" id="wpi-php-advisor" open><summary>
 				<?php self::group_icon( 'advisor' ); ?><span class="disclosure-title"><?php echo esc_html( TextCatalog::get( $adv[0] ) ); ?></span><span class="disclosure-summary wpi-php-pill" data-tone="muted"><?php echo esc_html( self::summary( $adv[1], $records ) ); ?></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body">
-				<?php foreach ( $adv[1] as $id ) {
-					self::record( $id, $records, $status, $explain ); } ?>
+		<?php
+		echo "\t\t";
+		foreach ( $adv[1] as $id ) {
+					self::record( $id, $records, $status, $explain ); }
+		?>
 				<ol class="wpi-upgrade-steps wpi-php-steps">
 					<li><?php esc_html_e( 'Confirm supported PHP and database versions with your host, including any vendor security backports.', 'site-internals' ); ?></li>
 					<li><?php esc_html_e( 'Back up your files and database and confirm that you can restore them.', 'site-internals' ); ?></li>
 					<li><?php esc_html_e( 'Test compatible WordPress, plugin and theme updates on a staging copy, then test one runtime upgrade at a time.', 'site-internals' ); ?></li>
 					<li><?php esc_html_e( 'Verify key website functions, administration, errors and performance before applying the tested change to production. Keep a rollback plan.', 'site-internals' ); ?></li>
 				</ol>
-				<p class="wpi-muted"><?php
+		<?php
+		echo "\t\t<p class=\"wpi-muted\">";
 				echo esc_html(
 					sprintf(
 						/* translators: %1$s: reference review date; %2$d: validity window in days. */
@@ -426,7 +449,9 @@ final class PhpPerformance {
 						\UIBMS\WPInternals\Diagnostics\Lifecycle::VALID_DAYS
 					)
 				);
-										?></p>
+
+		echo "</p>\n";
+		?>
 				<p class="cluster"><a href="https://www.php.net/supported-versions.php"><?php esc_html_e( 'PHP support dates', 'site-internals' ); ?></a><a href="https://wordpress.org/about/requirements/"><?php esc_html_e( 'WordPress requirements', 'site-internals' ); ?></a><a href="https://mariadb.org/about/"><?php esc_html_e( 'MariaDB maintenance', 'site-internals' ); ?></a><a href="https://make.wordpress.org/hosting/handbook/server-environment/"><?php esc_html_e( 'Hosting Handbook', 'site-internals' ); ?></a></p>
 			</div></details>
 
@@ -462,6 +487,7 @@ final class PhpPerformance {
 			case 'extensions':
 				echo '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>';
 				break;
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category used for dispatch.
 			case 'wordpress':
 				echo '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
 				break;

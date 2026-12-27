@@ -482,7 +482,7 @@ final class CacheServices {
 		if ( $left <= 0 ) {
 			throw new \RuntimeException( 'timeout' );
 		}
-		if ( ! @stream_set_timeout( $stream, (int) $left, (int) ( ( $left - floor( $left ) ) * 1000000 ) ) ) {
+		if ( ! stream_set_timeout( $stream, (int) $left, (int) ( ( $left - floor( $left ) ) * 1000000 ) ) ) {
 			throw new \RuntimeException( 'timeout' );
 		}
 	}
@@ -498,7 +498,7 @@ final class CacheServices {
 		for ( $offset = 0, $size = strlen( $wire );$offset < $size; ) {
 			self::remaining( $stream, $deadline );
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes a bounded protocol frame to a network socket; WP_Filesystem is not a socket API.
-			$n = @fwrite( $stream, substr( $wire, $offset ) );
+			$n = fwrite( $stream, substr( $wire, $offset ) );
 			if ( ! is_int( $n ) || $n <= 0 ) {
 				throw new \RuntimeException( 'write' );
 			}
@@ -516,7 +516,7 @@ final class CacheServices {
 	 */
 	private static function line( $stream, float $deadline, int $max = 1024 ): string {
 		self::remaining( $stream, $deadline );
-		$line = @fgets( $stream, $max + 1 );
+		$line = fgets( $stream, $max + 1 );
 		if ( ! is_string( $line ) || substr( $line, -2 ) !== "\r\n" || strlen( $line ) > $max ) {
 			$meta = stream_get_meta_data( $stream );
 			throw new \RuntimeException( ! empty( $meta['timed_out'] ) ? 'timeout' : 'reply' );
@@ -538,7 +538,7 @@ final class CacheServices {
 		while ( $buf_len < $size ) {
 			self::remaining( $stream, $deadline );
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads at most 4 KiB from a network socket; WP_Filesystem is not a socket API.
-			$part = @fread( $stream, min( 4096, $size - $buf_len ) );
+			$part = fread( $stream, min( 4096, $size - $buf_len ) );
 			if ( ! is_string( $part ) || '' === $part ) {
 				$meta = stream_get_meta_data( $stream );
 				throw new \RuntimeException( ! empty( $meta['timed_out'] ) ? 'timeout' : 'reply' );
@@ -735,7 +735,7 @@ final class CacheServices {
 				);
 			}
 			$context = stream_context_create( $opts );
-			$stream  = @stream_socket_client( $ep['address'], $errno, $error, max( .001, $deadline - microtime( true ) ), STREAM_CLIENT_CONNECT, $context );
+			$stream  = stream_socket_client( $ep['address'], $errno, $error, max( .001, $deadline - microtime( true ) ), STREAM_CLIENT_CONNECT, $context );
 			if ( ! is_resource( $stream ) ) {
 				$result['reason'] = 'connect_failed';
 				return $result;}
@@ -802,7 +802,7 @@ final class CacheServices {
 		} finally {
 			if ( is_resource( $stream ) ) {
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes a network socket; WP_Filesystem is not a socket API.
-				@fclose( $stream );
+				fclose( $stream );
 			}
 			restore_error_handler();
 		}

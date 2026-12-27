@@ -255,6 +255,7 @@ final class CoreFunctionCheck implements Check {
 			return $this->result( 'not_verified', 'function_test_fixture_unverified', array(), $start );
 		}
 		// Keep a failed stat distinct from a genuinely small fixture.
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded file-size probe; false is treated as unavailable, and a denied path must not enter PHP output.
 		$bytes = @filesize( $file );
 		if ( ! is_int( $bytes ) || $bytes < 1 || $bytes > 4096 ) {
 			return $this->result( 'not_verified', 'function_test_fixture_unverified', array(), $start );

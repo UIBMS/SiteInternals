@@ -74,7 +74,7 @@ final class Runtime {
 			add_filter( 'option_users_can_register', '__return_zero', PHP_INT_MAX );
 		}
 		if ( isset( $rules['debug'] ) && function_exists( 'ini_set' ) ) {
-            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.IniDirectiveDisplay_errors, Squiz.PHP.DiscouragedFunctions.Discouraged -- Explicit opt-in hardening only disables public error display after bootstrap; never enables reporting or changes logging.
+            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.IniDirectiveDisplay_errors, Squiz.PHP.DiscouragedFunctions.Discouraged, WordPress.PHP.IniSet.display_errors_Disallowed -- Explicit opt-in hardening only disables public error display after bootstrap; never enables reporting or changes logging. Explicit opt-in hardening only disables public PHP error display after bootstrap; WP_DEBUG_DISPLAY is immutable at this stage and logging is unchanged.
 			ini_set( 'display_errors', '0' );
 		}
 		if ( isset( $rules['admin_https'] ) && strpos( (string) get_option( 'siteurl' ), 'https://' ) === 0 ) {
@@ -159,6 +159,7 @@ final class Runtime {
 			if ( ( $GLOBALS['pagenow'] ?? '' ) === 'wp-login.php' ) {
 				return;
 			}
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Virtual login alias must supply the native wp-login.php script context before requiring core; this is restricted to the verified alias route.
 			$GLOBALS['pagenow'] = 'wp-login.php';
 			// Core login-header/footer functions expect these native script variables globally.
 			global $error, $interim_login, $action, $user_login;

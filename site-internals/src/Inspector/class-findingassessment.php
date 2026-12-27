@@ -75,6 +75,7 @@ final class FindingAssessment {
 			return 'php_validation';
 		}
 		if ( preg_match( '/^WordPress\.WP\.Deprecated/i', $code ) ) {
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable assessment category identifier; case is part of the stored/result contract.
 			return 'wordpress';
 		}
 		if ( preg_match( '/PHPCompatibility|RemovedFunction|RemovedExtension|NewPHP|^Generic\.PHP\.[^.]*Deprecated|^Squiz\.PHP\.DiscouragedFunctions/i', $code ) ) {
@@ -96,6 +97,7 @@ final class FindingAssessment {
 		if ( preg_match( '/^UIBMS\.PHP\.|Maintainability|Complexity|Nesting|FunctionLength|Undefined|VariableAnalysis|DuplicateArrayKey|Unreachable|Invalid.*(Type|Return)|SyntaxError|DeadCode|DiscourageGoto/i', $code ) ) {
 			return 'maintainability';
 		}
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable assessment category identifier; case is part of the stored/result contract.
 		return 'wordpress';
 	}
 
@@ -305,6 +307,7 @@ final class FindingAssessment {
 		if ( in_array( $row['code'], array( 'UIBMS.PHP.Syntax', 'UIBMS.PHP.DuplicateArrayKey' ), true ) ) {
 			return true;
 		}
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable assessment category identifier; case is part of the stored/result contract.
 		if ( 'wordpress' === $category && in_array( $row['code'], array( 'WordPress.WP.I18n.MissingArg', 'WordPress.WP.I18n.TextDomainMismatch', 'WordPress.WP.I18n.NonSingularStringLiteralText' ), true ) ) {
 			return true;
 		}

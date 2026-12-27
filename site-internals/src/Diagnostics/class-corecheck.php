@@ -74,6 +74,7 @@ final class CoreCheck implements Check {
 	 * @return Finding
 	 */
 	private function result( string $status, string $code, array $evidence, string $confidence = 'high' ): Finding {
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category, not user-facing prose.
 		return new Finding( $this->id, $status, $code, 'wordpress', 'site', $confidence, $evidence );
 	}
 
