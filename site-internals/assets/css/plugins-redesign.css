@@ -1185,10 +1185,10 @@
         table-layout: fixed;
     }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-table thead th:first-child {
-        inline-size: 185px;
+        inline-size: 210px;
     }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-table thead th:last-child {
-        inline-size: 170px;
+        inline-size: 215px;
     }
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-table th,
@@ -1246,7 +1246,7 @@
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-workspace .wpi-inspect-justification {
     display: block;
-    margin-block-start: .28rem;
+    margin-block: .22rem .3rem;
     padding: .28rem .5rem;
     font-size: .72rem;
     line-height: 1.4;
