@@ -1,5 +1,14 @@
 <?php
-if (!function_exists('wp_json_encode')) { function wp_json_encode($data, $options = 0, $depth = 512) { return json_encode($data, $options, $depth); } }
+// Model WordPress's retry with sanitized UTF-8 rather than a strict PHP alias.
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data, $options = 0, $depth = 512 ) {
+		$json = json_encode( $data, $options, $depth );
+		if ( false === $json && JSON_ERROR_UTF8 === json_last_error() ) {
+			return json_encode( $data, $options | JSON_INVALID_UTF8_SUBSTITUTE, $depth );
+		}
+		return $json;
+	}
+}
 /**
  * Isolated JSONL integrity, large-volume and relocation regression.
  * No WordPress site or database is used.
@@ -53,6 +62,7 @@ try {
 	$invalid['line'] = 2;
 	$invalid['message'] = "Invalid byte: \xFF";
 	$invalid['evidence'][0]['message'] = "\xFE original evidence";
+	verify_report( is_string( wp_json_encode( $invalid ) ), 'WordPress-style fallback fixture did not repair UTF-8' );
 	commit_rows( $report, $job, array( $large, $invalid ) );
 	$report->close();
 	$report = new InspectionJsonlReport( $roots[0], $job );

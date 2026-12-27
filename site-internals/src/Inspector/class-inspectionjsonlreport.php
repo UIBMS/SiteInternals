@@ -222,8 +222,8 @@ throw $e;
             throw new InspectionReportFailure( 'storage_report_data' );
         }
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON error status is needed to preserve invalid UTF-8 bytes before substitution.
-        $encoded = wp_json_encode( $row, $flags );
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- WordPress retries with sanitized data; strict native encoding detects damaged UTF-8 before original evidence bytes are lost.
+        $encoded = json_encode( $row, $flags );
         if ( false === $encoded && JSON_ERROR_UTF8 === json_last_error() ) {
             if ( is_string( $row['message'] ?? null ) && 1 !== preg_match( '//u', $row['message'] ) ) {
                 // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Preserve the exact non-UTF-8 diagnostic bytes as inert report evidence.
@@ -236,7 +236,6 @@ throw $e;
                 }
             }
             $row['encoding_repaired'] = true;
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Encode with native invalid UTF-8 substitution after preserving the original diagnostic bytes.
             $encoded = wp_json_encode( $row, $flags | JSON_INVALID_UTF8_SUBSTITUTE );
         }
         if ( ! is_string( $encoded ) ) {
