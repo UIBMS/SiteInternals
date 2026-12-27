@@ -132,7 +132,11 @@ final class Source_Context {
 	 * @var array
 	 */
 	private $dependencies = array();
-	/** @var Database_Proof|null Lazily indexed database evidence. */
+	/**
+	 * Lazily indexed database evidence.
+	 *
+	 * @var Database_Proof|null
+	 */
 	private $database_proof;
 
 	/**
@@ -1145,7 +1149,7 @@ final class Source_Context {
 			return null;
 		}
 		// Use the closing delimiter of the inner call's own parenthesis.
-		$open = $decode['start'] + ( '\\' === ( $this->parts[ $decode['start'] ] ?? '' ) ? 2 : 1 );
+		$open       = $decode['start'] + ( '\\' === ( $this->parts[ $decode['start'] ] ?? '' ) ? 2 : 1 );
 		$decode_end = $this->matching( $open );
 		if ( $decode_end <= $open ) {
 			return null;

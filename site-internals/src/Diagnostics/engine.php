@@ -7,8 +7,8 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
-if (!defined( 'ABSPATH' )) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
 require_once __DIR__ . '/interface-check.php';

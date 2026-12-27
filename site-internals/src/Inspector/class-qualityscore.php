@@ -17,9 +17,9 @@ require_once __DIR__ . '/class-php-compatibility.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore {
 
-	const MODEL                  = '4.1';
-	const SIZE_BASELINE_LINES    = 1000;
-	const MIN_RATED_WEIGHT       = 90;
+	const MODEL               = '4.1';
+	const SIZE_BASELINE_LINES = 1000;
+	const MIN_RATED_WEIGHT    = 90;
 	// Half-point units retained for methodology display; internal math uses centi-points (100 = 1 point).
 	const REVIEW_UNITS           = array(
 		'critical'      => 20,
@@ -194,10 +194,10 @@ final class QualityScore {
 				if ( isset( $q['vendor_counts'][ $level ] ) ) {
 					++$q['vendor_counts'][ $level ];
 				}
-				$v_rule_key                       = $category . '|' . ( '' !== $code ? $code : $level );
-				$v_occurrence                     = ( $q['vendor_rule_counts'][ $v_rule_key ] ?? 0 ) + 1;
+				$v_rule_key                             = $category . '|' . ( '' !== $code ? $code : $level );
+				$v_occurrence                           = ( $q['vendor_rule_counts'][ $v_rule_key ] ?? 0 ) + 1;
 				$q['vendor_rule_counts'][ $v_rule_key ] = $v_occurrence;
-				$v_percent                        = self::repetition_percent( $v_occurrence );
+				$v_percent                              = self::repetition_percent( $v_occurrence );
 				if ( 'review' === $status ) {
 					if ( 'security' === $category && 'critical' === $level ) {
 						$q['vendor_cap'] = min( self::CRITICAL_REVIEW_CAP, $q['vendor_cap'] );
@@ -210,7 +210,7 @@ final class QualityScore {
 				} elseif ( 'confirmed' === $status ) {
 					$v_base_cp = self::DEDUCTIONS[ $level ] * 100;
 					if ( 'security' === $category && in_array( $level, array( 'critical', 'high' ), true ) ) {
-						$v_strict_pct        = 'critical' === $level ? 100 : $v_percent;
+						$v_strict_pct          = 'critical' === $level ? 100 : $v_percent;
 						$q['vendor_strict_cp'] = min( 10000, $q['vendor_strict_cp'] + intdiv( $v_base_cp * $v_strict_pct, 100 ) );
 						$q['vendor_cap']       = min( 'critical' === $level ? self::CRITICAL_CONFIRMED_CAP : self::HIGH_CONFIRMED_CAP, $q['vendor_cap'] );
 					} else {
@@ -287,11 +287,11 @@ final class QualityScore {
 	 * @return array
 	 */
 	public static function finish( array $job, int $now ): array {
-		$q          = $job['quality'] ?? null;
-		$files      = $job['php_files'];
-		$discovered = $job['php_discovered'] ?? ( $files + $job['skipped'] );
-		$parsed     = max( 0, $files - ( $q['syntax'] ?? 0 ) );
-		$partial    = ! $q || $job['skipped'] || $job['unsafe'] || ! $files || $files !== $discovered;
+		$q                 = $job['quality'] ?? null;
+		$files             = $job['php_files'];
+		$discovered        = $job['php_discovered'] ?? ( $files + $job['skipped'] );
+		$parsed            = max( 0, $files - ( $q['syntax'] ?? 0 ) );
+		$partial           = ! $q || $job['skipped'] || $job['unsafe'] || ! $files || $files !== $discovered;
 		$sum               = 0;
 		$weights           = 0;
 		$marks             = array();
@@ -336,7 +336,7 @@ final class QualityScore {
 			'moderate'      => 0,
 			'low'           => 0,
 		);
-		$grade = self::grade( $score );
+		$grade         = self::grade( $score );
 		// A failed parser check is still an evaluated check, but the other three
 		// complete static families were not run for that file.
 		$coverage      = $discovered > 0 && ! $job['unsafe'] ? (int) round( 100 * ( $files + ( count( self::EVALUATED ) - 1 ) * $parsed ) / ( count( self::FAMILIES ) * $discovered ) ) : null;
