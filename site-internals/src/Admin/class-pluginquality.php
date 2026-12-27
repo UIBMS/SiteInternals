@@ -331,9 +331,7 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
             $php_range=$php_min.'–'.$php_max;
         }
         $syntax_ok=$r && !$stale && empty( $r['syntax'] ) && empty( $r['partial'] );
-        $cov_summary=$r && is_int( $r['coverage']??null )
-            ?sprintf( /* translators: %d: static coverage percentage. */ __( 'Coverage & limits · %d%% static coverage','site-internals' ),(int) $r['coverage'] )
-            :__( 'Coverage & limits','site-internals' );
+        $cov_summary=__( 'Scan scope & limits','site-internals' );
         ?>
         <section class="wpi-quality" data-wpi-quality <?php if (!$r) { echo 'hidden'; } ?>>
             <div class="wpi-p-qgrid">
@@ -384,8 +382,32 @@ $notes[]=__( 'Static rating only; review deductions reflect uncertainty, not con
                     <div class="wpi-p-qfooter">
                         <details class="wpi-p-qlimits">
                             <summary><?php echo esc_html( $cov_summary ); ?></summary>
-                            <p class="wpi-muted" data-quality-coverage><?php echo esc_html( $display['coverage']??'' ); ?></p>
-                            <p class="wpi-muted" data-quality-notice <?php if (empty( $display['notice'] )) { echo 'hidden'; } ?>><?php echo esc_html( $display['notice']??'' ); ?></p>
+                            <div class="wpi-p-scope-list">
+                                <div>
+                                    <strong><?php esc_html_e( 'Checked','site-internals' ); ?></strong>
+                                    <span>
+                                        <?php
+                                        if ( $r ) {
+                                            $fc = is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'partial','site-internals' );
+                                            /* translators: 1: PHP file coverage, 2: file count, 3: PHP version range. */
+                                            echo esc_html( sprintf( __( '%1$s of PHP files (%2$s files) — syntax, WordPress coding standards, Plugin Check rules, targeted context checks, and declared PHP compatibility (%3$s).','site-internals' ), $fc, number_format_i18n( (int) ( $r['files'] ?? 0 ) ), $php_range ) );
+                                        } else {
+                                            esc_html_e( 'Run an inspection to evaluate PHP syntax, WordPress standards, security rules, and compatibility.','site-internals' );
+                                        }
+                                        ?>
+                                    </span>
+                                </div>
+                                <div>
+                                    <strong><?php esc_html_e( 'Not checked','site-internals' ); ?></strong>
+                                    <span><?php esc_html_e( 'Runtime behavior, full cross-file dataflow, and live execution on other PHP versions. Static analysis never runs plugin code.','site-internals' ); ?></span>
+                                </div>
+                                <div>
+                                    <strong><?php esc_html_e( 'Score note','site-internals' ); ?></strong>
+                                    <span><?php esc_html_e( 'Review deductions reflect uncertainty, not confirmed exploits. This is a private diagnostic assessment, not an official public certification.','site-internals' ); ?></span>
+                                </div>
+                            </div>
+                            <p class="wpi-muted" data-quality-coverage hidden><?php echo esc_html( $display['coverage']??'' ); ?></p>
+                            <p class="wpi-muted" data-quality-notice hidden><?php echo esc_html( $display['notice']??'' ); ?></p>
                         </details>
                         <?php if (null !== $actions) : ?>
                             <div class="wpi-p-qactions"><?php $actions(); ?></div>
