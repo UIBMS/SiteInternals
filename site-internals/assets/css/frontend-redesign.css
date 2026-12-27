@@ -96,10 +96,11 @@
 }
 
 /* Inputs & single-chevron selects */
-#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign select.wpi-f-select {
-	appearance: none;
-	-webkit-appearance: none;
-	-moz-appearance: none;
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign select.wpi-f-select,
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign #wpi-frontend-content-type {
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	-moz-appearance: none !important;
 	padding: 0 28px 0 10px;
 	height: 30px;
 	min-block-size: auto;
@@ -108,7 +109,7 @@
 	line-height: 1.25;
 	border-radius: 0;
 	border: 1px solid var(--wpi-f-border);
-	background: var(--wpi-f-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2.2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
+	background: var(--wpi-f-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2.2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center !important;
 	color: var(--wpi-f-ink);
 	cursor: pointer;
 	box-shadow: var(--wpi-f-shadow-sm);
@@ -543,6 +544,7 @@
 	display: flex;
 	gap: 20px;
 	overflow-x: auto;
+	overflow-y: hidden;
 }
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign button.wpi-f-tab-btn {
 	position: relative;
@@ -571,7 +573,7 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: -1px;
+	bottom: 0;
 	height: 2px;
 	background: var(--wpi-f-accent);
 }

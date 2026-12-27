@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.188
+Stable tag: 0.0.189
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.189 =
+* Polished Frontend Analyzer CSS: eliminated the tiny vertical scrollbar beside Scope & Limits on the 4-tab strip (`overflow-y: hidden; bottom: 0;`) and enforced single-chevron styling on `#wpi-frontend-content-type` inside the Page popover.
 
 = 0.0.188 =
 * Redesigned the Frontend Analyzer page (`frontend-redesign.css`, `class-frontendview.php`, `frontend-inventory.js`) to match the approved UIBMS mockup: floating header with interactive searchable `Page` popover (`All content`, `Pages`, `Blog posts`, `Products`, single-chevron selects, sticky groups, Esc to close), filled yellow `Analyze page` CTA, 6 separated elevated KPI cards, 2-column Resource Breakdown & Page Signals, 4-tab workspace (`Recommendations`, `Asset Inventory`, `Headers & DOM`, `Scope & Limits`), and expandable 5-cell monospace metadata strips. Added Site Internals Security custom plugin alias resolution (e.g. `/the-store/` -> `plugin:woocommerce`) and static console-error risk checks (mixed content, missing local files, delayed/early jQuery).
