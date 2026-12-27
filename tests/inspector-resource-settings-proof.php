@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/plugin-version-fixture.php';
 /** Disposable native settings route proof. No WordPress site or database writes. */
 define( 'ABSPATH', __DIR__ );
 $GLOBALS['resource_options'] = array();

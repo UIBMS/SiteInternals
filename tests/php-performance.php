@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/plugin-version-fixture.php';
 /** Disposable PHP contract test: only synthetic FPM aggregate data. */
 define('ABSPATH',dirname(__DIR__).'/');
 function current_user_can($cap){return $GLOBALS['allowed'];}

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/plugin-version-fixture.php';
 define('ABSPATH', dirname(__DIR__) . '/');
 define('WP_CONTENT_DIR','/var/www/example/wp-content');
 define('WP_PLUGIN_DIR','/var/www/example/wp-content/plugins');

@@ -1,0 +1,119 @@
+<?php
+/**
+ * Screen asset ownership.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Admin;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
+use UIBMS\WPInternals\Support\RequestInput;
+
+/** Enqueues the existing screen assets for AJAX navigation and full loads. */
+final class ScreenAssets {
+
+	/**
+	 * Enqueue after the menu screen and capability gate.
+	 *
+	 * @param string $plugin_file Plugin entrypoint.
+	 */
+	public static function enqueue( string $plugin_file ): void {
+		wp_enqueue_style(
+			'wp-internals-uibms',
+			plugins_url( 'assets/css/uibms.scoped.min.css', $plugin_file ),
+			array(),
+			'05aafa60b114'
+		);
+		wp_enqueue_style(
+			'wp-internals-custom',
+			plugins_url( 'assets/css/uibms-custom.css', $plugin_file ),
+			array( 'wp-internals-uibms' ),
+			Menu::VERSION
+		);
+		wp_enqueue_style(
+			'wp-internals-admin',
+			plugins_url( 'assets/css/admin.css', $plugin_file ),
+			array( 'wp-internals-custom' ),
+			Menu::VERSION
+		);
+		wp_enqueue_style( 'wp-internals-quality-grade', plugins_url( 'assets/css/quality-grade.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
+		wp_enqueue_style( 'wp-internals-plugins-redesign', plugins_url( 'assets/css/plugins-redesign.css', $plugin_file ), array( 'wp-internals-quality-grade' ), Menu::VERSION );
+		wp_enqueue_style( 'wp-internals-security-redesign', plugins_url( 'assets/css/security-redesign.css', $plugin_file ), array( 'wp-internals-plugins-redesign' ), Menu::VERSION );
+		wp_enqueue_style( 'wp-internals-optimization-redesign', plugins_url( 'assets/css/optimization-redesign.css', $plugin_file ), array( 'wp-internals-security-redesign' ), Menu::VERSION );
+		wp_enqueue_script( 'wp-internals-navigation', plugins_url( 'assets/js/navigation.js', $plugin_file ), array(), Menu::VERSION, true );
+		wp_enqueue_script( 'wp-internals-plugins-page', plugins_url( 'assets/js/plugins-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		wp_enqueue_script( 'wp-internals-security-page', plugins_url( 'assets/js/security-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		wp_enqueue_script( 'wp-internals-optimization-page', plugins_url( 'assets/js/optimization-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		if ( current_user_can( 'activate_plugins' ) && ! is_multisite() ) {
+			require_once __DIR__ . '/class-plugininspectionview.php';
+			wp_enqueue_script( 'wp-internals-plugin-inspector', plugins_url( 'assets/js/plugin-inspector.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+			wp_localize_script( 'wp-internals-plugin-inspector', 'wpiInspectorUI', PluginInspectionView::strings() );
+		}
+
+		if ( current_user_can( 'view_site_health_checks' ) && ! is_multisite() ) {
+			wp_localize_script(
+				'wp-internals-navigation',
+				'wpiSecurityUI',
+				array(
+					'ready'  => __( 'Changes save automatically.', 'site-internals' ),
+					'saving' => __( 'Saving…', 'site-internals' ),
+					'wait'   => __( 'Wait for the current operation to finish.', 'site-internals' ),
+					'failed' => __( 'Save could not be confirmed. Reload before editing again.', 'site-internals' ),
+				)
+			);
+			wp_localize_script(
+				'wp-internals-navigation',
+				'wpiOptSaveUI',
+				array(
+					'ready'         => __( 'Changes to enabled rules save automatically. Selections for off rules are temporary.', 'site-internals' ),
+					'active'        => __( 'Active', 'site-internals' ),
+					'disabled'      => __( 'Disabled', 'site-internals' ),
+					'configuration' => __( 'Configuration required', 'site-internals' ),
+					'notSaved'      => __( 'Not saved', 'site-internals' ),
+					'saving'        => __( 'Saving…', 'site-internals' ),
+					'saved'         => __( 'Saved. Clear affected page caches manually if needed.', 'site-internals' ),
+					'page'          => __( 'Not saved: choose an eligible optimization scope.', 'site-internals' ),
+					'resource'      => __( 'Not saved: select the required value.', 'site-internals' ),
+					'invalid'       => __( 'Not saved: check the selected values.', 'site-internals' ),
+					'review'        => __( 'Not saved: select an eligible page and make sure emergency bypass is off.', 'site-internals' ),
+					'stale'         => __( 'Not saved: settings changed elsewhere. Reload before editing.', 'site-internals' ),
+					'failed'        => __( 'Save could not be confirmed. Reload to review the saved settings; no automatic retry.', 'site-internals' ),
+					'reload'        => __( 'Reload settings', 'site-internals' ),
+					'wait'          => __( 'Wait for the current operation to finish.', 'site-internals' ),
+				)
+			);
+			wp_localize_script(
+				'wp-internals-navigation',
+				'wpiPolicyUI',
+				array(
+					'working'     => __( 'Working…', 'site-internals' ),
+					'failed'      => __( 'Request failed. Review current selections.', 'site-internals' ),
+					'selectPage'  => __( 'Select a page', 'site-internals' ),
+					'results'     => __( 'Review the matching candidates.', 'site-internals' ),
+					'none'        => __( 'No matching pages.', 'site-internals' ),
+					'findFirst'   => __( 'Find page assets first', 'site-internals' ),
+					'selectAsset' => __( 'Select a candidate', 'site-internals' ),
+				)
+			);
+		}
+		if ( ( RequestInput::get( 'wpi_view', '' ) ) === 'frontend' && current_user_can( 'view_site_health_checks' ) && ( ! is_multisite() || is_super_admin() ) ) {
+			wp_enqueue_script( 'wp-internals-frontend-inventory', plugins_url( 'assets/js/frontend-inventory.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		}
+		if ( ( RequestInput::get( 'wpi_view', '' ) ) === 'core' ) {
+			wp_enqueue_script( 'wp-internals-core-scan', plugins_url( 'assets/js/core-scan.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		}
+		if ( ( RequestInput::get( 'wpi_view', '' ) ) === 'database' && current_user_can( 'view_site_health_checks' ) && ( ! is_multisite() || is_super_admin() ) ) {
+			wp_enqueue_script( 'wp-internals-database-performance', plugins_url( 'assets/js/database-performance.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		}
+		if ( ( RequestInput::get( 'wpi_view', '' ) ) === 'runtime' && current_user_can( 'view_site_health_checks' ) && ( ! is_multisite() || is_super_admin() ) ) {
+			wp_enqueue_script( 'wp-internals-php-performance', plugins_url( 'assets/js/php-performance.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		}
+		if ( ( RequestInput::get( 'wpi_view', '' ) ) === 'infrastructure' && current_user_can( 'view_site_health_checks' ) && ( ! is_multisite() || is_super_admin() ) ) {
+			wp_enqueue_script( 'wp-internals-infrastructure', plugins_url( 'assets/js/infrastructure.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		}
+	}
+}

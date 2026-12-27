@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 require_once __DIR__ . '/class-datedisplay.php';
+require_once __DIR__ . '/class-screenroutes.php';
 require_once __DIR__ . '/class-monitoringpreferences.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
@@ -1088,15 +1089,8 @@ endif;
 			'settings'       => array(),
 		);
 		$requested         = RequestInput::get( 'wpi_view', 'overview' );
-		// Compatibility aliases for existing bookmarks and earlier mail links.
-		if ( 'automation' === $requested ) {
-			$requested = 'settings';
-		}
-		if ( 'components' === $requested ) {
-			$requested = 'plugins';
-		}
-		$active  = is_string( $requested ) && isset( $navigation[ $requested ] ) ? $requested : 'overview';
-		$storage = $view['storage'];
+		$active            = ScreenRoutes::active( $requested );
+		$storage           = $view['storage'];
 		// Preserve only the newest returned record per check. The storage layer remains bounded.
 		$latest = array();
 		foreach ( $view['findings'] as $record ) {
