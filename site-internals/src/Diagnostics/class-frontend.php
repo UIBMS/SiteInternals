@@ -17,6 +17,59 @@ final class Frontend {
 	const BODY_LIMIT = 524288;
 	const ROW_LIMIT  = 160;
 	const PAGE_LIMIT = 50;
+	const GZIP_LIMIT = 1048576;
+
+	/**
+	 * Data/metadata script types that are not executable JavaScript.
+	 *
+	 * @var string[]
+	 */
+	private const DATA_SCRIPT_TYPES = array(
+		'application/ld+json',
+		'application/json',
+		'importmap',
+		'speculationrules',
+		'text/template',
+		'text/x-template',
+		'text/html',
+	);
+
+	/**
+	 * Script types used by cache/optimization plugins to delay external JS.
+	 *
+	 * @var string[]
+	 */
+	private const DELAYED_SCRIPT_TYPES = array(
+		'litespeed/javascript',
+		'rocketlazyloadscript',
+		'text/lazy',
+		'application/lazy',
+		'delayed',
+	);
+
+	/**
+	 * Allowlisted HTTP response headers captured for diagnostics (read-only, truncated).
+	 *
+	 * @var string[]
+	 */
+	private const INSPECTED_HEADERS = array(
+		'content-encoding',
+		'cache-control',
+		'vary',
+		'etag',
+		'x-litespeed-cache',
+		'x-litespeed-cache-control',
+		'x-cache',
+		'cf-cache-status',
+		'x-wp-cf-super-cache',
+		'server-timing',
+		'strict-transport-security',
+		'content-security-policy',
+		'x-frame-options',
+		'x-content-type-options',
+		'referrer-policy',
+		'permissions-policy',
+	);
 
 	/**
 	 * Permitted.
@@ -29,6 +82,35 @@ final class Frontend {
 	}
 
 	/**
+	 * Allowlisted public queryable post types (excludes attachments).
+	 *
+	 * @return string[]
+	 */
+	public static function post_types(): array {
+		if ( ! function_exists( 'get_post_types' ) ) {
+			return array( 'page', 'post' );
+		}
+		$types = get_post_types(
+			array(
+				'public'             => true,
+				'publicly_queryable' => true,
+			),
+			'names'
+		);
+		if ( ! is_array( $types ) ) {
+			return array( 'page', 'post' );
+		}
+		unset( $types['attachment'] );
+		$out = array( 'page', 'post' );
+		foreach ( $types as $slug ) {
+			if ( is_string( $slug ) && ! in_array( $slug, $out, true ) && preg_match( '/\A[a-z0-9_-]{1,20}\z/D', $slug ) ) {
+				$out[] = $slug;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * One bounded result page; a lookahead row indicates more matching content.
 	 *
 	 * @param string $search Search.
@@ -37,12 +119,13 @@ final class Frontend {
 	 * @return array
 	 */
 	public static function pages( string $search = '', string $type = 'all', int $number = 1 ): array {
-		if ( ! self::permitted() || strlen( $search ) > 100 || ! in_array( $type, array( 'all', 'page', 'post' ), true ) || $number < 1 || $number > 1000 ) {
+		$allowed = self::post_types();
+		if ( ! self::permitted() || strlen( $search ) > 100 || ( 'all' !== $type && ! in_array( $type, $allowed, true ) ) || $number < 1 || $number > 1000 ) {
 			return array();
 		}
 		return get_posts(
 			array(
-				'post_type'              => 'all' === $type ? array( 'page', 'post' ) : $type,
+				'post_type'              => 'all' === $type ? $allowed : $type,
 				'post_status'            => 'publish',
 				'has_password'           => false,
 				'numberposts'            => self::PAGE_LIMIT + 1,
@@ -69,7 +152,7 @@ final class Frontend {
 			return null;
 		}
 		$post = get_post( (int) $choice );
-		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'page', 'post' ), true ) || 'publish' !== $post->post_status || '' !== $post->post_password
+		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, self::post_types(), true ) || 'publish' !== $post->post_status || '' !== $post->post_password
 			|| ! is_post_publicly_viewable( $post ) ) {
 			return null;
 		}
@@ -106,7 +189,7 @@ final class Frontend {
 				return null;
 			}
 			$url   = get_permalink( $post );
-			$plain = ( 'post' === $post->post_type ? 'p=' : 'page_id=' ) . $choice;
+			$plain = ( 'post' === $post->post_type ? 'p=' : ( 'page' === $post->post_type ? 'page_id=' : 'post_type=' . $post->post_type . '&p=' ) ) . $choice;
 		}
 		if ( ! is_string( $url ) || strlen( $url ) > 2048 || preg_match( '/[\x00-\x20\\\\]/', $url ) ) {
 			return null;
@@ -125,6 +208,79 @@ final class Frontend {
 	}
 
 	/**
+	 * Estimate compressed gzip transfer size safely (bounded).
+	 *
+	 * @param string $data Raw bytes.
+	 * @return int|null
+	 */
+	private static function gzip_size( string $data ): ?int {
+		if ( strlen( $data ) > self::GZIP_LIMIT || ! function_exists( 'gzencode' ) ) {
+			return null;
+		}
+		$encoded = gzencode( $data, 6 );
+		return is_string( $encoded ) ? strlen( $encoded ) : null;
+	}
+
+	/**
+	 * Derive a clean human-friendly owner label from a local source and relative path.
+	 *
+	 * @param string $source   Source bucket.
+	 * @param string $relative Normalized relative path under the root.
+	 * @return string
+	 */
+	private static function owner_from_path( string $source, string $relative ): string {
+		$first = explode( '/', ltrim( $relative, '/' ) )[0] ?? '';
+		if ( 'plugin' === $source && '' !== $first ) {
+			return 'plugin:' . substr( $first, 0, 80 );
+		}
+		if ( 'theme' === $source && '' !== $first ) {
+			return 'theme:' . substr( $first, 0, 80 );
+		}
+		if ( 'core' === $source ) {
+			return 'core';
+		}
+		if ( 'mu-plugin' === $source ) {
+			return 'mu-plugin';
+		}
+		if ( 'cache' === $source ) {
+			if ( 0 === strpos( $relative, 'litespeed/' ) ) {
+				return 'cache:litespeed';
+			}
+			if ( 0 === strpos( $relative, 'cache/' ) ) {
+				return 'cache:page-cache';
+			}
+			return 'cache';
+		}
+		if ( 'uploads' === $source ) {
+			return 'uploads';
+		}
+		return $source;
+	}
+
+	/**
+	 * Resolve a known local WordPress asset root for safe size reading.
+	 *
+	 * @return array<int, array{0: string, 1: string, 2: string}>
+	 */
+	private static function asset_roots(): array {
+		$roots = array(
+			array( plugins_url( '/' ), WP_PLUGIN_DIR, 'plugin' ),
+			array( get_theme_root_uri(), get_theme_root(), 'theme' ),
+			array( includes_url( '/' ), ABSPATH . WPINC, 'core' ),
+		);
+		if ( defined( 'WPMU_PLUGIN_URL' ) && defined( 'WPMU_PLUGIN_DIR' ) ) {
+			$roots[] = array( trailingslashit( WPMU_PLUGIN_URL ), WPMU_PLUGIN_DIR, 'mu-plugin' );
+		}
+		if ( function_exists( 'content_url' ) && defined( 'WP_CONTENT_DIR' ) ) {
+			// Safe read-only size probes for cache/optimized/uploads CSS & JS assets.
+			$roots[] = array( content_url( '/litespeed/' ), WP_CONTENT_DIR . '/litespeed', 'cache' );
+			$roots[] = array( content_url( '/cache/' ), WP_CONTENT_DIR . '/cache', 'cache' );
+			$roots[] = array( content_url( '/uploads/' ), WP_CONTENT_DIR . '/uploads', 'uploads' );
+		}
+		return $roots;
+	}
+
+	/**
 	 * Resolve for reporting only. No asset network requests or arbitrary path reads.
 	 *
 	 * @param string $raw Raw.
@@ -135,10 +291,12 @@ final class Frontend {
 	private static function asset( string $raw, string $page, string $kind ): array {
 		if ( '' === $raw || strlen( $raw ) > 2048 || preg_match( '/[\x00-\x20\\\\]/', $raw ) ) {
 			return array(
-				'label'  => '',
-				'source' => 'unknown',
-				'bytes'  => null,
-				'key'    => '',
+				'label'      => '',
+				'source'     => 'unknown',
+				'owner'      => 'unknown',
+				'bytes'      => null,
+				'gzip_bytes' => null,
+				'key'        => '',
 			);
 		}
 		$url    = \WP_Http::make_absolute_url( $raw, $page );
@@ -146,30 +304,31 @@ final class Frontend {
 		$origin = wp_parse_url( $page );
 		if ( ! is_array( $p ) || ! is_array( $origin ) || self::origin( $p ) === '' ) {
 			return array(
-				'label'  => '',
-				'source' => 'unknown',
-				'bytes'  => null,
-				'key'    => '',
+				'label'      => '',
+				'source'     => 'unknown',
+				'owner'      => 'unknown',
+				'bytes'      => null,
+				'gzip_bytes' => null,
+				'key'        => '',
 			);
 		}
 		$same = self::origin( $p ) === self::origin( $origin );
 		$path = $p['path'] ?? '/';
 		$key  = hash( 'sha256', self::origin( $p ) . $path . '?' . ( $p['query'] ?? '' ) );
 		if ( ! $same ) {
+			$host = substr( strtolower( $p['host'] ), 0, 253 );
 			return array(
-				'label'  => substr( $p['host'], 0, 253 ),
-				'source' => 'external',
-				'bytes'  => null,
-				'key'    => $key,
+				'label'      => $host . ( '/' !== $path ? substr( $path, 0, 120 ) : '' ),
+				'host'       => $host,
+				'source'     => 'external',
+				'owner'      => 'ext:' . $host,
+				'bytes'      => null,
+				'gzip_bytes' => null,
+				'key'        => $key,
 			);
 		}
 		$label = substr( $path, 0, 320 );
-		$roots = array(
-			array( plugins_url( '/' ), WP_PLUGIN_DIR, 'plugin' ),
-			array( get_theme_root_uri(), get_theme_root(), 'theme' ),
-			array( includes_url( '/' ), ABSPATH . WPINC, 'core' ),
-		);
-		foreach ( $roots as $root ) {
+		foreach ( self::asset_roots() as $root ) {
 			$prefix = wp_parse_url( $root[0] );
 			if ( ! is_array( $prefix ) || self::origin( $prefix ) !== self::origin( $p ) ) {
 				continue;
@@ -185,28 +344,94 @@ final class Frontend {
 				|| ! preg_match( 'stylesheet' === $kind ? '~\.css$~i' : '~\.(?:js|mjs)$~i', $relative ) ) {
 				break;
 			}
-			$dir   = realpath( $root[1] );
-			$file  = false === $dir ? false : realpath( $dir . DIRECTORY_SEPARATOR . $relative );
-			$bytes = null;
+			$dir        = realpath( $root[1] );
+			$file       = false === $dir ? false : realpath( $dir . DIRECTORY_SEPARATOR . $relative );
+			$bytes      = null;
+			$gzip_bytes = null;
 			if ( false !== $file && strpos( $file, $dir . DIRECTORY_SEPARATOR ) === 0 && is_file( $file ) && is_readable( $file ) ) {
 				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded file-size probe; false is treated as unavailable, and a denied path must not enter PHP output.
 				$n = @filesize( $file );
 				if ( is_int( $n ) && $n >= 0 ) {
 					$bytes = $n;
+					if ( $n <= self::GZIP_LIMIT && function_exists( 'gzencode' ) ) {
+						// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local bounded read strictly inside verified WP root for gzip estimate only.
+						$contents = @file_get_contents( $file, false, null, 0, self::GZIP_LIMIT + 1 );
+						if ( is_string( $contents ) && strlen( $contents ) <= self::GZIP_LIMIT ) {
+							$gzip_bytes = self::gzip_size( $contents );
+						}
+					}
 				}
 			}
+			$owner_rel = 'cache' === $root[2] && false !== strpos( $root[0], '/litespeed/' ) ? 'litespeed/' . $relative : $relative;
 			return array(
-				'label'  => $label,
-				'source' => $root[2],
-				'bytes'  => $bytes,
-				'key'    => $key,
+				'label'      => $label,
+				'source'     => $root[2],
+				'owner'      => self::owner_from_path( $root[2], $owner_rel ),
+				'bytes'      => $bytes,
+				'gzip_bytes' => $gzip_bytes,
+				'key'        => $key,
 			);
 		}
 		return array(
-			'label'  => $label,
-			'source' => 'local',
-			'bytes'  => null,
-			'key'    => $key,
+			'label'      => $label,
+			'source'     => 'local',
+			'owner'      => 'local',
+			'bytes'      => null,
+			'gzip_bytes' => null,
+			'key'        => $key,
+		);
+	}
+
+	/**
+	 * Capture safe, allowlisted HTTP caching, compression, and security headers.
+	 *
+	 * @param mixed $response WP_Http response array.
+	 * @return array
+	 */
+	private static function response_headers( $response ): array {
+		$raw      = array();
+		$security = array(
+			'strict-transport-security' => false,
+			'content-security-policy'   => false,
+			'x-frame-options'           => false,
+			'x-content-type-options'    => false,
+			'referrer-policy'           => false,
+			'permissions-policy'        => false,
+		);
+		foreach ( self::INSPECTED_HEADERS as $name ) {
+			$val = wp_remote_retrieve_header( $response, $name );
+			if ( is_array( $val ) ) {
+				$val = implode( ', ', array_map( 'strval', $val ) );
+			}
+			if ( is_string( $val ) && '' !== trim( $val ) ) {
+				$clean        = substr( trim( preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $val ) ), 0, 200 );
+				$raw[ $name ] = $clean;
+				if ( array_key_exists( $name, $security ) ) {
+					$security[ $name ] = true;
+				}
+			}
+		}
+		$cache_status = '';
+		foreach ( array( 'x-litespeed-cache', 'cf-cache-status', 'x-cache', 'x-wp-cf-super-cache' ) as $ck ) {
+			if ( isset( $raw[ $ck ] ) ) {
+				$cache_status = strtoupper( $ck ) . ': ' . $raw[ $ck ];
+				break;
+			}
+		}
+		return array(
+			'values'           => $raw,
+			'cache_status'     => $cache_status,
+			'cache_control'    => $raw['cache-control'] ?? '',
+			'compression'      => $raw['content-encoding'] ?? 'identity',
+			'security_present' => array_keys( array_filter( $security ) ),
+			'security_missing' => array_keys(
+				array_filter(
+					$security,
+					static function ( $present ) {
+						return ! $present;
+					}
+				)
+			),
 		);
 	}
 
@@ -243,6 +468,7 @@ final class Frontend {
 				),
 			)
 		);
+		$ttfb_ms  = (int) round( ( microtime( true ) - $start ) * 1000 );
 		if ( is_wp_error( $response ) ) {
 			return array( 'error' => 'http' );
 		}
@@ -255,9 +481,15 @@ final class Frontend {
 		if ( strlen( $body ) > self::BODY_LIMIT ) {
 			return array( 'error' => 'limit' );
 		}
-		$result               = self::parse( $body, $url );
-		$result['html_bytes'] = strlen( $body );
-		$result['request_ms'] = (int) round( ( microtime( true ) - $start ) * 1000 );
+		$parse_start                = microtime( true );
+		$result                     = self::parse( $body, $url );
+		$parse_ms                   = (int) round( ( microtime( true ) - $parse_start ) * 1000 );
+		$result['html_bytes']       = strlen( $body );
+		$result['html_gzip_bytes']  = self::gzip_size( $body );
+		$result['ttfb_ms']          = $ttfb_ms;
+		$result['parse_ms']         = $parse_ms;
+		$result['request_ms']       = (int) round( ( microtime( true ) - $start ) * 1000 );
+		$result['headers']          = self::response_headers( $response );
 		return $result;
 	}
 
@@ -321,6 +553,234 @@ final class Frontend {
 	}
 
 	/**
+	 * Determine whether a DOM node resides inside <head>.
+	 *
+	 * @param \DOMNode $node Node.
+	 * @return string
+	 */
+	private static function placement( \DOMNode $node ): string {
+		$cur = $node->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		while ( $cur instanceof \DOMNode ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			$name = strtolower( $cur->nodeName );
+			if ( 'head' === $name ) {
+				return 'head';
+			}
+			if ( 'body' === $name ) {
+				return 'body';
+			}
+			$cur = $cur->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		}
+		return 'body';
+	}
+
+	/**
+	 * Read the effective asset URL (including cache-plugin delayed data-* attributes).
+	 *
+	 * @param \DOMElement $node DOM element.
+	 * @param string      $tag  Tag name.
+	 * @return array{url: string, delayed: bool}
+	 */
+	private static function effective_url( \DOMElement $node, string $tag ): array {
+		if ( 'script' === $tag ) {
+			if ( $node->hasAttribute( 'src' ) && '' !== trim( $node->getAttribute( 'src' ) ) ) {
+				return array(
+					'url'     => trim( $node->getAttribute( 'src' ) ),
+					'delayed' => false,
+				);
+			}
+			foreach ( array( 'data-src', 'data-litespeed-src', 'data-rocket-src', 'data-wp-src' ) as $attr ) {
+				$val = trim( $node->getAttribute( $attr ) );
+				if ( '' !== $val ) {
+					return array(
+						'url'     => $val,
+						'delayed' => true,
+					);
+				}
+			}
+			return array(
+				'url'     => '',
+				'delayed' => false,
+			);
+		}
+		if ( 'link' === $tag ) {
+			$href = trim( $node->getAttribute( 'href' ) );
+			if ( '' !== $href ) {
+				return array(
+					'url'     => $href,
+					'delayed' => false,
+				);
+			}
+			foreach ( array( 'data-href', 'data-litespeed-href' ) as $attr ) {
+				$val = trim( $node->getAttribute( $attr ) );
+				if ( '' !== $val ) {
+					return array(
+						'url'     => $val,
+						'delayed' => true,
+					);
+				}
+			}
+		}
+		return array(
+			'url'     => '',
+			'delayed' => false,
+		);
+	}
+
+	/**
+	 * Compute DOM size, depth, comments, and meta generator stats.
+	 *
+	 * @param \DOMDocument $doc   Document.
+	 * @param \DOMXPath    $xpath XPath helper.
+	 * @return array
+	 */
+	private static function dom_stats( \DOMDocument $doc, \DOMXPath $xpath ): array {
+		$elements = $doc->getElementsByTagName( '*' );
+		$count    = $elements->length;
+		$max_dep  = 0;
+		// Sample bounded depth calculation safely on large pages.
+		$step = $count > 2000 ? (int) ceil( $count / 2000 ) : 1;
+		for ( $i = 0; $i < $count; $i += $step ) {
+			$el  = $elements->item( $i );
+			$dep = 0;
+			$cur = $el ? $el->parentNode : null; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			while ( $cur instanceof \DOMNode && 'html' !== strtolower( $cur->nodeName ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				++$dep;
+				$cur = $cur->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				if ( $dep > 200 ) {
+					break;
+				}
+			}
+			if ( $dep > $max_dep ) {
+				$max_dep = $dep;
+			}
+		}
+		$comments      = $xpath->query( '//comment()' );
+		$comment_count = false !== $comments ? $comments->length : 0;
+		$comment_bytes = 0;
+		if ( false !== $comments ) {
+			foreach ( $comments as $c ) {
+				$comment_bytes += strlen( (string) $c->nodeValue ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			}
+		}
+		$gen_nodes = $xpath->query( '//meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="generator"]' );
+		return array(
+			'nodes'         => $count,
+			'max_depth'     => $max_dep,
+			'comments'      => $comment_count,
+			'comment_bytes' => $comment_bytes,
+			'has_generator' => false !== $gen_nodes && $gen_nodes->length > 0,
+		);
+	}
+
+	/**
+	 * Compute image CLS/loading/format summary.
+	 *
+	 * @param \DOMXPath $xpath XPath helper.
+	 * @return array
+	 */
+	private static function image_stats( \DOMXPath $xpath ): array {
+		$imgs = $xpath->query( '//img[not(ancestor::template)]' );
+		$out  = array(
+			'total'              => 0,
+			'missing_dimensions' => 0,
+			'missing_alt'        => 0,
+			'lazy_loaded'        => 0,
+			'fetchpriority_high' => 0,
+			'modern_format'      => 0,
+		);
+		if ( false === $imgs ) {
+			return $out;
+		}
+		$out['total'] = $imgs->length;
+		foreach ( $imgs as $img ) {
+			if ( ! $img instanceof \DOMElement ) {
+				continue;
+			}
+			$w = trim( $img->getAttribute( 'width' ) );
+			$h = trim( $img->getAttribute( 'height' ) );
+			if ( '' === $w || '' === $h ) {
+				++$out['missing_dimensions'];
+			}
+			if ( ! $img->hasAttribute( 'alt' ) ) {
+				++$out['missing_alt'];
+			}
+			if ( strtolower( trim( $img->getAttribute( 'loading' ) ) ) === 'lazy' ) {
+				++$out['lazy_loaded'];
+			}
+			if ( strtolower( trim( $img->getAttribute( 'fetchpriority' ) ) ) === 'high' ) {
+				++$out['fetchpriority_high'];
+			}
+			$src = strtolower( $img->getAttribute( 'src' ) . ' ' . $img->getAttribute( 'srcset' ) . ' ' . $img->getAttribute( 'data-src' ) );
+			if ( preg_match( '~\.(?:webp|avif)(?:\?|\s|,|$)~i', $src ) ) {
+				++$out['modern_format'];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Compute resource hints and web font summary.
+	 *
+	 * @param \DOMXPath $xpath XPath helper.
+	 * @param string    $page  Page URL.
+	 * @return array
+	 */
+	private static function hint_stats( \DOMXPath $xpath, string $page ): array {
+		$links = $xpath->query( '//link[@rel]' );
+		$out   = array(
+			'preload'      => 0,
+			'preconnect'   => 0,
+			'dns_prefetch' => 0,
+			'prefetch'     => 0,
+			'font_hints'   => 0,
+			'font_hosts'   => array(),
+		);
+		if ( false === $links ) {
+			return $out;
+		}
+		$page_origin = wp_parse_url( $page );
+		$font_hosts  = array();
+		foreach ( $links as $link ) {
+			if ( ! $link instanceof \DOMElement ) {
+				continue;
+			}
+			$rels = preg_split( '/\s+/', strtolower( trim( $link->getAttribute( 'rel' ) ) ) );
+			$as   = strtolower( trim( $link->getAttribute( 'as' ) ) );
+			$href = trim( $link->getAttribute( 'href' ) );
+			if ( in_array( 'preload', $rels, true ) ) {
+				++$out['preload'];
+				if ( 'font' === $as ) {
+					++$out['font_hints'];
+				}
+			}
+			if ( in_array( 'preconnect', $rels, true ) ) {
+				++$out['preconnect'];
+			}
+			if ( in_array( 'dns-prefetch', $rels, true ) ) {
+				++$out['dns_prefetch'];
+			}
+			if ( in_array( 'prefetch', $rels, true ) ) {
+				++$out['prefetch'];
+			}
+			if ( '' !== $href ) {
+				$abs = \WP_Http::make_absolute_url( $href, $page );
+				$p   = wp_parse_url( $abs );
+				if ( is_array( $p ) && isset( $p['host'] ) ) {
+					$host = strtolower( $p['host'] );
+					if ( false !== strpos( $host, 'fonts.googleapis.com' ) || false !== strpos( $host, 'fonts.gstatic.com' ) || false !== strpos( $host, 'use.typekit.net' ) || false !== strpos( $host, 'fonts.bunny.net' ) ) {
+						$font_hosts[ $host ] = true;
+					} elseif ( is_array( $page_origin ) && self::origin( $p ) === self::origin( $page_origin ) && preg_match( '~\.(?:woff2?|otf|ttf)(?:\?|$)~i', $href ) ) {
+						$font_hosts['local'] = true;
+					}
+				}
+			}
+		}
+		$out['font_hosts'] = array_keys( $font_hosts );
+		return $out;
+	}
+
+	/**
 	 * Parse.
 	 *
 	 * @param string $body Body.
@@ -338,63 +798,107 @@ final class Frontend {
 			return array( 'error' => 'parser' );
 		}
 		$xpath = new \DOMXPath( $doc );
-		$nodes = $xpath->query( '//script|//style|//link[contains(concat(" ",normalize-space(translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"))," ")," stylesheet ")]' );
+		// Exclude <style>/<script> nested inside inline <svg> or <template> nodes.
+		$nodes = $xpath->query( '//script[not(ancestor::svg) and not(ancestor::template)]|//style[not(ancestor::svg) and not(ancestor::template)]|//link[not(ancestor::template) and contains(concat(" ",normalize-space(translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"))," ")," stylesheet ")]' );
 		if ( false === $nodes ) {
 			return array( 'error' => 'parser' );
 		}
-		$rows       = array();
-		$seen       = array();
-		$duplicates = 0;
-		$inline     = 0;
-		$known      = 0;
-		$unknown    = 0;
-		// Base tags change relative resource resolution; report those as unknown instead of guessing.
-		$has_base = $doc->getElementsByTagName( 'base' )->length > 0;
+		$rows            = array();
+		$seen            = array();
+		$duplicates      = 0;
+		$inline          = 0;
+		$inline_gzip     = 0;
+		$known           = 0;
+		$known_gzip      = 0;
+		$unknown         = 0;
+		$script_count    = 0;
+		$style_count     = 0;
+		$data_count      = 0;
+		$delayed_count   = 0;
+		$blocking_count  = 0;
+		$origins         = array();
+		$owners          = array();
+		$has_base        = $doc->getElementsByTagName( 'base' )->length > 0;
+
 		foreach ( $nodes as $node ) {
-			if ( count( $rows ) >= self::ROW_LIMIT ) {
+			if ( ! $node instanceof \DOMElement || count( $rows ) >= self::ROW_LIMIT ) {
 				break;
 			}
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
-			$tag  = $node->nodeName;
-			$kind = 'script' === $tag ? 'script' : 'stylesheet';
-			$raw  = $node->getAttribute( 'script' === $tag ? 'src' : 'href' );
-			$mode = array();
+			$tag       = strtolower( $node->nodeName );
+			$type_attr = strtolower( trim( $node->getAttribute( 'type' ) ) );
+			$eff       = self::effective_url( $node, $tag );
+			$raw       = $eff['url'];
+			$delayed   = $eff['delayed'];
+			$placement = self::placement( $node );
+			$mode      = array();
+
 			foreach ( array( 'async', 'defer', 'nomodule' ) as $flag ) {
 				if ( $node->hasAttribute( $flag ) ) {
 					$mode[] = $flag;
 				}
 			}
-			if ( $node->getAttribute( 'type' ) === 'module' ) {
+			if ( 'module' === $type_attr ) {
 				$mode[] = 'module';
 			}
-			if ( 'script' === $tag && $node->hasAttribute( 'type' ) && ! in_array( strtolower( trim( $node->getAttribute( 'type' ) ) ), array( '', 'module', 'text/javascript', 'application/javascript' ), true ) ) {
+			if ( 'script' === $tag && in_array( $type_attr, self::DELAYED_SCRIPT_TYPES, true ) ) {
+				$delayed = true;
+			}
+			if ( $delayed ) {
+				$mode[] = 'delayed';
+				++$delayed_count;
+			}
+
+			// Separate non-executable data/metadata blocks from executable JavaScript.
+			$is_data_script = 'script' === $tag && '' === $raw && in_array( $type_attr, self::DATA_SCRIPT_TYPES, true );
+			$kind           = 'script' === $tag ? ( $is_data_script ? 'data' : 'script' ) : 'stylesheet';
+
+			if ( 'script' === $tag && ! $delayed && ! $is_data_script && '' !== $type_attr && ! in_array( $type_attr, array( 'module', 'text/javascript', 'application/javascript' ), true ) ) {
 				$mode[] = 'nonstandard-type';
 			}
+
 			$id     = $node->getAttribute( 'id' );
 			$handle = preg_match( '/\A[A-Za-z0-9_.-]{1,100}\z/D', $id ) ? $id : '';
-			if ( ( 'script' === $tag && ! $node->hasAttribute( 'src' ) ) || 'style' === $tag ) {
+
+			if ( ( 'script' === $tag && '' === $raw ) || 'style' === $tag ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
-				$size    = strlen( $node->textContent );
-				$inline += $size;
-				$asset   = array(
-					'label'  => '',
-					'source' => 'inline',
-					'bytes'  => $size,
-					'key'    => '',
+				$text         = $node->textContent;
+				$size         = strlen( $text );
+				$gz           = self::gzip_size( $text );
+				$inline      += $size;
+				$inline_gzip += $gz ?? 0;
+				$asset        = array(
+					'label'      => '',
+					'source'     => 'inline',
+					'owner'      => 'inline',
+					'bytes'      => $size,
+					'gzip_bytes' => $gz,
+					'key'        => '',
 				);
 			} else {
 				$asset = $has_base && ! preg_match( '~^https?://~i', $raw ) ? array(
-					'label'  => '',
-					'source' => 'unknown',
-					'bytes'  => null,
-					'key'    => '',
-				) : self::asset( $raw, $url, $kind );
+					'label'      => '',
+					'source'     => 'unknown',
+					'owner'      => 'unknown',
+					'bytes'      => null,
+					'gzip_bytes' => null,
+					'key'        => '',
+				) : self::asset( $raw, $url, 'script' === $tag ? 'script' : 'stylesheet' );
 				if ( null === $asset['bytes'] ) {
 					++$unknown;
 				} elseif ( ! isset( $seen[ $asset['key'] ] ) ) {
-					$known += $asset['bytes'];
+					$known      += $asset['bytes'];
+					$known_gzip += $asset['gzip_bytes'] ?? 0;
+				}
+				if ( 'external' === $asset['source'] && ! empty( $asset['host'] ) ) {
+					$h = $asset['host'];
+					if ( ! isset( $origins[ $h ] ) ) {
+						$origins[ $h ] = 0;
+					}
+					++$origins[ $h ];
 				}
 			}
+
 			$duplicate = '' !== $asset['key'] && isset( $seen[ $asset['key'] ] );
 			if ( $duplicate ) {
 				++$duplicates;
@@ -402,28 +906,98 @@ final class Frontend {
 			if ( '' !== $asset['key'] ) {
 				$seen[ $asset['key'] ] = true;
 			}
-			unset( $asset['key'] );
+			unset( $asset['key'], $asset['host'] );
+
+			// Render-blocking check: sync CSS or sync external JS inside <head>.
+			$media           = strtolower( trim( $node->getAttribute( 'media' ) ) );
+			$is_blocking_css = 'link' === $tag && 'head' === $placement && ! $delayed && ! $node->hasAttribute( 'disabled' ) && ! in_array( $media, array( 'print', 'none' ), true );
+			$is_blocking_js  = 'script' === $tag && 'head' === $placement && '' !== $raw && ! $delayed && ! $is_data_script && ! $node->hasAttribute( 'async' ) && ! $node->hasAttribute( 'defer' ) && 'module' !== $type_attr;
+			$render_blocking = $is_blocking_css || $is_blocking_js;
+			if ( $render_blocking ) {
+				++$blocking_count;
+				$mode[] = 'render-blocking';
+			}
+
+			if ( 'script' === $kind ) {
+				++$script_count;
+			} elseif ( 'data' === $kind ) {
+				++$data_count;
+			} else {
+				++$style_count;
+			}
+
+			$owner_key = $asset['owner'] ?? 'unknown';
+			if ( ! isset( $owners[ $owner_key ] ) ) {
+				$owners[ $owner_key ] = array(
+					'count' => 0,
+					'bytes' => 0,
+				);
+			}
+			++$owners[ $owner_key ]['count'];
+			if ( is_int( $asset['bytes'] ) ) {
+				$owners[ $owner_key ]['bytes'] += $asset['bytes'];
+			}
+
 			if ( 'inline' === $asset['source'] ) {
-				$asset['identity'] = self::inline_identity( $node, $kind, $handle );
+				$asset['identity'] = self::inline_identity( $node, 'stylesheet' === $kind ? 'stylesheet' : 'script', $handle );
 			}
 			$rows[] = array_merge(
 				$asset,
 				array(
-					'kind'      => $kind,
-					'handle'    => $handle,
-					'mode'      => implode( ', ', $mode ),
-					'duplicate' => $duplicate,
+					'kind'            => $kind,
+					'handle'          => $handle,
+					'mode'            => implode( ', ', $mode ),
+					'placement'       => $placement,
+					'delayed'         => $delayed,
+					'render_blocking' => $render_blocking,
+					'duplicate'       => $duplicate,
 				)
 			);
 		}
+
+		arsort( $origins );
+		uasort(
+			$owners,
+			static function ( $a, $b ) {
+				return ( $b['bytes'] <=> $a['bytes'] ) ?: ( $b['count'] <=> $a['count'] );
+			}
+		);
+
+		$largest = array_filter(
+			$rows,
+			static function ( $row ) {
+				return is_int( $row['bytes'] ) && $row['bytes'] > 0;
+			}
+		);
+		usort(
+			$largest,
+			static function ( $a, $b ) {
+				return $b['bytes'] <=> $a['bytes'];
+			}
+		);
+		$largest = array_slice( $largest, 0, 5 );
+
 		return array(
-			'rows'         => $rows,
-			'total'        => $nodes->length,
-			'duplicates'   => $duplicates,
-			'inline_bytes' => $inline,
-			'known_bytes'  => $known,
-			'unknown'      => $unknown,
-			'base'         => $has_base,
+			'rows'                  => $rows,
+			'total'                 => $nodes->length,
+			'duplicates'            => $duplicates,
+			'inline_bytes'          => $inline,
+			'inline_gzip_bytes'     => $inline_gzip,
+			'known_bytes'           => $known,
+			'known_gzip_bytes'      => $known_gzip,
+			'unknown'               => $unknown,
+			'script_count'          => $script_count,
+			'style_count'           => $style_count,
+			'data_count'            => $data_count,
+			'delayed_count'         => $delayed_count,
+			'render_blocking_count' => $blocking_count,
+			'base'                  => $has_base,
+			'origins'               => array_slice( $origins, 0, 10, true ),
+			'owners'                => array_slice( $owners, 0, 10, true ),
+			'largest'               => $largest,
+			'dom'                   => self::dom_stats( $doc, $xpath ),
+			'images'                => self::image_stats( $xpath ),
+			'hints'                 => self::hint_stats( $xpath, $url ),
 		);
 	}
 }

@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.186
+Stable tag: 0.0.187
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.187 =
+* Upgraded the Frontend Analyzer engine (`class-frontend.php`): detects delayed/lazy external scripts (`data-src`, `data-litespeed-src`, `data-rocket-src`, `type="litespeed/javascript"`, `rocketlazyloadscript`), resolves local sizes inside `wp-content/litespeed`, `wp-content/cache`, `wp-content/uploads`, and `mu-plugins`, separates non-executable data/metadata blocks (`JSON-LD`, `speculationrules`, `importmap`, `application/json`) from executable JavaScript, excludes `<svg>`/`<template>` styles, adds `<head>`/`body` placement and render-blocking detection, owner attribution, gzip transfer estimates, TTFB/parse timing split, HTTP cache/security headers, DOM/image/hint/font analytics, third-party origins, public CPT picker support, `_n()` pluralization, and clean POST form action URLs.
 
 = 0.0.186 =
 * Kept WordPress Core header scan controls anchored right-aligned across all scan modes with a compact 29px Auto-run checkbox and right-aligned external-scan note directly beneath. Enabled full AJAX fragment navigation on Saved check history, Open saved detailed report, Advanced security, and View report links by removing blocking URL hashes, and fixed core-page.js / core-scan.js remount coexistence.
