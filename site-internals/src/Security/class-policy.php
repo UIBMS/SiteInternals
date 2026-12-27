@@ -611,6 +611,12 @@ wp_cache_delete( 'alloptions','options' );
                         $old=$prepared;
             $next=$prepared;
                     }
+                    if ( 'rate' === $id || 'lockout' === $id ) {
+                        require_once __DIR__ . '/class-logincounter.php';
+                        if ( ! LoginCounter::provision() ) {
+                            return 'login_storage';
+                        }
+                    }
                     $next['rules'][$id]='1';
             $next['context']=self::context();
                     if ($server&&!in_array( $id,$old['managed'],true )) {
@@ -840,7 +846,8 @@ return 'restricted';
 return false;
         }
         if ('rate' === $id||'lockout' === $id) {
-return self::available( $id,$state );
+            require_once __DIR__ . '/class-logincounter.php';
+            return LoginCounter::available() && self::available( $id, $state );
         }
         if (isset( self::ALIASES[$id] )||in_array( $id,self::HOST,true )) {
 return in_array( $id,$state['managed'],true );

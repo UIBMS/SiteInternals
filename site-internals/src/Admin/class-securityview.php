@@ -14,6 +14,7 @@ require_once dirname( __DIR__ ).'/Security/class-policy.php';
 require_once dirname( __DIR__ ).'/Security/class-serverrules.php';
 require_once dirname( __DIR__ ).'/Security/class-clientaddress.php';
 require_once dirname( __DIR__ ).'/Support/class-requestinput.php';
+use UIBMS\WPInternals\Security\ClientAddress;
 use UIBMS\WPInternals\Security\Policy;
 use UIBMS\WPInternals\Security\ServerRules;
 use UIBMS\WPInternals\Support\RequestInput;
@@ -160,7 +161,7 @@ return __( 'Original URLs stay available.','site-internals' );
             return __( 'Site Internals installs and checks its own reversible server rule on activation. Verification covers a limited synthetic request.','site-internals' );
         }
         if ('rate' === $id||'lockout' === $id) {
-return __( 'Select a trusted client address source below. Limits fail open if the address, bounded counter or database lock is unavailable.','site-internals' );
+return __( 'Uses a trusted IPv4 address or IPv6 network. XML-RPC, REST application passwords and third-party login forms are outside this control. If the address or database is unavailable, WordPress handles login normally.', 'site-internals' );
         }
         if ('login_url' === $id) {
 return __( 'Configure the slug, verify the route, then enable. Verification confirms reachability only, not a successful login. Retain hosting-panel access for recovery.','site-internals' );
@@ -218,6 +219,9 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
         }
         if ('rate' === $id||'lockout' === $id) {
             $mode=$state['client']['mode']??'none';
+            if ( $on && ! $active ) {
+                return array( __( 'Enforcement unavailable', 'site-internals' ), 'warning' );
+            }
             if ('cloudflare' === $mode) {
                 return array(__( 'Cloudflare','site-internals' ),$on?'live':'muted');
             }
@@ -264,11 +268,14 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
             }
         }
         $client_mode=$state['client']['mode']??'none';
+        $client_expiry = 'cloudflare' === $client_mode ? (int) $state['client']['expires'] : 0;
+        $cloudflare_expired = $client_expiry > 0 && ! ClientAddress::ready( $state['client'] );
         $client_label='direct' === $client_mode?__( 'Direct','site-internals' ):('cloudflare' === $client_mode?__( 'Cloudflare','site-internals' ):__( 'Not set','site-internals' ));
         $result=RequestInput::get( 'wpi_security_result','' );
         $item_result=RequestInput::get( 'wpi_security_item','' );
         $item_kind=RequestInput::get( 'wpi_security_kind','' );
         $messages=array('saved'=>__( 'Settings saved.','site-internals' ),'stale'=>__( 'Settings changed in another request. Review before retrying.','site-internals' ),'review'=>__( 'Nothing was applied. Complete the required configuration or recovery review first.','site-internals' ),'busy'=>__( 'Another operation is in progress or the database lock is unavailable. No settings were changed.','site-internals' ),'invalid'=>__( 'Nothing was applied. Review the selected settings.','site-internals' ),'unconfirmed'=>__( 'The saved configuration could not be confirmed. Reload before retrying.','site-internals' ),'restricted'=>__( 'The host does not permit the required operation or the preliminary check failed. The rule was not enabled.','site-internals' ),'drift'=>__( 'Site Internals could not identify a single complete rule section. Check its BEGIN and END markers; other server rules were left untouched.','site-internals' ),'verification_failed'=>__( 'Verification failed. The previous configuration was retained or restored.','site-internals' ),'recovery'=>__( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.','site-internals' ));
+        $messages['login_storage'] = __( 'The database could not prepare login-limit storage. The setting was not enabled.', 'site-internals' );
         foreach (array('host_layout','host_file','asset_layout','path_conflict','probe_preflight','rule_write','control_unverified','alias_network','alias_not_found','alias_denied','alias_unverified') as $code) {
             $messages[$code]=self::server_message( $code );
         }
@@ -488,6 +495,16 @@ return __( 'Requires an HTTPS administration request and HTTPS site configuratio
                                     </select>
                                     <button type="submit" class="wpi-s-btn" <?php disabled( Policy::bypass() ); ?>><?php esc_html_e( 'Apply / refresh','site-internals' ); ?></button>
                                     <span class="wpi-s-sub-hint"><?php esc_html_e( 'Changing source pauses both login limits until re-enabled.','site-internals' ); ?></span>
+                                    <?php if ( $cloudflare_expired ) : ?>
+                                        <span class="wpi-s-sub-hint" role="status"><?php esc_html_e( 'Cloudflare address verification expired. Refresh the address ranges to restore configured login limits.', 'site-internals' ); ?></span>
+                                    <?php elseif ( $client_expiry > 0 ) : ?>
+                                        <span class="wpi-s-sub-hint">
+                                            <?php
+                                            /* translators: %s: date and time when the verified Cloudflare ranges expire. */
+                                            echo esc_html( sprintf( __( 'Refresh Cloudflare address ranges before %s to keep login limits active.', 'site-internals' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $client_expiry ) ) );
+                                            ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </form>
                             <?php endif; ?>
                         </div>
