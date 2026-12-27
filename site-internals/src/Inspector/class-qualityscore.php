@@ -18,6 +18,7 @@ require_once __DIR__ . '/class-php-compatibility.php';
 final class QualityScore {
 
 	const MODEL               = '4.1';
+	const ANALYSIS_REVISION   = '2';
 	const SIZE_BASELINE_LINES = 1000;
 	const MIN_RATED_WEIGHT    = 90;
 	// Half-point units retained for methodology display; internal math uses centi-points (100 = 1 point).
@@ -343,6 +344,7 @@ final class QualityScore {
 		$file_coverage = $discovered > 0 && ! $job['unsafe'] ? (int) round( 100 * $files / $discovered ) : null;
 		return array(
 			'model'                => self::MODEL,
+			'analysis_revision'    => self::ANALYSIS_REVISION,
 			'bundle'               => NativeStandards::ARCHIVE_SHA256,
 			'php'                  => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,
 			'php_runtime'          => PHP_VERSION,

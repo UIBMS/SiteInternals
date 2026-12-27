@@ -71,6 +71,12 @@ $controller=new ProgressiveInspectionController($store,$worker,static function()
 $GLOBALS['inspector_fixture_resources'] = array('memory_mib'=>64,'report_mib'=>128,'cache_minutes'=>15);
 $r=$controller->dispatch(1,1,'start',$target['file'],$target['version']);ensure($r['code']==='ready','start '.json_encode($r));
 ensure($store->job['resources']===$GLOBALS['inspector_fixture_resources'],'new job snapshots configured resources');
+ensure($store->job['analysis_revision']===QualityScore::ANALYSIS_REVISION,'new job records current evidence revision');
+$j=$store->job;unset($store->job['analysis_revision']);
+$expired=$controller->dispatch(1,1,'advance',$target['file'],$target['version'],$j['token'],$j['generation']);
+ensure('expired'===$expired['code'],'previous evidence job cannot mix revisions');
+$r=$controller->dispatch(1,1,'start',$target['file'],$target['version']);
+ensure('ready'===$r['code']&&$store->job['token']!==$j['token'],'explicit restart uses fresh revision');
 $GLOBALS['inspector_fixture_resources'] = array('memory_mib'=>0,'report_mib'=>0,'cache_minutes'=>0);
 for($i=0;$i<30&&$r['code']==='ready';++$i){$j=$r['job'];$r=$controller->dispatch(1,1,'advance',$target['file'],$target['version'],$j['token'],$j['generation']);}
 ensure($r['code']==='incomplete','completed '.json_encode($r));
@@ -114,6 +120,34 @@ ensure( array( 'wpcs', 'plugin_check' ) === array_keys( $profiles ), 'both offic
 foreach ( $profiles as list( $config, $rules ) ) {
     ensure( false === $config->annotations && ! array_intersect( array_keys( $rules->sniffCodes ), NativeStandards::EXCLUDED ), 'unsafe sniffs and target annotations remain disabled' );
 }
+// Compare each original occurrence to the direct configured upstream profiles, not to a deduplicated list.
+$fixture = '<?php /* phpcs:disable */ echo $_GET["fixture"]; echo $_GET["fixture"];';
+$actual = NativeStandards::inspect( $fixture, 'comparison.php' );
+$root_property = new ReflectionProperty( NativeStandards::class, 'root' );
+$root_property->setAccessible( true );
+$signature = static function ( $row ) {
+    return json_encode( array( $row['line'], $row['column'], $row['code'], $row['type'], $row['severity'], $row['message'], $row['profiles'], $row['tab_width'] ) );
+};
+$expected = array();
+foreach ( $profiles as $name => list( $config, $rules ) ) {
+    $file = new PHP_CodeSniffer\Files\File( $root_property->getValue() . '/source/comparison.php', $rules, $config );
+    $file->setContent( $fixture );
+    $file->process();
+    foreach ( array( 'error' => $file->getErrors(), 'warning' => $file->getWarnings() ) as $type => $lines ) {
+        foreach ( $lines as $line => $columns ) {
+            foreach ( $columns as $column => $findings ) {
+                foreach ( $findings as $finding ) {
+                    $expected[] = $signature( array( 'line'=>(int)$line, 'column'=>(int)$column, 'code'=>$finding['source'], 'type'=>$type, 'severity'=>(int)$finding['severity'], 'message'=>preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',' ',$finding['message']), 'profiles'=>array($name), 'tab_width'=>(int)$config->tabWidth ) );
+                }
+            }
+        }
+    }
+    $file->cleanUp();
+}
+$actual = array_map( $signature, $actual );
+sort( $expected );sort( $actual );
+ensure( count( $expected ) > 0 && $actual === $expected, 'native adapter preserves exact configured upstream occurrence multiset' );
+echo "PASS: exact occurrence multiset comparison with both configured upstream profiles\n";
 $annotated = NativeStandards::inspect( '<?php /* phpcs:disable */ echo $_GET["fixture"];', 'untrusted.php' );
 ensure( in_array( 'WordPress.Security.EscapeOutput.OutputNotEscaped', array_column( $annotated, 'code' ), true ), 'target annotation cannot suppress official observation' );
 echo "PASS: pinned official static profile coverage and exclusion policy\n";

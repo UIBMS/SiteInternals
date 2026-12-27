@@ -398,11 +398,8 @@ final class NativeStandards {
 								// scanner's original column and its coordinate system.
 								// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
 								$tab_width = (int) $config->tabWidth;
-								$key       = hash( 'sha256', implode( "\0", array( $line, $column, $id, $message, $type, (int) $finding['severity'], $tab_width ) ) );
-								if ( isset( $results[ $key ] ) ) {
-									$results[ $key ]['profiles'][] = $name;
-									continue;}
-								$results[ $key ] = array(
+								// Keep every upstream occurrence; only the assessment may reconcile distinct profiles.
+								$results[] = array(
 									'file'      => $relative,
 									'line'      => (int) $line,
 									'column'    => (int) $column,

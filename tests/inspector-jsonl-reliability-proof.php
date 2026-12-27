@@ -146,6 +146,49 @@ try {
 	$report = new InspectionJsonlReport( $roots[1], $job );
 	verify_report( $report->slice( 'all', $total, 1 )['rows'][0]['line'] === $total + 1, 'Append after relocation' );
 	$report->close();
+	// Every independent filter partition must describe exactly the committed rows.
+	$bad_job = $job;
+	--$bad_job['filter_counts']['category_wordpress'];
+	try {
+		new InspectionJsonlReport( $roots[1], $bad_job );
+		throw new RuntimeException( 'Inconsistent filter partition accepted' );
+	} catch ( InspectionReportFailure $exception ) {
+		verify_report( 'storage_report_data' === $exception->reason(), 'Wrong metadata fault' );
+	}
+	$bad_job = $job;
+	$bad_job['errors'] = PHP_INT_MAX;
+	try {
+		new InspectionJsonlReport( $roots[1], $bad_job );
+		throw new RuntimeException( 'Overflowing report counts accepted' );
+	} catch ( InspectionReportFailure $exception ) {
+		verify_report( 'storage_report_data' === $exception->reason(), 'Wrong overflow fault' );
+	}
+	$bad_row = $row;
+	unset( $bad_row['message'] );
+	try {
+		$report->append( array( $bad_row ) );
+		throw new RuntimeException( 'Missing report message accepted' );
+	} catch ( InspectionReportFailure $exception ) {
+		verify_report( 'storage_report_data' === $exception->reason(), 'Wrong row fault' );
+	}
+	$report->close();
+	$path = $roots[1] . $name;
+	$extra = json_encode( $row ) . "\n";
+	file_put_contents( $path, $extra, FILE_APPEND );
+	$bad_job = $job;
+	$bad_job['report_bytes'] += strlen( $extra );
+	try {
+		$wrong = new InspectionJsonlReport( $roots[1], $bad_job );
+		$wrong->slice( 'all', $total, 1 );
+		throw new RuntimeException( 'Extra committed finding accepted' );
+	} catch ( InspectionReportFailure $exception ) {
+		verify_report( 'storage_report_data' === $exception->reason(), 'Wrong extra-row fault' );
+	} finally {
+		$wrong->close();
+		$handle = fopen( $path, 'r+b' );
+		ftruncate( $handle, $job['report_bytes'] );
+		fclose( $handle );
+	}
 	// Verify a genuinely invalid classification cannot overwrite the committed evidence.
 	$bad = $row;
 	$bad['category'] = 'invalid';

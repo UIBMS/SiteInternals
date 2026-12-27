@@ -55,6 +55,58 @@ final class FindingAssessment {
 	}
 
 	/**
+	 * Validate the three independent, exhaustive filter partitions.
+	 *
+	 * @param mixed $counts Stored filter counts.
+	 * @param int   $total Total classified observations.
+	 * @return bool
+	 */
+	public static function valid_counts( $counts, int $total ): bool {
+		if ( $total < 0 || ! is_array( $counts ) || array_keys( $counts ) !== array_keys( self::counts() ) ) {
+			return false;
+		}
+		foreach ( array(
+			'category_' => self::CATEGORIES,
+			'status_'   => self::STATUSES,
+			'severity_' => self::LEVELS,
+		) as $prefix => $values ) {
+			$remaining = $total;
+			foreach ( $values as $value ) {
+				$count = $counts[ $prefix . $value ];
+				if ( ! is_int( $count ) || $count < 0 || $count > $remaining ) {
+					return false;
+				}
+				$remaining -= $count;
+			}
+			if ( 0 !== $remaining ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Validate required report fields before writing or presenting observations.
+	 *
+	 * @param mixed $row Stored observation.
+	 * @return bool
+	 */
+	public static function valid_report_row( $row ): bool {
+		return is_array( $row ) &&
+			in_array( $row['type'] ?? null, array( 'error', 'warning' ), true ) &&
+			in_array( $row['category'] ?? null, self::CATEGORIES, true ) &&
+			in_array( $row['status'] ?? null, self::STATUSES, true ) &&
+			in_array( $row['level'] ?? null, self::LEVELS, true ) &&
+			is_string( $row['file'] ?? null ) && '' !== $row['file'] &&
+			is_string( $row['code'] ?? null ) && '' !== $row['code'] &&
+			is_string( $row['message'] ?? null ) &&
+			is_int( $row['line'] ?? null ) && $row['line'] >= 0 &&
+			is_int( $row['column'] ?? null ) && $row['column'] >= 0 &&
+			is_int( $row['severity'] ?? null ) && $row['severity'] >= 0 &&
+			is_array( $row['profiles'] ?? null ) && is_array( $row['evidence'] ?? null );
+	}
+
+	/**
 	 * Row filters.
 	 *
 	 * @param array $row Row.
@@ -455,8 +507,10 @@ final class FindingAssessment {
 					$out[ $prior ]['basis'] = $row['basis'];
 				}
 				if ( 'error' === $row['type'] && 'error' !== $out[ $prior ]['type'] ) {
-					$out[ $prior ]['type']   = 'error';
-					$out[ $prior ]['column'] = $row['column'];
+					$out[ $prior ]['type']      = 'error';
+					$out[ $prior ]['column']    = $row['column'];
+					$out[ $prior ]['message']   = $row['message'];
+					$out[ $prior ]['tab_width'] = $row['tab_width'] ?? null;
 				}
 				$out[ $prior ]['severity'] = max( $out[ $prior ]['severity'], $row['severity'] );
 				$matched                   = true;
