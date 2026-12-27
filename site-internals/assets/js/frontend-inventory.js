@@ -106,7 +106,6 @@
                 if(!fresh||!next)throw Error('picker');
                 draw(fresh);
                 paging.replaceChildren(...[...next.childNodes].map(node=>document.importNode(node,true)));
-                analyze.action=url.href;
                 say('');
             }catch(_){if(alive&&token===serial)say(messages.failed);}
             finally{if(token===serial)controller=null;}
