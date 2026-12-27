@@ -85,7 +85,7 @@ final class PluginInspection {
 		$handle = $stream['handle'];
 		try {
 			while ( $left > 0 && ! connection_aborted() ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Bounded reads of the verified private descriptor.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded reads of the verified private descriptor. Read bounded bytes from the verified native descriptor; short/failed reads are handled explicitly without exposing local paths.
 				$chunk = @fread( $handle, min( $left, 65536 ) );
 				if ( ! is_string( $chunk ) || '' === $chunk ) {
 					break;

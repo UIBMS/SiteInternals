@@ -750,6 +750,7 @@ final class CoreIntelligence {
 	 * @return string
 	 */
 	public static function nvd_url( string $version, int $start_index = 0 ): string {
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable CPE or diagnostic category; changing case would break matching or saved result identity.
 		return CoreConfig::endpoint( 'nvd_cves' ) . '?cpeName=' . rawurlencode( 'cpe:2.3:a:wordpress:wordpress:' . $version . ':*:*:*:*:*:*:*' ) . '&isVulnerable&noRejected&resultsPerPage=' . self::NVD_PAGE . '&startIndex=' . $start_index;
 	}
 	/**
@@ -1223,6 +1224,7 @@ final class CoreIntelligence {
 			$e['minor'] = (int) $parts[1];
 			$e['patch'] = (int) ( $parts[2] ?? 0 ); }
 		if ( null === $report ) {
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable CPE or diagnostic category; changing case would break matching or saved result identity.
 			return new Finding( 'core.audit_version', 'not_verified', 'core_audit_update_unavailable', 'wordpress', 'site', 'unknown', $e );
 		}
 		$updates = 0;
@@ -1232,6 +1234,7 @@ final class CoreIntelligence {
 			}
 		}
 		$e['available_core_updates'] = $updates;
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable CPE or diagnostic category; changing case would break matching or saved result identity.
 		return new Finding( 'core.audit_version', $updates > 0 ? 'warning' : 'information', $updates > 0 ? 'core_audit_update_available' : 'core_audit_update_none_reported', 'wordpress', 'site', 'limited', $e );
 	}
 }

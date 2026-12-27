@@ -206,15 +206,18 @@ final class Automation {
 			<header class="panel wpi-section-head"><div><h3 id="wpi-automation-heading"><?php self::e( __( 'Automation', 'site-internals' ) ); ?></h3>
 				<p class="wpi-muted"><?php self::e( __( 'Optional scheduled diagnostics and local notifications. Nothing runs until you explicitly enable it.', 'site-internals' ) ); ?></p></div></header>
 			<nav class="wpi-nav" aria-label="<?php self::e( __( 'Automation sections', 'site-internals' ) ); ?>">
-				<?php foreach ( array(
-	'schedules'     => 'Schedules',
-	'notifications' => 'Notifications',
-) as $id => $label ) : ?>
+		<?php
+		echo "\t\t";
+		foreach ( array(
+			'schedules'     => 'Schedules',
+			'notifications' => 'Notifications',
+		) as $id => $label ) :
+			?>
 				<a href="<?php echo esc_url( self::url( $id ) ); ?>"
 												<?php
-													if ( $tab === $id ) {
-														echo ' aria-current="page"';}
-													?>
+												if ( $tab === $id ) {
+													echo ' aria-current="page"';}
+												?>
 ><?php self::e( TextCatalog::get( $label ) ); ?></a>
 				<?php endforeach; ?>
 			</nav>
@@ -278,14 +281,20 @@ final class Automation {
 							echo ' checked';}
 						?>
 > <?php self::e( __( 'Enable scheduled diagnostics', 'site-internals' ) ); ?></label>
-						<label for="wpi-hours-<?php echo esc_attr( $id ); ?>"><?php self::e(
+						<?php
+						echo '<label for="wpi-hours-';
+						echo esc_attr( $id );
+						echo '">';
+						self::e(
 							sprintf(
 							/* translators: 1: minimum hours, 2: maximum hours. */
 								__( 'Interval (hours, %1$d–%2$d)', 'site-internals' ),
 								State::MIN_HOURS,
 								State::MAX_HOURS
 							)
-						); ?></label>
+						);
+						echo "</label>\n";
+						?>
 						<input id="wpi-hours-<?php echo esc_attr( $id ); ?>" name="wpi_hours" type="number" min="<?php echo esc_attr( (string) State::MIN_HOURS ); ?>" max="<?php echo esc_attr( (string) State::MAX_HOURS ); ?>" step="1" list="wpi-auto-hours" value="<?php self::e( $p['hours'] ); ?>" required>
 						<label for="wpi-first-<?php echo esc_attr( $id ); ?>"><?php self::e( __( 'First run in site timezone (optional)', 'site-internals' ) ); ?></label>
 						<input id="wpi-first-<?php echo esc_attr( $id ); ?>" name="wpi_first" type="datetime-local">
@@ -301,11 +310,14 @@ final class Automation {
 							?>
 </form><?php endif; ?>
 					<dl class="wpi-automation-facts">
-						<?php foreach ( array(
-	'Next due'      => $p['due'],
-	'Last started'  => $p['started'],
-	'Last finished' => $p['finished'],
-) as $label => $at ) : ?>
+						<?php
+						echo '';
+						foreach ( array(
+							'Next due'      => $p['due'],
+							'Last started'  => $p['started'],
+							'Last finished' => $p['finished'],
+						) as $label => $at ) :
+							?>
 						<dt><?php self::e( TextCatalog::get( $label ) ); ?></dt><dd><?php self::e( self::date( $at ) ); ?></dd>
 						<?php endforeach; ?>
 						<dt><?php self::e( __( 'Last recorded outcome', 'site-internals' ) ); ?></dt><dd><?php self::e( self::status( $p['outcome'] ) ); ?></dd>
@@ -330,30 +342,39 @@ final class Automation {
 					<details><summary><?php self::e( TextCatalog::get( $label ) ); ?></summary>
 						<p><?php self::e( self::date( $snap['at'] ) ); ?> · <?php self::e( TextCatalog::get( 'cli' === $snap['context'] ? 'WP-CLI context' : 'WP-Cron context' ) ); ?></p>
 						<p class="wpi-muted"><?php self::e( __( 'This is scheduled runtime evidence, not an interactive web measurement. An incomplete later attempt may leave earlier usable evidence here.', 'site-internals' ) ); ?></p>
-							<?php foreach ( $snap['findings'] as $row ) : ?>
-						<div class="panel"><h4><?php self::e( self::check_title( $row['check_id'] ) ); ?></h4>
-							<a class="wpi-text-action" href="<?php echo esc_url(
-								admin_url(
-									'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area=' . array(
-										'wordpress' => 'core',
-										'database'  => 'database',
-										'php'       => 'runtime',
-									)[ $id ] . '&wpi_check=' . $row['check_id'] . '&wpi_lane=scheduled_' . $snap['context']
-								)
-							); ?>"><?php self::e( __( 'Review scheduled history', 'site-internals' ) ); ?></a>
-							<p><?php self::e(
-								TextCatalog::get(
-									array(
-										'healthy'      => 'Healthy',
-										'information'  => 'Information',
-										'optimization' => 'Opportunity',
-										'warning'      => 'Warning',
-										'critical'     => 'Critical',
-										'restricted'   => 'Restricted',
-										'not_verified' => 'Not verified',
-									)[ $row['status'] ]
-								)
-							); ?></p>
+							<?php
+							foreach ( $snap['findings'] as $row ) :
+								echo "\t\t\t\t\t\t<div class=\"panel\"><h4>";
+								self::e( self::check_title( $row['check_id'] ) );
+								echo "</h4>\n";
+								echo "\t\t\t\t\t\t\t<a class=\"wpi-text-action\" href=\"";
+								echo esc_url(
+									admin_url(
+										'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area=' . array(
+											'wordpress' => 'core',
+											'database'  => 'database',
+											'php'       => 'runtime',
+										)[ $id ] . '&wpi_check=' . $row['check_id'] . '&wpi_lane=scheduled_' . $snap['context']
+									)
+								);
+								echo '">';
+								self::e( __( 'Review scheduled history', 'site-internals' ) );
+								echo "</a>\n\t\t\t\t\t\t\t<p>";
+								self::e(
+									TextCatalog::get(
+										array(
+											'healthy'      => 'Healthy',
+											'information'  => 'Information',
+											'optimization' => 'Opportunity',
+											'warning'      => 'Warning',
+											'critical'     => 'Critical',
+											'restricted'   => 'Restricted',
+											'not_verified' => 'Not verified',
+										)[ $row['status'] ]
+									)
+								);
+								echo "</p>\n";
+								?>
 							<p><?php self::e( self::explanation( $row ) ); ?></p>
 							<details><summary><?php self::e( __( 'Measurements', 'site-internals' ) ); ?></summary><dl class="wpi-automation-facts">
 								<?php

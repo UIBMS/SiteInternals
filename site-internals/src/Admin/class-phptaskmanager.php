@@ -108,7 +108,18 @@ final class PhpTaskManager {
 				<button type="button" class="wpi-php-subtab" data-php-subtab="live" role="tab" aria-selected="true"><?php esc_html_e( 'Live Performance', 'site-internals' ); ?><span class="wpi-php-pill" data-tone="orange"><?php esc_html_e( 'Live', 'site-internals' ); ?></span></button>
 				<?php endif; ?>
 				<button type="button" class="wpi-php-subtab" data-php-subtab="diagnostics" role="tab" aria-selected="<?php echo $allowed ? 'false' : 'true'; ?>"><?php esc_html_e( 'Diagnostics & Config', 'site-internals' ); ?><span class="wpi-php-pill" data-tone="muted"><?php echo esc_html( (string) $record_count ); ?></span></button>
-				<button type="button" class="wpi-php-subtab" data-php-subtab="advisor" role="tab" aria-selected="false"><?php esc_html_e( 'Upgrade Advisor', 'site-internals' ); ?><?php if ( '' !== $advisor_badge ) : ?><span class="wpi-php-pill" data-tone="<?php echo esc_attr( $advisor_tone ); ?>"><?php echo esc_html( $advisor_badge ); ?></span><?php endif; ?></button>
+		<?php
+		echo "\t\t<button type=\"button\" class=\"wpi-php-subtab\" data-php-subtab=\"advisor\" role=\"tab\" aria-selected=\"false\">";
+		esc_html_e( 'Upgrade Advisor', 'site-internals' );
+		if ( '' !== $advisor_badge ) :
+			echo '<span class="wpi-php-pill" data-tone="';
+			echo esc_attr( $advisor_tone );
+			echo '">';
+			echo esc_html( $advisor_badge );
+			echo '</span>';
+endif;
+		echo "</button>\n";
+		?>
 			</div>
 			<div class="wpi-php-subtab-links">
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=site_info' ) ); ?>"><?php esc_html_e( 'Site Information → PHP', 'site-internals' ); ?></a>

@@ -295,16 +295,26 @@ final class Infrastructure {
 <div class="wpi-infra-mini-row"><dt><?php self::e( TextCatalog::get( $r[0] ) ); ?>
 			<?php
 			if ( isset( $r[2] ) && '' !== $r[2] ) :
-				?>
-<small><?php self::e( TextCatalog::get( $r[2] ) ); ?></small><?php endif; ?></dt><dd<?php echo 'mono' === $fmt ? ' class="wpi-infra-mono"' : ''; ?>><?php
-if ( 'pill' === $fmt ) {
-	self::pill( (string) $r[1], self::status_tone( (string) $r[1] ) );
-} elseif ( 'muted_pill' === $fmt ) {
-	self::pill( (string) $r[1], 'muted' );
-} else {
-	self::e( $r[1] );
-}
-?></dd></div><?php endforeach; ?></dl>
+
+				echo '<small>';
+				self::e( TextCatalog::get( $r[2] ) );
+				echo '</small>';
+endif;
+			echo '</dt><dd';
+			echo 'mono' === $fmt ? ' class="wpi-infra-mono"' : '';
+			echo '>';
+			if ( 'pill' === $fmt ) {
+				self::pill( (string) $r[1], self::status_tone( (string) $r[1] ) );
+			} elseif ( 'muted_pill' === $fmt ) {
+				self::pill( (string) $r[1], 'muted' );
+			} else {
+				self::e( $r[1] );
+			}
+
+			echo '</dd></div>';
+endforeach;
+		echo "</dl>\n";
+		?>
 		<?php
 		if ( '' !== $note ) :
 			?>
@@ -555,7 +565,8 @@ if ( 'pill' === $fmt ) {
 			<?php else : ?>
 			<p class="wpi-infra-load-empty"><?php self::e( self::missing( $s ) ); ?></p>
 			<?php endif; ?>
-			<small class="wpi-infra-gauge-context"><?php
+		<?php
+		echo "\t<small class=\"wpi-infra-gauge-context\">";
 			self::e(
 				isset( $s['cores'] ) ? sprintf(
 					/* translators: %s: visible logical CPU count. */
@@ -563,7 +574,9 @@ if ( 'pill' === $fmt ) {
 					self::num( $s['cores'] )
 				) : __( '1 / 5 / 15 min workload', 'site-internals' )
 			);
-													?></small>
+
+		echo "</small>\n";
+		?>
 			<div class="wpi-infra-metric-scope"><?php self::pill( TextCatalog::get( 'Visible OS' ), 'muted' ); ?></div>
 		</div>
 		<?php
@@ -577,9 +590,12 @@ if ( 'pill' === $fmt ) {
 	private static function kpi_strip( array $items ): void {
 		?>
 		<section class="wpi-infra-kpi-strip">
-		<?php foreach ( $items as $item ) :
+		<?php
+		echo '';
+		foreach ( $items as $item ) :
 			$mono  = ! empty( $item[3] );
 			$muted = ! empty( $item[4] );
+
 			?>
 			<div class="wpi-infra-kpi-card<?php echo $muted ? ' is-muted' : ''; ?>">
 				<span class="wpi-infra-kpi-label"><?php self::e( $item[0] ); ?></span>
@@ -637,8 +653,20 @@ if ( 'pill' === $fmt ) {
 			<?php
 			if ( $high ) {
 				echo ' is-warning';}
+
+			echo '" id="wpi-infra-resource-scope">';
+			self::icon( $high ? 'alert' : 'info' );
+			echo '<div><div class="wpi-infra-attention-head"><strong>';
+			self::e( TextCatalog::get( $high ? 'Detailed snapshot · scoped resource attention' : ( $s ? 'Native measurement scope' : 'No snapshot loaded' ) ) );
+			echo '</strong>';
+			if ( $high && ! empty( $s['time'] ) ) {
+				self::pill( __( 'Detailed snapshot', 'site-internals' ) . ' · ' . DateDisplay::format( $s['time'] ), 'danger' ); }
+			echo '</div><p>';
+			self::e( $high ? implode( ', ', $high ) . ' — ' . __( 'At or above 80% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ) : TextCatalog::get( $s ? 'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.' : 'Refresh information to collect a bounded, read-only snapshot.' ) );
+			echo '</p><p>';
+			self::e( __( 'Account disk quota, inodes and resource allowances are not collected in this version. They require a separate authoritative source.', 'site-internals' ) );
+			echo "</p></div></div>\n";
 			?>
-" id="wpi-infra-resource-scope"><?php self::icon( $high ? 'alert' : 'info' ); ?><div><div class="wpi-infra-attention-head"><strong><?php self::e( TextCatalog::get( $high ? 'Detailed snapshot · scoped resource attention' : ( $s ? 'Native measurement scope' : 'No snapshot loaded' ) ) ); ?></strong><?php if ( $high && ! empty( $s['time'] ) ) { self::pill( __( 'Detailed snapshot', 'site-internals' ) . ' · ' . DateDisplay::format( $s['time'] ), 'danger' ); } ?></div><p><?php self::e( $high ? implode( ', ', $high ) . ' — ' . __( 'At or above 80% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ) : TextCatalog::get( $s ? 'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.' : 'Refresh information to collect a bounded, read-only snapshot.' ) ); ?></p><p><?php self::e( __( 'Account disk quota, inodes and resource allowances are not collected in this version. They require a separate authoritative source.', 'site-internals' ) ); ?></p></div></div>
 		<?php endif; ?></section>
 		<?php
 	}
@@ -1331,8 +1359,19 @@ if ( 'pill' === $fmt ) {
 						<?php self::e( TextCatalog::get( $survey['partial'] ? 'Partial survey. Additional files may exist.' : 'Only the listed readable roots are included.' ) ); ?></p>
 					<?php
 					else :
-						?>
-<div class="wpi-infra-empty"><div><?php self::e( TextCatalog::get( $survey && ! empty( $survey['restricted'] ) ? 'Shared multisite directories are excluded.' : 'No storage survey collected. Measure selected WordPress directories on demand.' ) ); ?></div><?php if ( empty( $survey['restricted'] ) ) : ?><div class="wpi-infra-dir-chips"><?php foreach ( $root_paths as $rp ) { self::pill( $rp, 'muted', true ); } ?></div><?php endif; ?></div><?php endif; ?>
+
+						echo '<div class="wpi-infra-empty"><div>';
+						self::e( TextCatalog::get( $survey && ! empty( $survey['restricted'] ) ? 'Shared multisite directories are excluded.' : 'No storage survey collected. Measure selected WordPress directories on demand.' ) );
+						echo '</div>';
+						if ( empty( $survey['restricted'] ) ) :
+							echo '<div class="wpi-infra-dir-chips">';
+							foreach ( $root_paths as $rp ) {
+								self::pill( $rp, 'muted', true ); }
+							echo '</div>';
+endif;
+						echo '</div>';
+endif;
+					?>
 				<p class="wpi-infra-note"><?php self::e( __( 'Logical file sizes only, not allocated disk blocks. No symlink traversal, file contents, or account-wide inode claims. Database storage is available separately in Database diagnostics. The survey is not repeated by live refresh.', 'site-internals' ) ); ?></p>
 			</section>
 				<?php
@@ -1521,7 +1560,10 @@ if ( 'pill' === $fmt ) {
 					<div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Live sampling' ) ); ?></span><strong><?php self::e( __( 'Personal duration · visible dashboard only', 'site-internals' ) ); ?></strong></div>
 					<div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Historical collection' ) ); ?></span><strong><?php self::e( __( 'No server persistence', 'site-internals' ) ); ?></strong></div>
 					<div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Unavailable readings' ) ); ?></span><strong><?php self::e( __( 'Gaps, not zero', 'site-internals' ) ); ?></strong></div>
-					<div class="wpi-infra-policy-card"><span><?php self::e( TextCatalog::get( 'Retention' ) ); ?></span><strong><?php
+				<?php
+				echo "\t<div class=\"wpi-infra-policy-card\"><span>";
+				self::e( TextCatalog::get( 'Retention' ) );
+				echo '</span><strong>';
 					self::e(
 						sprintf(
 						/* translators: %d: configured number of session-only chart samples. */
@@ -1529,7 +1571,9 @@ if ( 'pill' === $fmt ) {
 							self::$trend_samples
 						)
 					);
-																?></strong></div>
+
+				echo "</strong></div>\n";
+				?>
 				</div></section>
 				<?php
 				break;
@@ -1662,7 +1706,10 @@ endif;
 				echo ' checked';}
 			?>
 ><?php endforeach; ?>
-		<div class="wpi-infra-layout"><div class="wpi-infra-categories"><div class="wpi-infra-sidebar-head"><span><?php self::e( __( 'Categories', 'site-internals' ) ); ?></span><span><?php
+		<?php
+		echo '<div class="wpi-infra-layout"><div class="wpi-infra-categories"><div class="wpi-infra-sidebar-head"><span>';
+		self::e( __( 'Categories', 'site-internals' ) );
+		echo '</span><span>';
 		self::e(
 			sprintf(
 				/* translators: %d: number of infrastructure category views. */
@@ -1670,7 +1717,9 @@ endif;
 				count( self::SECTIONS )
 			)
 		);
-																													?></span></div>
+
+		echo "</span></div>\n";
+		?>
 		<?php
 		foreach ( self::SECTIONS as $id => $d ) :
 			$b = $badges[ $id ] ?? array( '', 'muted', false );

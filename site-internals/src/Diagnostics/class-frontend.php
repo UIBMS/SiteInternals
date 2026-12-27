@@ -189,6 +189,7 @@ final class Frontend {
 			$file  = false === $dir ? false : realpath( $dir . DIRECTORY_SEPARATOR . $relative );
 			$bytes = null;
 			if ( false !== $file && strpos( $file, $dir . DIRECTORY_SEPARATOR ) === 0 && is_file( $file ) && is_readable( $file ) ) {
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded file-size probe; false is treated as unavailable, and a denied path must not enter PHP output.
 				$n = @filesize( $file );
 				if ( is_int( $n ) && $n >= 0 ) {
 					$bytes = $n;
@@ -270,6 +271,7 @@ final class Frontend {
 	 * @return array
 	 */
 	private static function inline_identity( \DOMElement $node, string $kind, string $id ): array {
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
 		$code      = $node->textContent;
 		$sample    = substr( $code, 0, 4096 );
 		$type      = strtolower( trim( $node->getAttribute( 'type' ) ) );
@@ -352,6 +354,7 @@ final class Frontend {
 			if ( count( $rows ) >= self::ROW_LIMIT ) {
 				break;
 			}
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
 			$tag  = $node->nodeName;
 			$kind = 'script' === $tag ? 'script' : 'stylesheet';
 			$raw  = $node->getAttribute( 'script' === $tag ? 'src' : 'href' );
@@ -370,6 +373,7 @@ final class Frontend {
 			$id     = $node->getAttribute( 'id' );
 			$handle = preg_match( '/\A[A-Za-z0-9_.-]{1,100}\z/D', $id ) ? $id : '';
 			if ( ( 'script' === $tag && ! $node->hasAttribute( 'src' ) ) || 'style' === $tag ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
 				$size    = strlen( $node->textContent );
 				$inline += $size;
 				$asset   = array(

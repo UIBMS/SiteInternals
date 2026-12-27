@@ -122,6 +122,7 @@ final class PolicySettings {
 	 * @return string
 	 */
 	public static function fingerprint( array $config ): string {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing persisted configuration fingerprint byte format; only hashes are stored, not unserialized executable objects.
 		return hash( 'sha256', serialize( $config ) );}
 
 	/**

@@ -178,7 +178,8 @@ final class ProgressivePortableWorker {
 	 * @return bool
 	 */
 	private function directory( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool {
-		$p   = self::path( $target, $e['path'] );
+		$p = self::path( $target, $e['path'] );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native directory iteration uses the returned handle only on success; restricted directory warnings must not expose paths.
 		$dir = @opendir( $p );
 		self::need( is_resource( $dir ), 'unsupported' );
 		$entries = array();
@@ -378,7 +379,7 @@ final class ProgressivePortableWorker {
 		$p  = self::path( $target, $e['path'] );
 		$st = FS::stat( $p );
 		self::need( null !== $st && FS::kind( $st ) === 'file' && 1 === $st['nlink'] && self::meta( $st ) === $e['meta'], 'stale' );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$handle = @fopen( $p, 'rb' );
 		self::need( is_resource( $handle ), 'unsupported' );
 		try {
@@ -414,7 +415,7 @@ final class ProgressivePortableWorker {
 		$path = self::path( $target, $entry['path'] );
 		$stat = FS::stat( $path );
 		self::need( null !== $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::meta( $stat ) === $entry['meta'], 'stale' );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Native descriptor identity and bounded reads are required.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Native descriptor identity and bounded reads are required. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
 		$handle = @fopen( $path, 'rb' );
 		self::need( is_resource( $handle ), 'unsupported' );
 		try {
@@ -659,6 +660,7 @@ final class ProgressivePortableWorker {
 		}
 		// Re-enumerate directory names in bounded slices as well as checking metadata;
 		// catches same-second additions/removals that coarse stat timestamps may miss.
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native directory iteration uses the returned handle only on success; restricted directory warnings must not expose paths.
 		$dir = @opendir( $p );
 		self::need( is_resource( $dir ), 'unsupported' );
 		$done   = false;

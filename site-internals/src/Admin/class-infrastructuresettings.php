@@ -307,43 +307,48 @@ endforeach;
 			</section>
 			<section class="panel wpi-infra-settings-card">
 				<header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Monitoring workspaces', 'site-internals' ) ); ?></h3><p class="wpi-muted"><?php self::e( __( 'Personal chart defaults. Collection, polling safeguards and stored aggregation remain unchanged.', 'site-internals' ) ); ?></p></header>
-				<?php self::display_select(
-					$prefs,
-					'infrastructure_trend_samples',
-					__( 'Infrastructure trend length', 'site-internals' ),
-					__( 'Maximum readings retained in the current browser page. Leaving or reloading still clears the trend.', 'site-internals' ),
-					false,
-					array(
-						6  => '6 samples',
-						12 => '12 samples',
-						24 => '24 samples',
-						60 => '60 samples',
-					)
-				); ?>
-				<?php self::display_select(
-					$prefs,
-					'php_report_window',
-					__( 'PHP report window', 'site-internals' ),
-					__( 'Initial five-minute aggregate window. You can still change it temporarily on the PHP page.', 'site-internals' ),
-					false,
-					array(
-						3  => 'Last 15 minutes',
-						6  => 'Last 30 minutes',
-						12 => 'Last 60 minutes',
-					)
-				); ?>
-				<?php self::display_select(
-					$prefs,
-					'database_chart_samples',
-					__( 'Database chart window', 'site-internals' ),
-					__( 'Maximum observations retained while explicitly monitoring the visible Database page.', 'site-internals' ),
-					false,
-					array(
-						12 => '2 minutes / 12 samples',
-						30 => '5 minutes / 30 samples',
-						60 => '10 minutes / 60 samples',
-					)
-				); ?>
+	<?php
+	echo "\t\t\t";
+	self::display_select(
+		$prefs,
+		'infrastructure_trend_samples',
+		__( 'Infrastructure trend length', 'site-internals' ),
+		__( 'Maximum readings retained in the current browser page. Leaving or reloading still clears the trend.', 'site-internals' ),
+		false,
+		array(
+			6  => '6 samples',
+			12 => '12 samples',
+			24 => '24 samples',
+			60 => '60 samples',
+		)
+	);
+	echo "\t\t\t\t";
+	self::display_select(
+		$prefs,
+		'php_report_window',
+		__( 'PHP report window', 'site-internals' ),
+		__( 'Initial five-minute aggregate window. You can still change it temporarily on the PHP page.', 'site-internals' ),
+		false,
+		array(
+			3  => 'Last 15 minutes',
+			6  => 'Last 30 minutes',
+			12 => 'Last 60 minutes',
+		)
+	);
+	echo "\t\t\t\t";
+	self::display_select(
+		$prefs,
+		'database_chart_samples',
+		__( 'Database chart window', 'site-internals' ),
+		__( 'Maximum observations retained while explicitly monitoring the visible Database page.', 'site-internals' ),
+		false,
+		array(
+			12 => '2 minutes / 12 samples',
+			30 => '5 minutes / 30 samples',
+			60 => '10 minutes / 60 samples',
+		)
+	);
+	?>
 			</section>
 			<section class="panel wpi-infra-settings-card">
 				<header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></h3></header>

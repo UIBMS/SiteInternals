@@ -186,6 +186,7 @@ final class Contract {
 	 * @return string|null
 	 */
 	public static function scheduled_method( string $profile, string $id ): ?string {
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
 		return isset( self::PROFILES[ $profile ] ) && in_array( $id, self::PROFILES[ $profile ], true ) ? self::method( 'wordpress' === $profile ? 'core_local' : $profile, $id ) : null;}
 	/**
 	 * Profile.
@@ -282,6 +283,7 @@ final class Contract {
 					'php_version_id' => 'v',
 					'support_state'  => 'c',
 				);
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
 			case 'runtime.wordpress':
 				return array(
 					'wp_version'     => 'w',
@@ -520,6 +522,7 @@ final class Contract {
 		if ( 'database.transients' === $id && ( $e['expired_markers'] ?? 0 ) > 0 ) {
 			$expected_status = 'optimization';
 		}
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
 		if ( 'runtime.wordpress' === $id && 'runtime_wordpress_php_baseline' === $row['code'] ) {
 			$expected_status = 'optimization';
 		}
@@ -594,6 +597,7 @@ final class Contract {
 		if ( in_array( $id, array( 'runtime.php_version', 'runtime.lifecycle', 'runtime.wordpress' ), true ) && self::metric( $row, 'php_version_id' ) === null ) {
 			return false;
 		}
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
 		if ( 'runtime.wordpress' === $id && ( self::metric( $row, 'wp_version' ) === null || ( $e['php_version_id'] < 80300 ) !== ( 'runtime_wordpress_php_baseline' === $row['code'] ) ) ) {
 			return false;
 		}

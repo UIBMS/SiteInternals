@@ -194,6 +194,7 @@ final class CoreSecurityAudit {
 			return null;
 		}
 		try {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets. Exact WordPress capability option representation requires native decoding with allowed_classes false, max_depth 4 and strict primitive-map/canonical verification.
 			$value = @unserialize(
 				$raw,
 				array(
@@ -205,6 +206,7 @@ final class CoreSecurityAudit {
 				// Reject noncanonical, trailing or duplicate serialized entries. A valid
 				// WordPress capability map contains only primitive booleans or 0/1.
 				$normalized = self::map( $value );
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Exact canonical native WordPress serialized capability representation rejects trailing/duplicate input; the decoded map is restricted to primitive values.
 			if ( null === $normalized || serialize( $value ) !== $raw ) {
 				return null;
 			}
@@ -414,6 +416,7 @@ final class CoreSecurityAudit {
 		$e['security_config_symlink']  = false;
 		foreach ( CoreConfig::config_candidates() as $path ) {
 			clearstatcache( true, $path );
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
 			$st = @lstat( $path );
 			if ( ! is_array( $st ) ) {
 				continue;

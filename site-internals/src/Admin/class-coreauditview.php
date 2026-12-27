@@ -504,7 +504,18 @@ final class CoreAuditView {
 								<?php endif; ?>
 							</div>
 							<dl class="wpi-session-kv">
-								<div><dt><?php esc_html_e( 'Stages completed', 'site-internals' ); ?></dt><dd><span data-core-field="completed_stages"><?php echo esc_html( (string) $completed_stages ); ?></span><?php if ( $total_stages > 0 ) : ?> / <?php echo esc_html( (string) $total_stages ); ?><?php endif; ?></dd></div>
+		<?php
+		echo "\t\t\t\t\t\t<div><dt>";
+		esc_html_e( 'Stages completed', 'site-internals' );
+		echo '</dt><dd><span data-core-field="completed_stages">';
+		echo esc_html( (string) $completed_stages );
+		echo '</span>';
+		if ( $total_stages > 0 ) :
+			echo ' / ';
+			echo esc_html( (string) $total_stages );
+endif;
+		echo "</dd></div>\n";
+		?>
 								<div><dt><?php esc_html_e( 'Saved steps', 'site-internals' ); ?></dt><dd data-core-field="saved_steps"><?php echo esc_html( (string) $saved_steps ); ?></dd></div>
 								<div><dt><?php esc_html_e( 'Core inventory', 'site-internals' ); ?></dt><dd><span data-core-field="inventory_entries"><?php echo esc_html( number_format_i18n( $inventory_entries ) ); ?></span></dd></div>
 							</dl>
@@ -686,21 +697,29 @@ final class CoreAuditView {
 		<div class="wpi-core-links">
 			<?php
 			if ( CoreAudit::network_access() || ! in_array( $id, \UIBMS\WPInternals\Diagnostics\CoreAccess::NETWORK_CHECKS, true ) ) :
-				?>
-<a href="<?php echo esc_url(
-	self::url(
-		array(
-			'wpi_history'  => $id,
-			'wpi_category' => $id,
-		),
-		'#wpi-core-history'
-	)
-); ?>"><?php esc_html_e( 'Saved check history', 'site-internals' ); ?></a><?php endif; ?>
+
+				echo '<a href="';
+				echo esc_url(
+					self::url(
+						array(
+							'wpi_history'  => $id,
+							'wpi_category' => $id,
+						),
+						'#wpi-core-history'
+					)
+				);
+				echo '">';
+				esc_html_e( 'Saved check history', 'site-internals' );
+				echo '</a>';
+endif;
+			?>
 			<?php
 			if ( isset( self::REPORTS[ $id ] ) && ( 'core.audit_cron' === $id || CoreAudit::network_access() ) ) :
 				$key = self::REPORTS[ $id ];
 				?>
-				<a href="<?php echo esc_url(
+				<?php
+				echo '<a href="';
+				echo esc_url(
 					self::url(
 						array(
 							'wpi_detail'   => $key,
@@ -708,48 +727,70 @@ final class CoreAuditView {
 						),
 						'#wpi-core-report'
 					)
-				); ?>"><?php esc_html_e( 'Open saved detailed report', 'site-internals' ); ?></a>
+				);
+				echo '">';
+				esc_html_e( 'Open saved detailed report', 'site-internals' );
+				echo "</a>\n";
+				?>
 			<?php endif; ?>
 			<?php
 			if ( in_array( $id, array( 'core.audit_integrity', 'core.audit_permissions' ), true ) && CoreAudit::network_access() ) :
-				?>
-<a href="<?php echo esc_url(
-	self::url(
-		array(
-			'wpi_detail'   => 'file_latest',
-			'wpi_category' => $id,
-		),
-		'#wpi-core-report'
-	)
-); ?>"><?php esc_html_e( 'File changes and recursive permissions', 'site-internals' ); ?></a><?php endif; ?>
+
+				echo '<a href="';
+				echo esc_url(
+					self::url(
+						array(
+							'wpi_detail'   => 'file_latest',
+							'wpi_category' => $id,
+						),
+						'#wpi-core-report'
+					)
+				);
+				echo '">';
+				esc_html_e( 'File changes and recursive permissions', 'site-internals' );
+				echo '</a>';
+endif;
+			?>
 			<?php
 			if ( in_array( $id, array( 'core.audit_security', 'core.audit_roles' ), true ) && CoreAudit::network_access() && current_user_can( 'list_users' ) ) :
-				?>
-<a href="<?php echo esc_url(
-	self::url(
-		array(
-			'wpi_detail'   => 'security_latest',
-			'wpi_category' => $id,
-		),
-		'#wpi-core-report'
-	)
-); ?>"><?php esc_html_e( 'Advanced security and account privileges', 'site-internals' ); ?></a><?php endif; ?>
+
+				echo '<a href="';
+				echo esc_url(
+					self::url(
+						array(
+							'wpi_detail'   => 'security_latest',
+							'wpi_category' => $id,
+						),
+						'#wpi-core-report'
+					)
+				);
+				echo '">';
+				esc_html_e( 'Advanced security and account privileges', 'site-internals' );
+				echo '</a>';
+endif;
+			?>
 			<?php
 			if ( 'core.audit_vulnerabilities' === $id ) :
 				?>
 <a href="https://www.wpvulnerability.com/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Advisory source: WPVulnerability', 'site-internals' ); ?></a><?php endif; ?>
 			<?php
 			if ( 'core.audit_functionality' === $id && CoreAudit::network_access() ) :
-				?>
-<a href="<?php echo esc_url(
-	self::url(
-		array(
-			'wpi_detail'   => 'functions',
-			'wpi_category' => $id,
-		),
-		'#wpi-core-report'
-	)
-); ?>"><?php esc_html_e( 'Open internal function tests', 'site-internals' ); ?></a><?php endif; ?>
+
+				echo '<a href="';
+				echo esc_url(
+					self::url(
+						array(
+							'wpi_detail'   => 'functions',
+							'wpi_category' => $id,
+						),
+						'#wpi-core-report'
+					)
+				);
+				echo '">';
+				esc_html_e( 'Open internal function tests', 'site-internals' );
+				echo '</a>';
+endif;
+			?>
 			<?php
 			if ( in_array( $id, array( 'core.audit_cron', 'core.audit_functionality', 'core.audit_urls' ), true ) && current_user_can( 'view_site_health_checks' ) ) :
 				?>

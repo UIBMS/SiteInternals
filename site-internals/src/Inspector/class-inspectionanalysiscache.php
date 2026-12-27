@@ -87,10 +87,12 @@ final class InspectionAnalysisCache {
 		try {
 			$path = $this->path( $key );
 			$h    = InspectionScratch::open( $path, false );
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
 			$stat = @fstat( $h );
 			if ( ! $stat || $stat['size'] < 66 || $stat['size'] > self::MAX_ENTRY ) {
 				return null;
 			}
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native descriptor read with length/shape verification; read errors do not expose host paths.
 			$raw = @stream_get_contents( $h, self::MAX_ENTRY + 1 );
 			if ( ! is_string( $raw ) || strlen( $raw ) !== $stat['size'] || "\n" !== $raw[64] ) {
 				return null;
@@ -133,7 +135,7 @@ final class InspectionAnalysisCache {
 		} catch ( \Throwable $e ) {
 			return null;} finally {
 			if ( is_resource( $h ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
 				@fclose( $h );
 			}
 			}
@@ -167,18 +169,20 @@ final class InspectionAnalysisCache {
 			}
 			$bytes = hash_hmac( 'sha256', $payload, $this->secret ) . "\n" . $payload;
 			$h     = InspectionScratch::open( $this->path( $key ), true );
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reset or roll back the verified native descriptor to the exact expected extent; false is handled explicitly without exposing paths. Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
 			if ( ! @ftruncate( $h, 0 ) || @fseek( $h, 0 ) !== 0 ) {
 				return;
 			}
 			// Incomplete writes cannot be reused: the authenticated payload will fail validation.
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write to the verified native descriptor with the committed byte cursor; WP_Filesystem cannot append to a validated handle.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.PHP.NoSilencedErrors.Discouraged -- Write to the verified native descriptor with the committed byte cursor; WP_Filesystem cannot append to a validated handle. Best-effort analysis cache only; incomplete writes fail HMAC validation before any reuse. Native descriptor warnings must not expose private paths.
 			@fwrite( $h, $bytes );
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Best-effort analysis cache only; incomplete writes fail HMAC validation before any reuse. Native descriptor warnings must not expose private paths.
 			@fflush( $h );
 		} catch ( \Throwable $e ) {
 			/* Non-fatal fallback; keep caller resilient. */ unset( $e );
 		} finally {
 			if ( is_resource( $h ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
 				@fclose( $h );
 			}
 		}
@@ -199,7 +203,7 @@ final class InspectionAnalysisCache {
 			}
 			$path = $this->dir . '/' . $name;
 			$h    = InspectionScratch::open( $path, false );
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
 			@fclose( $h );
             // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
 			if ( ! unlink( $path ) ) {
@@ -217,6 +221,7 @@ final class InspectionAnalysisCache {
 	 * @return bool
 	 */
 	public function prune(): bool {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
 		$entries = @scandir( $this->dir );
 		if ( ! is_array( $entries ) ) {
 			return true;
@@ -225,16 +230,17 @@ final class InspectionAnalysisCache {
 			if ( ! preg_match( '/\A[a-f0-9]{3}\.json\z/D', $name ) ) {
 				continue;
 			}
-			$path     = $this->dir . '/' . $name;
+			$path = $this->dir . '/' . $name;
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native timestamp observation can race with removal; false is handled as unavailable and no path warning is exposed.
 			$modified = @filemtime( $path );
 			if ( false === $modified || $modified + self::TTL > time() ) {
 				continue;
 			}
 			try {
 				$h = InspectionScratch::open( $path, false );
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
 				@fclose( $h );
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
 				if ( @unlink( $path ) && ++$removed >= 512 ) {
 					return false;
 				}

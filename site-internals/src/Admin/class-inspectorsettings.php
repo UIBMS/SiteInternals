@@ -89,6 +89,7 @@ final class InspectorSettings {
 			</div>
 		</div></div>
 		<?php
+		echo '';
 	}
 
 	/** Render site-wide resource preferences separately from the reset. */
@@ -101,7 +102,8 @@ final class InspectorSettings {
 			'invalid' => __( 'Invalid resource preferences. Nothing was changed.', 'site-internals' ),
 			'failed'  => __( 'The Inspector resource preferences could not be confirmed as saved.', 'site-internals' ),
 		);
-		if ( is_string( $result ) && isset( $messages[ $result ] ) && is_string( $receipt ) && wp_verify_nonce( $receipt, self::RESOURCE_ACTION . '_result_' . $result ) ) : ?>
+		if ( is_string( $result ) && isset( $messages[ $result ] ) && is_string( $receipt ) && wp_verify_nonce( $receipt, self::RESOURCE_ACTION . '_result_' . $result ) ) :
+			?>
 			<p class="panel wpi-infra-settings-notice" role="status" <?php echo ( 'saved' === $result ) ? 'data-wpi-success' : ''; ?>><?php echo esc_html( $messages[ $result ] ); ?></p>
 		<?php endif; ?>
 		<section class="panel wpi-infra-settings-card" id="wpi-inspector-resources">
@@ -124,10 +126,17 @@ final class InspectorSettings {
 					<p id="wpi-inspector-cache-help"><?php esc_html_e( 'Reuse only matching source and engine results. Choose Disabled to analyze every file afresh. Applies to new inspections only; existing reports and cache files are not deleted by saving.', 'site-internals' ); ?></p></div>
 					<select id="wpi-inspector-cache" name="cache_minutes" aria-describedby="wpi-inspector-cache-help">
 						<?php foreach ( InspectorResources::CACHE_CHOICES as $minutes ) : ?>
-							<option value="<?php echo esc_attr( (string) $minutes ); ?>"<?php selected( $prefs['cache_minutes'], $minutes ); ?>><?php
+							<?php
+							echo '<option value="';
+							echo esc_attr( (string) $minutes );
+							echo '"';
+							selected( $prefs['cache_minutes'], $minutes );
+							echo '>';
 							/* translators: %d: minutes of file analysis reuse. */
 							echo esc_html( 0 === $minutes ? __( 'Disabled', 'site-internals' ) : sprintf( __( '%d minutes', 'site-internals' ), $minutes ) );
-							?></option>
+
+							echo "</option>\n";
+							?>
 						<?php endforeach; ?>
 					</select>
 				</div>

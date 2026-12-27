@@ -522,7 +522,7 @@ final class Policy {
 			return null;
 		}
 		try {
-            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress option format, but object hydration must remain disabled for this exact raw read.
+            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
 			$value = @unserialize(
 				$raw,
 				array(

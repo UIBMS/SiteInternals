@@ -299,14 +299,17 @@ final class Dashboard {
 									?>
 <p class="wpi-muted"><?php esc_html_e( 'No interpretable measurements are recorded for this result.', 'site-internals' ); ?></p><?php endif; ?>
 								<details class="wpi-developer"><summary><?php esc_html_e( 'Developer details', 'site-internals' ); ?></summary>
-									<dl><?php foreach ( array(
-	'check_id'   => __( 'Check', 'site-internals' ),
-	'code'       => __( 'Result code', 'site-internals' ),
-	'source'     => __( 'Source', 'site-internals' ),
-	'scope'      => __( 'Scope', 'site-internals' ),
-	'confidence' => __( 'Confidence', 'site-internals' ),
-	'evidence'   => __( 'Raw evidence', 'site-internals' ),
-) as $key => $label ) : ?>
+						<?php
+						echo "\t\t\t<dl>";
+						foreach ( array(
+							'check_id'   => __( 'Check', 'site-internals' ),
+							'code'       => __( 'Result code', 'site-internals' ),
+							'source'     => __( 'Source', 'site-internals' ),
+							'scope'      => __( 'Scope', 'site-internals' ),
+							'confidence' => __( 'Confidence', 'site-internals' ),
+							'evidence'   => __( 'Raw evidence', 'site-internals' ),
+						) as $key => $label ) :
+							?>
 										<div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $finding[ $key ] ); ?></dd></div>
 									<?php endforeach; ?></dl>
 								</details>
@@ -558,6 +561,7 @@ final class Dashboard {
 		if ( isset( $labels[ $source ] ) ) {
 			return TextCatalog::get( $labels[ $source ] );
 		}
+		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic source identifier used for dispatch.
 		if ( 'wordpress' === $source ) {
 			return strpos( $finding['code'] ?? '', 'core_audit_update_' ) === 0 ? __( 'WordPress.org update-service attempt', 'site-internals' ) : __( 'Local configuration snapshot', 'site-internals' );
 		}
@@ -953,7 +957,18 @@ final class Dashboard {
 
 							</header>
 							<section class="wpi-diagnostic-technical" aria-label="<?php esc_html_e( 'Measurements', 'site-internals' ); ?>">
-								<header class="wpi-evidence-heading"><h3><?php esc_html_e( 'Measurements', 'site-internals' ); ?></h3><div class="wpi-evidence-heading-tools"><?php if ( $core_audit && $available ) : ?><button type="button" class="wpi-core-toggle-all" hidden><?php esc_html_e( 'Expand all explanations', 'site-internals' ); ?></button><?php endif; ?><span class="wpi-muted"><?php echo esc_html( sprintf( TextCatalog::get( '%d available' ), count( $available ) ) ); ?>
+						<?php
+						echo "\t\t<header class=\"wpi-evidence-heading\"><h3>";
+						esc_html_e( 'Measurements', 'site-internals' );
+						echo '</h3><div class="wpi-evidence-heading-tools">';
+						if ( $core_audit && $available ) :
+							echo '<button type="button" class="wpi-core-toggle-all" hidden>';
+							esc_html_e( 'Expand all explanations', 'site-internals' );
+							echo '</button>';
+endif;
+						echo '<span class="wpi-muted">';
+						echo esc_html( sprintf( TextCatalog::get( '%d available' ), count( $available ) ) );
+						?>
 								<?php
 								if ( $unavailable ) {
 									echo ' · ' . esc_html( sprintf( TextCatalog::get( '%d unavailable' ), count( $unavailable ) ) );}
@@ -979,14 +994,17 @@ final class Dashboard {
 									<details class="wpi-diagnostic-unavailable"><summary><?php echo esc_html( sprintf( TextCatalog::get( 'Not available / not verified (%d)' ), count( $unavailable ) ) ); ?></summary><?php self::diagnostic_cards( $unavailable, $finding, $core_audit ); ?></details>
 								<?php endif; ?>
 								<details class="wpi-developer"><summary><?php esc_html_e( 'Developer details', 'site-internals' ); ?></summary>
-									<dl><?php foreach ( array(
-	'check_id'   => __( 'Check', 'site-internals' ),
-	'code'       => __( 'Result code', 'site-internals' ),
-	'source'     => __( 'Source', 'site-internals' ),
-	'scope'      => __( 'Scope', 'site-internals' ),
-	'confidence' => __( 'Confidence', 'site-internals' ),
-	'evidence'   => __( 'Raw evidence', 'site-internals' ),
-) as $key => $label ) : ?>
+						<?php
+						echo "\t\t\t<dl>";
+						foreach ( array(
+							'check_id'   => __( 'Check', 'site-internals' ),
+							'code'       => __( 'Result code', 'site-internals' ),
+							'source'     => __( 'Source', 'site-internals' ),
+							'scope'      => __( 'Scope', 'site-internals' ),
+							'confidence' => __( 'Confidence', 'site-internals' ),
+							'evidence'   => __( 'Raw evidence', 'site-internals' ),
+						) as $key => $label ) :
+							?>
 										<div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $finding[ $key ] ); ?></dd></div>
 									<?php endforeach; ?></dl>
 								</details>
