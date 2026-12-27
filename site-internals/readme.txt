@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.175
+Stable tag: 0.0.176
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.176 =
+* Prevent lossy analysis caching from discarding original Inspector evidence; safely bypass older cache entries.
 
 = 0.0.175 =
 * Preserve original non-UTF-8 Plugin Inspector diagnostic bytes before WordPress JSON sanitization.
