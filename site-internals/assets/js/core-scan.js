@@ -363,6 +363,6 @@ function wpiInitCoreSubtabs(){
     for(const b of buttons)b.addEventListener('click',()=>setTab(b.dataset.coreSubtab));
     nav.dataset.ready='1';nav.hidden=false;setTab(initial);
 }
-function wpiInitCorePage(){wpiInitCoreBaseline();wpiInitCoreControls();wpiInitDiagnosticSearch();wpiInitCoreSubtabs();return wpiInitCoreSession();}
+function wpiInitCorePage(){if(typeof window.wpiInitCoreRedesign==='function')window.wpiInitCoreRedesign();wpiInitCoreBaseline();wpiInitCoreControls();wpiInitDiagnosticSearch();wpiInitCoreSubtabs();return wpiInitCoreSession();}
 if(window.wpiNavigation)window.wpiNavigation.register('core',wpiInitCorePage);
 else wpiInitCorePage();

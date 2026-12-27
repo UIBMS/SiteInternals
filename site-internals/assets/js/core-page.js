@@ -356,9 +356,7 @@
 		applyChecksFilter();
 	}
 
-	if (window.wpiNavigation) {
-		window.wpiNavigation.register('core', initCoreRedesign);
-	}
+	window.wpiInitCoreRedesign = initCoreRedesign;
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', initCoreRedesign);
 	} else {

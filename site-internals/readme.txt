@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.185
+Stable tag: 0.0.186
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.186 =
+* Kept WordPress Core header scan controls anchored right-aligned across all scan modes with a compact 29px Auto-run checkbox and right-aligned external-scan note directly beneath. Enabled full AJAX fragment navigation on Saved check history, Open saved detailed report, Advanced security, and View report links by removing blocking URL hashes, and fixed core-page.js / core-scan.js remount coexistence.
 
 = 0.0.185 =
 * Fixed WordPress Core redesign CSS specificity: honored `[hidden]` attribute (hiding Auto-run, Clear domain filter, collapsed Telemetry rows, and Checks toolbar on other tabs), restored filled UIBMS yellow primary buttons and crisp button borders, aligned header Scan mode select and Run check button on one row, kept Recorded date on one line, and displayed the full WP version in Version and updates.

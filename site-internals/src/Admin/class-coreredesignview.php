@@ -268,7 +268,7 @@ final class CoreRedesignView {
 		if ( '' !== $category ) {
 			$args['wpi_category'] = $category;
 		}
-		return admin_url( 'admin.php?' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 ) ) . '#wpi-core-report';
+		return admin_url( 'admin.php?' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 ) );
 	}
 
 	/**

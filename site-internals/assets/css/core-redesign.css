@@ -210,12 +210,12 @@
 #wpi-dashboard[data-wpi-view="core"] .wpi-c-dot[data-tone="muted"]   { background: var(--wpi-c-quiet); }
 
 /* Floating Page Header directly on #f0f0f1 canvas */
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 12px;
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: end;
+	column-gap: 16px;
+	row-gap: 6px;
 	padding-block-start: 2px;
 }
 #wpi-dashboard[data-wpi-view="core"] .wpi-c-title-row {
@@ -242,35 +242,47 @@
 	font-size: 12.5px;
 	color: var(--wpi-c-muted);
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-header-actions {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
+	flex-direction: column;
+	align-items: flex-end;
+	justify-self: end;
+	gap: 4px;
+	min-inline-size: 0;
 }
 #wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions form.wpi-core-action {
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: center;
+	justify-content: flex-end;
 	gap: 8px;
 	margin: 0;
 }
-#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions {
-	flex: 0 0 auto;
-}
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-auto-choice {
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign label.wpi-c-auto-choice {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	font-size: 11.5px;
+	height: 29px;
+	min-block-size: auto;
+	padding: 0 2px;
+	margin: 0;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.25;
 	color: var(--wpi-c-muted);
+	white-space: nowrap;
+	cursor: pointer;
 }
-#wpi-dashboard[data-wpi-view="core"] .wpi-c-external-note {
-	margin: 4px 0 0;
-	font-size: 11.5px;
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign label.wpi-c-auto-choice input[type="checkbox"] {
+	margin: 0;
+}
+#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign p.wpi-c-external-note {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.3;
 	color: var(--wpi-c-muted);
-	flex-basis: 100%;
 	text-align: right;
+	white-space: nowrap;
 }
 
 /* 6 Separated Elevated KPI Cards */
@@ -1121,6 +1133,18 @@
 
 /* Responsive */
 @media (max-width: 1020px) {
+	#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header {
+		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
+	}
+	#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign .wpi-c-header-actions {
+		align-items: flex-start;
+		justify-self: start;
+	}
+	#wpi-dashboard[data-wpi-view="core"] #wpi-core-redesign p.wpi-c-external-note {
+		text-align: left;
+		white-space: normal;
+	}
 	#wpi-dashboard[data-wpi-view="core"] .wpi-c-kpi-grid {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
