@@ -359,7 +359,9 @@ throw new InspectionReportFailure( 'storage_report_io' );
 throw new InspectionReportFailure( 'storage_report_data' );
             }
             $line = @fgets( $data,32770 );
-            if ( ! is_string( $line ) || substr( $line,-1 ) !== "\n" || @ftell( $data ) > $this->cursor['rows']) {
+            // A failed position read must not be interpreted as offset zero.
+            $position = @ftell( $data );
+            if ( ! is_string( $line ) || substr( $line,-1 ) !== "\n" || ! is_int( $position ) || $position !== $at + strlen( $line ) || $position > $this->cursor['rows']) {
 throw new InspectionReportFailure( 'storage_report_io' );
             }
             $row = json_decode( $line,true,16 );

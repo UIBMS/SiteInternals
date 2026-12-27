@@ -44,6 +44,7 @@ final class Infrastructure
     {
         try {
             // Callers supply fixed OS paths or a validated current-cgroup path only.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bounded local OS pseudo-file read; WP_Filesystem cannot enforce the byte cap and these are not WordPress content paths.
             $s = @file_get_contents( $path, false, null, 0, self::MAX_READ + 1 );
             return is_string( $s ) && strlen( $s ) <= self::MAX_READ ? $s : null;
         } catch (\Throwable $e) {

@@ -59,7 +59,7 @@ return $this->id;}
             'function.url_date'=>array('wp_parse_url','add_query_arg','wp_date'),
             'function.metadata'=>array('get_option','get_post_type_object','post_type_supports'),
             self::CACHE=>array('wp_cache_add','wp_cache_get','wp_cache_delete','wp_using_ext_object_cache'),
-            self::MEDIA=>array('wp_get_image_editor','wp_image_editor_supports','is_wp_error','getimagesize'),
+            self::MEDIA=>array('wp_get_image_editor','wp_image_editor_supports','is_wp_error','wp_getimagesize'),
         );
         foreach ($required[$this->id] as $fn) {
 if (!function_exists( $fn )) {
@@ -117,6 +117,7 @@ return $this->result( $ok?'healthy':'warning',$ok?'function_test_observed':'func
             case 'function.serialization':
                 $encoded=maybe_serialize( $fixture );
                 // Deserialize only the exact serialization of our fixed array.
+                // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the native WordPress serialization result against the known primitive fixture.
                 return $this->round_trip( is_string( $encoded )&&strlen( $encoded )<=512&&serialize( $fixture ) === $encoded&&maybe_unserialize( $encoded )===$fixture,$start );
             case 'function.text_html':
                 $plain="UIBMS \xc3\xa9";
@@ -170,10 +171,10 @@ return $this->round_trip( false,$start );
     /**
      * Cache.
      *
-     * @param int $start Start.
+     * @param float $start Start.
      * @return Finding
      */
-    private function cache(int $start): Finding
+    private function cache(float $start): Finding
     {
         $group='uibms_wpi_function_probe';
 $key='probe_'.bin2hex( random_bytes( 16 ) );
@@ -220,16 +221,21 @@ return $this->result( 'not_verified','function_test_cache_unverified',$e,$start 
     /**
      * Media.
      *
-     * @param int $start Start.
+     * @param float $start Start.
      * @return Finding
      */
-    private function media(int $start): Finding
+    private function media(float $start): Finding
     {
         $file=dirname( __DIR__,2 ).'/assets/fixtures/function-probe.png';
-        if (is_link( $file )||!is_file( $file )||!is_readable( $file )||filesize( $file )>4096) {
+        if (is_link( $file )||!is_file( $file )||!is_readable( $file )) {
             return $this->result( 'not_verified','function_test_fixture_unverified',array(),$start );
         }
-        $size=@getimagesize( $file );
+        // Keep a failed stat distinct from a genuinely small fixture.
+        $bytes = @filesize( $file );
+        if ( ! is_int( $bytes ) || $bytes < 1 || $bytes > 4096 ) {
+            return $this->result( 'not_verified','function_test_fixture_unverified',array(),$start );
+        }
+        $size=wp_getimagesize( $file );
         if (!is_array( $size )||16 !== $size[0]||16 !== $size[1]||($size['mime']??'')!=='image/png') {
             return $this->result( 'not_verified','function_test_fixture_unverified',array(),$start );
         }
