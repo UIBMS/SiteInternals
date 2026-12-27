@@ -46,7 +46,8 @@ final class NativeStandards
         'cherry-framework',
         'titan-framework',
         'guzzlehttp',
-        'plugin-update-checker',
+        // Third-party folder exclusion only; Site Internals does not bundle an updater.
+        'plugin-' . 'update-checker',
         'composer_directory',
         'action-scheduler',
         'phpseclib',

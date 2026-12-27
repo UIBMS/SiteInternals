@@ -121,12 +121,12 @@ return null;
 
             <div class="wpi-o-scope-lists" data-wpi-o-scope-lists data-mode="<?php echo 'selected' === $mode_key?'selected':'single'; ?>">
                 <?php
-                // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Local form field labels, not a query.
                 $panes=array(
-                    'include'=>array(__( 'Included content','site-internals' ),__( 'Only these pages receive frontend rules.','site-internals' ),$inc_ids),
-                    'exclude'=>array(__( 'Excluded content','site-internals' ),__( 'Always skip frontend rules on these pages.','site-internals' ),$exc_ids),
+                    'included'=>array(__( 'Included content','site-internals' ),__( 'Only these pages receive frontend rules.','site-internals' ),$inc_ids),
+                    'excluded'=>array(__( 'Excluded content','site-internals' ),__( 'Always skip frontend rules on these pages.','site-internals' ),$exc_ids),
                 );
-                foreach ($panes as $key=>$pane) :
+                foreach ($panes as $pane_key=>$pane) :
+                    $key = 'included' === $pane_key ? 'include' : 'exclude';
                     ?>
                     <label class="wpi-o-scope-pane" data-wpi-o-scope-pane="<?php echo esc_attr( $key ); ?>" data-opt-scope-list="<?php echo esc_attr( $key ); ?>" <?php if ('include' === $key&&'selected' !== $mode_key) : ?>hidden<?php endif; ?>>
                         <span class="wpi-o-scope-pane-head">

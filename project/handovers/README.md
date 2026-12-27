@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-27 | HANDOVER-0.0.145–0.0.173 | [Inspector Model 4.0/4.1, engine hardening, UIBMS redesigns (Plugins, Security, Optimization), mobile parity, developer notes, and Plugin Check remediation (v0.0.173)](HANDOVER-0.0.145-0.0.173-2026-12-27.md) |
 | 2026-12-26 | PCI-QA-04/05 | [Detector, coverage, ratings and streaming exports — pending verification](PCI-QA-04-05-2026-12-26.md) |
 | 2026-12-26 | PCI-RESOURCES-01 | [Administrator Inspector resource preferences and retained report reasons](PCI-RESOURCES-01-2026-12-26.md) |
 | 2026-12-26 | PCI-QA-01–03 | [Inspector reliability, accuracy and assessment/report integrity (v0.0.143)](PCI-QA-01-03-2026-12-26.md) |
