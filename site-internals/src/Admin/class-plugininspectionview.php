@@ -261,6 +261,7 @@ return array('critical'=>__( 'Critical','site-internals' ),'high'=>__( 'High','s
             /* translators: %1$s: unique observation count; %2$s: duplicate profile observations; %3$s: documented annotation count. */
             'counts'=>__( '%1$s unique observations · %2$s duplicate profile observations consolidated · %3$s documented annotations (not all validated)','site-internals' ),
             'raw'=>__( 'Original scanner evidence','site-internals' ),
+            'developer_note'=>__( 'Developer note (phpcs:ignore — unverified):','site-internals' ),
             'file_path'=>__( 'Relative file path','site-internals' ),
             'confirmed_findings'=>__( 'Confirmed static findings','site-internals' ),
             'no_confirmed'=>__( 'No confirmed findings in evaluated checks','site-internals' ),

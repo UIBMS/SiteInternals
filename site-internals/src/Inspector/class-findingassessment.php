@@ -103,6 +103,23 @@ return 'maintainability';
         return 'wordpress';
     }
 
+    /**
+     * Sanitize a bounded phpcs rationale comment for plain-text display.
+     *
+     * @param string $reason Raw rationale text.
+     * @return string
+     */
+    private static function clean_reason( string $reason ): string
+    {
+        $clean = preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $reason );
+        $clean = preg_replace( '/\s+/', ' ', trim( (string) $clean ) );
+        $clean = rtrim( (string) $clean, "*/ \t" );
+        if ( strlen( $clean ) > 240 ) {
+            $clean = function_exists( 'mb_substr' ) ? mb_substr( $clean, 0, 239, 'UTF-8' ) . '…' : substr( $clean, 0, 239 ) . '…';
+        }
+        return $clean;
+    }
+
     /** Parse only genuine PHP comments. Accept exact named rules with a rationale; never blanket suppression or phpcs:set. */
     /**
      * Context.
@@ -124,13 +141,13 @@ $part = is_array( $token ) ? $token[1] : $token;
                 if ( strlen( $part ) <= 8192 ) {
                     foreach ( explode( "\n",$part ) as $offset => $comment ) {
                         if ( preg_match( '/^\s*(?:(?:\/\/|#|\/\*+|\*)\s*)?phpcs:enable\s*(?:\*\/)?\s*$/D',trim( $comment ) ) ) {
-                            $annotations[ $line + $offset ][] = array('reset','');
+                            $annotations[ $line + $offset ][] = array('reset','','');
 continue;}
                         if ( ! preg_match( '/^\s*(?:(?:\/\/|#|\/\*+|\*)\s*)?phpcs:(ignore|disable|enable)\s+([A-Za-z0-9_. ,]+?)(?:\s*--\s*(.+?))?\s*(?:\*\/)?\s*$/D',trim( $comment ),$m )) {
 continue;
                         }
                         $kind = $m[1];
-$reason = trim( $m[3] ?? '' );
+$reason = self::clean_reason( $m[3] ?? '' );
                         if ('enable' !== $kind && strlen( $reason ) < 12) {
 continue;
                         }
@@ -142,7 +159,7 @@ continue;
                         }
                         foreach (preg_split( '/\s*,\s*/',trim( $m[2] ) ) as $rule) {
                             if (preg_match( 'enable' === $kind ? '/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){0,5}$/D' : '/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){2,5}$/D',$rule )) {
-                                $annotations[ $at ][] = array($kind,$rule);
+                                $annotations[ $at ][] = array($kind,$rule,'enable' === $kind ? '' : $reason);
                             }
                         }
                     }
@@ -340,35 +357,45 @@ $at = $row['line'];
 $code = $row['code'];
             while ( isset( $events[ $cursor ] ) && $events[ $cursor ] <= $at ) {
                 $event = $events[ $cursor++ ];
-                foreach ( $annotations[ $event ] as [$kind,$rule] ) {
+                foreach ( $annotations[ $event ] as $entry ) {
+                    $kind   = $entry[0];
+                    $rule   = $entry[1];
+                    $reason = $entry[2] ?? '';
                     if ('reset' === $kind) {
-$active = array();
+                        $active = array();
                     } elseif ('disable' === $kind) {
-$active[ $rule ] = true;
+                        $active[ $rule ] = $reason;
                     } elseif ( 'enable' === $kind ) {
                         foreach (array_keys( $active ) as $enabled) {
-if (self::matches( $enabled,$rule )) {
-unset( $active[ $enabled ] );
+                            if (self::matches( $enabled,$rule )) {
+                                unset( $active[ $enabled ] );
+                            }
                         }
-                        }} elseif ($event === $at) {
-$ignored[ $event ][ $rule ] = true;
-                        }
+                    } elseif ($event === $at) {
+                        $ignored[ $event ][ $rule ] = $reason;
+                    }
                 }
             }
             foreach ($ignored as $event => $unused) {
-if ($event < $at - 1) {
-unset( $ignored[ $event ] );
-            }
+                if ($event < $at - 1) {
+                    unset( $ignored[ $event ] );
+                }
             }
             $doc = false;
-            foreach (array_keys( $active + ($ignored[ $at ] ?? array()) ) as $rule) {
-if ( self::matches( $code,$rule ) ) {
-                $doc = true;
-break;}
+            $doc_reason = '';
+            foreach ( ($ignored[ $at ] ?? array()) + $active as $rule => $reason ) {
+                if ( self::matches( $code,$rule ) ) {
+                    $doc = true;
+                    $doc_reason = is_string( $reason ) ? $reason : '';
+                    break;
+                }
             }
             $row['category'] = self::category( $code );
-$row['level'] = self::level( $row,$row['category'] );
+            $row['level'] = self::level( $row,$row['category'] );
             $row['documented'] = $doc;
+            if ( '' !== $doc_reason ) {
+                $row['justification'] = $doc_reason;
+            }
             $proof = $context->proof( $row );
             if ( ! $proof && $doc && $context->legacy_proof_allowed( $row )) {
 $proof = self::exception( $row,$lines[ $at ] ?? array() );
@@ -416,6 +443,9 @@ continue;
                 $out[ $prior ]['profiles'] = array_values( array_unique( array_merge( $out[ $prior ]['profiles'],$row['profiles'] ) ) );
                 $out[ $prior ]['evidence'][] = $row['evidence'][0];
                 $out[ $prior ]['documented'] = $out[ $prior ]['documented'] || $row['documented'];
+                if ( empty( $out[ $prior ]['justification'] ) && ! empty( $row['justification'] ) ) {
+                    $out[ $prior ]['justification'] = $row['justification'];
+                }
                 // Never let an exception hide a conflicting review or confirmed observation.
                 $rank = array(
                 'exception' => 0,
