@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/plugin-version-fixture.php';
 /** POL-05: explicit route, strict allowlist, native query budget and restricted fallback. */
 define('ABSPATH',dirname(__DIR__).'/');
 define('ARRAY_A','ARRAY_A');

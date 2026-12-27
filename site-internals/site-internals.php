@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.181
+ * Version: 0.0.182
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.181' );
+	define( 'UIBMS_WPI_VERSION', '0.0.182' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -131,32 +131,13 @@ $uibms_wpi_admin = is_admin();
 // Native lifecycle registration only in administration/CLI, no frontend I/O.
 // Activation/deactivation callbacks load automation only on the exact native hook.
 if ( ( $uibms_wpi_admin || ( defined( 'WP_CLI' ) && WP_CLI ) ) && function_exists( 'register_activation_hook' ) && function_exists( 'register_deactivation_hook' ) ) {
-	register_activation_hook(
-		__FILE__,
-		static function ( $network_wide = false ) {
-			require_once __DIR__ . '/src/Automation/class-scheduler.php';
-			Automation\Scheduler::lifecycle( (bool) $network_wide );
-			require_once __DIR__ . '/src/Monitoring/class-phpstats.php';
-			Monitoring\PhpStats::lifecycle();
-			require_once __DIR__ . '/src/Optimization/class-policysettings.php';
-			Optimization\PolicySettings::lifecycle();
-			require_once __DIR__ . '/src/Security/class-policy.php';
-			Security\Policy::lifecycle();
-		}
-	);
-	register_deactivation_hook(
-		__FILE__,
-		static function ( $network_wide = false ) {
-			require_once __DIR__ . '/src/Automation/class-scheduler.php';
-			Automation\Scheduler::lifecycle( (bool) $network_wide );
-			require_once __DIR__ . '/src/Monitoring/class-phpstats.php';
-			Monitoring\PhpStats::lifecycle();
-			require_once __DIR__ . '/src/Optimization/class-policysettings.php';
-			Optimization\PolicySettings::lifecycle();
-			require_once __DIR__ . '/src/Security/class-policy.php';
-			Security\Policy::lifecycle();
-		}
-	);
+	$uibms_wpi_lifecycle = static function ( $network_wide = false ) {
+		require_once __DIR__ . '/src/Lifecycle/class-lifecycle.php';
+		Lifecycle\Lifecycle::reset( $network_wide );
+	};
+	register_activation_hook( __FILE__, $uibms_wpi_lifecycle );
+	register_deactivation_hook( __FILE__, $uibms_wpi_lifecycle );
+	unset( $uibms_wpi_lifecycle );
 }
 if ( ! $uibms_wpi_admin || wp_doing_ajax() || is_network_admin() || is_user_admin() ) {
 	unset( $uibms_wpi_admin );
@@ -164,100 +145,4 @@ if ( ! $uibms_wpi_admin || wp_doing_ajax() || is_network_admin() || is_user_admi
 }
 unset( $uibms_wpi_admin );
 
-require_once __DIR__ . '/src/Admin/class-textcatalog.php';
-
-add_action(
-	'admin_menu',
-	static function () {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-		require_once __DIR__ . '/src/Admin/class-menu.php';
-		Admin\Menu::register( __FILE__ );
-	}
-);
-
-// The authorized write route is registered only in site administration.
-add_action(
-	'admin_post_wpi_run_diagnostics',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-menu.php';
-		Admin\Menu::handle_run();
-	}
-);
-
-/** Authenticated, read-only fragment response. Registered only in site admin. */
-add_action(
-	'admin_post_wpi_infra_sample',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-infrastructure.php';
-		Admin\Infrastructure::handle_sample();
-	}
-);
-
-add_action(
-	'admin_post_wpi_automation',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-automation.php';
-		Admin\Automation::handle();
-	}
-);
-
-// Keep the new callback out of the public entrypoint's compiled closure set.
-require_once __DIR__ . '/src/Admin/database-maintenance-route.php';
-
-add_action(
-	'admin_post_wpi_opt_resources',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-optimizationresources.php';
-		Admin\OptimizationResources::handle();
-	}
-);
-
-add_action(
-	'admin_post_wpi_opt_policy',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-optimizationpolicyview.php';
-		Admin\OptimizationPolicyView::handle();
-	}
-);
-
-
-add_action(
-	'admin_post_wpi_full_report',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-fullsitereport.php';
-		Admin\FullSiteReport::handle();
-	}
-);
-
-
-add_action(
-	'admin_post_wpi_security',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-securityview.php';
-		Admin\SecurityView::handle();
-	}
-);
-
-
-require_once __DIR__ . '/src/Admin/plugin-management-route.php';
-
-require_once __DIR__ . '/src/Admin/plugin-inspection-route.php';
-
-add_action(
-	'load-plugins.php',
-	static function () {
-		require_once __DIR__ . '/src/Admin/class-pluginquality.php';
-		require_once __DIR__ . '/src/Admin/class-menu.php';
-		Admin\PluginQuality::register();
-		add_action(
-			'admin_enqueue_scripts',
-			static function ( $hook ) {
-				if ( 'plugins.php' === $hook && ! is_multisite() && current_user_can( 'manage_options' ) && current_user_can( 'activate_plugins' ) ) {
-					wp_enqueue_style( 'wp-internals-quality-grade', plugins_url( 'assets/css/quality-grade.css', __FILE__ ), array(), Admin\Menu::VERSION );
-				}
-			}
-		);
-	}
-);
+require_once __DIR__ . '/src/Admin/site-admin-routes.php';

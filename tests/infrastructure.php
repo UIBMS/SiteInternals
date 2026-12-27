@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/plugin-version-fixture.php';
 // Isolated contracts: no external network, provider credentials or real WordPress changes.
 define('ABSPATH', dirname(__DIR__).'/');
 $allowed=true;$multi=false;$super=false;$calls=0;$actions=array();$scripts=array();$styles=array();$prefs=array();$writes=0;$nonceValid=false;

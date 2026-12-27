@@ -14,13 +14,14 @@ require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
 require_once __DIR__ . '/class-menu.php';
+require_once __DIR__ . '/class-screenroutes.php';
 
 /** Native authenticated screen fragments and existing action completion.
  * No general AJAX router, new diagnostic action or frontend bootstrap. */
 final class Navigation {
 
 	const MAX_HTML = 8388608;
-	const VIEWS    = array( 'overview', 'core', 'database', 'runtime', 'health', 'site_info', 'infrastructure', 'findings', 'settings', 'automation', 'frontend', 'optimization', 'security', 'plugins', 'report' );
+	const VIEWS    = ScreenRoutes::FRAGMENT_VIEWS;
 	/**
 	 * Requested.
 	 *
@@ -35,7 +36,7 @@ final class Navigation {
 	 * @return string|null
 	 */
 	public static function view( array $query ): ?string {
-		if ( ( $query['page'] ?? null ) !== 'wp-internals' ) {
+		if ( ( $query['page'] ?? null ) !== Menu::SLUG ) {
 			return null;
 		}
 		foreach ( $query as $key => $value ) {

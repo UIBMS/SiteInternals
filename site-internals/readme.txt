@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.181
+Stable tag: 0.0.182
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.182 =
+* Separate site-admin routes, screen assets, diagnostic action and lifecycle ownership; synchronize the displayed and AJAX version with plugin metadata.
 
 = 0.0.181 =
 * Complete the first-party WPCS review, preserve exact template output, and document native compatibility exceptions.
