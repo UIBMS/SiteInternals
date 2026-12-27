@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-27 | COM-05 | [Module ownership, lazy administration and canonical version](COM-05-2026-12-27.md) |
 | 2026-12-27 | COM-04C | [Final first-party WPCS pass and documented native compatibility exceptions](COM-04C-2026-12-27.md) |
 | 2026-12-27 | COM-04B | [Remaining first-party conventions and independent WPCS review](COM-04B-2026-12-27.md) |
 | 2026-12-27 | COM-04 | [First-party WordPress conventions and independent WPCS evidence](COM-04-2026-12-27.md) |
