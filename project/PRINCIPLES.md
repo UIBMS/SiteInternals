@@ -106,6 +106,12 @@ Owner-approved UI-019 clarification (2026-12-03): WordPress, Database, PHP and S
 - All modifications via scoped branches and reviewed pull requests. Routine CI suspended by owner 2026-12-18; essential local safety checks and exact source review required. Documentation-only PRs require content review; mixed changes remain software PRs. See [CI policy](CI-POLICY.md). Retain test infrastructure, disclose checks not run and do not bypass known failures. Batch completion includes verified artifact and documented handover; actual host testing and any unverified combinations must be disclosed.
 - First release through GitHub/UIBMS distribution subject to approval; WordPress.org listing requires separate review and compliance. Foundation CI is a smoke-test framework, not full coverage or production certification.
 
+### WPCS and administrator configuration
+
+- Target 100% first-party WordPress Coding Standards compliance. Verify with standalone WPCS and apply the separate official Plugin Check release gate. Resolve every reported issue or record a narrow, reviewed exception with its safety rationale. Artificial suppression and changes to Inspector scoring to improve a self-rating are prohibited.
+- Treat security findings as high priority. Preserve authorization, validation and recovery safeguards when changing implementation.
+- Put genuinely administrator-tunable values in the existing Settings interface with validated ranges and preserved defaults. Keep essential security and integrity invariants, protocol requirements, and implementation details under code ownership.
+
 ## Initial scope (public alpha 0.1.0)
 
 | Module | Bounded initial checks |

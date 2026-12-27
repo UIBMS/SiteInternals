@@ -13,7 +13,7 @@ Snapshot: 2026-12-27 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Software commits | `f5cb47b`–`4700361` + `8909364` merged to `main` at `940b96bbb1450e4faf69e75444785798f67bda42` (merges `6eb58eb`, `bff4cc1`, `a6ea973`, `940b96b`). |
 | Applicable validation | PHP 7.4.33 lint passed on all 6 modified files; `tests/inspector-scoring-proof.php`, `tests/plugin-inspector-ui.js`, `tests/plugin-inspector-progressive-ui.js`, and `verify_pcp_173.php` passed; live Plugin Check `v2.2.0` reported **0 errors, 0 warnings** (`"Checks complete. No errors found."`). |
 | Live demo | `https://btcy.eu/wp-admin/` active on **`v0.0.173`** (verified `2026-12-27T08:20Z`, ZIP SHA-256 `BAC37F35CF8F88D7D81268B15C839A02FD7B0805DE91DE167D92C6071D323E4D`); zero PHP notices / zero JS console errors on Plugins & Core Optimization. |
-| Pending software candidate | None — `v0.0.173` is merged on `main` and live-verified on `btcy.eu`. |
+| Pending software candidate | [COM-01 v0.0.174, draft PR #420](https://github.com/UIBMS/SiteInternals/pull/420) — local fixture checks passed. Real WordPress + MySQL/MariaDB concurrency and migration validation remain open. [Checkpoint](handovers/COM-01-2026-12-27.md) |
 | Latest software handover | [HANDOVER-0.0.145–0.0.173](handovers/HANDOVER-0.0.145-0.0.173-2026-12-27.md) |
 | Current Plugin Inspector work | Model 4.1 with universal PHP security/compatibility scanning for vendor dirs, hardened bundled upstream engine (`TREE_FILE_COUNT = 592`), unweighted Third-party libraries accordion, plain-language `FindingExplanation`, `phpcs:ignore` rationale + rule code tucked inside `Original scanner evidence`, and full-width `Scan scope & limits`. |
 | Current polish work | Plugins, WordPress Security, and Core Optimization UIBMS redesigns, separated 6-card KPI headers, Option D centered Brand Pulse AJAX loader, and `390×844` mobile parity completed across `v0.0.150`–`v0.0.172`. |
@@ -204,6 +204,8 @@ Snapshot: 2026-12-27 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 - CI artifacts have seven-day intermediate retention. Account-level branch protection and measured CI billing savings remain unverified. GPL-2.0-or-later accepted; public release, naming clearance and support claims remain unresolved.
 
 ## Next exact action
+
+Complete [COM-01](handovers/COM-01-2026-12-27.md) on a disposable WordPress site with real MySQL/MariaDB before software merge or promotion. COM-02 through COM-08 follow in order.
 
 Revaz reviews the deployed Inspector using a manually selected plugin. Confirm progress, completion or explicit omission reasons, the six category assessments and grade status, 5/10/20/50 paging and filters, saved report reopen after refresh, and JSONL/assessment export. Compare raw static findings with official Plugin Check for the same source and covered rules. Existing assessments remain historical until explicit reinspection; do not reset ratings or initiate live scans as the assistant without separate approval. Inspect the typed reason if private storage or per-file analysis fails. Larger single-file and restricted-host acceptance, PHP 7.4 bundled-engine and PHP 8.5 validation, and disposable real MySQL reset proof remain open. No universal coding-standard, vulnerability or public-score certification.
 

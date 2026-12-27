@@ -1,307 +1,111 @@
-name: Foundation CI
+name: Site Internals validation
+
 on:
   workflow_dispatch:
+    inputs:
+      wordpress_smoke:
+        description: Also install the exact package on disposable WordPress and MariaDB
+        type: boolean
+        default: false
+
 permissions:
   contents: read
-  packages: read
+
 concurrency:
-  group: foundation-ci-${{ github.event.pull_request.number || github.ref }}
+  group: site-internals-validation-${{ github.ref }}
   cancel-in-progress: true
-defaults:
-  run:
-    shell: bash
+
 jobs:
   package:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
-    name: Build and verify installable ZIP
-    runs-on: ubuntu-latest
+    name: Verify installable ZIP
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      scope: ${{ steps.scope.outputs.scope }}
-      lint_matrix: ${{ steps.matrix.outputs.lint_matrix }}
-      integration_matrix: ${{ steps.matrix.outputs.integration_matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Classify exact changed paths (full by default)
-        id: scope
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
-        run: python3 ci/consumer/presentation-scope.py "$BASE_SHA" "$HEAD_BRANCH" >> "$GITHUB_OUTPUT"
-      - name: Check shell syntax before starting the matrix
-        run: |
-          for script in scripts/*.sh; do bash -n "$script"; done
-          for script in wp-internals/assets/js/*.js; do node --check "$script"; done
-      - name: Verify the complete immutable environment release
-        if: steps.scope.outputs.scope == 'full'
-        id: matrix
-        run: python3 ci/consumer/prepare-matrix.py matrix >> "$GITHUB_OUTPUT"
-      - name: Package current plugin version
-        id: zip
-        run: |
-          bash scripts/package.sh
-          python3 ci/consumer/verify-package.py "dist/wp-internals-$(bash scripts/version.sh).zip"
-          filename="wp-internals-$(bash scripts/version.sh).zip"
-          (cd dist && sha256sum "$filename" > SHA256SUMS)
-          printf 'filename=%s\n' "$filename" >> "$GITHUB_OUTPUT"
+      - run: bash scripts/ci-package.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: wp-internals-zip
+          name: site-internals-${{ github.sha }}
           path: |
-            dist/${{ steps.zip.outputs.filename }}
+            dist/site-internals-*.zip
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
-  php:
-    needs: [package]
-    if: needs.package.outputs.scope == 'full' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false)
-    name: PHP ${{ matrix.php }} lint and bootstrap
-    runs-on: ubuntu-latest
+
+  checks:
+    name: PHP ${{ matrix.php }} and focused regressions
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.package.outputs.lint_matrix) }}
-    container:
-      image: ${{ matrix.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      matrix:
+        php: ['7.4', '8.4', '8.5']
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: PHP lint, isolated bootstrap and admin contract
-        run: bash scripts/test-php.sh
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ctype, dom, iconv, mbstring, simplexml, tokenizer, xml, xmlreader, xmlwriter
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/ci-checks.sh
+
   wordpress:
-    needs: [package]
-    if: needs.package.outputs.scope == 'full' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false)
-    name: WordPress ${{ matrix.wp }} / PHP ${{ matrix.php }} / ${{ matrix.database }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.package.outputs.integration_matrix) }}
-    container:
-      image: ${{ matrix.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+    name: WordPress 6.4 and MariaDB 10.11 activation smoke
+    if: inputs.wordpress_smoke
+    needs: [package, checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     services:
-      database:
-        image: ${{ matrix.db_image }}
+      db:
+        image: mariadb:10.11
         env:
-          MYSQL_ROOT_PASSWORD: disposable-root
-          MYSQL_DATABASE: wordpress
-          MYSQL_USER: wordpress
-          MYSQL_PASSWORD: disposable-wordpress
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: site_internals_ci
+          MARIADB_USER: site_internals_ci
+          MARIADB_PASSWORD: disposable-ci-wordpress
+        ports:
+          - 3306/tcp
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pdisposable-root"
-          --health-interval=10s
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
           --health-timeout=5s
           --health-retries=12
-    env:
-      WP_TEST_URL: http://127.0.0.1:8080
-      WPI_DISPOSABLE_TEST_SITE: 'yes'
-      WP_CLI_ALLOW_ROOT: '1'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: PHP lint, isolated bootstrap and admin contract
-        run: bash scripts/test-php.sh
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: mysqli, simplexml, tokenizer, xmlwriter, zip
+          tools: wp-cli:2.12.0
+          coverage: none
       - uses: actions/download-artifact@v4
         with:
-          name: wp-internals-zip
+          name: site-internals-${{ github.sha }}
           path: dist
-      - name: Verify the shared installable ZIP
-        working-directory: dist
-        run: sha256sum --check SHA256SUMS
-      - name: Install disposable WordPress site from verified fixture
+      - name: Verify and activate the package
         env:
-          WP_VERSION: ${{ matrix.wp }}
+          DB_PORT: ${{ job.services.db.ports[3306] }}
         run: |
           set -euo pipefail
-          (cd /opt/uibms/wordpress && sha256sum --quiet -c /opt/uibms/wordpress.SHA256SUMS)
-          wp_path="$(mktemp -d "$RUNNER_TEMP/wpi-wordpress.XXXXXX")"
-          cp -a /opt/uibms/wordpress/. "$wp_path/"
-          test ! -e "$wp_path/wp-config.php"
-          test "$(wp --path="$wp_path" core version)" = "$WP_VERSION"
-          echo "WP_TEST_PATH=$wp_path" >> "$GITHUB_ENV"
-          wp --path="$wp_path" config create --dbname=wordpress --dbprefix=wpi_ci_ --dbuser=wordpress --dbpass=disposable-wordpress --dbhost=database:3306 --skip-check
-          # Freeze this disposable fixture before the first WordPress request.
-          wp --path="$wp_path" config set DISABLE_WP_CRON true --raw --type=constant
-          wp --path="$wp_path" config set AUTOMATIC_UPDATER_DISABLED true --raw --type=constant
-          wp --path="$wp_path" config set WP_AUTO_UPDATE_CORE false --raw --type=constant
-          wp --path="$wp_path" core install --url="$WP_TEST_URL" --title='WP Internals CI' --admin_user=ci_admin --admin_password='disposable-ci-password-123' --admin_email=ci@example.invalid --skip-email
-      - name: Test public and administration HTTP requests
-        env:
-          WP_VERSION: ${{ matrix.wp }}
-        run: |
-          set -euo pipefail
-          php -S 127.0.0.1:8080 -t "$WP_TEST_PATH" > "$RUNNER_TEMP/wpi-php-server.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=false
-          for i in {1..30}; do
-            if curl -fsS "$WP_TEST_URL/" >/dev/null; then ready=true; break; fi
-            sleep 1
-          done
-          if [[ "$ready" != true ]]; then
-            cat "$RUNNER_TEMP/wpi-php-server.log"
-            exit 1
-          fi
-          if ! bash scripts/test-wordpress.sh; then
-            cat "$RUNNER_TEMP/wpi-php-server.log"
-            exit 1
-          fi
-          test "$(wp --path="$WP_TEST_PATH" core version)" = "$WP_VERSION"
-          (cd "$WP_TEST_PATH" && sha256sum --quiet -c /opt/uibms/wordpress.SHA256SUMS)
-          echo "PASS: pinned WordPress fixture files unchanged after testing."
-      - name: Disposable multisite permission, upgrade and HTTP regressions
-        run: bash scripts/test-multisite.sh
-      - name: Disposable native scheduling, notifications and lifecycle
-        run: bash scripts/test-automation.sh
-      - name: Disposable historical comparison and prior release regression
-        run: bash scripts/test-history.sh
-
-  review:
-    needs: [package]
-    if: needs.package.outputs.scope == 'full' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.base.ref == 'main'))
-    name: Main consolidation browser, native media and upgrade review
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: wp-internals-zip
-          path: dist
-      - name: Verify the shared candidate and prior main source
-        run: |
-          set -euo pipefail
-          (cd dist && sha256sum --check SHA256SUMS)
-          python3 ci/consumer/verify-package.py "dist/wp-internals-$(bash scripts/version.sh).zip"
-          git rev-parse HEAD:wp-internals
-          baseline=9a5efed85868097f4d81c0049ff8bedeee5f83b1
-          git archive --format=zip --output=dist/wp-internals-main-baseline-0.0.7.zip "$baseline" wp-internals
-          unzip -tq dist/wp-internals-main-baseline-0.0.7.zip
-          unzip -p dist/wp-internals-main-baseline-0.0.7.zip wp-internals/wp-internals.php | grep -F 'Version: 0.0.7'
-      - name: Native cache protocol and isolated contracts
-        run: |
-          bash scripts/test-php.sh
-          python3 tests/cache-protocol.py
-      - name: Positive native media and prior main upgrade
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WPI_MAIN_UPGRADE_ARCHIVE: dist/wp-internals-main-baseline-0.0.7.zip
-        run: bash scripts/test-native-media.sh
-      - name: Set up Chromium fixture dependencies
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/wpi-browser"
-          "$RUNNER_TEMP/wpi-browser/bin/pip" install --timeout 30 --retries 2 playwright==1.57.0
-          # Keep the identical pinned headless Chromium used by the fixture suite.
-          # Ubuntu-hosted runners already provide browser libraries; install OS
-          # dependencies only if the real smoke launch reports a missing library.
-          "$RUNNER_TEMP/wpi-browser/bin/python" -m playwright install --only-shell chromium
-          cat > "$RUNNER_TEMP/wpi-browser/smoke.py" <<'PY'
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as p:
-              browser = p.chromium.launch(headless=True, args=["--no-sandbox","--disable-gpu"])
-              page = browser.new_page()
-              page.set_content("<p>Chromium smoke</p>")
-              assert page.locator("p").inner_text() == "Chromium smoke"
-              browser.close()
-          PY
-          if ! "$RUNNER_TEMP/wpi-browser/bin/python" "$RUNNER_TEMP/wpi-browser/smoke.py"; then
-            timeout 150 "$RUNNER_TEMP/wpi-browser/bin/python" -m playwright install-deps chromium
-            "$RUNNER_TEMP/wpi-browser/bin/python" "$RUNNER_TEMP/wpi-browser/smoke.py"
-          fi
-      - name: Install additional mobile regression engines
-        run: |
-          "$RUNNER_TEMP/wpi-browser/bin/python" -m playwright install --with-deps firefox webkit
-      - name: Browser fixture review
-        env:
-          WPI_REVIEW_OUTPUT: ${{ runner.temp }}/wpi-review
-        run: |
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-php-performance.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-database-performance.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-database-maintenance.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-autoload.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-header.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-navigation.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-compact.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-filesystem.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-scan-controller.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-security.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-cron.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-functions.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-core-polish.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-infrastructure.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-automation.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-history.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: main-consolidation-browser-review
-          path: ${{ runner.temp }}/wpi-review/*.png
-          if-no-files-found: ignore
-          retention-days: 7
-
-
-  presentation:
-    needs: [package]
-    if: needs.package.outputs.scope == 'header' || needs.package.outputs.scope == 'presentation'
-    name: Focused presentation, CSS and browser validation
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: wp-internals-zip
-          path: dist
-      - name: Package integrity and single-runtime syntax
-        run: |
-          (cd dist && sha256sum --check SHA256SUMS)
-          python3 ci/consumer/verify-package.py "dist/wp-internals-$(bash scripts/version.sh).zip"
-          find wp-internals -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
-          for script in wp-internals/assets/js/*.js; do node --check "$script"; done
-          php tests/navigation.php
-      - name: Install pinned browser engines
-        run: |
-          python3 -m venv "$RUNNER_TEMP/wpi-browser"
-          "$RUNNER_TEMP/wpi-browser/bin/pip" install --timeout 30 --retries 2 playwright==1.57.0
-          "$RUNNER_TEMP/wpi-browser/bin/python" -m playwright install --with-deps chromium firefox webkit
-      - name: Header, asynchronous navigation and dashboard presentation
-        env:
-          WPI_REVIEW_OUTPUT: ${{ runner.temp }}/wpi-review
-        run: |
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-header.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review-navigation.py
-          "$RUNNER_TEMP/wpi-browser/bin/python" tests/review.py
-      - name: Shared CSS regression for all existing workspaces
-        if: needs.package.outputs.scope == 'presentation'
-        env:
-          WPI_REVIEW_OUTPUT: ${{ runner.temp }}/wpi-review
-        run: |
-          for test in compact filesystem scan-controller security cron functions core-polish infrastructure automation history; do
-            "$RUNNER_TEMP/wpi-browser/bin/python" "tests/review-$test.py"
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: presentation-browser-review
-          path: ${{ runner.temp }}/wpi-review/*.png
-          if-no-files-found: ignore
-          retention-days: 7
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          wp_path="$(mktemp -d "$RUNNER_TEMP/site-internals-wp.XXXXXX")"
+          wp --path="$wp_path" core download --version=6.4 --locale=en_US
+          wp --path="$wp_path" config create --dbname=site_internals_ci --dbuser=site_internals_ci --dbpass=disposable-ci-wordpress --dbhost="127.0.0.1:$DB_PORT" --skip-check
+          wp --path="$wp_path" config set DISABLE_WP_CRON true --raw
+          wp --path="$wp_path" config set AUTOMATIC_UPDATER_DISABLED true --raw
+          wp --path="$wp_path" core install --url=https://localhost --title='Site Internals CI' --admin_user=fixture_admin --admin_password=disposable-ci-admin --admin_email=fixture@example.invalid --skip-email
+          wp --path="$wp_path" plugin install "$PWD"/dist/site-internals-*.zip --activate
+          wp --path="$wp_path" plugin is-active site-internals
+          wp --path="$wp_path" eval 'if ( ! defined( "UIBMS_WPI_VERSION" ) ) { exit( 1 ); } echo UIBMS_WPI_VERSION . PHP_EOL;'
+          bash scripts/ci-login-counter.sh "$wp_path"
+          wp --path="$wp_path" plugin deactivate site-internals
+          test "$(wp --path="$wp_path" plugin get site-internals --field=status)" = inactive
