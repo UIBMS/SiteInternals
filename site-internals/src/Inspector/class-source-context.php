@@ -288,13 +288,18 @@ final class Source_Context {
 		$index = $this->positions[ $line ][ $column ] ?? null;
 		// PHP 7 reports the global namespace separator as a separate token.
 		// Normalize only the exact known operation, never an adjacent arbitrary call.
-		if ( 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' === ( $row['code'] ?? '' ) ) {
-			if ( null !== $index && '\\' === ( $this->parts[ $index ] ?? '' ) && 'base64_decode' === strtolower( $this->parts[ $index + 1 ] ?? '' ) && $this->location( $index + 1 ) === array( $line, $column + 1 ) ) {
+		$known_calls = array(
+			'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' => 'base64_decode',
+			'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize' => 'unserialize',
+		);
+		$known_call  = $known_calls[ $row['code'] ?? '' ] ?? null;
+		if ( null !== $known_call ) {
+			if ( null !== $index && '\\' === ( $this->parts[ $index ] ?? '' ) && strtolower( $this->parts[ $index + 1 ] ?? '' ) === $known_call && $this->location( $index + 1 ) === array( $line, $column + 1 ) ) {
 				return $index + 1;
 			}
 			if ( null === $index && $column > 1 ) {
 				$previous = $this->positions[ $line ][ $column - 1 ] ?? null;
-				if ( null !== $previous && '\\base64_decode' === strtolower( $this->parts[ $previous ] ?? '' ) ) {
+				if ( null !== $previous && strtolower( $this->parts[ $previous ] ?? '' ) === '\\' . $known_call ) {
 					return $previous;
 				}
 			}
@@ -1197,7 +1202,7 @@ final class Source_Context {
 	 */
 	private function safe_unserialize_proof( int $index ): ?string {
 		$call = $this->call_at( $index );
-		if ( ! $call || ! $this->possible_global( $call, 'unserialize' ) || 2 !== count( $call['args'] ) ) {
+		if ( ! $call || 'unserialize' !== $this->global_name( $call ) || 2 !== count( $call['args'] ) ) {
 			return null;
 		}
 		list( $a, $b ) = $call['args'][1];
@@ -1208,21 +1213,28 @@ final class Source_Context {
 		if ( ! in_array( $this->parts[ $open ] ?? '', array( '(', '[' ), true ) || ( $this->pairs[ $open ] ?? -1 ) !== $b - 1 ) {
 			return null;
 		}
-		for ( $i = $open + 1; $i < $b - 1; ++$i ) {
-			if ( ( $this->pairs[ $i ] ?? -1 ) > $i ) {
-				$i = $this->pairs[ $i ];
-				continue;
-			}
-			if ( T_CONSTANT_ENCAPSED_STRING === $this->id( $i ) && 'allowed_classes' === self::literal( $this->parts[ $i ] ) && '=>' === ( $this->parts[ $i + 1 ] ?? '' ) ) {
-				$val  = strtolower( $this->parts[ $i + 2 ] ?? '' );
-				$next = $this->parts[ $i + 3 ] ?? '';
-				if ( 'false' === $val && in_array( $next, array( ',', ')', ']' ), true ) ) {
-					return 'unserialize_no_classes';
-				}
+		$seen = array();
+		for ( $i = $open + 1; $i < $b - 1; ) {
+			// A later duplicate, dynamic key or array unpack can override an earlier false value.
+			$key = T_CONSTANT_ENCAPSED_STRING === $this->id( $i ) ? self::literal( $this->parts[ $i ] ) : null;
+			if ( ! in_array( $key, array( 'allowed_classes', 'max_depth' ), true ) || isset( $seen[ $key ] ) || '=>' !== ( $this->parts[ $i + 1 ] ?? '' ) ) {
 				return null;
 			}
+			$value = $this->parts[ $i + 2 ] ?? '';
+			if ( 'allowed_classes' === $key ? 'false' !== strtolower( $value ) : ( T_LNUMBER !== $this->id( $i + 2 ) || ! preg_match( '/\A[0-9]+\z/D', $value ) ) ) {
+				return null;
+			}
+			$seen[ $key ] = true;
+			$i           += 3;
+			if ( $i === $b - 1 ) {
+				break;
+			}
+			if ( ',' !== ( $this->parts[ $i ] ?? '' ) ) {
+				return null;
+			}
+			++$i;
 		}
-		return null;
+		return isset( $seen['allowed_classes'] ) ? 'unserialize_no_classes' : null;
 	}
 
 	/**

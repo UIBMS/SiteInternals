@@ -61,6 +61,14 @@ assert_proof( '<?php function cb(){if($x) if(!wp_verify_nonce($nonce,"action")){
 assert_proof( '<?php function example(){global $wpdb; $query=$wpdb->prepare("SELECT id FROM fixed_table WHERE id=%d", $id); $wpdb->get_results($query);}', '$query', 'wp_prepared_query', 'WordPress.DB.PreparedSQL.NotPrepared' );
 assert_proof( '<?php function example(){global $wpdb; $query=$wpdb->prepare("SELECT id FROM fixed_table WHERE id=%d AND a=%s", $id); $wpdb->get_results($query);}', '$query', null, 'WordPress.DB.PreparedSQL.NotPrepared' );
 
+$unser = 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize';
+assert_proof( '<?php unserialize($raw, ["allowed_classes"=>false, "max_depth"=>4,]);', 'unserialize', 'unserialize_no_classes', $unser );
+assert_proof( '<?php namespace X; \unserialize($raw, ["allowed_classes"=>false]);', '\unserialize', 'unserialize_no_classes', $unser );
+assert_proof( '<?php namespace X; unserialize($raw, ["allowed_classes"=>false]);', 'unserialize', null, $unser );
+assert_proof( '<?php namespace X; function unserialize($v,$opts){return $v;} unserialize($raw, ["allowed_classes"=>false]);', 'unserialize', null, $unser );
+assert_proof( '<?php unserialize($raw, ["allowed_classes"=>false, "allowed_classes"=>true]);', 'unserialize', null, $unser );
+assert_proof( '<?php unserialize($raw, ["allowed_classes"=>false, $key=>true]);', 'unserialize', null, $unser );
+assert_proof( '<?php unserialize($raw, ["allowed_classes"=>false, ...$options]);', 'unserialize', null, $unser );
 $source='<?php add_action("wp_ajax_my_action", "cb"); function cb(){ $value=$_POST["key"]; }';
 $r=row_for($source,'$_POST','WordPress.Security.NonceVerification.Missing');
 $result=FindingAssessment::classify($source,[$r])[0];
@@ -80,6 +88,11 @@ $source="<?php\nfunction fixture_tab(){\n\t\$safe=esc_html(\$x);\n\techo '<p>' .
 $raw=row_for($source,'$safe');$expanded=$raw;$expanded['column']+=3;$expanded['tab_width']=4;$expanded['profiles']=['plugin_check'];$raw['tab_width']=0;
 $rows=FindingAssessment::classify($source,[$raw,$expanded]);
 insist(count($rows)===1 && count($rows[0]['evidence'])===2 && $rows[0]['status']==='exception','tab-width exact token consolidation');
+$raw['type']='warning';$expanded['type']='error';$expanded['message']='Error profile wording';
+$rows=FindingAssessment::classify($source,[$raw,$expanded]);
+insist(count($rows)===1 && $rows[0]['type']==='error' && $rows[0]['message']===$expanded['message'] && $rows[0]['tab_width']===4 && $rows[0]['column']===$expanded['column'],'promoted finding keeps matching message and coordinate');
+$rows=FindingAssessment::classify($source,[$raw,$raw,$expanded]);
+insist(count($rows)===3 && array_sum(array_map(static function($row){return count($row['evidence']);},$rows))===3,'same-profile duplicates remain separate; ambiguous cross-profile matches not guessed');
 $source="<?php\n\$safe=esc_html(\$x);\n\techo \t\$safe;";$raw=row_for($source,'$safe');$raw['tab_width']=4;
 insist((new Source_Context($source))->position($raw)===null,'ambiguous mixed tabs are not guessed');
 $source='<?php json_validate($x); if(PHP_VERSION_ID >= 80300){json_validate($x);} if(function_exists("array_find")){array_find($a,$b);} if(version_compare(PHP_VERSION,"8.5",">=")){array_first($a);} if(PHP_VERSION_ID < 80000){each($a);} each($a); $x?->foo(); $x=match($a){1=>2};';

@@ -54,7 +54,7 @@ final class InspectionAnalysisCache {
 	 * @return string
 	 */
 	public static function key( string $plugin, string $path, string $digest, ?int $minimum = null, ?int $wp_minimum = null, int $cache_minutes = InspectorResources::CACHE_DEFAULT_MINUTES ): string {
-		$parts = array( $plugin, $path, $digest, PHP_VERSION, QualityScore::MODEL, NativeStandards::ARCHIVE_SHA256, (string) $minimum, (string) $wp_minimum, self::ENCODING_REVISION );
+		$parts = array( $plugin, $path, $digest, PHP_VERSION, QualityScore::MODEL, NativeStandards::ARCHIVE_SHA256, (string) $minimum, (string) $wp_minimum, self::ENCODING_REVISION, QualityScore::ANALYSIS_REVISION );
 		// Preserve the historical default identity; shorter policies must not
 		// read entries written under a longer reuse window.
 		if ( InspectorResources::CACHE_DEFAULT_MINUTES !== $cache_minutes ) {

@@ -343,13 +343,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		}
 		$counts  = $ref['counts'] ?? ( $score['counts'] ?? null );
 		$partial = ( $ref['partial'] ?? false ) === true;
-		if ( $ref['bytes'] > InspectionJsonlReport::MAX_BYTES || ! is_array( $counts ) || array_keys( $counts ) !== array_keys( FindingAssessment::counts() ) ) {
+		if ( $ref['bytes'] > InspectionJsonlReport::MAX_BYTES || $ref['errors'] > PHP_INT_MAX - $ref['warnings'] ||
+			! FindingAssessment::valid_counts( $counts, $ref['errors'] + $ref['warnings'] ) ) {
 			return null;
-		}
-		foreach ( $counts as $n ) {
-			if ( ! is_int( $n ) || $n < 0 || $n > $ref['errors'] + $ref['warnings'] ) {
-				return null;
-			}
 		}
 		if ( $partial && ( ! is_int( $ref['observed_total'] ?? null ) || $ref['observed_total'] <= $ref['errors'] + $ref['warnings'] ) ) {
 			return null;

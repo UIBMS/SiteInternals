@@ -106,6 +106,9 @@ final class ProgressiveInspectionController {
 		if ( isset( $j['report_fault'] ) && ! in_array( $j['report_fault'], InspectorResources::REPORT_FAULTS, true ) ) {
 			return false;
 		}
+		if ( $j['errors'] > PHP_INT_MAX - $j['warnings'] ) {
+			return false;
+		}
 		if ( isset( $j['report_prefix'] ) ) {
 			$p = $j['report_prefix'];
 			if ( ! is_array( $p ) || array_keys( $p ) !== array( 'report_bytes', 'errors', 'warnings', 'filter_counts' ) || ( $j['report_available'] ?? true ) !== false ) {
@@ -116,7 +119,7 @@ final class ProgressiveInspectionController {
 					return false;
 				}
 			}
-			if ( 0 === $p['report_bytes'] || $p['errors'] > $j['errors'] || $p['warnings'] > $j['warnings'] || ! is_array( $p['filter_counts'] ) || array_keys( $p['filter_counts'] ) !== array_keys( FindingAssessment::counts() ) ) {
+			if ( 0 === $p['report_bytes'] || $p['errors'] > $j['errors'] || $p['warnings'] > $j['warnings'] || ! FindingAssessment::valid_counts( $p['filter_counts'], $p['errors'] + $p['warnings'] ) ) {
 				return false;
 			}
 			foreach ( $p['filter_counts'] as $k => $n ) {
@@ -125,13 +128,8 @@ final class ProgressiveInspectionController {
 				}
 			}
 		}
-		if ( ! is_array( $j['filter_counts'] ?? null ) || array_keys( $j['filter_counts'] ) !== array_keys( FindingAssessment::counts() ) ) {
+		if ( ! FindingAssessment::valid_counts( $j['filter_counts'] ?? null, $j['errors'] + $j['warnings'] ) ) {
 			return false;
-		}
-		foreach ( $j['filter_counts'] as $n ) {
-			if ( ! is_int( $n ) || $n < 0 || $n > $j['errors'] + $j['warnings'] ) {
-				return false;
-			}
 		}
 		return $j['actor'] > 0 && $j['site'] > 0 && $j['created'] > 0 && $j['expires'] >= $j['created'] && ( 'incomplete' !== $j['state'] || 'done' === $j['phase'] );
 	}
@@ -338,7 +336,7 @@ final class ProgressiveInspectionController {
 					}
 					// Never combine committed results from different analysis models.
 					// Historic reports remain available; an explicit start after expiry uses the new model.
-					if ( null !== $j && ( $j['analysis_model'] ?? null ) !== QualityScore::MODEL && 'ready' === $j['state'] ) {
+					if ( null !== $j && ( ( $j['analysis_model'] ?? null ) !== QualityScore::MODEL || ( $j['analysis_revision'] ?? null ) !== QualityScore::ANALYSIS_REVISION ) && 'ready' === $j['state'] ) {
 						if ( 'start' !== $op ) {
 							return 'expired';
 						}
@@ -374,7 +372,7 @@ final class ProgressiveInspectionController {
 								'reason' => $e->reason(),
 							);
 							return 'failed';}
-							$j               = array(
+							$j                  = array(
 								'schema'           => self::SCHEMA,
 								'token'            => bin2hex( random_bytes( 32 ) ),
 								'actor'            => $actor,
@@ -406,10 +404,11 @@ final class ProgressiveInspectionController {
 								'main_seen'        => false,
 								'filter_counts'    => FindingAssessment::counts(),
 							);
-						$j['analysis_model'] = QualityScore::MODEL;
-						$j['resources']      = InspectorResources::read();
-						$j['php_minimum']    = PHP_Compatibility::version_id( (string) ( $target['requires_php'] ?? '' ) );
-						$j['wp_minimum']     = PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) );
+						$j['analysis_model']    = QualityScore::MODEL;
+						$j['analysis_revision'] = QualityScore::ANALYSIS_REVISION;
+						$j['resources']         = InspectorResources::read();
+						$j['php_minimum']       = PHP_Compatibility::version_id( (string) ( $target['requires_php'] ?? '' ) );
+						$j['wp_minimum']        = PHP_Compatibility::wp_version_id( (string) ( $target['requires_wp'] ?? '' ) );
 						if ( $this->store instanceof ParallelInspectionStore ) {
 							$this->store->prepare_report( $j );
 						}

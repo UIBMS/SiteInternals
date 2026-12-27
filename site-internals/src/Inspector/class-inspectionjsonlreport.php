@@ -85,20 +85,19 @@ final class InspectionJsonlReport {
 		if ( ! preg_match( '/\A[a-f0-9]{64}\z/D', $this->token ) || ! is_int( $this->bytes ) || $this->bytes < 0 || $this->bytes > self::MAX_BYTES ) {
 			throw new InspectionReportFailure( 'storage_report_data' );
 		}
-		$this->path   = $root . '/report-' . $this->token . '.jsonl';
-		$this->counts = array(
-			'all'     => ( $job['errors'] ?? 0 ) + ( $job['warnings'] ?? 0 ),
-			'error'   => $job['errors'] ?? 0,
-			'warning' => $job['warnings'] ?? 0,
-		) + ( $job['filter_counts'] ?? FindingAssessment::counts() );
-		if ( array_keys( $this->counts ) !== FindingAssessment::filters() ) {
+		$this->path = $root . '/report-' . $this->token . '.jsonl';
+		$errors     = $job['errors'] ?? 0;
+		$warnings   = $job['warnings'] ?? 0;
+		$counts     = $job['filter_counts'] ?? FindingAssessment::counts();
+		if ( ! is_int( $errors ) || $errors < 0 || ! is_int( $warnings ) || $warnings < 0 || $errors > PHP_INT_MAX - $warnings ||
+			! FindingAssessment::valid_counts( $counts, $errors + $warnings ) ) {
 			throw new InspectionReportFailure( 'storage_report_data' );
 		}
-		foreach ( $this->counts as $n ) {
-			if ( ! is_int( $n ) || $n < 0 || $n > $this->counts['all'] ) {
-				throw new InspectionReportFailure( 'storage_report_data' );
-			}
-		}
+		$this->counts = array(
+			'all'     => $errors + $warnings,
+			'error'   => $errors,
+			'warning' => $warnings,
+		) + $counts;
 	}
 	/**
 	 * Open.
@@ -220,10 +219,7 @@ final class InspectionJsonlReport {
 	 * @throws InspectionReportFailure On failure.
 	 */
 	private static function encode_row( array $row ): string {
-		if ( ! in_array( $row['type'] ?? null, array( 'error', 'warning' ), true ) ||
-			! in_array( $row['category'] ?? null, FindingAssessment::CATEGORIES, true ) ||
-			! in_array( $row['status'] ?? null, FindingAssessment::STATUSES, true ) ||
-			! in_array( $row['level'] ?? null, FindingAssessment::LEVELS, true ) ) {
+		if ( ! FindingAssessment::valid_report_row( $row ) ) {
 			throw new InspectionReportFailure( 'storage_report_data' );
 		}
 		$flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
@@ -451,10 +447,12 @@ final class InspectionJsonlReport {
 	 */
 	public function check_committed(): void {
 		$this->open( false );
+		if ( ( 0 === $this->bytes ) !== ( 0 === $this->counts['all'] ) ) {
+			throw new InspectionReportFailure( 'storage_report_data' );
+		}
 		if ( 0 === $this->bytes ) {
-			if ( 0 !== $this->counts['all'] ) {
-				throw new InspectionReportFailure( 'storage_report_data' );
-			}return;}
+			return;
+		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths. Verify the committed report boundary on the native descriptor; mismatches are rejected without exposing paths.
 		if ( @fseek( $this->handle, $this->bytes - 1 ) !== 0 || @fgetc( $this->handle ) !== "\n" ) {
 			throw new InspectionReportFailure( 'storage_report_io' );
@@ -549,7 +547,7 @@ final class InspectionJsonlReport {
 		while ( $byte < $this->bytes && $row_count < $wanted ) {
 			$line = $this->read_line( $byte );
 			$row  = json_decode( $line, true, 16 );
-			if ( ! is_array( $row ) || ! in_array( $row['type'] ?? null, array( 'error', 'warning' ), true ) || ! in_array( $row['category'] ?? null, FindingAssessment::CATEGORIES, true ) || ! in_array( $row['status'] ?? null, FindingAssessment::STATUSES, true ) || ! in_array( $row['level'] ?? null, FindingAssessment::LEVELS, true ) ) {
+			if ( ! FindingAssessment::valid_report_row( $row ) ) {
 				throw new InspectionReportFailure( 'storage_report_data' );
 			}
 			if ( 'all' !== $filter && ! in_array( $filter, FindingAssessment::row_filters( $row ), true ) ) {
@@ -559,7 +557,7 @@ final class InspectionJsonlReport {
 				$rows[] = $row;
 				++$row_count;}
 		}
-		if ( count( $rows ) !== $wanted ) {
+		if ( count( $rows ) !== $wanted || ( 'all' === $filter && $offset + $wanted === $this->counts['all'] && $byte !== $this->bytes ) ) {
 			throw new InspectionReportFailure( 'storage_report_data' );
 		}
 		return array(
