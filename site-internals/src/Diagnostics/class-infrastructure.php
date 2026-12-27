@@ -181,7 +181,7 @@ final class Infrastructure {
 		// Reject symlink aliases as well as paths outside the mount. The
 		// validated membership length also bounds the ancestor traversal.
 		if ( false === $dir || ( $dir !== $root && strpos( $dir, $root . '/' ) !== 0 ) ||
-			$dir !== rtrim( $root . $m[1], '/' ) ) {
+			rtrim( $root . $m[1], '/' ) !== $dir ) {
 			return null;
 		}
 		return null !== self::cgroup_read( $dir, 'cgroup.controllers' ) ? array( $root, $dir ) : null;

@@ -110,10 +110,12 @@ final class Navigation {
 				wp_send_json_error( array( 'code' => 'size' ), 413 );
 				return;
 			}
-			wp_send_json_success( array(
-				'html'    => $html,
-				'version' => Menu::VERSION
-			) );
+			wp_send_json_success(
+				array(
+					'html'    => $html,
+					'version' => Menu::VERSION,
+				)
+			);
 	}
 	/**
 	 * Called only after original native handlers check method/capability/nonce
@@ -126,10 +128,12 @@ final class Navigation {
 	public static function complete( string $url, array $metadata = array() ): void {
 		if ( self::requested() ) {
 			nocache_headers();
-			wp_send_json_success( array(
-				'location' => $url,
-				'version'  => Menu::VERSION
-			) + $metadata );
+			wp_send_json_success(
+				array(
+					'location' => $url,
+					'version'  => Menu::VERSION,
+				) + $metadata
+			);
 			return;
 		}
 		wp_safe_redirect( $url, 303 );

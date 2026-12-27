@@ -176,7 +176,7 @@ final class DatabaseMaintenanceView {
 	private static function choices( array $keys ): void {
 		foreach ( $keys as $op ) {
 			?><div class="wpi-db-maint-choice"><label><input type="radio" name="operation" value="<?php self::e( $op ); ?>" required><strong><?php self::e( self::label( $op ) ); ?></strong></label><small><?php self::e( TextCatalog::get( self::LABELS[ $op ][1] ) ); ?></small></div>
-<?php
+			<?php
 		}
 	}
 	/**
@@ -194,9 +194,9 @@ final class DatabaseMaintenanceView {
 				'state' => 'preview',
 				'text'  => sprintf(
 									/* translators: %d: number of eligible targets. */
-									__( '%d eligible in this window', 'site-internals' ),
-									$count
-								),
+					__( '%d eligible in this window', 'site-internals' ),
+					$count
+				),
 				'at'    => $plan['at'],
 			);
 		}
@@ -204,7 +204,7 @@ final class DatabaseMaintenanceView {
 			return array(
 				'state' => 'unknown',
 				'text'  => __( 'No recorded result', 'site-internals' ),
-				'at'    => null
+				'at'    => null,
 			);
 		}
 		$done      = $last['done'];
@@ -230,7 +230,7 @@ final class DatabaseMaintenanceView {
 		return array(
 			'state' => $state,
 			'text'  => $label,
-			'at'    => $last['at']
+			'at'    => $last['at'],
 		);
 	}
 	/**
@@ -243,13 +243,13 @@ final class DatabaseMaintenanceView {
 		foreach ( array(
 			'operation' => $r['operation'],
 			'keep'      => (string) $r['keep'],
-			'cursor'    => $r['next']
+			'cursor'    => $r['next'],
 		) as $k => $v ) {
 			self::hidden( $k, $v );
 		}
 		?>
-        <button type="submit"><?php self::e( __( 'Preview next window', 'site-internals' ) ); ?></button></form>
-        <?php
+		<button type="submit"><?php self::e( __( 'Preview next window', 'site-internals' ) ); ?></button></form>
+		<?php
 	}
 	/**
 	 * Cleanup rows.
@@ -266,8 +266,8 @@ final class DatabaseMaintenanceView {
 			}
 		}
 		?>
-        <div class="wpi-db-cleanup-list">
-        <?php
+		<div class="wpi-db-cleanup-list">
+		<?php
 		foreach ( Work::CLEAN as $op ) {
 			$active = $plan && ( $plan['selection']['operation'] ?? null ) === $op ? $plan : null;
 			$last   = $latest[ $op ] ?? null;
@@ -278,60 +278,60 @@ final class DatabaseMaintenanceView {
 			}
 			$id = 'wpi-cleanup-' . $op;
 			?>
-            <section class="wpi-db-cleanup-row" id="<?php self::e( $id ); ?>" data-db-cleanup="<?php self::e( $op ); ?>" aria-labelledby="<?php self::e( $id . '-title' ); ?>">
-                <div class="wpi-db-cleanup-line">
-                    <div class="wpi-db-cleanup-description">
-                        <h3 id="<?php self::e( $id . '-title' ); ?>"><?php self::e( self::label( $op ) ); ?></h3>
-                        <small><?php self::e( TextCatalog::get( self::LABELS[ $op ][1] ) ); ?></small>
-                    </div>
-                    <div class="wpi-db-cleanup-status" data-db-cleanup-status="<?php self::e( $status['state'] ); ?>" tabindex="-1">
-                        <strong><?php self::e( $status['text'] ); ?></strong>
-                        <?php
+			<section class="wpi-db-cleanup-row" id="<?php self::e( $id ); ?>" data-db-cleanup="<?php self::e( $op ); ?>" aria-labelledby="<?php self::e( $id . '-title' ); ?>">
+				<div class="wpi-db-cleanup-line">
+					<div class="wpi-db-cleanup-description">
+						<h3 id="<?php self::e( $id . '-title' ); ?>"><?php self::e( self::label( $op ) ); ?></h3>
+						<small><?php self::e( TextCatalog::get( self::LABELS[ $op ][1] ) ); ?></small>
+					</div>
+					<div class="wpi-db-cleanup-status" data-db-cleanup-status="<?php self::e( $status['state'] ); ?>" tabindex="-1">
+						<strong><?php self::e( $status['text'] ); ?></strong>
+						<?php
 						if ( null !== $status['at'] ) :
 							?>
 <small><?php self::e( DateDisplay::format( $status['at'] ) ); ?></small><?php endif; ?>
-                    </div>
-                    <div class="wpi-db-cleanup-action">
-                        <?php
+					</div>
+					<div class="wpi-db-cleanup-action">
+						<?php
 						self::begin( 'preview' );
 						self::hidden( 'operation', $op );
 						?>
-                        <?php
+						<?php
 						if ( 'revisions' === $op ) :
 							?>
 <label class="wpi-db-cleanup-retention" for="<?php self::e( $id . '-keep' ); ?>"><?php self::e( __( 'Keep revisions', 'site-internals' ) ); ?> <input id="<?php self::e( $id . '-keep' ); ?>" name="keep" type="number" min="1" max="50" value="<?php self::e( $keep ); ?>" required></label><?php endif; ?>
-                        <button id="<?php self::e( $id . '-button' ); ?>" type="submit" class="primary" data-db-cleanup-button="<?php self::e( $op ); ?>" aria-label="<?php self::e( __( 'Preview cleanup', 'site-internals' ) . ' — ' . self::label( $op ) ); ?>"><?php self::e( __( 'Review & clean', 'site-internals' ) ); ?></button>
-                        </form>
-                    </div>
-                </div>
-                <?php
+						<button id="<?php self::e( $id . '-button' ); ?>" type="submit" class="primary" data-db-cleanup-button="<?php self::e( $op ); ?>" aria-label="<?php self::e( __( 'Preview cleanup', 'site-internals' ) . ' — ' . self::label( $op ) ); ?>"><?php self::e( __( 'Review & clean', 'site-internals' ) ); ?></button>
+						</form>
+					</div>
+				</div>
+				<?php
 				if ( $active ) {
 					self::preview( $active );}
 				?>
-                <?php if ( ! $plan && $record && $last && $last['token'] === $record['token'] && $record['operation'] === $op && 'completed' === $record['state'] && '' !== $record['next'] && get_current_user_id() === $record['user'] ) : ?>
-                    <div class="wpi-db-cleanup-next"><small><?php self::e( __( 'Continue through the next bounded window, or start a fresh review above.', 'site-internals' ) ); ?></small><?php self::next_window( $record ); ?></div>
-                <?php endif; ?>
-            </section>
-        <?php } ?></div>
-        <?php
+				<?php if ( ! $plan && $record && $last && $last['token'] === $record['token'] && $record['operation'] === $op && 'completed' === $record['state'] && '' !== $record['next'] && get_current_user_id() === $record['user'] ) : ?>
+					<div class="wpi-db-cleanup-next"><small><?php self::e( __( 'Continue through the next bounded window, or start a fresh review above.', 'site-internals' ) ); ?></small><?php self::next_window( $record ); ?></div>
+				<?php endif; ?>
+			</section>
+		<?php } ?></div>
+		<?php
 	}
 	/**
 	 * Render.
 	 */
 	public static function render(): void {
 		?>
-        <section class="panel stack wpi-db-maintenance" id="wpi-db-maintenance">
-            <h2><?php self::e( __( 'Database Maintenance & Optimization', 'site-internals' ) ); ?></h2>
-            <p class="wpi-muted"><?php self::e( __( 'Preview specific cleanup or table actions before authorizing a bounded operation. Nothing runs automatically.', 'site-internals' ) ); ?></p>
-            <?php
+		<section class="panel stack wpi-db-maintenance" id="wpi-db-maintenance">
+			<h2><?php self::e( __( 'Database Maintenance & Optimization', 'site-internals' ) ); ?></h2>
+			<p class="wpi-muted"><?php self::e( __( 'Preview specific cleanup or table actions before authorizing a bounded operation. Nothing runs automatically.', 'site-internals' ) ); ?></p>
+			<?php
 			if ( ! Work::permitted() ) :
 				?>
 <p><?php self::e( __( 'Maintenance is restricted to authorized single-site administrators on supported native databases.', 'site-internals' ) ); ?></p></section>
-<?php
+				<?php
 				return;
 endif;
 			?>
-            <?php
+			<?php
 			$result           = RequestInput::get( 'wpi_db_result', '' );
 			$plan             = Work::view_plan();
 			$history          = Work::history();
@@ -350,45 +350,45 @@ endif;
 			}
 			if ( is_string( $result ) && '' !== $result ) :
 				?>
-                <p class="wpi-notice" role="status"
-                <?php
+				<p class="wpi-notice" role="status"
+				<?php
 				if ( 'completed' === $result ) {
 					echo ' data-wpi-success';}
 				?>
 ><?php self::e( self::message( $result ) ); ?></p>
-            <?php endif; ?>
-            <details class="wpi-db-maint-group" id="wpi-db-cleanup-manager" open><summary><?php self::e( __( 'Cleanup manager', 'site-internals' ) ); ?></summary>
-                <p><?php self::e( __( 'Choose a cleanup action. Each button prepares its own preview; confirm the exact targets before deleting. Results refresh after your action, not through background scans. Counts refer to the current bounded window or last operation, not the whole database.', 'site-internals' ) ); ?></p>
-                <?php self::cleanup_rows( $plan, $history, $record ); ?>
-                <p class="wpi-muted"><?php self::e( __( 'Published content, attachments, custom post types and network data are excluded from post deletion. Parents with children or comments and larger dependent sets require native WordPress review.', 'site-internals' ) ); ?></p>
-            </details>
-            <details class="wpi-db-maint-group"
-            <?php
+			<?php endif; ?>
+			<details class="wpi-db-maint-group" id="wpi-db-cleanup-manager" open><summary><?php self::e( __( 'Cleanup manager', 'site-internals' ) ); ?></summary>
+				<p><?php self::e( __( 'Choose a cleanup action. Each button prepares its own preview; confirm the exact targets before deleting. Results refresh after your action, not through background scans. Counts refer to the current bounded window or last operation, not the whole database.', 'site-internals' ) ); ?></p>
+				<?php self::cleanup_rows( $plan, $history, $record ); ?>
+				<p class="wpi-muted"><?php self::e( __( 'Published content, attachments, custom post types and network data are excluded from post deletion. Parents with children or comments and larger dependent sets require native WordPress review.', 'site-internals' ) ); ?></p>
+			</details>
+			<details class="wpi-db-maint-group"
+			<?php
 			if ( $plan && in_array( $plan['selection']['operation'] ?? '', Work::MAINT, true ) ) {
 				echo ' open';}
 			?>
 ><summary><?php self::e( __( 'Table maintenance', 'site-internals' ) ); ?></summary>
-                <p><?php self::e( __( 'Choose one of ten known site tables, up to 32 MiB of estimated data and indexes, on InnoDB or MyISAM. Commands may block traffic or run longer than the browser request. No arbitrary SQL, plugin tables, table conversion or automatic index changes.', 'site-internals' ) ); ?></p>
-                <?php self::begin( 'preview' ); ?>
-                <div class="wpi-db-maint-choices"><?php self::choices( Work::MAINT ); ?></div>
-                <div class="cluster"><label><?php self::e( __( 'Site table', 'site-internals' ) ); ?> <select name="table">
-                <?php
+				<p><?php self::e( __( 'Choose one of ten known site tables, up to 32 MiB of estimated data and indexes, on InnoDB or MyISAM. Commands may block traffic or run longer than the browser request. No arbitrary SQL, plugin tables, table conversion or automatic index changes.', 'site-internals' ) ); ?></p>
+				<?php self::begin( 'preview' ); ?>
+				<div class="wpi-db-maint-choices"><?php self::choices( Work::MAINT ); ?></div>
+				<div class="cluster"><label><?php self::e( __( 'Site table', 'site-internals' ) ); ?> <select name="table">
+				<?php
 				foreach ( Work::TABLES as $table ) :
 					?>
 <option value="<?php self::e( $table ); ?>"><?php self::e( $table ); ?></option><?php endforeach; ?></select></label><button type="submit"><?php self::e( __( 'Preview table action', 'site-internals' ) ); ?></button></div>
-                </form>
-            </details>
-            <?php
+				</form>
+			</details>
+			<?php
 			if ( $plan && in_array( $plan['selection']['operation'] ?? null, Work::MAINT, true ) ) {
 				self::preview( $plan );}
 			?>
-            <?php self::history( $history, null !== $record ); ?>
-            <details><summary><?php self::e( __( 'Safety and coverage', 'site-internals' ) ); ?></summary>
-                <p><?php self::e( __( 'Keep a current, independently restorable full-site/database backup before confirming. This tool does not create or verify backups. Use a quiet maintenance window; native deletion hooks and table operations may have effects beyond a selected row. Row payload estimates exclude indexes, related rows and filesystem space. Physical disk recovery is not guaranteed. A consumed preview cannot be replayed. Interrupted or partial operations require inspection and a fresh preview.', 'site-internals' ) ); ?></p>
-                <p><?php self::e( __( 'Unknown/custom taxonomies and plugin tables are not deleted. Autoload changes, index changes, engine conversion and collation changes require separate review.', 'site-internals' ) ); ?></p>
-            </details>
-        </section>
-        <?php
+			<?php self::history( $history, null !== $record ); ?>
+			<details><summary><?php self::e( __( 'Safety and coverage', 'site-internals' ) ); ?></summary>
+				<p><?php self::e( __( 'Keep a current, independently restorable full-site/database backup before confirming. This tool does not create or verify backups. Use a quiet maintenance window; native deletion hooks and table operations may have effects beyond a selected row. Row payload estimates exclude indexes, related rows and filesystem space. Physical disk recovery is not guaranteed. A consumed preview cannot be replayed. Interrupted or partial operations require inspection and a fresh preview.', 'site-internals' ) ); ?></p>
+				<p><?php self::e( __( 'Unknown/custom taxonomies and plugin tables are not deleted. Autoload changes, index changes, engine conversion and collation changes require separate review.', 'site-internals' ) ); ?></p>
+			</details>
+		</section>
+		<?php
 	}
 	/**
 	 * Preview.
@@ -410,18 +410,18 @@ endif;
 				return;
 			}$bytes += $n;}
 		?>
-        <section class="wpi-db-maint-preview stack" data-db-maint-preview>
-            <h3 data-db-maint-review-heading tabindex="-1"><?php self::e( __( 'Review', 'site-internals' ) . ' — ' . self::label( $op ) ); ?></h3>
-            <p class="wpi-muted"><?php self::e( __( 'Preview created', 'site-internals' ) . ' ' . DateDisplay::format( $p['at'] ) . ' · ' . __( 'Valid for five minutes.', 'site-internals' ) ); ?></p>
-            <?php
+		<section class="wpi-db-maint-preview stack" data-db-maint-preview>
+			<h3 data-db-maint-review-heading tabindex="-1"><?php self::e( __( 'Review', 'site-internals' ) . ' — ' . self::label( $op ) ); ?></h3>
+			<p class="wpi-muted"><?php self::e( __( 'Preview created', 'site-internals' ) . ' ' . DateDisplay::format( $p['at'] ) . ' · ' . __( 'Valid for five minutes.', 'site-internals' ) ); ?></p>
+			<?php
 			if ( $table && count( $items ) === 1 ) :
 				$r = $items[0];
 				?>
-                <p><?php self::e( $sel['table'] . ' · ' . ( $r['engine'] ?? '' ) . ' · ' . number_format( $bytes / 1048576, 2 ) . ' MiB' ); ?></p>
-                <p><?php self::e( __( 'Reported free bytes (may be shared or reusable, not guaranteed reclaimable)', 'site-internals' ) . ': ' . ( isset( $r['free'] ) ? number_format( (float) $r['free'] ) : '—' ) ); ?></p>
-            <?php else : ?>
-                <p>
-                <?php
+				<p><?php self::e( $sel['table'] . ' · ' . ( $r['engine'] ?? '' ) . ' · ' . number_format( $bytes / 1048576, 2 ) . ' MiB' ); ?></p>
+				<p><?php self::e( __( 'Reported free bytes (may be shared or reusable, not guaranteed reclaimable)', 'site-internals' ) . ': ' . ( isset( $r['free'] ) ? number_format( (float) $r['free'] ) : '—' ) ); ?></p>
+			<?php else : ?>
+				<p>
+				<?php
 				self::e(
 					sprintf(
 					/* translators: %1$d: number of previewed targets; %2$d: examined rows; %3$.2f: estimated payload in KiB. */
@@ -432,66 +432,66 @@ endif;
 					)
 				);
 				?>
-                    </p>
-                <?php
+					</p>
+				<?php
 				if ( 'revisions' === $op ) :
 					?>
 <p>
-<?php
+					<?php
 					self::e(
-					sprintf(
-					/* translators: %d: minimum number of newer regular revisions to retain per parent. */
-						__( 'Retention: at least %d newer regular revisions per parent.', 'site-internals' ),
-						$sel['keep']
-					)
+						sprintf(
+						/* translators: %d: minimum number of newer regular revisions to retain per parent. */
+							__( 'Retention: at least %d newer regular revisions per parent.', 'site-internals' ),
+							$sel['keep']
+						)
 					);
 					?>
-                    </p><?php endif; ?>
-                <?php
+					</p><?php endif; ?>
+				<?php
 				if ( $items ) :
 					?>
 <details><summary><?php self::e( __( 'Exact target IDs', 'site-internals' ) ); ?></summary><ul>
-<?php
+					<?php
 					foreach ( $items as $r ) :
 						?>
 <li><?php self::e( (string) ( $r['id'] ?? '' ) . ( ! empty( $r['second'] ) ? ' / ' . (string) $r['second'] : '' ) ); ?></li><?php endforeach; ?></ul></details><?php endif; ?>
-                <?php
+				<?php
 				if ( ! $items ) :
 					?>
 <p><?php self::e( __( 'No eligible target in this window. This does not certify the entire database.', 'site-internals' ) ); ?></p><?php endif; ?>
-            <?php endif; ?>
-            <?php
+			<?php endif; ?>
+			<?php
 			if ( $items ) :
 				self::begin( 'execute', $p['token'] );
 				self::hidden( 'wpi_db_token', $p['token'] );
 				?>
-                <p><strong><?php self::e( __( 'Review the impact before proceeding.', 'site-internals' ) ); ?></strong> <?php self::e( TextCatalog::get( self::LABELS[ $op ][1] ) ); ?></p>
-                <label><input type="checkbox" name="wpi_db_backup" value="1" required> <?php self::e( __( 'I have a current restorable backup, a quiet maintenance window and sufficient disk space.', 'site-internals' ) ); ?></label>
-                <label><input type="checkbox" name="wpi_db_confirm" value="1" required> <?php self::e( __( 'I authorize this exact previewed operation and understand it may be irreversible.', 'site-internals' ) ); ?></label>
-                <button type="submit" class="primary" data-db-maint-execute><?php self::e( __( 'Confirm and execute', 'site-internals' ) ); ?></button>
-                </form>
-            <?php endif; ?>
-            <?php
+				<p><strong><?php self::e( __( 'Review the impact before proceeding.', 'site-internals' ) ); ?></strong> <?php self::e( TextCatalog::get( self::LABELS[ $op ][1] ) ); ?></p>
+				<label><input type="checkbox" name="wpi_db_backup" value="1" required> <?php self::e( __( 'I have a current restorable backup, a quiet maintenance window and sufficient disk space.', 'site-internals' ) ); ?></label>
+				<label><input type="checkbox" name="wpi_db_confirm" value="1" required> <?php self::e( __( 'I authorize this exact previewed operation and understand it may be irreversible.', 'site-internals' ) ); ?></label>
+				<button type="submit" class="primary" data-db-maint-execute><?php self::e( __( 'Confirm and execute', 'site-internals' ) ); ?></button>
+				</form>
+			<?php endif; ?>
+			<?php
 			if ( '' !== $p['next'] ) :
 				self::begin( 'preview' );
 				foreach ( array(
 					'operation' => $op,
 					'table'     => $sel['table'],
 					'keep'      => (string) $sel['keep'],
-					'cursor'    => $p['next']
+					'cursor'    => $p['next'],
 				) as $k => $v ) {
 					self::hidden( $k, $v );}
 				?>
-                <button type="submit"><?php self::e( __( 'Preview next window instead', 'site-internals' ) ); ?></button></form>
-            <?php endif; ?>
-            <?php
+				<button type="submit"><?php self::e( __( 'Preview next window instead', 'site-internals' ) ); ?></button></form>
+			<?php endif; ?>
+			<?php
 			self::begin( 'cancel', $p['token'] );
 			self::hidden( 'wpi_db_token', $p['token'] );
 			?>
 <button type="submit"><?php self::e( __( 'Cancel preview', 'site-internals' ) ); ?></button></form>
-            <p class="wpi-muted"><?php self::e( __( 'A new preview replaces the previous one. Each next window requires explicit preview and confirmation.', 'site-internals' ) ); ?></p>
-        </section>
-        <?php
+			<p class="wpi-muted"><?php self::e( __( 'A new preview replaces the previous one. Each next window requires explicit preview and confirmation.', 'site-internals' ) ); ?></p>
+		</section>
+		<?php
 	}
 	/**
 	 * History.
@@ -501,36 +501,36 @@ endif;
 	 */
 	private static function history( array $rows, bool $open = false ): void {
 		?>
-        <details class="wpi-db-maint-history"
-        <?php
+		<details class="wpi-db-maint-history"
+		<?php
 		if ( $open ) {
 			echo ' open';
 		}
 		?>
-        ><summary><?php self::e( __( 'Recent maintenance operations', 'site-internals' ) ); ?></summary>
-        <?php
+		><summary><?php self::e( __( 'Recent maintenance operations', 'site-internals' ) ); ?></summary>
+		<?php
 		if ( ! $rows ) :
 			?>
 <p><?php self::e( __( 'No retained operation records.', 'site-internals' ) ); ?></p><?php else : ?>
-            <div class="wpi-db-maint-results"><?php foreach ( array_reverse( $rows ) as $r ) : ?>
-                <div class="wpi-db-maint-result"><strong><?php self::e( self::label( $r['operation'] ) . ( '' !== $r['table'] ? ' · ' . $r['table'] : '' ) ); ?></strong><small><?php self::e( DateDisplay::format( $r['at'] ) ); ?></small>
-                    <span><?php self::e( $r['done'] . ' / ' . $r['requested'] . ' · ' . TextCatalog::get( 'started' === $r['state'] ? 'Started; completion not confirmed' : ucfirst( $r['state'] ) ) ); ?></span>
-                    <progress max="<?php self::e( $r['requested'] ); ?>" value="<?php self::e( $r['done'] ); ?>" aria-label="<?php self::e( __( 'Confirmed targets', 'site-internals' ) ); ?>"></progress>
-                    <?php
+			<div class="wpi-db-maint-results"><?php foreach ( array_reverse( $rows ) as $r ) : ?>
+				<div class="wpi-db-maint-result"><strong><?php self::e( self::label( $r['operation'] ) . ( '' !== $r['table'] ? ' · ' . $r['table'] : '' ) ); ?></strong><small><?php self::e( DateDisplay::format( $r['at'] ) ); ?></small>
+					<span><?php self::e( $r['done'] . ' / ' . $r['requested'] . ' · ' . TextCatalog::get( 'started' === $r['state'] ? 'Started; completion not confirmed' : ucfirst( $r['state'] ) ) ); ?></span>
+					<progress max="<?php self::e( $r['requested'] ); ?>" value="<?php self::e( $r['done'] ); ?>" aria-label="<?php self::e( __( 'Confirmed targets', 'site-internals' ) ); ?>"></progress>
+					<?php
 					if ( $r['targets'] ) :
 						?>
 <details><summary><?php self::e( __( 'Previewed target IDs', 'site-internals' ) ); ?></summary><p><?php self::e( implode( ', ', $r['targets'] ) ); ?></p><small><?php self::e( __( 'Confirmed targets are the first reported number in this order; an interrupted target may require independent verification.', 'site-internals' ) ); ?></small></details><?php endif; ?>
-                    <?php
+					<?php
 					if ( null !== $r['before'] ) :
 						?>
 <small><?php self::e( __( 'Reported data + index size before/after', 'site-internals' ) . ': ' . number_format( $r['before'] / 1048576, 2 ) . ' / ' . ( null === $r['after'] ? '—' : number_format( $r['after'] / 1048576, 2 ) ) . ' MiB' ); ?></small><?php endif; ?>
-                    <?php
+					<?php
 					if ( $r['corruption'] ) :
 						?>
 <small><?php self::e( __( 'Engine reported possible corruption. Review host guidance before repair.', 'site-internals' ) ); ?></small><?php endif; ?>
-                </div>
-            <?php endforeach; ?></div>
-        <?php endif; ?></details>
-        <?php
+				</div>
+			<?php endforeach; ?></div>
+		<?php endif; ?></details>
+		<?php
 	}
 }

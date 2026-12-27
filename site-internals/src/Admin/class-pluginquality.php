@@ -152,19 +152,19 @@ final class PluginQuality {
 	public static function compact( ?array $r, string $version ): void {
 		$d = self::rating( $r, $version );
 		?><span class="wpi-grade-box wpi-grade-compact" data-grade="<?php echo esc_attr( $d['grade'] ); ?>" data-quality-compact-grade 
-        <?php
+		<?php
 		if ( '' === $d['grade'] ) {
 			echo 'hidden';
 		}
 		?>
-        ><?php echo esc_html( $d['grade'] ); ?></span><span class="wpi-grade-score" data-quality-compact-score 
-        <?php
+		><?php echo esc_html( $d['grade'] ); ?></span><span class="wpi-grade-score" data-quality-compact-score 
+		<?php
 		if ( '' === $d['score_text'] ) {
 			echo 'hidden';
 		}
 		?>
-        ><?php echo esc_html( $d['score_text'] ); ?></span><small class="wpi-grade-status" data-quality-compact-status><?php echo esc_html( $d['rating_status'] ); ?></small>
-        <?php
+		><?php echo esc_html( $d['score_text'] ); ?></span><small class="wpi-grade-status" data-quality-compact-status><?php echo esc_html( $d['rating_status'] ); ?></small>
+		<?php
 	}
 
 	/**
@@ -334,62 +334,60 @@ final class PluginQuality {
 		$syntax_ok   = $r && ! $stale && empty( $r['syntax'] ) && empty( $r['partial'] );
 		$cov_summary = __( 'Scan scope & limits', 'site-internals' );
 		?>
-        <section class="wpi-quality" data-wpi-quality <?php if ( ! $r ) {
-			echo 'hidden'; } ?>>
-            <div class="wpi-p-qgrid">
-                <div class="wpi-p-qleft">
-                    <div class="wpi-p-qscore-head">
-                        <span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr( $display['grade'] ?? '' ); ?>"><?php echo esc_html( ( $display['grade'] ?? '' ) !== '' ? $display['grade'] : '—' ); ?></span>
-                        <div>
-                            <small class="wpi-p-qeyebrow"><?php esc_html_e( 'Overall score', 'site-internals' ); ?></small>
-                            <strong class="wpi-p-qnum" data-quality-overall><?php echo esc_html( ( $display['score_text'] ?? '' ) !== '' ? $display['score_text'] : '—' ); ?></strong>
-                        </div>
-                    </div>
-                    <small class="wpi-grade-status wpi-p-qstatus" data-quality-rating-status><?php echo esc_html( $display['rating_status'] ?? '' ); ?></small>
-                    <dl class="wpi-p-qmeta">
-                        <div><dt><?php esc_html_e( 'PHP files', 'site-internals' ); ?></dt><dd data-quality-files><?php echo esc_html( $r ? number_format_i18n( (int) ( $r['files'] ?? 0 ) ) : '0' ); ?></dd></div>
-                        <div><dt><?php esc_html_e( 'File coverage', 'site-internals' ); ?></dt><dd data-quality-file-cov><?php echo esc_html( $r && is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' ) ); ?></dd></div>
-                        <div><dt><?php esc_html_e( 'Declared PHP', 'site-internals' ); ?></dt><dd data-quality-php-range><?php echo esc_html( $php_range ); ?></dd></div>
-                        <div><dt><?php esc_html_e( 'Syntax check', 'site-internals' ); ?></dt><dd class="<?php echo $syntax_ok ? 'wpi-p-qok' : ''; ?>" data-quality-validation><?php echo esc_html( $syntax_ok ? __( 'Passed', 'site-internals' ) : ( $stale ? __( 'Outdated', 'site-internals' ) : ( ! empty( $r['syntax'] ) ? __( 'Review needed', 'site-internals' ) : __( 'Incomplete', 'site-internals' ) ) ) ); ?></dd></div>
-                    </dl>
-                    <small class="wpi-muted" data-quality-stamp hidden><?php echo esc_html( $display['stamp'] ?? '' ); ?></small>
-                </div>
-                <div class="wpi-p-qright">
-                    <div class="wpi-quality-categories">
-                        <?php
+		<section class="wpi-quality" data-wpi-quality <?php echo ( ! $r ) ? 'hidden' : ''; ?>>
+			<div class="wpi-p-qgrid">
+				<div class="wpi-p-qleft">
+					<div class="wpi-p-qscore-head">
+						<span class="wpi-grade-box wpi-grade-large" data-quality-grade data-grade="<?php echo esc_attr( $display['grade'] ?? '' ); ?>"><?php echo esc_html( ( $display['grade'] ?? '' ) !== '' ? $display['grade'] : '—' ); ?></span>
+						<div>
+							<small class="wpi-p-qeyebrow"><?php esc_html_e( 'Overall score', 'site-internals' ); ?></small>
+							<strong class="wpi-p-qnum" data-quality-overall><?php echo esc_html( ( $display['score_text'] ?? '' ) !== '' ? $display['score_text'] : '—' ); ?></strong>
+						</div>
+					</div>
+					<small class="wpi-grade-status wpi-p-qstatus" data-quality-rating-status><?php echo esc_html( $display['rating_status'] ?? '' ); ?></small>
+					<dl class="wpi-p-qmeta">
+						<div><dt><?php esc_html_e( 'PHP files', 'site-internals' ); ?></dt><dd data-quality-files><?php echo esc_html( $r ? number_format_i18n( (int) ( $r['files'] ?? 0 ) ) : '0' ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'File coverage', 'site-internals' ); ?></dt><dd data-quality-file-cov><?php echo esc_html( $r && is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' ) ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'Declared PHP', 'site-internals' ); ?></dt><dd data-quality-php-range><?php echo esc_html( $php_range ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'Syntax check', 'site-internals' ); ?></dt><dd class="<?php echo $syntax_ok ? 'wpi-p-qok' : ''; ?>" data-quality-validation><?php echo esc_html( $syntax_ok ? __( 'Passed', 'site-internals' ) : ( $stale ? __( 'Outdated', 'site-internals' ) : ( ! empty( $r['syntax'] ) ? __( 'Review needed', 'site-internals' ) : __( 'Incomplete', 'site-internals' ) ) ) ); ?></dd></div>
+					</dl>
+					<small class="wpi-muted" data-quality-stamp hidden><?php echo esc_html( $display['stamp'] ?? '' ); ?></small>
+				</div>
+				<div class="wpi-p-qright">
+					<div class="wpi-quality-categories">
+						<?php
 						foreach ( self::categories() as $key => $name ) :
 							$value = $r['marks'][ $key ] ?? null;
 							?>
-                            <div class="wpi-quality-line" data-quality-key="<?php echo esc_attr( $key ); ?>">
-                                <span><?php echo esc_html( $name ); ?></span>
-                                <meter aria-label="<?php echo esc_attr( $name ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $value ?? 0 ) ); ?>" <?php if ( null === $value ) {
-									echo 'hidden'; } ?>></meter>
-                                <strong><?php echo esc_html( null === $value ? __( 'N/A', 'site-internals' ) : $value . '/100' ); ?></strong>
-                            </div>
-                        <?php endforeach; ?>
-                        <?php if ( isset( $r['marks']['php'] ) ) : ?>
-                            <div class="wpi-quality-line" data-quality-legacy><span><?php esc_html_e( 'Previous PHP mark', 'site-internals' ); ?></span><strong><?php echo esc_html( $r['marks']['php'] . '/100' ); ?></strong></div>
-                        <?php endif; ?>
-                    </div>
-                    <?php $vendor = $display['vendor'] ?? self::vendor_display( $r ?? array() ); ?>
-                    <details class="wpi-quality-vendor" data-quality-vendor>
-                        <summary class="wpi-quality-vendor-summary">
-                            <span class="wpi-quality-vendor-label"><?php esc_html_e( 'Third-party libraries', 'site-internals' ); ?><small class="wpi-muted"><?php esc_html_e( 'Unweighted · info', 'site-internals' ); ?></small></span>
-                            <strong data-quality-vendor-score><?php echo esc_html( $vendor['label'] ); ?></strong>
-                        </summary>
-                        <div class="wpi-quality-vendor-body">
-                            <meter aria-label="<?php esc_attr_e( 'Third-party libraries', 'site-internals' ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $vendor['mark'] ?? 0 ) ); ?>" <?php echo null === $vendor['mark'] ? 'hidden' : ''; ?>></meter>
-                            <small class="wpi-muted wpi-quality-vendor-note" data-quality-vendor-note><?php echo esc_html( $vendor['note'] ); ?></small>
-                        </div>
-                    </details>
-                    <div class="wpi-p-qfooter">
-                        <details class="wpi-p-qlimits">
-                            <summary><?php echo esc_html( $cov_summary ); ?></summary>
-                            <div class="wpi-p-scope-list">
-                                <div>
-                                    <strong><?php esc_html_e( 'Checked', 'site-internals' ); ?></strong>
-                                    <span>
-                                        <?php
+							<div class="wpi-quality-line" data-quality-key="<?php echo esc_attr( $key ); ?>">
+								<span><?php echo esc_html( $name ); ?></span>
+								<meter aria-label="<?php echo esc_attr( $name ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $value ?? 0 ) ); ?>" <?php echo ( null === $value ) ? 'hidden' : ''; ?>></meter>
+								<strong><?php echo esc_html( null === $value ? __( 'N/A', 'site-internals' ) : $value . '/100' ); ?></strong>
+							</div>
+						<?php endforeach; ?>
+						<?php if ( isset( $r['marks']['php'] ) ) : ?>
+							<div class="wpi-quality-line" data-quality-legacy><span><?php esc_html_e( 'Previous PHP mark', 'site-internals' ); ?></span><strong><?php echo esc_html( $r['marks']['php'] . '/100' ); ?></strong></div>
+						<?php endif; ?>
+					</div>
+					<?php $vendor = $display['vendor'] ?? self::vendor_display( $r ?? array() ); ?>
+					<details class="wpi-quality-vendor" data-quality-vendor>
+						<summary class="wpi-quality-vendor-summary">
+							<span class="wpi-quality-vendor-label"><?php esc_html_e( 'Third-party libraries', 'site-internals' ); ?><small class="wpi-muted"><?php esc_html_e( 'Unweighted · info', 'site-internals' ); ?></small></span>
+							<strong data-quality-vendor-score><?php echo esc_html( $vendor['label'] ); ?></strong>
+						</summary>
+						<div class="wpi-quality-vendor-body">
+							<meter aria-label="<?php esc_attr_e( 'Third-party libraries', 'site-internals' ); ?>" min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) ( $vendor['mark'] ?? 0 ) ); ?>" <?php echo null === $vendor['mark'] ? 'hidden' : ''; ?>></meter>
+							<small class="wpi-muted wpi-quality-vendor-note" data-quality-vendor-note><?php echo esc_html( $vendor['note'] ); ?></small>
+						</div>
+					</details>
+					<div class="wpi-p-qfooter">
+						<details class="wpi-p-qlimits">
+							<summary><?php echo esc_html( $cov_summary ); ?></summary>
+							<div class="wpi-p-scope-list">
+								<div>
+									<strong><?php esc_html_e( 'Checked', 'site-internals' ); ?></strong>
+									<span>
+										<?php
 										if ( $r ) {
 											$fc = is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'partial', 'site-internals' );
 											/* translators: 1: PHP file coverage, 2: file count, 3: PHP version range. */
@@ -398,28 +396,28 @@ final class PluginQuality {
 											esc_html_e( 'Run an inspection to evaluate PHP syntax, WordPress standards, security rules, and compatibility.', 'site-internals' );
 										}
 										?>
-                                    </span>
-                                </div>
-                                <div>
-                                    <strong><?php esc_html_e( 'Not checked', 'site-internals' ); ?></strong>
-                                    <span><?php esc_html_e( 'Runtime behavior, full cross-file dataflow, and live execution on other PHP versions. Static analysis never runs plugin code.', 'site-internals' ); ?></span>
-                                </div>
-                                <div>
-                                    <strong><?php esc_html_e( 'Score note', 'site-internals' ); ?></strong>
-                                    <span><?php esc_html_e( 'Review deductions reflect uncertainty, not confirmed exploits. This is a private diagnostic assessment, not an official public certification.', 'site-internals' ); ?></span>
-                                </div>
-                            </div>
-                            <p class="wpi-muted" data-quality-coverage hidden><?php echo esc_html( $display['coverage'] ?? '' ); ?></p>
-                            <p class="wpi-muted" data-quality-notice hidden><?php echo esc_html( $display['notice'] ?? '' ); ?></p>
-                        </details>
-                        <?php if ( null !== $actions ) : ?>
-                            <div class="wpi-p-qactions"><?php $actions(); ?></div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-        </section>
-        <?php
+									</span>
+								</div>
+								<div>
+									<strong><?php esc_html_e( 'Not checked', 'site-internals' ); ?></strong>
+									<span><?php esc_html_e( 'Runtime behavior, full cross-file dataflow, and live execution on other PHP versions. Static analysis never runs plugin code.', 'site-internals' ); ?></span>
+								</div>
+								<div>
+									<strong><?php esc_html_e( 'Score note', 'site-internals' ); ?></strong>
+									<span><?php esc_html_e( 'Review deductions reflect uncertainty, not confirmed exploits. This is a private diagnostic assessment, not an official public certification.', 'site-internals' ); ?></span>
+								</div>
+							</div>
+							<p class="wpi-muted" data-quality-coverage hidden><?php echo esc_html( $display['coverage'] ?? '' ); ?></p>
+							<p class="wpi-muted" data-quality-notice hidden><?php echo esc_html( $display['notice'] ?? '' ); ?></p>
+						</details>
+						<?php if ( null !== $actions ) : ?>
+							<div class="wpi-p-qactions"><?php $actions(); ?></div>
+						<?php endif; ?>
+					</div>
+				</div>
+			</div>
+		</section>
+		<?php
 	}
 
 	/**
@@ -427,23 +425,23 @@ final class PluginQuality {
 	 */
 	public static function render_methodology(): void {
 		?>
-        <details class="panel wpi-quality-method"><summary><?php esc_html_e( 'How the Plugin Quality Index works', 'site-internals' ); ?></summary>
-            <div class="wpi-quality-method-content">
-                <section>
-                    <h4><?php echo esc_html( sprintf( /* translators: Scoring model version. */__( 'Category weights · Model %s', 'site-internals' ), QualityScore::MODEL ) ); ?></h4>
-                    <dl class="wpi-quality-method-weights">
-                        <?php foreach ( QualityScore::WEIGHTS as $key => $weight ) : ?>
-                        <div><dt><?php echo esc_html( self::categories()[ $key ] ); ?></dt><dd><?php echo esc_html( (string) $weight . '%' ); ?></dd></div>
-                        <?php endforeach; ?>
-                    </dl>
-                    <p><?php esc_html_e( 'N/A means insufficient evidence. When only Compatibility is unrated (missing Requires PHP in the main header and readme.txt), the overall score is normalized across the remaining 90% weight. Whole-number marks and weighted scores round down; weighting uses the exact deductions.', 'site-internals' ); ?></p>
-                </section>
-                <section>
-                    <h4><?php esc_html_e( 'Point deductions', 'site-internals' ); ?></h4>
-                    <table class="wpi-quality-method-deductions">
-                        <thead><tr><th scope="col"><?php esc_html_e( 'Severity', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Confirmed', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Review', 'site-internals' ); ?></th></tr></thead>
-                        <tbody>
-                            <?php
+		<details class="panel wpi-quality-method"><summary><?php esc_html_e( 'How the Plugin Quality Index works', 'site-internals' ); ?></summary>
+			<div class="wpi-quality-method-content">
+				<section>
+					<h4><?php echo esc_html( sprintf( /* translators: Scoring model version. */__( 'Category weights · Model %s', 'site-internals' ), QualityScore::MODEL ) ); ?></h4>
+					<dl class="wpi-quality-method-weights">
+						<?php foreach ( QualityScore::WEIGHTS as $key => $weight ) : ?>
+						<div><dt><?php echo esc_html( self::categories()[ $key ] ); ?></dt><dd><?php echo esc_html( (string) $weight . '%' ); ?></dd></div>
+						<?php endforeach; ?>
+					</dl>
+					<p><?php esc_html_e( 'N/A means insufficient evidence. When only Compatibility is unrated (missing Requires PHP in the main header and readme.txt), the overall score is normalized across the remaining 90% weight. Whole-number marks and weighted scores round down; weighting uses the exact deductions.', 'site-internals' ); ?></p>
+				</section>
+				<section>
+					<h4><?php esc_html_e( 'Point deductions', 'site-internals' ); ?></h4>
+					<table class="wpi-quality-method-deductions">
+						<thead><tr><th scope="col"><?php esc_html_e( 'Severity', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Confirmed', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Review', 'site-internals' ); ?></th></tr></thead>
+						<tbody>
+							<?php
 							$levels = array(
 								'critical' => __( 'Critical', 'site-internals' ),
 								'high'     => __( 'High', 'site-internals' ),
@@ -452,44 +450,44 @@ final class PluginQuality {
 							);
 							foreach ( $levels as $level => $level_label ) :
 								?>
-                                <tr><th scope="row"><?php echo esc_html( $level_label ); ?></th><td><?php echo esc_html( '-' . QualityScore::DEDUCTIONS[ $level ] ); ?></td><td><?php echo esc_html( '-' . ( QualityScore::REVIEW_UNITS[ $level ] / 2 ) ); ?></td></tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                    <p>
-                    <?php
+								<tr><th scope="row"><?php echo esc_html( $level_label ); ?></th><td><?php echo esc_html( '-' . QualityScore::DEDUCTIONS[ $level ] ); ?></td><td><?php echo esc_html( '-' . ( QualityScore::REVIEW_UNITS[ $level ] / 2 ) ); ?></td></tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+					<p>
+					<?php
 						/* translators: %d: maximum review deduction per category. */
 						echo esc_html( sprintf( __( 'Non-critical deductions scale logarithmically above 1,000 lines of first-party PHP and use per-rule diminishing returns so large codebases are rated fairly. Documented phpcs:ignore rationales reduce non-critical review uncertainty by 50%%. Unresolved reviews are capped at %d points per category. Third-party vendor directories are tracked separately. Justified exceptions and duplicates do not deduct points.', 'site-internals' ), QualityScore::REVIEW_LIMIT ) );
 					?>
-                        </p>
-                    <p>
-                    <?php
+						</p>
+					<p>
+					<?php
 						/* translators: %1$d: confirmed critical cap; %2$d: confirmed high cap; %3$d: unresolved critical review cap. */
 						echo esc_html( sprintf( __( 'Confirmed critical/high security findings are never diluted by codebase size and cap the score at %1$d/%2$d. Unresolved critical security sinks (eval, command execution, backticks) cap the score at %3$d (E) instead of hiding the grade; grade withholding is reserved for incomplete file coverage or PHP syntax errors.', 'site-internals' ), QualityScore::CRITICAL_CONFIRMED_CAP, QualityScore::HIGH_CONFIRMED_CAP, QualityScore::CRITICAL_REVIEW_CAP ) );
 					?>
-                        </p>
-                </section>
-                <section>
-                    <h4><?php esc_html_e( 'Grading scale', 'site-internals' ); ?></h4>
-                    <dl class="wpi-quality-method-grades">
-                        <?php
+						</p>
+				</section>
+				<section>
+					<h4><?php esc_html_e( 'Grading scale', 'site-internals' ); ?></h4>
+					<dl class="wpi-quality-method-grades">
+						<?php
 						$upper = 100;
 						foreach ( QualityScore::GRADES as $grade => $threshold ) :
 							$range = $threshold . '–' . $upper;
 							$upper = $threshold - 1;
 							?>
-                        <div><dt class="wpi-grade-box" data-grade="<?php echo esc_attr( $grade ); ?>"><?php echo esc_html( $grade ); ?></dt><dd><?php echo esc_html( $range ); ?></dd></div>
-                        <?php endforeach; ?>
-                    </dl>
-                </section>
-                <section>
-                    <h4><?php esc_html_e( 'Coverage and limitations', 'site-internals' ); ?></h4>
-                    <p><?php esc_html_e( 'Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. Targeted context and selected version checks are reported separately because they do not represent complete coverage of the advanced families. Runtime checks are not evaluated.', 'site-internals' ); ?></p>
-                    <p><?php esc_html_e( 'Parser rejection or incomplete file coverage withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. A supported declared minimum PHP version is required for a compatibility mark. Ratings describe the inspected source snapshot. Main-file and root metadata changes invalidate the rating; nested same-version edits require a new inspection. Earlier ratings remain historical.', 'site-internals' ); ?></p>
-                </section>
-            </div>
-        </details>
-        <?php
+						<div><dt class="wpi-grade-box" data-grade="<?php echo esc_attr( $grade ); ?>"><?php echo esc_html( $grade ); ?></dt><dd><?php echo esc_html( $range ); ?></dd></div>
+						<?php endforeach; ?>
+					</dl>
+				</section>
+				<section>
+					<h4><?php esc_html_e( 'Coverage and limitations', 'site-internals' ); ?></h4>
+					<p><?php esc_html_e( 'Coverage is separate from quality: equal family/file units for parser, WPCS, Plugin Check static, local checks, runtime checks, advanced dataflow and cross-version compatibility. Targeted context and selected version checks are reported separately because they do not represent complete coverage of the advanced families. Runtime checks are not evaluated.', 'site-internals' ); ?></p>
+					<p><?php esc_html_e( 'Parser rejection or incomplete file coverage withholds the overall grade. Static scores are provisional estimates, not public certifications. Comments cannot suppress findings; only independently verified source evidence can validate an exception. Compatibility covers selected rules, not every PHP feature or runtime behavior. A supported declared minimum PHP version is required for a compatibility mark. Ratings describe the inspected source snapshot. Main-file and root metadata changes invalidate the rating; nested same-version edits require a new inspection. Earlier ratings remain historical.', 'site-internals' ); ?></p>
+				</section>
+			</div>
+		</details>
+		<?php
 	}
 
 	/**
@@ -523,12 +521,12 @@ final class PluginQuality {
 					admin_url( 'admin.php' )
 				) . '#wpi-plugin-' . $key;
 				?>
-            <a class="wpi-native-quality" href="<?php echo esc_url( $url ); ?>"><?php self::compact( $r, (string) ( $data['Version'] ?? '' ) ); ?></a>
-            <?php
+			<a class="wpi-native-quality" href="<?php echo esc_url( $url ); ?>"><?php self::compact( $r, (string) ( $data['Version'] ?? '' ) ); ?></a>
+				<?php
 				if ( $r ) {
 					?>
-            <br><small><?php echo esc_html( wp_date( get_option( 'date_format' ), $r['time'] ) ); ?></small>
-            <?php
+			<br><small><?php echo esc_html( wp_date( get_option( 'date_format' ), $r['time'] ) ); ?></small>
+					<?php
 				}
 			},
 			10,

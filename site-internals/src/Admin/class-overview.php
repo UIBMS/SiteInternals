@@ -112,7 +112,7 @@ final class Overview {
 	 */
 	private static function meta( string $text ): void {
 		?><p class="wpi-overview-note"><?php self::e( $text ); ?></p>
- <?php
+		<?php
 	}
 	/**
 	 * Fact.
@@ -124,12 +124,12 @@ final class Overview {
 	private static function fact( string $label, string $value, string $note = '' ): void {
 
 		?>
-    <div><dt><?php self::e( TextCatalog::get( $label ) ); ?></dt><dd><?php self::e( $value ); ?></dd>
-    <?php
+	<div><dt><?php self::e( TextCatalog::get( $label ) ); ?></dt><dd><?php self::e( $value ); ?></dd>
+		<?php
 		if ( '' !== $note ) :
 			?>
 <small><?php self::e( $note ); ?></small><?php endif; ?></div>
-<?php
+		<?php
 	}
 	/**
 	 * Bar.
@@ -143,12 +143,12 @@ final class Overview {
 	private static function bar( string $label, ?float $value, ?float $total, string $tone = 'neutral', ?string $display = null ): void {
 		$pct = null !== $value && null !== $total && $total > 0 ? min( 100, max( 0, 100 * $value / $total ) ) : null;
 		?>
-        <div class="wpi-overview-bar" data-tone="<?php self::e( $tone ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong><?php self::e( $display ?? self::format( $value ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true">
-        <?php
+		<div class="wpi-overview-bar" data-tone="<?php self::e( $tone ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong><?php self::e( $display ?? self::format( $value ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true">
+		<?php
 		if ( null !== $pct ) :
 			?>
 <i style="inline-size:<?php self::e( number_format( $pct, 3, '.', '' ) ); ?>%"></i><?php endif; ?></div></div>
-        <?php
+		<?php
 	}
 	/**
 	 * Information is distinct from healthy; unavailable is never counted as a pass.
@@ -162,7 +162,7 @@ final class Overview {
 			'information' => 0,
 			'attention'   => 0,
 			'critical'    => 0,
-			'unavailable' => 0
+			'unavailable' => 0,
 		);
 		foreach ( $records as $r ) {
 			if ( empty( $r['measured_at'] ) ) {
@@ -187,33 +187,33 @@ final class Overview {
 			'information' => 'Information',
 			'attention'   => 'Needs review',
 			'critical'    => 'Critical',
-			'unavailable' => 'Not verified / restricted'
+			'unavailable' => 'Not verified / restricted',
 		);
 		?>
-        <div class="wpi-overview-donut">
-            <svg viewBox="0 0 120 120" class="wpi-overview-ring" aria-hidden="true" focusable="false">
-                <circle class="wpi-overview-ring-track" cx="60" cy="60" r="44" />
-                <?php
+		<div class="wpi-overview-donut">
+			<svg viewBox="0 0 120 120" class="wpi-overview-ring" aria-hidden="true" focusable="false">
+				<circle class="wpi-overview-ring-track" cx="60" cy="60" r="44" />
+				<?php
 				$offset = 0;
 				foreach ( $c as $key => $v ) :
 					if ( ! $v || ! $n ) {
 						continue;
 					} $length = 100 * $v / $n;
 					?>
-                    <circle class="wpi-overview-ring-segment" data-tone="<?php self::e( $key ); ?>" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="<?php self::e( number_format( $length, 5, '.', '' ) . ' ' . number_format( 100 - $length, 5, '.', '' ) ); ?>" stroke-dashoffset="<?php self::e( number_format( -$offset, 5, '.', '' ) ); ?>" transform="rotate(-90 60 60)" />
-                <?php
+					<circle class="wpi-overview-ring-segment" data-tone="<?php self::e( $key ); ?>" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="<?php self::e( number_format( $length, 5, '.', '' ) . ' ' . number_format( 100 - $length, 5, '.', '' ) ); ?>" stroke-dashoffset="<?php self::e( number_format( -$offset, 5, '.', '' ) ); ?>" transform="rotate(-90 60 60)" />
+					<?php
 								$offset += $length;
 endforeach;
 				?>
-                <text x="60" y="58" text-anchor="middle" class="wpi-overview-ring-number"><?php self::e( $n ? $n : '—' ); ?></text><text x="60" y="74" text-anchor="middle" class="wpi-overview-ring-caption"><?php self::e( __( 'Recorded', 'site-internals' ) ); ?></text>
-            </svg>
-            <dl class="wpi-overview-legend">
-            <?php
+				<text x="60" y="58" text-anchor="middle" class="wpi-overview-ring-number"><?php self::e( $n ? $n : '—' ); ?></text><text x="60" y="74" text-anchor="middle" class="wpi-overview-ring-caption"><?php self::e( __( 'Recorded', 'site-internals' ) ); ?></text>
+			</svg>
+			<dl class="wpi-overview-legend">
+			<?php
 			foreach ( $labels as $key => $label ) :
 				?>
 <div data-tone="<?php self::e( $key ); ?>"><dt><i aria-hidden="true"></i><?php self::e( TextCatalog::get( $label ) ); ?></dt><dd><?php self::e( $n ? $c[ $key ] : '—' ); ?></dd></div><?php endforeach; ?></dl>
-        </div>
-        <?php
+		</div>
+		<?php
 		if ( ! $n ) {
 			self::meta( __( 'Run checks in this section to collect evidence.', 'site-internals' ) );
 		}
@@ -258,11 +258,11 @@ endforeach;
 				$i           = $b - $first;
 				$s           = $slots[ $i ] ?? array(
 					'n'        => 0,
-					'duration' => 0.0
+					'duration' => 0.0,
 				);
 				$slots[ $i ] = array(
 					'n'        => $s['n'] + $count,
-					'duration' => $s['duration'] + $d
+					'duration' => $s['duration'] + $d,
 				);
 				$n          += $count;
 				$duration   += $d;
@@ -280,7 +280,7 @@ endforeach;
 			'points'   => $slots,
 			'count'    => $n,
 			'duration' => $n ? $duration / $n / 1000 : null,
-			'memory'   => $n ? $memory / $n : null
+			'memory'   => $n ? $memory / $n : null,
 		);
 	}
 	/**
@@ -302,32 +302,32 @@ endforeach;
 		}
 		$max = max( 1, max( $v ) );
 		?>
-        <svg class="wpi-overview-trend" viewBox="0 0 300 64" aria-hidden="true" focusable="false">
-            <path d="M3 59H297" class="wpi-overview-axis"/>
-            <?php
+		<svg class="wpi-overview-trend" viewBox="0 0 300 64" aria-hidden="true" focusable="false">
+			<path d="M3 59H297" class="wpi-overview-axis"/>
+			<?php
 			foreach ( $s['points'] as $i => $value ) :
 				if ( null === $value ) {
 					continue;
 				}$h = 52 * $value / $max;
 				$x  = 4 + $i * 24.5;
 				?>
-                <?php
+				<?php
 				if ( $h > 0 ) :
 					?>
 <rect x="<?php self::e( $x ); ?>" y="<?php self::e( number_format( 59 - $h, 3, '.', '' ) ); ?>" width="18" height="<?php self::e( number_format( $h, 3, '.', '' ) ); ?>" />
-<?php
+					<?php
 else :
 	?>
 <circle cx="<?php self::e( $x + 9 ); ?>" cy="59" r="2" /><?php endif; ?>
-            <?php endforeach; ?>
-        </svg><div class="wpi-overview-trend-times"><span><?php self::e( DateDisplay::clock( $s['first'] * 300 ) ); ?></span><span><?php self::e( DateDisplay::clock( ( $s['first'] + 11 ) * 300 ) ); ?></span></div>
-        <span class="wpi-overview-sr">
-        <?php
+			<?php endforeach; ?>
+		</svg><div class="wpi-overview-trend-times"><span><?php self::e( DateDisplay::clock( $s['first'] * 300 ) ); ?></span><span><?php self::e( DateDisplay::clock( ( $s['first'] + 11 ) * 300 ) ); ?></span></div>
+		<span class="wpi-overview-sr">
+		<?php
 		foreach ( $s['points'] as $i => $value ) {
 			self::e( DateDisplay::format( ( $s['first'] + $i ) * 300 ) . ': ' . ( null === $value ? __( 'Not measured', 'site-internals' ) : self::format( $value, 1 ) . ' ms' ) . '; ' );}
 		?>
 </span>
-        <?php
+		<?php
 	}
 	/**
 	 * Read-only installed-plugin summary and retained advisory counts. Never scans or refreshes.
@@ -378,11 +378,13 @@ else :
 						if ( '' === $version ) {
 							continue;
 						}
-						$key = \UIBMS\WPInternals\Diagnostics\ComponentAdvisory::key( array(
-							'kind'    => 'plugin',
-							'id'      => $file,
-							'version' => $version
-						) );
+						$key = \UIBMS\WPInternals\Diagnostics\ComponentAdvisory::key(
+							array(
+								'kind'    => 'plugin',
+								'id'      => $file,
+								'version' => $version,
+							)
+						);
 						$r   = $reports['latest'][ $key ] ?? null;
 						if ( $r && 'recorded' === $r['state'] && $now - $r['at'] <= \UIBMS\WPInternals\Diagnostics\ComponentAdvisory::MAX_AGE && $r['source_at'] > 0 && $now - $r['source_at'] <= \UIBMS\WPInternals\Diagnostics\CoreIntelligence::FRESH_SECONDS ) {
 							++$checked;
@@ -394,7 +396,7 @@ else :
 					$advisories = array(
 						'checked' => $checked,
 						'total'   => $total,
-						'matches' => $matches
+						'matches' => $matches,
 					);
 				}
 			} catch ( \Throwable $e ) {
@@ -405,7 +407,7 @@ else :
 			'active'     => $active,
 			'inactive'   => max( 0, $total - $active ),
 			'updates'    => $updates,
-			'advisories' => $advisories
+			'advisories' => $advisories,
 		);
 	}
 	/**
@@ -420,16 +422,16 @@ else :
 	private static function card_start( string $id, string $label, callable $icon, callable $link, bool $native = false ): void {
 		// Native attributes are emitted explicitly; no raw attribute fragment.
 		?>
-        <a class="panel wpi-overview-card" data-overview-card="<?php self::e( $id ); ?>" href="<?php echo esc_url( $link( $id ) ); ?>"
-        <?php
+		<a class="panel wpi-overview-card" data-overview-card="<?php self::e( $id ); ?>" href="<?php echo esc_url( $link( $id ) ); ?>"
+		<?php
 		if ( $native ) :
 			?>
 data-overview-native="1"
-<?php
+			<?php
 			if ( 'runtime' === $id ) :
 				?>
 data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-internals' ) ); ?>" data-overview-cache-scope="<?php echo esc_attr( __( 'Shared cache instance', 'site-internals' ) ); ?>"<?php endif; ?><?php endif; ?> aria-labelledby="wpi-overview-title-<?php self::e( $id ); ?>"><header><span class="wpi-module-icon"><?php $icon( $id ); ?></span><h3 id="wpi-overview-title-<?php self::e( $id ); ?>"><?php self::e( TextCatalog::get( $label ) ); ?></h3><?php $icon( 'arrow' ); ?></header>
-        <?php
+		<?php
 	}
 	/**
 	 * Render.
@@ -456,23 +458,23 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 			$core = $groups['core'];
 		}
 		?>
-        <section class="wpi-overview-grid" aria-label="<?php self::e( __( 'Website metrics', 'site-internals' ) ); ?>">
-        <?php
+		<section class="wpi-overview-grid" aria-label="<?php self::e( __( 'Website metrics', 'site-internals' ) ); ?>">
+		<?php
 		self::card_start( 'core', 'WordPress', $icon, $link );
 		self::donut( $core );
 		$updates = self::evidence( $latest, 'core.audit_version' );
 		?>
-        <dl class="wpi-overview-facts"><?php self::fact( 'Reported core updates', ( $updates['fresh_version_response'] ?? false ) === true ? self::format( self::value( $updates, 'available_core_updates' ) ) : __( 'Not verified', 'site-internals' ) ); ?></dl>
-        <?php self::meta( ( $legacy ? __( 'Legacy checks · ', 'site-internals' ) : '' ) . self::stamp( $core ) ); ?></a>
-        <?php
+		<dl class="wpi-overview-facts"><?php self::fact( 'Reported core updates', ( $updates['fresh_version_response'] ?? false ) === true ? self::format( self::value( $updates, 'available_core_updates' ) ) : __( 'Not verified', 'site-internals' ) ); ?></dl>
+		<?php self::meta( ( $legacy ? __( 'Legacy checks · ', 'site-internals' ) : '' ) . self::stamp( $core ) ); ?></a>
+		<?php
 		self::card_start( 'plugins', 'Plugins', $icon, $link );
 		$ps = self::plugin_summary();
 		self::bar( 'Active plugins', null !== $ps ? (float) $ps['active'] : null, null !== $ps ? (float) $ps['total'] : null, 'information' );
 		self::bar( 'Inactive plugins', null !== $ps ? (float) $ps['inactive'] : null, null !== $ps ? (float) $ps['total'] : null, 'neutral' );
 		self::bar( 'Reported updates', null !== $ps && null !== $ps['updates'] ? (float) $ps['updates'] : null, null !== $ps ? (float) $ps['total'] : null, 'attention' );
 		?>
-        <dl class="wpi-overview-facts">
-        <?php
+		<dl class="wpi-overview-facts">
+		<?php
 		self::fact( 'Installed plugins', null !== $ps ? self::format( (float) $ps['total'] ) : __( 'Restricted', 'site-internals' ) );
 		$advisories = $ps['advisories'] ?? null;
 		self::fact(
@@ -482,47 +484,47 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 			$advisories && $advisories['checked'] ? sprintf( __( '%1$d of %2$d installed plugins verified by current recorded source results', 'site-internals' ), $advisories['checked'], $advisories['total'] ) : __( 'No current recorded advisory coverage', 'site-internals' )
 		);
 		?>
-        </dl>
-        <?php
+		</dl>
+		<?php
 		self::meta( __( 'Live installed plugin metadata and cached update results; no scan runs here.', 'site-internals' ) );
 		?>
-        </a>
-        <?php
+		</a>
+		<?php
 		self::card_start( 'database', 'Database', $icon, $link );
 		$tables  = self::evidence( $latest, 'database.tables' );
 		$options = self::evidence( $latest, 'database.options' );
 		?>
-        <div class="wpi-overview-primary"><span><?php self::e( __( 'Estimated observed core-table size', 'site-internals' ) ); ?></span><strong><?php self::e( self::bytes( self::value( $tables, 'estimated_data_index_bytes' ) ) ); ?></strong></div>
-        <?php
+		<div class="wpi-overview-primary"><span><?php self::e( __( 'Estimated observed core-table size', 'site-internals' ) ); ?></span><strong><?php self::e( self::bytes( self::value( $tables, 'estimated_data_index_bytes' ) ) ); ?></strong></div>
+		<?php
 		$expected = self::value( $tables, 'expected_tables' );
 		$sized    = self::value( $tables, 'tables_with_size' );
 		self::bar( 'Core tables with reported size', $sized, $expected, 'information', null !== $sized && null !== $expected ? self::format( $sized ) . ' / ' . self::format( $expected ) : __( 'Not measured', 'site-internals' ) );
 		?>
-        <dl class="wpi-overview-facts">
-        <?php
+		<dl class="wpi-overview-facts">
+		<?php
 		self::fact( 'Sampled autoload payload', self::bytes( self::value( $options, 'autoload_bytes' ) ) );
 		self::fact( 'Sampled option rows', self::format( self::value( $options, 'sampled_rows' ) ) );
 		?>
 </dl>
-        <?php
+		<?php
 		self::meta( __( 'Core-table data + indexes only; not total database size or hosting quota.', 'site-internals' ) );
 		self::meta( self::stamp( $groups['database'] ) );
 		?>
 </a>
-        <?php
+		<?php
 		self::card_start( 'runtime', 'PHP', $icon, $link, $host_allowed );
 		$s = self::series( $php );
 		?>
-        <div class="wpi-overview-primary"><span><?php self::e( __( 'Average observed request execution', 'site-internals' ) ); ?></span><strong><?php self::e( null === $s['duration'] ? __( 'Not measured', 'site-internals' ) : self::format( $s['duration'], 1 ) . ' ms' ); ?></strong></div>
-        <?php self::trend( $s ); ?>
-        <dl class="wpi-overview-facts">
-        <?php
+		<div class="wpi-overview-primary"><span><?php self::e( __( 'Average observed request execution', 'site-internals' ) ); ?></span><strong><?php self::e( null === $s['duration'] ? __( 'Not measured', 'site-internals' ) : self::format( $s['duration'], 1 ) . ' ms' ); ?></strong></div>
+		<?php self::trend( $s ); ?>
+		<dl class="wpi-overview-facts">
+		<?php
 		self::fact( 'Average observed request memory', self::bytes( $s['memory'] ) );
 		$limit = self::evidence( $latest, 'runtime.memory' )['php_memory_bytes'] ?? null;
 		self::fact( 'Recorded PHP memory limit', -1 === $limit ? __( 'Unlimited', 'site-internals' ) : self::bytes( self::number( $limit ) ) );
 		?>
-        <div><dt><?php self::e( __( 'OPcache hit ratio', 'site-internals' ) ); ?></dt><dd data-overview-opcache><?php self::e( __( 'Not measured', 'site-internals' ) ); ?></dd><small data-overview-opcache-scope><?php self::e( __( 'Shared cache · requires an observed PHP snapshot', 'site-internals' ) ); ?></small></div></dl>
-        <?php
+		<div><dt><?php self::e( __( 'OPcache hit ratio', 'site-internals' ) ); ?></dt><dd data-overview-opcache><?php self::e( __( 'Not measured', 'site-internals' ) ); ?></dd><small data-overview-opcache-scope><?php self::e( __( 'Shared cache · requires an observed PHP snapshot', 'site-internals' ) ); ?></small></div></dl>
+		<?php
 		self::meta(
 			$s['count'] ? sprintf(
 			/* translators: %d: observed request count in the last hour. */
@@ -531,38 +533,38 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 			) : TextCatalog::get( ( $php['state'] ?? '' ) === 'disabled' ? 'Passive collection disabled; no recent recorded samples.' : 'No recent recorded request samples.' )
 		);
 		?>
-            </a>
-        <?php
+			</a>
+		<?php
 		self::card_start( 'infrastructure', 'Infrastructure', $icon, $link, $host_allowed );
 		foreach ( array(
 			'cpu'                 => 'CPU',
 			'memory'              => 'Memory',
 			'swap'                => 'Swap',
-			'filesystem-capacity' => 'Filesystem capacity'
+			'filesystem-capacity' => 'Filesystem capacity',
 		) as $key => $label ) :
 			?>
-            <div class="wpi-overview-bar" data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
-        <?php
+			<div class="wpi-overview-bar" data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
+			<?php
 		endforeach;
 		self::meta( __( 'Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.', 'site-internals' ) );
 		self::meta( __( 'Host / container / filesystem scope, not a hosting-account quota.', 'site-internals' ) );
 		?>
 </a>
-        <?php
+		<?php
 		self::card_start( 'health', 'Site Health', $icon, $link );
 		self::donut( $groups['health'] );
 		self::meta( __( 'Selected native tests only; not a complete site assessment.', 'site-internals' ) );
 		self::meta( self::stamp( $groups['health'] ) );
 		?>
 </a>
-        </section>
-        <section class="panel wpi-overview-versions" aria-label="<?php self::e( __( 'Reported software versions', 'site-internals' ) ); ?>"><dl>
-        <?php
+		</section>
+		<section class="panel wpi-overview-versions" aria-label="<?php self::e( __( 'Reported software versions', 'site-internals' ) ); ?>"><dl>
+		<?php
 		self::fact( 'WordPress', get_bloginfo( 'version' ) );
 		self::fact( 'PHP', PHP_VERSION );
 		self::fact( 'Latest finding', $last );
 		?>
 </dl><a href="<?php echo esc_url( $link( 'site_info' ) ); ?>"><?php self::e( __( 'Site information', 'site-internals' ) ); ?> <?php $icon( 'arrow' ); ?></a></section>
-        <?php
+		<?php
 	}
 }

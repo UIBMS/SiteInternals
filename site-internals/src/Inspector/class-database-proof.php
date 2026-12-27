@@ -122,7 +122,10 @@ final class Database_Proof {
 				$body = $close + 1;
 			}
 			// A signature may include a return type, but must have a literal body.
-			for ( $j = 0; $j < 16 && isset( $this->parts[ $body ] ) && ! in_array( $this->parts[ $body ], array( '{', ';', '}' ), true ); ++$j ) {
+			for ( $j = 0; $j < 16 && isset( $this->parts[ $body ] ); ++$j ) {
+				if ( in_array( $this->parts[ $body ], array( '{', ';', '}' ), true ) ) {
+					break;
+				}
 				++$body;
 			}
 			if ( '{' === ( $this->parts[ $body ] ?? '' ) ) {
@@ -327,7 +330,7 @@ final class Database_Proof {
 		}
 		$type = $this->type_scope( $index );
 		foreach ( $this->queries as $at => $query ) {
-			if ( $type === $this->type_scope( $at ) && $key === $this->option_cas( $query ) ) {
+			if ( $this->type_scope( $at ) === $type && $key === $this->option_cas( $query ) ) {
 				return true;
 			}
 		}
@@ -367,7 +370,7 @@ final class Database_Proof {
 				1 => $query['bound'][2],
 				2 => $query['bound'][1],
 			);
-		} elseif ( $meta === $table && $meta === ( $query['bound'][1] ?? null ) && 'get_var' === $method && 'SELECT a.meta_id FROM %i a INNER JOIN %i b ON a.post_id = b.post_id AND b.meta_key = %s WHERE a.meta_key = %s LIMIT 1' === $sql ) {
+		} elseif ( $meta === $table && ( $query['bound'][1] ?? null ) === $meta && 'get_var' === $method && 'SELECT a.meta_id FROM %i a INNER JOIN %i b ON a.post_id = b.post_id AND b.meta_key = %s WHERE a.meta_key = %s LIMIT 1' === $sql ) {
 			$expected = $rename_meta;
 			$keys     = array(
 				1 => $query['bound'][2],
@@ -383,7 +386,7 @@ final class Database_Proof {
 		// The same class must actually perform a corresponding in-place rename.
 		$type = $this->type_scope( $index );
 		foreach ( $this->queries as $at => $candidate ) {
-			if ( $type >= 0 && $type === $this->type_scope( $at ) && 'query' === $candidate['method'] && $expected === $candidate['sql'] && $table === ( $candidate['bound'][0] ?? null ) && $keys === array_intersect_key( $candidate['bound'], $keys ) ) {
+			if ( $type >= 0 && $this->type_scope( $at ) === $type && 'query' === $candidate['method'] && $expected === $candidate['sql'] && ( $candidate['bound'][0] ?? null ) === $table && array_intersect_key( $candidate['bound'], $keys ) === $keys ) {
 				return 'native_key_migration_live_check';
 			}
 		}
@@ -749,8 +752,8 @@ final class Database_Proof {
 				$prefix       = array( 'if', '(', '!' );
 				$guard        = array( '\\defined', '(', "'WP_UNINSTALL_PLUGIN'", ')', ')', '{', 'return', 'false', ';', '}' );
 				$legacy_guard = array_merge( array( '\\', 'defined' ), array_slice( $guard, 1 ) );
-				if ( $this->context->parent( $i ) === $scope && $prefix === array_slice( $this->parts, $i, 3 ) &&
-					( $guard === array_slice( $this->parts, $i + 3, count( $guard ) ) || $legacy_guard === array_slice( $this->parts, $i + 3, count( $legacy_guard ) ) ) ) {
+				if ( $this->context->parent( $i ) === $scope && array_slice( $this->parts, $i, 3 ) === $prefix &&
+					( array_slice( $this->parts, $i + 3, count( $guard ) ) === $guard || array_slice( $this->parts, $i + 3, count( $legacy_guard ) ) === $legacy_guard ) ) {
 					return 'native_owned_uninstall_table';
 				}
 			}

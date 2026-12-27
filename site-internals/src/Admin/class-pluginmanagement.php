@@ -231,7 +231,7 @@ final class PluginManagement {
 		);
 		foreach ( $fields as $name => $value ) {
 			?><input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>">
-            <?php
+			<?php
 		}
 		wp_nonce_field( self::nonce( $file, $version, $op, $before ), 'wpi_plugin_nonce', false );
 	}
@@ -269,12 +269,12 @@ final class PluginManagement {
 		}
 		$success = 'saved' === $result || 'requested' === $result || 'cached' === $result;
 		?>
-        <small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-' . $row ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo esc_attr( 'saved' === $result ? 'success' : ( $success ? 'neutral' : 'warning' ) ); ?>" 
-        <?php
+		<small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-' . $row ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo esc_attr( 'saved' === $result ? 'success' : ( $success ? 'neutral' : 'warning' ) ); ?>" 
+		<?php
 		if ( $success ) :
 			?>
 data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ); ?></small>
-        <?php
+		<?php
 	}
 
 	/**
@@ -313,12 +313,12 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ); ?><
 			'unconfirmed'               => __( 'The save could not be confirmed. Reload before retrying.', 'site-internals' ),
 		);
 		?>
-        <small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-custom_path' ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo 'saved' === $result ? 'success' : 'warning'; ?>" 
-        <?php
+		<small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-custom_path' ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo 'saved' === $result ? 'success' : 'warning'; ?>" 
+		<?php
 		if ( 'saved' === $result ) :
 			?>
 data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __( 'Asset path could not be confirmed. Review the current settings before retrying.', 'site-internals' ) ); ?></small>
-        <?php
+		<?php
 	}
 
 	/**
@@ -329,8 +329,8 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 	public static function render( callable $icon ): void {
 		if ( ! ComponentAccess::allowed( 'components.plugins' ) ) {
 			?>
-            <section class="panel"><h2><?php esc_html_e( 'WordPress Plugins', 'site-internals' ); ?></h2><p><?php esc_html_e( 'Plugin inventory requires installation-wide plugin administration permissions.', 'site-internals' ); ?></p></section>
-            <?php
+			<section class="panel"><h2><?php esc_html_e( 'WordPress Plugins', 'site-internals' ); ?></h2><p><?php esc_html_e( 'Plugin inventory requires installation-wide plugin administration permissions.', 'site-internals' ); ?></p></section>
+			<?php
 			return;
 		}
 		require_once ABSPATH . 'wp-admin/includes/update.php';
@@ -409,69 +409,67 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 		}
 		$feedback_result = is_string( $result ) ? $result : '';
 		?>
-        <section id="wpi-plugin-management" class="wpi-opt-workspace" aria-labelledby="wpi-plugins-heading">
-            <header class="wpi-p-header">
-                <div>
-                    <div class="wpi-p-title-row">
-                        <h2 id="wpi-plugins-heading"><?php esc_html_e( 'Plugins', 'site-internals' ); ?></h2>
-                        <span class="wpi-p-title-meta">
-                            <?php
+		<section id="wpi-plugin-management" class="wpi-opt-workspace" aria-labelledby="wpi-plugins-heading">
+			<header class="wpi-p-header">
+				<div>
+					<div class="wpi-p-title-row">
+						<h2 id="wpi-plugins-heading"><?php esc_html_e( 'Plugins', 'site-internals' ); ?></h2>
+						<span class="wpi-p-title-meta">
+							<?php
 							/* translators: %1$d: installed plugin count; %2$s: active scoring model. */
 							echo esc_html( sprintf( __( '%1$d installed · Model %2$s', 'site-internals' ), count( $plugins ), \UIBMS\WPInternals\Inspector\QualityScore::MODEL ) );
 							?>
-                        </span>
-                    </div>
-                    <p class="wpi-muted" style="margin:.2rem 0 0;font-size:.8rem;"><?php esc_html_e( 'Static quality analysis, public vulnerability advisories, custom asset aliases, and safe controls.', 'site-internals' ); ?></p>
-                </div>
-                <div class="wpi-p-header-actions">
-                    <button type="button" class="wpi-plugin-command" data-wpi-density-toggle data-label-compact="<?php esc_attr_e( 'Density: Compact', 'site-internals' ); ?>" data-label-comfortable="<?php esc_attr_e( 'Density: Comfortable', 'site-internals' ); ?>"><?php esc_html_e( 'Density: Comfortable', 'site-internals' ); ?></button>
-                    <a class="wpi-plugin-native-link" data-wpi-native href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Open native Plugins', 'site-internals' ); ?><?php $icon( 'external' ); ?></a>
-                </div>
-            </header>
-            <div class="wpi-p-kpis" role="region" aria-label="<?php esc_attr_e( 'Plugin summary', 'site-internals' ); ?>">
-                <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Installed', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) count( $plugins ) ); ?></strong></div>
-                <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Active', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $active_count ); ?></strong></div>
-                <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Rated', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $rated_count ); ?></strong></div>
-                <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Avg. Score', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php if ( null !== $avg_score ) :
-					?><?php echo esc_html( (string) $avg_score ); ?><small>/100</small><?php else :
-						?>—<?php endif; ?></strong></div>
-                <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( (string) $vuln_plugins ); ?></strong></div>
-                <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Updates', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $update_offers > 0 ? 'data-tone="warning"' : ''; ?>><?php echo esc_html( (string) $update_offers ); ?></strong></div>
-            </div>
-            <?php if ( ! $single ) : ?>
-                <p class="wpi-notice"><?php esc_html_e( 'Multisite inventory is read-only here. Manage plugins through native site or network administration.', 'site-internals' ); ?></p>
-            <?php endif; ?>
-            <?php if ( $plugins ) : ?>
-                <div class="wpi-p-card wpi-p-toolbar">
-                    <div class="wpi-p-toolbar-left">
-                        <input type="search" class="wpi-p-search" data-wpi-plugin-search placeholder="<?php esc_attr_e( 'Filter by plugin name…', 'site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter plugins', 'site-internals' ); ?>">
-                        <div class="wpi-p-seg" role="group" aria-label="<?php esc_attr_e( 'Plugin filters', 'site-internals' ); ?>">
-                            <button type="button" data-wpi-plugin-filter="all" aria-pressed="true"><?php esc_html_e( 'All', 'site-internals' ); ?></button>
-                            <button type="button" data-wpi-plugin-filter="active" aria-pressed="false"><?php esc_html_e( 'Active', 'site-internals' ); ?></button>
-                            <button type="button" data-wpi-plugin-filter="inactive" aria-pressed="false"><?php esc_html_e( 'Inactive', 'site-internals' ); ?></button>
-                            <button type="button" data-wpi-plugin-filter="rated" aria-pressed="false"><?php esc_html_e( 'Rated', 'site-internals' ); ?></button>
-                            <button type="button" data-wpi-plugin-filter="vuln" aria-pressed="false"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></button>
-                            <button type="button" data-wpi-plugin-filter="updates" aria-pressed="false"><?php esc_html_e( 'Updates', 'site-internals' ); ?></button>
-                        </div>
-                    </div>
-                    <select class="wpi-p-sort" data-wpi-plugin-sort aria-label="<?php esc_attr_e( 'Sort plugins', 'site-internals' ); ?>">
-                        <option value="name"><?php esc_html_e( 'Sort: Name', 'site-internals' ); ?></option>
-                        <option value="score-desc"><?php esc_html_e( 'Sort: Highest score', 'site-internals' ); ?></option>
-                        <option value="score-asc"><?php esc_html_e( 'Sort: Lowest score', 'site-internals' ); ?></option>
-                        <option value="vuln"><?php esc_html_e( 'Sort: Vulnerabilities', 'site-internals' ); ?></option>
-                    </select>
-                </div>
-                <div class="wpi-p-cols wpi-p-cols-head" aria-hidden="true">
-                    <span><?php esc_html_e( 'Plugin', 'site-internals' ); ?></span>
-                    <span><?php esc_html_e( 'State', 'site-internals' ); ?></span>
-                    <span><?php esc_html_e( 'Advisories', 'site-internals' ); ?></span>
-                    <span><?php esc_html_e( 'Quality', 'site-internals' ); ?></span>
-                </div>
-                <div class="wpi-p-list" data-wpi-plugin-list>
-            <?php else : ?>
-                <p class="wpi-p-card wpi-p-empty"><?php esc_html_e( 'No installed regular plugins found.', 'site-internals' ); ?></p>
-            <?php endif; ?>
-            <?php
+						</span>
+					</div>
+					<p class="wpi-muted" style="margin:.2rem 0 0;font-size:.8rem;"><?php esc_html_e( 'Static quality analysis, public vulnerability advisories, custom asset aliases, and safe controls.', 'site-internals' ); ?></p>
+				</div>
+				<div class="wpi-p-header-actions">
+					<button type="button" class="wpi-plugin-command" data-wpi-density-toggle data-label-compact="<?php esc_attr_e( 'Density: Compact', 'site-internals' ); ?>" data-label-comfortable="<?php esc_attr_e( 'Density: Comfortable', 'site-internals' ); ?>"><?php esc_html_e( 'Density: Comfortable', 'site-internals' ); ?></button>
+					<a class="wpi-plugin-native-link" data-wpi-native href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Open native Plugins', 'site-internals' ); ?><?php $icon( 'external' ); ?></a>
+				</div>
+			</header>
+			<div class="wpi-p-kpis" role="region" aria-label="<?php esc_attr_e( 'Plugin summary', 'site-internals' ); ?>">
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Installed', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) count( $plugins ) ); ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Active', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $active_count ); ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Rated', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $rated_count ); ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Avg. Score', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php if ( null !== $avg_score ) : ?><?php echo esc_html( (string) $avg_score ); ?><small>/100</small><?php else : ?>—<?php endif; ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( (string) $vuln_plugins ); ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Updates', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $update_offers > 0 ? 'data-tone="warning"' : ''; ?>><?php echo esc_html( (string) $update_offers ); ?></strong></div>
+			</div>
+			<?php if ( ! $single ) : ?>
+				<p class="wpi-notice"><?php esc_html_e( 'Multisite inventory is read-only here. Manage plugins through native site or network administration.', 'site-internals' ); ?></p>
+			<?php endif; ?>
+			<?php if ( $plugins ) : ?>
+				<div class="wpi-p-card wpi-p-toolbar">
+					<div class="wpi-p-toolbar-left">
+						<input type="search" class="wpi-p-search" data-wpi-plugin-search placeholder="<?php esc_attr_e( 'Filter by plugin name…', 'site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter plugins', 'site-internals' ); ?>">
+						<div class="wpi-p-seg" role="group" aria-label="<?php esc_attr_e( 'Plugin filters', 'site-internals' ); ?>">
+							<button type="button" data-wpi-plugin-filter="all" aria-pressed="true"><?php esc_html_e( 'All', 'site-internals' ); ?></button>
+							<button type="button" data-wpi-plugin-filter="active" aria-pressed="false"><?php esc_html_e( 'Active', 'site-internals' ); ?></button>
+							<button type="button" data-wpi-plugin-filter="inactive" aria-pressed="false"><?php esc_html_e( 'Inactive', 'site-internals' ); ?></button>
+							<button type="button" data-wpi-plugin-filter="rated" aria-pressed="false"><?php esc_html_e( 'Rated', 'site-internals' ); ?></button>
+							<button type="button" data-wpi-plugin-filter="vuln" aria-pressed="false"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></button>
+							<button type="button" data-wpi-plugin-filter="updates" aria-pressed="false"><?php esc_html_e( 'Updates', 'site-internals' ); ?></button>
+						</div>
+					</div>
+					<select class="wpi-p-sort" data-wpi-plugin-sort aria-label="<?php esc_attr_e( 'Sort plugins', 'site-internals' ); ?>">
+						<option value="name"><?php esc_html_e( 'Sort: Name', 'site-internals' ); ?></option>
+						<option value="score-desc"><?php esc_html_e( 'Sort: Highest score', 'site-internals' ); ?></option>
+						<option value="score-asc"><?php esc_html_e( 'Sort: Lowest score', 'site-internals' ); ?></option>
+						<option value="vuln"><?php esc_html_e( 'Sort: Vulnerabilities', 'site-internals' ); ?></option>
+					</select>
+				</div>
+				<div class="wpi-p-cols wpi-p-cols-head" aria-hidden="true">
+					<span><?php esc_html_e( 'Plugin', 'site-internals' ); ?></span>
+					<span><?php esc_html_e( 'State', 'site-internals' ); ?></span>
+					<span><?php esc_html_e( 'Advisories', 'site-internals' ); ?></span>
+					<span><?php esc_html_e( 'Quality', 'site-internals' ); ?></span>
+				</div>
+				<div class="wpi-p-list" data-wpi-plugin-list>
+			<?php else : ?>
+				<p class="wpi-p-card wpi-p-empty"><?php esc_html_e( 'No installed regular plugins found.', 'site-internals' ); ?></p>
+			<?php endif; ?>
+			<?php
 			foreach ( $window['plugins'] as $file => $data ) :
 				$key        = self::key( $file );
 				$folder     = Policy::plugin_folder( $file );
@@ -557,78 +555,74 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 				}
 				$default_tab = $path_feedback ? 'asset_path' : ( $controls_feedback ? 'controls' : ( $vuln_feedback ? 'vulns' : 'quality' ) );
 				?>
-                <details id="wpi-plugin-<?php echo esc_attr( $key ); ?>" class="panel wpi-opt-group wpi-plugin-group"
-                    data-wpi-plugin-card
-                    data-wpi-plugin-key="<?php echo esc_attr( $key ); ?>"
-                    data-wpi-default-tab="<?php echo esc_attr( $default_tab ); ?>"
-                    data-wpi-has-feedback="<?php echo ( $path_feedback || $controls_feedback || $vuln_feedback ) ? '1' : '0'; ?>"
-                    data-plugin-name="<?php echo esc_attr( strtolower( $name ) ); ?>"
-                    data-plugin-desc="<?php echo esc_attr( strtolower( $description ) ); ?>"
-                    data-plugin-active="<?php echo $active ? '1' : '0'; ?>"
-                    data-plugin-score="<?php echo esc_attr( (string) $card_score ); ?>"
-                    data-plugin-vuln="<?php echo esc_attr( (string) $vuln_total ); ?>"
-                    data-plugin-update="<?php echo $offer ? '1' : '0'; ?>"
-                    <?php if ( $target === $key ) :
-						?>open<?php endif; ?>>
-                    <summary class="wpi-security-summary wpi-plugin-summary">
-                        <span class="wpi-plugin-summary-layout">
-                            <span class="wpi-p-row-main">
-                                <span class="wpi-p-caret" aria-hidden="true">▸</span>
-                                <span class="wpi-p-avatar" aria-hidden="true">
-                                    <?php if ( '' !== $logo ) : ?>
-                                        <img src="<?php echo esc_url( $logo ); ?>" alt="" width="32" height="32" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                                    <?php else : ?>
-                                        <?php echo esc_html( $initials ); ?>
-                                    <?php endif; ?>
-                                </span>
-                                <span class="wpi-p-name-wrap">
-                                    <span class="wpi-p-name-line">
-                                        <span class="wpi-plugin-name" title="<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $name ); ?></span>
-                                        <?php if ( '' !== $version ) :
-											?><span class="wpi-p-ver"><?php echo esc_html( 'v' . $version ); ?></span><?php endif; ?>
-                                        <?php if ( $offer ) :
-											?><span class="wpi-p-badge" data-tone="warning"><?php echo esc_html( sprintf( /* translators: %s: newer plugin version. */ __( 'Update %s', 'site-internals' ), $latest ) ); ?></span><?php endif; ?>
-                                    </span>
-                                    <?php if ( '' !== $description ) :
-										?><span class="wpi-p-desc" style="display:block;"><?php echo esc_html( $description ); ?></span><?php endif; ?>
-                                </span>
-                            </span>
-                            <span class="wpi-p-state" data-active="<?php echo $active ? '1' : '0'; ?>">
-                                <span class="wpi-p-dot" data-tone="<?php echo $active ? 'success' : ''; ?>" aria-hidden="true"></span>
-                                <?php echo esc_html( $network ? __( 'Network active', 'site-internals' ) : ( $active ? __( 'Active', 'site-internals' ) : __( 'Inactive', 'site-internals' ) ) ); ?>
-                            </span>
-                            <span class="wpi-p-adv">
-                                <?php if ( 'danger' === $adv_tone ) : ?>
-                                    <span class="wpi-p-badge" data-tone="danger"><?php echo esc_html( $adv_label ); ?></span>
-                                <?php elseif ( 'success' === $adv_tone ) : ?>
-                                    <span class="wpi-p-dot" data-tone="success" aria-hidden="true"></span><span style="color:var(--wpi-muted);"><?php echo esc_html( $adv_label ); ?></span>
-                                <?php else : ?>
-                                    <span><?php echo esc_html( $adv_label ); ?></span>
-                                <?php endif; ?>
-                            </span>
-                            <?php if ( $single ) : ?>
-                                <span class="wpi-quality-summary" data-quality-summary><?php PluginQuality::compact( $saved_quality, $version ); ?></span>
-                            <?php endif; ?>
-                        </span>
-                    </summary>
-                    <section class="wpi-p-workspace wpi-plugin-inspection" <?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'attrs' ); ?>>
-                        <div class="wpi-p-tablist" role="tablist" aria-label="<?php esc_attr_e( 'Plugin sections', 'site-internals' ); ?>">
-                            <button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="quality" aria-selected="<?php echo 'quality' === $default_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Quality & Inspector', 'site-internals' ); ?></button>
-                            <button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="vulns" aria-selected="<?php echo 'vulns' === $default_tab ? 'true' : 'false'; ?>"><?php echo esc_html( $vuln_total > 0 ? sprintf( /* translators: %d: vulnerability count. */ __( 'Vulnerabilities (%d)', 'site-internals' ), $vuln_total ) : __( 'Vulnerabilities', 'site-internals' ) ); ?></button>
-                            <button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="findings" aria-selected="<?php echo 'findings' === $default_tab ? 'true' : 'false'; ?>"><?php
+				<details id="wpi-plugin-<?php echo esc_attr( $key ); ?>" class="panel wpi-opt-group wpi-plugin-group"
+					data-wpi-plugin-card
+					data-wpi-plugin-key="<?php echo esc_attr( $key ); ?>"
+					data-wpi-default-tab="<?php echo esc_attr( $default_tab ); ?>"
+					data-wpi-has-feedback="<?php echo ( $path_feedback || $controls_feedback || $vuln_feedback ) ? '1' : '0'; ?>"
+					data-plugin-name="<?php echo esc_attr( strtolower( $name ) ); ?>"
+					data-plugin-desc="<?php echo esc_attr( strtolower( $description ) ); ?>"
+					data-plugin-active="<?php echo $active ? '1' : '0'; ?>"
+					data-plugin-score="<?php echo esc_attr( (string) $card_score ); ?>"
+					data-plugin-vuln="<?php echo esc_attr( (string) $vuln_total ); ?>"
+					data-plugin-update="<?php echo $offer ? '1' : '0'; ?>"
+					<?php echo ( $target === $key ) ? 'open' : ''; ?>>
+					<summary class="wpi-security-summary wpi-plugin-summary">
+						<span class="wpi-plugin-summary-layout">
+							<span class="wpi-p-row-main">
+								<span class="wpi-p-caret" aria-hidden="true">▸</span>
+								<span class="wpi-p-avatar" aria-hidden="true">
+									<?php if ( '' !== $logo ) : ?>
+										<img src="<?php echo esc_url( $logo ); ?>" alt="" width="32" height="32" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+									<?php else : ?>
+										<?php echo esc_html( $initials ); ?>
+									<?php endif; ?>
+								</span>
+								<span class="wpi-p-name-wrap">
+									<span class="wpi-p-name-line">
+										<span class="wpi-plugin-name" title="<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $name ); ?></span>
+										<?php if ( '' !== $version ) : ?><span class="wpi-p-ver"><?php echo esc_html( 'v' . $version ); ?></span><?php endif; ?>
+										<?php if ( $offer ) : ?><span class="wpi-p-badge" data-tone="warning"><?php echo esc_html( sprintf( /* translators: %s: newer plugin version. */ __( 'Update %s', 'site-internals' ), $latest ) ); ?></span><?php endif; ?>
+									</span>
+									<?php if ( '' !== $description ) : ?><span class="wpi-p-desc" style="display:block;"><?php echo esc_html( $description ); ?></span><?php endif; ?>
+								</span>
+							</span>
+							<span class="wpi-p-state" data-active="<?php echo $active ? '1' : '0'; ?>">
+								<span class="wpi-p-dot" data-tone="<?php echo $active ? 'success' : ''; ?>" aria-hidden="true"></span>
+								<?php echo esc_html( $network ? __( 'Network active', 'site-internals' ) : ( $active ? __( 'Active', 'site-internals' ) : __( 'Inactive', 'site-internals' ) ) ); ?>
+							</span>
+							<span class="wpi-p-adv">
+								<?php if ( 'danger' === $adv_tone ) : ?>
+									<span class="wpi-p-badge" data-tone="danger"><?php echo esc_html( $adv_label ); ?></span>
+								<?php elseif ( 'success' === $adv_tone ) : ?>
+									<span class="wpi-p-dot" data-tone="success" aria-hidden="true"></span><span style="color:var(--wpi-muted);"><?php echo esc_html( $adv_label ); ?></span>
+								<?php else : ?>
+									<span><?php echo esc_html( $adv_label ); ?></span>
+								<?php endif; ?>
+							</span>
+							<?php if ( $single ) : ?>
+								<span class="wpi-quality-summary" data-quality-summary><?php PluginQuality::compact( $saved_quality, $version ); ?></span>
+							<?php endif; ?>
+						</span>
+					</summary>
+					<section class="wpi-p-workspace wpi-plugin-inspection" <?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'attrs' ); ?>>
+						<div class="wpi-p-tablist" role="tablist" aria-label="<?php esc_attr_e( 'Plugin sections', 'site-internals' ); ?>">
+							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="quality" aria-selected="<?php echo 'quality' === $default_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Quality & Inspector', 'site-internals' ); ?></button>
+							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="vulns" aria-selected="<?php echo 'vulns' === $default_tab ? 'true' : 'false'; ?>"><?php echo esc_html( $vuln_total > 0 ? sprintf( /* translators: %d: vulnerability count. */ __( 'Vulnerabilities (%d)', 'site-internals' ), $vuln_total ) : __( 'Vulnerabilities', 'site-internals' ) ); ?></button>
+							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="findings" aria-selected="<?php echo 'findings' === $default_tab ? 'true' : 'false'; ?>"><?php
 							$findings_total = is_array( $saved_quality ) && is_array( $saved_quality['counts'] ?? null ) ? array_sum( array_filter( array( $saved_quality['counts']['status_confirmed'] ?? 0, $saved_quality['counts']['status_review'] ?? 0, $saved_quality['counts']['status_exception'] ?? 0 ) ) ) : 0;
 							echo esc_html( $findings_total > 0 ? sprintf( /* translators: %s: total unique observations. */ __( 'Findings (%s)', 'site-internals' ), number_format_i18n( $findings_total ) ) : __( 'Findings', 'site-internals' ) );
 							?></button>
-                            <button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="asset_path" aria-selected="<?php echo 'asset_path' === $default_tab ? 'true' : 'false'; ?>"><?php echo esc_html( $path_active ? __( 'Asset Path · On', 'site-internals' ) : __( 'Asset Path', 'site-internals' ) ); ?></button>
-                            <button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="controls" aria-selected="<?php echo 'controls' === $default_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Controls & Updates', 'site-internals' ); ?></button>
-                        </div>
+							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="asset_path" aria-selected="<?php echo 'asset_path' === $default_tab ? 'true' : 'false'; ?>"><?php echo esc_html( $path_active ? __( 'Asset Path · On', 'site-internals' ) : __( 'Asset Path', 'site-internals' ) ); ?></button>
+							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="controls" aria-selected="<?php echo 'controls' === $default_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Controls & Updates', 'site-internals' ); ?></button>
+						</div>
 
-                        <div data-wpi-tab-panel="quality" <?php echo 'quality' === $default_tab ? '' : 'hidden'; ?>>
-                            <?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'quality' ); ?>
-                        </div>
+						<div data-wpi-tab-panel="quality" <?php echo 'quality' === $default_tab ? '' : 'hidden'; ?>>
+							<?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'quality' ); ?>
+						</div>
 
-                        <div data-wpi-tab-panel="vulns" <?php echo 'vulns' === $default_tab ? '' : 'hidden'; ?>>
-                            <?php
+						<div data-wpi-tab-panel="vulns" <?php echo 'vulns' === $default_tab ? '' : 'hidden'; ?>>
+							<?php
 							PluginAdvisoryView::render(
 								$name,
 								$advisory_key,
@@ -640,53 +634,53 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 								$target === $key && is_string( $result ) ? $result : '',
 								static function () use ( $file, $version, $page, $key, $advisory_slug, $icon ) {
 									?>
-                                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><?php self::form_fields( $file, $version, 'vulnerability', '0', $page ); ?><button id="wpi-plugin-vulnerability-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-command" <?php disabled( null === $advisory_slug ); ?>>
-                                <?php
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><?php self::form_fields( $file, $version, 'vulnerability', '0', $page ); ?><button id="wpi-plugin-vulnerability-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-command" <?php disabled( null === $advisory_slug ); ?>>
+									<?php
 									$icon( 'shield' );
 									esc_html_e( 'Check vulnerabilities', 'site-internals' );
 									?>
-                                </button></form>
-                                <?php
+								</button></form>
+									<?php
 								},
 								$icon
 							);
 				?>
-                        </div>
+						</div>
 
-                        <div data-wpi-tab-panel="findings" <?php echo 'findings' === $default_tab ? '' : 'hidden'; ?>>
-                            <?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'findings' ); ?>
-                        </div>
+						<div data-wpi-tab-panel="findings" <?php echo 'findings' === $default_tab ? '' : 'hidden'; ?>>
+							<?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'findings' ); ?>
+						</div>
 
-                        <div data-wpi-tab-panel="asset_path" <?php echo 'asset_path' === $default_tab ? '' : 'hidden'; ?>>
-                            <div id="wpi-plugin-custom-path-<?php echo esc_attr( $key ); ?>" class="wpi-p-asset-panel">
-                                <div class="wpi-p-asset-head">
-                                    <div class="wpi-p-asset-title">
-                                        <strong><?php esc_html_e( 'Custom asset path', 'site-internals' ); ?></strong>
-                                        <span class="wpi-p-badge" data-tone="<?php echo $path_active ? 'success' : ( $path_on ? 'warning' : '' ); ?>"><?php echo esc_html( $path_active ? __( 'Active', 'site-internals' ) : ( $path_on ? __( 'Review', 'site-internals' ) : __( 'Inactive', 'site-internals' ) ) ); ?></span>
-                                    </div>
-                                    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-plugin-action-form" data-wpi-plugin-path-toggle>
-                                        <?php self::form_fields( $file, $version, 'custom_path_toggle', $path_on ? '1' : '0', $page ); ?>
-                                        <input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr( $path_revision ); ?>">
-                                        <input type="hidden" name="wpi_plugin_path_enabled" value="<?php echo $path_on ? '0' : '1'; ?>">
-                                        <button id="wpi-plugin-path-toggle-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $path_on ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Custom asset path', 'site-internals' ) . ' — ' . $name ); ?>" data-wpi-plugin-path-ready="<?php echo ( $path_on ? $can_path : ( $path_supported && '' !== $path_value ) ) ? '1' : '0'; ?>" <?php disabled( $path_on ? ! $can_path : ( ! $path_supported || '' === $path_value ) ); ?>><span class="wpi-plugin-switch-label"><?php echo esc_html( $path_on ? __( 'Enabled', 'site-internals' ) : __( 'Disabled', 'site-internals' ) ); ?></span><span class="wpi-opt-switch" aria-hidden="true"></span></button>
-                                        <?php if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' === $feedback_result ) {
+						<div data-wpi-tab-panel="asset_path" <?php echo 'asset_path' === $default_tab ? '' : 'hidden'; ?>>
+							<div id="wpi-plugin-custom-path-<?php echo esc_attr( $key ); ?>" class="wpi-p-asset-panel">
+								<div class="wpi-p-asset-head">
+									<div class="wpi-p-asset-title">
+										<strong><?php esc_html_e( 'Custom asset path', 'site-internals' ); ?></strong>
+										<span class="wpi-p-badge" data-tone="<?php echo $path_active ? 'success' : ( $path_on ? 'warning' : '' ); ?>"><?php echo esc_html( $path_active ? __( 'Active', 'site-internals' ) : ( $path_on ? __( 'Review', 'site-internals' ) : __( 'Inactive', 'site-internals' ) ) ); ?></span>
+									</div>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-plugin-action-form" data-wpi-plugin-path-toggle>
+										<?php self::form_fields( $file, $version, 'custom_path_toggle', $path_on ? '1' : '0', $page ); ?>
+										<input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr( $path_revision ); ?>">
+										<input type="hidden" name="wpi_plugin_path_enabled" value="<?php echo $path_on ? '0' : '1'; ?>">
+										<button id="wpi-plugin-path-toggle-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $path_on ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Custom asset path', 'site-internals' ) . ' — ' . $name ); ?>" data-wpi-plugin-path-ready="<?php echo ( $path_on ? $can_path : ( $path_supported && '' !== $path_value ) ) ? '1' : '0'; ?>" <?php disabled( $path_on ? ! $can_path : ( ! $path_supported || '' === $path_value ) ); ?>><span class="wpi-plugin-switch-label"><?php echo esc_html( $path_on ? __( 'Enabled', 'site-internals' ) : __( 'Disabled', 'site-internals' ) ); ?></span><span class="wpi-opt-switch" aria-hidden="true"></span></button>
+										<?php if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' === $feedback_result ) {
 											self::path_feedback( $key, $feedback_result, $feedback_op, $path_on, $path_value, $path_prepared || $path_active ); } ?>
-                                    </form>
-                                </div>
-                                <?php if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' !== $feedback_result ) {
+									</form>
+								</div>
+								<?php if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' !== $feedback_result ) {
 									self::path_feedback( $key, $feedback_result, $feedback_op, $path_on, $path_value, $path_prepared || $path_active ); } ?>
-                                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-p-asset-form wpi-plugin-path-form" data-wpi-plugin-path-save>
-                                    <?php self::form_fields( $file, $version, 'custom_path', $path_on ? '1' : '0', $page ); ?>
-                                    <input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr( $path_revision ); ?>">
-                                    <label for="wpi-plugin-path-<?php echo esc_attr( $key ); ?>"><?php esc_html_e( 'Alias segment', 'site-internals' ); ?></label>
-                                    <div class="wpi-p-asset-input-row">
-                                        <span class="wpi-p-slash">/</span>
-                                        <input id="wpi-plugin-path-<?php echo esc_attr( $key ); ?>" type="text" name="wpi_plugin_path" value="<?php echo esc_attr( $path_value ); ?>" placeholder="custom-assets" maxlength="63" pattern="[a-z][a-z0-9\-]{2,62}" data-wpi-plugin-path-field <?php disabled( $path_on || ! $path_supported ); ?>>
-                                        <span class="wpi-p-slash">/</span>
-                                        <button type="submit" class="wpi-plugin-command" <?php disabled( $path_on || ! $path_supported ); ?>><?php esc_html_e( 'Save', 'site-internals' ); ?></button>
-                                    </div>
-                                    <p class="wpi-muted wpi-p-asset-help">
-                                        <?php
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-p-asset-form wpi-plugin-path-form" data-wpi-plugin-path-save>
+									<?php self::form_fields( $file, $version, 'custom_path', $path_on ? '1' : '0', $page ); ?>
+									<input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr( $path_revision ); ?>">
+									<label for="wpi-plugin-path-<?php echo esc_attr( $key ); ?>"><?php esc_html_e( 'Alias segment', 'site-internals' ); ?></label>
+									<div class="wpi-p-asset-input-row">
+										<span class="wpi-p-slash">/</span>
+										<input id="wpi-plugin-path-<?php echo esc_attr( $key ); ?>" type="text" name="wpi_plugin_path" value="<?php echo esc_attr( $path_value ); ?>" placeholder="custom-assets" maxlength="63" pattern="[a-z][a-z0-9\-]{2,62}" data-wpi-plugin-path-field <?php disabled( $path_on || ! $path_supported ); ?>>
+										<span class="wpi-p-slash">/</span>
+										<button type="submit" class="wpi-plugin-command" <?php disabled( $path_on || ! $path_supported ); ?>><?php esc_html_e( 'Save', 'site-internals' ); ?></button>
+									</div>
+									<p class="wpi-muted wpi-p-asset-help">
+										<?php
 										if ( ! $path_supported ) {
 											esc_html_e( 'This plugin layout or your permissions do not support individual aliases.', 'site-internals' );
 										} elseif ( $path_on && ! $path_active ) {
@@ -701,52 +695,51 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 											esc_html_e( 'Save a path to prepare its rule, then enable the switch to verify the static mapping.', 'site-internals' );
 										}
 										?>
-                                    </p>
-                                    <span data-wpi-plugin-path-status role="status" aria-live="polite"></span>
-                                    <?php if ( $path_feedback && 'custom_path' === $feedback_op ) {
+									</p>
+									<span data-wpi-plugin-path-status role="status" aria-live="polite"></span>
+									<?php if ( $path_feedback && 'custom_path' === $feedback_op ) {
 										self::path_feedback( $key, $feedback_result, $feedback_op, $path_on, $path_value, $path_prepared || $path_active ); } ?>
-                                </form>
-                                <dl class="wpi-p-asset-preview">
-                                    <div><dt><?php esc_html_e( 'Original URL', 'site-internals' ); ?></dt><dd><?php echo esc_html( '/wp-content/plugins/' . $folder . '/' ); ?></dd></div>
-                                    <div><dt><?php esc_html_e( 'Public alias', 'site-internals' ); ?></dt><dd class="<?php echo $path_active ? 'wpi-p-qok' : ''; ?>"><?php echo esc_html( '' !== $path_value ? '/' . $path_value . '/' : __( 'Not configured', 'site-internals' ) ); ?></dd></div>
-                                </dl>
-                                <p class="wpi-muted wpi-p-asset-note"><?php esc_html_e( 'Aliases eligible public static assets only. Original URLs and physical plugin files remain unchanged. Individual paths take priority over the global plugin asset path.', 'site-internals' ); ?></p>
-                            </div>
-                        </div>
+								</form>
+								<dl class="wpi-p-asset-preview">
+									<div><dt><?php esc_html_e( 'Original URL', 'site-internals' ); ?></dt><dd><?php echo esc_html( '/wp-content/plugins/' . $folder . '/' ); ?></dd></div>
+									<div><dt><?php esc_html_e( 'Public alias', 'site-internals' ); ?></dt><dd class="<?php echo $path_active ? 'wpi-p-qok' : ''; ?>"><?php echo esc_html( '' !== $path_value ? '/' . $path_value . '/' : __( 'Not configured', 'site-internals' ) ); ?></dd></div>
+								</dl>
+								<p class="wpi-muted wpi-p-asset-note"><?php esc_html_e( 'Aliases eligible public static assets only. Original URLs and physical plugin files remain unchanged. Individual paths take priority over the global plugin asset path.', 'site-internals' ); ?></p>
+							</div>
+						</div>
 
-                        <div data-wpi-tab-panel="controls" <?php echo 'controls' === $default_tab ? '' : 'hidden'; ?>>
-                            <div class="wpi-p-controls-grid">
-                                <div class="wpi-p-controls-left">
-                                    <div class="wpi-p-ctrl-row">
-                                        <div class="wpi-p-ctrl-copy">
-                                            <strong><?php esc_html_e( 'Activation', 'site-internals' ); ?></strong>
-                                            <p class="wpi-muted"><?php echo esc_html( self::self_plugin( $file ) ? __( 'Site Internals and its previous package are protected here.', 'site-internals' ) : ( $active ? __( 'Plugin is currently active on this site.', 'site-internals' ) : __( 'Plugin is currently inactive.', 'site-internals' ) ) ); ?></p>
-                                        </div>
-                                        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-plugin-action-form" data-wpi-plugin-confirm="<?php echo esc_attr( $confirmation ); ?>">
-                                            <?php self::form_fields( $file, $version, $op, $active ? '1' : '0', $page ); ?>
-                                            <?php if ( $can_activate ) :
-												?><noscript><label class="wpi-plugin-confirm"><input type="checkbox" name="wpi_plugin_confirm" value="1"><?php esc_html_e( 'Confirm change', 'site-internals' ); ?></label></noscript><?php endif; ?>
-                                            <button id="wpi-plugin-activation-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $active ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Activation', 'site-internals' ) . ' — ' . $name ); ?>" <?php disabled( ! $can_activate ); ?>><span class="wpi-opt-switch" aria-hidden="true"></span></button>
-                                            <?php if ( $target === $key ) {
+						<div data-wpi-tab-panel="controls" <?php echo 'controls' === $default_tab ? '' : 'hidden'; ?>>
+							<div class="wpi-p-controls-grid">
+								<div class="wpi-p-controls-left">
+									<div class="wpi-p-ctrl-row">
+										<div class="wpi-p-ctrl-copy">
+											<strong><?php esc_html_e( 'Activation', 'site-internals' ); ?></strong>
+											<p class="wpi-muted"><?php echo esc_html( self::self_plugin( $file ) ? __( 'Site Internals and its previous package are protected here.', 'site-internals' ) : ( $active ? __( 'Plugin is currently active on this site.', 'site-internals' ) : __( 'Plugin is currently inactive.', 'site-internals' ) ) ); ?></p>
+										</div>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-plugin-action-form" data-wpi-plugin-confirm="<?php echo esc_attr( $confirmation ); ?>">
+											<?php self::form_fields( $file, $version, $op, $active ? '1' : '0', $page ); ?>
+											<?php if ( $can_activate ) : ?><noscript><label class="wpi-plugin-confirm"><input type="checkbox" name="wpi_plugin_confirm" value="1"><?php esc_html_e( 'Confirm change', 'site-internals' ); ?></label></noscript><?php endif; ?>
+											<button id="wpi-plugin-activation-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $active ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Activation', 'site-internals' ) . ' — ' . $name ); ?>" <?php disabled( ! $can_activate ); ?>><span class="wpi-opt-switch" aria-hidden="true"></span></button>
+											<?php if ( $target === $key ) {
 												self::feedback( $key, 'activation', $feedback_op, $feedback_result ); } ?>
-                                        </form>
-                                    </div>
-                                    <div class="wpi-p-ctrl-row wpi-p-ctrl-updates">
-                                        <div class="wpi-p-ctrl-updates-top">
-                                            <div class="wpi-p-ctrl-copy">
-                                                <strong><?php esc_html_e( 'Auto-update', 'site-internals' ); ?></strong>
-                                                <p class="wpi-muted"><?php echo esc_html( $offer ? sprintf( /* translators: %s: offered version. */ __( 'Update available: v%s', 'site-internals' ), $latest ) : sprintf( /* translators: %s: installed version. */ __( 'Up to date · Installed v%s', 'site-internals' ), '' !== $version ? $version : __( 'Not provided', 'site-internals' ) ) ); ?></p>
-                                            </div>
-                                            <form class="wpi-plugin-action-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                                                <?php self::form_fields( $file, $version, 'auto', $auto ? '1' : '0', $page ); ?>
-                                                <button id="wpi-plugin-auto-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $auto ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Auto-update', 'site-internals' ) . ' — ' . $name ); ?>" <?php disabled( ! $can_auto ); ?>><span class="wpi-opt-switch" aria-hidden="true"></span></button>
-                                                <?php if ( $target === $key ) {
+										</form>
+									</div>
+									<div class="wpi-p-ctrl-row wpi-p-ctrl-updates">
+										<div class="wpi-p-ctrl-updates-top">
+											<div class="wpi-p-ctrl-copy">
+												<strong><?php esc_html_e( 'Auto-update', 'site-internals' ); ?></strong>
+												<p class="wpi-muted"><?php echo esc_html( $offer ? sprintf( /* translators: %s: offered version. */ __( 'Update available: v%s', 'site-internals' ), $latest ) : sprintf( /* translators: %s: installed version. */ __( 'Up to date · Installed v%s', 'site-internals' ), '' !== $version ? $version : __( 'Not provided', 'site-internals' ) ) ); ?></p>
+											</div>
+											<form class="wpi-plugin-action-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+												<?php self::form_fields( $file, $version, 'auto', $auto ? '1' : '0', $page ); ?>
+												<button id="wpi-plugin-auto-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $auto ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Auto-update', 'site-internals' ) . ' — ' . $name ); ?>" <?php disabled( ! $can_auto ); ?>><span class="wpi-opt-switch" aria-hidden="true"></span></button>
+												<?php if ( $target === $key ) {
 													self::feedback( $key, 'auto', $feedback_op, $feedback_result ); } ?>
-                                            </form>
-                                        </div>
-                                        <div class="wpi-p-ctrl-updates-foot">
-                                            <span class="wpi-muted">
-                                                <?php
+											</form>
+										</div>
+										<div class="wpi-p-ctrl-updates-foot">
+											<span class="wpi-muted">
+												<?php
 												if ( is_object( $cache ) && isset( $cache->last_checked ) && is_numeric( $cache->last_checked ) && (int) $cache->last_checked > 0 ) {
 													/* translators: %s: last attempted native update check time. */
 													echo esc_html( sprintf( __( 'Last checked: %s', 'site-internals' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $cache->last_checked ) ) );
@@ -754,58 +747,53 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 													esc_html_e( 'Checks all installed plugins.', 'site-internals' );
 												}
 												?>
-                                            </span>
-                                            <form class="wpi-plugin-action-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                                                <?php self::form_fields( $file, $version, 'refresh', '0', $page ); ?>
-                                                <button id="wpi-plugin-refresh-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-command" <?php disabled( ! $can_update ); ?>><?php esc_html_e( 'Check for updates', 'site-internals' ); ?></button>
-                                                <?php if ( $target === $key ) {
+											</span>
+											<form class="wpi-plugin-action-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+												<?php self::form_fields( $file, $version, 'refresh', '0', $page ); ?>
+												<button id="wpi-plugin-refresh-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-command" <?php disabled( ! $can_update ); ?>><?php esc_html_e( 'Check for updates', 'site-internals' ); ?></button>
+												<?php if ( $target === $key ) {
 													self::feedback( $key, 'refresh', $feedback_op, $feedback_result ); } ?>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="wpi-p-meta-col">
-                                    <h4><?php esc_html_e( 'Package metadata', 'site-internals' ); ?></h4>
-                                    <dl class="wpi-p-meta-dl">
-                                        <div><dt><?php esc_html_e( 'Version', 'site-internals' ); ?></dt><dd><?php echo esc_html( '' !== $version ? $version : __( 'Not provided', 'site-internals' ) ); ?></dd></div>
-                                        <div><dt><?php esc_html_e( 'Author', 'site-internals' ); ?></dt><dd><?php if ( '' !== $owner_url && '' !== $owner ) :
-											?><a href="<?php echo esc_url( $owner_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $owner ); ?></a><?php else :
+											</form>
+										</div>
+									</div>
+								</div>
+								<div class="wpi-p-meta-col">
+									<h4><?php esc_html_e( 'Package metadata', 'site-internals' ); ?></h4>
+									<dl class="wpi-p-meta-dl">
+										<div><dt><?php esc_html_e( 'Version', 'site-internals' ); ?></dt><dd><?php echo esc_html( '' !== $version ? $version : __( 'Not provided', 'site-internals' ) ); ?></dd></div>
+										<div><dt><?php esc_html_e( 'Author', 'site-internals' ); ?></dt><dd><?php if ( '' !== $owner_url && '' !== $owner ) : ?><a href="<?php echo esc_url( $owner_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $owner ); ?></a><?php else :
 												echo esc_html( '' !== $owner ? $owner : __( 'Not provided', 'site-internals' ) );
 endif; ?></dd></div>
-                                        <div><dt><?php esc_html_e( 'WordPress.org', 'site-internals' ); ?></dt><dd><?php if ( '' !== $slug ) :
-											?><a href="<?php echo esc_url( 'https://wordpress.org/plugins/' . $slug . '/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Plugin page ↗', 'site-internals' ); ?></a><?php else :
+										<div><dt><?php esc_html_e( 'WordPress.org', 'site-internals' ); ?></dt><dd><?php if ( '' !== $slug ) : ?><a href="<?php echo esc_url( 'https://wordpress.org/plugins/' . $slug . '/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Plugin page ↗', 'site-internals' ); ?></a><?php else :
 												esc_html_e( 'Not verified', 'site-internals' );
 endif; ?></dd></div>
-                                        <?php if ( '' !== $website ) :
-											?><div><dt><?php esc_html_e( 'Website', 'site-internals' ); ?></dt><dd><a href="<?php echo esc_url( $website ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Visit website ↗', 'site-internals' ); ?></a></dd></div><?php endif; ?>
-                                    </dl>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-                </details>
-            <?php endforeach; ?>
-            <?php if ( $plugins ) : ?>
-                <p class="wpi-p-card wpi-p-empty" data-wpi-plugin-empty hidden><?php esc_html_e( 'No plugins match your filters.', 'site-internals' ); ?></p>
-                </div>
-            <?php endif; ?>
-            <?php if ( $pages > 1 ) : ?>
-            <nav class="wpi-p-card wpi-p-pagination" aria-label="<?php esc_attr_e( 'Plugin pages', 'site-internals' ); ?>">
-                <span><?php echo esc_html( sprintf( /* translators: 1: current page, 2: total pages. */ __( 'Page %1$d of %2$d', 'site-internals' ), $page, $pages ) ); ?></span>
-                <div style="display:flex;align-items:center;gap:.4rem;">
-                    <?php if ( $page > 1 ) :
-						?><a class="wpi-plugin-command" href="<?php echo esc_url( self::url( array( 'wpi_plugin_page' => $page - 1 ) ) ); ?>"><?php esc_html_e( 'Previous', 'site-internals' ); ?></a><?php endif; ?>
-                    <?php if ( $page < $pages ) :
-						?><a class="wpi-plugin-command" href="<?php echo esc_url( self::url( array( 'wpi_plugin_page' => $page + 1 ) ) ); ?>"><?php esc_html_e( 'Next', 'site-internals' ); ?></a><?php endif; ?>
-                </div>
-            </nav>
-            <?php endif; ?>
-            <?php
+										<?php if ( '' !== $website ) : ?><div><dt><?php esc_html_e( 'Website', 'site-internals' ); ?></dt><dd><a href="<?php echo esc_url( $website ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Visit website ↗', 'site-internals' ); ?></a></dd></div><?php endif; ?>
+									</dl>
+								</div>
+							</div>
+						</div>
+					</section>
+				</details>
+			<?php endforeach; ?>
+			<?php if ( $plugins ) : ?>
+				<p class="wpi-p-card wpi-p-empty" data-wpi-plugin-empty hidden><?php esc_html_e( 'No plugins match your filters.', 'site-internals' ); ?></p>
+				</div>
+			<?php endif; ?>
+			<?php if ( $pages > 1 ) : ?>
+			<nav class="wpi-p-card wpi-p-pagination" aria-label="<?php esc_attr_e( 'Plugin pages', 'site-internals' ); ?>">
+				<span><?php echo esc_html( sprintf( /* translators: 1: current page, 2: total pages. */ __( 'Page %1$d of %2$d', 'site-internals' ), $page, $pages ) ); ?></span>
+				<div style="display:flex;align-items:center;gap:.4rem;">
+					<?php if ( $page > 1 ) : ?><a class="wpi-plugin-command" href="<?php echo esc_url( self::url( array( 'wpi_plugin_page' => $page - 1 ) ) ); ?>"><?php esc_html_e( 'Previous', 'site-internals' ); ?></a><?php endif; ?>
+					<?php if ( $page < $pages ) : ?><a class="wpi-plugin-command" href="<?php echo esc_url( self::url( array( 'wpi_plugin_page' => $page + 1 ) ) ); ?>"><?php esc_html_e( 'Next', 'site-internals' ); ?></a><?php endif; ?>
+				</div>
+			</nav>
+			<?php endif; ?>
+			<?php
 			if ( $single ) {
 				PluginQuality::render_methodology();}
 			?>
-        </section>
-        <?php
+		</section>
+		<?php
 	}
 
 	/**

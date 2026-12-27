@@ -164,7 +164,7 @@ final class OptimizationPolicyView {
 	 */
 	private static function fields( array $all, string $section ): void {
 		?><input type="hidden" name="action" value="wpi_opt_policy"><input type="hidden" name="wpi_policy_section" value="<?php echo esc_attr( $section ); ?>"><input type="hidden" name="wpi_policy_revision" value="<?php echo esc_attr( Policy::fingerprint( $all ) ); ?>">
-        <?php
+		<?php
 		wp_nonce_field( 'wpi_opt_policy', 'wpi_policy_nonce', false );
 	}
 
@@ -216,106 +216,104 @@ final class OptimizationPolicyView {
 			'unconfirmed' => __( 'The saved configuration could not be confirmed. Review before retrying.', 'site-internals' ),
 		);
 		?>
-        <section id="wpi-policy-optimization" data-opt-policy-section="<?php echo esc_attr( $section ); ?>" data-opt-policy-count="<?php echo esc_attr( count( $rules ) ); ?>" class="wpi-opt-workspace">
-            <header class="wpi-o-header">
-                <div>
-                    <div class="wpi-o-title-row">
-                        <h2><?php esc_html_e( 'Core Optimization', 'site-internals' ); ?></h2>
-                        <span class="wpi-o-title-meta" data-wpi-o-header-meta>
-                            <?php
+		<section id="wpi-policy-optimization" data-opt-policy-section="<?php echo esc_attr( $section ); ?>" data-opt-policy-count="<?php echo esc_attr( count( $rules ) ); ?>" class="wpi-opt-workspace">
+			<header class="wpi-o-header">
+				<div>
+					<div class="wpi-o-title-row">
+						<h2><?php esc_html_e( 'Core Optimization', 'site-internals' ); ?></h2>
+						<span class="wpi-o-title-meta" data-wpi-o-header-meta>
+							<?php
 							/* translators: 1: total controls, 2: enabled controls. */
 							echo esc_html( sprintf( __( '%1$d controls · %2$d enabled · Auto-save on', 'site-internals' ), $total_controls, $enabled ) );
 							?>
-                        </span>
-                    </div>
-                    <p class="wpi-o-subtitle"><?php esc_html_e( 'Opt-in native controls. Turning a control off restores default WordPress behavior; previously deleted revisions cannot be restored.', 'site-internals' ); ?></p>
-                </div>
-                <?php if ( $allowed ) : ?>
-                <div class="wpi-o-header-actions">
-                    <button type="button" class="wpi-o-btn" data-wpi-o-toggle-all data-label-expand="<?php esc_attr_e( 'Expand all', 'site-internals' ); ?>" data-label-collapse="<?php esc_attr_e( 'Collapse all', 'site-internals' ); ?>"><?php esc_html_e( 'Expand all', 'site-internals' ); ?></button>
-                    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                        <?php self::fields( $all, $section ); ?>
-                        <?php if ( $rules && $active && ( ! Policy::needs_page( $section, $rules ) || Policy::page_valid( $config ) ) ) : ?>
-                            <button type="submit" class="wpi-o-btn" name="wpi_policy_action" value="pause"><?php esc_html_e( 'Pause optimization', 'site-internals' ); ?></button>
-                        <?php elseif ( $rules ) : ?>
-                            <button type="button" class="wpi-o-btn" data-opt-resume><?php esc_html_e( 'Resume', 'site-internals' ); ?></button>
-                        <?php endif; ?>
-                        <button type="submit" class="wpi-o-btn" name="wpi_policy_action" value="restore"><?php esc_html_e( 'Restore defaults', 'site-internals' ); ?></button>
-                    </form>
-                </div>
-                <?php endif; ?>
-            </header>
+						</span>
+					</div>
+					<p class="wpi-o-subtitle"><?php esc_html_e( 'Opt-in native controls. Turning a control off restores default WordPress behavior; previously deleted revisions cannot be restored.', 'site-internals' ); ?></p>
+				</div>
+				<?php if ( $allowed ) : ?>
+				<div class="wpi-o-header-actions">
+					<button type="button" class="wpi-o-btn" data-wpi-o-toggle-all data-label-expand="<?php esc_attr_e( 'Expand all', 'site-internals' ); ?>" data-label-collapse="<?php esc_attr_e( 'Collapse all', 'site-internals' ); ?>"><?php esc_html_e( 'Expand all', 'site-internals' ); ?></button>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<?php self::fields( $all, $section ); ?>
+						<?php if ( $rules && $active && ( ! Policy::needs_page( $section, $rules ) || Policy::page_valid( $config ) ) ) : ?>
+							<button type="submit" class="wpi-o-btn" name="wpi_policy_action" value="pause"><?php esc_html_e( 'Pause optimization', 'site-internals' ); ?></button>
+						<?php elseif ( $rules ) : ?>
+							<button type="button" class="wpi-o-btn" data-opt-resume><?php esc_html_e( 'Resume', 'site-internals' ); ?></button>
+						<?php endif; ?>
+						<button type="submit" class="wpi-o-btn" name="wpi_policy_action" value="restore"><?php esc_html_e( 'Restore defaults', 'site-internals' ); ?></button>
+					</form>
+				</div>
+				<?php endif; ?>
+			</header>
 
-            <?php if ( is_string( $result ) && isset( $messages[ $result ] ) ) : ?>
-                <div data-opt-result class="wpi-o-notice" role="status"><p><?php echo esc_html( $messages[ $result ] ); ?></p></div>
-            <?php endif; ?>
+			<?php if ( is_string( $result ) && isset( $messages[ $result ] ) ) : ?>
+				<div data-opt-result class="wpi-o-notice" role="status"><p><?php echo esc_html( $messages[ $result ] ); ?></p></div>
+			<?php endif; ?>
 
-            <div class="wpi-o-kpis" role="region" aria-label="<?php esc_attr_e( 'Optimization summary', 'site-internals' ); ?>">
-                <div class="wpi-o-kpi">
-                    <div class="wpi-o-kpi-label"><?php esc_html_e( 'Controls', 'site-internals' ); ?></div>
-                    <div class="wpi-o-kpi-val"><?php echo esc_html( (string) ( $allowed ? $total_controls : 0 ) ); ?></div>
-                </div>
-                <div class="wpi-o-kpi">
-                    <div class="wpi-o-kpi-label"><?php esc_html_e( 'Enabled', 'site-internals' ); ?></div>
-                    <div class="wpi-o-kpi-val" data-tone="success" data-wpi-o-kpi-enabled><?php echo esc_html( (string) ( $allowed ? $enabled : 0 ) ); ?></div>
-                </div>
-                <div class="wpi-o-kpi">
-                    <div class="wpi-o-kpi-label"><?php esc_html_e( 'Disabled', 'site-internals' ); ?></div>
-                    <div class="wpi-o-kpi-val" data-tone="muted" data-wpi-o-kpi-off><?php echo esc_html( (string) ( $allowed ? max( 0, $total_controls - $enabled ) : 0 ) ); ?></div>
-                </div>
-                <div class="wpi-o-kpi">
-                    <div class="wpi-o-kpi-label"><?php esc_html_e( 'Scope', 'site-internals' ); ?></div>
-                    <div class="wpi-o-kpi-val wpi-o-kpi-val-text"><?php echo esc_html( $scope_short ); ?></div>
-                </div>
-                <div class="wpi-o-kpi">
-                    <div class="wpi-o-kpi-label"><?php esc_html_e( 'Revisions Cap', 'site-internals' ); ?></div>
-                    <div class="wpi-o-kpi-val"><?php echo esc_html( $revisions_val ); ?></div>
-                </div>
-                <div class="wpi-o-kpi">
-                    <div class="wpi-o-kpi-label"><?php esc_html_e( 'Autosave', 'site-internals' ); ?></div>
-                    <div class="wpi-o-kpi-val"><?php if ( '' !== $autosave_val ) :
-						?><?php echo esc_html( $autosave_val ); ?><small>s</small><?php else :
-							?><?php esc_html_e( 'Default', 'site-internals' ); ?><?php endif; ?></div>
-                </div>
-            </div>
+			<div class="wpi-o-kpis" role="region" aria-label="<?php esc_attr_e( 'Optimization summary', 'site-internals' ); ?>">
+				<div class="wpi-o-kpi">
+					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Controls', 'site-internals' ); ?></div>
+					<div class="wpi-o-kpi-val"><?php echo esc_html( (string) ( $allowed ? $total_controls : 0 ) ); ?></div>
+				</div>
+				<div class="wpi-o-kpi">
+					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Enabled', 'site-internals' ); ?></div>
+					<div class="wpi-o-kpi-val" data-tone="success" data-wpi-o-kpi-enabled><?php echo esc_html( (string) ( $allowed ? $enabled : 0 ) ); ?></div>
+				</div>
+				<div class="wpi-o-kpi">
+					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Disabled', 'site-internals' ); ?></div>
+					<div class="wpi-o-kpi-val" data-tone="muted" data-wpi-o-kpi-off><?php echo esc_html( (string) ( $allowed ? max( 0, $total_controls - $enabled ) : 0 ) ); ?></div>
+				</div>
+				<div class="wpi-o-kpi">
+					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Scope', 'site-internals' ); ?></div>
+					<div class="wpi-o-kpi-val wpi-o-kpi-val-text"><?php echo esc_html( $scope_short ); ?></div>
+				</div>
+				<div class="wpi-o-kpi">
+					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Revisions Cap', 'site-internals' ); ?></div>
+					<div class="wpi-o-kpi-val"><?php echo esc_html( $revisions_val ); ?></div>
+				</div>
+				<div class="wpi-o-kpi">
+					<div class="wpi-o-kpi-label"><?php esc_html_e( 'Autosave', 'site-internals' ); ?></div>
+					<div class="wpi-o-kpi-val"><?php if ( '' !== $autosave_val ) : ?><?php echo esc_html( $autosave_val ); ?><small>s</small><?php else : ?><?php esc_html_e( 'Default', 'site-internals' ); ?><?php endif; ?></div>
+				</div>
+			</div>
 
-            <?php if ( ! $allowed ) : ?>
-                <p class="wpi-o-card" style="padding:1rem;"><?php esc_html_e( 'These controls require a permitted administrator on a single-site installation.', 'site-internals' ); ?></p>
-                <?php
+			<?php if ( ! $allowed ) : ?>
+				<p class="wpi-o-card" style="padding:1rem;"><?php esc_html_e( 'These controls require a permitted administrator on a single-site installation.', 'site-internals' ); ?></p>
+				<?php
 				return;
 			endif;
 			?>
 
-            <?php if ( $rules && ( ! $active || ( Policy::needs_page( $section, $rules ) && ! Policy::page_valid( $config ) ) ) ) : ?>
-                <p data-opt-state class="wpi-o-notice"><?php esc_html_e( 'Some configured rules are paused or their site/page has changed. Review the configuration and use Resume to apply it again.', 'site-internals' ); ?></p>
-            <?php endif; ?>
+			<?php if ( $rules && ( ! $active || ( Policy::needs_page( $section, $rules ) && ! Policy::page_valid( $config ) ) ) ) : ?>
+				<p data-opt-state class="wpi-o-notice"><?php esc_html_e( 'Some configured rules are paused or their site/page has changed. Review the configuration and use Resume to apply it again.', 'site-internals' ); ?></p>
+			<?php endif; ?>
 
-            <div class="wpi-o-card wpi-o-toolbar">
-                <div class="wpi-o-toolbar-left">
-                    <input type="search" class="wpi-o-input wpi-o-search" placeholder="<?php esc_attr_e( 'Filter optimization controls…', 'site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter optimization controls', 'site-internals' ); ?>" data-wpi-o-search>
-                    <div class="wpi-o-seg" role="group" aria-label="<?php esc_attr_e( 'Filter controls', 'site-internals' ); ?>">
-                        <button type="button" data-wpi-o-filter="all" aria-pressed="true"><?php esc_html_e( 'All', 'site-internals' ); ?></button>
-                        <button type="button" data-wpi-o-filter="on" aria-pressed="false"><?php esc_html_e( 'Enabled', 'site-internals' ); ?></button>
-                        <button type="button" data-wpi-o-filter="off" aria-pressed="false"><?php esc_html_e( 'Off', 'site-internals' ); ?></button>
-                        <button type="button" data-wpi-o-filter="public" aria-pressed="false"><?php esc_html_e( 'Public', 'site-internals' ); ?></button>
-                        <button type="button" data-wpi-o-filter="admin" aria-pressed="false"><?php esc_html_e( 'Editor & Admin', 'site-internals' ); ?></button>
-                    </div>
-                </div>
-                <p data-opt-autosave-status role="status" aria-live="polite" class="wpi-o-save-status"><?php esc_html_e( 'Automatic saving requires JavaScript.', 'site-internals' ); ?></p>
-            </div>
+			<div class="wpi-o-card wpi-o-toolbar">
+				<div class="wpi-o-toolbar-left">
+					<input type="search" class="wpi-o-input wpi-o-search" placeholder="<?php esc_attr_e( 'Filter optimization controls…', 'site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter optimization controls', 'site-internals' ); ?>" data-wpi-o-search>
+					<div class="wpi-o-seg" role="group" aria-label="<?php esc_attr_e( 'Filter controls', 'site-internals' ); ?>">
+						<button type="button" data-wpi-o-filter="all" aria-pressed="true"><?php esc_html_e( 'All', 'site-internals' ); ?></button>
+						<button type="button" data-wpi-o-filter="on" aria-pressed="false"><?php esc_html_e( 'Enabled', 'site-internals' ); ?></button>
+						<button type="button" data-wpi-o-filter="off" aria-pressed="false"><?php esc_html_e( 'Off', 'site-internals' ); ?></button>
+						<button type="button" data-wpi-o-filter="public" aria-pressed="false"><?php esc_html_e( 'Public', 'site-internals' ); ?></button>
+						<button type="button" data-wpi-o-filter="admin" aria-pressed="false"><?php esc_html_e( 'Editor & Admin', 'site-internals' ); ?></button>
+					</div>
+				</div>
+				<p data-opt-autosave-status role="status" aria-live="polite" class="wpi-o-save-status"><?php esc_html_e( 'Automatic saving requires JavaScript.', 'site-internals' ); ?></p>
+			</div>
 
-            <form method="post" class="wpi-opt-form wpi-o-form" data-policy-nonce="<?php echo esc_attr( wp_create_nonce( 'wpi_opt_resources' ) ); ?>" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                <?php self::fields( $all, $section ); ?>
-                <?php OptimizationScopeView::render( 'wpi_policy_', $config, 'core' === $section ); ?>
+			<form method="post" class="wpi-opt-form wpi-o-form" data-policy-nonce="<?php echo esc_attr( wp_create_nonce( 'wpi_opt_resources' ) ); ?>" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php self::fields( $all, $section ); ?>
+				<?php OptimizationScopeView::render( 'wpi_policy_', $config, 'core' === $section ); ?>
 
-                <div class="wpi-o-grid wpi-o-cols-head" aria-hidden="true">
-                    <span class="wpi-o-col-label"><?php esc_html_e( 'Control group / setting', 'site-internals' ); ?></span>
-                    <span class="wpi-o-col-label"><?php esc_html_e( 'Scope', 'site-internals' ); ?></span>
-                    <span class="wpi-o-col-label"><?php esc_html_e( 'Value', 'site-internals' ); ?></span>
-                    <span class="wpi-o-col-label"><?php esc_html_e( 'Status', 'site-internals' ); ?></span>
-                </div>
+				<div class="wpi-o-grid wpi-o-cols-head" aria-hidden="true">
+					<span class="wpi-o-col-label"><?php esc_html_e( 'Control group / setting', 'site-internals' ); ?></span>
+					<span class="wpi-o-col-label"><?php esc_html_e( 'Scope', 'site-internals' ); ?></span>
+					<span class="wpi-o-col-label"><?php esc_html_e( 'Value', 'site-internals' ); ?></span>
+					<span class="wpi-o-col-label"><?php esc_html_e( 'Status', 'site-internals' ); ?></span>
+				</div>
 
-                <?php
+				<?php
 				$index = 0;
 				foreach ( self::catalogue() as $heading => $items ) :
 					++$index;
@@ -329,30 +327,30 @@ final class OptimizationPolicyView {
 					$group_pct    = $group_total > 0 ? (int) round( ( $group_on / $group_total ) * 100 ) : 0;
 					$group_all_on = $group_on === $group_total;
 					?>
-                    <details class="wpi-o-accordion wpi-o-group">
-                        <summary class="wpi-o-group-head">
-                            <span class="wpi-o-group-main">
-                                <span class="wpi-o-caret" aria-hidden="true">▸</span>
-                                <span class="wpi-o-group-copy">
-                                    <span class="wpi-o-group-title">
-                                        <strong><?php echo esc_html( $heading ); ?></strong>
-                                        <span class="wpi-o-badge" data-tone="<?php echo $group_all_on ? 'success' : 'muted'; ?>" data-wpi-o-group-badge>
-                                            <?php
+					<details class="wpi-o-accordion wpi-o-group">
+						<summary class="wpi-o-group-head">
+							<span class="wpi-o-group-main">
+								<span class="wpi-o-caret" aria-hidden="true">▸</span>
+								<span class="wpi-o-group-copy">
+									<span class="wpi-o-group-title">
+										<strong><?php echo esc_html( $heading ); ?></strong>
+										<span class="wpi-o-badge" data-tone="<?php echo $group_all_on ? 'success' : 'muted'; ?>" data-wpi-o-group-badge>
+											<?php
 											/* translators: 1: enabled controls in group, 2: total controls in group. */
 											echo esc_html( sprintf( __( '%1$d / %2$d on', 'site-internals' ), $group_on, $group_total ) );
 											?>
-                                        </span>
-                                    </span>
-                                    <span class="wpi-o-group-desc"><?php echo esc_html( self::group_subtitle( $index ) ); ?></span>
-                                </span>
-                            </span>
-                            <span class="wpi-o-group-progress" aria-hidden="true">
-                                <span class="wpi-o-meter"><span data-wpi-o-meter-fill style="width:<?php echo esc_attr( (string) $group_pct ); ?>%;"></span></span>
-                                <span class="wpi-o-pct" data-wpi-o-pct><?php echo esc_html( $group_pct . '%' ); ?></span>
-                            </span>
-                        </summary>
-                        <div>
-                        <?php
+										</span>
+									</span>
+									<span class="wpi-o-group-desc"><?php echo esc_html( self::group_subtitle( $index ) ); ?></span>
+								</span>
+							</span>
+							<span class="wpi-o-group-progress" aria-hidden="true">
+								<span class="wpi-o-meter"><span data-wpi-o-meter-fill style="width:<?php echo esc_attr( (string) $group_pct ); ?>%;"></span></span>
+								<span class="wpi-o-pct" data-wpi-o-pct><?php echo esc_html( $group_pct . '%' ); ?></span>
+							</span>
+						</summary>
+						<div>
+						<?php
 						foreach ( $items as $id => $item ) :
 							$on          = isset( $rules[ $id ] );
 							$choices     = Policy::choices( $id );
@@ -360,65 +358,65 @@ final class OptimizationPolicyView {
 							$scope_slug  = $is_admin ? 'admin' : 'public';
 							$scope_label = $is_admin ? __( 'Editor & Admin', 'site-internals' ) : __( 'Public', 'site-internals' );
 							?>
-                            <div class="wpi-o-grid wpi-o-row" data-policy-row="<?php echo esc_attr( $id ); ?>" data-wpi-o-row data-o-name="<?php echo esc_attr( strtolower( $item[0] ) ); ?>" data-o-desc="<?php echo esc_attr( strtolower( $item[1] ) ); ?>" data-o-scope="<?php echo esc_attr( $scope_slug ); ?>" data-o-on="<?php echo $on ? '1' : '0'; ?>">
-                                <div class="wpi-o-row-copy">
-                                    <label class="wpi-o-name" for="wpi-policy-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[0] ); ?></label>
-                                    <p id="wpi-policy-help-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[1] ); ?></p>
-                                </div>
-                                <div class="wpi-o-scope-text"><?php echo esc_html( $scope_label ); ?></div>
-                                <div class="wpi-o-value-cell">
-                                    <?php if ( $choices ) : ?>
-                                        <label><span class="screen-reader-text"><?php echo esc_html( $item[0] ); ?></span><select class="wpi-o-select" name="wpi_policy_value[<?php echo esc_attr( $id ); ?>]">
-                                        <?php foreach ( $choices as $choice ) : ?>
-                                            <option value="<?php echo esc_attr( $choice ); ?>" <?php selected( $rules[ $id ] ?? $choices[0], $choice ); ?>>
-                                            <?php
+							<div class="wpi-o-grid wpi-o-row" data-policy-row="<?php echo esc_attr( $id ); ?>" data-wpi-o-row data-o-name="<?php echo esc_attr( strtolower( $item[0] ) ); ?>" data-o-desc="<?php echo esc_attr( strtolower( $item[1] ) ); ?>" data-o-scope="<?php echo esc_attr( $scope_slug ); ?>" data-o-on="<?php echo $on ? '1' : '0'; ?>">
+								<div class="wpi-o-row-copy">
+									<label class="wpi-o-name" for="wpi-policy-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[0] ); ?></label>
+									<p id="wpi-policy-help-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[1] ); ?></p>
+								</div>
+								<div class="wpi-o-scope-text"><?php echo esc_html( $scope_label ); ?></div>
+								<div class="wpi-o-value-cell">
+									<?php if ( $choices ) : ?>
+										<label><span class="screen-reader-text"><?php echo esc_html( $item[0] ); ?></span><select class="wpi-o-select" name="wpi_policy_value[<?php echo esc_attr( $id ); ?>]">
+										<?php foreach ( $choices as $choice ) : ?>
+											<option value="<?php echo esc_attr( $choice ); ?>" <?php selected( $rules[ $id ] ?? $choices[0], $choice ); ?>>
+											<?php
 											echo esc_html(
 												'revisions' === $id
 													? sprintf( /* translators: Number of retained post revisions. */ __( '%s revisions', 'site-internals' ), $choice )
 													: sprintf( /* translators: Interval in seconds. */ __( '%s seconds', 'site-internals' ), $choice )
 											);
 											?>
-                                            </option>
-                                        <?php endforeach; ?>
-                                        </select></label>
-                                    <?php else : ?>
-                                        <span class="wpi-o-value-default"><?php esc_html_e( 'Default hook', 'site-internals' ); ?></span>
-                                    <?php endif; ?>
-                                </div>
-                                <div class="wpi-o-switch-cell">
-                                    <label class="wpi-opt-toggle"><input role="switch" <?php if ( Policy::needs_page( $section, array( $id => '1' ) ) ) :
+											</option>
+										<?php endforeach; ?>
+										</select></label>
+									<?php else : ?>
+										<span class="wpi-o-value-default"><?php esc_html_e( 'Default hook', 'site-internals' ); ?></span>
+									<?php endif; ?>
+								</div>
+								<div class="wpi-o-switch-cell">
+									<label class="wpi-opt-toggle"><input role="switch" <?php if ( Policy::needs_page( $section, array( $id => '1' ) ) ) :
 										?>data-opt-scope-required<?php endif; ?> type="checkbox" id="wpi-policy-<?php echo esc_attr( $id ); ?>" name="wpi_policy_enabled[<?php echo esc_attr( $id ); ?>]" value="1" aria-describedby="wpi-policy-help-<?php echo esc_attr( $id ); ?>"<?php checked( $on ); ?>><span class="wpi-opt-switch" aria-hidden="true"></span><span class="wpi-opt-toggle-off"><?php esc_html_e( 'Off', 'site-internals' ); ?></span><span class="wpi-opt-toggle-on"><?php esc_html_e( 'On', 'site-internals' ); ?></span></label>
-                                    <span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                        </div>
-                    </details>
-                <?php endforeach; ?>
-                <p class="wpi-o-card wpi-o-empty" data-wpi-o-empty hidden><?php esc_html_e( 'No optimization controls match your filters.', 'site-internals' ); ?></p>
-            </form>
+									<span data-opt-switch-status role="status" aria-live="polite" class="wpi-opt-switch-status"></span>
+								</div>
+							</div>
+						<?php endforeach; ?>
+						</div>
+					</details>
+				<?php endforeach; ?>
+				<p class="wpi-o-card wpi-o-empty" data-wpi-o-empty hidden><?php esc_html_e( 'No optimization controls match your filters.', 'site-internals' ); ?></p>
+			</form>
 
-            <details class="wpi-o-card wpi-o-guide">
-                <summary>
-                    <span style="display:inline-flex;align-items:center;gap:.5rem;"><span class="wpi-o-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Cache & safety notes', 'site-internals' ); ?></span>
-                    <span style="font-weight:400;"><?php esc_html_e( 'Native WordPress filters only', 'site-internals' ); ?></span>
-                </summary>
-                <div class="wpi-o-guide-grid">
-                    <div>
-                        <strong><?php esc_html_e( 'Reversible controls', 'site-internals' ); ?></strong>
-                        <p><?php esc_html_e( 'Use Pause optimization to suspend rules temporarily without losing choices, or Restore defaults to turn everything off cleanly. Previously deleted post revisions cannot be restored.', 'site-internals' ); ?></p>
-                    </div>
-                    <div>
-                        <strong><?php esc_html_e( 'Page cache clearing', 'site-internals' ); ?></strong>
-                        <p><?php esc_html_e( 'After changing frontend asset rules, clear any page or object cache manually so anonymous visitors receive updated markup.', 'site-internals' ); ?></p>
-                    </div>
-                    <div>
-                        <strong><?php esc_html_e( 'Compatibility checks', 'site-internals' ); ?></strong>
-                        <p><?php esc_html_e( 'Embeds, jQuery Migrate, and Global block styles automatically step aside when dependencies or classic-theme conditions are not met.', 'site-internals' ); ?></p>
-                    </div>
-                </div>
-            </details>
-        </section>
-        <?php
+			<details class="wpi-o-card wpi-o-guide">
+				<summary>
+					<span style="display:inline-flex;align-items:center;gap:.5rem;"><span class="wpi-o-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Cache & safety notes', 'site-internals' ); ?></span>
+					<span style="font-weight:400;"><?php esc_html_e( 'Native WordPress filters only', 'site-internals' ); ?></span>
+				</summary>
+				<div class="wpi-o-guide-grid">
+					<div>
+						<strong><?php esc_html_e( 'Reversible controls', 'site-internals' ); ?></strong>
+						<p><?php esc_html_e( 'Use Pause optimization to suspend rules temporarily without losing choices, or Restore defaults to turn everything off cleanly. Previously deleted post revisions cannot be restored.', 'site-internals' ); ?></p>
+					</div>
+					<div>
+						<strong><?php esc_html_e( 'Page cache clearing', 'site-internals' ); ?></strong>
+						<p><?php esc_html_e( 'After changing frontend asset rules, clear any page or object cache manually so anonymous visitors receive updated markup.', 'site-internals' ); ?></p>
+					</div>
+					<div>
+						<strong><?php esc_html_e( 'Compatibility checks', 'site-internals' ); ?></strong>
+						<p><?php esc_html_e( 'Embeds, jQuery Migrate, and Global block styles automatically step aside when dependencies or classic-theme conditions are not met.', 'site-internals' ); ?></p>
+					</div>
+				</div>
+			</details>
+		</section>
+		<?php
 	}
 }
