@@ -198,7 +198,7 @@ return self::normalize( get_option( self::OPTION,array() ) );}
         $previous=$wpdb->suppress_errors( true );
         try {
 $raw=self::fresh( self::OPTION );
-return is_array( $raw )?self::normalize( $raw ):self::read();} finally {
+return is_array( $raw ) ? self::normalize( $raw ) : ( '' !== $wpdb->last_error ? self::read() : self::blank() );} finally {
 $wpdb->suppress_errors( $previous );}
     }
     /**
@@ -208,6 +208,7 @@ $wpdb->suppress_errors( $previous );}
      * @return string
      */
     public static function revision(array $state): string {
+        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing exact revision digest used by the autosave concurrency contract.
 return hash( 'sha256',serialize( $state ) );}
     /**
      * Valid.
@@ -460,11 +461,14 @@ return null;
             return $work();
         } catch (\Throwable $error) {
 return null;} finally {
-            if ($held) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the advisory lock on this same connection, never from cache.
-                $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)',$name ) );
+            try {
+                if ($held) {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the advisory lock on this same connection, never from cache.
+                    $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)',$name ) );
+                }
+            } finally {
+                $wpdb->suppress_errors( $previous );
             }
-            $wpdb->suppress_errors( $previous );
         }
     }
     /**
@@ -485,7 +489,48 @@ return null;
         if ('' !== $wpdb->last_error) {
 return null;
         }
-        return null === $raw?array():maybe_unserialize( $raw );
+        if ( null === $raw ) {
+            return array();
+        }
+        // Both allowlisted options are arrays owned by this plugin. Do not
+        // instantiate classes while confirming the raw database value.
+        if ( ! is_string( $raw ) || 0 !== strpos( $raw, 'a:' ) ) {
+            return null;
+        }
+        try {
+            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress option format, but object hydration must remain disabled for this exact raw read.
+            $value = @unserialize( $raw, array( 'allowed_classes' => false, 'max_depth' => 16 ) );
+            if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {
+                return null;
+            }
+            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the exact canonical WordPress array representation; reject trailing or duplicate entries.
+            return serialize( $value ) === $raw ? $value : null;
+        } catch ( \Throwable $error ) {
+            return null;
+        }
+    }
+
+    /**
+     * Validate the plugin-owned option's scalar/array shape, including cycles.
+     *
+     * @param array $value Stored array.
+     * @param int   $depth Current nesting depth.
+     * @return bool
+     */
+    private static function primitive_option( array $value, int $depth ): bool {
+        if ( $depth >= 16 ) {
+            return false;
+        }
+        foreach ( $value as $item ) {
+            if ( is_array( $item ) ) {
+                if ( ! self::primitive_option( $item, $depth + 1 ) ) {
+                    return false;
+                }
+            } elseif ( null !== $item && ! is_scalar( $item ) ) {
+                return false;
+            }
+        }
+        return true;
     }
     /**
      * Write.

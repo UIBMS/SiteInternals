@@ -90,13 +90,55 @@ return null;
      */
     private static function read(string $path): ?string
     {
-        clearstatcache( true,$path );
-        if (is_link( $path )||!is_file( $path )||realpath( $path )!==$path||!is_readable( $path )||filesize( $path )>self::MAX) {
-return null;
+        clearstatcache( true, $path );
+        // A missing, restricted, replaced or nonregular path is not a valid
+        // configuration snapshot. Keep absolute paths out of PHP warnings.
+        $before = @lstat( $path );
+        if ( ! is_array( $before ) || 0100000 !== ( $before['mode'] & 0170000 ) ||
+            $before['size'] < 0 || $before['size'] > self::MAX || @realpath( $path ) !== $path ) {
+            return null;
         }
-        $raw=@file_get_contents( $path,false,null,0,self::MAX+1 );
-        return is_string( $raw )&&strlen( $raw )<=self::MAX&&strpos( $raw,"\0" )===false?$raw:null;
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Native bounded descriptor read verifies file identity; WP_Filesystem cannot provide this contract.
+        $handle = @fopen( $path, 'rb' );
+        if ( false === $handle ) {
+            return null;
+        }
+        try {
+            if ( ! self::same_snapshot( $before, @fstat( $handle ) ) ) {
+                return null;
+            }
+            $raw = @stream_get_contents( $handle, self::MAX + 1 );
+            clearstatcache( true, $path );
+            if ( ! is_string( $raw ) || strlen( $raw ) !== $before['size'] || strpos( $raw, "\0" ) !== false ||
+                ! self::same_snapshot( $before, @fstat( $handle ) ) ||
+                ! self::same_snapshot( $before, @lstat( $path ) ) || @realpath( $path ) !== $path ) {
+                return null;
+            }
+            return $raw;
+        } finally {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close only the verified configuration descriptor.
+            @fclose( $handle );
+        }
     }
+    /**
+     * Compare identity and metadata without following a changed pathname.
+     *
+     * @param array       $before Original lstat result.
+     * @param array|false $after Later stat result.
+     * @return bool
+     */
+    private static function same_snapshot( array $before, $after ): bool {
+        if ( ! is_array( $after ) ) {
+            return false;
+        }
+        foreach ( array( 'dev', 'ino', 'mode', 'size', 'mtime', 'ctime', 'uid', 'gid' ) as $key ) {
+            if ( $before[ $key ] !== $after[ $key ] ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Block.
      *
