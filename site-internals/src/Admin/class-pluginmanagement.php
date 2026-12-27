@@ -417,7 +417,7 @@ $pages=$window['pages'];
                     <a class="wpi-plugin-native-link" data-wpi-native href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Open native Plugins', 'site-internals' ); ?><?php $icon( 'external' ); ?></a>
                 </div>
             </header>
-            <div class="wpi-p-card wpi-p-kpis" role="region" aria-label="<?php esc_attr_e( 'Plugin summary', 'site-internals' ); ?>">
+            <div class="wpi-p-kpis" role="region" aria-label="<?php esc_attr_e( 'Plugin summary', 'site-internals' ); ?>">
                 <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Installed', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) count( $plugins ) ); ?></strong></div>
                 <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Active', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $active_count ); ?></strong></div>
                 <div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Rated', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $rated_count ); ?></strong></div>

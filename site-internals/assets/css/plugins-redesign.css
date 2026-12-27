@@ -73,19 +73,25 @@
     box-shadow: var(--wpi-p-shadow);
 }
 
-/* Unified hairline-divided KPI bar */
+/* Separated 6-tile KPI cards (matching Security & Core Optimization) */
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpis {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: .65rem;
     padding: 0;
-    overflow: hidden;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi {
-    padding: .75rem 1rem;
-    border-inline-end: 1px solid var(--wpi-p-hairline);
+    padding: .85rem 1rem;
+    background: var(--wpi-panel);
+    border: 1px solid var(--wpi-p-hairline);
+    border-radius: 0px;
+    box-shadow: var(--wpi-p-shadow);
     min-inline-size: 0;
 }
-#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi:last-child { border-inline-end: 0; }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi-label {
     font-size: .68rem;
     font-weight: 600;
@@ -1336,13 +1342,9 @@
 
 @media (max-width: 960px) {
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi:nth-child(3) { border-inline-end: 0; }
-    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi:nth-child(-n+3) { border-block-end: 1px solid var(--wpi-p-hairline); }
 }
 @media (max-width: 720px) {
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi:nth-child(2n) { border-inline-end: 0; }
-    #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-kpi:nth-child(-n+4) { border-block-end: 1px solid var(--wpi-p-hairline); }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-cols-head { display: none; }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-plugin-summary-layout { grid-template-columns: minmax(0, 1fr) auto !important; }
     #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-state,
