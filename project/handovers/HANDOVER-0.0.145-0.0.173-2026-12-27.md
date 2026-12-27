@@ -1,7 +1,7 @@
 # HANDOVER-0.0.145-0.0.173 — Inspector Model 4.0/4.1, UIBMS Redesign Series & Plugin Check Remediation
 
 - Started / last verified (UTC): 2026-12-27
-- Batch state: Merged candidate / ready for `btcy.eu` v0.0.173 deployment verification (see [STATUS](../STATUS.md) for final live verification stamp)
+- Batch state: Live verified on `btcy.eu` (`v0.0.173`, Plugin Check: 0 errors, 0 warnings)
 - Approved scope / owner decision reference: Owner-directed sequence covering Plugin Inspector fairness & engine hardening, Plugins / WordPress Security / Core Optimization UIBMS redesigns, mobile responsiveness, findings usability, `phpcs:ignore` rationale display, and remediation of the 2026-12-27 WordPress Plugin Check report
 - Related permanent principles: [PRINCIPLES.md](../PRINCIPLES.md) (PHP 7.4+ compatibility, native WordPress APIs, UIBMS design tokens, transparent static-analysis claims, LF-safe bundled engine integrity)
 - Repository / branch / base: `UIBMS/SiteInternals` — `main` (`a6ea973`) + `batch/phpcs-justifications-170` (`4700361` + v0.0.173)
@@ -75,8 +75,9 @@ Version bumped to `0.0.173` in `site-internals/site-internals.php`, `site-intern
 | Scoring proof | `tests/inspector-scoring-proof.php` (PHP 7.4.33) | PASS (weights, arithmetic, grade boundaries, coverage, N/A compat, security caps, history, classification) |
 | Inspector UI JS proofs | `tests/plugin-inspector-ui.js`, `tests/plugin-inspector-progressive-ui.js` | PASS (paging, filters, safe text rendering, progressive AJAX batches with 13,411 findings) |
 | Runtime PCP fix check | `verify_pcp_173.php` (PHP 7.4.33) | PASS (`vendor_match=true`, `exact=50 prefixes=26 categories=7`, zero `%[sdf]` literals) |
-| Merge to `main` | Pending next step (recorded in [STATUS](../STATUS.md) once pushed) | Pending |
-| LF-safe ZIP & `btcy.eu` deploy | `git -c core.autocrlf=false archive --format=zip ... main site-internals` | Pending |
+| Merge to `main` | `940b96bbb1450e4faf69e75444785798f67bda42` (`origin/main`) | Merged & pushed (`a6ea973..940b96b`) |
+| LF-safe ZIP & `btcy.eu` deploy | `site-internals-0.0.173.zip` (`2,284,321` bytes, SHA-256 `BAC37F35CF8F88D7D81268B15C839A02FD7B0805DE91DE167D92C6071D323E4D`), verified `2026-12-27T08:20Z` | PASS — active `v0.0.173` on Plugins & Core Optimization, 0 PHP notices / 0 JS console errors |
+| Live WordPress Plugin Check (`v2.2.0`) | All 5 categories (`General`, `Plugin Repo`, `Security`, `Performance`, `Accessibility`), Errors + Warnings | PASS — `"Checks complete. No errors found."` (0 errors, 0 warnings across 41 check requests) |
 
 ## Packaging & Environment Notes
 - Always build plugin ZIP archives on Windows with `git -c core.autocrlf=false archive --format=zip --output=... main site-internals` so `inspector-engine/upstream/` retains LF line endings and passes `NativeStandards::verify_tree()`.
@@ -88,7 +89,7 @@ Version bumped to `0.0.173` in `site-internals/site-internals.php`, `site-intern
 - **Hydrated syntax label**: `Quality & Inspector` shows `"PHP syntax: passed on the installed PHP version"` when hydrated rather than the concise `"Passed"` label.
 - **Branch hygiene**: `demo/btcy-eu` branch on GitHub remains at `v0.0.145` (subsequent demo updates were deployed via browser ZIP upload).
 - **Security roadmap (deferred by owner until fixes/redesigns completed)**: Top 6 native hardening additions and step-by-step design of the **UIBMS Simple Firewall**.
-- **Owner live Plugin Check recheck**: Re-run the official WordPress Plugin Check plugin against `v0.0.173` on `btcy.eu` to confirm 0 errors / 0 warnings across all 4 previously flagged files.
+- **Owner live Plugin Check recheck**: Completed on `btcy.eu` (`Plugin Check v2.2.0`, `2026-12-27`): `"Checks complete. No errors found."` (0 errors, 0 warnings).
 - **Longer-term original milestones**: `DIA-09` (Safe remediation engine), `DIA-11` (Public alpha validation), and `MOD-01`–`MOD-08` (Administrator-controlled modularity) remain unchanged on [ROADMAP.md](../ROADMAP.md).
 
 ## Safety and Privacy
