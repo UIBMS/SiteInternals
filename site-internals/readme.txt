@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.173
+Stable tag: 0.0.174
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,7 @@ All Site Internals hardening rules are off by default and limited to single-site
 
 The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate session before relying on the route. Hiding login URLs is not an authentication boundary.
 
-Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The bounded, salted-hash counter fails open on missing address, expired ranges or database lock failure. Shared addresses can affect multiple users. Changing address source disables both limits until explicitly re-enabled.
+Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The limiter reserves attempts before native interactive WordPress login and releases successful attempts. XML-RPC, REST application passwords and third-party forms are outside its scope. It stores short-lived hashed IPv4 or IPv6 network counters in the local WordPress database. Shared addresses and networks can affect multiple users. WordPress handles login normally when the trusted address or counter database is unavailable. Changing address source disables both limits until explicitly re-enabled.
 
 For virtual static assets and files/directory controls, the plugin supports a standard HTTPS single-site root installation with a compatible writable existing Apache/LiteSpeed .htaccess. It adds only its own marked block, leaving other directives intact. Explicit activation uses bounded same-origin anonymous requests with temporary synthetic probes and restores the previous rule block when verification fails. No core files or stored URLs are changed. Each alias has an editable top-level path while disabled. Enable to verify its static-only server mapping; disable before changing the path. Aliases cover eligible native asset URLs with approved extensions only; native URLs stay available. There is no PHP asset proxy or original-URL redirect. These mappings are not access-control boundaries. Custom locations, symlinks, CDN behavior and server handlers may limit applicability.
 
@@ -50,10 +50,11 @@ Directory indexes, common executable upload requests and a bounded set of sensit
 
 == External services ==
 
-The following services are used only by the relevant authorized diagnostic or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
+The following services are used only by the relevant authorized diagnostic, security configuration or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
 
 * WordPress.org: core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
 * WPVulnerability: authorized core and identified public plugin/theme advisory checks request the relevant core version or public component slug at https://www.wpvulnerability.net/. See https://www.wpvulnerability.com/license/ and https://www.wpvulnerability.com/privacy/.
+* Cloudflare: explicitly selecting or refreshing Cloudflare mode fetches the public edge ranges from https://api.cloudflare.com/client/v4/ips. No visitor address is sent by this request. See https://www.cloudflare.com/privacypolicy/.
 * NIST National Vulnerability Database (NVD): authorized core advisory checks query https://services.nvd.nist.gov/rest/json/cves/2.0 using the WordPress version and bounded result pagination. See https://nvd.nist.gov/developers/vulnerabilities and https://www.nist.gov/privacy. This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
 The frontend inspection requests a selected public URL on the same site, and optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
@@ -69,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.174 =
+* Harden native interactive login limits with atomic per-client reservations and clarify authentication coverage and Cloudflare range expiry.
 
 = 0.0.153 =
 * Align all four remaining Plugins tabs (Vulnerabilities, Findings, Asset Path, Controls & Updates) pixel-for-pixel to the UIBMS mockup: auto-opened flat Vulnerabilities panel with sharp badges and primary Check button, clean Findings toolbar and hairline table, flat Asset Path panel with explicit Save button and URL preview, unified Controls & Updates rows with tight Package metadata, and sharp 0px UIBMS switches.

@@ -78,6 +78,9 @@ jobs:
           --health-timeout=5s
           --health-retries=12
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '7.4'
@@ -99,9 +102,10 @@ jobs:
           wp --path="$wp_path" config create --dbname=site_internals_ci --dbuser=site_internals_ci --dbpass=disposable-ci-wordpress --dbhost="127.0.0.1:$DB_PORT" --skip-check
           wp --path="$wp_path" config set DISABLE_WP_CRON true --raw
           wp --path="$wp_path" config set AUTOMATIC_UPDATER_DISABLED true --raw
-          wp --path="$wp_path" core install --url=http://localhost --title='Site Internals CI' --admin_user=fixture_admin --admin_password=disposable-ci-admin --admin_email=fixture@example.invalid --skip-email
+          wp --path="$wp_path" core install --url=https://localhost --title='Site Internals CI' --admin_user=fixture_admin --admin_password=disposable-ci-admin --admin_email=fixture@example.invalid --skip-email
           wp --path="$wp_path" plugin install "$PWD"/dist/site-internals-*.zip --activate
           wp --path="$wp_path" plugin is-active site-internals
           wp --path="$wp_path" eval 'if ( ! defined( "UIBMS_WPI_VERSION" ) ) { exit( 1 ); } echo UIBMS_WPI_VERSION . PHP_EOL;'
+          bash scripts/ci-login-counter.sh "$wp_path"
           wp --path="$wp_path" plugin deactivate site-internals
           test "$(wp --path="$wp_path" plugin get site-internals --field=status)" = inactive
