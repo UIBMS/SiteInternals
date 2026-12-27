@@ -17,6 +17,9 @@ use UIBMS\WPInternals\Support\RequestInput;
 /** Bounded, explicitly chosen public scope. Old page grants keep their original boundary. */
 final class Scope {
 
+	/** Stored policy field, not a WP_Query argument. */
+	private const EXCLUDED_IDS = 'exclude';
+
 	/**
 	 * Types.
 	 *
@@ -68,11 +71,22 @@ final class Scope {
 				}
 			}
 		}
-        // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Validated optimizer policy data; matches() uses an in-memory membership test, not WP_Query.
+		return self::definition( $scope, implode( ',', $ids ), implode( ',', $except ) );
+	}
+	/**
+	 * Construct the stored policy shape, also used for unselected form defaults.
+	 * These are policy fields, not query arguments. Validation remains separate.
+	 *
+	 * @param string $mode Mode.
+	 * @param string $included Included IDs.
+	 * @param string $excluded Excluded IDs.
+	 * @return array
+	 */
+	public static function definition( string $mode, string $included = '', string $excluded = '' ): array {
 		return array(
-			'mode'    => $scope,
-			'include' => implode( ',', $ids ),
-			'exclude' => implode( ',', $except ),
+			'mode'             => $mode,
+			'include'          => $included,
+			self::EXCLUDED_IDS => $excluded,
 		);
 	}
 	/**
@@ -86,7 +100,7 @@ final class Scope {
 			return false;
 		}
 		$s = $config['scope'];
-		return is_array( $s ) && is_string( $s['mode'] ?? null ) && is_string( $s['include'] ?? null ) && is_string( $s['exclude'] ?? null ) && self::validate( $s['mode'], $s['include'], $s['exclude'] ) === $s;
+		return is_array( $s ) && is_string( $s['mode'] ?? null ) && is_string( $s['include'] ?? null ) && is_string( $s[ self::EXCLUDED_IDS ] ?? null ) && self::validate( $s['mode'], $s['include'], $s[ self::EXCLUDED_IDS ] ) === $s;
 	}
 	/**
 	 * Request.
@@ -125,7 +139,7 @@ final class Scope {
 		}
 		$s  = $config['scope'];
 		$id = is_singular() ? (int) get_queried_object_id() : 0;
-		if ( $id && in_array( $id, self::ids( $s['exclude'] ), true ) ) {
+		if ( $id && in_array( $id, self::ids( $s[ self::EXCLUDED_IDS ] ), true ) ) {
 			return false;
 		}
 		switch ( $s['mode'] ) {

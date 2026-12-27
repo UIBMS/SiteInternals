@@ -31,28 +31,11 @@ final class NativeStandards {
 		'WordPressVIPMinimum.Performance.LowExpiryCacheTime',
 	);
 	/**
-	 * Third-party vendor directory names aligned with plugin-review.xml exclusions.
-	 *
-	 * @var string[]
+	 * Match complete third-party directory segments, aligned with plugin-review.xml.
+	 * This is a path classifier only, including the directory name of a third-party
+	 * update checker; it never loads or executes that library.
 	 */
-	public const VENDOR_DIRS = array(
-		'vendor',
-		'vendors',
-		'node_modules',
-		'tgm-plugin-activation',
-		'freemius',
-		'dompdf',
-		'cmb2',
-		'redux-framework',
-		'cherry-framework',
-		'titan-framework',
-		'guzzlehttp',
-		// Third-party folder exclusion only; Site Internals does not bundle an updater.
-		'plugin-update-checker',
-		'composer_directory',
-		'action-scheduler',
-		'phpseclib',
-	);
+	private const VENDOR_PATH_PATTERN = '~(?:^|/)(?:vendor|vendors|node_modules|tgm-plugin-activation|freemius|dompdf|cmb2|redux-framework|cherry-framework|titan-framework|guzzlehttp|plugin-update-checker|composer_directory|action-scheduler|phpseclib)/~';
 	// Cosmetic-only formatting sniffs, excluded from the administrator's quality assessment.
 	public const COSMETIC = array(
 		'NormalizedArrays.Arrays.ArrayBraceSpacing',
@@ -314,14 +297,7 @@ final class NativeStandards {
 	 * @return bool
 	 */
 	public static function is_vendor_path( string $relative ): bool {
-		$segments = explode( '/', strtolower( str_replace( '\\', '/', $relative ) ) );
-		array_pop( $segments );
-		foreach ( $segments as $segment ) {
-			if ( in_array( $segment, self::VENDOR_DIRS, true ) ) {
-				return true;
-			}
-		}
-		return false;
+		return 1 === preg_match( self::VENDOR_PATH_PATTERN, strtolower( str_replace( '\\', '/', $relative ) ) );
 	}
 
 	/**

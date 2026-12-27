@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.192
+Stable tag: 0.0.193
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.193 =
+* Corrected translated DOM-depth placeholders and made the Inspector path classifier and optimizer scope construction explicit; no updater, query changes, or scope migration.
 
 = 0.0.192 =
 * Bound inline code preview boxes strictly inside the Asset Inventory table (`max-inline-size: 0` on detail cell, `overflow: hidden` on preview wrapper), wrapped code by default (`white-space: pre-wrap; word-break: break-word;`), and removed the redundant Wrap button so unformatted minified blocks never break layout.

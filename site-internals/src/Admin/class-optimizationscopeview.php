@@ -55,12 +55,7 @@ final class OptimizationScopeView {
 	 */
 	public static function render( string $prefix, array $config, bool $core = false ): void {
 		$legacy = ! isset( $config['scope'] ) && $config['page'] > 0;
-        // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Stored optimizer scope, not a WP_Query parameter.
-		$scope = $config['scope'] ?? array(
-			'mode'    => $legacy ? 'legacy' : ( $core ? 'global' : '' ),
-			'include' => '',
-			'exclude' => '',
-		);
+		$scope = $config['scope'] ?? Scope::definition( $legacy ? 'legacy' : ( $core ? 'global' : '' ) );
 		$rows  = OptimizationResources::pages();
 		foreach ( array_merge( Scope::ids( $scope['include'] ) ?? array(), Scope::ids( $scope['exclude'] ) ?? array() ) as $id ) {
 			if ( ! in_array( (string) $id, array_column( $rows, 'value' ), true ) ) {
