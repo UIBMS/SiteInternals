@@ -14,10 +14,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** One explicitly requested anonymous public document; never load on public requests. */
 final class Frontend {
 
-	const BODY_LIMIT = 524288;
-	const ROW_LIMIT  = 160;
-	const PAGE_LIMIT = 50;
-	const GZIP_LIMIT = 1048576;
+	const BODY_LIMIT    = 524288;
+	const ROW_LIMIT     = 160;
+	const PAGE_LIMIT    = 50;
+	const GZIP_LIMIT    = 1048576;
+	const PREVIEW_LIMIT = 8192;
 
 	/**
 	 * Data/metadata script types that are not executable JavaScript.
@@ -983,6 +984,11 @@ final class Frontend {
 
 			if ( 'inline' === $asset['source'] ) {
 				$asset['identity'] = self::inline_identity( $node, 'stylesheet' === $kind ? 'stylesheet' : 'script', $handle );
+				$raw_text          = (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				$preview_str       = function_exists( 'mb_strcut' ) ? mb_strcut( $raw_text, 0, self::PREVIEW_LIMIT, 'UTF-8' ) : substr( $raw_text, 0, self::PREVIEW_LIMIT );
+				$asset['preview']  = trim( $preview_str );
+				$asset['preview_truncated'] = strlen( $raw_text ) > self::PREVIEW_LIMIT;
+				$asset['preview_lang']      = 'stylesheet' === $kind ? 'css' : ( 'data' === $kind ? 'json' : 'js' );
 			}
 			$rows[] = array_merge(
 				$asset,

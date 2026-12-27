@@ -789,6 +789,88 @@
 	overflow-wrap: anywhere;
 }
 
+/* Inline code preview (matches Core Developer details viewer) */
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-wrap {
+	margin-block-start: 10px;
+	border: 1px solid var(--wpi-f-hairline);
+	background: #fafafa;
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--wpi-f-hairline);
+	background: var(--wpi-f-surface);
+	font-size: 10.5px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--wpi-f-muted);
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-bar-meta {
+	font-weight: 500;
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--wpi-f-quiet);
+	font-variant-numeric: tabular-nums;
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-actions button {
+	padding: 2px 7px;
+	min-block-size: auto;
+	font-size: 10.5px;
+	font-weight: 600;
+	text-transform: none;
+	letter-spacing: 0;
+	border: 1px solid var(--wpi-f-border);
+	background: var(--wpi-f-surface);
+	color: var(--wpi-f-ink);
+	cursor: pointer;
+	border-radius: 0;
+	box-shadow: none;
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-actions button:hover {
+	background: var(--wpi-f-header);
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-actions button[aria-pressed="true"] {
+	background: var(--wpi-f-ink);
+	color: #fff;
+	border-color: var(--wpi-f-ink);
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign pre.wpi-f-code-pre {
+	margin: 0;
+	padding: 10px 12px;
+	font-family: var(--wpi-f-mono);
+	font-size: 11.5px;
+	line-height: 1.55;
+	color: var(--wpi-f-ink);
+	max-height: 220px;
+	overflow: auto;
+	white-space: pre;
+	background: transparent;
+	border: 0;
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign pre.wpi-f-code-pre.is-wrap {
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-code-note {
+	margin-block-start: 8px;
+	font-size: 11.5px;
+	color: var(--wpi-f-quiet);
+}
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-tok-k { color: #2b4c7e; font-weight: 600; }
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-tok-s { color: var(--wpi-f-success); }
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-tok-n { color: #9a5200; }
+#wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-tok-c { color: #7a7a7a; font-style: italic; }
+
 /* Headers & DOM tables */
 #wpi-dashboard[data-wpi-view="frontend"] #wpi-frontend-redesign .wpi-f-hdr-table {
 	width: 100%;

@@ -44,6 +44,92 @@
 		});
 	}
 
+	function highlightCodeNode(pre, raw, lang) {
+		let text = raw;
+		if (lang === 'json') {
+			try {
+				text = JSON.stringify(JSON.parse(raw), null, 2);
+			} catch (_) {}
+		}
+		const frag = document.createDocumentFragment();
+		let re;
+		if (lang === 'json') {
+			re = /("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g;
+		} else if (lang === 'css') {
+			re = /(\/\*[\s\S]*?\*\/|(?:--[a-zA-Z0-9-]+|[a-z-]+)(?=\s*:)|#[0-9a-fA-F]{3,8}\b)/g;
+		} else {
+			re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b(?:const|let|var|for|of|in|if|else|return|function|async|await|new|true|false|null)\b)/g;
+		}
+		let last = 0;
+		let m;
+		while ((m = re.exec(text)) !== null) {
+			if (m.index > last) {
+				frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+			}
+			const tok = m[0];
+			const span = document.createElement('span');
+			if (tok.startsWith('/*') || tok.startsWith('//')) {
+				span.className = 'wpi-f-tok-c';
+			} else if (lang === 'json') {
+				if (tok.startsWith('"')) {
+					span.className = /:$/.test(tok) ? 'wpi-f-tok-k' : 'wpi-f-tok-s';
+				} else if (tok === 'true' || tok === 'false' || tok === 'null') {
+					span.className = 'wpi-f-tok-k';
+				} else {
+					span.className = 'wpi-f-tok-n';
+				}
+			} else if (lang === 'css') {
+				span.className = tok.startsWith('#') ? 'wpi-f-tok-n' : 'wpi-f-tok-k';
+			} else {
+				span.className = (tok.startsWith("'") || tok.startsWith('"')) ? 'wpi-f-tok-s' : 'wpi-f-tok-k';
+			}
+			span.textContent = tok;
+			frag.appendChild(span);
+			last = re.lastIndex;
+		}
+		if (last < text.length) {
+			frag.appendChild(document.createTextNode(text.slice(last)));
+		}
+		pre.textContent = '';
+		pre.appendChild(frag);
+	}
+
+	function initCodePreviews(panel) {
+		panel.querySelectorAll('[data-wpi-f-code]').forEach(function (wrap) {
+			const pre = wrap.querySelector('pre.wpi-f-code-pre');
+			const wrapBtn = wrap.querySelector('[data-wpi-f-wrap]');
+			const copyBtn = wrap.querySelector('[data-wpi-f-copy]');
+			if (!pre) {
+				return;
+			}
+			const raw = pre.textContent || '';
+			highlightCodeNode(pre, raw, wrap.dataset.wpiFCode || 'js');
+			wrap.addEventListener('click', function (e) {
+				e.stopPropagation();
+			});
+			if (wrapBtn) {
+				wrapBtn.addEventListener('click', function () {
+					const on = pre.classList.toggle('is-wrap');
+					wrapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+				});
+			}
+			if (copyBtn) {
+				copyBtn.addEventListener('click', function () {
+					if (!navigator.clipboard || !navigator.clipboard.writeText) {
+						return;
+					}
+					navigator.clipboard.writeText(raw).then(function () {
+						const prev = copyBtn.textContent;
+						copyBtn.textContent = copyBtn.dataset.copied || 'Copied';
+						setTimeout(function () {
+							copyBtn.textContent = prev;
+						}, 1400);
+					}).catch(function () {});
+				});
+			}
+		});
+	}
+
 	function inventory() {
 		const panel = document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-inventory]');
 		const toolbar = panel ? panel.querySelector('[data-frontend-filters]') : null;
@@ -155,6 +241,7 @@
 			applySort();
 			applyFilters();
 		});
+		initCodePreviews(panel);
 		applyFilters();
 	}
 

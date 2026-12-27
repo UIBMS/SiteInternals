@@ -721,6 +721,31 @@ final class FrontendView {
 											<div><dt><?php esc_html_e( 'Placement', 'site-internals' ); ?></dt><dd><?php echo esc_html( $place ); ?></dd></div>
 											<div><dt><?php esc_html_e( 'Size basis', 'site-internals' ); ?></dt><dd><?php echo esc_html( $basis ); ?></dd></div>
 										</dl>
+										<?php
+										$preview      = isset( $row['preview'] ) ? (string) $row['preview'] : '';
+										$preview_lang = isset( $row['preview_lang'] ) ? (string) $row['preview_lang'] : 'js';
+										$is_trunc     = ! empty( $row['preview_truncated'] );
+										if ( 'inline' === $source && '' !== $preview ) :
+											$preview_note = $is_trunc
+												? sprintf( /* translators: %s: total byte size. */ __( 'Showing first 8 KiB of %s total', 'site-internals' ), self::format_bytes( (int) ( $row['bytes'] ?? 0 ) ) )
+												: sprintf( /* translators: %s: total byte size. */ __( 'Full block (%s)', 'site-internals' ), self::format_bytes( (int) ( $row['bytes'] ?? 0 ) ) );
+											?>
+											<div class="wpi-f-code-wrap" data-wpi-f-code="<?php echo esc_attr( $preview_lang ); ?>">
+												<div class="wpi-f-code-bar">
+													<span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+														<span><?php echo esc_html( sprintf( /* translators: %s: language code. */ __( 'Inline code preview (%s)', 'site-internals' ), strtoupper( $preview_lang ) ) ); ?></span>
+														<span class="wpi-f-code-bar-meta"><?php echo esc_html( $preview_note ); ?></span>
+													</span>
+													<span class="wpi-f-code-actions">
+														<button type="button" aria-pressed="false" data-wpi-f-wrap><?php esc_html_e( 'Wrap', 'site-internals' ); ?></button>
+														<button type="button" data-wpi-f-copy data-copied="<?php esc_attr_e( 'Copied', 'site-internals' ); ?>"><?php esc_html_e( 'Copy code', 'site-internals' ); ?></button>
+													</span>
+												</div>
+												<pre class="wpi-f-code-pre"><?php echo esc_html( $preview ); ?></pre>
+											</div>
+										<?php elseif ( 'inline' !== $source ) : ?>
+											<div class="wpi-f-code-note"><?php esc_html_e( 'Referenced file — path and local disk/gzip size only (file contents are not loaded here).', 'site-internals' ); ?></div>
+										<?php endif; ?>
 									</td>
 								</tr>
 							<?php endforeach; ?>
