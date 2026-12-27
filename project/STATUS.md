@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state before acting.
+Snapshot: 2026-12-27 (Cyprus). Canonical on `main`. Verify live GitHub state before acting.
 
 | Item | Last verified state |
 |---|---|
@@ -8,20 +8,22 @@ Snapshot: 2026-12-26 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | PCI-RESOURCES-01 v0.0.144 — Inspector resource preferences and retained report fault detail. |
-| Main / demo branch plugin version | 0.0.144 on `main` (product tree `40e7422b3f8d3b76443e908b513978467888f4b7`); pinned demo branch remains 0.0.143 (head `08d7ae3891b1e3b065bfbb78ded87cdb670630ff`). |
-| Software commits | [PR #416](https://github.com/UIBMS/SiteInternals/pull/416) merged at `9803a5e1c773274531abb6051859253907543b42` (reviewed exact source). |
-| Applicable validation | Modified PHP syntax and focused preferences, authorization and 130,000-finding report proofs passed on PHP 7.4.33 and 8.4.27; native-engine and snapshot proof on 8.4, JS UI proofs and exact 764-file source ZIP passed. Legacy monolithic fixture fails on baseline too; PHP 7.4 native engine, 8.5 and real MySQL not exercised. |
-| Live demo | Last verified active v0.0.143 at 13:28:11 Cyprus on 2026-12-26, [deployment job](https://github.com/UIBMS/SiteInternals/actions/runs/51940776503/job/160590591816); v0.0.144 demo promotion blocked pending separate owner approval. No live scan/reset/settings change. |
-| Pending software candidate | [PCI-QA-04/05 v0.0.145, draft PR #418](https://github.com/UIBMS/SiteInternals/pull/418) — local proof passed; real database rating/reset acceptance blocked. Do not merge or deploy before verification. |
-| Latest software handover | [PCI-RESOURCES-01](handovers/PCI-RESOURCES-01-2026-12-26.md) |
-| Current Plugin Inspector work | Site-wide analysis memory and optional report size preferences for new sessions; preserves default unlimited JSONL size, reports typed partial-storage fault. Model 3.6 weights and penalties unchanged. Earlier WooCommerce partial-detail cause unconfirmed. Existing reports/ratings preserved; no automatic reinspection. Static selected-rule coverage only, not public certification. |
-| Current polish work | POL-08 accepted; POL-07 previously verified, owner returned to original roadmap |
-| Next proposed original milestone | Owner approval for pinned v0.0.144 demo promotion; owner acceptance of progressive inspection, saved reports/downloads and official Plugin Check comparison. Restricted-host infrastructure acceptance remains open. Cleanup stopped; do not resume CFG-07 or reactivate any schedule. Full Site Report integration and DIA-09 remain separate. |
+| Latest software batch | HANDOVER-0.0.145–0.0.173 (`v0.0.173`) — Plugin Inspector Model 4.0/4.1, hardened bundled engine, UIBMS redesigns (Plugins, Security, Optimization), Brand Pulse loader, mobile fixes, `phpcs:ignore` notes inside evidence accordion, and 2026-12-27 Plugin Check report remediation (11 items across 4 files). |
+| Main / demo branch plugin version | `0.0.173` merging to `main`; pinned `demo/btcy-eu` branch remains `0.0.145` (deployments v0.0.146–v0.0.173 delivered via LF-safe ZIP upload). |
+| Software commits | `f5cb47b`–`4700361` + `v0.0.173` (merges `6eb58eb`, `bff4cc1`, `a6ea973`, plus `batch/phpcs-justifications-170`). |
+| Applicable validation | PHP 7.4.33 lint passed on all 6 modified files; `tests/inspector-scoring-proof.php`, `tests/plugin-inspector-ui.js`, `tests/plugin-inspector-progressive-ui.js`, and `verify_pcp_173.php` passed. |
+| Live demo | `https://btcy.eu/wp-admin/` active on `v0.0.172` prior to `v0.0.173` upload; zero PHP notices / zero JS console errors. |
+| Pending software candidate | None blocking — `v0.0.173` is being merged and uploaded to `btcy.eu`. |
+| Latest software handover | [HANDOVER-0.0.145–0.0.173](handovers/HANDOVER-0.0.145-0.0.173-2026-12-27.md) |
+| Current Plugin Inspector work | Model 4.1 with universal PHP security/compatibility scanning for vendor dirs, hardened bundled upstream engine (`TREE_FILE_COUNT = 592`), unweighted Third-party libraries accordion, plain-language `FindingExplanation`, `phpcs:ignore` rationale + rule code tucked inside `Original scanner evidence`, and full-width `Scan scope & limits`. |
+| Current polish work | Plugins, WordPress Security, and Core Optimization UIBMS redesigns, separated 6-card KPI headers, Option D centered Brand Pulse AJAX loader, and `390×844` mobile parity completed across `v0.0.150`–`v0.0.172`. |
+| Next proposed original milestone | Owner live Plugin Check recheck on `v0.0.173`; minor UI follow-ups (double-chevron `<select>`, hydrated syntax label, `demo/btcy-eu` sync); deferred Top 6 native Security hardening picks & **UIBMS Simple Firewall** design; long-term `DIA-09`, `DIA-11`, and `MOD-01`–`MOD-08`. |
 
 ## Working state
 
-- PCI-QA-04/05: [draft PR #418](https://github.com/UIBMS/SiteInternals/pull/418), exact candidate v0.0.145; [candidate handover](handovers/PCI-QA-04-05-2026-12-26.md). Fixes additional detector, coverage, retention and export issues. Main and demo versions unchanged. Real database proof remains a merge blocker. No cleanup automation resumed.
+- HANDOVER-0.0.145–0.0.173 (`v0.0.173`): Comprehensive milestone release merging Inspector Model 4.0/4.1 fairness & engine hardening (`v0.0.145`–`v0.0.149`), Plugins page 5-tab UIBMS redesign & `FindingExplanation` (`v0.0.150`–`v0.0.156`), WordPress Security & Core Optimization redesigns + Brand Pulse loader + `390×844` mobile fixes + KPI card separation + `Scan scope & limits` (`v0.0.157`–`v0.0.169`), `phpcs:ignore` developer notes & rule codes inside `Original scanner evidence` (`v0.0.170`–`v0.0.172`), and remediation of all 11 findings across 4 files in the `2026-12-27` WordPress Plugin Check report (`v0.0.173`). [Full Handover](handovers/HANDOVER-0.0.145-0.0.173-2026-12-27.md).
+
+- PCI-QA-04/05: [draft PR #418](https://github.com/UIBMS/SiteInternals/pull/418), exact candidate v0.0.145; [candidate handover](handovers/PCI-QA-04-05-2026-12-26.md). Superseded by Model 4.0/4.1 series (`v0.0.145`–`v0.0.173`).
 
 - PCI-RESOURCES-01 v0.0.144: [PR #416](https://github.com/UIBMS/SiteInternals/pull/416) merged. Native guarded site preferences for analysis memory headroom and per-report optional size budget; zero automatic/unlimited defaults; job snapshots, partial-report cause persistence, host safety guards retained. Focused local checks passed; no new live deployment pending specific owner approval. [Handover](handovers/PCI-RESOURCES-01-2026-12-26.md).
 

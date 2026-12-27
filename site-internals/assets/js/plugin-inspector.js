@@ -145,13 +145,28 @@
             source.textContent=finding.code+(profiles.length?' · '+profiles.join(' / '):'');
             desc.append(message);
             if(explainText){const explain=document.createElement('small');explain.className='wpi-inspect-explain';explain.textContent=explainText;desc.append(explain);}
-            desc.append(source);
             if(finding.status){
-                const basis=document.createElement('small');basis.textContent=(t.basis||{})[finding.basis]||'';desc.append(basis);
-                const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=t.raw||'Original scanner evidence';details.append(summary);
+                const hasNote=typeof finding.justification==='string'&&finding.justification.length>0;
+                const hideBasis=(hasNote&&finding.basis==='documented_review')||(finding.basis==='context_required'&&finding.category==='conventions');
+                if(!hideBasis){
+                    const basisText=(t.basis||{})[finding.basis]||'';
+                    if(basisText){const basis=document.createElement('small');basis.className='wpi-inspect-basis';basis.textContent=basisText;desc.append(basis);}
+                }
+                const details=document.createElement('details'),summary=document.createElement('summary');
+                summary.textContent=hasNote?(t.raw_with_note||'Original scanner evidence · Developer note'):(t.raw||'Original scanner evidence');
+                details.append(summary);
+                if(hasNote){
+                    const note=document.createElement('small');note.className='wpi-inspect-justification';
+                    const noteLabel=document.createElement('strong');noteLabel.textContent=(t.developer_note||'Developer note (phpcs:ignore — unverified):')+' ';
+                    note.append(noteLabel,document.createTextNode('"'+finding.justification+'"'));
+                    details.append(note);
+                }
+                details.append(source);
                 const path=document.createElement('small');path.textContent=(t.file_path||'Relative file path')+': '+location;details.append(path);
                 for(const e of finding.evidence){const line=document.createElement('small');line.textContent=e.profiles.join(' / ')+' · '+e.type+' · '+e.severity+' · '+e.column+(e.code&&e.code!==finding.code?' · '+e.code:'')+(e.message&&e.message!==finding.message?' · '+e.message:'');details.append(line);}
                 desc.append(details);
+            }else{
+                desc.append(source);
             }row.append(desc);
             const where=document.createElement('td'),code=document.createElement('code');
             where.setAttribute('role','cell');code.textContent=finding.file.split(/[\\/]/).pop()+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
