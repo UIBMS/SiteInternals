@@ -11,11 +11,12 @@ if ( ! defined( 'ABSPATH' )) {
 exit;
 }
 require_once __DIR__ . '/class-inspectionscratch.php';
+require_once __DIR__ . '/class-inspectorresources.php';
 
 /** Bounded, disposable per-file analysis reuse. No source, executable data or SQL. */
 final class InspectionAnalysisCache
 {
-    const TTL = 3600;
+    const TTL = InspectorResources::CACHE_MAX_MINUTES * 60;
     /** Exclude cached entries from before strict lossless JSON encoding. */
     private const ENCODING_REVISION = '2';
     const MAX_ENTRY = 16384; // 4096 slots x 16 KiB, at most 64 MiB per installation.
@@ -50,11 +51,18 @@ final class InspectionAnalysisCache
      * @param string   $digest Digest.
      * @param int|null $minimum Minimum.
      * @param int|null $wp_minimum Wp minimum.
+     * @param int      $cache_minutes Reuse policy for this inspection.
      * @return string
      */
-    public static function key( string $plugin, string $path, string $digest, ?int $minimum = null, ?int $wp_minimum = null ): string
+    public static function key( string $plugin, string $path, string $digest, ?int $minimum = null, ?int $wp_minimum = null, int $cache_minutes = InspectorResources::CACHE_DEFAULT_MINUTES ): string
     {
-        return hash( 'sha256',implode( "\0",array($plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string) $minimum,(string) $wp_minimum,self::ENCODING_REVISION) ) );
+        $parts = array( $plugin, $path, $digest, PHP_VERSION, QualityScore::MODEL, NativeStandards::ARCHIVE_SHA256, (string) $minimum, (string) $wp_minimum, self::ENCODING_REVISION );
+        // Preserve the historical default identity; shorter policies must not
+        // read entries written under a longer reuse window.
+        if ( InspectorResources::CACHE_DEFAULT_MINUTES !== $cache_minutes ) {
+            $parts[] = (string) $cache_minutes;
+        }
+        return hash( 'sha256', implode( "\0", $parts ) );
     }
     /**
      * Path.
@@ -140,16 +148,20 @@ return null;
      * @param string $key Key.
      * @param array  $facts Facts.
      * @param array  $rows Rows.
+     * @param int    $cache_minutes Reuse policy for this inspection.
      */
-    public function put( string $key, array $facts, array $rows ): void
+    public function put( string $key, array $facts, array $rows, int $cache_minutes = InspectorResources::CACHE_DEFAULT_MINUTES ): void
     {
+        if ( 0 === $cache_minutes || ! in_array( $cache_minutes, InspectorResources::CACHE_CHOICES, true ) ) {
+            return;
+        }
         $h = null;
         try {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Reject invalid UTF-8 rather than cache sanitized evidence that bypasses original-byte report preservation.
             $payload = json_encode(
                 array(
                 'key' => $key,
-                'expires' => time() + self::TTL,
+                'expires' => time() + $cache_minutes * 60,
                 'facts' => $facts,
                 'rows' => $rows,
                  ),

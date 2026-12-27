@@ -556,13 +556,14 @@ return self::omit( $e, $job, $store, 'memory' );
 self::need( null === $e['digest'] || hash_equals( $e['digest'],$digest ),'stale' );
 $e['digest'] = $digest;
         // Reuse only an authenticated, unexpired analysis for this exact path, source and engine.
-        $cache = ($store instanceof NativeProgressiveStore || $store instanceof ParallelInspectionStore) ? $store->analysis_cache() : null;
+        $cache_minutes = $job['resources']['cache_minutes'] ?? InspectorResources::CACHE_DEFAULT_MINUTES;
+        $cache = 0 !== $cache_minutes && ($store instanceof NativeProgressiveStore || $store instanceof ParallelInspectionStore) ? $store->analysis_cache() : null;
         // Cross-file proofs depend on other source digests, not just this file.
         // Never reuse a classified result for a file containing an actual include or require token.
         if ( self::has_include_token( $data ) ) {
             $cache = null;
         }
-        $key = InspectionAnalysisCache::key( $job['file'],$e['path'],$digest,$job['php_minimum'] ?? null,$job['wp_minimum'] ?? null );
+        $key = InspectionAnalysisCache::key( $job['file'],$e['path'],$digest,$job['php_minimum'] ?? null,$job['wp_minimum'] ?? null, $cache_minutes );
         $cached = $cache ? $cache->get( $key,$e['path'] ) : null;
         if ( null !== $cached ) {
             $facts = $cached['facts'];
@@ -609,7 +610,7 @@ $findings = array_merge( $findings,NativeStandards::inspect( $data,$e['path'] ) 
                     return self::omit( $e, $job, $store, 'analysis' );
                 }
                 if ($cache) {
-$cache->put( $key,$facts,$findings );
+$cache->put( $key,$facts,$findings,$cache_minutes );
                 }
             }
             QualityScore::collect( $job,$facts,$findings,$e['path'],$digest );

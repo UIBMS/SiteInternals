@@ -27,6 +27,11 @@ final class MonitoringPreferences
         'csv'  => 'CSV',
         'json' => 'JSON',
     );
+    const REPORT_DETAIL_LABELS = array(
+        'executive' => 'Executive',
+        'standard'  => 'Standard',
+        'technical' => 'Technical',
+    );
     const HISTORY_RANGE_LABELS = array(
         '24h'      => 'Last 24 hours',
         '7d'       => 'Last 7 days',
@@ -42,6 +47,7 @@ final class MonitoringPreferences
         'database_chart_samples'=>array('default'=>60,'choices'=>array(12,30,60)),
         'history_range'=>array('default'=>'7d','choices'=>array('24h','7d','30d','retained')),
         'report_format'=>array('default'=>'pdf','choices'=>array('pdf','html','csv','json')),
+        'report_detail'=>array('default'=>'standard','choices'=>array('executive','standard','technical')),
     );
 
     /**

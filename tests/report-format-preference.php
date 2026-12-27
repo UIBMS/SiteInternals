@@ -80,7 +80,20 @@ foreach ($formats as $format) {
     expect(strpos($html, 'name="wpi_private" value="1" checked') !== false && strpos($html, 'name="wpi_technical" value="1">') !== false, 'Report privacy and detail defaults');
     expect($writes === $count && $stored['history_range'] === '30d', 'Reads preserve other preferences');
 }
+expect(format_selected(render_screen($report), 'detail', 'standard'), 'Legacy detail defaults to standard');
+foreach (MonitoringPreferences::DISPLAY_OPTIONS['report_detail']['choices'] as $detail) {
+    render_screen($settings, $save + array('wpi_report_detail' => $detail));
+    $html = render_screen($report);
+    expect(format_selected(render_screen($settings), 'report_detail', $detail), 'Settings read back saved detail');
+    expect(format_selected($html, 'detail', $detail), 'Report preselects saved detail');
+    expect(strpos($html, 'name="wpi_private" value="1" checked') !== false, 'Privacy redaction remains selected');
+}
 $previous = $stored;
+$count = $writes;
+foreach (array('TECHNICAL', 'invalid', array('executive')) as $bad) {
+    render_screen($settings, $save + array('wpi_report_detail' => $bad, 'wpi_history_range' => '24h'));
+    expect($stored === $previous && $writes === $count, 'Invalid detail rejects entire save');
+}
 $count = $writes;
 foreach (array('PDF','svg',array('csv')) as $bad) {
     render_screen($settings, $save + array('wpi_report_format' => $bad, 'wpi_history_range' => '24h'));
@@ -101,5 +114,5 @@ try {
     expect($error->getCode() === 400, 'Report POST rejects an unsupported format');
 }
 render_screen($settings, array('wpi_settings_action'=>'restore','wpi_settings_nonce'=>'valid'));
-expect(format_selected(render_screen($report), 'format', 'pdf'), 'Restore returns to print format');
+expect(format_selected(render_screen($report), 'format', 'pdf') && format_selected(render_screen($report), 'detail', 'standard'), 'Restore returns to print format and standard detail');
 echo "PASS: report format defaults, native settings readback, strict validation, capability/nonce and privacy defaults.\n";

@@ -346,6 +346,14 @@ echo ' checked';}
                     false,
                     MonitoringPreferences::REPORT_FORMAT_LABELS
                 );
+                self::display_select(
+                    $prefs,
+                    'report_detail',
+                    __( 'Default detail level', 'site-internals' ),
+                    __( 'Preselects the report detail level. Technical includes technical evidence; privacy redaction remains selected by default. You can change the level for each report.', 'site-internals' ),
+                    false,
+                    MonitoringPreferences::REPORT_DETAIL_LABELS
+                );
                 ?>
             </section>
             <?php self::policies( 'Information structure','Measurement, value, scope and explanation.',array(array('Technical table · Available first','Responsive stacked rows on narrow screens.','Always enabled')) ); ?>
