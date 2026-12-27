@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.187
+Stable tag: 0.0.192
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,21 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.192 =
+* Bound inline code preview boxes strictly inside the Asset Inventory table (`max-inline-size: 0` on detail cell, `overflow: hidden` on preview wrapper), wrapped code by default (`white-space: pre-wrap; word-break: break-word;`), and removed the redundant Wrap button so unformatted minified blocks never break layout.
+
+= 0.0.191 =
+* Added a lightweight client-side `Format` beautifier toggle next to `Wrap` in Frontend Asset Inventory inline code previews (indents minified CSS, JSON, and JS safely with zero external libraries; JSON defaults formatted, CSS/JS toggle on demand).
+
+= 0.0.190 =
+* Added safe, read-only inline code preview (`CSS`, `JS`, `JSON`) inside expanded Asset Inventory rows (capped at 8 KiB UTF-8 per block, syntax-highlighted with safe DOM text nodes, `Wrap` toggle, and `Copy code` button).
+
+= 0.0.189 =
+* Polished Frontend Analyzer CSS: eliminated the tiny vertical scrollbar beside Scope & Limits on the 4-tab strip (`overflow-y: hidden; bottom: 0;`) and enforced single-chevron styling on `#wpi-frontend-content-type` inside the Page popover.
+
+= 0.0.188 =
+* Redesigned the Frontend Analyzer page (`frontend-redesign.css`, `class-frontendview.php`, `frontend-inventory.js`) to match the approved UIBMS mockup: floating header with interactive searchable `Page` popover (`All content`, `Pages`, `Blog posts`, `Products`, single-chevron selects, sticky groups, Esc to close), filled yellow `Analyze page` CTA, 6 separated elevated KPI cards, 2-column Resource Breakdown & Page Signals, 4-tab workspace (`Recommendations`, `Asset Inventory`, `Headers & DOM`, `Scope & Limits`), and expandable 5-cell monospace metadata strips. Added Site Internals Security custom plugin alias resolution (e.g. `/the-store/` -> `plugin:woocommerce`) and static console-error risk checks (mixed content, missing local files, delayed/early jQuery).
 
 = 0.0.187 =
 * Upgraded the Frontend Analyzer engine (`class-frontend.php`): detects delayed/lazy external scripts (`data-src`, `data-litespeed-src`, `data-rocket-src`, `type="litespeed/javascript"`, `rocketlazyloadscript`), resolves local sizes inside `wp-content/litespeed`, `wp-content/cache`, `wp-content/uploads`, and `mu-plugins`, separates non-executable data/metadata blocks (`JSON-LD`, `speculationrules`, `importmap`, `application/json`) from executable JavaScript, excludes `<svg>`/`<template>` styles, adds `<head>`/`body` placement and render-blocking detection, owner attribution, gzip transfer estimates, TTFB/parse timing split, HTTP cache/security headers, DOM/image/hint/font analytics, third-party origins, public CPT picker support, `_n()` pluralization, and clean POST form action URLs.
