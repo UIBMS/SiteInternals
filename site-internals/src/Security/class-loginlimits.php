@@ -1,165 +1,131 @@
 <?php
 /**
- * Login limits definitions.
+ * Rate limiting for native interactive login.
  *
  * @package SiteInternals
  */
 
 namespace UIBMS\WPInternals\Security;
 
-if (!defined( 'ABSPATH' )) {
-exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
-require_once __DIR__.'/class-policy.php';
-require_once dirname( __DIR__ ).'/Support/class-requestinput.php';
+
+require_once __DIR__ . '/class-policy.php';
+require_once __DIR__ . '/class-logincounter.php';
+require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
+
 use UIBMS\WPInternals\Support\RequestInput;
 
-/** Native interactive login only. No account lockout or trusted header guessing. */
-final class LoginLimits
-{
-    /**
-     * Rules.
-     *
-     * @var mixed
-     */
-    private static $rules=array();
-    /**
-     * Blocked.
-     *
-     * @var mixed
-     */
-    private static $blocked=null;
-    /**
-     * Client.
-     *
-     * @var mixed
-     */
-    private static $client=array();
-    /**
-     * Register.
-     *
-     * @param array $rules Rules.
-     * @param array $state State.
-     */
-    public static function register(array $rules,array $state): void
-    {
-        if (!Policy::direct_peer( $state )) {
-return;
-        }
-        self::$client=$state['client'];
-        self::$rules=$rules;
-        add_filter( 'authenticate',array(self::class,'authenticate'),PHP_INT_MAX,1 );
-        add_filter( 'wp_authenticate_user',array(self::class,'before_password'),1,1 );
-        add_action( 'wp_login_failed',array(self::class,'failed'),10,2 );
-    }
-    /**
-     * Peer.
-     *
-     * @return string|null
-     */
-    private static function peer(): ?string
-    {
-        if (($GLOBALS['pagenow']??'')!=='wp-login.php'||RequestInput::server( 'REQUEST_METHOD','' )!=='POST'||(defined( 'XMLRPC_REQUEST' )&&XMLRPC_REQUEST)||(defined( 'REST_REQUEST' )&&REST_REQUEST)||wp_doing_ajax()) {
-return null;
-        }
-        $ip=ClientAddress::address( self::$client );
-        if (!is_string( $ip )||!filter_var( $ip,FILTER_VALIDATE_IP )) {
-return null;
-        }
-        $packed=inet_pton( $ip );
-        return false === $packed?null:hash_hmac( 'sha256',$packed,wp_salt( 'auth' ) );
-    }
-    /**
-     * Error.
-     *
-     * @return \WP_Error
-     */
-    private static function error(): \WP_Error {
-return new \WP_Error( 'wpi_login_limited',__( 'Too many login attempts. Please try again later.','site-internals' ) );}
-    /**
-     * Limited.
-     *
-     * @return bool
-     */
-    private static function limited(): bool
-    {
-        if (null !== self::$blocked) {
-return self::$blocked;
-        }
-        $peer=self::peer();
-if (null === $peer) {
-return false;
-        }
-        $result=Policy::locked(
-            'attempts',
-            static function () use ($peer) {
-            $raw=Policy::fresh( Policy::ATTEMPTS );
-            $row=is_array( $raw )?($raw[$peer]??null):null;
-            $now=time();
-            if (!is_array( $row )) {
-            return false;
-            }
-            return (isset( self::$rules['rate'] )&&($row['minute']??0)>$now&&($row['short']??0)>=5)
-                ||(isset( self::$rules['lockout'] )&&($row['until']??0)>$now&&($row['long']??0)>=10);
-            }
-        );
-        self::$blocked = ( true === $result );
-        return self::$blocked;
-    }
-    /**
-     * Before password.
-     *
-     * @param mixed $user User.
-     * @return mixed
-     */
-    public static function before_password($user) {
-return self::limited()?self::error():$user;}
-    /**
-     * Authenticate.
-     *
-     * @param mixed $user User.
-     * @return mixed
-     */
-    public static function authenticate($user) {
-return self::limited()?self::error():$user;}
-    /**
-     * Failed.
-     *
-     * @param mixed $username Username.
-     * @param mixed $error Error.
-     */
-    public static function failed($username,$error): void
-    {
-        $peer=self::peer();
-if (null === $peer||self::limited()||!is_wp_error( $error )||in_array( 'wpi_login_limited',$error->get_error_codes(),true )) {
-return;
-        }
-        Policy::locked(
-            'attempts',
-            static function () use ($peer) {
-            $raw=Policy::fresh( Policy::ATTEMPTS );
-            if (!is_array( $raw )) {
-            return false;
-                        }
-            $now=time();
-            $rows=array();
-            foreach (array_slice( $raw,0,128,true ) as $key=>$row) {
-                if (is_string( $key )&&preg_match( '/\A[a-f0-9]{64}\z/D',$key )&&is_array( $row )&&is_int( $row['until']??null )&&$row['until']>$now&&$row['until']<=$now+900) {
-            $rows[$key]=$row;
-                }
-            }
-            if (!isset( $rows[$peer] )&&count( $rows )>=128) {
-            return false;
-            }
-            $row=$rows[$peer]??array('until'=>$now+900,'long'=>0,'minute'=>$now+60,'short'=>0);
-            if (($row['minute']??0)<=$now) {
-            $row['minute']=$now+60;
-            $row['short']=0;}
-            $row['short']=min( 5,max( 0,(int) ($row['short']??0) )+1 );
-            $row['long']=min( 10,max( 0,(int) ($row['long']??0) )+1 );
-            $rows[$peer]=$row;
-            return Policy::write( Policy::ATTEMPTS,$rows,false );
-            }
-        );
-    }
+/** Reserve before WordPress checks credentials, and settle on native login success. */
+final class LoginLimits {
+
+	/**
+	 * Enabled rules.
+	 *
+	 * @var array
+	 */
+	private static $rules = array();
+
+	/**
+	 * Trusted client-address configuration.
+	 *
+	 * @var array
+	 */
+	private static $client = array();
+
+	/**
+	 * One decision per native login request.
+	 *
+	 * @var array|null
+	 */
+	private static $decision = null;
+
+	/**
+	 * Register opt-in login protection.
+	 *
+	 * @param array $rules Enabled rules.
+	 * @param array $state Security policy.
+	 */
+	public static function register( array $rules, array $state ): void {
+		if ( is_admin() ) {
+			add_action( 'admin_init', array( LoginCounter::class, 'upgrade' ) );
+		}
+		if ( ! Policy::direct_peer( $state ) ) {
+			return;
+		}
+		self::$client = $state['client'];
+		self::$rules  = $rules;
+		add_filter( 'authenticate', array( self::class, 'reserve' ), 1, 3 );
+		add_filter( 'wp_authenticate_user', array( self::class, 'enforce' ), 1 );
+		add_filter( 'authenticate', array( self::class, 'enforce' ), PHP_INT_MAX );
+		add_action( 'wp_login', array( self::class, 'succeeded' ) );
+	}
+
+	/**
+	 * Resolve the client key for an eligible request.
+	 *
+	 * @return string|null Pseudonymous bucket key.
+	 */
+	private static function peer(): ?string {
+		if ( 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) || 'POST' !== RequestInput::server( 'REQUEST_METHOD', '' )
+			|| ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_ajax() ) {
+			return null;
+		}
+		$ip = ClientAddress::address( self::$client );
+		if ( null === $ip ) {
+			return null;
+		}
+		$packed = inet_pton( $ip );
+		if ( false === $packed ) {
+			return null;
+		}
+		if ( 16 === strlen( $packed ) ) {
+			$mapped = str_repeat( "\0", 10 ) . "\xff\xff";
+			$packed = substr( $packed, 0, 12 ) === $mapped ? substr( $packed, 12 ) : substr( $packed, 0, 8 );
+		}
+		return hash_hmac( 'sha256', $packed, wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * Reserve a single interactive credential attempt.
+	 *
+	 * @param mixed  $user     Existing authentication result.
+	 * @param string $username Login identifier.
+	 * @param string $password Submitted password.
+	 * @return mixed Authentication result.
+	 */
+	public static function reserve( $user, $username, $password ) {
+		if ( null === self::$decision && is_string( $username ) && '' !== $username && is_string( $password ) && '' !== $password ) {
+			$peer = self::peer();
+			if ( null !== $peer ) {
+				self::$decision = LoginCounter::reserve( $peer, self::$rules, time() ) + array( 'peer' => $peer );
+			}
+		}
+		return self::enforce( $user );
+	}
+
+	/**
+	 * Enforce the reservation even if another authenticator reset the result.
+	 *
+	 * @param mixed $user Authentication result.
+	 * @return mixed Authentication result.
+	 */
+	public static function enforce( $user ) {
+		$status = self::$decision['status'] ?? '';
+		if ( 'limited' === $status || 'busy' === $status ) {
+			return new \WP_Error( 'wpi_login_limited', __( 'Too many login attempts. Please try again later.', 'site-internals' ) );
+		}
+		return $user;
+	}
+
+	/** Release the successful request's own reservation. */
+	public static function succeeded(): void {
+		if ( 'reserved' !== ( self::$decision['status'] ?? '' ) ) {
+			return;
+		}
+		$claim          = self::$decision;
+		self::$decision = array( 'status' => 'settled' );
+		LoginCounter::release( $claim['peer'], $claim['short_until'], $claim['long_until'] );
+	}
 }

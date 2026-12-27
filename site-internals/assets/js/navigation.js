@@ -29,9 +29,18 @@
     const actions=new Set(['wpi_run_diagnostics','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security','wpi_plugin_manage','wpi_inspector_resources']); // Inspector reset uses a native confirmed POST and redirect.
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
+    const loader=document.createElement('div');loader.className='wpi-brand-loader';loader.setAttribute('aria-hidden','true');loader.hidden=true;
+    const loaderInner=document.createElement('div');loaderInner.className='wpi-brand-loader-inner';
+    const pulseBox=document.createElement('div');pulseBox.className='wpi-pulse-box';
+    const svgNs='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(svgNs,'svg');svg.setAttribute('width','24');svg.setAttribute('height','24');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','#171717');svg.setAttribute('stroke-width','2.4');svg.setAttribute('stroke-linecap','square');
+    const poly=document.createElementNS(svgNs,'polyline');poly.setAttribute('class','wpi-pulse-line');poly.setAttribute('points','2 12 7 12 10 5 14 19 17 12 22 12');
+    svg.append(poly);pulseBox.append(svg);
+    const loaderLabel=document.createElement('span');loaderLabel.className='wpi-pulse-label';loaderLabel.textContent='Loading…';
+    loaderInner.append(pulseBox,loaderLabel);loader.append(loaderInner);
     const header=root.querySelector(':scope > .wpi-header'),footer=root.querySelector(':scope > .wpi-footer');
     if(!header||!footer)return;
-    header.after(status);
+    header.after(status);footer.after(loader);
     let readController=null,sequence=0,write=false,moving=false,queuedPop=null,dispose=null,mountGeneration=0;
     let committed=new URL(location.href);
     const maxBody=16*1024*1024;
@@ -50,6 +59,7 @@
         status.replaceChildren(document.createTextNode(text||''));status.hidden=!text;
         if(link){const a=document.createElement('a');a.href=link.href;a.dataset.wpiNative='1';a.textContent=' Open page normally';status.append(a);}
     }
+    function setLoader(value){loader.hidden=!value;loader.classList.toggle('is-active',Boolean(value));}
     function busy(value){root.setAttribute('aria-busy',value?'true':'false');}
     async function envelope(response){
         if(!response.ok||!/^application\/json\b/i.test(response.headers.get('content-type')||''))throw Error('response');
@@ -364,7 +374,7 @@
         rememberInfrastructure();
         if(oldView==='runtime'&&!root.querySelector('#wpi-php-performance[data-php-nonce]:not([data-php-nonce=""])'))runtimeSnapshot=null;
         unmount();
-        for(const child of [...root.children])if(child!==header&&child!==footer&&child!==status)child.remove();
+        for(const child of [...root.children])if(child!==header&&child!==footer&&child!==status&&child!==loader)child.remove();
         syncNoticePreference(footer,next);
         footer.before(...children);
         for(const e of root.querySelectorAll('details')){
@@ -401,7 +411,7 @@
         cancelRead();
         const generation=sequence,controller=new AbortController();readController=controller;
         const timeout=setTimeout(()=>controller.abort(),30000);
-        moving=true;busy(true);message('Loading…');
+        moving=true;busy(true);message('');setLoader(true);
         try{
             const doc=await read(u,controller.signal);
             if(generation!==sequence||write)return false;
@@ -411,7 +421,7 @@
             return false;
         }finally{
             clearTimeout(timeout);
-            if(generation===sequence){readController=null;moving=false;busy(false);}
+            if(generation===sequence){readController=null;moving=false;busy(false);setLoader(false);}
         }
     }
     function fields(form,submitter){
