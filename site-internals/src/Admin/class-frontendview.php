@@ -569,7 +569,7 @@ final class FrontendView {
 					<div class="wpi-f-signal-box">
 						<span class="wpi-f-signal-k"><?php esc_html_e( 'DOM Elements', 'site-internals' ); ?></span>
 						<span class="wpi-f-signal-v"><?php echo esc_html( number_format_i18n( (int) ( $dom['nodes'] ?? 0 ) ) ); ?></span>
-						<span class="wpi-f-signal-s"><?php echo esc_html( sprintf( /* translators: %d: depth. */ __( 'Depth %d · %s', 'site-internals' ), (int) ( $dom['max_depth'] ?? 0 ), (int) ( $dom['nodes'] ?? 0 ) <= 1500 ? __( 'healthy (< 1,500)', 'site-internals' ) : __( 'heavy (> 1,500)', 'site-internals' ) ) ); ?></span>
+						<span class="wpi-f-signal-s"><?php echo esc_html( sprintf( /* translators: 1: DOM depth, 2: DOM size assessment. */ __( 'Depth %1$d · %2$s', 'site-internals' ), (int) ( $dom['max_depth'] ?? 0 ), (int) ( $dom['nodes'] ?? 0 ) <= 1500 ? __( 'healthy (< 1,500)', 'site-internals' ) : __( 'heavy (> 1,500)', 'site-internals' ) ) ); ?></span>
 					</div>
 					<div class="wpi-f-signal-box">
 						<span class="wpi-f-signal-k"><?php esc_html_e( 'Images', 'site-internals' ); ?></span>
