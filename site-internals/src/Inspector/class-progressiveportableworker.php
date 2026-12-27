@@ -536,7 +536,7 @@ final class ProgressivePortableWorker {
 	 * @param array                $job Job.
 	 * @param ProgressiveWorkStore $store Store.
 	 * @throws InspectionWorkerFailure On inspection failure.
-	 * @throws InspectionStorageFailure On storage failure.
+	 * @throws \Throwable Re-throws a caught InspectionStorageFailure or InspectionWorkerFailure at the analysis boundary.
 	 * @return bool
 	 */
 	private function file( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool {

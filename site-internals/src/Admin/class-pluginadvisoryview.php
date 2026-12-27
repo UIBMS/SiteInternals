@@ -159,7 +159,7 @@ final class PluginAdvisoryView {
 	 */
 	private static function copy( string $value, string $label, callable $icon ): void {
 		?><button type="button" class="wpi-plugin-copy" data-wpi-plugin-copy="<?php echo esc_attr( $value ); ?>" data-copy-ok="<?php esc_attr_e( 'Copied', 'site-internals' ); ?>" data-copy-failed="<?php esc_attr_e( 'Copy unavailable; select the displayed text.', 'site-internals' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" title="<?php echo esc_attr( $label ); ?>"><?php $icon( 'copy' ); ?><span class="screen-reader-text"><?php echo esc_html( $label ); ?></span></button>
-        <?php
+		<?php
 	}
 	/**
 	 * Report text.
@@ -207,59 +207,59 @@ final class PluginAdvisoryView {
 			return;
 		}
 		?>
-        <div class="wpi-plugin-vulnerability-table" role="region" aria-label="<?php esc_attr_e( 'Detected vulnerabilities', 'site-internals' ); ?>" tabindex="0">
-            <table>
-                <thead><tr><th scope="col">#</th><th scope="col"><?php esc_html_e( 'Vulnerability', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Severity', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Affected versions', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Patched version', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'References', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'site-internals' ); ?></th></tr></thead>
-                <tbody>
-                <?php
+		<div class="wpi-plugin-vulnerability-table" role="region" aria-label="<?php esc_attr_e( 'Detected vulnerabilities', 'site-internals' ); ?>" tabindex="0">
+			<table>
+				<thead><tr><th scope="col">#</th><th scope="col"><?php esc_html_e( 'Vulnerability', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Severity', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Affected versions', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Patched version', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'References', 'site-internals' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'site-internals' ); ?></th></tr></thead>
+				<tbody>
+				<?php
 				foreach ( $report['advisories'] as $index => $a ) :
 					list($tone, $severity) = self::severity( $a['score'] );
 					$links                 = self::references( $a );
 					$primary               = AdvisoryEvidence::url( $a['link'] ) ? $a['link'] : ( array_key_first( $links ) ?? '' );
 					?>
-                    <tr><td><?php echo esc_html( (string) ( $index + 1 ) ); ?></td><th scope="row"><strong><?php echo esc_html( $a['name'] ); ?></strong>
-                    <?php
+					<tr><td><?php echo esc_html( (string) ( $index + 1 ) ); ?></td><th scope="row"><strong><?php echo esc_html( $a['name'] ); ?></strong>
+					<?php
 					if ( $a['cves'] ) :
 						?>
 <small><?php echo esc_html( implode( ', ', $a['cves'] ) ); ?></small><?php endif; ?></th><td><span class="wpi-plugin-severity" data-tone="<?php echo esc_attr( $tone ); ?>"><?php echo esc_html( $severity ); ?></span>
-<?php
+					<?php
 					if ( null !== $a['score'] ) :
 						?>
 <small><?php echo esc_html( 'CVSS ' . number_format_i18n( $a['score'], 1 ) ); ?></small><?php endif; ?></td><td><?php echo esc_html( self::range( $a ) ); ?></td><td><?php echo esc_html( true === $a['unfixed'] ? __( 'No known fix', 'site-internals' ) : ( $a['patched'] ?? __( 'Not stated', 'site-internals' ) ) ); ?></td>
-                        <td><div class="wpi-plugin-references">
-                        <?php
+						<td><div class="wpi-plugin-references">
+						<?php
 						foreach ( $links as $link => $label ) :
 							?>
 <a href="<?php echo esc_url( $link ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $label ); ?> <?php $icon( 'external' ); ?></a><?php endforeach; ?>
-<?php
+					<?php
 					if ( ! $links ) :
 						?>
 <span class="wpi-muted"><?php esc_html_e( 'Not provided', 'site-internals' ); ?></span><?php endif; ?></div></td>
-                        <td><div class="wpi-plugin-advisory-actions">
-                        <?php
+						<td><div class="wpi-plugin-advisory-actions">
+						<?php
 						if ( '' !== $primary ) :
 							?>
 <a class="wpi-plugin-small-action" href="<?php echo esc_url( $primary ); ?>" target="_blank" rel="noopener noreferrer">
-<?php
+							<?php
 							$icon( 'external' );
 							esc_html_e( 'View advisory', 'site-internals' );
 							?>
 </a><?php endif; ?><a class="wpi-plugin-small-action" href="<?php echo esc_url( self::REPORT_URL ); ?>" target="_blank" rel="noopener noreferrer">
-<?php
+					<?php
 					$icon( 'core' );
 					esc_html_e( 'Report to WordPress', 'site-internals' );
 					?>
 </a><?php self::copy( self::report_text( $plugin, $report, $a, $links, $key ), __( 'Copy vulnerability report', 'site-internals' ), $icon ); ?></div></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <?php
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
 		if ( $report['omitted'] > 0 ) :
 			?>
 <p class="wpi-muted">
-<?php
+			<?php
 			echo esc_html(
 				sprintf(
 				/* translators: %s: Number of additional applicable advisories. */
@@ -268,9 +268,9 @@ final class PluginAdvisoryView {
 				)
 			);
 			?>
-            </p><?php endif; ?>
-        <p class="wpi-plugin-disclosure-note"><?php esc_html_e( 'For published advisories, update or mitigate first. Use private reporting for unresolved security concerns; the check does not reproduce an exploit.', 'site-internals' ); ?></p>
-        <?php
+			</p><?php endif; ?>
+		<p class="wpi-plugin-disclosure-note"><?php esc_html_e( 'For published advisories, update or mitigate first. Use private reporting for unresolved security concerns; the check does not reproduce an exploit.', 'site-internals' ); ?></p>
+		<?php
 	}
 	/**
 	 * Details.
@@ -288,17 +288,17 @@ final class PluginAdvisoryView {
 		if ( 'verified' === $integrity || 'mismatch' === $integrity ) :
 			$meta = $report['integrity'];
 			?>
-            <div class="wpi-plugin-integrity-grid">
-                <div><?php $icon( 'fingerprint' ); ?><span><strong><?php esc_html_e( 'Check Integrity ID', 'site-internals' ); ?></strong><code><?php echo esc_html( $meta['id'] ); ?></code></span><?php self::copy( $meta['id'], __( 'Copy Check ID', 'site-internals' ), $icon ); ?></div>
-                <div><?php $icon( 'layers' ); ?><span><strong><?php esc_html_e( 'Integrity hash (SHA-256)', 'site-internals' ); ?></strong><code title="<?php echo esc_attr( $meta['hash'] ); ?>"><?php echo esc_html( substr( $meta['hash'], 0, 18 ) . '…' . substr( $meta['hash'], -16 ) ); ?></code></span><?php self::copy( $meta['hash'], __( 'Copy integrity hash', 'site-internals' ), $icon ); ?></div>
-                <div data-tone="<?php echo 'verified' === $integrity ? 'success' : 'danger'; ?>"><?php $icon( 'verified' === $integrity ? 'check' : 'warning' ); ?><span><strong><?php esc_html_e( 'Integrity status', 'site-internals' ); ?></strong><span><?php echo esc_html( 'verified' === $integrity ? __( 'Verified', 'site-internals' ) : __( 'Mismatch — check again', 'site-internals' ) ); ?></span></span></div>
-            </div>
-            <p class="wpi-plugin-integrity-help"><?php esc_html_e( 'Local fingerprint verification of recorded evidence, not proof of authenticity.', 'site-internals' ); ?></p>
-        <?php
+			<div class="wpi-plugin-integrity-grid">
+				<div><?php $icon( 'fingerprint' ); ?><span><strong><?php esc_html_e( 'Check Integrity ID', 'site-internals' ); ?></strong><code><?php echo esc_html( $meta['id'] ); ?></code></span><?php self::copy( $meta['id'], __( 'Copy Check ID', 'site-internals' ), $icon ); ?></div>
+				<div><?php $icon( 'layers' ); ?><span><strong><?php esc_html_e( 'Integrity hash (SHA-256)', 'site-internals' ); ?></strong><code title="<?php echo esc_attr( $meta['hash'] ); ?>"><?php echo esc_html( substr( $meta['hash'], 0, 18 ) . '…' . substr( $meta['hash'], -16 ) ); ?></code></span><?php self::copy( $meta['hash'], __( 'Copy integrity hash', 'site-internals' ), $icon ); ?></div>
+				<div data-tone="<?php echo 'verified' === $integrity ? 'success' : 'danger'; ?>"><?php $icon( 'verified' === $integrity ? 'check' : 'warning' ); ?><span><strong><?php esc_html_e( 'Integrity status', 'site-internals' ); ?></strong><span><?php echo esc_html( 'verified' === $integrity ? __( 'Verified', 'site-internals' ) : __( 'Mismatch — check again', 'site-internals' ) ); ?></span></span></div>
+			</div>
+			<p class="wpi-plugin-integrity-help"><?php esc_html_e( 'Local fingerprint verification of recorded evidence, not proof of authenticity.', 'site-internals' ); ?></p>
+			<?php
 		else :
 			?>
 <p class="wpi-muted"><?php esc_html_e( 'Check again to generate an integrity ID for this installed version.', 'site-internals' ); ?></p>
-<?php
+			<?php
 		endif;
 		$origins = array();
 		foreach ( $report['advisories'] as $advisory ) {
@@ -307,23 +307,23 @@ final class PluginAdvisoryView {
 			}
 		}
 		?>
-        <div class="wpi-plugin-evidence-meta">
-            <span><?php $icon( 'clock' ); ?><span><strong><?php esc_html_e( 'Last checked:', 'site-internals' ); ?></strong> <?php echo esc_html( self::date( $report['at'] ) ); ?></span></span>
-            <span><?php $icon( 'database' ); ?><span><strong><?php esc_html_e( 'Provider:', 'site-internals' ); ?></strong> WPVulnerability
-            <?php
+		<div class="wpi-plugin-evidence-meta">
+			<span><?php $icon( 'clock' ); ?><span><strong><?php esc_html_e( 'Last checked:', 'site-internals' ); ?></strong> <?php echo esc_html( self::date( $report['at'] ) ); ?></span></span>
+			<span><?php $icon( 'database' ); ?><span><strong><?php esc_html_e( 'Provider:', 'site-internals' ); ?></strong> WPVulnerability
+			<?php
 			if ( $origins ) :
 				?>
 <small><?php echo esc_html( __( 'Advisory origins:', 'site-internals' ) . ' ' . implode( ', ', array_keys( $origins ) ) ); ?></small><?php endif; ?>
-<?php
+		<?php
 		if ( $report['source_at'] > 0 ) :
 			?>
 <small><?php echo esc_html( __( 'Source updated:', 'site-internals' ) . ' ' . self::date( $report['source_at'] ) ); ?></small><?php endif; ?></span></span>
-            <?php
+			<?php
 			if ( isset( $report['integrity'] ) ) :
 				?>
 <span><?php $icon( 'runtime' ); ?><span><strong><?php esc_html_e( 'Engine:', 'site-internals' ); ?></strong> <?php echo esc_html( 'Site Internals ' . $report['integrity']['engine'] ); ?></span></span><?php endif; ?>
-        </div>
-        <?php
+		</div>
+		<?php
 	}
 
 	/**
@@ -356,52 +356,52 @@ final class PluginAdvisoryView {
 			'advisory_failed'              => array( 'warning', __( 'Check could not be completed. Try again.', 'site-internals' ) ),
 		);
 		?>
-        <section class="wpi-plugin-vulnerabilities" aria-label="<?php esc_attr_e( 'Known vulnerabilities', 'site-internals' ); ?>">
-            <div class="wpi-plugin-vulnerability-heading">
-                <div class="wpi-plugin-action-title" data-tone="<?php echo esc_attr( $tone ); ?>"><div><strong><?php esc_html_e( 'Known vulnerabilities', 'site-internals' ); ?></strong><p class="wpi-muted"><?php esc_html_e( 'Check this installed version against public vulnerability advisories.', 'site-internals' ); ?></p></div></div>
-                <span class="wpi-plugin-vulnerability-pill" data-tone="<?php echo esc_attr( $tone ); ?>" role="status">
-                <?php
+		<section class="wpi-plugin-vulnerabilities" aria-label="<?php esc_attr_e( 'Known vulnerabilities', 'site-internals' ); ?>">
+			<div class="wpi-plugin-vulnerability-heading">
+				<div class="wpi-plugin-action-title" data-tone="<?php echo esc_attr( $tone ); ?>"><div><strong><?php esc_html_e( 'Known vulnerabilities', 'site-internals' ); ?></strong><p class="wpi-muted"><?php esc_html_e( 'Check this installed version against public vulnerability advisories.', 'site-internals' ); ?></p></div></div>
+				<span class="wpi-plugin-vulnerability-pill" data-tone="<?php echo esc_attr( $tone ); ?>" role="status">
+				<?php
 				$icon( $status_icon );
 				echo esc_html( $status );
 				?>
 </span>
-                <?php $form(); ?>
-            </div>
-            <?php if ( isset( $attempt_note[ $outcome ] ) ) : ?>
+				<?php $form(); ?>
+			</div>
+			<?php if ( isset( $attempt_note[ $outcome ] ) ) : ?>
 <p class="wpi-plugin-advisory-note" data-tone="<?php echo esc_attr( $attempt_note[ $outcome ][0] ); ?>" role="status"><?php echo esc_html( $attempt_note[ $outcome ][1] ); ?></p><?php endif; ?>
-            <details id="wpi-plugin-advisory-details-<?php echo esc_attr( $element_key ); ?>" class="wpi-plugin-vulnerability-details" open>
-                <summary aria-label="<?php esc_attr_e( 'Show or hide vulnerability check details', 'site-internals' ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Vulnerability check details', 'site-internals' ); ?></span></summary>
-                <div class="wpi-plugin-advisory-body">
-                    <?php
+			<details id="wpi-plugin-advisory-details-<?php echo esc_attr( $element_key ); ?>" class="wpi-plugin-vulnerability-details" open>
+				<summary aria-label="<?php esc_attr_e( 'Show or hide vulnerability check details', 'site-internals' ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Vulnerability check details', 'site-internals' ); ?></span></summary>
+				<div class="wpi-plugin-advisory-body">
+					<?php
 					if ( ! $eligible ) :
 						?>
 <p class="wpi-muted"><?php echo esc_html( ! $allowed ? __( 'Unavailable with current permissions or installation scope.', 'site-internals' ) : __( 'Refresh plugin updates to verify the public directory identity. Private plugins are not queried.', 'site-internals' ) ); ?></p>
-                    <?php elseif ( $report ) : ?>
-                        <?php
+					<?php elseif ( $report ) : ?>
+						<?php
 						if ( 'no_advisory_list' === $report['state'] ) :
 							?>
 <p class="wpi-muted"><?php esc_html_e( 'The provider supplied no advisory list for this plugin.', 'site-internals' ); ?></p>
-                        <?php
+							<?php
 						elseif ( 'partial' === $report['state'] ) :
 							?>
 <p class="wpi-muted"><?php esc_html_e( 'Some advisory records could not be evaluated.', 'site-internals' ); ?></p>
-                        <?php
+							<?php
 						elseif ( 'stale' === $report['state'] || time() - $report['at'] > ComponentAdvisory::MAX_AGE ) :
 							?>
 <p class="wpi-muted"><?php esc_html_e( 'Older source data — check again for current results.', 'site-internals' ); ?></p><?php endif; ?>
-                        <?php self::details( $plugin, $report, $key, $icon ); ?>
-                        <?php
+						<?php self::details( $plugin, $report, $key, $icon ); ?>
+						<?php
 						if ( $previous && AdvisoryEvidence::status( $key, $previous ) !== 'mismatch' ) :
 							?>
 <details class="wpi-plugin-previous-evidence"><summary><?php esc_html_e( 'Previous complete result', 'site-internals' ); ?></summary><?php self::details( $plugin, $previous, $key, $icon ); ?></details><?php endif; ?>
-                    <?php
+						<?php
 					else :
 						?>
 <p class="wpi-muted"><?php esc_html_e( 'No vulnerability check recorded for this installed version.', 'site-internals' ); ?></p><?php endif; ?>
-                </div>
-            </details>
-            <p class="wpi-plugin-copy-status" role="status" aria-live="polite"></p>
-        </section>
-        <?php
+				</div>
+			</details>
+			<p class="wpi-plugin-copy-status" role="status" aria-live="polite"></p>
+		</section>
+		<?php
 	}
 }

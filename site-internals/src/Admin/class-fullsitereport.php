@@ -382,48 +382,48 @@ final class FullSiteReport {
 			)
 		);
 		?>
-        <section id="wpi-full-report" class="wpi-full-report">
-            <header><h2><?php esc_html_e( 'Full Site Report', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'Build a report from available diagnostic evidence. No new checks are run.', 'site-internals' ); ?></p></header>
-            <form method="post" target="_blank" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-report-form">
-                <input type="hidden" name="action" value="wpi_full_report"><?php wp_nonce_field( 'wpi_full_report', 'wpi_report_nonce', false ); ?>
-                <section class="panel wpi-report-sections"><h3><?php esc_html_e( 'Report sections', 'site-internals' ); ?></h3>
-                    <?php foreach ( self::groups() as $group => $items ) : ?>
-                        <fieldset><legend><?php echo esc_html( $group ); ?></legend><div class="wpi-report-grid">
-                        <?php
+		<section id="wpi-full-report" class="wpi-full-report">
+			<header><h2><?php esc_html_e( 'Full Site Report', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'Build a report from available diagnostic evidence. No new checks are run.', 'site-internals' ); ?></p></header>
+			<form method="post" target="_blank" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-report-form">
+				<input type="hidden" name="action" value="wpi_full_report"><?php wp_nonce_field( 'wpi_full_report', 'wpi_report_nonce', false ); ?>
+				<section class="panel wpi-report-sections"><h3><?php esc_html_e( 'Report sections', 'site-internals' ); ?></h3>
+					<?php foreach ( self::groups() as $group => $items ) : ?>
+						<fieldset><legend><?php echo esc_html( $group ); ?></legend><div class="wpi-report-grid">
+						<?php
 						foreach ( $items as $key => $label ) :
 							$entry = $map[ $key ];
 							?>
-                            <label class="wpi-report-choice"><input type="checkbox" name="wpi_sections[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( $entry[2] ); ?>><span><strong><?php echo esc_html( $label ); ?></strong><small><?php echo esc_html( $entry[0] ); ?>
-                            <?php
+							<label class="wpi-report-choice"><input type="checkbox" name="wpi_sections[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( $entry[2] ); ?>><span><strong><?php echo esc_html( $label ); ?></strong><small><?php echo esc_html( $entry[0] ); ?>
+							<?php
 							if ( '' !== $entry[1] ) {
 								echo ' · ' . esc_html( $entry[1] );}
 							?>
 </small></span></label>
-                        <?php endforeach; ?></div></fieldset>
-                    <?php endforeach; ?>
-                    <p class="wpi-muted"><?php esc_html_e( 'Temporary live readings are not saved. Sections without retained evidence can be included as limitations.', 'site-internals' ); ?></p>
-                </section>
-                <section class="panel wpi-report-options"><h3><?php esc_html_e( 'Report options', 'site-internals' ); ?></h3>
-                    <label><?php esc_html_e( 'Detail level', 'site-internals' ); ?><select name="wpi_detail">
-                        <?php foreach ( MonitoringPreferences::DISPLAY_OPTIONS['report_detail']['choices'] as $choice ) : ?>
-                            <option value="<?php echo esc_attr( $choice ); ?>"<?php selected( $detail, $choice ); ?>><?php echo esc_html( TextCatalog::get( MonitoringPreferences::REPORT_DETAIL_LABELS[ $choice ] ) ); ?></option>
-                        <?php endforeach; ?>
-                    </select></label>
-                    <div><strong><?php esc_html_e( 'Data source', 'site-internals' ); ?></strong><p><?php esc_html_e( 'Latest recorded evidence and current configuration', 'site-internals' ); ?></p></div>
-                    <label class="wpi-report-toggle"><input type="checkbox" name="wpi_technical" value="1"><?php esc_html_e( 'Include technical evidence', 'site-internals' ); ?></label>
-                    <label class="wpi-report-toggle"><input type="checkbox" name="wpi_private" value="1" checked><?php esc_html_e( 'Exclude site address and component names', 'site-internals' ); ?></label>
-                    <p class="wpi-muted"><?php esc_html_e( 'Credentials, raw payloads and filesystem paths are always excluded.', 'site-internals' ); ?></p>
-                    <div class="wpi-report-export"><p><strong><span data-wpi-report-count><?php echo esc_html( (string) $count ); ?></span> <?php esc_html_e( 'sections selected', 'site-internals' ); ?></strong></p>
-                    <label><?php esc_html_e( 'Format', 'site-internals' ); ?><select name="wpi_format">
-                        <?php foreach ( MonitoringPreferences::DISPLAY_OPTIONS['report_format']['choices'] as $choice ) : ?>
-                            <option value="<?php echo esc_attr( $choice ); ?>"<?php selected( $format, $choice ); ?>><?php echo esc_html( TextCatalog::get( MonitoringPreferences::REPORT_FORMAT_LABELS[ $choice ] ) ); ?></option>
-                        <?php endforeach; ?>
-                    </select></label>
-                    <div class="wpi-report-actions"><button type="submit" name="wpi_report_action" value="preview"><?php esc_html_e( 'Preview report', 'site-internals' ); ?></button><button type="submit" name="wpi_report_action" value="export" class="primary"><?php esc_html_e( 'Export report', 'site-internals' ); ?></button></div></div>
-                </section>
-            </form>
-        </section>
-        <?php
+						<?php endforeach; ?></div></fieldset>
+					<?php endforeach; ?>
+					<p class="wpi-muted"><?php esc_html_e( 'Temporary live readings are not saved. Sections without retained evidence can be included as limitations.', 'site-internals' ); ?></p>
+				</section>
+				<section class="panel wpi-report-options"><h3><?php esc_html_e( 'Report options', 'site-internals' ); ?></h3>
+					<label><?php esc_html_e( 'Detail level', 'site-internals' ); ?><select name="wpi_detail">
+						<?php foreach ( MonitoringPreferences::DISPLAY_OPTIONS['report_detail']['choices'] as $choice ) : ?>
+							<option value="<?php echo esc_attr( $choice ); ?>"<?php selected( $detail, $choice ); ?>><?php echo esc_html( TextCatalog::get( MonitoringPreferences::REPORT_DETAIL_LABELS[ $choice ] ) ); ?></option>
+						<?php endforeach; ?>
+					</select></label>
+					<div><strong><?php esc_html_e( 'Data source', 'site-internals' ); ?></strong><p><?php esc_html_e( 'Latest recorded evidence and current configuration', 'site-internals' ); ?></p></div>
+					<label class="wpi-report-toggle"><input type="checkbox" name="wpi_technical" value="1"><?php esc_html_e( 'Include technical evidence', 'site-internals' ); ?></label>
+					<label class="wpi-report-toggle"><input type="checkbox" name="wpi_private" value="1" checked><?php esc_html_e( 'Exclude site address and component names', 'site-internals' ); ?></label>
+					<p class="wpi-muted"><?php esc_html_e( 'Credentials, raw payloads and filesystem paths are always excluded.', 'site-internals' ); ?></p>
+					<div class="wpi-report-export"><p><strong><span data-wpi-report-count><?php echo esc_html( (string) $count ); ?></span> <?php esc_html_e( 'sections selected', 'site-internals' ); ?></strong></p>
+					<label><?php esc_html_e( 'Format', 'site-internals' ); ?><select name="wpi_format">
+						<?php foreach ( MonitoringPreferences::DISPLAY_OPTIONS['report_format']['choices'] as $choice ) : ?>
+							<option value="<?php echo esc_attr( $choice ); ?>"<?php selected( $format, $choice ); ?>><?php echo esc_html( TextCatalog::get( MonitoringPreferences::REPORT_FORMAT_LABELS[ $choice ] ) ); ?></option>
+						<?php endforeach; ?>
+					</select></label>
+					<div class="wpi-report-actions"><button type="submit" name="wpi_report_action" value="preview"><?php esc_html_e( 'Preview report', 'site-internals' ); ?></button><button type="submit" name="wpi_report_action" value="export" class="primary"><?php esc_html_e( 'Export report', 'site-internals' ); ?></button></div></div>
+				</section>
+			</form>
+		</section>
+		<?php
 	}
 
 	/**
@@ -629,50 +629,50 @@ final class FullSiteReport {
 	 */
 	private static function document( array $report, bool $printable ): void {
 		?>
-        <!doctype html><html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?php echo esc_html( $report['title'] ); ?></title>
-        <style>body{font:14px/1.5 system-ui,sans-serif;color:#171717;background:#f4f4f4;margin:0}main{max-width:920px;margin:24px auto;background:#fff;padding:32px;box-sizing:border-box}header{border-top:5px solid #ecc300;border-bottom:1px solid #d3d3d3;padding:16px 0}h1{font-size:26px;margin:0}h2{font-size:19px;border-bottom:1px solid #d3d3d3;padding:8px 0}h3{font-size:15px;margin:0}p{margin:5px 0 12px}.meta{color:#535353}.observation{padding:10px 0;border-bottom:1px solid #eee;break-inside:avoid}table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3d3d3;vertical-align:top}th{background:#f4f4f4}footer{margin-top:24px;color:#535353}.print{padding:10px;background:#fff5c8}@media print{body{background:#fff}main{margin:0;padding:0;max-width:none}.print{display:none}h2{break-after:avoid}thead{display:table-header-group}}</style></head><body><main>
-        <?php
+		<!doctype html><html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?php echo esc_html( $report['title'] ); ?></title>
+		<style>body{font:14px/1.5 system-ui,sans-serif;color:#171717;background:#f4f4f4;margin:0}main{max-width:920px;margin:24px auto;background:#fff;padding:32px;box-sizing:border-box}header{border-top:5px solid #ecc300;border-bottom:1px solid #d3d3d3;padding:16px 0}h1{font-size:26px;margin:0}h2{font-size:19px;border-bottom:1px solid #d3d3d3;padding:8px 0}h3{font-size:15px;margin:0}p{margin:5px 0 12px}.meta{color:#535353}.observation{padding:10px 0;border-bottom:1px solid #eee;break-inside:avoid}table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3d3d3;vertical-align:top}th{background:#f4f4f4}footer{margin-top:24px;color:#535353}.print{padding:10px;background:#fff5c8}@media print{body{background:#fff}main{margin:0;padding:0;max-width:none}.print{display:none}h2{break-after:avoid}thead{display:table-header-group}}</style></head><body><main>
+		<?php
 		if ( $printable ) :
 			?>
 <p class="print"><?php esc_html_e( 'Use your browser’s Print command to print or save this report as PDF.', 'site-internals' ); ?></p><?php endif; ?>
-        <header><strong>Site Internals · UIBMS</strong><h1><?php echo esc_html( $report['title'] ); ?></h1><p class="meta">
-        <?php
+		<header><strong>Site Internals · UIBMS</strong><h1><?php echo esc_html( $report['title'] ); ?></h1><p class="meta">
+		<?php
 		if ( '' !== $report['site'] ) {
 			echo esc_html( $report['site'] ) . ' · ';
 		}echo esc_html( $report['generated'] );
 		?>
 </p></header>
-        <p><?php echo esc_html( $report['scope'] ); ?></p>
-        <?php
+		<p><?php echo esc_html( $report['scope'] ); ?></p>
+		<?php
 		if ( 'restricted' === $report['storage'] ) :
 			?>
 <p><?php esc_html_e( 'Diagnostic storage is restricted; coverage may be incomplete.', 'site-internals' ); ?></p><?php endif; ?>
-        <?php
+		<?php
 		foreach ( $report['sections'] as $s ) :
 			?>
 <section><h2><?php echo esc_html( $s['section'] ); ?></h2>
-<?php
+			<?php
 			if ( '' !== $s['note'] ) :
 				?>
 <p><?php echo esc_html( $s['note'] ); ?></p><?php endif; ?>
-        <?php
+			<?php
 			foreach ( $s['items'] as $i ) :
 				?>
 <article class="observation"><h3><?php echo esc_html( $i['title'] ); ?></h3><p class="meta"><?php echo esc_html( $i['status'] . ' · ' . $i['recorded'] ); ?></p><p><?php echo esc_html( $i['description'] ); ?></p>
-        <?php
+				<?php
 				if ( $i['facts'] ) :
 					?>
 <table><thead><tr><th><?php esc_html_e( 'Measurement', 'site-internals' ); ?></th><th><?php esc_html_e( 'Value', 'site-internals' ); ?></th></tr></thead><tbody>
-<?php
+					<?php
 					foreach ( $i['facts'] as $f ) :
 						?>
 <tr><td><?php echo esc_html( $f['label'] ); ?>
-<?php
-									if ( '' !== $f['note'] ) :
-										?>
+						<?php
+						if ( '' !== $f['note'] ) :
+							?>
 <br><small><?php echo esc_html( $f['note'] ); ?></small><?php endif; ?></td><td><?php echo esc_html( $f['value'] ); ?></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></article><?php endforeach; ?></section><?php endforeach; ?>
-        <footer><?php esc_html_e( 'Site Internals by UIBMS · Local diagnostic evidence', 'site-internals' ); ?></footer></main></body></html>
-        <?php
+		<footer><?php esc_html_e( 'Site Internals by UIBMS · Local diagnostic evidence', 'site-internals' ); ?></footer></main></body></html>
+		<?php
 	}
 }
 

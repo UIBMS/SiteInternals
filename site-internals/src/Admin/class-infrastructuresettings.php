@@ -108,7 +108,7 @@ public static function duration( int $seconds, string $prefix, bool $named = fal
 	 */
 private static function section_head( string $title, string $desc ): void {
 	?><header class="wpi-infra-settings-section-head"><h3><?php self::e( TextCatalog::get( $title ) ); ?></h3><p class="wpi-muted"><?php self::e( TextCatalog::get( $desc ) ); ?></p></header>
- <?php
+	<?php
 }
 
 	/**
@@ -121,16 +121,16 @@ private static function section_head( string $title, string $desc ): void {
 	 */
 private static function policies( string $title, string $desc, array $rows, string $note = '' ): void {
 	?>
-        <section class="panel wpi-infra-settings-card"><?php self::section_head( $title, $desc ); ?><dl class="wpi-infra-policy-list">
-        <?php
+		<section class="panel wpi-infra-settings-card"><?php self::section_head( $title, $desc ); ?><dl class="wpi-infra-policy-list">
+		<?php
 		foreach ( $rows as $row ) :
 			?>
 <div class="wpi-infra-policy-row"><dt><?php self::e( TextCatalog::get( $row[0] ) ); ?><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></dt><dd><?php self::e( TextCatalog::get( $row[2] ) ); ?></dd></div><?php endforeach; ?></dl>
-        <?php
-	if ( '' !== $note ) :
-		?>
+		<?php
+		if ( '' !== $note ) :
+			?>
 <p class="wpi-infra-note"><?php self::e( TextCatalog::get( $note ) ); ?></p><?php endif; ?></section>
-        <?php
+		<?php
 }
 
 	/**
@@ -212,62 +212,62 @@ public static function workspace( array $prefs, string $section = 'monitoring', 
 	Settings::header( $allowed );
 	if ( ! $allowed ) :
 		?>
-        <div class="wpi-infra-layout"><nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
-        <?php
+		<div class="wpi-infra-layout"><nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
+		<?php
 		Settings::category_link( 'inspector' );
 		Settings::category_link( 'automation' );
 		?>
 </nav><div class="wpi-infra-panes"><section class="panel"><h3><?php self::e( __( 'Infrastructure settings are restricted', 'site-internals' ) ); ?></h3><p><?php self::e( __( 'Site Health permission and, on multisite, super-administrator access are required.', 'site-internals' ) ); ?></p></section></div></div>
-<?php
+		<?php
 		return;
 endif;
 	?>
-        <form class="wpi-infra-settings-form" method="post" novalidate action="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings' ) ); ?>">
-        <?php wp_nonce_field( 'wpi_infrastructure_settings', 'wpi_settings_nonce', false ); ?>
-        <?php
-	if ( '' !== $notice ) :
-		?>
+		<form class="wpi-infra-settings-form" method="post" novalidate action="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings' ) ); ?>">
+		<?php wp_nonce_field( 'wpi_infrastructure_settings', 'wpi_settings_nonce', false ); ?>
+		<?php
+		if ( '' !== $notice ) :
+			?>
 <p class="panel wpi-infra-settings-notice" role="status"
-<?php
-		if ( in_array( $notice, array( 'Preferences saved.', 'Default preferences restored.', 'PHP collection preference saved.', 'Site-wide cache monitoring preferences saved.' ), true ) ) {
-			echo ' data-wpi-success';}
-		?>
+			<?php
+			if ( in_array( $notice, array( 'Preferences saved.', 'Default preferences restored.', 'PHP collection preference saved.', 'Site-wide cache monitoring preferences saved.' ), true ) ) {
+				echo ' data-wpi-success';}
+			?>
 ><?php self::e( TextCatalog::get( $notice ) ); ?></p><?php endif; ?>
-        <fieldset class="wpi-infra-settings-workspace"><legend class="wpi-infra-sr"><?php self::e( __( 'Choose a settings category', 'site-internals' ) ); ?></legend>
-        <?php
-	foreach ( self::SECTIONS as $id => $row ) :
-		?>
+		<fieldset class="wpi-infra-settings-workspace"><legend class="wpi-infra-sr"><?php self::e( __( 'Choose a settings category', 'site-internals' ) ); ?></legend>
+		<?php
+		foreach ( self::SECTIONS as $id => $row ) :
+			?>
 <input type="radio" class="wpi-infra-choice" id="wpi-settings-select-<?php self::e( $id ); ?>" name="wpi_settings_category" value="<?php self::e( $id ); ?>" aria-controls="wpi-settings-pane-<?php self::e( $id ); ?>"
-<?php
-		if ( $id === $section ) {
-			echo ' checked';}
-		?>
+			<?php
+			if ( $id === $section ) {
+				echo ' checked';}
+			?>
 ><?php endforeach; ?>
-        <div class="wpi-infra-layout"><div class="wpi-infra-categories">
-        <?php
-	foreach ( self::SECTIONS as $id => $row ) :
-		?>
+		<div class="wpi-infra-layout"><div class="wpi-infra-categories">
+		<?php
+		foreach ( self::SECTIONS as $id => $row ) :
+			?>
 <label class="wpi-infra-category" for="wpi-settings-select-<?php self::e( $id ); ?>"><?php Settings::icon( $id ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></label>
-<?php
+			<?php
 endforeach;
-	Settings::category_link( 'inspector' );
-	Settings::category_link( 'automation' );
-	?>
-</div>
-        <div class="wpi-infra-panes">
-        <section class="wpi-infra-settings-pane" id="wpi-settings-pane-monitoring">
-            <?php
-		self::monitoring_card(
-			'Infrastructure',
-			$prefs,
-			'wpi_default_live',
-			'wpi-settings-duration',
-			'wpi_duration_',
-			'Start collecting resource snapshots while you are viewing Infrastructure. Pausing affects only the current page.'
-		);
+		Settings::category_link( 'inspector' );
+		Settings::category_link( 'automation' );
 		?>
-            <?php self::php_card( $prefs['php'] ); ?>
-            <?php
+</div>
+		<div class="wpi-infra-panes">
+		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-monitoring">
+			<?php
+			self::monitoring_card(
+				'Infrastructure',
+				$prefs,
+				'wpi_default_live',
+				'wpi-settings-duration',
+				'wpi_duration_',
+				'Start collecting resource snapshots while you are viewing Infrastructure. Pausing affects only the current page.'
+			);
+			?>
+			<?php self::php_card( $prefs['php'] ); ?>
+			<?php
 			self::policies(
 				'Monitoring safeguards',
 				'Fixed behaviour, not extra settings.',
@@ -282,85 +282,85 @@ endforeach;
 				'At intervals below 30 seconds, Infrastructure CPU, memory and swap gauges update separately; detailed snapshots refresh no more often than every 30 seconds. PHP display reads stored aggregates and bounded native runtime observations.'
 			);
 			?>
-        </section>
-        <section class="wpi-infra-settings-pane" id="wpi-settings-pane-display">
-            <section class="panel wpi-infra-settings-card"><?php self::section_head( 'Information display', 'Technical table preferences.' ); ?>
-                <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Unavailable readings', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Available measurements appear first in every expanded card. Unavailable readings retain their scope and explanation.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
-                <label><input type="radio" name="wpi_missing_open" value="0"
-                <?php
-			if ( ! $prefs['missing_open'] ) {
-				echo ' checked';}
-			?>
+		</section>
+		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-display">
+			<section class="panel wpi-infra-settings-card"><?php self::section_head( 'Information display', 'Technical table preferences.' ); ?>
+				<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Unavailable readings', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Available measurements appear first in every expanded card. Unavailable readings retain their scope and explanation.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
+				<label><input type="radio" name="wpi_missing_open" value="0"
+				<?php
+				if ( ! $prefs['missing_open'] ) {
+					echo ' checked';}
+				?>
 ><span><?php self::e( __( 'Collapsed by default', 'site-internals' ) ); ?><small><?php self::e( __( 'Keep unavailable readings behind a secondary disclosure.', 'site-internals' ) ); ?></small></span></label>
-                <label><input type="radio" name="wpi_missing_open" value="1"
-                <?php
-			if ( $prefs['missing_open'] ) {
-				echo ' checked';}
-			?>
+				<label><input type="radio" name="wpi_missing_open" value="1"
+				<?php
+				if ( $prefs['missing_open'] ) {
+					echo ' checked';}
+				?>
 ><span><?php self::e( __( 'Show details by default', 'site-internals' ) ); ?><small><?php self::e( __( 'Display the full secondary table when opening a card.', 'site-internals' ) ); ?></small></span></label></div></div>
-                <?php self::display_select( $prefs, 'success_notice_seconds', __( 'Success notice duration', 'site-internals' ), __( 'Time before confirmed success messages disappear. Does not shorten warning or error messages.', 'site-internals' ), true ); ?>
-            </section>
-            <section class="panel wpi-infra-settings-card">
-                <header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Plugins and Inspector', 'site-internals' ) ); ?></h3><p class="wpi-muted"><?php self::e( __( 'Personal display preferences.', 'site-internals' ) ); ?></p></header>
-                <?php self::display_select( $prefs, 'plugin_inventory_page_size', __( 'Installed plugins per page', 'site-internals' ), __( 'Controls how many installed plugins appear on each Plugins page.', 'site-internals' ) ); ?>
-                <?php self::display_select( $prefs, 'inspector_page_size', __( 'Default findings per page', 'site-internals' ), __( 'Applies when opening the Plugins page. You can still change page size in each inspection report.', 'site-internals' ) ); ?>
-            </section>
-            <section class="panel wpi-infra-settings-card">
-                <header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Monitoring workspaces', 'site-internals' ) ); ?></h3><p class="wpi-muted"><?php self::e( __( 'Personal chart defaults. Collection, polling safeguards and stored aggregation remain unchanged.', 'site-internals' ) ); ?></p></header>
-                <?php self::display_select(
-				$prefs,
-				'infrastructure_trend_samples',
-				__( 'Infrastructure trend length', 'site-internals' ),
-				__( 'Maximum readings retained in the current browser page. Leaving or reloading still clears the trend.', 'site-internals' ),
-				false,
-				array(
-					6  => '6 samples',
-					12 => '12 samples',
-					24 => '24 samples',
-					60 => '60 samples',
-				)
-			); ?>
-                <?php self::display_select(
-				$prefs,
-				'php_report_window',
-				__( 'PHP report window', 'site-internals' ),
-				__( 'Initial five-minute aggregate window. You can still change it temporarily on the PHP page.', 'site-internals' ),
-				false,
-				array(
-					3  => 'Last 15 minutes',
-					6  => 'Last 30 minutes',
-					12 => 'Last 60 minutes',
-				)
-			); ?>
-                <?php self::display_select(
-				$prefs,
-				'database_chart_samples',
-				__( 'Database chart window', 'site-internals' ),
-				__( 'Maximum observations retained while explicitly monitoring the visible Database page.', 'site-internals' ),
-				false,
-				array(
-					12 => '2 minutes / 12 samples',
-					30 => '5 minutes / 30 samples',
-					60 => '10 minutes / 60 samples',
-				)
-			); ?>
-            </section>
-            <section class="panel wpi-infra-settings-card">
-                <header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></h3></header>
-                <?php
-			self::display_select(
-				$prefs,
-				'history_range',
-				__( 'Default history period', 'site-internals' ),
-				__( 'Initial period in Findings → History & changes. You can choose a different period in the report. Record retention follows the existing storage policy.', 'site-internals' ),
-				false,
-				MonitoringPreferences::HISTORY_RANGE_LABELS
-			);
-			?>
-            </section>
-            <section class="panel wpi-infra-settings-card">
-                <header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Full Site Report', 'site-internals' ) ); ?></h3></header>
-                <?php
+				<?php self::display_select( $prefs, 'success_notice_seconds', __( 'Success notice duration', 'site-internals' ), __( 'Time before confirmed success messages disappear. Does not shorten warning or error messages.', 'site-internals' ), true ); ?>
+			</section>
+			<section class="panel wpi-infra-settings-card">
+				<header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Plugins and Inspector', 'site-internals' ) ); ?></h3><p class="wpi-muted"><?php self::e( __( 'Personal display preferences.', 'site-internals' ) ); ?></p></header>
+				<?php self::display_select( $prefs, 'plugin_inventory_page_size', __( 'Installed plugins per page', 'site-internals' ), __( 'Controls how many installed plugins appear on each Plugins page.', 'site-internals' ) ); ?>
+				<?php self::display_select( $prefs, 'inspector_page_size', __( 'Default findings per page', 'site-internals' ), __( 'Applies when opening the Plugins page. You can still change page size in each inspection report.', 'site-internals' ) ); ?>
+			</section>
+			<section class="panel wpi-infra-settings-card">
+				<header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Monitoring workspaces', 'site-internals' ) ); ?></h3><p class="wpi-muted"><?php self::e( __( 'Personal chart defaults. Collection, polling safeguards and stored aggregation remain unchanged.', 'site-internals' ) ); ?></p></header>
+				<?php self::display_select(
+					$prefs,
+					'infrastructure_trend_samples',
+					__( 'Infrastructure trend length', 'site-internals' ),
+					__( 'Maximum readings retained in the current browser page. Leaving or reloading still clears the trend.', 'site-internals' ),
+					false,
+					array(
+						6  => '6 samples',
+						12 => '12 samples',
+						24 => '24 samples',
+						60 => '60 samples',
+					)
+				); ?>
+				<?php self::display_select(
+					$prefs,
+					'php_report_window',
+					__( 'PHP report window', 'site-internals' ),
+					__( 'Initial five-minute aggregate window. You can still change it temporarily on the PHP page.', 'site-internals' ),
+					false,
+					array(
+						3  => 'Last 15 minutes',
+						6  => 'Last 30 minutes',
+						12 => 'Last 60 minutes',
+					)
+				); ?>
+				<?php self::display_select(
+					$prefs,
+					'database_chart_samples',
+					__( 'Database chart window', 'site-internals' ),
+					__( 'Maximum observations retained while explicitly monitoring the visible Database page.', 'site-internals' ),
+					false,
+					array(
+						12 => '2 minutes / 12 samples',
+						30 => '5 minutes / 30 samples',
+						60 => '10 minutes / 60 samples',
+					)
+				); ?>
+			</section>
+			<section class="panel wpi-infra-settings-card">
+				<header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></h3></header>
+				<?php
+				self::display_select(
+					$prefs,
+					'history_range',
+					__( 'Default history period', 'site-internals' ),
+					__( 'Initial period in Findings → History & changes. You can choose a different period in the report. Record retention follows the existing storage policy.', 'site-internals' ),
+					false,
+					MonitoringPreferences::HISTORY_RANGE_LABELS
+				);
+				?>
+			</section>
+			<section class="panel wpi-infra-settings-card">
+				<header class="wpi-infra-settings-section-head"><h3><?php self::e( __( 'Full Site Report', 'site-internals' ) ); ?></h3></header>
+				<?php
 				self::display_select(
 					$prefs,
 					'report_format',
@@ -378,11 +378,11 @@ endforeach;
 					MonitoringPreferences::REPORT_DETAIL_LABELS
 				);
 				?>
-            </section>
-            <?php self::policies( 'Information structure', 'Measurement, value, scope and explanation.', array( array( 'Technical table · Available first', 'Responsive stacked rows on narrow screens.', 'Always enabled' ) ) ); ?>
-        </section>
-        <section class="wpi-infra-settings-pane" id="wpi-settings-pane-privacy">
-            <?php
+			</section>
+			<?php self::policies( 'Information structure', 'Measurement, value, scope and explanation.', array( array( 'Technical table · Available first', 'Responsive stacked rows on narrow screens.', 'Always enabled' ) ) ); ?>
+		</section>
+		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-privacy">
+			<?php
 			self::policies(
 				'Data & privacy',
 				'The read-only boundary remains fixed.',
@@ -396,12 +396,12 @@ endforeach;
 				'No shell access, server configuration or cache mutations. Only explicitly authorized cache endpoints receive fixed diagnostic protocol commands; no telemetry.'
 			);
 			?>
-        </section>
-        <section class="wpi-infra-settings-pane" id="wpi-settings-pane-integrations">
-            <?php self::integration_card( 'redis', 'Redis / Valkey', $cache_prefs['redis'] ?? CacheServices::defaults()['redis'], $test['redis'] ?? array() ); ?>
-            <?php self::integration_card( 'memcached', 'Memcached', $cache_prefs['memcached'] ?? CacheServices::defaults()['memcached'], $test['memcached'] ?? array() ); ?>
-            <section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e( __( 'Integration preferences apply to this site, not just this administrator.', 'site-internals' ) ); ?></p><button id="wpi-cache-save" type="submit" class="primary" name="wpi_settings_action" value="save_cache"><?php self::e( __( 'Save integrations', 'site-internals' ) ); ?></button></section>
-            <?php
+		</section>
+		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-integrations">
+			<?php self::integration_card( 'redis', 'Redis / Valkey', $cache_prefs['redis'] ?? CacheServices::defaults()['redis'], $test['redis'] ?? array() ); ?>
+			<?php self::integration_card( 'memcached', 'Memcached', $cache_prefs['memcached'] ?? CacheServices::defaults()['memcached'], $test['memcached'] ?? array() ); ?>
+			<section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e( __( 'Integration preferences apply to this site, not just this administrator.', 'site-internals' ) ); ?></p><button id="wpi-cache-save" type="submit" class="primary" name="wpi_settings_action" value="save_cache"><?php self::e( __( 'Save integrations', 'site-internals' ) ); ?></button></section>
+			<?php
 			self::policies(
 				'Collection sources',
 				'Native local caches need no connection settings.',
@@ -414,11 +414,11 @@ endforeach;
 				'No service installation, key access, cache flushes or credentials in the database. Complex Redis topologies, URL-only configuration, client-certificate TLS and Memcached SASL require future adapters.'
 			);
 			?>
-        </section>
-        </div></div></fieldset>
-        <section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e( __( 'Defaults: Infrastructure on · PHP display 30 seconds · site collection changed separately', 'site-internals' ) ); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e( __( 'Restore defaults', 'site-internals' ) ); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e( __( 'Save preferences', 'site-internals' ) ); ?></button></div></section>
-        </form>
-        <?php
+		</section>
+		</div></div></fieldset>
+		<section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e( __( 'Defaults: Infrastructure on · PHP display 30 seconds · site collection changed separately', 'site-internals' ) ); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e( __( 'Restore defaults', 'site-internals' ) ); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e( __( 'Save preferences', 'site-internals' ) ); ?></button></div></section>
+		</form>
+		<?php
 }
 	/**
 	 * Display select.
@@ -433,18 +433,18 @@ endforeach;
 private static function display_select( array $prefs, string $key, string $label, string $description, bool $seconds = false, array $labels = array() ): void {
 	$id = 'wpi-' . str_replace( '_', '-', $key );
 	?>
-        <div class="wpi-infra-setting-row"><div><label for="<?php self::e( $id ); ?>"><strong><?php self::e( $label ); ?></strong></label><p><?php self::e( $description ); ?></p></div><div class="wpi-infra-setting-control"><select id="<?php self::e( $id ); ?>" name="<?php self::e( 'wpi_' . $key ); ?>">
-        <?php
+		<div class="wpi-infra-setting-row"><div><label for="<?php self::e( $id ); ?>"><strong><?php self::e( $label ); ?></strong></label><p><?php self::e( $description ); ?></p></div><div class="wpi-infra-setting-control"><select id="<?php self::e( $id ); ?>" name="<?php self::e( 'wpi_' . $key ); ?>">
+		<?php
 		foreach ( MonitoringPreferences::DISPLAY_OPTIONS[ $key ]['choices'] as $value ) :
 			?>
 <option value="<?php self::e( $value ); ?>"
-<?php
+			<?php
 			if ( $prefs[ $key ] === $value ) {
 				echo ' selected';
 			}
 			?>
-        ><?php self::e( TextCatalog::get( $labels[ $value ] ?? ( $seconds ? MonitoringPreferences::duration_text( $value ) : $value ) ) ); ?></option><?php endforeach; ?></select></div></div>
-        <?php
+		><?php self::e( TextCatalog::get( $labels[ $value ] ?? ( $seconds ? MonitoringPreferences::duration_text( $value ) : $value ) ) ); ?></option><?php endforeach; ?></select></div></div>
+		<?php
 }
 
 	/**
@@ -459,17 +459,17 @@ private static function display_select( array $prefs, string $key, string $label
 	 */
 private static function monitoring_card( string $name, array $profile, string $live_key, string $prefix, string $field_prefix, string $description ): void {
 	?>
-        <section class="panel wpi-infra-settings-card" id="<?php self::e( 'wpi-monitoring-' . strtolower( $name ) ); ?>">
-        <?php self::section_head( $name, 'Personal monitoring preferences.' ); ?>
-        <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Enable live monitoring by default', 'site-internals' ) ); ?></strong><p><?php self::e( TextCatalog::get( $description ) ); ?></p></div><div class="wpi-infra-setting-control"><label class="wpi-infra-check"><input type="checkbox" name="<?php self::e( $live_key ); ?>" value="1"
-        <?php
+		<section class="panel wpi-infra-settings-card" id="<?php self::e( 'wpi-monitoring-' . strtolower( $name ) ); ?>">
+		<?php self::section_head( $name, 'Personal monitoring preferences.' ); ?>
+		<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Enable live monitoring by default', 'site-internals' ) ); ?></strong><p><?php self::e( TextCatalog::get( $description ) ); ?></p></div><div class="wpi-infra-setting-control"><label class="wpi-infra-check"><input type="checkbox" name="<?php self::e( $live_key ); ?>" value="1"
+		<?php
 		if ( $profile['live'] ) {
 			echo ' checked';}
 		?>
 ><?php self::e( __( 'Enable by default', 'site-internals' ) ); ?></label></div></div>
-        <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Default refresh interval', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Choose any duration of at least one second. The initial setting is 30 seconds. The dashboard can override it temporarily.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><?php MonitoringPreferences::duration( $profile['interval'], $prefix, true, $field_prefix ); ?><small><?php self::e( __( 'Minimum 1 second · Maximum 99 h 59 min 59 s', 'site-internals' ) ); ?></small><p class="wpi-infra-note"><?php self::e( __( 'Very short intervals may increase server load. A request must finish before the next refresh.', 'site-internals' ) ); ?></p></div></div>
-        </section>
-        <?php
+		<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Default refresh interval', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Choose any duration of at least one second. The initial setting is 30 seconds. The dashboard can override it temporarily.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><?php MonitoringPreferences::duration( $profile['interval'], $prefix, true, $field_prefix ); ?><small><?php self::e( __( 'Minimum 1 second · Maximum 99 h 59 min 59 s', 'site-internals' ) ); ?></small><p class="wpi-infra-note"><?php self::e( __( 'Very short intervals may increase server load. A request must finish before the next refresh.', 'site-internals' ) ); ?></p></div></div>
+		</section>
+		<?php
 }
 
 	/**
@@ -482,15 +482,15 @@ private static function php_card( array $profile ): void {
 	$rate      = \UIBMS\WPInternals\Monitoring\PhpStats::configured();
 	$supported = PHP_INT_SIZE >= 8 && ! is_multisite();
 	?>
-        <section class="panel wpi-infra-settings-card" id="wpi-monitoring-php">
-        <?php self::section_head( 'PHP', 'Site-wide collection and personal display preferences.' ); ?>
-        <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Always monitor PHP', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Collect a bounded statistical sample during actual WordPress requests, even when the administrator is offline. No scheduled jobs or individual request logs.', 'site-internals' ) ); ?></p></div>
-        <div class="wpi-infra-setting-control">
-        <?php
+		<section class="panel wpi-infra-settings-card" id="wpi-monitoring-php">
+		<?php self::section_head( 'PHP', 'Site-wide collection and personal display preferences.' ); ?>
+		<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Always monitor PHP', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Collect a bounded statistical sample during actual WordPress requests, even when the administrator is offline. No scheduled jobs or individual request logs.', 'site-internals' ) ); ?></p></div>
+		<div class="wpi-infra-setting-control">
+		<?php
 		if ( $supported ) :
 			?>
 <label><?php self::e( __( 'Percentage of eligible requests', 'site-internals' ) ); ?><select name="wpi_php_passive_rate" id="wpi-php-passive-rate">
-<?php
+			<?php
 			foreach ( array(
 				0   => 'Disabled',
 				1   => '1% (low overhead candidate)',
@@ -500,21 +500,21 @@ private static function php_card( array $profile ): void {
 			) as $n => $label ) :
 				?>
 <option value="<?php self::e( $n ); ?>"
-<?php
+				<?php
 				if ( $rate === $n ) {
 					echo ' selected';}
 				?>
 ><?php self::e( TextCatalog::get( $label ) ); ?></option><?php endforeach; ?></select></label>
-        <small><?php self::e( __( 'Sampling may miss extremes. Selected requests use an isolated native database connection and may add latency. Custom database drop-ins and persistent connections are not supported. Increase the rate only after measuring overhead.', 'site-internals' ) ); ?></small><button type="submit" class="primary" name="wpi_settings_action" value="save_php_passive"><?php self::e( __( 'Save PHP collection', 'site-internals' ) ); ?></button>
-        <?php
+		<small><?php self::e( __( 'Sampling may miss extremes. Selected requests use an isolated native database connection and may add latency. Custom database drop-ins and persistent connections are not supported. Increase the rate only after measuring overhead.', 'site-internals' ) ); ?></small><button type="submit" class="primary" name="wpi_settings_action" value="save_php_passive"><?php self::e( __( 'Save PHP collection', 'site-internals' ) ); ?></button>
+			<?php
 		else :
 			?>
 <span><?php self::e( __( 'Persistent PHP collection is not available in this environment. Native runtime status remains available to permitted administrators.', 'site-internals' ) ); ?></span><?php endif; ?>
-        </div></div>
-        <input type="hidden" name="wpi_php_default_live" value="<?php self::e( $profile['live'] ? '1' : '0' ); ?>">
-        <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Dashboard refresh interval', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'This updates the display only. It never starts or stops passive collection.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><?php MonitoringPreferences::duration( $profile['interval'], 'wpi-settings-php-duration', true, 'wpi_php_duration_' ); ?><small><?php self::e( __( 'Very frequent display requests may increase server load. Save preferences below.', 'site-internals' ) ); ?></small></div></div>
-        </section>
-        <?php
+		</div></div>
+		<input type="hidden" name="wpi_php_default_live" value="<?php self::e( $profile['live'] ? '1' : '0' ); ?>">
+		<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Dashboard refresh interval', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'This updates the display only. It never starts or stops passive collection.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><?php MonitoringPreferences::duration( $profile['interval'], 'wpi-settings-php-duration', true, 'wpi_php_duration_' ); ?><small><?php self::e( __( 'Very frequent display requests may increase server load. Save preferences below.', 'site-internals' ) ); ?></small></div></div>
+		</section>
+		<?php
 }
 
 	/**
@@ -531,51 +531,51 @@ private static function integration_card( string $id, string $name, array $prefs
 	$monitor = ! empty( $prefs['monitor'] );
 	$label   = $sources['auto'] ? __( 'Existing configuration detected', 'site-internals' ) : __( 'No supported automatic endpoint', 'site-internals' );
 	?>
-        <section class="panel wpi-infra-settings-card wpi-cache-card" id="wpi-cache-<?php self::e( $id ); ?>">
-            <header class="wpi-infra-settings-section-head"><div class="wpi-cache-title"><?php Settings::icon( 'integrations' ); ?><h3><?php self::e( TextCatalog::get( $name ) ); ?></h3></div><p class="wpi-muted"><?php self::e( $label ); ?></p></header>
-            <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Connection mode', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Select a supported existing configuration or a server-approved endpoint. No arbitrary host probing.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
-                <?php
-			foreach ( array(
-				'auto'     => array( 'Automatic detection', $sources['auto'] ? 'Supported configuration detected.' : 'No supported explicit configuration detected.' ),
-				'manual'   => array( 'Manual connection', $sources['manual'] ? 'Server-approved profile available.' : 'Requires a WPI_CACHE_ENDPOINTS profile in secure server configuration.' ),
-				'disabled' => array( 'Disabled', 'Do not connect to this service.' ),
-			) as $value => $row ) :
-				?>
-                    <label><input type="radio" name="<?php self::e( 'wpi_cache_' . $id . '_mode' ); ?>" value="<?php self::e( $value ); ?>"
-                    <?php
+		<section class="panel wpi-infra-settings-card wpi-cache-card" id="wpi-cache-<?php self::e( $id ); ?>">
+			<header class="wpi-infra-settings-section-head"><div class="wpi-cache-title"><?php Settings::icon( 'integrations' ); ?><h3><?php self::e( TextCatalog::get( $name ) ); ?></h3></div><p class="wpi-muted"><?php self::e( $label ); ?></p></header>
+			<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Connection mode', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Select a supported existing configuration or a server-approved endpoint. No arbitrary host probing.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
+				<?php
+				foreach ( array(
+					'auto'     => array( 'Automatic detection', $sources['auto'] ? 'Supported configuration detected.' : 'No supported explicit configuration detected.' ),
+					'manual'   => array( 'Manual connection', $sources['manual'] ? 'Server-approved profile available.' : 'Requires a WPI_CACHE_ENDPOINTS profile in secure server configuration.' ),
+					'disabled' => array( 'Disabled', 'Do not connect to this service.' ),
+				) as $value => $row ) :
+					?>
+					<label><input type="radio" name="<?php self::e( 'wpi_cache_' . $id . '_mode' ); ?>" value="<?php self::e( $value ); ?>"
+					<?php
 					if ( $mode === $value ) {
 						echo ' checked';}
 					?>
 ><span><?php self::e( TextCatalog::get( $row[0] ) ); ?><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span></label>
-                <?php endforeach; ?>
-            </div></div>
-            <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Authentication and transport', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Use credentials and transport from the approved configuration. Passwords are never displayed or saved here. TLS certificates must be verified.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><span><?php self::e( TextCatalog::get( $sources['manual'] ? 'Server-approved profile available' : 'Server-approved profile not configured' ) ); ?></span><small><?php self::e( __( 'Manual endpoints are defined by the site operator, not browser-submitted addresses.', 'site-internals' ) ); ?></small></div></div>
-            <div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Enable service monitoring', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'After saving, collect a short read-only sample during detailed Infrastructure refreshes. Never during one-second compute-only sampling.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><label class="wpi-infra-check"><input type="checkbox" name="<?php self::e( 'wpi_cache_' . $id . '_monitor' ); ?>" value="1"
-            <?php
-		if ( $monitor ) {
-			echo ' checked';}
-		?>
-><?php self::e( __( 'Monitor this service', 'site-internals' ) ); ?></label><small><?php self::e( __( 'Disabled mode always takes precedence.', 'site-internals' ) ); ?></small></div></div>
-            <?php
-		if ( $result ) :
+					<?php endforeach; ?>
+			</div></div>
+			<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Authentication and transport', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Use credentials and transport from the approved configuration. Passwords are never displayed or saved here. TLS certificates must be verified.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><span><?php self::e( TextCatalog::get( $sources['manual'] ? 'Server-approved profile available' : 'Server-approved profile not configured' ) ); ?></span><small><?php self::e( __( 'Manual endpoints are defined by the site operator, not browser-submitted addresses.', 'site-internals' ) ); ?></small></div></div>
+			<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Enable service monitoring', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'After saving, collect a short read-only sample during detailed Infrastructure refreshes. Never during one-second compute-only sampling.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control"><label class="wpi-infra-check"><input type="checkbox" name="<?php self::e( 'wpi_cache_' . $id . '_monitor' ); ?>" value="1"
+			<?php
+			if ( $monitor ) {
+				echo ' checked';}
 			?>
+><?php self::e( __( 'Monitor this service', 'site-internals' ) ); ?></label><small><?php self::e( __( 'Disabled mode always takes precedence.', 'site-internals' ) ); ?></small></div></div>
+			<?php
+			if ( $result ) :
+				?>
 <div class="wpi-cache-result" role="status"><strong><?php self::e( TextCatalog::get( CacheServices::label( $result ) ) ); ?></strong><small><?php self::e( DateDisplay::format( $result['time'] ?? null ) ); ?>
-<?php
-			if ( isset( $result['latency'] ) ) :
-				?>
+				<?php
+				if ( isset( $result['latency'] ) ) :
+					?>
 · <?php self::e( number_format_i18n( $result['latency'], 2 ) . ' ms' ); ?><?php endif; ?>
-<?php
-			if ( isset( $result['stats']['version'] ) ) :
-				?>
+				<?php
+				if ( isset( $result['stats']['version'] ) ) :
+					?>
 · <?php self::e( TextCatalog::get( $result['stats']['engine'] ) . ' ' . $result['stats']['version'] ); ?><?php endif; ?></small></div><?php endif; ?>
-            <?php
-		if ( $result ) :
-			require_once __DIR__ . '/class-infrastructure.php';
-			Infrastructure::connection_test_details( $id, $result );
+			<?php
+			if ( $result ) :
+				require_once __DIR__ . '/class-infrastructure.php';
+				Infrastructure::connection_test_details( $id, $result );
 			endif;
-		?>
-            <div class="wpi-cache-actions"><button class="wpi-infra-plain-button" type="submit" name="wpi_settings_action" value="<?php self::e( 'test_' . $id ); ?>"><?php self::e( __( 'Test connection', 'site-internals' ) ); ?></button><small><?php self::e( __( 'Tests the selected mode once and shows the available measurements. To collect them in Infrastructure, enable monitoring and Save integrations.', 'site-internals' ) ); ?></small></div>
-        </section>
-        <?php
+			?>
+			<div class="wpi-cache-actions"><button class="wpi-infra-plain-button" type="submit" name="wpi_settings_action" value="<?php self::e( 'test_' . $id ); ?>"><?php self::e( __( 'Test connection', 'site-internals' ) ); ?></button><small><?php self::e( __( 'Tests the selected mode once and shows the available measurements. To collect them in Infrastructure, enable monitoring and Save integrations.', 'site-internals' ) ); ?></small></div>
+		</section>
+		<?php
 }
 }

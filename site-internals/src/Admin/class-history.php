@@ -321,14 +321,14 @@ final class History {
 	private static function evidence( array $p, string $label ): void {
 		$row = $p['finding'];
 		?>
-        <article class="panel stack">
-            <h4><?php self::e( TextCatalog::get( $label ) ); ?></h4>
-            <p><?php self::e( self::date( $row['measured_at'] ) ); ?></p>
-            <p><?php self::e( self::status( $row['status'] ) ); ?> · <?php self::e( TextCatalog::get( self::LANES[ $p['lane'] ] ) ); ?></p>
-            <p class="wpi-muted"><?php self::e( TextCatalog::get( 0 === $p['revision'] ? 'Method provenance not recorded' : ( $p['complete'] ? 'Eligible recorded observation' : 'Incomplete or unsupported comparison evidence' ) ) ); ?></p>
-            <details><summary><?php self::e( __( 'Source and recorded evidence', 'site-internals' ) ); ?></summary>
-            <dl class="wpi-history-facts">
-                <?php
+		<article class="panel stack">
+			<h4><?php self::e( TextCatalog::get( $label ) ); ?></h4>
+			<p><?php self::e( self::date( $row['measured_at'] ) ); ?></p>
+			<p><?php self::e( self::status( $row['status'] ) ); ?> · <?php self::e( TextCatalog::get( self::LANES[ $p['lane'] ] ) ); ?></p>
+			<p class="wpi-muted"><?php self::e( TextCatalog::get( 0 === $p['revision'] ? 'Method provenance not recorded' : ( $p['complete'] ? 'Eligible recorded observation' : 'Incomplete or unsupported comparison evidence' ) ) ); ?></p>
+			<details><summary><?php self::e( __( 'Source and recorded evidence', 'site-internals' ) ); ?></summary>
+			<dl class="wpi-history-facts">
+				<?php
 				foreach ( array(
 					'Source'            => $row['source'],
 					'Scope'             => $row['scope'],
@@ -340,9 +340,9 @@ final class History {
 					'Result code'       => $row['code'],
 				) as $key => $val ) :
 					?>
-                <dt><?php self::e( TextCatalog::get( $key ) ); ?></dt><dd><?php self::e( $val ); ?></dd>
-                <?php endforeach; ?>
-                <?php
+				<dt><?php self::e( TextCatalog::get( $key ) ); ?></dt><dd><?php self::e( $val ); ?></dd>
+				<?php endforeach; ?>
+				<?php
 				$facts = EvidenceText::rows( $row, true );
 				usort(
 					$facts,
@@ -352,11 +352,11 @@ final class History {
 				);
 				foreach ( $facts as $fact ) :
 					?>
-                <dt><?php self::e( $fact[0] ); ?></dt><dd><?php self::e( $fact[1] ); ?></dd>
-                <?php endforeach; ?>
-            </dl></details>
-        </article>
-        <?php
+				<dt><?php self::e( $fact[0] ); ?></dt><dd><?php self::e( $fact[1] ); ?></dd>
+				<?php endforeach; ?>
+			</dl></details>
+		</article>
+		<?php
 	}
 
 	/**
@@ -418,11 +418,11 @@ final class History {
 			$segments[] = $segment;
 		}
 		?>
-        <figure class="panel stack wpi-history-trend">
-            <figcaption><?php self::e( self::label( $metric, $points[0]['finding'] ) ); ?> — <?php self::e( __( 'Comparable recorded observations', 'site-internals' ) ); ?></figcaption>
-            <svg viewBox="0 0 500 145" role="img" aria-label="<?php self::e( __( 'Trend of compatible recorded measurements. Exact values are in the table below.', 'site-internals' ) ); ?>" focusable="false">
-                <path d="M24 12V130H476" stroke="currentColor" opacity=".3" fill="none"/>
-                <?php
+		<figure class="panel stack wpi-history-trend">
+			<figcaption><?php self::e( self::label( $metric, $points[0]['finding'] ) ); ?> — <?php self::e( __( 'Comparable recorded observations', 'site-internals' ) ); ?></figcaption>
+			<svg viewBox="0 0 500 145" role="img" aria-label="<?php self::e( __( 'Trend of compatible recorded measurements. Exact values are in the table below.', 'site-internals' ) ); ?>" focusable="false">
+				<path d="M24 12V130H476" stroke="currentColor" opacity=".3" fill="none"/>
+				<?php
 				foreach ( $segments as $segment ) :
 					if ( count( $segment ) > 1 ) :
 										$coords = implode(
@@ -435,23 +435,23 @@ final class History {
 											)
 										);
 						?>
-                    <polyline points="<?php self::e( $coords ); ?>" fill="none" stroke="currentColor" stroke-width="2"/>
-                <?php endif;foreach ( $segment as $p ) : ?>
-                    <circle cx="<?php self::e( sprintf( '%.2F', $p[0] ) ); ?>" cy="<?php self::e( sprintf( '%.2F', $p[1] ) ); ?>" r="3" fill="currentColor"/>
-                <?php
+					<polyline points="<?php self::e( $coords ); ?>" fill="none" stroke="currentColor" stroke-width="2"/>
+				<?php endif;foreach ( $segment as $p ) : ?>
+					<circle cx="<?php self::e( sprintf( '%.2F', $p[0] ) ); ?>" cy="<?php self::e( sprintf( '%.2F', $p[1] ) ); ?>" r="3" fill="currentColor"/>
+						<?php
 				endforeach;
 endforeach;
 				?>
-            </svg>
-            <p class="wpi-muted"><?php self::e( __( 'Actual UTC spacing; disconnected points are not interpolated. No continuous monitoring or performance claim.', 'site-internals' ) ); ?></p>
-            <div class="wpi-history-table"><table><thead><tr><th scope="col"><?php self::e( __( 'Measurement time', 'site-internals' ) ); ?></th><th scope="col"><?php self::e( __( 'Recorded value', 'site-internals' ) ); ?></th></tr></thead><tbody>
-            <?php
+			</svg>
+			<p class="wpi-muted"><?php self::e( __( 'Actual UTC spacing; disconnected points are not interpolated. No continuous monitoring or performance claim.', 'site-internals' ) ); ?></p>
+			<div class="wpi-history-table"><table><thead><tr><th scope="col"><?php self::e( __( 'Measurement time', 'site-internals' ) ); ?></th><th scope="col"><?php self::e( __( 'Recorded value', 'site-internals' ) ); ?></th></tr></thead><tbody>
+			<?php
 			foreach ( $valid as $p ) :
 				?>
 <tr><td><?php self::e( DateDisplay::format( $p['at'] ) ); ?></td><td><?php self::e( number_format_i18n( $p['value'], substr( $metric, -3 ) === '_ms' ? 3 : 0 ) . ( substr( $metric, -6 ) === '_bytes' ? ' B' : ( substr( $metric, -3 ) === '_ms' ? ' ms' : '' ) ) ); ?></td></tr><?php endforeach; ?>
-            </tbody></table></div>
-        </figure>
-        <?php
+			</tbody></table></div>
+		</figure>
+		<?php
 	}
 	/**
 	 * Workspace.
@@ -474,15 +474,15 @@ endforeach;
 			'wpi_tab'  => 'history',
 		);
 		?>
-        <section id="wpi-history" class="stack" aria-labelledby="wpi-history-heading">
-            <header class="panel wpi-section-head"><div><h2 id="wpi-history-heading"><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></h2>
-                <p class="wpi-muted"><?php self::e( __( 'Compare already recorded observations. This page never starts a diagnostic or changes a schedule.', 'site-internals' ) ); ?></p></div></header>
-            <div class="cluster" role="group" aria-label="<?php self::e( __( 'Findings sections', 'site-internals' ) ); ?>">
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=findings' ) ); ?>"><?php self::e( __( 'Latest findings', 'site-internals' ) ); ?></a>
-                <span aria-current="page"><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></span>
-            </div>
-            <form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="panel stack wpi-history-form">
-                <?php
+		<section id="wpi-history" class="stack" aria-labelledby="wpi-history-heading">
+			<header class="panel wpi-section-head"><div><h2 id="wpi-history-heading"><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></h2>
+				<p class="wpi-muted"><?php self::e( __( 'Compare already recorded observations. This page never starts a diagnostic or changes a schedule.', 'site-internals' ) ); ?></p></div></header>
+			<div class="cluster" role="group" aria-label="<?php self::e( __( 'Findings sections', 'site-internals' ) ); ?>">
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=findings' ) ); ?>"><?php self::e( __( 'Latest findings', 'site-internals' ) ); ?></a>
+				<span aria-current="page"><?php self::e( __( 'History & changes', 'site-internals' ) ); ?></span>
+			</div>
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="panel stack wpi-history-form">
+				<?php
 				self::fields( $fields );
 				self::select( 'wpi_area', 'Diagnostic area', $areas, $area );
 				self::select( 'wpi_check', 'Recorded check', $checks, $id );
@@ -496,59 +496,59 @@ endforeach;
 					self::select( 'wpi_metric', 'Trend metric', $metrics, $metric );
 				}
 				?>
-                <button type="submit"><?php self::e( __( 'View recorded history', 'site-internals' ) ); ?></button>
-            </form>
-            <?php
+				<button type="submit"><?php self::e( __( 'View recorded history', 'site-internals' ) ); ?></button>
+			</form>
+			<?php
 			if ( 'restricted' === $v['state'] ) :
 				?>
 <p class="panel" role="status"><?php self::e( __( 'Some historical storage or evidence is unavailable. No complete history can be confirmed. Existing diagnostic records are unchanged.', 'site-internals' ) ); ?></p><?php endif; ?>
-            <?php
+			<?php
 			if ( $v['uncaptured'] ) :
 				?>
 <p class="panel" role="status"><?php self::e( __( 'Some retained observations lack comparison provenance or have no matching retained history point. Earlier coverage is unknown.', 'site-internals' ) ); ?></p><?php endif; ?>
-            <?php if ( ! $points ) : ?>
-                <div class="panel"><h3><?php self::e( __( 'No retained observations in this selection', 'site-internals' ) ); ?></h3>
-                    <p><?php self::e( __( 'Try a different context, check or period. Older manual results without context are shown in Legacy / unclassified. Missing history is not a healthy result.', 'site-internals' ) ); ?></p></div>
-            <?php else : ?>
-                <section class="panel stack" aria-labelledby="wpi-history-compare">
-                    <h3 id="wpi-history-compare"><?php self::e( self::title( $id ) ); ?> — <?php self::e( __( 'Recorded comparison', 'site-internals' ) ); ?></h3>
-                    <p role="status"><?php self::e( 'unavailable' === $v['selection'] ? __( 'Selected pair is not available in this authorized view.', 'site-internals' ) : self::state( $v['comparison']['state'] ) ); ?></p>
-                    <p class="wpi-muted"><?php self::e( __( 'Changes describe selected observations, not causes, full-site health, continuous sampling, or guaranteed improvements.', 'site-internals' ) ); ?></p>
-                    <?php
+			<?php if ( ! $points ) : ?>
+				<div class="panel"><h3><?php self::e( __( 'No retained observations in this selection', 'site-internals' ) ); ?></h3>
+					<p><?php self::e( __( 'Try a different context, check or period. Older manual results without context are shown in Legacy / unclassified. Missing history is not a healthy result.', 'site-internals' ) ); ?></p></div>
+			<?php else : ?>
+				<section class="panel stack" aria-labelledby="wpi-history-compare">
+					<h3 id="wpi-history-compare"><?php self::e( self::title( $id ) ); ?> — <?php self::e( __( 'Recorded comparison', 'site-internals' ) ); ?></h3>
+					<p role="status"><?php self::e( 'unavailable' === $v['selection'] ? __( 'Selected pair is not available in this authorized view.', 'site-internals' ) : self::state( $v['comparison']['state'] ) ); ?></p>
+					<p class="wpi-muted"><?php self::e( __( 'Changes describe selected observations, not causes, full-site health, continuous sampling, or guaranteed improvements.', 'site-internals' ) ); ?></p>
+					<?php
 					if ( 'database' === $area ) :
 						?>
 <p class="wpi-muted"><?php self::e( __( 'Sizes are metadata estimates and bounded rolling samples, not disk usage or full database counts. Query times are single observations, not benchmarks.', 'site-internals' ) ); ?></p><?php endif; ?>
-                    <?php
+					<?php
 					if ( 'runtime' === $area ) :
 						?>
 <p class="wpi-muted"><?php self::e( __( 'PHP settings apply to the recorded execution context. Lifecycle assessments can change with elapsed time or the dated reference; they do not prove a software change.', 'site-internals' ) ); ?></p><?php endif; ?>
-                    <?php if ( $v['before'] && $v['after'] ) : ?>
-                    <div class="wpi-history-pair">
-                    <?php
+					<?php if ( $v['before'] && $v['after'] ) : ?>
+					<div class="wpi-history-pair">
+						<?php
 						self::evidence( $v['before'], 'Earlier observation' );
 						self::evidence( $v['after'], 'Later observation' );
 						?>
 </div>
-                    <?php if ( $v['comparison']['changes'] ) : ?>
-                    <div class="wpi-history-table"><table><thead><tr>
-                    <?php
+						<?php if ( $v['comparison']['changes'] ) : ?>
+					<div class="wpi-history-table"><table><thead><tr>
+							<?php
 							foreach ( array( 'Measurement', 'Before', 'After', 'Change' ) as $label ) :
 								?>
 <th scope="col"><?php self::e( TextCatalog::get( $label ) ); ?></th><?php endforeach; ?></tr></thead><tbody>
-                    <?php foreach ( $v['comparison']['changes'] as $c ) : ?>
-                        <tr><th scope="row"><?php self::e( self::label( $c['key'], $v['after']['finding'] ) ); ?></th>
-                        <td><?php self::e( self::value( $c['key'], $c['before'], $v['before']['finding'] ) ); ?></td><td><?php self::e( self::value( $c['key'], $c['after'], $v['after']['finding'] ) ); ?></td>
-                        <td><?php self::e( self::delta( $c ) ); ?></td></tr>
-                    <?php endforeach; ?></tbody></table></div>
-                    <?php
+							<?php foreach ( $v['comparison']['changes'] as $c ) : ?>
+						<tr><th scope="row"><?php self::e( self::label( $c['key'], $v['after']['finding'] ) ); ?></th>
+						<td><?php self::e( self::value( $c['key'], $c['before'], $v['before']['finding'] ) ); ?></td><td><?php self::e( self::value( $c['key'], $c['after'], $v['after']['finding'] ) ); ?></td>
+						<td><?php self::e( self::delta( $c ) ); ?></td></tr>
+					<?php endforeach; ?></tbody></table></div>
+							<?php
 					endif;
 elseif ( $v['after'] ) :
 	self::evidence( $v['after'], 'Latest selected observation' );
 endif;
 ?>
-                    <?php if ( count( $points ) > 1 ) : ?>
-                    <form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="wpi-history-form stack">
-                        <?php
+					<?php if ( count( $points ) > 1 ) : ?>
+					<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="wpi-history-form stack">
+						<?php
 						self::fields(
 							$fields + array(
 								'wpi_area'   => $area,
@@ -565,15 +565,15 @@ endif;
 						self::select( 'wpi_before', 'Earlier recorded observation', $options, $v['before']['run'] ?? $points[1]['run'] );
 						self::select( 'wpi_after', 'Later recorded observation', $options, $v['after']['run'] ?? $points[0]['run'] );
 						?>
-                        <button type="submit"><?php self::e( __( 'Compare selected records', 'site-internals' ) ); ?></button>
-                    </form>
-                    <?php endif; ?>
-                </section>
-                <?php self::trend( $points, $metric ); ?>
-                <section class="panel stack"><h3><?php self::e( __( 'Timeline', 'site-internals' ) ); ?></h3>
-                    <?php $dates = array_column( array_column( $points, 'finding' ), 'measured_at' ); ?>
-                    <p>
-                    <?php
+						<button type="submit"><?php self::e( __( 'Compare selected records', 'site-internals' ) ); ?></button>
+					</form>
+					<?php endif; ?>
+				</section>
+				<?php self::trend( $points, $metric ); ?>
+				<section class="panel stack"><h3><?php self::e( __( 'Timeline', 'site-internals' ) ); ?></h3>
+					<?php $dates = array_column( array_column( $points, 'finding' ), 'measured_at' ); ?>
+					<p>
+					<?php
 					self::e(
 						sprintf(
 						/* translators: %d: number of retained observations. */
@@ -582,23 +582,23 @@ endif;
 						)
 					);
 					?>
-                        <?php self::e( self::date( min( $dates ) ) ); ?> — <?php self::e( self::date( max( $dates ) ) ); ?></p>
-                    <p class="wpi-muted"><?php self::e( __( 'Retention and collection limits can shorten this period. Coverage before the first retained point and uncaptured attempts is unknown. No missing observations have been fabricated.', 'site-internals' ) ); ?></p>
-                    <?php
+						<?php self::e( self::date( min( $dates ) ) ); ?> — <?php self::e( self::date( max( $dates ) ) ); ?></p>
+					<p class="wpi-muted"><?php self::e( __( 'Retention and collection limits can shorten this period. Coverage before the first retained point and uncaptured attempts is unknown. No missing observations have been fabricated.', 'site-internals' ) ); ?></p>
+					<?php
 					foreach ( $points as $p ) {
 						self::evidence( $p, 'Recorded observation' );}
 					?>
-                </section>
-            <?php endif; ?>
-            <?php
+				</section>
+			<?php endif; ?>
+			<?php
 			if ( ( $v['usable'] ?? null ) !== null && ( ! $v['after'] || $v['usable']['run'] !== $v['after']['run'] ) ) {
 				self::evidence( $v['usable'], 'Last retained usable observation (not a new result)' );}
 			?>
-            <?php
+			<?php
 			if ( null !== $v['older'] ) {
 				self::evidence( $v['older'], 'Retained source observation outside the selected period' );}
 			?>
-        </section>
-        <?php
+		</section>
+		<?php
 	}
 }

@@ -127,11 +127,11 @@ final class Settings {
 	 */
 	public static function header( bool $back = false ): void {
 		?><section class="panel wpi-infra-header" aria-labelledby="wpi-settings-heading"><div class="wpi-infra-head-copy"><?php self::icon( 'settings' ); ?><div><h2 id="wpi-settings-heading"><?php self::e( __( 'Settings', 'site-internals' ) ); ?></h2><p class="wpi-muted"><?php self::e( __( 'Manage monitoring, display, integrations and automation.', 'site-internals' ) ); ?></p></div></div>
-        <?php
+		<?php
 		if ( $back ) :
 			?>
 <a class="wpi-infra-back" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>"><?php self::e( __( 'Back to Infrastructure', 'site-internals' ) ); ?> &rarr;</a><?php endif; ?></section>
-        <?php
+		<?php
 	}
 	/**
 	 * Category link.
@@ -148,14 +148,14 @@ final class Settings {
 			return;
 		}
 		?>
-        <a class="wpi-infra-category wpi-settings-category-link" href="<?php echo esc_url( self::url( $section ) ); ?>"
-        <?php
+		<a class="wpi-infra-category wpi-settings-category-link" href="<?php echo esc_url( self::url( $section ) ); ?>"
+		<?php
 		if ( $active ) {
 			echo ' aria-current="page"';
 		}
 		?>
-        ><?php self::icon( $section ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></a>
-        <?php
+		><?php self::icon( $section ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></a>
+		<?php
 	}
 	/**
 	 * Automation workspace.
@@ -166,22 +166,22 @@ final class Settings {
 	public static function automation_workspace( callable $render, bool $infrastructure_allowed ): void {
 		self::header( false );
 		?>
-        <div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
-            <nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
-                <?php
+		<div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
+			<nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
+				<?php
 				if ( $infrastructure_allowed ) {
 					foreach ( self::INFRA_SECTIONS as $section => $row ) {
 						self::category_link( $section );}
 				}
 				?>
-                <?php
+				<?php
 				self::category_link( 'inspector' );
 				self::category_link( 'automation', true );
 				?>
-            </nav>
-            <div class="wpi-infra-panes wpi-settings-automation-pane"><?php $render(); ?></div>
-        </div></div>
-        <?php
+			</nav>
+			<div class="wpi-infra-panes wpi-settings-automation-pane"><?php $render(); ?></div>
+		</div></div>
+		<?php
 	}
 	/**
 	 * Render.

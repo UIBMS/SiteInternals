@@ -332,21 +332,21 @@ final class MonitoringPreferences {
 			'seconds' => array( $seconds % 60, 59, 'Seconds', 'sec' ),
 		);
 		?><div class="wpi-infra-duration" role="group" aria-label="<?php self::e( __( 'Refresh interval duration', 'site-internals' ) ); ?>">
-        <?php
+		<?php
 		$first = true;foreach ( $units as $key => $unit ) :
 			if ( ! $first ) :
 				?>
 <span class="wpi-infra-duration-colon" aria-hidden="true">:</span>
-<?php
+				<?php
 endif;
 			$first = false;
 			?>
-            <label class="wpi-infra-duration-unit"><input id="<?php self::e( $prefix . '-' . $key ); ?>" type="number" inputmode="numeric" min="0" max="<?php self::e( $unit[1] ); ?>" step="1" value="<?php self::e( str_pad( (string) $unit[0], 2, '0', STR_PAD_LEFT ) ); ?>" aria-label="<?php self::e( TextCatalog::get( $unit[2] ) ); ?>"
-            <?php
+			<label class="wpi-infra-duration-unit"><input id="<?php self::e( $prefix . '-' . $key ); ?>" type="number" inputmode="numeric" min="0" max="<?php self::e( $unit[1] ); ?>" step="1" value="<?php self::e( str_pad( (string) $unit[0], 2, '0', STR_PAD_LEFT ) ); ?>" aria-label="<?php self::e( TextCatalog::get( $unit[2] ) ); ?>"
+			<?php
 			if ( $named ) :
 				?>
 name="<?php self::e( $field_prefix . $key ); ?>" required<?php endif; ?>><small><?php self::e( TextCatalog::get( $unit[3] ) ); ?></small></label>
-        <?php endforeach; ?></div>
-        <?php
+		<?php endforeach; ?></div>
+		<?php
 	}
 }

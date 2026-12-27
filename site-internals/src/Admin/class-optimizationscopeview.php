@@ -106,46 +106,45 @@ final class OptimizationScopeView {
 			$badge_parts[] = sprintf( __( '%d excluded', 'site-internals' ), count( $exc_ids ) );
 		}
 		?>
-        <details class="wpi-o-accordion wpi-opt-scope" data-wpi-o-scope-card <?php if ( $legacy ) :
-			?>open<?php endif; ?>>
-            <summary class="wpi-o-group-head">
-                <span class="wpi-o-group-main">
-                    <span class="wpi-o-caret" aria-hidden="true">▸</span>
-                    <span class="wpi-o-group-copy">
-                        <span class="wpi-o-group-title">
-                            <strong><?php esc_html_e( 'Optimization scope', 'site-internals' ); ?></strong>
-                            <span class="wpi-o-badge" data-tone="muted" data-wpi-o-scope-badge><?php echo esc_html( implode( ' · ', $badge_parts ) ); ?></span>
-                        </span>
-                        <span class="wpi-o-group-desc"><?php esc_html_e( 'Choose which anonymous public requests receive eligible frontend optimizations.', 'site-internals' ); ?></span>
-                    </span>
-                </span>
-                <span class="wpi-o-scope-right" data-wpi-o-scope-right><?php echo esc_html( $mode_label ); ?></span>
-            </summary>
+		<details class="wpi-o-accordion wpi-opt-scope" data-wpi-o-scope-card <?php echo ( $legacy ) ? 'open' : ''; ?>>
+			<summary class="wpi-o-group-head">
+				<span class="wpi-o-group-main">
+					<span class="wpi-o-caret" aria-hidden="true">▸</span>
+					<span class="wpi-o-group-copy">
+						<span class="wpi-o-group-title">
+							<strong><?php esc_html_e( 'Optimization scope', 'site-internals' ); ?></strong>
+							<span class="wpi-o-badge" data-tone="muted" data-wpi-o-scope-badge><?php echo esc_html( implode( ' · ', $badge_parts ) ); ?></span>
+						</span>
+						<span class="wpi-o-group-desc"><?php esc_html_e( 'Choose which anonymous public requests receive eligible frontend optimizations.', 'site-internals' ); ?></span>
+					</span>
+				</span>
+				<span class="wpi-o-scope-right" data-wpi-o-scope-right><?php echo esc_html( $mode_label ); ?></span>
+			</summary>
 
-            <div class="wpi-o-scope-mode-row">
-                <div>
-                    <label for="wpi-o-scope-mode-select"><?php esc_html_e( 'Apply frontend rules to', 'site-internals' ); ?></label>
-                    <p><?php esc_html_e( 'Editor, admin, and logged-in requests always keep native WordPress behavior.', 'site-internals' ); ?></p>
-                </div>
-                <select id="wpi-o-scope-mode-select" class="wpi-o-select" name="<?php echo esc_attr( $prefix . 'scope' ); ?>" data-opt-scope-mode>
-                    <option value=""><?php esc_html_e( 'Choose scope', 'site-internals' ); ?></option>
-                    <?php if ( $legacy ) : ?>
-                        <option value="legacy" <?php selected( $scope['mode'], 'legacy' ); ?>><?php echo esc_html( sprintf( /* translators: WordPress post ID of the previously selected page. */ __( 'Existing selected page (%d)', 'site-internals' ), $config['page'] ) ); ?></option>
-                    <?php endif; ?>
-                    <?php foreach ( $modes as $value => $label ) : ?>
-                        <option value="<?php echo esc_attr( $value ); ?>" <?php selected( $scope['mode'], $value ); ?>><?php echo esc_html( $label ); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+			<div class="wpi-o-scope-mode-row">
+				<div>
+					<label for="wpi-o-scope-mode-select"><?php esc_html_e( 'Apply frontend rules to', 'site-internals' ); ?></label>
+					<p><?php esc_html_e( 'Editor, admin, and logged-in requests always keep native WordPress behavior.', 'site-internals' ); ?></p>
+				</div>
+				<select id="wpi-o-scope-mode-select" class="wpi-o-select" name="<?php echo esc_attr( $prefix . 'scope' ); ?>" data-opt-scope-mode>
+					<option value=""><?php esc_html_e( 'Choose scope', 'site-internals' ); ?></option>
+					<?php if ( $legacy ) : ?>
+						<option value="legacy" <?php selected( $scope['mode'], 'legacy' ); ?>><?php echo esc_html( sprintf( /* translators: WordPress post ID of the previously selected page. */ __( 'Existing selected page (%d)', 'site-internals' ), $config['page'] ) ); ?></option>
+					<?php endif; ?>
+					<?php foreach ( $modes as $value => $label ) : ?>
+						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $scope['mode'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
 
-            <div class="wpi-o-scope-search-bar">
-                <input type="search" class="wpi-o-input" data-opt-scope-search maxlength="100" placeholder="<?php esc_attr_e( 'Search published content to add…', 'site-internals' ); ?>">
-                <button type="button" class="wpi-o-btn" data-opt-scope-find><?php esc_html_e( 'Search content', 'site-internals' ); ?></button>
-            </div>
-            <p data-opt-scope-status role="status" class="wpi-o-scope-row-status"></p>
+			<div class="wpi-o-scope-search-bar">
+				<input type="search" class="wpi-o-input" data-opt-scope-search maxlength="100" placeholder="<?php esc_attr_e( 'Search published content to add…', 'site-internals' ); ?>">
+				<button type="button" class="wpi-o-btn" data-opt-scope-find><?php esc_html_e( 'Search content', 'site-internals' ); ?></button>
+			</div>
+			<p data-opt-scope-status role="status" class="wpi-o-scope-row-status"></p>
 
-            <div class="wpi-o-scope-lists" data-wpi-o-scope-lists data-mode="<?php echo 'selected' === $mode_key ? 'selected' : 'single'; ?>">
-                <?php
+			<div class="wpi-o-scope-lists" data-wpi-o-scope-lists data-mode="<?php echo 'selected' === $mode_key ? 'selected' : 'single'; ?>">
+				<?php
 				$panes = array(
 					'included' => array( __( 'Included content', 'site-internals' ), __( 'Only these pages receive frontend rules.', 'site-internals' ), $inc_ids ),
 					'excluded' => array( __( 'Excluded content', 'site-internals' ), __( 'Always skip frontend rules on these pages.', 'site-internals' ), $exc_ids ),
@@ -153,40 +152,39 @@ final class OptimizationScopeView {
 				foreach ( $panes as $pane_key => $pane ) :
 					$key = 'included' === $pane_key ? 'include' : 'exclude';
 					?>
-                    <label class="wpi-o-scope-pane" data-wpi-o-scope-pane="<?php echo esc_attr( $key ); ?>" data-opt-scope-list="<?php echo esc_attr( $key ); ?>" <?php if ( 'include' === $key && 'selected' !== $mode_key ) :
-						?>hidden<?php endif; ?>>
-                        <span class="wpi-o-scope-pane-head">
-                            <span>
-                                <strong><?php echo esc_html( $pane[0] ); ?></strong>
-                                <span class="wpi-o-hint"><?php echo esc_html( $pane[1] ); ?></span>
-                            </span>
-                            <span class="wpi-o-badge" data-tone="muted" data-wpi-o-pane-count><?php echo esc_html( count( $pane[2] ) . ' / 20' ); ?></span>
-                        </span>
-                        <span class="wpi-o-chips" data-wpi-o-chips data-empty-label="<?php esc_attr_e( 'No items selected yet.', 'site-internals' ); ?>"></span>
-                        <span class="wpi-o-scope-checklist" data-wpi-o-checklist></span>
-                        <select multiple size="4" class="wpi-o-native-select-hidden" data-opt-scope-select="<?php echo esc_attr( $key ); ?>">
-                            <?php foreach ( $rows as $row ) : ?>
-                                <option value="<?php echo esc_attr( $row['value'] ); ?>" <?php selected( in_array( (int) $row['value'], $pane[2], true ) ); ?>><?php echo esc_html( $row['label'] ); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <input type="hidden" name="<?php echo esc_attr( $prefix . $key ); ?>" value="<?php echo esc_attr( $scope[ $key ] ); ?>">
-                    </label>
-                <?php endforeach; ?>
-            </div>
+					<label class="wpi-o-scope-pane" data-wpi-o-scope-pane="<?php echo esc_attr( $key ); ?>" data-opt-scope-list="<?php echo esc_attr( $key ); ?>" <?php echo ( 'include' === $key && 'selected' !== $mode_key ) ? 'hidden' : ''; ?>>
+						<span class="wpi-o-scope-pane-head">
+							<span>
+								<strong><?php echo esc_html( $pane[0] ); ?></strong>
+								<span class="wpi-o-hint"><?php echo esc_html( $pane[1] ); ?></span>
+							</span>
+							<span class="wpi-o-badge" data-tone="muted" data-wpi-o-pane-count><?php echo esc_html( count( $pane[2] ) . ' / 20' ); ?></span>
+						</span>
+						<span class="wpi-o-chips" data-wpi-o-chips data-empty-label="<?php esc_attr_e( 'No items selected yet.', 'site-internals' ); ?>"></span>
+						<span class="wpi-o-scope-checklist" data-wpi-o-checklist></span>
+						<select multiple size="4" class="wpi-o-native-select-hidden" data-opt-scope-select="<?php echo esc_attr( $key ); ?>">
+							<?php foreach ( $rows as $row ) : ?>
+								<option value="<?php echo esc_attr( $row['value'] ); ?>" <?php selected( in_array( (int) $row['value'], $pane[2], true ) ); ?>><?php echo esc_html( $row['label'] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<input type="hidden" name="<?php echo esc_attr( $prefix . $key ); ?>" value="<?php echo esc_attr( $scope[ $key ] ); ?>">
+					</label>
+				<?php endforeach; ?>
+			</div>
 
-            <div class="wpi-o-scope-footer">
-                <span><?php esc_html_e( 'Up to 20 items per list. Changes apply only to eligible anonymous public requests.', 'site-internals' ); ?></span>
-                <span data-wpi-o-scope-footer-count>
-                    <?php
+			<div class="wpi-o-scope-footer">
+				<span><?php esc_html_e( 'Up to 20 items per list. Changes apply only to eligible anonymous public requests.', 'site-internals' ); ?></span>
+				<span data-wpi-o-scope-footer-count>
+					<?php
 					echo esc_html(
 						'selected' === $mode_key
 							? sprintf( /* translators: 1: included count, 2: excluded count. */ __( '%1$d / 20 included · %2$d / 20 excluded', 'site-internals' ), count( $inc_ids ), count( $exc_ids ) )
 							: sprintf( /* translators: %d: excluded count. */ __( '%d / 20 excluded', 'site-internals' ), count( $exc_ids ) )
 					);
 					?>
-                </span>
-            </div>
-        </details>
-        <?php
+				</span>
+			</div>
+		</details>
+		<?php
 	}
 }

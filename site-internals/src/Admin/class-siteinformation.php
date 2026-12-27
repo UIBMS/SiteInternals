@@ -946,16 +946,16 @@ final class SiteInformation {
 	 */
 	private static function card_header( array $section, string $category ): void {
 		?>
-        <summary class="wpi-info-card-summary">
-            <span class="wpi-info-card-title"><?php self::icon( self::card_icon( $section['key'], $category ) ); ?><span><?php echo esc_html( $section['title'] ); ?></span></span>
-            <span class="wpi-info-card-facts">
-            <?php
+		<summary class="wpi-info-card-summary">
+			<span class="wpi-info-card-title"><?php self::icon( self::card_icon( $section['key'], $category ) ); ?><span><?php echo esc_html( $section['title'] ); ?></span></span>
+			<span class="wpi-info-card-facts">
+			<?php
 			foreach ( self::card_facts( $section ) as $fact ) :
 				?>
 <span class="wpi-info-card-fact"><span class="wpi-info-card-label"><?php echo esc_html( $fact[0] ); ?></span><strong><?php echo esc_html( $fact[1] ); ?></strong></span><?php endforeach; ?></span>
-            <span class="wpi-info-card-chevron" aria-hidden="true"></span>
-        </summary>
-        <?php
+			<span class="wpi-info-card-chevron" aria-hidden="true"></span>
+		</summary>
+		<?php
 	}
 
 	/**
@@ -1029,15 +1029,15 @@ final class SiteInformation {
 			} $sections = self::collect(); }
 		$groups = self::groups( $sections );
 		?>
-        <section class="panel wpi-info-header" aria-labelledby="wpi-info-heading">
-            <div><h2 id="wpi-info-heading"><?php esc_html_e( 'Site information', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'A detailed snapshot of your website and hosting environment.', 'site-internals' ); ?></p></div>
-            <?php
+		<section class="panel wpi-info-header" aria-labelledby="wpi-info-heading">
+			<div><h2 id="wpi-info-heading"><?php esc_html_e( 'Site information', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'A detailed snapshot of your website and hosting environment.', 'site-internals' ); ?></p></div>
+			<?php
 			if ( $allowed ) :
 				?>
 <form method="post" class="wpi-action" action="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=site_info' ) ); ?>">
-                <?php wp_nonce_field( 'wpi_refresh_site_info', 'wpi_info_nonce', false ); ?><input type="hidden" name="wpi_info_action" value="refresh">
-                <button class="primary" type="submit">
-                <?php
+				<?php wp_nonce_field( 'wpi_refresh_site_info', 'wpi_info_nonce', false ); ?><input type="hidden" name="wpi_info_action" value="refresh">
+				<button class="primary" type="submit">
+				<?php
 				if ( $sections ) {
 					esc_html_e( 'Refresh information', 'site-internals' );
 				} elseif ( $requested ) {
@@ -1046,95 +1046,95 @@ final class SiteInformation {
 					esc_html_e( 'Load information', 'site-internals' ); }
 				?>
 </button>
-            </form><?php endif; ?>
-        </section>
-        <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=plugins' ) ); ?>"><?php esc_html_e( 'Open WordPress Plugins', 'site-internals' ); ?></a></p>
-        <?php if ( $groups ) : ?>
-            <fieldset class="wpi-info-workspace">
-                <legend class="wpi-info-visually-hidden"><?php esc_html_e( 'Select an information category', 'site-internals' ); ?></legend>
-                <?php
+			</form><?php endif; ?>
+		</section>
+		<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=plugins' ) ); ?>"><?php esc_html_e( 'Open WordPress Plugins', 'site-internals' ); ?></a></p>
+		<?php if ( $groups ) : ?>
+			<fieldset class="wpi-info-workspace">
+				<legend class="wpi-info-visually-hidden"><?php esc_html_e( 'Select an information category', 'site-internals' ); ?></legend>
+				<?php
 				foreach ( $groups as $i => $group ) :
 					?>
 <input class="wpi-info-choice" type="radio" name="wpi_info_category" id="wpi-info-select-<?php echo esc_html( $group['id'] ); ?>" aria-controls="wpi-info-pane-<?php echo esc_html( $group['id'] ); ?>"
-<?php
+					<?php
 					if ( 0 === $i ) {
 						echo ' checked';}
 					?>
 ><?php endforeach; ?>
-                <div class="wpi-info-layout">
-                    <div class="wpi-info-categories">
-                        <?php
+				<div class="wpi-info-layout">
+					<div class="wpi-info-categories">
+						<?php
 						foreach ( $groups as $group ) :
 							?>
 <label class="wpi-info-category" for="wpi-info-select-<?php echo esc_html( $group['id'] ); ?>"><?php self::icon( $group['id'] ); ?><span><strong><?php echo esc_html( $group['title'] ); ?></strong><small><?php echo esc_html( $group['summary'] ); ?></small></span><span class="wpi-info-chevron" aria-hidden="true"></span></label><?php endforeach; ?>
-                    </div>
-                    <div class="wpi-info-panes">
-                        <?php foreach ( $groups as $group ) : ?>
-                            <section class="wpi-info-pane" id="wpi-info-pane-<?php echo esc_html( $group['id'] ); ?>" data-info-pane="<?php echo esc_html( $group['id'] ); ?>" aria-labelledby="wpi-info-title-<?php echo esc_html( $group['id'] ); ?>">
-                                <header class="panel wpi-info-pane-heading">
-                                    <div class="wpi-info-heading-copy"><?php self::icon( $group['id'] ); ?><div><h3 id="wpi-info-title-<?php echo esc_html( $group['id'] ); ?>"><?php echo esc_html( $group['title'] ); ?></h3><p class="wpi-muted"><?php echo esc_html( $group['description'] ); ?></p></div></div>
-                                    <dl class="wpi-info-heading-fact"><dt><?php echo esc_html( $group['heading_fact'][0] ); ?></dt><dd><?php echo esc_html( $group['heading_fact'][1] ); ?></dd></dl>
-                                </header>
-                                <?php
+					</div>
+					<div class="wpi-info-panes">
+						<?php foreach ( $groups as $group ) : ?>
+							<section class="wpi-info-pane" id="wpi-info-pane-<?php echo esc_html( $group['id'] ); ?>" data-info-pane="<?php echo esc_html( $group['id'] ); ?>" aria-labelledby="wpi-info-title-<?php echo esc_html( $group['id'] ); ?>">
+								<header class="panel wpi-info-pane-heading">
+									<div class="wpi-info-heading-copy"><?php self::icon( $group['id'] ); ?><div><h3 id="wpi-info-title-<?php echo esc_html( $group['id'] ); ?>"><?php echo esc_html( $group['title'] ); ?></h3><p class="wpi-muted"><?php echo esc_html( $group['description'] ); ?></p></div></div>
+									<dl class="wpi-info-heading-fact"><dt><?php echo esc_html( $group['heading_fact'][0] ); ?></dt><dd><?php echo esc_html( $group['heading_fact'][1] ); ?></dd></dl>
+								</header>
+								<?php
 								if ( ! $group['sections'] ) :
 									?>
 <p class="wpi-muted"><?php esc_html_e( 'No information was reported for this category.', 'site-internals' ); ?></p><?php endif; ?>
-                                <?php
+								<?php
 								foreach ( $group['sections'] as $section ) :
 									?>
 <details class="panel wpi-info-card" data-info-section="<?php echo esc_html( $section['key'] ); ?>"><?php self::card_header( $section, $group['id'] ); ?><div class="wpi-info-subsection wpi-info-card-content">
-                                    <?php
+									<?php
 									if ( 'wp-db-global' === $section['key'] ) :
 										?>
 <p class="wpi-muted"><?php esc_html_e( 'Read-only server-wide defaults. The current connection and account can have different limits.', 'site-internals' ); ?> <a href="<?php echo esc_url( InformationReference::MYSQL_DOC ); ?>" target="_blank" rel="noopener noreferrer">MySQL</a> · <a href="<?php echo esc_url( InformationReference::MARIA_DOC ); ?>" target="_blank" rel="noopener noreferrer">MariaDB</a></p>
-<?php
+										<?php
 elseif ( 'wp-php-extensions' === $section['key'] ) :
 	?>
 <p class="wpi-muted"><?php esc_html_e( 'Loaded in this PHP runtime; this does not establish that WordPress uses an extension or that a security or caching feature is active.', 'site-internals' ); ?></p><?php endif; ?>
-                                    <dl class="wpi-info-rows">
-                                    <?php
+									<dl class="wpi-info-rows">
+									<?php
 									foreach ( $section['rows'] as $row ) :
 										$reference = InformationReference::describe( $section['key'], $row );
 										?>
 <div><dt><span class="wpi-info-label"><?php echo esc_html( $row[0] ); ?></span>
-<?php
+										<?php
 										if ( in_array( $section['key'], array( 'wp-php-limits', 'wp-php-opcache', 'wp-php-errors', 'wp-php-security', 'wp-php-session', 'wp-db-global' ), true ) ) :
 											?>
 <small class="wpi-info-directive"><?php echo esc_html( $row[2] ); ?></small><?php endif; ?><small class="wpi-info-explanation"><?php echo esc_html( $reference[0] ); ?></small>
-<?php
+										<?php
 										if ( $reference[1] ) :
 											?>
 <a class="wpi-info-reference" href="<?php echo esc_url( $reference[1] ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_html( sprintf( TextCatalog::get( '%1$s: %2$s' ), $reference[2], $row[0] ) ); ?>"><?php echo esc_html( $reference[2] ); ?> <span aria-hidden="true">&#8599;</span></a><?php endif; ?></dt><dd
-<?php
+										<?php
 										if ( ( $row[3] ?? '' ) === 'path' ) {
 											echo ' class="wpi-info-path"';}
 										?>
 >
-<?php
+										<?php
 										if ( ( $row[3] ?? '' ) === 'url' ) :
 											?>
 <a href="<?php echo esc_url( $row[1] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $row[1] ); ?></a>
-<?php
+											<?php
 else :
 	echo esc_html( $row[1] );
 endif;
 ?>
 </dd></div><?php endforeach; ?>
-                                </dl>
-                                <?php
+								</dl>
+									<?php
 									if ( $section['limited'] ) :
 										?>
 <p class="wpi-muted"><?php esc_html_e( 'This list is capped; additional entries may exist.', 'site-internals' ); ?></p><?php endif; ?></div></details><?php endforeach; ?>
-                            </section>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </fieldset>
-        <?php
+							</section>
+						<?php endforeach; ?>
+					</div>
+				</div>
+			</fieldset>
+			<?php
 		else :
 			?>
 <section class="panel wpi-info-empty"><h3>
-<?php
+			<?php
 			if ( ! $allowed ) {
 				esc_html_e( 'Site information access is restricted', 'site-internals' );
 			} elseif ( $requested ) {
@@ -1143,7 +1143,7 @@ endif;
 				esc_html_e( 'No snapshot loaded', 'site-internals' ); }
 			?>
 </h3><p>
-<?php
+			<?php
 			if ( ! $allowed ) {
 				esc_html_e( 'The WordPress Site Health capability is required.', 'site-internals' );
 			} elseif ( $requested ) {
@@ -1152,10 +1152,10 @@ endif;
 				esc_html_e( 'Load a snapshot to explore your website and server configuration.', 'site-internals' ); }
 			?>
 </p></section><?php endif; ?>
-        <?php
+		<?php
 		if ( $allowed ) :
 			?>
 <footer class="wpi-info-footer"><span><?php esc_html_e( 'On-demand snapshot · WordPress and PHP runtime · Not stored', 'site-internals' ); ?></span><details class="wpi-info-about"><summary><?php esc_html_e( 'About this snapshot', 'site-internals' ); ?></summary><p><?php esc_html_e( 'Only reviewed fields are displayed. Site URLs and permitted installation paths are visible to authorized administrators; passwords, salts, tokens, database identities and arbitrary environment or INI values are excluded. Shared host paths require super-admin access on multisite. The native collector can invoke installed-extension callbacks. Database defaults are read-only and may be restricted by your host. Component descriptions and links use local metadata and cached directory information, not live verification. Site Internals does not persist or export this snapshot or request directory-size scans.', 'site-internals' ); ?></p></details></footer><?php endif; ?>
-        <?php
+		<?php
 	}
 }

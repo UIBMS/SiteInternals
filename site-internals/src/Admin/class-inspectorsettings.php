@@ -27,23 +27,23 @@ final class InspectorSettings {
 	public static function render(): void {
 		Settings::header( false );
 		?>
-        <div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
-            <nav class="wpi-infra-categories" aria-label="<?php esc_attr_e( 'Settings categories', 'site-internals' ); ?>">
-                <?php
+		<div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
+			<nav class="wpi-infra-categories" aria-label="<?php esc_attr_e( 'Settings categories', 'site-internals' ); ?>">
+				<?php
 				if ( Settings::infrastructure_allowed() ) {
 					foreach ( Settings::INFRA_SECTIONS as $section => $row ) {
 						Settings::category_link( $section );}
 				}
 				?>
-                <?php
+				<?php
 				Settings::category_link( 'inspector', true );
 				Settings::category_link( 'automation' );
 				?>
-            </nav>
-            <div class="wpi-infra-panes">
-                <?php if ( ! Settings::inspector_allowed() ) : ?>
-                    <section class="panel"><p><?php esc_html_e( 'Plugin Inspector settings are restricted.', 'site-internals' ); ?></p></section>
-                <?php
+			</nav>
+			<div class="wpi-infra-panes">
+				<?php if ( ! Settings::inspector_allowed() ) : ?>
+					<section class="panel"><p><?php esc_html_e( 'Plugin Inspector settings are restricted.', 'site-internals' ); ?></p></section>
+					<?php
 				else :
 					$result   = RequestInput::get( 'wpi_inspector_reset_result', '' );
 					$receipt  = RequestInput::get( 'wpi_inspector_reset_receipt', '' );
@@ -61,34 +61,34 @@ final class InspectorSettings {
 					);
 					if ( is_string( $result ) && isset( $messages[ $result ] ) && is_string( $receipt ) && wp_verify_nonce( $receipt, self::ACTION . '_result_' . $result ) ) :
 						?>
-                        <p class="panel wpi-infra-settings-notice" role="status"
-                        <?php
+						<p class="panel wpi-infra-settings-notice" role="status"
+						<?php
 						if ( 'reset' === $result ) {
 							echo ' data-wpi-success';
 						}
 						?>
-                        ><?php echo esc_html( $messages[ $result ] ); ?></p>
-                        <?php
+						><?php echo esc_html( $messages[ $result ] ); ?></p>
+						<?php
 					endif;
 					?>
-                    <?php self::resources(); ?>
-                    <section class="panel wpi-infra-settings-card" id="wpi-inspector-reset">
-                        <header class="wpi-infra-settings-section-head"><h3><?php esc_html_e( 'Inspection data', 'site-internals' ); ?></h3></header>
-                        <div class="wpi-infra-setting-row">
-                            <div><strong><?php esc_html_e( 'Reset all plugin ratings', 'site-internals' ); ?></strong>
-                                <p><?php esc_html_e( 'Clear saved grades, category scores, inspection history, temporary findings and Inspector analysis cache for this site. Plugins will become unrated. This does not change installed plugins, vulnerability advisories or other settings, and does not start a scan. Download any reports you want to keep first.', 'site-internals' ); ?></p></div>
-                            <form method="post" class="wpi-inspector-reset-form" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                                <input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
-                                <?php wp_nonce_field( self::ACTION, 'wpi_inspector_reset_nonce', false ); ?>
-                                <label><input type="checkbox" name="wpi_inspector_reset_confirm" value="1" required><span><?php esc_html_e( 'I understand that all saved Inspector ratings and reports will be permanently cleared.', 'site-internals' ); ?></span></label>
-                                <button type="submit" class="wpi-inspector-reset-button"><?php esc_html_e( 'Reset all ratings', 'site-internals' ); ?></button>
-                            </form>
-                        </div>
-                    </section>
-                <?php endif; ?>
-            </div>
-        </div></div>
-        <?php
+					<?php self::resources(); ?>
+					<section class="panel wpi-infra-settings-card" id="wpi-inspector-reset">
+						<header class="wpi-infra-settings-section-head"><h3><?php esc_html_e( 'Inspection data', 'site-internals' ); ?></h3></header>
+						<div class="wpi-infra-setting-row">
+							<div><strong><?php esc_html_e( 'Reset all plugin ratings', 'site-internals' ); ?></strong>
+								<p><?php esc_html_e( 'Clear saved grades, category scores, inspection history, temporary findings and Inspector analysis cache for this site. Plugins will become unrated. This does not change installed plugins, vulnerability advisories or other settings, and does not start a scan. Download any reports you want to keep first.', 'site-internals' ); ?></p></div>
+							<form method="post" class="wpi-inspector-reset-form" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
+								<?php wp_nonce_field( self::ACTION, 'wpi_inspector_reset_nonce', false ); ?>
+								<label><input type="checkbox" name="wpi_inspector_reset_confirm" value="1" required><span><?php esc_html_e( 'I understand that all saved Inspector ratings and reports will be permanently cleared.', 'site-internals' ); ?></span></label>
+								<button type="submit" class="wpi-inspector-reset-button"><?php esc_html_e( 'Reset all ratings', 'site-internals' ); ?></button>
+							</form>
+						</div>
+					</section>
+				<?php endif; ?>
+			</div>
+		</div></div>
+		<?php
 	}
 
 	/** Render site-wide resource preferences separately from the reset. */
@@ -102,40 +102,39 @@ final class InspectorSettings {
 			'failed'  => __( 'The Inspector resource preferences could not be confirmed as saved.', 'site-internals' ),
 		);
 		if ( is_string( $result ) && isset( $messages[ $result ] ) && is_string( $receipt ) && wp_verify_nonce( $receipt, self::RESOURCE_ACTION . '_result_' . $result ) ) : ?>
-            <p class="panel wpi-infra-settings-notice" role="status" <?php if ( 'saved' === $result ) {
-				echo 'data-wpi-success'; } ?>><?php echo esc_html( $messages[ $result ] ); ?></p>
-        <?php endif; ?>
-        <section class="panel wpi-infra-settings-card" id="wpi-inspector-resources">
-            <header class="wpi-infra-settings-section-head"><h3><?php esc_html_e( 'Inspection resources', 'site-internals' ); ?></h3><p class="wpi-muted"><?php esc_html_e( 'Site-wide preferences for new inspections. Hosting limits and safe per-request safeguards still apply.', 'site-internals' ); ?></p></header>
-            <form class="wpi-infra-settings-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                <input type="hidden" name="action" value="<?php echo esc_attr( self::RESOURCE_ACTION ); ?>">
-                <?php wp_nonce_field( self::RESOURCE_ACTION, 'wpi_inspector_resources_nonce', false ); ?>
-                <div class="wpi-infra-setting-row">
-                    <div><label for="wpi-inspector-memory"><strong><?php esc_html_e( 'Analysis memory budget (MiB)', 'site-internals' ); ?></strong></label>
-                    <p id="wpi-inspector-memory-help"><?php /* translators: %1$d automatic allowance in MiB on an unlimited PHP host; %2$d minimum explicit allowance in MiB. */ echo esc_html( sprintf( __( '0 = automatic from available PHP memory (%1$d MiB allowance if PHP reports no limit). Otherwise enter %2$d or more MiB of additional analysis headroom. The lower actual PHP limit and reserved memory always take precedence. Does not change PHP configuration.', 'site-internals' ), InspectorResources::AUTOMATIC_UNLIMITED_HOST_MIB, InspectorResources::MIN_MEMORY_MIB ) ); ?></p></div>
-                    <input type="number" id="wpi-inspector-memory" name="memory_mib" min="0" max="<?php echo esc_attr( (string) InspectorResources::maximum_mib() ); ?>" step="1" required aria-describedby="wpi-inspector-memory-help" value="<?php echo esc_attr( (string) $prefs['memory_mib'] ); ?>">
-                </div>
-                <div class="wpi-infra-setting-row">
-                    <div><label for="wpi-inspector-report"><strong><?php esc_html_e( 'Maximum detailed report size (MiB)', 'site-internals' ); ?></strong></label>
-                    <p id="wpi-inspector-report-help"><?php esc_html_e( '0 = no administrator-imposed report size limit. Otherwise limit each new report individually. A report that reaches this budget retains only committed findings and is clearly marked partial. Existing reports are not removed. Actual disk quotas and filesystem permissions still apply.', 'site-internals' ); ?></p></div>
-                    <input type="number" id="wpi-inspector-report" name="report_mib" min="0" max="<?php echo esc_attr( (string) InspectorResources::maximum_mib() ); ?>" step="1" required aria-describedby="wpi-inspector-report-help" value="<?php echo esc_attr( (string) $prefs['report_mib'] ); ?>">
-                </div>
-                <div class="wpi-infra-setting-row">
-                    <div><label for="wpi-inspector-cache"><strong><?php esc_html_e( 'Reuse file analysis for', 'site-internals' ); ?></strong></label>
-                    <p id="wpi-inspector-cache-help"><?php esc_html_e( 'Reuse only matching source and engine results. Choose Disabled to analyze every file afresh. Applies to new inspections only; existing reports and cache files are not deleted by saving.', 'site-internals' ); ?></p></div>
-                    <select id="wpi-inspector-cache" name="cache_minutes" aria-describedby="wpi-inspector-cache-help">
-                        <?php foreach ( InspectorResources::CACHE_CHOICES as $minutes ) : ?>
-                            <option value="<?php echo esc_attr( (string) $minutes ); ?>"<?php selected( $prefs['cache_minutes'], $minutes ); ?>><?php
+			<p class="panel wpi-infra-settings-notice" role="status" <?php echo ( 'saved' === $result ) ? 'data-wpi-success' : ''; ?>><?php echo esc_html( $messages[ $result ] ); ?></p>
+		<?php endif; ?>
+		<section class="panel wpi-infra-settings-card" id="wpi-inspector-resources">
+			<header class="wpi-infra-settings-section-head"><h3><?php esc_html_e( 'Inspection resources', 'site-internals' ); ?></h3><p class="wpi-muted"><?php esc_html_e( 'Site-wide preferences for new inspections. Hosting limits and safe per-request safeguards still apply.', 'site-internals' ); ?></p></header>
+			<form class="wpi-infra-settings-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::RESOURCE_ACTION ); ?>">
+				<?php wp_nonce_field( self::RESOURCE_ACTION, 'wpi_inspector_resources_nonce', false ); ?>
+				<div class="wpi-infra-setting-row">
+					<div><label for="wpi-inspector-memory"><strong><?php esc_html_e( 'Analysis memory budget (MiB)', 'site-internals' ); ?></strong></label>
+					<p id="wpi-inspector-memory-help"><?php /* translators: %1$d automatic allowance in MiB on an unlimited PHP host; %2$d minimum explicit allowance in MiB. */ echo esc_html( sprintf( __( '0 = automatic from available PHP memory (%1$d MiB allowance if PHP reports no limit). Otherwise enter %2$d or more MiB of additional analysis headroom. The lower actual PHP limit and reserved memory always take precedence. Does not change PHP configuration.', 'site-internals' ), InspectorResources::AUTOMATIC_UNLIMITED_HOST_MIB, InspectorResources::MIN_MEMORY_MIB ) ); ?></p></div>
+					<input type="number" id="wpi-inspector-memory" name="memory_mib" min="0" max="<?php echo esc_attr( (string) InspectorResources::maximum_mib() ); ?>" step="1" required aria-describedby="wpi-inspector-memory-help" value="<?php echo esc_attr( (string) $prefs['memory_mib'] ); ?>">
+				</div>
+				<div class="wpi-infra-setting-row">
+					<div><label for="wpi-inspector-report"><strong><?php esc_html_e( 'Maximum detailed report size (MiB)', 'site-internals' ); ?></strong></label>
+					<p id="wpi-inspector-report-help"><?php esc_html_e( '0 = no administrator-imposed report size limit. Otherwise limit each new report individually. A report that reaches this budget retains only committed findings and is clearly marked partial. Existing reports are not removed. Actual disk quotas and filesystem permissions still apply.', 'site-internals' ); ?></p></div>
+					<input type="number" id="wpi-inspector-report" name="report_mib" min="0" max="<?php echo esc_attr( (string) InspectorResources::maximum_mib() ); ?>" step="1" required aria-describedby="wpi-inspector-report-help" value="<?php echo esc_attr( (string) $prefs['report_mib'] ); ?>">
+				</div>
+				<div class="wpi-infra-setting-row">
+					<div><label for="wpi-inspector-cache"><strong><?php esc_html_e( 'Reuse file analysis for', 'site-internals' ); ?></strong></label>
+					<p id="wpi-inspector-cache-help"><?php esc_html_e( 'Reuse only matching source and engine results. Choose Disabled to analyze every file afresh. Applies to new inspections only; existing reports and cache files are not deleted by saving.', 'site-internals' ); ?></p></div>
+					<select id="wpi-inspector-cache" name="cache_minutes" aria-describedby="wpi-inspector-cache-help">
+						<?php foreach ( InspectorResources::CACHE_CHOICES as $minutes ) : ?>
+							<option value="<?php echo esc_attr( (string) $minutes ); ?>"<?php selected( $prefs['cache_minutes'], $minutes ); ?>><?php
 							/* translators: %d: minutes of file analysis reuse. */
 							echo esc_html( 0 === $minutes ? __( 'Disabled', 'site-internals' ) : sprintf( __( '%d minutes', 'site-internals' ), $minutes ) );
 							?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="wpi-infra-actions"><button type="submit" class="primary"><?php esc_html_e( 'Save preferences', 'site-internals' ); ?></button></div>
-            </form>
-        </section>
-        <?php
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<div class="wpi-infra-actions"><button type="submit" class="primary"><?php esc_html_e( 'Save preferences', 'site-internals' ); ?></button></div>
+			</form>
+		</section>
+		<?php
 	}
 
 	/** Native authenticated settings write, independent of reset and scans. */
