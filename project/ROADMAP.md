@@ -107,3 +107,17 @@ Return to original DIA sequence. Prioritize explanation, optimization and safe r
 
 Specific scope, version dates and edition allocation require further approval. Do not delay the alpha for the future cloud or Ultimate infrastructure. No public release authorized. Historical decisions, precise completion evidence and prior scope changes are preserved in [handovers](handovers/README.md) and the [frozen archive](archive/README.md).
 
+## Approved compliance and remediation batches
+
+Execute sequentially with focused local validation. Routine automated CI remains suspended.
+
+| Batch | Approved scope |
+|---|---|
+| COM-01 | Security, native login protection, request-boundary review and first local fixture repairs |
+| COM-02 | Native WordPress filesystem, database and runtime APIs; low-level exception and JSONL review |
+| COM-03 | Move genuinely optional administrator policies into existing Settings with safe defaults |
+| COM-04 | First-party WPCS conventions, documentation and independent lint |
+| COM-05 | Improve module ownership and maintainability while preserving the UI and AJAX navigation |
+| COM-06 | Inspector evidence accuracy, upstream comparisons and storage/report reliability |
+| COM-07 | WordPress.org disclosures, opt-in data lifecycle, licensing and package integrity |
+| COM-08 | Repair remaining local fixtures and complete compatibility, hosting and release validation |
