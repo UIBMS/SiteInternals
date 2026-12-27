@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-27 | COM-04 | [First-party WordPress conventions and independent WPCS evidence](COM-04-2026-12-27.md) |
 | 2026-12-27 | COM-03 | [Configurable Inspector analysis reuse and report detail](COM-03-2026-12-27.md) |
 | 2026-12-27 | COM-02 | [Native API review and exact UTF-8 evidence preservation](COM-02-2026-12-27.md) |
 | 2026-12-27 | COM-01 | [Native interactive login hardening · draft checkpoint](COM-01-2026-12-27.md) |
