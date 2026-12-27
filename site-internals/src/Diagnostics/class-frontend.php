@@ -277,6 +277,23 @@ final class Frontend {
 			$roots[] = array( content_url( '/cache/' ), WP_CONTENT_DIR . '/cache', 'cache' );
 			$roots[] = array( content_url( '/uploads/' ), WP_CONTENT_DIR . '/uploads', 'uploads' );
 		}
+		// Resolve Site Internals Security custom plugin path aliases (e.g. /the-store/ -> woocommerce).
+		if ( function_exists( 'home_url' ) && function_exists( 'get_option' ) ) {
+			$policy_file = dirname( __DIR__ ) . '/Security/class-policy.php';
+			if ( is_file( $policy_file ) ) {
+				require_once $policy_file;
+				if ( class_exists( '\UIBMS\WPInternals\Security\Policy' ) ) {
+					$state        = \UIBMS\WPInternals\Security\Policy::read();
+					$plugin_paths = is_array( $state['plugin_paths'] ?? null ) ? $state['plugin_paths'] : array();
+					foreach ( $plugin_paths as $folder => $entry ) {
+						$slug = is_array( $entry ) ? (string) ( $entry['path'] ?? '' ) : '';
+						if ( '' !== $folder && '' !== $slug && preg_match( '/\A[a-z0-9_-]{1,80}\z/D', $slug ) && preg_match( '/\A[A-Za-z0-9_-]{1,100}\z/D', (string) $folder ) ) {
+							$roots[] = array( home_url( '/' . $slug . '/' ), WP_PLUGIN_DIR . '/' . $folder, 'plugin', 'plugin:' . $folder );
+						}
+					}
+				}
+			}
+		}
 		return $roots;
 	}
 
@@ -363,12 +380,14 @@ final class Frontend {
 				}
 			}
 			$owner_rel = 'cache' === $root[2] && false !== strpos( $root[0], '/litespeed/' ) ? 'litespeed/' . $relative : $relative;
+			$owner     = isset( $root[3] ) && is_string( $root[3] ) ? $root[3] : self::owner_from_path( $root[2], $owner_rel );
 			return array(
 				'label'      => $label,
 				'source'     => $root[2],
-				'owner'      => self::owner_from_path( $root[2], $owner_rel ),
+				'owner'      => $owner,
 				'bytes'      => $bytes,
 				'gzip_bytes' => $gzip_bytes,
+				'missing'    => false === $file || ! is_file( $file ),
 				'key'        => $key,
 			);
 		}
@@ -816,6 +835,12 @@ final class Frontend {
 		$data_count      = 0;
 		$delayed_count   = 0;
 		$blocking_count  = 0;
+		$mixed_content   = 0;
+		$missing_local   = 0;
+		$jquery_seen     = false;
+		$jquery_delayed  = false;
+		$jquery_risk     = false;
+		$is_https_page   = 0 === stripos( $url, 'https://' );
 		$origins         = array();
 		$owners          = array();
 		$has_base        = $doc->getElementsByTagName( 'base' )->length > 0;
@@ -876,14 +901,25 @@ final class Frontend {
 					'key'        => '',
 				);
 			} else {
+				if ( $is_https_page && 0 === stripos( $raw, 'http://' ) ) {
+					++$mixed_content;
+				}
+				if ( 'script' === $tag && ( 'jquery-core-js' === $handle || false !== stripos( $raw, '/jquery.min.js' ) || false !== stripos( $raw, '/jquery.js' ) ) ) {
+					$jquery_seen    = true;
+					$jquery_delayed = $delayed;
+				}
 				$asset = $has_base && ! preg_match( '~^https?://~i', $raw ) ? array(
 					'label'      => '',
 					'source'     => 'unknown',
 					'owner'      => 'unknown',
 					'bytes'      => null,
 					'gzip_bytes' => null,
+					'missing'    => false,
 					'key'        => '',
 				) : self::asset( $raw, $url, 'script' === $tag ? 'script' : 'stylesheet' );
+				if ( ! empty( $asset['missing'] ) ) {
+					++$missing_local;
+				}
 				if ( null === $asset['bytes'] ) {
 					++$unknown;
 				} elseif ( ! isset( $seen[ $asset['key'] ] ) ) {
@@ -906,7 +942,14 @@ final class Frontend {
 			if ( '' !== $asset['key'] ) {
 				$seen[ $asset['key'] ] = true;
 			}
-			unset( $asset['key'], $asset['host'] );
+			unset( $asset['key'], $asset['host'], $asset['missing'] );
+
+			if ( 'inline' === $asset['source'] && 'script' === $kind ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				if ( preg_match( '/\bjQuery\s*\(/', $node->textContent ) && ( ! $jquery_seen || $jquery_delayed ) ) {
+					$jquery_risk = true;
+				}
+			}
 
 			// Render-blocking check: sync CSS or sync external JS inside <head>.
 			$media           = strtolower( trim( $node->getAttribute( 'media' ) ) );
@@ -998,6 +1041,11 @@ final class Frontend {
 			'dom'                   => self::dom_stats( $doc, $xpath ),
 			'images'                => self::image_stats( $xpath ),
 			'hints'                 => self::hint_stats( $xpath, $url ),
+			'console_risks'         => array(
+				'mixed_content'     => $mixed_content,
+				'missing_local'     => $missing_local,
+				'jquery_order_risk' => $jquery_risk,
+			),
 		);
 	}
 }
