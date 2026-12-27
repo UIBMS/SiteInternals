@@ -16,6 +16,8 @@ require_once __DIR__ . '/class-inspectionscratch.php';
 final class InspectionAnalysisCache
 {
     const TTL = 3600;
+    /** Exclude cached entries from before strict lossless JSON encoding. */
+    private const ENCODING_REVISION = '2';
     const MAX_ENTRY = 16384; // 4096 slots x 16 KiB, at most 64 MiB per installation.
     /**
      * Dir.
@@ -52,7 +54,7 @@ final class InspectionAnalysisCache
      */
     public static function key( string $plugin, string $path, string $digest, ?int $minimum = null, ?int $wp_minimum = null ): string
     {
-        return hash( 'sha256',implode( "\0",array($plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string) $minimum,(string) $wp_minimum) ) );
+        return hash( 'sha256',implode( "\0",array($plugin,$path,$digest,PHP_VERSION,QualityScore::MODEL,NativeStandards::ARCHIVE_SHA256,(string) $minimum,(string) $wp_minimum,self::ENCODING_REVISION) ) );
     }
     /**
      * Path.
@@ -143,7 +145,8 @@ return null;
     {
         $h = null;
         try {
-            $payload = wp_json_encode(
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Reject invalid UTF-8 rather than cache sanitized evidence that bypasses original-byte report preservation.
+            $payload = json_encode(
                 array(
                 'key' => $key,
                 'expires' => time() + self::TTL,

@@ -16,6 +16,12 @@ if ( ! function_exists( 'wp_json_encode' ) ) {
 define( 'ABSPATH', __DIR__ );
 function wp_salt( $scheme ) { return 'isolated-batch4-proof'; }
 require dirname( __DIR__ ) . '/site-internals/src/Inspector/class-inspectionjsonlreport.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/class-inspectionanalysiscache.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/class-nativestandards.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Inspector/class-qualityscore.php';
+use UIBMS\WPInternals\Inspector\InspectionAnalysisCache;
+use UIBMS\WPInternals\Inspector\NativeStandards;
+use UIBMS\WPInternals\Inspector\QualityScore;
 use UIBMS\WPInternals\Inspector\InspectionJsonlReport;
 use UIBMS\WPInternals\Inspector\InspectionScratch;
 use UIBMS\WPInternals\Inspector\InspectionReportFailure;
@@ -51,6 +57,19 @@ $row = array(
 	'documented' => false, 'basis' => 'context_required',
 );
 try {
+	$cache = new InspectionAnalysisCache( $base, 'fixture-secret' );
+	$facts = array( 'lines' => 1, 'unknown' => 0, 'syntax' => false, 'security' => true, 'performance' => false, 'context_checked' => true, 'compatibility_checked' => true );
+	$legacy_key = hash( 'sha256', implode( "\0", array( 'fixture/fixture.php', $row['file'], 'digest', PHP_VERSION, QualityScore::MODEL, NativeStandards::ARCHIVE_SHA256, '70400', '60400' ) ) );
+	$key = InspectionAnalysisCache::key( 'fixture/fixture.php', $row['file'], 'digest', 70400, 60400 );
+	$cache->put( $legacy_key, $facts, array( $row ) );
+	$lossy = $row;
+	$lossy['message'] = "Invalid byte: \xFF";
+	$lossy_key = InspectionAnalysisCache::key( 'fixture/fixture.php', $row['file'], 'invalid-digest', 70400, 60400 );
+	$cache->put( $lossy_key, $facts, array( $lossy ) );
+	verify_report( null === $cache->get( $lossy_key, $row['file'] ), 'Lossy cached message bypasses report repair' );
+	verify_report( $legacy_key !== $key && null === $cache->get( $key, $row['file'] ), 'Old potentially lossy cache entries must not be reused' );
+	$cache->put( $key, $facts, array( $row ) );
+	verify_report( array( $row ) === $cache->get( $key, $row['file'] )['rows'], 'Valid analysis cache round-trip changed' );
 	$report = new InspectionJsonlReport( $roots[0], $job );
 	$report->initialize();
 	// Empty preflight loss can safely be recovered without losing any findings.
@@ -142,6 +161,10 @@ try {
 			unlink( $root . $name );
 		}
 		rmdir( $root );
+	}
+	if ( isset( $cache ) ) {
+		$cache->clear();
+		rmdir( $base . '/analysis-cache' );
 	}
 	rmdir( $base );
 }
