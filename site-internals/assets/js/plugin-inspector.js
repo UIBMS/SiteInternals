@@ -145,7 +145,6 @@
             source.textContent=finding.code+(profiles.length?' · '+profiles.join(' / '):'');
             desc.append(message);
             if(explainText){const explain=document.createElement('small');explain.className='wpi-inspect-explain';explain.textContent=explainText;desc.append(explain);}
-            desc.append(source);
             if(finding.status){
                 const hasNote=typeof finding.justification==='string'&&finding.justification.length>0;
                 const hideBasis=(hasNote&&finding.basis==='documented_review')||(finding.basis==='context_required'&&finding.category==='conventions');
@@ -162,9 +161,12 @@
                     note.append(noteLabel,document.createTextNode('"'+finding.justification+'"'));
                     details.append(note);
                 }
+                details.append(source);
                 const path=document.createElement('small');path.textContent=(t.file_path||'Relative file path')+': '+location;details.append(path);
                 for(const e of finding.evidence){const line=document.createElement('small');line.textContent=e.profiles.join(' / ')+' · '+e.type+' · '+e.severity+' · '+e.column+(e.code&&e.code!==finding.code?' · '+e.code:'')+(e.message&&e.message!==finding.message?' · '+e.message:'');details.append(line);}
                 desc.append(details);
+            }else{
+                desc.append(source);
             }row.append(desc);
             const where=document.createElement('td'),code=document.createElement('code');
             where.setAttribute('role','cell');code.textContent=finding.file.split(/[\\/]/).pop()+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
