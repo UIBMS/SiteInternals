@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.190
+Stable tag: 0.0.191
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.191 =
+* Added a lightweight client-side `Format` beautifier toggle next to `Wrap` in Frontend Asset Inventory inline code previews (indents minified CSS, JSON, and JS safely with zero external libraries; JSON defaults formatted, CSS/JS toggle on demand).
 
 = 0.0.190 =
 * Added safe, read-only inline code preview (`CSS`, `JS`, `JSON`) inside expanded Asset Inventory rows (capped at 8 KiB UTF-8 per block, syntax-highlighted with safe DOM text nodes, `Wrap` toggle, and `Copy code` button).

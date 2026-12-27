@@ -737,6 +737,7 @@ final class FrontendView {
 														<span class="wpi-f-code-bar-meta"><?php echo esc_html( $preview_note ); ?></span>
 													</span>
 													<span class="wpi-f-code-actions">
+														<button type="button" aria-pressed="false" data-wpi-f-format><?php esc_html_e( 'Format', 'site-internals' ); ?></button>
 														<button type="button" aria-pressed="false" data-wpi-f-wrap><?php esc_html_e( 'Wrap', 'site-internals' ); ?></button>
 														<button type="button" data-wpi-f-copy data-copied="<?php esc_attr_e( 'Copied', 'site-internals' ); ?>"><?php esc_html_e( 'Copy code', 'site-internals' ); ?></button>
 													</span>

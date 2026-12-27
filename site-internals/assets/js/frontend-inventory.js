@@ -44,13 +44,223 @@
 		});
 	}
 
-	function highlightCodeNode(pre, raw, lang) {
-		let text = raw;
+	function beautifyCss(raw) {
+		let out = '';
+		let indent = 0;
+		let inStr = '';
+		let inComment = false;
+		let inRule = 0;
+		let inPropValue = false;
+		let paren = 0;
+		const pad = function () {
+			return '  '.repeat(Math.max(0, indent));
+		};
+		for (let i = 0; i < raw.length; i++) {
+			const ch = raw[i];
+			const next = raw[i + 1] || '';
+			if (inComment) {
+				out += ch;
+				if (ch === '*' && next === '/') {
+					out += '/';
+					i++;
+					inComment = false;
+				}
+				continue;
+			}
+			if (inStr) {
+				out += ch;
+				if (ch === '\\' && next) {
+					out += next;
+					i++;
+				} else if (ch === inStr) {
+					inStr = '';
+				}
+				continue;
+			}
+			if (ch === '/' && next === '*') {
+				inComment = true;
+				out += '/*';
+				i++;
+				continue;
+			}
+			if (ch === '"' || ch === "'") {
+				inStr = ch;
+				out += ch;
+				continue;
+			}
+			if (ch === '(') {
+				paren++;
+				out += ch;
+				continue;
+			}
+			if (ch === ')') {
+				paren = Math.max(0, paren - 1);
+				out += ch;
+				continue;
+			}
+			if (ch === '{' && paren === 0) {
+				out = out.trimEnd() + ' {\n';
+				indent++;
+				inRule++;
+				inPropValue = false;
+				out += pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '}' && paren === 0) {
+				indent = Math.max(0, indent - 1);
+				inRule = Math.max(0, inRule - 1);
+				inPropValue = false;
+				out = out.trimEnd() + '\n' + pad() + '}\n' + (indent > 0 ? pad() : '');
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === ';' && paren === 0) {
+				inPropValue = false;
+				out = out.trimEnd() + ';\n' + pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === ':' && inRule > 0 && paren === 0 && !inPropValue && next !== ':' && raw[i - 1] !== ':') {
+				out += ': ';
+				inPropValue = true;
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '\r' || ch === '\n') {
+				continue;
+			}
+			out += ch;
+		}
+		return out.trim();
+	}
+
+	function beautifyJs(raw) {
+		let out = '';
+		let indent = 0;
+		let inStr = '';
+		let inLine = false;
+		let inBlock = false;
+		let paren = 0;
+		const pad = function () {
+			return '  '.repeat(Math.max(0, indent));
+		};
+		for (let i = 0; i < raw.length; i++) {
+			const ch = raw[i];
+			const next = raw[i + 1] || '';
+			if (inLine) {
+				out += ch;
+				if (ch === '\n') {
+					inLine = false;
+					out += pad();
+				}
+				continue;
+			}
+			if (inBlock) {
+				out += ch;
+				if (ch === '*' && next === '/') {
+					out += '/';
+					i++;
+					inBlock = false;
+				}
+				continue;
+			}
+			if (inStr) {
+				out += ch;
+				if (ch === '\\' && next) {
+					out += next;
+					i++;
+				} else if (ch === inStr) {
+					inStr = '';
+				}
+				continue;
+			}
+			if (ch === '/' && next === '/') {
+				inLine = true;
+				out += '//';
+				i++;
+				continue;
+			}
+			if (ch === '/' && next === '*') {
+				inBlock = true;
+				out += '/*';
+				i++;
+				continue;
+			}
+			if (ch === '"' || ch === "'" || ch === '`') {
+				inStr = ch;
+				out += ch;
+				continue;
+			}
+			if (ch === '(') {
+				paren++;
+				out += ch;
+				continue;
+			}
+			if (ch === ')') {
+				paren = Math.max(0, paren - 1);
+				out += ch;
+				continue;
+			}
+			if (ch === '{') {
+				out = out.trimEnd() + ' {\n';
+				indent++;
+				out += pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '}') {
+				indent = Math.max(0, indent - 1);
+				out = out.trimEnd() + '\n' + pad() + '}';
+				if (next && next !== ';' && next !== ',' && next !== ')' && next !== '}') {
+					out += '\n' + pad();
+				}
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === ';' && paren === 0) {
+				out = out.trimEnd() + ';\n' + pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '\r' || ch === '\n') {
+				continue;
+			}
+			out += ch;
+		}
+		return out.trim();
+	}
+
+	function formatCode(raw, lang) {
 		if (lang === 'json') {
 			try {
-				text = JSON.stringify(JSON.parse(raw), null, 2);
-			} catch (_) {}
+				return JSON.stringify(JSON.parse(raw), null, 2);
+			} catch (_) {
+				return raw;
+			}
 		}
+		if (lang === 'css') {
+			return beautifyCss(raw);
+		}
+		return beautifyJs(raw);
+	}
+
+	function highlightCodeNode(pre, raw, lang, formatted) {
+		const text = formatted ? formatCode(raw, lang) : raw;
 		const frag = document.createDocumentFragment();
 		let re;
 		if (lang === 'json') {
@@ -97,16 +307,29 @@
 	function initCodePreviews(panel) {
 		panel.querySelectorAll('[data-wpi-f-code]').forEach(function (wrap) {
 			const pre = wrap.querySelector('pre.wpi-f-code-pre');
+			const formatBtn = wrap.querySelector('[data-wpi-f-format]');
 			const wrapBtn = wrap.querySelector('[data-wpi-f-wrap]');
 			const copyBtn = wrap.querySelector('[data-wpi-f-copy]');
 			if (!pre) {
 				return;
 			}
 			const raw = pre.textContent || '';
-			highlightCodeNode(pre, raw, wrap.dataset.wpiFCode || 'js');
+			const lang = wrap.dataset.wpiFCode || 'js';
+			let isFormatted = lang === 'json';
+			if (formatBtn) {
+				formatBtn.setAttribute('aria-pressed', isFormatted ? 'true' : 'false');
+			}
+			highlightCodeNode(pre, raw, lang, isFormatted);
 			wrap.addEventListener('click', function (e) {
 				e.stopPropagation();
 			});
+			if (formatBtn) {
+				formatBtn.addEventListener('click', function () {
+					isFormatted = !isFormatted;
+					formatBtn.setAttribute('aria-pressed', isFormatted ? 'true' : 'false');
+					highlightCodeNode(pre, raw, lang, isFormatted);
+				});
+			}
 			if (wrapBtn) {
 				wrapBtn.addEventListener('click', function () {
 					const on = pre.classList.toggle('is-wrap');
@@ -118,7 +341,8 @@
 					if (!navigator.clipboard || !navigator.clipboard.writeText) {
 						return;
 					}
-					navigator.clipboard.writeText(raw).then(function () {
+					const payload = isFormatted ? formatCode(raw, lang) : raw;
+					navigator.clipboard.writeText(payload).then(function () {
 						const prev = copyBtn.textContent;
 						copyBtn.textContent = copyBtn.dataset.copied || 'Copied';
 						setTimeout(function () {
