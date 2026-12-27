@@ -661,7 +661,12 @@
     border-inline-start: 3px solid var(--wpi-p-border);
     font-size: .73rem;
     line-height: 1.5;
-    max-inline-size: 62ch;
+    inline-size: 100%;
+    box-sizing: border-box;
+}
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits [data-quality-coverage],
+#wpi-dashboard[data-wpi-view="plugins"] .wpi-p-qlimits [data-quality-notice] {
+    display: none !important;
 }
 #wpi-dashboard[data-wpi-view="plugins"] .wpi-p-scope-list > div {
     display: grid;
