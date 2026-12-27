@@ -1302,32 +1302,10 @@ else :
 					<?php
 				elseif ( 'core' === $active ) :
 					require_once __DIR__ . '/class-coreauditview.php';
+					require_once __DIR__ . '/class-coreredesignview.php';
 					$prepared    = CoreAuditView::prepare( $groups['core'] );
 					$audit_state = $view['core_audit'] ?? array();
-					?>
-					<div class="panel wpi-core-overview"><?php CoreAuditView::controls( $audit_state ); ?><div class="wpi-core-split">
-					<?php
-					self::diagnostic_summary( $prepared['actual'], count( $prepared['ordered'] ), true, $audit_state );
-					CoreAuditView::session( $audit_state );
-					?>
-</div><?php CoreAuditView::help(); ?></div>
-<nav class="panel wpi-core-subtabs" aria-label="<?php esc_attr_e( 'WordPress diagnostics views', 'site-internals' ); ?>" hidden>
-	<div role="tablist" class="wpi-core-subtab-list">
-		<button type="button" role="tab" data-core-subtab="checks" aria-selected="true"><?php esc_html_e( 'Checks', 'site-internals' ); ?> <span class="wpi-core-subtab-count"><?php echo esc_html( (string) count( $prepared['ordered'] ) ); ?></span></button>
-		<button type="button" role="tab" data-core-subtab="baseline" aria-selected="false"><?php esc_html_e( 'Baseline Diagnostics', 'site-internals' ); ?> <span class="wpi-core-subtab-count"><?php echo esc_html( (string) count( $prepared['legacy'] ) ); ?></span></button>
-		<button type="button" role="tab" data-core-subtab="reports" aria-selected="false"><?php esc_html_e( 'Saved Reports & History', 'site-internals' ); ?></button>
-	</div>
-	<div class="wpi-core-subtab-actions">
-					<?php if ( current_user_can( 'view_site_health_checks' ) ) : ?>
-			<a class="wpi-core-action-link" href="<?php echo esc_url( self::link( 'health' ) ); ?>"><?php esc_html_e( 'Native connectivity checks →', 'site-internals' ); ?></a>
-		<?php endif; ?>
-	</div>
-</nav>
-					<?php
-					self::diagnostic_workspace( $prepared['ordered'], __( 'Diagnostics', 'site-internals' ), __( 'Run a check to collect evidence.', 'site-internals' ), true, $audit_state );
-					if ( ! ( RequestInput::get( 'wpi_core_preview', '' ) === '1' && RequestInput::get( 'wpi_detail', '' ) === 'vulnerabilities' ) ) {
-						CoreAuditView::details( $audit_state );
-					} CoreAuditView::legacy( $prepared['legacy'] );
+					CoreRedesignView::render( $prepared, $audit_state );
 					?>
 					<?php
 				elseif ( 'runtime' === $active ) :

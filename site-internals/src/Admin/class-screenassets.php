@@ -44,10 +44,12 @@ final class ScreenAssets {
 		wp_enqueue_style( 'wp-internals-plugins-redesign', plugins_url( 'assets/css/plugins-redesign.css', $plugin_file ), array( 'wp-internals-quality-grade' ), Menu::VERSION );
 		wp_enqueue_style( 'wp-internals-security-redesign', plugins_url( 'assets/css/security-redesign.css', $plugin_file ), array( 'wp-internals-plugins-redesign' ), Menu::VERSION );
 		wp_enqueue_style( 'wp-internals-optimization-redesign', plugins_url( 'assets/css/optimization-redesign.css', $plugin_file ), array( 'wp-internals-security-redesign' ), Menu::VERSION );
+		wp_enqueue_style( 'wp-internals-core-redesign', plugins_url( 'assets/css/core-redesign.css', $plugin_file ), array( 'wp-internals-optimization-redesign' ), Menu::VERSION );
 		wp_enqueue_script( 'wp-internals-navigation', plugins_url( 'assets/js/navigation.js', $plugin_file ), array(), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-plugins-page', plugins_url( 'assets/js/plugins-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-security-page', plugins_url( 'assets/js/security-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-optimization-page', plugins_url( 'assets/js/optimization-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		wp_enqueue_script( 'wp-internals-core-page', plugins_url( 'assets/js/core-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		if ( current_user_can( 'activate_plugins' ) && ! is_multisite() ) {
 			require_once __DIR__ . '/class-plugininspectionview.php';
 			wp_enqueue_script( 'wp-internals-plugin-inspector', plugins_url( 'assets/js/plugin-inspector.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
