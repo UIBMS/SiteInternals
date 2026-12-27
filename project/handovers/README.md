@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-27 | PC-193 | [Four reported Plugin Check findings, v0.0.193](PC-193-2026-12-27.md) |
 | 2026-12-27 | COM-06 | [Inspector evidence revision, upstream occurrence fidelity and report consistency](COM-06-2026-12-27.md) |
 | 2026-12-27 | COM-05 | [Module ownership, lazy administration and canonical version](COM-05-2026-12-27.md) |
 | 2026-12-27 | COM-04C | [Final first-party WPCS pass and documented native compatibility exceptions](COM-04C-2026-12-27.md) |
