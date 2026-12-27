@@ -8,13 +8,13 @@ Snapshot: 2026-12-27 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 | Repository | [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) (renamed repository, same verified repository ID 1481107686) |
 | Approved decisions | 10/10; [principles](PRINCIPLES.md) |
 | Original roadmap | DIA-00 through DIA-07 complete (8/12); DIA-08 feature scope frozen, runtime acceptance pending; DIA-10 implementation deployed before DIA-09, export acceptance pending; [roadmap](ROADMAP.md) |
-| Latest software batch | COM-01 v0.0.174 — native login counter, security request-boundary review and focused fixture repair merged. |
-| Main / demo branch plugin version | `0.0.174` on `main` (`8a412f9`); pinned `demo/btcy-eu` remains `0.0.145`, live last verified `0.0.173`. Promotion PR #423 awaits approval. |
-| Software commits | COM-01 merged at `8a412f9d48b02ba01b0242b8c81e1828e425b3e0`; CI refresh merged at `c0d9bb637cb6ba659ba2019b75e0fe86160583e7`. |
-| Applicable validation | Manual CI [#310](https://github.com/UIBMS/SiteInternals/actions/runs/52089521778) and [#311](https://github.com/UIBMS/SiteInternals/actions/runs/52090188221) passed 5/5 jobs each; v0.0.174 real MariaDB concurrent admission, settlement, expiry and migration passed. MySQL-specific and full release checks remain open. |
+| Latest software batch | COM-02A v0.0.175 — strict UTF-8 diagnostic evidence preservation, merged; broader COM-02 remains open. |
+| Main / demo branch plugin version | `0.0.175` on `main` (`b18c849`); pinned `demo/btcy-eu` remains `0.0.145`, live last verified `0.0.173`. Promotion PR #423 awaits approval. |
+| Software commits | COM-02A merged at `b18c8491dff1965055aef58f7428f783140e7206`; COM-01 merged at `8a412f9d48b02ba01b0242b8c81e1828e425b3e0`; CI refresh merged at `c0d9bb637cb6ba659ba2019b75e0fe86160583e7`. |
+| Applicable validation | Manual CI [#310](https://github.com/UIBMS/SiteInternals/actions/runs/52089521778) and [#311](https://github.com/UIBMS/SiteInternals/actions/runs/52090188221) passed 5/5 jobs each; v0.0.174 real MariaDB concurrent admission, settlement, expiry and migration passed. COM-02A JSONL regression passed PHP 7.4 and 8.4 with 130,000 findings; exact 758-file ZIP. Independent full first-party WordPress rules scan: 123,007 errors, 7,790 warnings (130,458 fixable); not full compliance. MySQL-specific and full release checks remain open. |
 | Live demo | `https://btcy.eu/wp-admin/` active on **`v0.0.173`** (verified `2026-12-27T08:20Z`, ZIP SHA-256 `BAC37F35CF8F88D7D81268B15C839A02FD7B0805DE91DE167D92C6071D323E4D`); zero PHP notices / zero JS console errors on Plugins & Core Optimization. |
 | Pending deployment | [COM-01 v0.0.174 promotion PR #423](https://github.com/UIBMS/SiteInternals/pull/423) — merge blocked by approval review requiring separate live approval. |
-| Latest software handover | [COM-01](handovers/COM-01-2026-12-27.md) |
+| Latest software handover | [COM-02](handovers/COM-02-2026-12-27.md); prior [COM-01](handovers/COM-01-2026-12-27.md) |
 | Current Plugin Inspector work | Model 4.1 with universal PHP security/compatibility scanning for vendor dirs, hardened bundled upstream engine (`TREE_FILE_COUNT = 592`), unweighted Third-party libraries accordion, plain-language `FindingExplanation`, `phpcs:ignore` rationale + rule code tucked inside `Original scanner evidence`, and full-width `Scan scope & limits`. |
 | Current polish work | Plugins, WordPress Security, and Core Optimization UIBMS redesigns, separated 6-card KPI headers, Option D centered Brand Pulse AJAX loader, and `390×844` mobile parity completed across `v0.0.150`–`v0.0.172`. |
 | Next proposed original milestone | Minor UI follow-ups (double-chevron `<select>`, hydrated syntax label, `demo/btcy-eu` sync); deferred Top 6 native Security hardening picks & **UIBMS Simple Firewall** design; long-term `DIA-09`, `DIA-11`, and `MOD-01`–`MOD-08`. |
@@ -205,7 +205,7 @@ Snapshot: 2026-12-27 (Cyprus). Canonical on `main`. Verify live GitHub state bef
 
 ## Next exact action
 
-Complete the separately approved demo promotion of [COM-01](handovers/COM-01-2026-12-27.md). Continue COM-02 through COM-08 in order.
+Resume [COM-02](handovers/COM-02-2026-12-27.md): address analysis-cache UTF-8 handling and complete the native API and narrowly justified exception review before COM-03 through COM-08. Demo promotion PR #423 remains blocked by separate live deployment approval; it pins v0.0.174, not current main. Do not silently substitute a different artifact or bypass the approval gate.
 
 Revaz reviews the deployed Inspector using a manually selected plugin. Confirm progress, completion or explicit omission reasons, the six category assessments and grade status, 5/10/20/50 paging and filters, saved report reopen after refresh, and JSONL/assessment export. Compare raw static findings with official Plugin Check for the same source and covered rules. Existing assessments remain historical until explicit reinspection; do not reset ratings or initiate live scans as the assistant without separate approval. Inspect the typed reason if private storage or per-file analysis fails. Larger single-file and restricted-host acceptance, PHP 7.4 bundled-engine and PHP 8.5 validation, and disposable real MySQL reset proof remain open. No universal coding-standard, vulnerability or public-score certification.
 
