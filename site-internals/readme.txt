@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.145
+Stable tag: 0.0.174
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,7 @@ All Site Internals hardening rules are off by default and limited to single-site
 
 The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate session before relying on the route. Hiding login URLs is not an authentication boundary.
 
-Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The bounded, salted-hash counter fails open on missing address, expired ranges or database lock failure. Shared addresses can affect multiple users. Changing address source disables both limits until explicitly re-enabled.
+Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The limiter reserves attempts before native interactive WordPress login and releases successful attempts. XML-RPC, REST application passwords and third-party forms are outside its scope. It stores short-lived hashed IPv4 or IPv6 network counters in the local WordPress database. Shared addresses and networks can affect multiple users. WordPress handles login normally when the trusted address or counter database is unavailable. Changing address source disables both limits until explicitly re-enabled.
 
 For virtual static assets and files/directory controls, the plugin supports a standard HTTPS single-site root installation with a compatible writable existing Apache/LiteSpeed .htaccess. It adds only its own marked block, leaving other directives intact. Explicit activation uses bounded same-origin anonymous requests with temporary synthetic probes and restores the previous rule block when verification fails. No core files or stored URLs are changed. Each alias has an editable top-level path while disabled. Enable to verify its static-only server mapping; disable before changing the path. Aliases cover eligible native asset URLs with approved extensions only; native URLs stay available. There is no PHP asset proxy or original-URL redirect. These mappings are not access-control boundaries. Custom locations, symlinks, CDN behavior and server handlers may limit applicability.
 
@@ -50,10 +50,11 @@ Directory indexes, common executable upload requests and a bounded set of sensit
 
 == External services ==
 
-The following services are used only by the relevant authorized diagnostic or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
+The following services are used only by the relevant authorized diagnostic, security configuration or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
 
 * WordPress.org: core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
 * WPVulnerability: authorized core and identified public plugin/theme advisory checks request the relevant core version or public component slug at https://www.wpvulnerability.net/. See https://www.wpvulnerability.com/license/ and https://www.wpvulnerability.com/privacy/.
+* Cloudflare: explicitly selecting or refreshing Cloudflare mode fetches the public edge ranges from https://api.cloudflare.com/client/v4/ips. No visitor address is sent by this request. See https://www.cloudflare.com/privacypolicy/.
 * NIST National Vulnerability Database (NVD): authorized core advisory checks query https://services.nvd.nist.gov/rest/json/cves/2.0 using the WordPress version and bounded result pagination. See https://nvd.nist.gov/developers/vulnerabilities and https://www.nist.gov/privacy. This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
 The frontend inspection requests a selected public URL on the same site, and optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
@@ -69,6 +70,33 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.174 =
+* Harden native interactive login limits with atomic per-client reservations and clarify authentication coverage and Cloudflare range expiry.
+
+= 0.0.153 =
+* Align all four remaining Plugins tabs (Vulnerabilities, Findings, Asset Path, Controls & Updates) pixel-for-pixel to the UIBMS mockup: auto-opened flat Vulnerabilities panel with sharp badges and primary Check button, clean Findings toolbar and hairline table, flat Asset Path panel with explicit Save button and URL preview, unified Controls & Updates rows with tight Package metadata, and sharp 0px UIBMS switches.
+
+= 0.0.152 =
+* Match Quality & Inspector tab layout pixel-for-pixel to the approved UIBMS mockup: clean 2-column score summary with hairline divider and 4-row metadata, tighter category bar alignment, collapsible Coverage & limits disclosure, right-aligned Export JSON / View saved report / Inspect again row, Findings count in tab label, and hidden tablist scrollbar.
+
+= 0.0.151 =
+* Fix Plugins page column header alignment (Plugin · State · Advisories · Quality), add crisp Findings tab empty/loading state with automatic saved-report loading, and improve description truncation.
+
+= 0.0.150 =
+* Redesign the Plugins page using UIBMS sharp/compact tokens and --shadow elevation: unified hairline-divided KPI bar, segmented search/filter/sort toolbar, aligned column headers, separate elevated container per plugin, calm status dots, and a 5-tab workspace (Quality & Inspector, Vulnerabilities, Findings, dedicated Asset Path, and Controls & Updates).
+
+= 0.0.149 =
+* Make Third-party libraries a collapsible accordion under Plugin Quality Index, and streamline the live inspection log into milestone events with a single plain-language fallback notice instead of repeating raw storage codes.
+
+= 0.0.148 =
+* Add unweighted Third-party libraries indicator row to Plugin Quality Index with standalone vendor_mark, vendor_summary counts, and first-party file count across PHP rendering and live JS updates.
+
+= 0.0.147 =
+* Harden bundled static analysis engine by pruning 14 dead CLI-only files and neutralizing all remaining eval/shell calls with updated TREE_SHA256 pin; introduce Model 4.1 with universal PHP security and compatibility scoring for third-party vendor libraries, cap unresolved critical security reviews at 59 (E) instead of withholding the grade, rate bare unserialize() as high security review, and recognize action-scheduler/phpseclib as third-party vendor directories.
+
+= 0.0.146 =
+* Recognize safe unserialize() with explicit allowed_classes => false in Source_Context, route EmbeddedPhp and PEAR FunctionCallSignature sniffs to Coding Conventions, and remove 8 shadowed duplicate keys in EvidenceText.
 
 = 0.0.145 =
 * Introduce Plugin Inspector Model 4.0 fair rating system with codebase size normalization, per-rule diminishing returns, third-party vendor isolation, real critical severity tier, documented phpcs:ignore review relief, readme.txt Requires PHP fallback, broadened contextual proofs, and token-accurate analysis cache checks.

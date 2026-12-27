@@ -115,7 +115,8 @@ return null;
                     ! is_string( $row['message'] ?? null ) || ! is_int( $row['severity'] ?? null ) || ! is_int( $row['line'] ?? null ) || ! is_int( $row['column'] ?? null ) ||
                     ! is_array( $row['profiles'] ?? null ) || ! in_array( $row['category'] ?? null,FindingAssessment::CATEGORIES,true ) ||
                     ! in_array( $row['status'] ?? null,FindingAssessment::STATUSES,true ) || ! in_array( $row['level'] ?? null,FindingAssessment::LEVELS,true ) ||
-                    ! is_bool( $row['documented'] ?? null ) || ! is_string( $row['basis'] ?? null ) || ! is_array( $row['evidence'] ?? null )) {
+                    ! is_bool( $row['documented'] ?? null ) || ! is_string( $row['basis'] ?? null ) || ! is_array( $row['evidence'] ?? null ) ||
+                    ( isset( $row['justification'] ) && ( ! is_string( $row['justification'] ) || strlen( $row['justification'] ) > 260 ) )) {
 return null;
                 }
             }
