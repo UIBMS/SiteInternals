@@ -9,6 +9,7 @@ namespace UIBMS\WPInternals\History;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 require_once __DIR__ . '/class-store.php';
 
 use UIBMS\WPInternals\Automation\Grant;
@@ -31,7 +32,7 @@ final class Service {
 	 */
 	public static function manual( $db, string $prefix, int $site, string $run, string $producer, array $findings ): string {
 		try {
-			if ( $db->prefix !== $prefix || (int) get_current_blog_id() !== $site || ! current_user_can( 'manage_options' ) ) {
+			if ( ! \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'manual_history' ) || $db->prefix !== $prefix || (int) get_current_blog_id() !== $site || ! current_user_can( 'manage_options' ) ) {
 				return 'restricted';
 			}
 			return ( new Store( $db ) )->capture(
@@ -42,7 +43,7 @@ final class Service {
 				$findings,
 				true,
 				static function () use ( $db, $prefix, $site ): bool {
-					return $db->prefix === $prefix && (int) get_current_blog_id() === $site && current_user_can( 'manage_options' );
+					return $db->prefix === $prefix && (int) get_current_blog_id() === $site && current_user_can( 'manage_options' ) && \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'manual_history' );
 				}
 			);
 		} catch ( \Throwable $error ) {
@@ -63,7 +64,7 @@ final class Service {
 		try {
 			$prefix = $db->prefix;
 			$site   = (int) get_current_blog_id();
-			if ( ! $source->owns() || ! Grant::valid( $grant ) || ! State::snapshot( $snapshot, $profile ) ) {
+			if ( ! \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'scheduled_history' ) || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $profile ) || ! $source->owns() || ! Grant::valid( $grant ) || ! State::snapshot( $snapshot, $profile ) ) {
 				return 'restricted';
 			}
 			$s = $source->load();
@@ -79,8 +80,8 @@ final class Service {
 				'scheduled_' . $snapshot['context'],
 				$snapshot['findings'],
 				$complete,
-				static function () use ( $db, $prefix, $site, $grant ): bool {
-					return $db->prefix === $prefix && (int) get_current_blog_id() === $site && Grant::valid( $grant );
+				static function () use ( $db, $prefix, $site, $grant, $profile ): bool {
+					return $db->prefix === $prefix && (int) get_current_blog_id() === $site && Grant::valid( $grant ) && \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'scheduled_history' ) && \UIBMS\WPInternals\Modules\State::allows( 'profile', $profile );
 				}
 			);
 		} catch ( \Throwable $error ) {
@@ -133,7 +134,7 @@ final class Service {
 	 * @return array
 	 */
 	public static function read( string $id, string $lane, string $range, string $before = '', string $after = '' ): array {
-		$v = array(
+		$v         = array(
 			'state'      => 'restricted',
 			'points'     => array(),
 			'older'      => null,
@@ -148,6 +149,11 @@ final class Service {
 			'selection'  => '',
 			'range'      => $range,
 		);
+		$available = \UIBMS\WPInternals\Modules\State::availability();
+		if ( 'available' !== $available['history'] || ! \UIBMS\WPInternals\Modules\State::evidence( $available, $id )
+			|| ( 0 === strpos( $lane, 'scheduled_' ) && 'available' !== $available['automation'] ) ) {
+			return $v;
+		}
 		if ( ! Store::allowed( $id ) || ! in_array( $lane, Contract::LANES, true ) || ! isset( Contract::RANGES[ $range ] ) ) {
 			return $v;
 		}

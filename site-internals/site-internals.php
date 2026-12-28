@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.200
+ * Version: 0.0.201
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.200' );
+	define( 'UIBMS_WPI_VERSION', '0.0.201' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -50,13 +50,16 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 	// Default mode has no new option lookup, hooks, module or frontend assets.
 	// Only the retained Core policies can initialize an optimization runtime.
 	if ( ! is_multisite() && isset( $uibms_wpi_php_options['uibms_wpi_optimization_policies'] ) && ! ( defined( 'UIBMS_WPI_OPTIMIZATION_BYPASS' ) && UIBMS_WPI_OPTIMIZATION_BYPASS ) ) {
-		$uibms_wpi_policies = get_option( 'uibms_wpi_optimization_policies' );
-		$uibms_wpi_policy   = is_array( $uibms_wpi_policies ) ? ( $uibms_wpi_policies['core'] ?? null ) : null;
-		if ( is_array( $uibms_wpi_policy ) && ! empty( $uibms_wpi_policy['rules'] ) && empty( $uibms_wpi_policy['paused'] ) ) {
-			require_once __DIR__ . '/src/Optimization/class-policyruntime.php';
-			Optimization\PolicyRuntime::register();
+		require_once __DIR__ . '/src/Modules/class-state.php';
+		if ( Modules\State::allows( 'runtime', 'optimization' ) ) {
+			$uibms_wpi_policies = get_option( 'uibms_wpi_optimization_policies' );
+			$uibms_wpi_policy   = is_array( $uibms_wpi_policies ) ? ( $uibms_wpi_policies['core'] ?? null ) : null;
+			if ( is_array( $uibms_wpi_policy ) && ! empty( $uibms_wpi_policy['rules'] ) && empty( $uibms_wpi_policy['paused'] ) ) {
+				require_once __DIR__ . '/src/Optimization/class-policyruntime.php';
+				Optimization\PolicyRuntime::register();
+			}
+			unset( $uibms_wpi_policies, $uibms_wpi_policy );
 		}
-		unset( $uibms_wpi_policies, $uibms_wpi_policy );
 	}
 	// Security is opt-in. A route proof is an explicit authenticated request;
 	// the query flag only gates loading, never authorizes the proof.
@@ -65,13 +68,16 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 	if ( ! is_multisite() && ! ( defined( 'UIBMS_WPI_SECURITY_BYPASS' ) && UIBMS_WPI_SECURITY_BYPASS )
 		&& ( isset( $uibms_wpi_php_options['uibms_wpi_security'] )
 			|| $uibms_wpi_login_probe_requested ) ) {
-		require_once __DIR__ . '/src/Security/class-policy.php';
-		$uibms_wpi_security = Security\Policy::read();
-		if ( $uibms_wpi_security['rules'] || $uibms_wpi_security['plugin_paths'] || $uibms_wpi_login_probe_requested ) {
-			require_once __DIR__ . '/src/Security/class-runtime.php';
-			Security\Runtime::register( $uibms_wpi_security );
+		require_once __DIR__ . '/src/Modules/class-state.php';
+		if ( Modules\State::allows( 'runtime', 'security' ) ) {
+			require_once __DIR__ . '/src/Security/class-policy.php';
+			$uibms_wpi_security = Security\Policy::read();
+			if ( $uibms_wpi_security['rules'] || $uibms_wpi_security['plugin_paths'] || $uibms_wpi_login_probe_requested ) {
+				require_once __DIR__ . '/src/Security/class-runtime.php';
+				Security\Runtime::register( $uibms_wpi_security );
+			}
+			unset( $uibms_wpi_security );
 		}
-		unset( $uibms_wpi_security );
 	}
 	unset( $uibms_wpi_php_options, $uibms_wpi_login_probe_requested );
 	if ( PHP_INT_SIZE >= 8 && in_array( $uibms_wpi_php_rate, array( '1', '5', '10', '100', 1, 5, 10, 100 ), true ) && ! is_multisite() ) {
@@ -82,8 +88,11 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 		} catch ( \Throwable $e ) {
 			/* Non-fatal fallback; keep caller resilient. */ unset( $e ); }
 		if ( $uibms_wpi_php_selected ) {
-			require_once __DIR__ . '/src/Monitoring/class-phpstats.php';
-			Monitoring\PhpStats::register( (int) $uibms_wpi_php_rate );
+			require_once __DIR__ . '/src/Modules/class-state.php';
+			if ( Modules\State::allows( 'runtime', 'php_passive' ) ) {
+				require_once __DIR__ . '/src/Monitoring/class-phpstats.php';
+				Monitoring\PhpStats::register( (int) $uibms_wpi_php_rate );
+			}
 		}
 		unset( $uibms_wpi_php_selected );
 	}
@@ -93,33 +102,49 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 // A deliberately scheduled, one-shot diagnostic callback is registered only
 // in native Cron or WP-CLI execution contexts. No frontend hook, query, or I/O.
 if ( ( defined( 'DOING_CRON' ) && DOING_CRON ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
-	add_action(
-		'uibms_wpi_cron_probe',
-		static function ( $token ) {
-			require_once __DIR__ . '/src/Diagnostics/class-corecronprobe.php';
-			Diagnostics\CoreCronProbe::observe( $token );
-		},
-		10,
-		1
-	);
-	add_action(
-		'uibms_wpi_automation_dispatch',
-		static function ( $token ) {
-			require_once __DIR__ . '/src/Automation/class-scheduler.php';
-			Automation\Scheduler::dispatch( $token );
-		},
-		10,
-		1
-	);
-	add_action(
-		'uibms_wpi_automation_digest',
-		static function ( $token ) {
-			require_once __DIR__ . '/src/Automation/class-scheduler.php';
-			Automation\Scheduler::digest( $token );
-		},
-		10,
-		1
-	);
+	require_once __DIR__ . '/src/Modules/class-state.php';
+	if ( Modules\State::allows( 'job', 'uibms_wpi_cron_probe' ) ) {
+		add_action(
+			'uibms_wpi_cron_probe',
+			static function ( $token ) {
+				if ( ! Modules\State::allows( 'job', 'uibms_wpi_cron_probe' ) ) {
+					return;
+				}
+				require_once __DIR__ . '/src/Diagnostics/class-corecronprobe.php';
+				Diagnostics\CoreCronProbe::observe( $token );
+			},
+			10,
+			1
+		);
+	}
+	if ( Modules\State::allows( 'job', 'uibms_wpi_automation_dispatch' ) ) {
+		add_action(
+			'uibms_wpi_automation_dispatch',
+			static function ( $token ) {
+				if ( ! Modules\State::allows( 'job', 'uibms_wpi_automation_dispatch' ) ) {
+					return;
+				}
+				require_once __DIR__ . '/src/Automation/class-scheduler.php';
+				Automation\Scheduler::dispatch( $token );
+			},
+			10,
+			1
+		);
+	}
+	if ( Modules\State::allows( 'job', 'uibms_wpi_automation_digest' ) ) {
+		add_action(
+			'uibms_wpi_automation_digest',
+			static function ( $token ) {
+				if ( ! Modules\State::allows( 'job', 'uibms_wpi_automation_digest' ) ) {
+					return;
+				}
+				require_once __DIR__ . '/src/Automation/class-scheduler.php';
+				Automation\Scheduler::digest( $token );
+			},
+			10,
+			1
+		);
+	}
 	if ( defined( 'DOING_CRON' ) && DOING_CRON ) {
 		return;
 	}

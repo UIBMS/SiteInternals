@@ -10,6 +10,7 @@ namespace UIBMS\WPInternals\Diagnostics;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 
 require_once __DIR__ . '/engine.php';
 require_once __DIR__ . '/class-storage.php';
@@ -35,7 +36,15 @@ final class Service {
 		try {
 			global $wpdb;
 			$result             = ( new Storage( $wpdb ) )->recent();
-			$result['findings'] = array_values( array_filter( $result['findings'], array( CoreAccess::class, 'visible' ) ) );
+			$available          = \UIBMS\WPInternals\Modules\State::availability();
+			$result['findings'] = array_values(
+				array_filter(
+					$result['findings'],
+					static function ( $row ) use ( $available ) {
+						return \UIBMS\WPInternals\Modules\State::evidence( $available, $row['check_id'] ) && CoreAccess::visible( $row );
+					}
+				)
+			);
 			return $result;
 		} catch ( \Throwable $error ) {
 			return array(

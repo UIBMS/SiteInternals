@@ -10,6 +10,7 @@ namespace UIBMS\WPInternals\Admin;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 
 require_once __DIR__ . '/class-datedisplay.php';
 require_once __DIR__ . '/class-monitoringpreferences.php';
@@ -30,7 +31,7 @@ final class FullSiteReport {
 	 * @return array
 	 */
 	private static function groups(): array {
-		return array(
+		$groups    = array(
 			__( 'WordPress', 'site-internals' )      => array(
 				'core'         => __( 'Core diagnostics', 'site-internals' ),
 				'frontend'     => __( 'Frontend diagnostics', 'site-internals' ),
@@ -50,6 +51,21 @@ final class FullSiteReport {
 				'comparison'  => __( 'Historical comparison', 'site-internals' ),
 			),
 		);
+		$available = \UIBMS\WPInternals\Modules\State::availability();
+		$owners    = array(
+			'server'     => 'infrastructure',
+			'cache'      => 'infrastructure',
+			'comparison' => 'history',
+			'findings'   => 'report',
+		);
+		foreach ( $groups as $title => $items ) {
+			foreach ( array_keys( $items ) as $id ) {
+				if ( 'available' !== ( $available[ $owners[ $id ] ?? $id ] ?? null ) ) {
+					unset( $groups[ $title ][ $id ] );
+				}
+			}
+		}
+		return array_filter( $groups );
 	}
 
 	/**
@@ -58,7 +74,7 @@ final class FullSiteReport {
 	 * @return bool
 	 */
 	private static function permitted(): bool {
-		return current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' );
+		return current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' ) && \UIBMS\WPInternals\Modules\State::allows( 'view', 'report' );
 	}
 
 	/**
@@ -358,7 +374,7 @@ final class FullSiteReport {
 		}
 		$map['frontend']   = array( __( 'Not retained', 'site-internals' ), '', false );
 		$map['comparison'] = array( __( 'Check on preview', 'site-internals' ), '', false );
-		return $map;
+		return array_intersect_key( $map, self::sections() );
 	}
 
 	/**
@@ -372,7 +388,8 @@ final class FullSiteReport {
 		$prefs                   = MonitoringPreferences::read();
 		$format                  = $prefs['report_format'];
 		$detail                  = $prefs['report_detail'];
-		$map                     = self::availability( $records, $storage, self::optimizations(), self::maintenance() );
+		$sections                = self::sections();
+		$map                     = self::availability( $records, $storage, isset( $sections['optimization'] ) ? self::optimizations() : null, isset( $sections['maintenance'] ) ? self::maintenance() : array() );
 		$count                   = count(
 			array_filter(
 				$map,
