@@ -17,9 +17,10 @@ require_once __DIR__ . '/class-php-compatibility.php';
 /** Bounded, per-job quality counters. No finding text or source in the saved index. */
 final class QualityScore {
 
-	const MODEL                  = '4.0';
-	const SIZE_BASELINE_LINES    = 1000;
-	const MIN_RATED_WEIGHT       = 90;
+	const MODEL               = '4.1';
+	const ANALYSIS_REVISION   = '2';
+	const SIZE_BASELINE_LINES = 1000;
+	const MIN_RATED_WEIGHT    = 90;
 	// Half-point units retained for methodology display; internal math uses centi-points (100 = 1 point).
 	const REVIEW_UNITS           = array(
 		'critical'      => 20,
@@ -29,6 +30,7 @@ final class QualityScore {
 		'informational' => 0,
 	);
 	const REVIEW_LIMIT           = 30;
+	const CRITICAL_REVIEW_CAP    = 59;
 	const CRITICAL_CONFIRMED_CAP = 39;
 	const HIGH_CONFIRMED_CAP     = 69;
 	const GRADES                 = array(
@@ -121,6 +123,20 @@ final class QualityScore {
 				'lines'               => 0,
 				'vendor_files'        => 0,
 				'vendor_findings'     => 0,
+				'vendor_lines'        => 0,
+				'vendor_confirmed_cp' => 0,
+				'vendor_review_cp'    => 0,
+				'vendor_strict_cp'    => 0,
+				'vendor_cap'          => 100,
+				'vendor_rule_counts'  => array(),
+				'vendor_counts'       => array(
+					'security'      => 0,
+					'compatibility' => 0,
+					'critical'      => 0,
+					'high'          => 0,
+					'moderate'      => 0,
+					'low'           => 0,
+				),
 				'critical_review'     => false,
 				'unknown'             => 0,
 				'syntax'              => 0,
@@ -144,6 +160,7 @@ final class QualityScore {
 		$is_vendor = (bool) ( $facts['vendor'] ?? NativeStandards::is_vendor_path( $path ) );
 		if ( $is_vendor ) {
 			++$q['vendor_files'];
+			$q['vendor_lines'] += max( 0, (int) ( $facts['lines'] ?? 0 ) );
 		} else {
 			$q['lines'] += max( 0, (int) ( $facts['lines'] ?? 0 ) );
 		}
@@ -170,23 +187,51 @@ final class QualityScore {
 			}
 			if ( $is_vendor ) {
 				++$q['vendor_findings'];
-				// Third-party vendor libraries do not penalize first-party quality marks unless a confirmed critical security defect is present.
-				if ( 'confirmed' !== $status || 'security' !== $category || 'critical' !== $level ) {
+				// Third-party vendor libraries are evaluated for universal PHP security and version compatibility only, not WordPress conventions.
+				if ( ! in_array( $category, array( 'security', 'compatibility' ), true ) ) {
 					continue;
+				}
+				++$q['vendor_counts'][ $category ];
+				if ( isset( $q['vendor_counts'][ $level ] ) ) {
+					++$q['vendor_counts'][ $level ];
+				}
+				$v_rule_key                             = $category . '|' . ( '' !== $code ? $code : $level );
+				$v_occurrence                           = ( $q['vendor_rule_counts'][ $v_rule_key ] ?? 0 ) + 1;
+				$q['vendor_rule_counts'][ $v_rule_key ] = $v_occurrence;
+				$v_percent                              = self::repetition_percent( $v_occurrence );
+				if ( 'review' === $status ) {
+					if ( 'security' === $category && 'critical' === $level ) {
+						$q['vendor_cap'] = min( self::CRITICAL_REVIEW_CAP, $q['vendor_cap'] );
+					}
+					$v_delta = intdiv( self::REVIEW_UNITS[ $level ] * 50 * $v_percent, 100 );
+					if ( ! empty( $row['documented'] ) && 'critical' !== $level && $v_delta > 0 ) {
+						$v_delta = max( 1, intdiv( $v_delta, 2 ) );
+					}
+					$q['vendor_review_cp'] = min( 1000000, $q['vendor_review_cp'] + $v_delta );
+				} elseif ( 'confirmed' === $status ) {
+					$v_base_cp = self::DEDUCTIONS[ $level ] * 100;
+					if ( 'security' === $category && in_array( $level, array( 'critical', 'high' ), true ) ) {
+						$v_strict_pct          = 'critical' === $level ? 100 : $v_percent;
+						$q['vendor_strict_cp'] = min( 10000, $q['vendor_strict_cp'] + intdiv( $v_base_cp * $v_strict_pct, 100 ) );
+						$q['vendor_cap']       = min( 'critical' === $level ? self::CRITICAL_CONFIRMED_CAP : self::HIGH_CONFIRMED_CAP, $q['vendor_cap'] );
+					} else {
+						$q['vendor_confirmed_cp'] = min( 1000000, $q['vendor_confirmed_cp'] + intdiv( $v_base_cp * $v_percent, 100 ) );
+					}
 				}
 			}
 			if ( ! isset( self::WEIGHTS[ $category ] ) ) {
 				continue;
 			}
-			$rule_key                           = $category . '|' . ( '' !== $code ? $code : $level );
-			$occurrence                         = ( $q['rule_counts'][ $rule_key ] ?? 0 ) + 1;
-			$q['rule_counts'][ $rule_key ]      = $occurrence;
-			$percent                            = self::repetition_percent( $occurrence );
+			$rule_key                      = $category . '|' . ( '' !== $code ? $code : $level );
+			$occurrence                    = ( $q['rule_counts'][ $rule_key ] ?? 0 ) + 1;
+			$q['rule_counts'][ $rule_key ] = $occurrence;
+			$percent                       = self::repetition_percent( $occurrence );
 			if ( 'review' === $status ) {
 				if ( 'security' === $category ) {
 					$q['review'] = true;
 					if ( 'critical' === $level ) {
 						$q['critical_review'] = true;
+						$q['cap']             = min( self::CRITICAL_REVIEW_CAP, $q['cap'] );
 					}
 				}
 				$base_cp = self::REVIEW_UNITS[ $level ] * 50;
@@ -243,11 +288,11 @@ final class QualityScore {
 	 * @return array
 	 */
 	public static function finish( array $job, int $now ): array {
-		$q          = $job['quality'] ?? null;
-		$files      = $job['php_files'];
-		$discovered = $job['php_discovered'] ?? ( $files + $job['skipped'] );
-		$parsed     = max( 0, $files - ( $q['syntax'] ?? 0 ) );
-		$partial    = ! $q || $job['skipped'] || $job['unsafe'] || ! $files || $files !== $discovered;
+		$q                 = $job['quality'] ?? null;
+		$files             = $job['php_files'];
+		$discovered        = $job['php_discovered'] ?? ( $files + $job['skipped'] );
+		$parsed            = max( 0, $files - ( $q['syntax'] ?? 0 ) );
+		$partial           = ! $q || $job['skipped'] || $job['unsafe'] || ! $files || $files !== $discovered;
 		$sum               = 0;
 		$weights           = 0;
 		$marks             = array();
@@ -271,17 +316,35 @@ final class QualityScore {
 			$sum                      += $remaining_cp * $weight;
 			$weights                  += $weight;
 		}
-		$score = $weights >= self::MIN_RATED_WEIGHT && ! $partial && ! $q['syntax'] && ! $q['critical_review'] ? intdiv( $sum, 100 * $weights ) : null;
+		$score = $weights >= self::MIN_RATED_WEIGHT && ! $partial && ! $q['syntax'] ? intdiv( $sum, 100 * $weights ) : null;
 		if ( null !== $score ) {
 			$score = min( $q['cap'], $score );
 		}
-		$grade = self::grade( $score );
+		$vendor_files = (int) ( $q['vendor_files'] ?? 0 );
+		$vendor_mark  = null;
+		if ( $vendor_files > 0 && $parsed ) {
+			$v_divisor   = self::size_divisor( (int) ( $q['vendor_lines'] ?? 0 ) );
+			$v_confirmed = (int) round( ( $q['vendor_confirmed_cp'] ?? 0 ) / $v_divisor ) + (int) ( $q['vendor_strict_cp'] ?? 0 );
+			$v_review    = min( self::REVIEW_LIMIT * 100, (int) round( ( $q['vendor_review_cp'] ?? 0 ) / $v_divisor ) );
+			$v_remaining = max( 0, 10000 - $v_confirmed - $v_review );
+			$vendor_mark = min( (int) ( $q['vendor_cap'] ?? 100 ), intdiv( $v_remaining, 100 ) );
+		}
+		$vendor_counts = $q['vendor_counts'] ?? array(
+			'security'      => 0,
+			'compatibility' => 0,
+			'critical'      => 0,
+			'high'          => 0,
+			'moderate'      => 0,
+			'low'           => 0,
+		);
+		$grade         = self::grade( $score );
 		// A failed parser check is still an evaluated check, but the other three
 		// complete static families were not run for that file.
 		$coverage      = $discovered > 0 && ! $job['unsafe'] ? (int) round( 100 * ( $files + ( count( self::EVALUATED ) - 1 ) * $parsed ) / ( count( self::FAMILIES ) * $discovered ) ) : null;
 		$file_coverage = $discovered > 0 && ! $job['unsafe'] ? (int) round( 100 * $files / $discovered ) : null;
 		return array(
 			'model'                => self::MODEL,
+			'analysis_revision'    => self::ANALYSIS_REVISION,
 			'bundle'               => NativeStandards::ARCHIVE_SHA256,
 			'php'                  => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,
 			'php_runtime'          => PHP_VERSION,
@@ -305,8 +368,20 @@ final class QualityScore {
 			'review_deductions'    => $review_deductions,
 			'lines'                => (int) ( $q['lines'] ?? 0 ),
 			'size_divisor'         => round( $divisor, 2 ),
-			'vendor_files'         => (int) ( $q['vendor_files'] ?? 0 ),
+			'first_party_files'    => max( 0, $files - $vendor_files ),
+			'vendor_files'         => $vendor_files,
 			'vendor_findings'      => (int) ( $q['vendor_findings'] ?? 0 ),
+			'vendor_mark'          => $vendor_mark,
+			'vendor_summary'       => array(
+				'files'         => $vendor_files,
+				'findings'      => (int) ( $q['vendor_findings'] ?? 0 ),
+				'security'      => (int) ( $vendor_counts['security'] ?? 0 ),
+				'compatibility' => (int) ( $vendor_counts['compatibility'] ?? 0 ),
+				'critical'      => (int) ( $vendor_counts['critical'] ?? 0 ),
+				'high'          => (int) ( $vendor_counts['high'] ?? 0 ),
+				'moderate'      => (int) ( $vendor_counts['moderate'] ?? 0 ),
+				'low'           => (int) ( $vendor_counts['low'] ?? 0 ),
+			),
 			'publishable'          => false,
 			'cap'                  => $q['cap'] ?? 100,
 			'coverage'             => $coverage,
@@ -346,7 +421,7 @@ final class QualityScore {
 				continue;
 			}
 			foreach ( $records as &$prior ) {
-				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', self::MODEL ), true ) ) {
+				if ( is_array( $prior ) && ! in_array( $prior['model'] ?? '', array( '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '4.0', self::MODEL ), true ) ) {
 					unset( $prior['counts'], $prior['lines'] );
 				}
 			}

@@ -145,8 +145,10 @@
 #wpi-dashboard .wpi-notice { display: flex; align-items: flex-start; gap: var(--wpi-space); padding: var(--wpi-space); border-inline-start: 3px solid var(--wpi-focus); background: var(--wpi-panel); font-size: .875rem; }
 #wpi-dashboard .wpi-footer { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--wpi-space); color: var(--wpi-muted); font-size: .8125rem; padding: 0 var(--wpi-space); }
 #wpi-dashboard .wpi-footer > span { min-block-size: var(--wpi-target); }
-#wpi-dashboard .wpi-footer details { max-inline-size: 65ch; }
-#wpi-dashboard .wpi-footer details p { padding-block-end: var(--wpi-space); }
+/* About disclosures show complete packaged documents as readable literal text. */
+#wpi-dashboard .wpi-about-document { min-inline-size:0; max-inline-size:100%; }
+#wpi-dashboard .wpi-about-document-text { max-inline-size:100%; max-block-size:32rem; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:var(--wpi-space); }
+#wpi-dashboard .wpi-about-document-text code { white-space:inherit; overflow-wrap:inherit; }
 @media (max-width: 860px) {
     #wpi-dashboard .wpi-hero { grid-template-columns: minmax(0, 1fr); padding: calc(var(--wpi-space) * 2); }
     #wpi-dashboard .wpi-overview-state { padding: calc(var(--wpi-space) * 1.5); }
@@ -1200,7 +1202,8 @@
 #wpi-dashboard .wpi-header-menu .wpi-nav a { min-inline-size:0; min-block-size:var(--wpi-target); gap:calc(var(--wpi-space)*.55); padding:calc(var(--wpi-space)*.35) calc(var(--wpi-space)*.65); border:0; border-inline-start:calc(var(--wpi-border)*3) solid transparent; border-radius:var(--wpi-inner-radius); overflow-wrap:normal; word-break:normal; line-height:1.35; }
 #wpi-dashboard .wpi-header-menu .wpi-nav a > span { min-inline-size:0; overflow-wrap:break-word; }
 #wpi-dashboard .wpi-header-menu .wpi-nav a[aria-current="page"],#wpi-dashboard .wpi-nav-group[data-wpi-group-active] > .wpi-nav-parent { background:var(--wpi-subtle); border-inline-start-color:var(--wpi-accent); font-weight:650; color:var(--wpi-ink); }
-#wpi-dashboard .wpi-nav-group:not(:last-child) > .wpi-nav-parent { padding-inline-end:calc(var(--wpi-target) + var(--wpi-space)*.35); }
+/* Reserve the complete disclosure target after the more general nav-link padding. */
+#wpi-dashboard .wpi-header-menu .wpi-nav .wpi-nav-group > .wpi-nav-parent { padding-inline-end:calc(var(--wpi-target) + var(--wpi-space)*.35); }
 #wpi-dashboard .wpi-nav-dropdown { margin:0; padding:0; }
 /* Native navigation disclosures must open immediately, including without JS.
  * The framework's animated, clipped details content hides absolutely positioned
@@ -4986,5 +4989,61 @@
     }
     #wpi-dashboard[data-wpi-view="runtime"] .wpi-php-hero .hero-controls {
         justify-content: flex-start;
+    }
+}
+
+/* Option D: Centered UIBMS Brand Pulse AJAX page loader */
+.wpi-brand-loader {
+    position: fixed;
+    inset: 0;
+    background: oklch(97.6% 0.002 99.992 / 0.72);
+    backdrop-filter: blur(1px);
+    -webkit-backdrop-filter: blur(1px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99990;
+    pointer-events: all;
+}
+.wpi-brand-loader.is-active {
+    display: flex;
+}
+.wpi-brand-loader-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .625rem;
+}
+.wpi-pulse-box {
+    inline-size: 44px;
+    block-size: 44px;
+    background: var(--color-accent, oklch(83.7718% 0.171198 88.6684));
+    border-radius: 0px;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0.2rem 0.9rem oklch(0% 0 0 / 0.08);
+}
+.wpi-pulse-line {
+    stroke-dasharray: 48;
+    stroke-dashoffset: 48;
+    animation: wpi-ekg 1.05s ease-in-out infinite;
+}
+.wpi-pulse-label {
+    font-size: .72rem;
+    font-weight: 600;
+    color: oklch(48% 0 0);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+@keyframes wpi-ekg {
+    0%   { stroke-dashoffset: 48; opacity: 0.35; }
+    50%  { stroke-dashoffset: 0;  opacity: 1; }
+    100% { stroke-dashoffset: -48; opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wpi-pulse-line {
+        animation: none;
+        stroke-dashoffset: 0;
+        opacity: 1;
     }
 }

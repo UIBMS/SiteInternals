@@ -1,139 +1,675 @@
-/* Frontend inventory and bounded same-screen content lookup. */
-(function(){
-    'use strict';
-    function inventory(){
-        const panel=document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-inventory]');
-        const toolbar=panel?.querySelector('[data-frontend-filters]');
-        if(!toolbar)return;
-        const rows=[...panel.querySelectorAll('[data-frontend-row]')];
-        const body=panel.querySelector('tbody'),search=toolbar.querySelector('[data-frontend-search]');
-        const kind=toolbar.querySelector('[data-frontend-type]'),source=toolbar.querySelector('[data-frontend-source]'),sort=toolbar.querySelector('[data-frontend-sort]');
-        const expand=toolbar.querySelector('[data-frontend-expand]'),collapse=toolbar.querySelector('[data-frontend-collapse]');
-        const empty=panel.querySelector('[data-frontend-empty]'),status=panel.querySelector('[data-frontend-count]'),visible=panel.querySelector('[data-frontend-visible]');
-        if(!body||!search||!kind||!source||!sort||!expand||!collapse||!empty||!status||!visible)return;
-        const data=rows.map(row=>({row,detail:row.nextElementSibling,button:row.querySelector('[data-frontend-disclosure]'),opened:false,order:Number(row.dataset.order),kind:row.dataset.kind,source:row.dataset.source,
-            bytes:row.dataset.bytes===''?null:Number(row.dataset.bytes),duplicate:row.dataset.duplicate==='1',
-            text:(row.textContent+' '+row.nextElementSibling?.textContent).toLocaleLowerCase()}));
-        if(data.some(item=>!item.button||!item.detail?.matches('[data-frontend-detail]')||item.button.getAttribute('aria-controls')!==item.detail.id))return;
-        function disclose(item,open){
-            item.opened=open;item.button.setAttribute('aria-expanded',String(open));
-            item.detail.hidden=item.row.hidden||!open;
-        }
-        const clicks=data.map(item=>{
-            const click=()=>disclose(item,!item.opened);
-            item.button.addEventListener('click',click);item.button.hidden=false;disclose(item,false);
-            return ()=>item.button.removeEventListener('click',click);
-        });
-        const order=(a,b)=>a.order-b.order;
-        function applySort(){
-            const ordered=data.slice().sort((a,b)=>{
-                if(sort.value==='type')return a.kind.localeCompare(b.kind)||order(a,b);
-                if(sort.value==='size-asc'||sort.value==='size-desc'){
-                    if(a.bytes===null||b.bytes===null)return a.bytes===b.bytes?order(a,b):a.bytes===null?1:-1;
-                    return (sort.value==='size-asc'?a.bytes-b.bytes:b.bytes-a.bytes)||order(a,b);
-                }
-                return order(a,b);
-            });
-            for(const item of ordered)body.append(item.row,item.detail);
-        }
-        function applyFilters(){
-            const query=search.value.trim().toLocaleLowerCase();
-            let matches=0;
-            for(const item of data){
-                const selected=source.value;
-                const sourceMatch=!selected||(selected==='referenced'?item.source!=='inline':selected==='unverified'?item.bytes===null:selected==='duplicate'?item.duplicate:item.source===selected);
-                const match=(!kind.value||kind.value===item.kind)&&sourceMatch&&(!query||item.text.includes(query));
-                item.row.hidden=!match;item.detail.hidden=!match||!item.opened;
-                if(match)matches++;
-            }
-            visible.textContent=matches.toLocaleString();
-            empty.hidden=matches!==0;
-            expand.disabled=matches===0;collapse.disabled=matches===0;
-        }
-        const sortChange=()=>{applySort();applyFilters();};
-        const open=()=>data.forEach(item=>{if(!item.row.hidden)disclose(item,true);});
-        const close=()=>data.forEach(item=>{if(!item.row.hidden)disclose(item,false);});
-        search.addEventListener('input',applyFilters);kind.addEventListener('change',applyFilters);source.addEventListener('change',applyFilters);
-        sort.addEventListener('change',sortChange);expand.addEventListener('click',open);collapse.addEventListener('click',close);
-        toolbar.hidden=false;status.hidden=false;applyFilters();
-        return ()=>{
-            clicks.forEach(remove=>remove());
-            search.removeEventListener('input',applyFilters);kind.removeEventListener('change',applyFilters);source.removeEventListener('change',applyFilters);
-            sort.removeEventListener('change',sortChange);expand.removeEventListener('click',open);collapse.removeEventListener('click',close);
-        };
-    }
-    function combo(){
-        const host=document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-combo]');
-        const read=window.wpiNavigation?.read;
-        if(!host||typeof read!=='function')return;
-        const dropdown=host.querySelector('details'),summary=dropdown?.querySelector('summary'),label=host.querySelector('[data-frontend-current]');
-        const form=host.querySelector('[data-frontend-combo-search]'),select=host.querySelector('#wpi-frontend-page'),options=host.querySelector('[data-frontend-combo-options]');
-        const search=form?.querySelector('input[type="search"]'),type=form?.querySelector('select'),paging=host.querySelector('[data-frontend-combo-pages]');
-        const status=host.querySelector('[data-frontend-combo-status]'),messages=host.querySelector('[data-frontend-combo-messages]')?.dataset,analyze=host.querySelector('#wpi-frontend-analyze');
-        if(!dropdown||!summary||!label||!form||!select||!options||!search||!type||!paging||!status||!messages||!analyze)return;
-        let timer,controller=null,serial=0,alive=true,chosen=select.value||'home',chosenLabel=select.selectedOptions[0]?.textContent||label.textContent;
-        const say=value=>{status.textContent=value;status.hidden=!value;};
-        function cancel(){clearTimeout(timer);++serial;controller?.abort();controller=null;}
-        function pick(value,text){
-            chosen=value;chosenLabel=text;
-            select.replaceChildren(new Option(text,value,true,true));label.textContent=text;
-            options.querySelectorAll('button[data-value]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.value===value)));
-            dropdown.open=false;summary.focus({preventScroll:true});
-        }
-        function draw(source){
-            const fragment=document.createDocumentFragment();
-            for(const child of source.children){
-                const group=child.tagName==='OPTGROUP';
-                if(group){const heading=document.createElement('div');heading.className='wpi-frontend-option-group';heading.textContent=child.label;fragment.append(heading);}
-                for(const option of group?child.children:[child]){
-                    if(option.tagName!=='OPTION'||option.disabled)continue;
-                    const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.textContent=option.textContent;
-                    button.setAttribute('aria-pressed',String(option.value===chosen));fragment.append(button);
-                }
-            }
-            options.replaceChildren(fragment);
-        }
-        draw(select);select.hidden=true;options.hidden=false;label.textContent=chosenLabel;
-        function target(){
-            const url=new URL(form.getAttribute('action'),location.href);url.search=new URLSearchParams(new FormData(form)).toString();return url;
-        }
-        async function lookup(url){
-            cancel();const token=serial;controller=new AbortController();say(messages.loading);
-            try{
-                const doc=await read(url,controller.signal);
-                if(!alive||!dropdown.open||token!==serial)return;
-                const fresh=doc.querySelector('#wpi-frontend-page'),next=doc.querySelector('[data-frontend-combo-pages]');
-                if(!fresh||!next)throw Error('picker');
-                draw(fresh);
-                paging.replaceChildren(...[...next.childNodes].map(node=>document.importNode(node,true)));
-                analyze.action=url.href;
-                say('');
-            }catch(_){if(alive&&token===serial)say(messages.failed);}
-            finally{if(token===serial)controller=null;}
-        }
-        const submit=e=>{e.preventDefault();lookup(target());};
-        const changed=()=>{cancel();timer=setTimeout(()=>lookup(target()),350);};
-        const clicked=e=>{const button=e.target.closest('button[data-value]');if(button&&options.contains(button))pick(button.dataset.value,button.textContent);};
-        const pageClick=e=>{const link=e.target.closest('a[href]');if(link&&paging.contains(link)){e.preventDefault();lookup(new URL(link.href,location.href));}};
-        const toggled=()=>{if(dropdown.open){search.focus({preventScroll:true});}else{cancel();say('');}};
-        const key=e=>{
-            if(e.key==='Escape'&&dropdown.open){e.preventDefault();dropdown.open=false;summary.focus({preventScroll:true});}
-            if(e.key==='ArrowDown'&&e.target===search){const first=options.querySelector('button');if(first){e.preventDefault();first.focus();}}
-            if(['ArrowDown','ArrowUp'].includes(e.key)&&options.contains(e.target)){
-                const buttons=[...options.querySelectorAll('button')],index=buttons.indexOf(e.target),next=buttons[index+(e.key==='ArrowDown'?1:-1)];
-                if(next){e.preventDefault();next.focus();}
-            }
-        };
-        const outside=e=>{if(dropdown.open&&!dropdown.contains(e.target)){dropdown.open=false;}};
-        form.addEventListener('submit',submit);search.addEventListener('input',changed);type.addEventListener('change',changed);
-        options.addEventListener('click',clicked);paging.addEventListener('click',pageClick);dropdown.addEventListener('toggle',toggled);
-        dropdown.addEventListener('keydown',key);document.addEventListener('click',outside);
-        return ()=>{alive=false;cancel();form.removeEventListener('submit',submit);search.removeEventListener('input',changed);type.removeEventListener('change',changed);options.removeEventListener('click',clicked);paging.removeEventListener('click',pageClick);dropdown.removeEventListener('toggle',toggled);dropdown.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
-    }
-    function init(){
-        const stopCombo=combo(),stopInventory=inventory();
-        return ()=>{stopCombo?.();stopInventory?.();};
-    }
-    if(window.wpiNavigation)window.wpiNavigation.register('frontend',init);
-    else init();
-})();
+/* Frontend Analyzer redesign interactions: 4-tab workspace, asset filtering/sorting,
+ * expandable 5-cell metadata strips, and searchable Public content popover. */
+(function () {
+	'use strict';
+
+	function tabs() {
+		const root = document.querySelector('#wpi-frontend-redesign');
+		if (!root) {
+			return;
+		}
+		const buttons = Array.from(root.querySelectorAll('[data-wpi-f-tab]'));
+		if (!buttons.length) {
+			return;
+		}
+		const panels = {
+			advisor: root.querySelector('#wpi-f-panel-advisor'),
+			inventory: root.querySelector('#wpi-f-panel-inventory'),
+			headers: root.querySelector('#wpi-f-panel-headers'),
+			method: root.querySelector('#wpi-f-panel-method'),
+		};
+		const setTab = function (tab) {
+			buttons.forEach(function (b) {
+				b.setAttribute('aria-selected', b.dataset.wpiFTab === tab ? 'true' : 'false');
+			});
+			Object.keys(panels).forEach(function (k) {
+				if (panels[k]) {
+					panels[k].hidden = k !== tab;
+				}
+			});
+		};
+		buttons.forEach(function (b) {
+			b.addEventListener('click', function () {
+				setTab(b.dataset.wpiFTab);
+			});
+		});
+		root.querySelectorAll('[data-wpi-f-jump]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				setTab(btn.dataset.wpiFJump);
+				const target = panels[btn.dataset.wpiFJump];
+				if (target) {
+					target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+				}
+			});
+		});
+	}
+
+	function beautifyCss(raw) {
+		let out = '';
+		let indent = 0;
+		let inStr = '';
+		let inComment = false;
+		let inRule = 0;
+		let inPropValue = false;
+		let paren = 0;
+		const pad = function () {
+			return '  '.repeat(Math.max(0, indent));
+		};
+		for (let i = 0; i < raw.length; i++) {
+			const ch = raw[i];
+			const next = raw[i + 1] || '';
+			if (inComment) {
+				out += ch;
+				if (ch === '*' && next === '/') {
+					out += '/';
+					i++;
+					inComment = false;
+				}
+				continue;
+			}
+			if (inStr) {
+				out += ch;
+				if (ch === '\\' && next) {
+					out += next;
+					i++;
+				} else if (ch === inStr) {
+					inStr = '';
+				}
+				continue;
+			}
+			if (ch === '/' && next === '*') {
+				inComment = true;
+				out += '/*';
+				i++;
+				continue;
+			}
+			if (ch === '"' || ch === "'") {
+				inStr = ch;
+				out += ch;
+				continue;
+			}
+			if (ch === '(') {
+				paren++;
+				out += ch;
+				continue;
+			}
+			if (ch === ')') {
+				paren = Math.max(0, paren - 1);
+				out += ch;
+				continue;
+			}
+			if (ch === '{' && paren === 0) {
+				out = out.trimEnd() + ' {\n';
+				indent++;
+				inRule++;
+				inPropValue = false;
+				out += pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '}' && paren === 0) {
+				indent = Math.max(0, indent - 1);
+				inRule = Math.max(0, inRule - 1);
+				inPropValue = false;
+				out = out.trimEnd() + '\n' + pad() + '}\n' + (indent > 0 ? pad() : '');
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === ';' && paren === 0) {
+				inPropValue = false;
+				out = out.trimEnd() + ';\n' + pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === ':' && inRule > 0 && paren === 0 && !inPropValue && next !== ':' && raw[i - 1] !== ':') {
+				out += ': ';
+				inPropValue = true;
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '\r' || ch === '\n') {
+				continue;
+			}
+			out += ch;
+		}
+		return out.trim();
+	}
+
+	function beautifyJs(raw) {
+		let out = '';
+		let indent = 0;
+		let inStr = '';
+		let inLine = false;
+		let inBlock = false;
+		let paren = 0;
+		const pad = function () {
+			return '  '.repeat(Math.max(0, indent));
+		};
+		for (let i = 0; i < raw.length; i++) {
+			const ch = raw[i];
+			const next = raw[i + 1] || '';
+			if (inLine) {
+				out += ch;
+				if (ch === '\n') {
+					inLine = false;
+					out += pad();
+				}
+				continue;
+			}
+			if (inBlock) {
+				out += ch;
+				if (ch === '*' && next === '/') {
+					out += '/';
+					i++;
+					inBlock = false;
+				}
+				continue;
+			}
+			if (inStr) {
+				out += ch;
+				if (ch === '\\' && next) {
+					out += next;
+					i++;
+				} else if (ch === inStr) {
+					inStr = '';
+				}
+				continue;
+			}
+			if (ch === '/' && next === '/') {
+				inLine = true;
+				out += '//';
+				i++;
+				continue;
+			}
+			if (ch === '/' && next === '*') {
+				inBlock = true;
+				out += '/*';
+				i++;
+				continue;
+			}
+			if (ch === '"' || ch === "'" || ch === '`') {
+				inStr = ch;
+				out += ch;
+				continue;
+			}
+			if (ch === '(') {
+				paren++;
+				out += ch;
+				continue;
+			}
+			if (ch === ')') {
+				paren = Math.max(0, paren - 1);
+				out += ch;
+				continue;
+			}
+			if (ch === '{') {
+				out = out.trimEnd() + ' {\n';
+				indent++;
+				out += pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '}') {
+				indent = Math.max(0, indent - 1);
+				out = out.trimEnd() + '\n' + pad() + '}';
+				if (next && next !== ';' && next !== ',' && next !== ')' && next !== '}') {
+					out += '\n' + pad();
+				}
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === ';' && paren === 0) {
+				out = out.trimEnd() + ';\n' + pad();
+				while (raw[i + 1] === ' ' || raw[i + 1] === '\t' || raw[i + 1] === '\n' || raw[i + 1] === '\r') {
+					i++;
+				}
+				continue;
+			}
+			if (ch === '\r' || ch === '\n') {
+				continue;
+			}
+			out += ch;
+		}
+		return out.trim();
+	}
+
+	function formatCode(raw, lang) {
+		if (lang === 'json') {
+			try {
+				return JSON.stringify(JSON.parse(raw), null, 2);
+			} catch (_) {
+				return raw;
+			}
+		}
+		if (lang === 'css') {
+			return beautifyCss(raw);
+		}
+		return beautifyJs(raw);
+	}
+
+	function highlightCodeNode(pre, raw, lang, formatted) {
+		const text = formatted ? formatCode(raw, lang) : raw;
+		const frag = document.createDocumentFragment();
+		let re;
+		if (lang === 'json') {
+			re = /("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g;
+		} else if (lang === 'css') {
+			re = /(\/\*[\s\S]*?\*\/|(?:--[a-zA-Z0-9-]+|[a-z-]+)(?=\s*:)|#[0-9a-fA-F]{3,8}\b)/g;
+		} else {
+			re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b(?:const|let|var|for|of|in|if|else|return|function|async|await|new|true|false|null)\b)/g;
+		}
+		let last = 0;
+		let m;
+		while ((m = re.exec(text)) !== null) {
+			if (m.index > last) {
+				frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+			}
+			const tok = m[0];
+			const span = document.createElement('span');
+			if (tok.startsWith('/*') || tok.startsWith('//')) {
+				span.className = 'wpi-f-tok-c';
+			} else if (lang === 'json') {
+				if (tok.startsWith('"')) {
+					span.className = /:$/.test(tok) ? 'wpi-f-tok-k' : 'wpi-f-tok-s';
+				} else if (tok === 'true' || tok === 'false' || tok === 'null') {
+					span.className = 'wpi-f-tok-k';
+				} else {
+					span.className = 'wpi-f-tok-n';
+				}
+			} else if (lang === 'css') {
+				span.className = tok.startsWith('#') ? 'wpi-f-tok-n' : 'wpi-f-tok-k';
+			} else {
+				span.className = (tok.startsWith("'") || tok.startsWith('"')) ? 'wpi-f-tok-s' : 'wpi-f-tok-k';
+			}
+			span.textContent = tok;
+			frag.appendChild(span);
+			last = re.lastIndex;
+		}
+		if (last < text.length) {
+			frag.appendChild(document.createTextNode(text.slice(last)));
+		}
+		pre.textContent = '';
+		pre.appendChild(frag);
+	}
+
+	function initCodePreviews(panel) {
+		panel.querySelectorAll('[data-wpi-f-code]').forEach(function (wrap) {
+			const pre = wrap.querySelector('pre.wpi-f-code-pre');
+			const formatBtn = wrap.querySelector('[data-wpi-f-format]');
+			const copyBtn = wrap.querySelector('[data-wpi-f-copy]');
+			if (!pre) {
+				return;
+			}
+			const raw = pre.textContent || '';
+			const lang = wrap.dataset.wpiFCode || 'js';
+			let isFormatted = lang === 'json';
+			if (formatBtn) {
+				formatBtn.setAttribute('aria-pressed', isFormatted ? 'true' : 'false');
+			}
+			highlightCodeNode(pre, raw, lang, isFormatted);
+			wrap.addEventListener('click', function (e) {
+				e.stopPropagation();
+			});
+			if (formatBtn) {
+				formatBtn.addEventListener('click', function () {
+					isFormatted = !isFormatted;
+					formatBtn.setAttribute('aria-pressed', isFormatted ? 'true' : 'false');
+					highlightCodeNode(pre, raw, lang, isFormatted);
+				});
+			}
+			if (copyBtn) {
+				copyBtn.addEventListener('click', function () {
+					if (!navigator.clipboard || !navigator.clipboard.writeText) {
+						return;
+					}
+					const payload = isFormatted ? formatCode(raw, lang) : raw;
+					navigator.clipboard.writeText(payload).then(function () {
+						const prev = copyBtn.textContent;
+						copyBtn.textContent = copyBtn.dataset.copied || 'Copied';
+						setTimeout(function () {
+							copyBtn.textContent = prev;
+						}, 1400);
+					}).catch(function () {});
+				});
+			}
+		});
+	}
+
+	function inventory() {
+		const panel = document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-inventory]');
+		const toolbar = panel ? panel.querySelector('[data-frontend-filters]') : null;
+		if (!panel || !toolbar) {
+			return;
+		}
+		const rows = Array.from(panel.querySelectorAll('[data-frontend-row]'));
+		const body = panel.querySelector('tbody');
+		const search = toolbar.querySelector('[data-frontend-search]');
+		const kindBtns = Array.from(toolbar.querySelectorAll('[data-wpi-f-kind]'));
+		const source = toolbar.querySelector('[data-frontend-source]');
+		const sort = toolbar.querySelector('[data-frontend-sort]');
+		const empty = panel.querySelector('[data-frontend-empty]');
+		const visible = panel.querySelector('[data-frontend-visible]');
+		if (!body || !search || !source || !sort || !empty || !visible) {
+			return;
+		}
+
+		let activeKind = '';
+		const data = rows.map(function (row) {
+			const detail = row.nextElementSibling;
+			return {
+				row: row,
+				detail: detail && detail.matches('[data-frontend-detail]') ? detail : null,
+				opened: false,
+				order: Number(row.dataset.order),
+				kind: row.dataset.kind || '',
+				source: row.dataset.source || '',
+				bytes: row.dataset.bytes === '' ? null : Number(row.dataset.bytes),
+				duplicate: row.dataset.duplicate === '1',
+				text: (row.dataset.search || row.textContent || '').toLocaleLowerCase(),
+			};
+		});
+
+		const toggleRow = function (item) {
+			if (!item.detail) {
+				return;
+			}
+			item.opened = !item.opened;
+			item.row.setAttribute('aria-expanded', item.opened ? 'true' : 'false');
+			item.detail.hidden = item.row.hidden || !item.opened;
+		};
+
+		data.forEach(function (item) {
+			item.row.addEventListener('click', function () {
+				toggleRow(item);
+			});
+			item.row.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					toggleRow(item);
+				}
+			});
+		});
+
+		const applySort = function () {
+			const ordered = data.slice().sort(function (a, b) {
+				if (sort.value === 'type') {
+					return a.kind.localeCompare(b.kind) || (a.order - b.order);
+				}
+				if (sort.value === 'size-asc' || sort.value === 'size-desc') {
+					if (a.bytes === null || b.bytes === null) {
+						return a.bytes === b.bytes ? (a.order - b.order) : (a.bytes === null ? 1 : -1);
+					}
+					return (sort.value === 'size-asc' ? a.bytes - b.bytes : b.bytes - a.bytes) || (a.order - b.order);
+				}
+				return a.order - b.order;
+			});
+			ordered.forEach(function (item) {
+				body.appendChild(item.row);
+				if (item.detail) {
+					body.appendChild(item.detail);
+				}
+			});
+		};
+
+		const applyFilters = function () {
+			const q = search.value.trim().toLocaleLowerCase();
+			let matches = 0;
+			data.forEach(function (item) {
+				const selSrc = source.value;
+				const srcOk = !selSrc || (selSrc === 'unverified' ? item.bytes === null : (selSrc === 'duplicate' ? item.duplicate : item.source === selSrc));
+				const kindOk = !activeKind || item.kind === activeKind;
+				const textOk = !q || item.text.indexOf(q) !== -1;
+				item.row.hidden = !(srcOk && kindOk && textOk);
+				if (item.detail) {
+					item.detail.hidden = item.row.hidden || !item.opened;
+				}
+				if (!item.row.hidden) {
+					matches++;
+				}
+			});
+			visible.textContent = matches.toLocaleString();
+			empty.hidden = matches !== 0;
+		};
+
+		kindBtns.forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				activeKind = btn.dataset.wpiFKind || '';
+				kindBtns.forEach(function (b) {
+					b.setAttribute('aria-pressed', b.dataset.wpiFKind === activeKind ? 'true' : 'false');
+				});
+				applyFilters();
+			});
+		});
+		search.addEventListener('input', applyFilters);
+		source.addEventListener('change', applyFilters);
+		sort.addEventListener('change', function () {
+			applySort();
+			applyFilters();
+		});
+		initCodePreviews(panel);
+		applyFilters();
+	}
+
+	function combo() {
+		const host = document.querySelector('#wpi-dashboard[data-wpi-view="frontend"] [data-frontend-combo]');
+		const read = window.wpiNavigation && window.wpiNavigation.read;
+		if (!host || typeof read !== 'function') {
+			return;
+		}
+		const dropdown = host.querySelector('details');
+		const summary = dropdown ? dropdown.querySelector('summary') : null;
+		const label = host.querySelector('[data-frontend-current]');
+		const form = host.querySelector('[data-frontend-combo-search]');
+		const select = host.querySelector('#wpi-frontend-page');
+		const options = host.querySelector('[data-frontend-combo-options]');
+		const search = form ? form.querySelector('input[type="search"]') : null;
+		const type = form ? form.querySelector('select') : null;
+		const paging = host.querySelector('[data-frontend-combo-pages]');
+		const status = host.querySelector('[data-frontend-combo-status]');
+		const msgEl = host.querySelector('[data-frontend-combo-messages]');
+		const messages = msgEl ? msgEl.dataset : {};
+		if (!dropdown || !summary || !label || !form || !select || !options || !search || !type || !paging || !status) {
+			return;
+		}
+
+		let timer;
+		let controller = null;
+		let serial = 0;
+		let alive = true;
+		let chosen = select.value || 'home';
+		let chosenLabel = (select.selectedOptions[0] && select.selectedOptions[0].textContent.trim()) || label.textContent;
+
+		const say = function (val) {
+			status.textContent = val;
+			status.hidden = !val;
+		};
+		const cancel = function () {
+			clearTimeout(timer);
+			++serial;
+			if (controller) {
+				controller.abort();
+				controller = null;
+			}
+		};
+		const pick = function (value, text) {
+			chosen = value;
+			chosenLabel = text;
+			select.replaceChildren(new Option(text, value, true, true));
+			label.textContent = text;
+			options.querySelectorAll('button[data-value]').forEach(function (btn) {
+				btn.setAttribute('aria-pressed', String(btn.dataset.value === value));
+			});
+			dropdown.open = false;
+			summary.focus({ preventScroll: true });
+		};
+		const draw = function (sourceSelect) {
+			const frag = document.createDocumentFragment();
+			Array.from(sourceSelect.children).forEach(function (child) {
+				const isGroup = child.tagName === 'OPTGROUP';
+				if (isGroup) {
+					const heading = document.createElement('div');
+					heading.className = 'wpi-frontend-option-group';
+					heading.textContent = child.label;
+					frag.appendChild(heading);
+				}
+				const opts = isGroup ? Array.from(child.children) : [child];
+				opts.forEach(function (opt) {
+					if (opt.tagName !== 'OPTION' || opt.disabled) {
+						return;
+					}
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.dataset.value = opt.value;
+					btn.setAttribute('aria-pressed', String(opt.value === chosen));
+					const titleSpan = document.createElement('span');
+					titleSpan.textContent = opt.textContent.trim();
+					btn.appendChild(titleSpan);
+					if (opt.dataset.slug) {
+						const small = document.createElement('small');
+						small.textContent = opt.dataset.slug;
+						btn.appendChild(small);
+					}
+					frag.appendChild(btn);
+				});
+			});
+			options.replaceChildren(frag);
+		};
+
+		draw(select);
+		select.hidden = true;
+		options.hidden = false;
+		label.textContent = chosenLabel;
+
+		const target = function () {
+			const url = new URL(form.getAttribute('action'), window.location.href);
+			url.search = new URLSearchParams(new FormData(form)).toString();
+			return url;
+		};
+		const lookup = async function (url) {
+			cancel();
+			const token = serial;
+			controller = new AbortController();
+			say(messages.loading || 'Searching…');
+			try {
+				const doc = await read(url, controller.signal);
+				if (!alive || !dropdown.open || token !== serial) {
+					return;
+				}
+				const fresh = doc.querySelector('#wpi-frontend-page');
+				const nextFoot = doc.querySelector('[data-frontend-combo-pages]');
+				if (!fresh || !nextFoot) {
+					throw new Error('picker');
+				}
+				draw(fresh);
+				paging.replaceChildren.apply(paging, Array.from(nextFoot.childNodes).map(function (n) {
+					return document.importNode(n, true);
+				}));
+				say('');
+			} catch (_) {
+				if (alive && token === serial) {
+					say(messages.failed || 'Search failed.');
+				}
+			} finally {
+				if (token === serial) {
+					controller = null;
+				}
+			}
+		};
+
+		const onSubmit = function (e) {
+			e.preventDefault();
+			lookup(target());
+		};
+		const onChange = function () {
+			cancel();
+			timer = setTimeout(function () {
+				lookup(target());
+			}, 300);
+		};
+		const onPick = function (e) {
+			const btn = e.target.closest('button[data-value]');
+			if (btn && options.contains(btn)) {
+				const t = btn.querySelector('span');
+				pick(btn.dataset.value, t ? t.textContent : btn.textContent);
+			}
+		};
+		const onPage = function (e) {
+			const link = e.target.closest('a[href]');
+			if (link && paging.contains(link)) {
+				e.preventDefault();
+				lookup(new URL(link.href, window.location.href));
+			}
+		};
+		const onToggle = function () {
+			if (dropdown.open) {
+				search.focus({ preventScroll: true });
+			} else {
+				cancel();
+				say('');
+			}
+		};
+		const onKey = function (e) {
+			if (e.key === 'Escape' && dropdown.open) {
+				e.preventDefault();
+				dropdown.open = false;
+				summary.focus({ preventScroll: true });
+			}
+		};
+		const onOutside = function (e) {
+			if (dropdown.open && !dropdown.contains(e.target)) {
+				dropdown.open = false;
+			}
+		};
+
+		form.addEventListener('submit', onSubmit);
+		search.addEventListener('input', onChange);
+		type.addEventListener('change', onChange);
+		options.addEventListener('click', onPick);
+		paging.addEventListener('click', onPage);
+		dropdown.addEventListener('toggle', onToggle);
+		dropdown.addEventListener('keydown', onKey);
+		document.addEventListener('click', onOutside);
+
+		return function () {
+			alive = false;
+			cancel();
+			form.removeEventListener('submit', onSubmit);
+			search.removeEventListener('input', onChange);
+			type.removeEventListener('change', onChange);
+			options.removeEventListener('click', onPick);
+			paging.removeEventListener('click', onPage);
+			dropdown.removeEventListener('toggle', onToggle);
+			dropdown.removeEventListener('keydown', onKey);
+			document.removeEventListener('click', onOutside);
+		};
+	}
+
+	function init() {
+		tabs();
+		const stopCombo = combo();
+		inventory();
+		return function () {
+			if (stopCombo) {
+				stopCombo();
+			}
+		};
+	}
+
+	if (window.wpiNavigation) {
+		window.wpiNavigation.register('frontend', init);
+	} else {
+		init();
+	}
+}());

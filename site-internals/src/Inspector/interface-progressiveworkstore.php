@@ -7,14 +7,14 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) {
-exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 require_once __DIR__ . '/interface-inspectionjobstore.php';
 
 /** Private per-inspection work rows. No source bytes or retained report history. */
-interface ProgressiveWorkStore extends InspectionJobStore
-{
+interface ProgressiveWorkStore extends InspectionJobStore {
+
 	/**
 	 * Cleanup.
 	 *

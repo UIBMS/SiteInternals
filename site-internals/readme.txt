@@ -1,9 +1,10 @@
 === Site Internals by UIBMS ===
+Contributors: uibms
 Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.145
+Stable tag: 0.0.199
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,9 +23,9 @@ Site Internals by UIBMS helps site administrators understand the health and inte
 
 The development build is intended for evaluation. Feature availability depends on the WordPress configuration, hosting permissions, and installed components. Diagnostics are evidence for review; they do not establish that a site is secure or guarantee a performance improvement. Create and verify a backup before using maintenance actions.
 
-Source and development documentation: https://github.com/UIBMS/WPInternals
+Source and development documentation: https://github.com/UIBMS/SiteInternals
 
-Site Internals is licensed under the GNU General Public License, version 2 or later; see LICENSE.txt. The bundled UIBMS CSS distribution retains its MIT license and copyright notice in assets/css/UIBMS-LICENSE.txt, with source provenance in assets/css/uibms-source.json.
+Site Internals is licensed under the GNU General Public License, version 2 or later; see LICENSE.txt. The bundled UIBMS CSS distribution retains its MIT license and copyright notice in assets/css/UIBMS-LICENSE.txt, with source provenance in assets/css/uibms-source.json. Bundled Inspector libraries retain their own licenses and notices, including LGPL-3.0-or-later components. See inspector-engine/README.txt and inspector-engine/licenses/ for exact versions, modifications, source references and terms. The first-party GPL-2.0-or-later grant is unchanged.
 
 == Installation ==
 
@@ -42,7 +43,7 @@ All Site Internals hardening rules are off by default and limited to single-site
 
 The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate session before relying on the route. Hiding login URLs is not an authentication boundary.
 
-Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The bounded, salted-hash counter fails open on missing address, expired ranges or database lock failure. Shared addresses can affect multiple users. Changing address source disables both limits until explicitly re-enabled.
+Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The limiter reserves attempts before native interactive WordPress login and releases successful attempts. XML-RPC, REST application passwords and third-party forms are outside its scope. It stores short-lived hashed IPv4 or IPv6 network counters in the local WordPress database. Shared addresses and networks can affect multiple users. WordPress handles login normally when the trusted address or counter database is unavailable. Changing address source disables both limits until explicitly re-enabled.
 
 For virtual static assets and files/directory controls, the plugin supports a standard HTTPS single-site root installation with a compatible writable existing Apache/LiteSpeed .htaccess. It adds only its own marked block, leaving other directives intact. Explicit activation uses bounded same-origin anonymous requests with temporary synthetic probes and restores the previous rule block when verification fails. No core files or stored URLs are changed. Each alias has an editable top-level path while disabled. Enable to verify its static-only server mapping; disable before changing the path. Aliases cover eligible native asset URLs with approved extensions only; native URLs stay available. There is no PHP asset proxy or original-URL redirect. These mappings are not access-control boundaries. Custom locations, symlinks, CDN behavior and server handlers may limit applicability.
 
@@ -50,13 +51,26 @@ Directory indexes, common executable upload requests and a bounded set of sensit
 
 == External services ==
 
-The following services are used only by the relevant authorized diagnostic or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
+The following services are used only by the relevant authorized diagnostic, security configuration or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
 
-* WordPress.org: core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
+* WordPress.org: optional plugin directory artwork (off by default) uses cached official icon URLs on ps.w.org. If enabled under Settings → Data & privacy, the administrator’s browser requests these images, disclosing its IP address and the public plugin identifier. No new icon lookup is made. Core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
 * WPVulnerability: authorized core and identified public plugin/theme advisory checks request the relevant core version or public component slug at https://www.wpvulnerability.net/. See https://www.wpvulnerability.com/license/ and https://www.wpvulnerability.com/privacy/.
+* Cloudflare: explicitly selecting or refreshing Cloudflare mode fetches the public edge ranges from https://api.cloudflare.com/client/v4/ips. No visitor address is sent by this request. See https://www.cloudflare.com/privacypolicy/.
 * NIST National Vulnerability Database (NVD): authorized core advisory checks query https://services.nvd.nist.gov/rest/json/cves/2.0 using the WordPress version and bounded result pagination. See https://nvd.nist.gov/developers/vulnerabilities and https://www.nist.gov/privacy. This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
-The frontend inspection requests a selected public URL on the same site, and optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
+The frontend inspection requests a selected public URL on the same site and may read eligible local CSS/JS/JSON asset previews. It records external asset references without fetching those external assets. Explicit security route and server-rule verification also use bounded same-origin requests. Optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
+
+== Privacy and stored data ==
+
+No telemetry is sent to UIBMS. Site diagnostics, local component inspection and report history may contain technical configuration, paths, error observations or source excerpts; the inspected plugin source is not uploaded to external services. Authorized administrative operations can record administrator identifiers, timestamps and configured notification recipients. Optional login protection stores short-lived hashed network counters. Optional PHP collection stores numeric aggregates, not individual request histories. Existing retention and resource policies apply. Exported or emailed reports are independent copies; review their contents before sharing.
+
+WordPress Settings > Privacy provides suggested policy text. It is not automatically published and should be adapted to the features enabled on each site.
+
+== Removing Site Internals ==
+
+Deactivation and updates do not erase saved records. Native activation/deactivation continues to revoke existing automation, passive collection and security grants as described above. Settings > Data & privacy includes a separate site-wide choice to remove plugin-owned data when WordPress uninstalls the inactive plugin. The default is to retain data. Saving the choice does not delete anything.
+
+On an eligible single-site installation, explicit removal attempts only the plugin's exact owned tables, settings, per-site display preferences, scheduled hooks and verified Inspector private files via its existing guarded reset. It does not undo earlier database maintenance, native WordPress configuration changes, or external copies of reports. Multisite, legacy-package coexistence, custom database routing, active inspection claims, unsafe paths and restricted storage can prevent cleanup; unknown files, unrelated data and ambiguous server-rule ownership are preserved. Other administrators' short-lived login proofs expire under the native transient policy. If cleanup is incomplete, data may remain; reinstall the plugin and check the relevant storage before retrying. Export reports and independently verify a backup before opting in.
 
 == Frequently Asked Questions ==
 
@@ -69,6 +83,107 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.199 =
+* Added a local module registry for architectural review. Existing features and opt-in settings are unchanged.
+
+= 0.0.198 =
+* Display complete original bundled licenses and notices directly inside About, and remove the outdated diagnostic-data footer.
+
+= 0.0.197 =
+* Corrected desktop navigation dropdown spacing so menu labels remain unobstructed.
+
+= 0.0.196 =
+* Added a read-only About page under Settings, with a guide to features, bundled dependencies, original licenses, source references and privacy information.
+
+= 0.0.195 =
+* Corrected remaining first-party WordPress coding standards findings and verified compatibility and package integrity.
+
+= 0.0.194 =
+* Added explicit remote-artwork preference, native privacy guidance and retain-by-default guarded uninstall. Updated third-party licensing, source and distribution integrity information.
+
+= 0.0.193 =
+* Corrected translated DOM-depth placeholders and made the Inspector path classifier and optimizer scope construction explicit; no updater, query changes, or scope migration.
+
+= 0.0.192 =
+* Bound inline code preview boxes strictly inside the Asset Inventory table (`max-inline-size: 0` on detail cell, `overflow: hidden` on preview wrapper), wrapped code by default (`white-space: pre-wrap; word-break: break-word;`), and removed the redundant Wrap button so unformatted minified blocks never break layout.
+
+= 0.0.191 =
+* Added a lightweight client-side `Format` beautifier toggle next to `Wrap` in Frontend Asset Inventory inline code previews (indents minified CSS, JSON, and JS safely with zero external libraries; JSON defaults formatted, CSS/JS toggle on demand).
+
+= 0.0.190 =
+* Added safe, read-only inline code preview (`CSS`, `JS`, `JSON`) inside expanded Asset Inventory rows (capped at 8 KiB UTF-8 per block, syntax-highlighted with safe DOM text nodes, `Wrap` toggle, and `Copy code` button).
+
+= 0.0.189 =
+* Polished Frontend Analyzer CSS: eliminated the tiny vertical scrollbar beside Scope & Limits on the 4-tab strip (`overflow-y: hidden; bottom: 0;`) and enforced single-chevron styling on `#wpi-frontend-content-type` inside the Page popover.
+
+= 0.0.188 =
+* Redesigned the Frontend Analyzer page (`frontend-redesign.css`, `class-frontendview.php`, `frontend-inventory.js`) to match the approved UIBMS mockup: floating header with interactive searchable `Page` popover (`All content`, `Pages`, `Blog posts`, `Products`, single-chevron selects, sticky groups, Esc to close), filled yellow `Analyze page` CTA, 6 separated elevated KPI cards, 2-column Resource Breakdown & Page Signals, 4-tab workspace (`Recommendations`, `Asset Inventory`, `Headers & DOM`, `Scope & Limits`), and expandable 5-cell monospace metadata strips. Added Site Internals Security custom plugin alias resolution (e.g. `/the-store/` -> `plugin:woocommerce`) and static console-error risk checks (mixed content, missing local files, delayed/early jQuery).
+
+= 0.0.187 =
+* Upgraded the Frontend Analyzer engine (`class-frontend.php`): detects delayed/lazy external scripts (`data-src`, `data-litespeed-src`, `data-rocket-src`, `type="litespeed/javascript"`, `rocketlazyloadscript`), resolves local sizes inside `wp-content/litespeed`, `wp-content/cache`, `wp-content/uploads`, and `mu-plugins`, separates non-executable data/metadata blocks (`JSON-LD`, `speculationrules`, `importmap`, `application/json`) from executable JavaScript, excludes `<svg>`/`<template>` styles, adds `<head>`/`body` placement and render-blocking detection, owner attribution, gzip transfer estimates, TTFB/parse timing split, HTTP cache/security headers, DOM/image/hint/font analytics, third-party origins, public CPT picker support, `_n()` pluralization, and clean POST form action URLs.
+
+= 0.0.186 =
+* Kept WordPress Core header scan controls anchored right-aligned across all scan modes with a compact 29px Auto-run checkbox and right-aligned external-scan note directly beneath. Enabled full AJAX fragment navigation on Saved check history, Open saved detailed report, Advanced security, and View report links by removing blocking URL hashes, and fixed core-page.js / core-scan.js remount coexistence.
+
+= 0.0.185 =
+* Fixed WordPress Core redesign CSS specificity: honored `[hidden]` attribute (hiding Auto-run, Clear domain filter, collapsed Telemetry rows, and Checks toolbar on other tabs), restored filled UIBMS yellow primary buttons and crisp button borders, aligned header Scan mode select and Run check button on one row, kept Recorded date on one line, and displayed the full WP version in Version and updates.
+
+= 0.0.184 =
+* Redesigned the WordPress Core page using UIBMS design tokens matching Plugins, WordPress Security, and Core Optimization: transparent canvas, 6 separated KPI cards, analytical Diagnostic Breakdown & 8-stage Deep Scan pipeline, 3-tab strip (Checks, Baseline Diagnostics, Saved Reports & History), Security/Optimization-style accordions, and syntax-highlighted Developer details JSON drawer.
+
+= 0.0.183 =
+* Preserve distinct upstream findings, require unambiguous deserialization evidence and reject inconsistent report metadata.
+
+= 0.0.182 =
+* Separate site-admin routes, screen assets, diagnostic action and lifecycle ownership; synchronize the displayed and AJAX version with plugin metadata.
+
+= 0.0.181 =
+* Complete the first-party WPCS review, preserve exact template output, and document native compatibility exceptions.
+= 0.0.180 =
+* Continue first-party WordPress coding standards cleanup, including template indentation and explicit native API compatibility review.
+
+= 0.0.179 =
+* Apply first-party WordPress coding conventions and improve Inspector documentation; retain existing behavior and safety boundaries.
+
+= 0.0.178 =
+* Add configurable Inspector analysis reuse duration and personal default Full Site Report detail level, preserving existing defaults and safety limits.
+
+= 0.0.177 =
+* Harden native security configuration reads, database option confirmation, media diagnostics and legacy Inspector report read failures.
+
+= 0.0.176 =
+* Prevent lossy analysis caching from discarding original Inspector evidence; safely bypass older cache entries.
+
+= 0.0.175 =
+* Preserve original non-UTF-8 Plugin Inspector diagnostic bytes before WordPress JSON sanitization.
+
+= 0.0.174 =
+* Harden native interactive login limits with atomic per-client reservations and clarify authentication coverage and Cloudflare range expiry.
+
+= 0.0.153 =
+* Align all four remaining Plugins tabs (Vulnerabilities, Findings, Asset Path, Controls & Updates) pixel-for-pixel to the UIBMS mockup: auto-opened flat Vulnerabilities panel with sharp badges and primary Check button, clean Findings toolbar and hairline table, flat Asset Path panel with explicit Save button and URL preview, unified Controls & Updates rows with tight Package metadata, and sharp 0px UIBMS switches.
+
+= 0.0.152 =
+* Match Quality & Inspector tab layout pixel-for-pixel to the approved UIBMS mockup: clean 2-column score summary with hairline divider and 4-row metadata, tighter category bar alignment, collapsible Coverage & limits disclosure, right-aligned Export JSON / View saved report / Inspect again row, Findings count in tab label, and hidden tablist scrollbar.
+
+= 0.0.151 =
+* Fix Plugins page column header alignment (Plugin · State · Advisories · Quality), add crisp Findings tab empty/loading state with automatic saved-report loading, and improve description truncation.
+
+= 0.0.150 =
+* Redesign the Plugins page using UIBMS sharp/compact tokens and --shadow elevation: unified hairline-divided KPI bar, segmented search/filter/sort toolbar, aligned column headers, separate elevated container per plugin, calm status dots, and a 5-tab workspace (Quality & Inspector, Vulnerabilities, Findings, dedicated Asset Path, and Controls & Updates).
+
+= 0.0.149 =
+* Make Third-party libraries a collapsible accordion under Plugin Quality Index, and streamline the live inspection log into milestone events with a single plain-language fallback notice instead of repeating raw storage codes.
+
+= 0.0.148 =
+* Add unweighted Third-party libraries indicator row to Plugin Quality Index with standalone vendor_mark, vendor_summary counts, and first-party file count across PHP rendering and live JS updates.
+
+= 0.0.147 =
+* Harden bundled static analysis engine by pruning 14 dead CLI-only files and neutralizing all remaining eval/shell calls with updated TREE_SHA256 pin; introduce Model 4.1 with universal PHP security and compatibility scoring for third-party vendor libraries, cap unresolved critical security reviews at 59 (E) instead of withholding the grade, rate bare unserialize() as high security review, and recognize action-scheduler/phpseclib as third-party vendor directories.
+
+= 0.0.146 =
+* Recognize safe unserialize() with explicit allowed_classes => false in Source_Context, route EmbeddedPhp and PEAR FunctionCallSignature sniffs to Coding Conventions, and remove 8 shadowed duplicate keys in EvidenceText.
 
 = 0.0.145 =
 * Introduce Plugin Inspector Model 4.0 fair rating system with codebase size normalization, per-rule diminishing returns, third-party vendor isolation, real critical severity tier, documented phpcs:ignore review relief, readme.txt Requires PHP fallback, broadened contextual proofs, and token-accurate analysis cache checks.
