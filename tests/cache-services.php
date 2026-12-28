@@ -21,6 +21,8 @@ function sanitize_text_field($s){return trim(strip_tags($s));}
 function esc_attr($s){return esc_html($s);}
 function wp_date($format,$timestamp=null,$timezone=null){return gmdate($format,$timestamp??time());}
 function esc_html__($s,$d){return esc_html($s);}
+function esc_html_e($s,$d){echo esc_html($s);}
+function selected($selected,$current=true,$display=true){$out=(string)$selected===(string)$current?" selected='selected'":"";if($display) echo $out;return $out;}
 function esc_attr__($s,$d){return esc_attr($s);}
 function _n($one,$many,$n,$d){return $n===1?$one:$many;}
 function wp_die($message,...$args){throw new RuntimeException($message);}

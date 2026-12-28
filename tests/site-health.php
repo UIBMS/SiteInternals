@@ -1,4 +1,5 @@
 <?php
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 // Isolated contracts. No live WordPress, network or database access.
 define('ABSPATH', dirname(__DIR__).'/');
 $allowed=true; $hooks=array(); $executed=0; $behavior='good'; $multisite=false; $super=false;
@@ -16,8 +17,9 @@ function get_theme_root(){return '/var/www/example/wp-content/themes';}
 function get_stylesheet_directory(){return '/var/www/example/wp-content/themes/example';}
 function wp_using_ext_object_cache(){return false;}
 class FixtureDatabase {
-    public $charset='utf8mb4', $collate='utf8mb4_unicode_ci', $dbuser='SECRET_USER', $dbhost='SECRET_HOST', $dbname='SECRET_DB', $reads=0, $suppressed=false, $fail=false;
+    public $charset='utf8mb4', $collate='utf8mb4_unicode_ci', $dbuser='SECRET_USER', $dbhost='SECRET_HOST', $dbname='SECRET_DB', $reads=0, $last_error='', $suppressed=false, $fail=false;
     public function suppress_errors($value){$old=$this->suppressed;$this->suppressed=$value;return $old;}
+    public function prepare($sql,...$args){expect(count($args)===29&&$args===array_keys(\UIBMS\WPInternals\Admin\InformationReference::DATABASE),'Exact allowlisted prepared SQL values');foreach($args as $arg)$sql=preg_replace('/%s/',"'".$arg."'",$sql,1);return $sql;}
     public function get_results($sql,$mode){
         ++$this->reads;
         expect($this->suppressed && $mode==='ARRAY_A' && $sql==="SHOW GLOBAL VARIABLES WHERE Variable_name IN ('".implode("','",array_keys(\UIBMS\WPInternals\Admin\InformationReference::DATABASE))."')",'Exactly one reviewed read-only database query');
@@ -76,10 +78,11 @@ class WP_Debug_Data {
     }
 }
 function expect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: $msg\n");exit(1);}}
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-sitehealthcheck.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/class-siteinformation.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/class-evidencetext.php';
-require dirname(__DIR__).'/wp-internals/src/Admin/class-healthtext.php';
+require_once dirname(__DIR__).'/site-internals/src/Admin/class-textcatalog.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/class-sitehealthcheck.php';
+require dirname(__DIR__).'/site-internals/src/Admin/class-siteinformation.php';
+require dirname(__DIR__).'/site-internals/src/Admin/class-evidencetext.php';
+require dirname(__DIR__).'/site-internals/src/Admin/class-healthtext.php';
 use UIBMS\WPInternals\Diagnostics\SiteHealthCheck;
 use UIBMS\WPInternals\Diagnostics\Registry;
 use UIBMS\WPInternals\Diagnostics\Runner;
@@ -120,7 +123,7 @@ expect($index['wp-active-theme']['rows'][0][4]===array('A flexible theme.','http
 expect($plugins[1][4][0]==='Reads public metadata.'&&$plugins[2][4][0]==='Local utility.'&&$plugins[3][4][0]==='Local helper.','Preserve descriptions with cached and fallback links');
 expect(strpos(json_encode($info),'Developer description:')===false&&strpos(json_encode($info),'Developer website')===false,'Redundant component labels absent');
 $names=explode('|','bcmath|bz2|calendar|Core|ctype|curl|date|dba|dom|enchant|exif|fileinfo|filter|ftp|gd|gettext|gmp|hash|i360|iconv|imagick|imap|intl|ionCube Loader|json|ldap|libxml|litespeed|mbstring|monarxprotect|mysqli|mysqlnd|odbc|openssl|pcntl|pcre|PDO|pdo_mysql|PDO_ODBC|pdo_pgsql|pdo_sqlite|pgsql|Phar|posix|pspell|random|readline|Reflection|session|shmop|SimpleXML|snmp|soap|sockets|SPL|sqlite3|standard|sysvmsg|sysvsem|sysvshm|tidy|tokenizer|xml|xmlreader|xmlwriter|xsl|yaml|Zend OPcache|zip|zlib');
-foreach($names as $name){$ref=InformationReference::extension($name);expect(strlen($ref[0])>20&&strpos($ref[1],'https://')===0,'Reviewed extension: '.$name);}
+foreach($names as $name){$ref=InformationReference::extension($name);expect(strlen($ref[0])>20&&('ionCube Loader'===$name ? null===$ref[1] : is_string($ref[1])&&strpos($ref[1],'https://')===0),'Reviewed extension: '.$name);}
 expect(InformationReference::extension('unknown-test-extension')[1]===null,'Unknown extension has no invented reference');
 foreach(SiteInformation::SECTIONS as $section=>$spec){if($spec[1]!==null){foreach($spec[1] as $key){expect(isset(InformationReference::FIELDS[$section][$key]),'Reviewed native field: '.$section.'/'.$key);}}}
 foreach($info as $section){foreach($section['rows'] as $row){$ref=InformationReference::describe($section['key'],$row);expect(is_string($ref[0])&&strlen($ref[0])>0,'Every displayed row explained');}}

@@ -1,7 +1,7 @@
 <?php
 if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-corefunctiontests.php';
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-coreworkflow.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Diagnostics/class-corefunctiontests.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Diagnostics/class-coreworkflow.php';
 use UIBMS\WPInternals\Diagnostics\CoreFunctionCheck;
 use UIBMS\WPInternals\Diagnostics\CoreFunctionTests;
 use UIBMS\WPInternals\Diagnostics\CoreReportStore;
@@ -11,7 +11,7 @@ global $wpdb;$table=$wpdb->prefix.'uibms_core_function';$main=new CoreReportStor
 wp_set_current_user(get_user_by('login','ci_admin')->ID);
 if(($args[0]??'')==='before'){
     fwp($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s",$wpdb->esc_like($table)))===null,'GET/Quick and denied requests are inert');
-    $before=array('session'=>$main->get('session'),'quick'=>$main->get('quick_latest'),'attachments'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment'"),'fixture'=>hash_file('sha256',WP_PLUGIN_DIR.'/wp-internals/assets/fixtures/function-probe.png'));
+    $before=array('session'=>$main->get('session'),'quick'=>$main->get('quick_latest'),'attachments'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment'"),'fixture'=>hash_file('sha256',WP_PLUGIN_DIR.'/site-internals/assets/fixtures/function-probe.png'));
     // Disposable integration snapshot only, not a product option.
     update_option('wpi_ci_function_before',$before,false);
 }else{
@@ -25,7 +25,7 @@ if(($args[0]??'')==='before'){
     if(wp_image_editor_supports(array('mime_type'=>'image/png')))fwp($media['status']==='healthy','Native in-memory PNG transform: '.$media['code']);
     else fwp($media['status']==='restricted','Optional native editor unavailable');
     echo 'PASS: native media result: '.($media['status']==='healthy'?'positive resize observed':'optional editor unavailable, correctly restricted').PHP_EOL;
-    fwp($before['attachments']===(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment'")&&$before['fixture']===hash_file('sha256',WP_PLUGIN_DIR.'/wp-internals/assets/fixtures/function-probe.png'),'No attachment or fixture modification');
+    fwp($before['attachments']===(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment'")&&$before['fixture']===hash_file('sha256',WP_PLUGIN_DIR.'/site-internals/assets/fixtures/function-probe.png'),'No attachment or fixture modification');
     fwp((int)$wpdb->get_var("SELECT COUNT(*) FROM $table")===4,'Four fixed slots only');
     $state=CoreWorkflow::read('functions');fwp(isset($state['function_reports']['function_latest']),'Authorized report route');
     wp_set_current_user(get_user_by('login','wpi_ci_reader')->ID);

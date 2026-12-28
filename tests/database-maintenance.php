@@ -1,13 +1,19 @@
 <?php
+function get_option($key,$default=false){return array('date_format'=>'Y-m-d','time_format'=>'H:i:s')[$key]??$default;}
+function wp_date($format,$timestamp=null,$timezone=null){return gmdate($format,$timestamp??time());}
+function sanitize_text_field($s){return trim(strip_tags($s));}
+function wp_unslash($s){return stripslashes($s);}
 /** POL-06 contracts; native operations are exercised only in disposable WP fixtures. */
 define('ABSPATH',dirname(__DIR__).'/');
 function current_user_can($cap){return $GLOBALS['allowed']&&in_array($cap,array('manage_options','view_site_health_checks'),true);}
 function is_multisite(){return $GLOBALS['multi'];}
 function wp_die($message,$title='',$args=array()){throw new RuntimeException('denied',$args['response']??500);}
+function esc_html__($s,$d){return esc_html($s);}
 function esc_html($s){return htmlspecialchars($s,ENT_QUOTES);}
 function __($s,$domain){return $s;}
-function check_admin_referer($action,$key){throw new RuntimeException('nonce',403);}
-require ABSPATH.'wp-internals/src/Admin/class-databasemaintenanceview.php';
+function check_admin_referer($action,$key){if(($_REQUEST[$key]??'')==='valid')return 1;throw new RuntimeException('nonce',403);}
+require_once dirname(__DIR__).'/site-internals/src/Admin/class-textcatalog.php';
+require ABSPATH.'site-internals/src/Admin/class-databasemaintenanceview.php';
 use UIBMS\WPInternals\Diagnostics\DatabaseMaintenance as Work;
 use UIBMS\WPInternals\Admin\DatabaseMaintenanceView as View;
 function dm($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
@@ -23,9 +29,9 @@ $_SERVER['REQUEST_METHOD']='GET';
 try{View::handle();throw new LogicException('not denied');}catch(RuntimeException $e){dm($e->getCode()===405,'GET never executes');}
 $_SERVER['REQUEST_METHOD']='POST';
 foreach(array(array('wpi_db_intent'=>'execute','wpi_db_token'=>'x'),array('wpi_db_intent'=>'preview','sql'=>'DROP TABLE'),array('wpi_db_intent'=>array('preview')),array('wpi_db_intent'=>'execute','wpi_db_token'=>str_repeat('a',48),'wpi_db_confirm'=>array('1'))) as $post){
-    $_POST=$post;try{View::handle();throw new LogicException('not denied');}catch(RuntimeException $e){dm($e->getCode()===400,'Malformed route denied before SQL');}
+    $_POST=$post+array('wpi_nonce'=>'valid');$_REQUEST=$_POST;try{View::handle();throw new LogicException('not denied');}catch(RuntimeException $e){dm($e->getCode()===400,'Malformed route denied before SQL');}
 }
-$_POST=array('wpi_db_intent'=>'preview','operation'=>'spam','wpi_nonce'=>'bad');
+$_POST=array('wpi_db_intent'=>'preview','operation'=>'spam','wpi_nonce'=>'bad');$_REQUEST=$_POST;
 try{View::handle();throw new LogicException('not denied');}catch(RuntimeException $e){dm($e->getCode()===403,'Nonce verified before work');}
 foreach(array_merge(Work::CLEAN,Work::MAINT) as $op)dm(Work::selection(array('operation'=>$op))['operation']===$op,'Allowlisted operation');
 foreach(array(array('operation'=>'DROP TABLE'),array('operation'=>'repair','table'=>'wp_users'),array('operation'=>'revisions','keep'=>'0'),array('operation'=>'revisions','keep'=>'51'),array('operation'=>'spam','cursor'=>'1:2'),array('operation'=>'spam','cursor'=>'1;DROP:0'),array('operation'=>array('spam'))) as $input)

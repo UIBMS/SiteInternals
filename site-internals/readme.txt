@@ -1,9 +1,10 @@
 === Site Internals by UIBMS ===
+Contributors: uibms
 Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.194
+Stable tag: 0.0.195
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +83,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.195 =
+* Corrected remaining first-party WordPress coding standards findings and verified compatibility and package integrity.
 
 = 0.0.194 =
 * Added explicit remote-artwork preference, native privacy guidance and retain-by-default guarded uninstall. Updated third-party licensing, source and distribution integrity information.

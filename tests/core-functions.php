@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',dirname(__DIR__).'/');
-require ABSPATH.'wp-internals/src/Diagnostics/class-corefunctiontests.php';
+require ABSPATH.'site-internals/src/Diagnostics/class-corefunctiontests.php';
 use UIBMS\WPInternals\Diagnostics\CoreFunctionCheck;
 use UIBMS\WPInternals\Diagnostics\CoreFunctionTests;
 use UIBMS\WPInternals\Diagnostics\Finding;
@@ -38,7 +38,7 @@ foreach(array('ok'=>'function_test_observed','collision'=>'function_test_cache_u
     expect_f(CoreFunctionTests::validate('function_cache',$r)!==null,'Valid report '.$mode);
     $r['results'][0]['evidence']='{"private":1}';expect_f(CoreFunctionTests::validate('function_cache',$r)===null,'Unknown field rejected');
 }
-$fixture=ABSPATH.'wp-internals/assets/fixtures/function-probe.png';
+$fixture=ABSPATH.'site-internals/assets/fixtures/function-probe.png';
 $size=getimagesize($fixture);expect_f(filesize($fixture)<=4096&&$size[0]===16&&$size[1]===16&&$size['mime']==='image/png','Bounded native PNG fixture');
 $registry=new \UIBMS\WPInternals\Diagnostics\Registry();foreach(array('function.json','function.serialization') as $id)$registry->add(new CoreFunctionCheck($id));
 $count=0;$result=\UIBMS\WPInternals\Diagnostics\Runner::execute($registry,array('function.json','function.serialization'),static function()use(&$count){$count+=21;return $count;});

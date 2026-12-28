@@ -6,6 +6,8 @@ function current_user_can($cap){return $GLOBALS['allowed'];}
 function is_multisite(){return false;}
 function get_current_user_id(){return 42;}
 function get_current_blog_id(){return 1;}
+function get_option($key,$default=false){return $default;}
+function selected($selected,$current=true,$display=true){$out=(string)$selected===(string)$current?" selected='selected'":"";if($display) echo $out;return $out;}
 function get_user_option($key){check($key==='wpi_infrastructure_preferences','Existing option');return $GLOBALS['stored'];}
 function update_user_option($user,$key,$record,$global){check($user===42&&$key==='wpi_infrastructure_preferences'&&$global===false,'Personal site-scoped write');$GLOBALS['stored']=$record;++$GLOBALS['writes'];return true;}
 function wp_json_encode($v,$flags=0,$depth=512){return json_encode($v,$flags,$depth);}
@@ -43,7 +45,7 @@ use UIBMS\WPInternals\Admin\PhpTaskManager as T;
 use UIBMS\WPInternals\Admin\DatabaseTaskManager as D;
 use UIBMS\WPInternals\Support\InspectionPagination as P;
 function screen($post=null){$_GET=array('wpi_settings_category'=>'display');$_SERVER['REQUEST_METHOD']=$post===null?'GET':'POST';$_POST=$post??array();$_REQUEST=$_POST;ob_start();try{S::render();return ob_get_contents();}finally{ob_end_clean();}}
-function selected($html,$key,$value){
+function rendered_selection($html,$key,$value){
     return preg_match('/<select[^>]* name="wpi_'.preg_quote($key,'/').'"[^>]*>(.*?)<\/select>/s',$html,$matches)
         &&preg_match('/value="'.preg_quote((string)$value,'/').'"\s+selected\s*>/', $matches[1])===1;
 }
@@ -51,12 +53,12 @@ $legacy=$stored;
 $base=array('wpi_settings_action'=>'save','wpi_settings_category'=>'display','wpi_settings_nonce'=>'valid','wpi_duration_hours'=>'00','wpi_duration_minutes'=>'00','wpi_duration_seconds'=>'27','wpi_missing_open'=>'1');
 $initial=screen();
 foreach(M::DISPLAY_OPTIONS as $key=>$option){
-    check(M::read()[$key]===$option['default']&&selected($initial,$key,$option['default']),'Legacy default and read-only markup: '.$key);
+    check(M::read()[$key]===$option['default']&&rendered_selection($initial,$key,$option['default']),'Legacy default and read-only markup: '.$key);
 }
 check($writes===0,'GET read-only');
 foreach(P::SIZES as $size){
     $html=screen($base+array('wpi_inspector_page_size'=>(string)$size));
-    check(M::read()['inspector_page_size']===$size&&selected($html,'inspector_page_size',$size),'Save and render');
+    check(M::read()['inspector_page_size']===$size&&rendered_selection($html,'inspector_page_size',$size),'Save and render');
     check(M::infrastructure(M::read())===array('live'=>false,'interval'=>27,'missing_open'=>true)&&M::read()['php']===$legacy['php'],'Preserve monitoring and PHP');
     ob_start();V::render('demo','demo/demo.php','1.0',false,static function(){},M::read()['inspector_page_size']);$view=ob_get_clean();
     check(preg_match('/value="'.$size.'"\s+selected\s*>'.$size.'<\/option>/', $view)===1,'Inspector initial selection');
@@ -66,8 +68,8 @@ foreach(array('success_notice_seconds','plugin_inventory_page_size','infrastruct
         $other=M::read();
         $html=screen($base+array('wpi_'.$key=>(string)$value));
         $other[$key]=$value;
-        check(M::read()===$other&&selected($html,$key,$value),'Save preserves other preferences: '.$key);
-        check(selected(screen(),$key,$value),'Fresh GET reads saved choice: '.$key);
+        check(M::read()===$other&&rendered_selection($html,$key,$value),'Save preserves other preferences: '.$key);
+        check(rendered_selection(screen(),$key,$value),'Fresh GET reads saved choice: '.$key);
     }
 }
 foreach(M::DISPLAY_OPTIONS['infrastructure_trend_samples']['choices'] as $value){

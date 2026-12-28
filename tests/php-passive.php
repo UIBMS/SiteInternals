@@ -1,7 +1,7 @@
 <?php
 // Pure collection/SQL contract test, no live database or real request traffic.
 define('ABSPATH',dirname(__DIR__).'/');define('DB_NAME','fixture');
-require ABSPATH.'wp-internals/src/Monitoring/class-phpstats.php';
+require ABSPATH.'site-internals/src/Monitoring/class-phpstats.php';
 use UIBMS\WPInternals\Monitoring\PhpStats as Stats;
 function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 check(Stats::rate('1')===1&&Stats::rate(100)===100&&Stats::rate('01')===0&&Stats::rate(array(1))===0,'Strict rate');
@@ -19,8 +19,10 @@ check(Stats::memory_limit('256M')===268435456&&Stats::memory_limit('-1')===-1&&S
 check(count(Stats::LANES)*(Stats::SLOTS+1)===91,'Fixed 91 rows');
 $db=new class {
     public $prefix='fixture_'; public $last_error='';public $log=array();public $busy=false;public $fail=false;public $hidden=false;
+    public function has_cap($cap){return $cap==='identifier_placeholders';}
     public function prepare($sql,...$params){
         if(count($params)===1&&is_array($params[0]))$params=$params[0];
+        if(strpos($sql,'%i')!==false){$name=array_shift($params);check($name==='fixture_uibms_wpi_php_stats','Exact identifier placeholder');$sql=str_replace('%i',chr(96).$name.chr(96),$sql);}
         $this->log[]=array($sql,$params);
         return $sql;
     }

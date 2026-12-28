@@ -1,4 +1,9 @@
 <?php
+function __($s,$d){return $s;}
+function get_option($key,$default=false){return array('date_format'=>'Y-m-d','time_format'=>'H:i:s')[$key]??$default;}
+function wp_date($format,$timestamp=null,$timezone=null){return gmdate($format,$timestamp??time());}
+function sanitize_text_field($s){return trim(strip_tags($s));}
+function wp_unslash($s){return stripslashes($s);}
 require_once __DIR__ . '/plugin-version-fixture.php';
 /** POL-05: explicit route, strict allowlist, native query budget and restricted fallback. */
 define('ABSPATH',dirname(__DIR__).'/');
@@ -12,9 +17,10 @@ function nocache_headers(){}
 function wp_verify_nonce($n,$a){return $n==='fixture'&&$a==='wpi_database_observation';}
 function wp_send_json_error($data,$status){throw new RuntimeException($data['code'],$status);}
 function wp_send_json_success($data){$GLOBALS['response']=$data;}
-require ABSPATH.'wp-internals/src/Admin/class-menu.php';
-require ABSPATH.'wp-internals/src/Admin/class-databasetaskmanager.php';
-require ABSPATH.'wp-internals/src/Diagnostics/class-databaseperformance.php';
+require_once dirname(__DIR__).'/site-internals/src/Admin/class-textcatalog.php';
+require ABSPATH.'site-internals/src/Admin/class-menu.php';
+require ABSPATH.'site-internals/src/Admin/class-databasetaskmanager.php';
+require ABSPATH.'site-internals/src/Diagnostics/class-databaseperformance.php';
 use UIBMS\WPInternals\Admin\DatabaseTaskManager as UI;
 use UIBMS\WPInternals\Diagnostics\DatabasePerformance as Collector;
 function dbp($ok,$msg){if(!$ok)throw new RuntimeException($msg);}

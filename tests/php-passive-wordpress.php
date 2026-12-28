@@ -1,7 +1,7 @@
 <?php
 /** Native MySQL/MariaDB fixture. No access to non-disposable sites. */
 if (!defined('ABSPATH')||getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')throw new RuntimeException('Disposable only');
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Monitoring/class-phpstats.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Monitoring/class-phpstats.php';
 use UIBMS\WPInternals\Monitoring\PhpStats as Stats;
 Stats::exclude_current();
 global $wpdb,$args;

@@ -4,7 +4,7 @@ function current_user_can($cap){return $GLOBALS['allow'];}
 function is_multisite(){return $GLOBALS['multisite'];}
 function wp_using_ext_object_cache(){return $GLOBALS['external'];}
 $allow=true;$multisite=false;$external=false;
-require ABSPATH.'wp-internals/src/Diagnostics/class-autoloadmanager.php';
+require ABSPATH.'site-internals/src/Diagnostics/class-autoloadmanager.php';
 use UIBMS\WPInternals\Diagnostics\AutoloadManager as Work;
 function expectAL($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 expectAL(Work::permitted()===(PHP_INT_SIZE>=8),'Capability and architecture');

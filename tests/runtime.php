@@ -1,8 +1,9 @@
 <?php
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 // Local contract tests, no WordPress server or credentials.
 define('ABSPATH', dirname(__DIR__).'/');
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/engine.php';
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-runtimediagnostics.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/engine.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/class-runtimediagnostics.php';
 use UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics as R;
 use UIBMS\WPInternals\Diagnostics\Lifecycle as L;
 use UIBMS\WPInternals\Diagnostics\RuntimeCheck;

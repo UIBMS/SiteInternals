@@ -32,19 +32,22 @@ try{
  $call=static function($op,$token='',$gen=0,$filter='all',$page=1,$size=10,$actor=1)use($factory){return $factory()->dispatch($actor,1,$op,'a/a.php','1.2',$token,$gen,$filter,$page,$size);};
  $r=$call('start');yes($r['code']==='ready','start');$token=$r['job']['token'];yes($call('start','',0,'all',1,10,2)['code']==='busy','other actor blocked');
  $r=$call('advance',$token,0);yes($r['job']['generation']===1,'first batch');$replay=$call('advance',$token,0);yes($replay['job']['generation']===1,'no duplicate stale generation');
+ $resume=$call('start');yes($resume['job']['token']===$token&&$resume['job']['generation']===$r['job']['generation'],'resume across requests');
  $n=0;while($r['code']==='ready'){
-  $now+=60;$r=$call('advance',$token,$r['job']['generation']);++$n;
-  if($n===10){$resume=$call('start');yes($resume['job']['token']===$token&&$resume['job']['generation']===$r['job']['generation'],'resume across requests');}
+  $now+=600;$r=$call('advance',$token,$r['job']['generation']);++$n;
+  if($n===10&&$r['code']==='ready'){$resume=$call('start');yes($resume['job']['token']===$token&&$resume['job']['generation']===$r['job']['generation'],'resume across requests');}
   if($n>900)throw new RuntimeException('No progress');
  }
  yes($r['code']==='incomplete','completed bounded progressive result: '.json_encode($r));$report=$r['report'];
- yes($report['php_files']===1207&&$report['errors']===1205&&$report['warnings']===12206,'unlimited package and exact findings: '.json_encode(array_intersect_key($report,array_flip(array('php_files','errors','warnings','skipped','unsafe')))));
- yes($report['total']===13411&&count($report['findings'])===10&&!$report['truncated'],'all findings retained in rows');
+ // Exact counts from the pinned native WPCS/Plugin Check and local quality profiles, not the retired portable rules alone.
+ yes($report['php_files']===1207&&$report['errors']===30439&&$report['warnings']===12206&&$report['skipped']===0&&$report['unsafe']===0,'unlimited package and exact findings: '.json_encode(array_intersect_key($report,array_flip(array('php_files','errors','warnings','skipped','unsafe')))));
+ yes($report['total']===42645&&count($report['findings'])===10&&!$report['truncated'],'all findings retained in rows');
+ yes(count($db->findings($token,'error',0,PHP_INT_MAX))===30439&&count($db->findings($token,'warning',0,PHP_INT_MAX))===12206,'Exact retained row partition');
  foreach(array(5,10,20,50) as $size){$p=$call('page',$token,0,'warning',100,$size);yes($p['report']['total']===12206&&count($p['report']['findings'])===$size,'server page');}
- $p=$call('page',$token,0,'error',1000,50);yes($p['report']['page']===25&&count($p['report']['findings'])===5,'last page correct');
- yes($call('page',$token,0,'all',1,10,2)['code']==='restricted','other actor blocked from results');
+ $p=$call('page',$token,0,'error',1000,50);yes($p['report']['page']===609&&count($p['report']['findings'])===39,'last page correct');
+ $denied=$call('page',$token,0,'all',1,10,2);yes($denied['code']==='storage_session'&&!isset($denied['report']),'other actor blocked from results');
  yes($now>1000+900,'no cumulative timeout');
- echo "PASS: $n batches, 1207 PHP files, 25 MiB asset, 13411 exact findings, cross-request resume, replay, report pages, actor binding and sliding lease.\n";
+ echo "PASS: $n batches, 1207 PHP files, 25 MiB asset, 42645 exact findings, cross-request resume, replay, report pages, actor binding and sliding lease.\n";
  // A mutation invalidates a later request without claiming completion or duplicating rows.
  $r=$call('start');$tok=$r['job']['token'];while($r['job']['phase']==='cleanup')$r=$call('advance',$tok,$r['job']['generation']);file_put_contents($target['scope'].'/new.php','<?php echo 1;');touch($target['scope'],time()+5);
  $r=$call('advance',$tok,$r['job']['generation']);yes($r['code']==='failed'&&$r['reason']==='stale','source drift fails closed');

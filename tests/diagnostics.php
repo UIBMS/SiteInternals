@@ -1,9 +1,10 @@
 <?php
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 // Pure contract and failure-path tests, without a WordPress or database server.
 define('ABSPATH', dirname(__DIR__) . '/');
 define('DB_NAME', 'wpi_ci');
 define('ARRAY_A', 'ARRAY_A');
-require dirname(__DIR__) . '/wp-internals/src/Diagnostics/class-service.php';
+require dirname(__DIR__) . '/site-internals/src/Diagnostics/class-service.php';
 use UIBMS\WPInternals\Diagnostics\Check;
 use UIBMS\WPInternals\Diagnostics\Finding;
 use UIBMS\WPInternals\Diagnostics\Registry;

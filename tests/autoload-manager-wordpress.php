@@ -1,6 +1,6 @@
 <?php
 if (!defined('ABSPATH')||!defined('WP_CLI')||!WP_CLI||getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes') exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-autoloadmanager.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Diagnostics/class-autoloadmanager.php';
 use UIBMS\WPInternals\Diagnostics\AutoloadManager as Work;
 function alcheck($ok,$message){if(!$ok)WP_CLI::error('POL-07: '.$message);}
 function aldeny(callable $fn,string $code){try{$fn();}catch(RuntimeException $e){alcheck($e->getMessage()===$code,'Expected '.$code.', received '.$e->getMessage());return;} alcheck(false,'Expected denial '.$code);}

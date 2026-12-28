@@ -3,8 +3,8 @@
 if (getenv('WPI_DISPOSABLE_TEST_SITE') !== 'yes' || !defined('WP_CLI') || !WP_CLI || !is_multisite()) {
     throw new RuntimeException('Disposable multisite required');
 }
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-service.php';
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-coreworkflow.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Diagnostics/class-service.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Diagnostics/class-coreworkflow.php';
 use UIBMS\WPInternals\Diagnostics\CoreAccess;
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
 use UIBMS\WPInternals\Diagnostics\CoreWorkflow;
@@ -47,7 +47,7 @@ $row=(new CoreAudit('core.audit_multisite'))->run()->data();
 ms_expect($row['status']==='information'&&CoreAccess::visible($row),'Native network evidence');
 $e=json_decode($row['evidence'],true);
 ms_expect(isset($e['network_site_count'],$e['network_user_count'],$e['network_main_site'],$e['network_plugin_active']),'Native aggregate fields');
-ms_expect($e['network_plugin_active']===is_plugin_active_for_network('wp-internals/wp-internals.php'),'Native activation observation');
+ms_expect($e['network_plugin_active']===is_plugin_active_for_network('site-internals/site-internals.php'),'Native activation observation');
 ms_expect($e['subdomain_install']===is_subdomain_install(),'Native network mode');
 $old=get_option('wpi_ci_ms_snapshot');
 ms_expect(is_array($old)&&$old['findings']===Service::read()['findings']&&$old['session']===$reports->get('session')&&$old['integrity']===$reports->get('integrity'),'Upgrade preserved findings and reports');

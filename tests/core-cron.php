@@ -1,8 +1,8 @@
 <?php
 define('ABSPATH',dirname(__DIR__).'/');
 function cexpect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg.PHP_EOL);exit(1);}}
-require ABSPATH.'wp-internals/src/Diagnostics/class-corecronobservation.php';
-require ABSPATH.'wp-internals/src/Diagnostics/class-corecronprobe.php';
+require ABSPATH.'site-internals/src/Diagnostics/class-corecronobservation.php';
+require ABSPATH.'site-internals/src/Diagnostics/class-corecronprobe.php';
 use UIBMS\WPInternals\Diagnostics\CoreCronObservation;
 use UIBMS\WPInternals\Diagnostics\CoreCronProbe;
 cexpect(CoreCronObservation::lock_age('1000.125',1001.0,60)['lock_state']==='recent','Recent timestamp');

@@ -84,11 +84,11 @@ final class CoreRedesignView {
 	 * Status display label and tone.
 	 *
 	 * @param string $status Raw status.
-	 * @param bool   $empty  Whether the check has never been recorded.
+	 * @param bool   $unrecorded Whether the check has never been recorded.
 	 * @return array{label: string, tone: string}
 	 */
-	private static function status_meta( string $status, bool $empty = false ): array {
-		if ( $empty ) {
+	private static function status_meta( string $status, bool $unrecorded = false ): array {
+		if ( $unrecorded ) {
 			return array(
 				'label' => __( 'Not verified', 'site-internals' ),
 				'tone'  => 'muted',
@@ -381,7 +381,7 @@ final class CoreRedesignView {
 		}
 
 		// Baseline stats.
-		$baseline_labels = array(
+		$baseline_labels       = array(
 			'healthy'      => array( __( 'Healthy', 'site-internals' ), 'success' ),
 			'information'  => array( __( 'Information', 'site-internals' ), 'info' ),
 			'optimization' => array( __( 'Opportunity', 'site-internals' ), 'warning' ),
@@ -399,9 +399,9 @@ final class CoreRedesignView {
 			'not_verified' => 0,
 		);
 		foreach ( $legacy as $rec ) {
-			$rows                   = DiagnosticPresentation::rows( $rec );
-			$raw_st                 = isset( $baseline_labels[ $rec['status'] ] ) ? $rec['status'] : 'not_verified';
-			$b_bucket               = 'healthy' === $raw_st ? 'healthy' : ( in_array( $raw_st, array( 'not_verified', 'restricted' ), true ) ? 'not_verified' : 'info' );
+			$rows     = DiagnosticPresentation::rows( $rec );
+			$raw_st   = isset( $baseline_labels[ $rec['status'] ] ) ? $rec['status'] : 'not_verified';
+			$b_bucket = 'healthy' === $raw_st ? 'healthy' : ( in_array( $raw_st, array( 'not_verified', 'restricted' ), true ) ? 'not_verified' : 'info' );
 			++$baseline_counts[ $b_bucket ];
 			$baseline_measurements += count( $rows );
 			if ( strcmp( (string) ( $rec['measured_at'] ?? '' ), $baseline_latest ) > 0 ) {
@@ -503,7 +503,11 @@ final class CoreRedesignView {
 				</button>
 				<button type="button" class="wpi-c-kpi-card" data-wpi-c-open-telemetry>
 					<span class="wpi-c-kpi-label"><?php esc_html_e( 'Last deep scan', 'site-internals' ); ?></span>
-					<span class="wpi-c-kpi-value"><?php echo esc_html( $total_stages > 0 ? $completed_stages : '—' ); ?><?php if ( $total_stages > 0 ) : ?> <small>/ <?php echo esc_html( (string) $total_stages ); ?></small><?php endif; ?></span>
+					<span class="wpi-c-kpi-value"><?php echo esc_html( $total_stages > 0 ? $completed_stages : '—' ); ?>
+					<?php
+					if ( $total_stages > 0 ) :
+						?>
+						<small>/ <?php echo esc_html( (string) $total_stages ); ?></small><?php endif; ?></span>
 					<span class="wpi-c-kpi-sub"><?php echo esc_html( $saved_steps > 0 ? sprintf( /* translators: %d: step count. */ __( '%d steps saved', 'site-internals' ), $saved_steps ) : __( 'Not run yet', 'site-internals' ) ); ?></span>
 				</button>
 			</section>
@@ -553,9 +557,18 @@ final class CoreRedesignView {
 							<button type="button" class="wpi-c-domain-row" data-wpi-c-domain="<?php echo esc_attr( $d_key ); ?>">
 								<span class="wpi-c-domain-name"><?php echo esc_html( $ds['label'] ); ?></span>
 								<span class="wpi-c-domain-track">
-									<?php if ( $ds['info'] > 0 ) : ?><i data-tone="info" style="width:<?php echo esc_attr( (string) $d_info_w ); ?>%;"></i><?php endif; ?>
-									<?php if ( $ds['attention'] > 0 ) : ?><i data-tone="warning" style="width:<?php echo esc_attr( (string) $d_att_w ); ?>%;"></i><?php endif; ?>
-									<?php if ( $ds['unverified'] > 0 ) : ?><i data-tone="muted" style="width:<?php echo esc_attr( (string) $d_unv_w ); ?>%;"></i><?php endif; ?>
+									<?php
+									if ( $ds['info'] > 0 ) :
+										?>
+										<i data-tone="info" style="width:<?php echo esc_attr( (string) $d_info_w ); ?>%;"></i><?php endif; ?>
+									<?php
+									if ( $ds['attention'] > 0 ) :
+										?>
+										<i data-tone="warning" style="width:<?php echo esc_attr( (string) $d_att_w ); ?>%;"></i><?php endif; ?>
+									<?php
+									if ( $ds['unverified'] > 0 ) :
+										?>
+										<i data-tone="muted" style="width:<?php echo esc_attr( (string) $d_unv_w ); ?>%;"></i><?php endif; ?>
 								</span>
 								<span class="wpi-c-domain-meta"><?php echo esc_html( $meta_note ); ?></span>
 							</button>
@@ -738,7 +751,8 @@ final class CoreRedesignView {
 								$desc        = CoreText::description( (string) ( $rec['code'] ?? '' ) );
 								$raw_status  = (string) ( $rec['status'] ?? 'not_verified' );
 								$bucket      = self::filter_bucket( $raw_status );
-								$st_meta     = self::status_meta( $raw_status, '' === (string) ( $rec['measured_at'] ?? '' ) );
+								$measured_at = (string) ( $rec['measured_at'] ?? '' );
+								$st_meta     = self::status_meta( $raw_status, '' === $measured_at );
 								$rows        = DiagnosticPresentation::rows( $rec );
 								$available   = array_values(
 									array_filter(

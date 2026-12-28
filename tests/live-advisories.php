@@ -4,7 +4,7 @@ define('ABSPATH',__DIR__.'/');
 function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
 function wp_strip_all_tags($text,$breaks=false){return strip_tags($text);}
 function wp_check_invalid_utf8($text,$strip=false){return preg_match('//u',$text)?$text:'';}
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-coreintelligence.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/class-coreintelligence.php';
 use UIBMS\WPInternals\Diagnostics\CoreIntelligence;
 $body=stream_get_contents(STDIN,CoreIntelligence::MAX_RESPONSE+1);
 list($reason,$data)=CoreIntelligence::decode_provider_body($body);

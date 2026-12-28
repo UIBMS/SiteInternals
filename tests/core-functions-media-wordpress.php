@@ -1,11 +1,11 @@
 <?php
 if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes')exit(1);
-require_once WP_PLUGIN_DIR.'/wp-internals/src/Diagnostics/class-corefunctiontests.php';
+require_once WP_PLUGIN_DIR.'/site-internals/src/Diagnostics/class-corefunctiontests.php';
 use UIBMS\WPInternals\Diagnostics\CoreFunctionTests;
 function fm($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg.PHP_EOL);exit(1);}}
 global $wpdb;
 wp_set_current_user(get_user_by('login','ci_admin')->ID);
-$fixture=WP_PLUGIN_DIR.'/wp-internals/assets/fixtures/function-probe.png';
+$fixture=WP_PLUGIN_DIR.'/site-internals/assets/fixtures/function-probe.png';
 $hash=hash_file('sha256',$fixture);
 $attachments=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment'");
 $editorFilter=static function(){return array('WP_Image_Editor_GD');};

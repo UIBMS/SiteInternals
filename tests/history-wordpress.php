@@ -4,7 +4,7 @@ if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes'||!defined('WP_CLI')||!WP_CLI||
     !defined('WPI_AUTOMATION_FIXTURE')||!WPI_AUTOMATION_FIXTURE||is_multisite())throw new RuntimeException('Disposable history site required');
 global $wpdb;
 if($wpdb->prefix!=='wpi_hist_')throw new RuntimeException('Unexpected fixture prefix');
-$root=WP_PLUGIN_DIR.'/wp-internals/src/';
+$root=WP_PLUGIN_DIR.'/site-internals/src/';
 require_once $root.'Diagnostics/Service.php';
 require_once $root.'Diagnostics/CoreReportStore.php';
 require_once $root.'Automation/Scheduler.php';
