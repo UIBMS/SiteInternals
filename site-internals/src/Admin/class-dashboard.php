@@ -1084,7 +1084,7 @@ endif;
 			'about'          => __( 'About', 'site-internals' ),
 		);
 		$navigation_groups = array(
-			'overview'       => array( 'site_info', 'findings' ),
+			'overview'       => array( 'site_info' ),
 			'core'           => array( 'optimization', 'security', 'plugins', 'frontend' ),
 			'infrastructure' => array( 'runtime', 'database' ),
 			'health'         => array( 'findings', 'report' ),
@@ -1140,11 +1140,10 @@ endif;
 										<div class="wpi-nav-group-links">
 											<?php
 											foreach ( $children as $key ) :
-												$alias = 'health' === $parent && 'findings' === $key;
 												?>
-												<a tabindex="0" data-wpi-nav-key="<?php echo esc_html( $alias ? 'health-findings' : $key ); ?>" href="<?php echo esc_url( self::link( $key ) ); ?>"
+												<a tabindex="0" data-wpi-nav-key="<?php echo esc_html( $key ); ?>" href="<?php echo esc_url( self::link( $key ) ); ?>"
 												<?php
-												if ( ! $alias && $key === $active ) {
+												if ( $key === $active ) {
 													echo ' aria-current="page"';}
 												?>
 ><?php self::icon( $key ); ?><span><?php echo esc_html( $navigation[ $key ] ); ?></span></a>

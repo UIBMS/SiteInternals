@@ -720,7 +720,8 @@
         function fit(){
             const style=getComputedStyle(header),font=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
             const available=header.clientWidth-parseFloat(style.paddingInlineStart)-parseFloat(style.paddingInlineEnd);
-            const next=available>=62*font;
+            // The five compact groups fit in 44 rem, including disclosure targets.
+            const next=available>=44*font;
             if(next===wide)return;
             wide=next;header.dataset.wpiWide=next?'1':'0';
             closeAll(true);
