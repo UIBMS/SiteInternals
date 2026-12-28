@@ -121,3 +121,4 @@ Execute sequentially with focused local validation. Routine automated CI remains
 | COM-06 | Inspector evidence accuracy, upstream comparisons and storage/report reliability — merged v0.0.183 ([handover](handovers/COM-06-2026-12-27.md)); remaining host/full-engine acceptance in COM-08 |
 | COM-07 | WordPress.org disclosures, opt-in data lifecycle, licensing and package integrity — merged v0.0.194 ([handover](handovers/COM-07-2026-12-28.md)); actual uninstall, distribution and host acceptance in COM-08 |
 | COM-08 | Final compliance, compatibility and distribution validation — merged v0.0.195; local evidence complete, public distribution and live/shared-host acceptance held ([handover](handovers/COM-08-2026-12-28.md)) |
+| ABOUT-01 | Read-only product About page and third-party licensing disclosures — merged v0.0.196 ([handover](handovers/ABOUT-01-2026-12-28.md)); distribution gates unchanged |
