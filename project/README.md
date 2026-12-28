@@ -1,6 +1,6 @@
 # Site Internals — project knowledge
 
-**Canonical documentation: `UIBMS/WPInternals`, branch `main`.** Start here for every session. Historical files are evidence, not current instructions. Demo source and deployment manifests live on `demo/btcy-eu`.
+**Canonical documentation: `UIBMS/SiteInternals`, branch `main`.** Start here for every session. Historical files are evidence, not current instructions. Demo source and deployment manifests live on `demo/btcy-eu`.
 
 ## Read in this order
 
@@ -29,8 +29,8 @@ Record source/PR head and run/job/artifact links, actual outcomes, installed ver
 
 ## Live deployment references
 
-[Demo source](https://github.com/UIBMS/WPInternals/tree/demo/btcy-eu/ci/demo) · [Pinned manifest](https://github.com/UIBMS/WPInternals/blob/demo/btcy-eu/ci/demo/preview-release.json) · [Deployment workflow](https://github.com/UIBMS/WPInternals/blob/demo/btcy-eu/.github/workflows/demo-preview.yml) · [Actions](https://github.com/UIBMS/WPInternals/actions). Historical deployment notes are not a current deployment procedure.
+[Demo source](https://github.com/UIBMS/SiteInternals/tree/demo/btcy-eu/ci/demo) · [Pinned manifest](https://github.com/UIBMS/SiteInternals/blob/demo/btcy-eu/ci/demo/preview-release.json) · [Deployment workflow](https://github.com/UIBMS/SiteInternals/blob/demo/btcy-eu/.github/workflows/demo-preview.yml) · [Actions](https://github.com/UIBMS/SiteInternals/actions). Historical deployment notes are not a current deployment procedure.
 
 ## Quick resume prompt
 
-> Continue Site Internals in UIBMS/WPInternals. Read the canonical project/README.md, STATUS.md, PRINCIPLES.md, ROADMAP.md and the current batch record on main. Verify real GitHub branch, PR, CI and deployment evidence. Follow the approved scope, CI policy and engineering principles; finish the next incomplete step before starting another batch.
+> Continue Site Internals in UIBMS/SiteInternals. Read the canonical project/README.md, STATUS.md, PRINCIPLES.md, ROADMAP.md and the current batch record on main. Verify real GitHub branch, PR, CI and deployment evidence. Follow the approved scope, CI policy and engineering principles; finish the next incomplete step before starting another batch.
