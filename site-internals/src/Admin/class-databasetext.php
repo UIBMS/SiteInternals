@@ -67,7 +67,7 @@ final class DatabaseText {
 				);
 			case 'database_options_observed':
 				return sprintf(
-					TextCatalog::get( 'Inspected %1$d recent option rows. Autoload payload in these rows: %2$s; largest observed option: %3$s. These are stored byte measurements, not PHP memory usage. If the sample limit was reached, totals may be incomplete. Review large settings without deleting them blindly.' ),
+					TextCatalog::get( 'Inspected %1$d recent option rows. Autoload payload in these rows: %2$s; largest observed option: %3$s. These are stored byte measurements, not PHP memory usage. If the sample limit was reached, use the exact table-wide summary above.' ),
 					$e['sampled_rows'] ?? 0,
 					size_format( $e['autoload_bytes'] ?? 0, 1 ),
 					size_format( $e['largest_option_bytes'] ?? 0, 1 )

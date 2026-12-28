@@ -52,6 +52,11 @@ final class Menu {
 			static function () use ( $plugin_file ) {
 				require_once __DIR__ . '/class-moduleaccess.php';
 				ModuleAccess::screen();
+				if ( '1' === RequestInput::server( 'HTTP_X_WPI_DATABASE_ACTION', '' ) ) {
+					require_once __DIR__ . '/class-databasecontroller.php';
+					DatabaseController::handle();
+					return;
+				}
 				if ( ( RequestInput::server( 'HTTP_X_WPI_DATABASE_OBSERVATION', '' ) ) === '1' ) {
 					require_once __DIR__ . '/class-databasetaskmanager.php';
 					DatabaseTaskManager::handle();

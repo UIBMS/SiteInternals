@@ -5057,34 +5057,3 @@
 @media (max-width:560px) {
     #wpi-dashboard .wpi-module-settings-row { grid-template-columns:minmax(0,1fr); gap:.4rem; }
 }
-
-/* Database workspace: native evidence and actions presented in the Database redesign. */
-#wpi-dashboard .wpi-db-workspace { display:grid;gap:16px;min-inline-size:0; }
-#wpi-dashboard .wpi-db-page-head,#wpi-dashboard .wpi-db-page-actions { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px; }
-#wpi-dashboard .wpi-db-page-head h2 { font-size:clamp(1.7rem,2.4vw,2.2rem);line-height:1.15;margin:3px 0; }
-#wpi-dashboard .wpi-db-page-head p { margin:0; }
-#wpi-dashboard .wpi-db-eyebrow { font-size:.72rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase; }
-#wpi-dashboard .wpi-db-kpis { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px; }
-#wpi-dashboard :is(.wpi-db-kpi,.wpi-db-snapshots>section,.wpi-db-tab-workspace) { background:var(--wpi-panel);box-shadow:0 .2rem .9rem rgb(0 0 0 / .08); }
-#wpi-dashboard .wpi-db-kpi { display:grid;align-content:start;gap:.32rem;padding:13px;overflow-wrap:anywhere; }
-#wpi-dashboard .wpi-db-kpi span { font-weight:650;font-size:.81rem; }
-#wpi-dashboard .wpi-db-kpi strong { font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums; }
-#wpi-dashboard .wpi-db-kpi small { color:var(--wpi-muted); }
-#wpi-dashboard .wpi-db-snapshots { display:grid;grid-template-columns:1fr 1fr;gap:14px;min-inline-size:0; }
-#wpi-dashboard .wpi-db-snapshots>section { padding:14px; }
-#wpi-dashboard .wpi-db-snapshots h3 { margin:0; }
-#wpi-dashboard .wpi-db-snapshots dl { display:grid;gap:5px;margin:8px 0 0; }
-#wpi-dashboard .wpi-db-snapshots dl>div { display:flex;gap:8px;justify-content:space-between;border-block-start:1px solid var(--wpi-line);padding-block:5px; }
-#wpi-dashboard .wpi-db-snapshots dd { margin:0;text-align:end;font-weight:600; }
-#wpi-dashboard .wpi-db-tab-workspace { padding:0;min-inline-size:0; }
-#wpi-dashboard .wpi-db-tabs { display:flex;flex-wrap:wrap;gap:5px;border-block-end:1px solid var(--wpi-line);padding:6px 10px 0; }
-#wpi-dashboard .wpi-db-tabs a { display:inline-flex;align-items:center;min-block-size:40px;padding:0 10px;color:var(--wpi-ink);text-decoration:none;font-weight:650;border-block-end:3px solid transparent; }
-#wpi-dashboard .wpi-db-tabs a[aria-current="page"] { border-color:var(--wpi-accent);background:var(--wpi-subtle); }
-#wpi-dashboard .wpi-db-tab-content { padding:12px;display:grid;gap:12px;min-inline-size:0; }
-#wpi-dashboard .wpi-db-workspace .wpi-db-layout[hidden] { display:none!important; }
-#wpi-dashboard .wpi-db-workspace .wpi-db-monitor { padding:12px;background:var(--wpi-subtle); }
-@media (max-width:1050px) { #wpi-dashboard .wpi-db-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
-@media (max-width:650px) {
-    #wpi-dashboard .wpi-db-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    #wpi-dashboard .wpi-db-snapshots { grid-template-columns:minmax(0,1fr); }
-}

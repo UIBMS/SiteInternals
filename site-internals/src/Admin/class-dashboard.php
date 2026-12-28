@@ -1332,16 +1332,8 @@ else :
 					?>
 					<?php
 				elseif ( 'database' === $active ) :
-					require_once __DIR__ . '/class-databaseworkspace.php';
-					DatabaseWorkspace::render(
-						$groups['database'],
-						static function () {
-							self::form( 'database', __( 'Run database checks', 'site-internals' ) );
-						},
-						static function ( array $records, string $title ) {
-							self::diagnostic_workspace( $records, $title, __( 'Run database checks to collect evidence.', 'site-internals' ) );
-						}
-					);
+					require_once __DIR__ . '/class-databaseredesignview.php';
+					DatabaseRedesignView::render( $groups['database'] );
 					?>
 					<?php
 				elseif ( isset( $modules[ $active ] ) ) :

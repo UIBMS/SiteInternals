@@ -87,8 +87,8 @@
         return doc;
     }
     const manifests=new WeakMap(),assetLoads=new Map();
-    const optionalStyles=['quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign'];
-    const optionalScripts=['plugins-page','security-page','optimization-page','core-page','plugin-inspector'];
+    const optionalStyles=['quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign','database-redesign'];
+    const optionalScripts=['plugins-page','security-page','optimization-page','core-page','plugin-inspector','database-page'];
     function moduleAsset(name,extension){
         const url=new URL((extension==='css'?'../css/':'')+name+'.'+extension,assets);
         url.search=new URL(script.src).search;
@@ -354,8 +354,7 @@
         return registry.get(key)();
     }
     function mount(){
-        const databaseExport=root.querySelector('[data-wpi-db-export]');
-        if(databaseExport)databaseExport.hidden=false;
+        if(root.dataset.wpiView==='database')window.wpiInitDatabasePage?.();
         if(root.dataset.wpiView==='plugins'){
             for(const image of root.querySelectorAll('.wpi-plugin-logo img'))if(image.complete&&!image.naturalWidth)image.hidden=true;
         }
@@ -422,7 +421,7 @@
         const oldView=root.dataset.wpiView,scroll=window.scrollY,active=document.activeElement;
         const href=active&&active.closest&&active.closest('a[href]')?.getAttribute('href');
         const label=active?.getAttribute?.('aria-label'),activeId=active?.id;
-        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section','wpi_db_tab','wpi_plugin_page'].every(k=>(url.searchParams.get(k)||(k==='wpi_plugin_page'?'1':null))===(committed.searchParams.get(k)||(k==='wpi_plugin_page'?'1':null)));
+        const sameSection=oldView===newView&&['wpi_category','wpi_settings_category','wpi_tab','wpi_opt_section','wpi_plugin_page'].every(k=>(url.searchParams.get(k)||(k==='wpi_plugin_page'?'1':null))===(committed.searchParams.get(k)||(k==='wpi_plugin_page'?'1':null)));
         const openDetails=new Set(sameSection?[...root.querySelectorAll('details[open]')].map(e=>e.id||e.querySelector(':scope > summary')?.getAttribute('aria-label')).filter(Boolean):[]);
         const children=[...next.children].filter(e=>!e.matches('.wpi-header,.wpi-footer')).map(e=>document.importNode(e,true));
         const activeLink=next.querySelector('.wpi-header .wpi-nav a[aria-current="page"]');
@@ -538,19 +537,6 @@
             if(queuedPop){const target=queuedPop;queuedPop=null;navigate(target,'pop');}
         }
     }
-    root.addEventListener('click',event=>{
-        const trigger=event.target.closest('[data-wpi-db-export]');
-        if(!trigger)return;
-        const metrics=[...root.querySelectorAll('.wpi-db-kpi')].map(card=>({
-            label:card.querySelector('span').textContent,
-            value:card.querySelector('strong').textContent,
-            scope:card.querySelector('small').textContent
-        }));
-        const url=URL.createObjectURL(new Blob([JSON.stringify({metrics},null,2)],{type:'application/json'}));
-        const link=document.createElement('a');
-        link.href=url;link.download='site-internals-database-summary.json';link.click();
-        setTimeout(()=>URL.revokeObjectURL(url),1000);
-    });
     root.addEventListener('error',event=>{
         if(root.dataset.wpiView==='plugins'&&event.target instanceof HTMLImageElement&&event.target.matches('.wpi-plugin-logo img'))event.target.hidden=true;
     },true);

@@ -106,10 +106,14 @@ final class ModuleAccess {
 	public static function screen(): void {
 		$view = RequestInput::get( 'wpi_view', 'overview' );
 		self::guard( 'view', $view );
-		foreach ( array( 'HTTP_X_WPI_DATABASE_OBSERVATION', 'HTTP_X_WPI_PHP_REPORT', 'HTTP_X_WPI_PHP_SAMPLE', 'HTTP_X_WPI_NAVIGATION' ) as $header ) {
+		foreach ( array( 'HTTP_X_WPI_DATABASE_ACTION', 'HTTP_X_WPI_DATABASE_OBSERVATION', 'HTTP_X_WPI_PHP_REPORT', 'HTTP_X_WPI_PHP_SAMPLE', 'HTTP_X_WPI_NAVIGATION' ) as $header ) {
 			if ( '1' === RequestInput::server( $header ) ) {
 				self::guard( 'header', $header );
 			}
+		}
+		if ( 'database' === $view && '1' === RequestInput::server( 'HTTP_X_WPI_DATABASE_ACTION', '' ) ) {
+			// The separate controller checks the method, action nonce and operation owner.
+			return;
 		}
 		if ( 'findings' === $view && 'history' === RequestInput::get( 'wpi_tab' ) ) {
 			self::guard( 'section', 'findings.history' );

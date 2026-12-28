@@ -66,8 +66,15 @@ final class ScreenAssets {
 		}
 		if ( 'available' === $available['frontend'] ) {
 			wp_enqueue_style( 'wp-internals-frontend-redesign', plugins_url( 'assets/css/frontend-redesign.css', $plugin_file ), array( $previous ), Menu::VERSION );
+			$previous = 'wp-internals-frontend-redesign';
+		}
+		if ( 'available' === $available['database'] ) {
+			wp_enqueue_style( 'wp-internals-database-redesign', plugins_url( 'assets/css/database-redesign.css', $plugin_file ), array( $previous ), Menu::VERSION );
 		}
 		wp_enqueue_script( 'wp-internals-navigation', plugins_url( 'assets/js/navigation.js', $plugin_file ), array(), Menu::VERSION, true );
+		if ( 'available' === $available['database'] ) {
+			wp_enqueue_script( 'wp-internals-database-page', plugins_url( 'assets/js/database-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+		}
 		if ( 'available' === $available['plugins'] ) {
 			wp_enqueue_script( 'wp-internals-plugins-page', plugins_url( 'assets/js/plugins-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		}
@@ -162,8 +169,8 @@ final class ScreenAssets {
 	public static function fragment( string $plugin_file ): array {
 		$messages = array();
 		self::enqueue( $plugin_file, $messages );
-		$styles  = array( 'quality-grade', 'plugins-redesign', 'security-redesign', 'optimization-redesign', 'core-redesign', 'frontend-redesign' );
-		$scripts = array( 'plugins-page', 'security-page', 'optimization-page', 'core-page', 'plugin-inspector' );
+		$styles  = array( 'quality-grade', 'plugins-redesign', 'security-redesign', 'optimization-redesign', 'core-redesign', 'frontend-redesign', 'database-redesign' );
+		$scripts = array( 'plugins-page', 'security-page', 'optimization-page', 'core-page', 'plugin-inspector', 'database-page' );
 		return array(
 			'styles'   => array_values(
 				array_filter(

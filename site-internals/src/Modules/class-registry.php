@@ -154,6 +154,7 @@ final class Registry {
 			'custom_path_toggle' => array( 'plugins', 'security' ),
 		),
 		'header'  => array(
+			'HTTP_X_WPI_DATABASE_ACTION' => array( 'database' ),
 			'HTTP_X_WPI_DATABASE_OBSERVATION' => array( 'database' ),
 			'HTTP_X_WPI_PHP_REPORT'           => array( 'monitoring' ),
 			'HTTP_X_WPI_PHP_SAMPLE'           => array( 'monitoring' ),
