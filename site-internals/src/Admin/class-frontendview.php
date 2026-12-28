@@ -213,8 +213,8 @@ final class FrontendView {
 
 		// Inline ratio note.
 		if ( $html_b > 0 && $inline_b > 0 ) {
-			$pct = (int) round( ( $inline_b / $html_b ) * 100 );
-			$gz  = isset( $r['inline_gzip_bytes'] ) && is_int( $r['inline_gzip_bytes'] ) ? ' (~' . self::format_bytes( $r['inline_gzip_bytes'] ) . ' gzip)' : '';
+			$pct     = (int) round( ( $inline_b / $html_b ) * 100 );
+			$gz      = isset( $r['inline_gzip_bytes'] ) && is_int( $r['inline_gzip_bytes'] ) ? ' (~' . self::format_bytes( $r['inline_gzip_bytes'] ) . ' gzip)' : '';
 			$items[] = array(
 				'tone'  => 'info',
 				'badge' => __( 'Information', 'site-internals' ),
@@ -457,19 +457,19 @@ final class FrontendView {
 	 * @param array $r Result payload from Frontend::inspect().
 	 */
 	private static function render_report( array $r ): void {
-		$rows      = is_array( $r['rows'] ?? null ) ? $r['rows'] : array();
-		$count     = count( $rows );
-		$js        = (int) ( $r['script_count'] ?? 0 );
-		$css       = (int) ( $r['style_count'] ?? 0 );
-		$data_cnt  = (int) ( $r['data_count'] ?? 0 );
-		$blocking  = (int) ( $r['render_blocking_count'] ?? 0 );
-		$delayed   = (int) ( $r['delayed_count'] ?? 0 );
-		$dups      = (int) ( $r['duplicates'] ?? 0 );
-		$html_b    = (int) ( $r['html_bytes'] ?? 0 );
-		$html_gz   = isset( $r['html_gzip_bytes'] ) && is_int( $r['html_gzip_bytes'] ) ? $r['html_gzip_bytes'] : null;
-		$local_b   = (int) ( $r['known_bytes'] ?? 0 );
-		$local_gz  = isset( $r['known_gzip_bytes'] ) && is_int( $r['known_gzip_bytes'] ) ? $r['known_gzip_bytes'] : null;
-		$inline_c  = 0;
+		$rows     = is_array( $r['rows'] ?? null ) ? $r['rows'] : array();
+		$count    = count( $rows );
+		$js       = (int) ( $r['script_count'] ?? 0 );
+		$css      = (int) ( $r['style_count'] ?? 0 );
+		$data_cnt = (int) ( $r['data_count'] ?? 0 );
+		$blocking = (int) ( $r['render_blocking_count'] ?? 0 );
+		$delayed  = (int) ( $r['delayed_count'] ?? 0 );
+		$dups     = (int) ( $r['duplicates'] ?? 0 );
+		$html_b   = (int) ( $r['html_bytes'] ?? 0 );
+		$html_gz  = isset( $r['html_gzip_bytes'] ) && is_int( $r['html_gzip_bytes'] ) ? $r['html_gzip_bytes'] : null;
+		$local_b  = (int) ( $r['known_bytes'] ?? 0 );
+		$local_gz = isset( $r['known_gzip_bytes'] ) && is_int( $r['known_gzip_bytes'] ) ? $r['known_gzip_bytes'] : null;
+		$inline_c = 0;
 		foreach ( $rows as $row ) {
 			if ( 'inline' === ( $row['source'] ?? '' ) ) {
 				++$inline_c;
@@ -529,9 +529,18 @@ final class FrontendView {
 					<span class="wpi-f-meta"><?php echo esc_html( sprintf( /* translators: 1: inline count, 2: referenced count. */ __( '%1$d inline · %2$d referenced', 'site-internals' ), $inline_c, $ref_c ) ); ?></span>
 				</div>
 				<div class="wpi-f-stack-bar">
-					<?php if ( $js > 0 ) : ?><i style="width:<?php echo esc_attr( (string) round( ( $js / $tot_dec ) * 100, 1 ) ); ?>%;background:var(--wpi-f-info);"></i><?php endif; ?>
-					<?php if ( $css > 0 ) : ?><i style="width:<?php echo esc_attr( (string) round( ( $css / $tot_dec ) * 100, 1 ) ); ?>%;background:var(--wpi-f-accent);"></i><?php endif; ?>
-					<?php if ( $data_cnt > 0 ) : ?><i style="width:<?php echo esc_attr( (string) round( ( $data_cnt / $tot_dec ) * 100, 1 ) ); ?>%;background:var(--wpi-f-quiet);"></i><?php endif; ?>
+					<?php
+					if ( $js > 0 ) :
+						?>
+						<i style="width:<?php echo esc_attr( (string) round( ( $js / $tot_dec ) * 100, 1 ) ); ?>%;background:var(--wpi-f-info);"></i><?php endif; ?>
+					<?php
+					if ( $css > 0 ) :
+						?>
+						<i style="width:<?php echo esc_attr( (string) round( ( $css / $tot_dec ) * 100, 1 ) ); ?>%;background:var(--wpi-f-accent);"></i><?php endif; ?>
+					<?php
+					if ( $data_cnt > 0 ) :
+						?>
+						<i style="width:<?php echo esc_attr( (string) round( ( $data_cnt / $tot_dec ) * 100, 1 ) ); ?>%;background:var(--wpi-f-quiet);"></i><?php endif; ?>
 				</div>
 				<div class="wpi-f-legend">
 					<span><i class="wpi-f-dot" data-tone="info"></i> <?php echo esc_html( $js . ' ' . __( 'Executable JS', 'site-internals' ) ); ?></span>
@@ -706,11 +715,19 @@ final class FrontendView {
 								<tr class="wpi-f-inv-row" data-frontend-row data-order="<?php echo esc_attr( (string) ( $i + 1 ) ); ?>" data-kind="<?php echo esc_attr( $kind ); ?>" data-source="<?php echo esc_attr( $source ); ?>" data-bytes="<?php echo esc_attr( is_int( $row['bytes'] ?? null ) ? (string) $row['bytes'] : '' ); ?>" data-duplicate="<?php echo ! empty( $row['duplicate'] ) ? '1' : '0'; ?>" data-search="<?php echo esc_attr( $name . ' ' . $sub . ' ' . $owner . ' ' . $code ); ?>" tabindex="0" aria-expanded="false" aria-controls="wpi-f-detail-<?php echo esc_attr( (string) ( $i + 1 ) ); ?>">
 									<td class="wpi-f-meta"><?php echo esc_html( (string) ( $i + 1 ) ); ?></td>
 									<td><span class="wpi-f-badge" data-tone="<?php echo esc_attr( $type_tone ); ?>"><?php echo esc_html( $type_label ); ?></span></td>
-									<td class="wpi-f-inv-asset"><?php echo esc_html( (string) $name ); ?><?php if ( '' !== $sub ) : ?><small><?php echo esc_html( (string) $sub ); ?></small><?php endif; ?></td>
+									<td class="wpi-f-inv-asset"><?php echo esc_html( (string) $name ); ?>
+									<?php
+									if ( '' !== $sub ) :
+										?>
+										<small><?php echo esc_html( (string) $sub ); ?></small><?php endif; ?></td>
 									<td class="wpi-f-meta" style="font-family:var(--wpi-f-mono);"><?php echo esc_html( $owner ); ?></td>
 									<td class="wpi-f-meta" style="font-family:var(--wpi-f-mono);"><?php echo esc_html( $place ); ?></td>
 									<td><span class="wpi-f-badge" data-tone="<?php echo esc_attr( $load_tone ); ?>"><?php echo esc_html( $load_label ); ?></span></td>
-									<td class="wpi-f-inv-size"><?php echo esc_html( self::format_bytes( $row['bytes'] ?? null ) ); ?><?php if ( '' !== $gz_sub ) : ?><small><?php echo esc_html( $gz_sub ); ?></small><?php endif; ?></td>
+									<td class="wpi-f-inv-size"><?php echo esc_html( self::format_bytes( $row['bytes'] ?? null ) ); ?>
+									<?php
+									if ( '' !== $gz_sub ) :
+										?>
+										<small><?php echo esc_html( $gz_sub ); ?></small><?php endif; ?></td>
 								</tr>
 								<tr class="wpi-f-inv-detail" id="wpi-f-detail-<?php echo esc_attr( (string) ( $i + 1 ) ); ?>" data-frontend-detail hidden>
 									<td colspan="7">

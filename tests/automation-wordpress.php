@@ -4,7 +4,7 @@ if(getenv('WPI_DISPOSABLE_TEST_SITE')!=='yes'||!defined('WP_CLI')||!WP_CLI||!def
 global $wpdb,$reports,$store;
 if($wpdb->prefix!=='wpi_auto_')throw new RuntimeException('Unexpected fixture prefix');
 $phase=$args[0]??'';
-$root=WP_PLUGIN_DIR.'/wp-internals/src/';
+$root=WP_PLUGIN_DIR.'/site-internals/src/';
 require_once $root.'Diagnostics/Service.php';
 require_once $root.'Diagnostics/CoreReportStore.php';
 use UIBMS\WPInternals\Diagnostics\Service;

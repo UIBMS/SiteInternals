@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/plugin-version-fixture.php';
+function wp_is_writable($path){return is_writable($path);}
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 // Deterministic isolated checks; no live WordPress.org request.
 $root = sys_get_temp_dir() . '/wpi-core-' . bin2hex(random_bytes(8));
 mkdir($root);
@@ -16,8 +19,8 @@ define('WP_DEBUG_LOG', '/private/example.log');
 define('DISABLE_WP_CRON', true);
 define('WP_MEMORY_LIMIT', '64M');
 define('WP_MAX_MEMORY_LIMIT', '256M');
-require dirname(__DIR__) . '/wp-internals/src/Diagnostics/engine.php';
-require dirname(__DIR__) . '/wp-internals/src/Diagnostics/class-corecheck.php';
+require dirname(__DIR__) . '/site-internals/src/Diagnostics/engine.php';
+require dirname(__DIR__) . '/site-internals/src/Diagnostics/class-corecheck.php';
 use UIBMS\WPInternals\Diagnostics\CoreCheck;
 use UIBMS\WPInternals\Diagnostics\CoreIntegrityCheck;
 use UIBMS\WPInternals\Diagnostics\Registry;
@@ -43,9 +46,9 @@ function current_user_can($cap) { return $cap === 'view_site_health_checks'; }
 function wp_safe_remote_get($url, $args) {
     ++$GLOBALS['http_calls'];
     expect_core($url === 'https://api.wordpress.org/core/checksums/1.0/?version=6.4.3&locale=en_US', 'Fixed version/locale endpoint');
-    expect_core($args['timeout'] === 3 && $args['redirection'] === 0 && $args['sslverify'] === true
+    expect_core($args['timeout'] === 10 && $args['redirection'] === 0 && $args['sslverify'] === true
         && $args['limit_response_size'] === CoreIntegrityCheck::MAX_RESPONSE && $args['cookies'] === array()
-        && $args['user-agent'] === 'WP Internals/0.0.5', 'Bounded HTTPS request arguments');
+        && $args['user-agent'] === 'Site Internals/'.UIBMS_WPI_VERSION, 'Bounded HTTPS request arguments');
     return $GLOBALS['response'];
 }
 function is_wp_error($v) { return $v === false; }

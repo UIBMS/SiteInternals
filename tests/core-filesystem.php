@@ -1,8 +1,10 @@
 <?php
+function wp_is_writable($path){return is_writable($path);}
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 // WPDI-02 isolated filesystem fixtures. No live paths, content or network.
 $root=sys_get_temp_dir().'/wpi-files-'.bin2hex(random_bytes(6));mkdir($root);mkdir($root.'/wp-admin');mkdir($root.'/wp-includes');mkdir($root.'/wp-includes/nested');mkdir($root.'/wp-content');
 define('ABSPATH',$root.'/');
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-corefilesystemsurvey.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/class-corefilesystemsurvey.php';
 use UIBMS\WPInternals\Diagnostics\CoreFilesystemSurvey as Survey;
 function fexpect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg.PHP_EOL);exit(1);}}
 function runSurvey($id,$version='6.4.3'){

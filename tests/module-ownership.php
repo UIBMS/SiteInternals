@@ -70,6 +70,10 @@ foreach(array('overview','core','database','runtime','frontend','infrastructure'
     $expected='wp-internals-'.(array('core'=>'core-scan','database'=>'database-performance','runtime'=>'php-performance','frontend'=>'frontend-inventory','infrastructure'=>'infrastructure')[$view]??'navigation');
     check(in_array($expected,array_column($assets,1),true),'Screen script: '.$view);
     check(count($local)===4,'Preserved inspector/security/optimization messages');
+    $styles=array_values(array_filter($assets,static function($asset){return $asset[0]==='style';}));
+    check(array_column($styles,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-quality-grade','wp-internals-plugins-redesign','wp-internals-security-redesign','wp-internals-optimization-redesign','wp-internals-core-redesign','wp-internals-frontend-redesign'),'Exact local style handles');
+    check($styles[0][3]===array(),'No dependency for pinned framework');
+    for($i=1;$i<count($styles);++$i) check($styles[$i][3]===array($styles[$i-1][1]),'Pinned native stylesheet dependency order');
     foreach($assets as &$asset) {
         if ($asset[1]!=='wp-internals-uibms') {
             if ($root===dirname(__DIR__).'/site-internals') check($asset[4]===UIBMS_WPI_VERSION,'Runtime asset version');

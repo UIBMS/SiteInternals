@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/plugin-version-fixture.php';
+function wp_is_writable($path){return is_writable($path);}
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 // Deterministic isolated WPDI contract: no network or installed WordPress required.
 $root=sys_get_temp_dir().'/wpi-audit-'.bin2hex(random_bytes(6));
 mkdir($root);mkdir($root.'/wp-admin');mkdir($root.'/wp-includes');mkdir($root.'/wp-content');mkdir($root.'/wp-content/plugins');mkdir($root.'/wp-content/themes');mkdir($root.'/wp-content/uploads');
@@ -12,8 +15,8 @@ function is_super_admin(){return $GLOBALS['super'];}
 function is_subdomain_install(){return true;}
 function get_blog_count(){return 2;}
 function get_user_count(){return 4;}
-function plugin_basename($file){return 'wp-internals/wp-internals.php';}
-function is_plugin_active_for_network($plugin){return $plugin==='wp-internals/wp-internals.php';}
+function plugin_basename($file){return 'site-internals/site-internals.php';}
+function is_plugin_active_for_network($plugin){return $plugin==='site-internals/site-internals.php';}
 function is_main_site(){return true;}
 function get_super_admins(){return array('private-network-admin');}
 function get_site_option($key,$default=false){return array('registration'=>'none','blog_upload_space'=>100,'upload_space_check_disabled'=>false)[$key]??$default;}
@@ -51,7 +54,7 @@ function is_wp_error($v){return $v===false;}
 function wp_remote_retrieve_response_code($v){return $v['code'];}
 function wp_remote_retrieve_body($v){return $v['body'];}
 function wp_safe_remote_get($url,$args){
-    aexpect($args['timeout']===3&&$args['redirection']===0&&$args['sslverify']===true&&$args['limit_response_size']===1048576&&$args['cookies']===array(),'Bounded fixed HTTPS GET');
+    aexpect($args['timeout']===10&&$args['redirection']===0&&$args['sslverify']===true&&$args['limit_response_size']===1048576&&$args['cookies']===array(),'Bounded fixed HTTPS GET');
     $GLOBALS['calls'][]=$url;
     if ($url==='https://api.wordpress.org/core/checksums/1.0/?version=6.4.3&locale=en_US') return array('code'=>200,'body'=>json_encode(array('checksums'=>$GLOBALS['manifest'])));
     if ($url==='https://www.wpvulnerability.net/core/6.4.3/') return array('code'=>200,'body'=>json_encode($GLOBALS['advisories']));
@@ -62,8 +65,8 @@ function wp_safe_remote_post($url,$args){
     $GLOBALS['calls'][]=$url;
     return array('code'=>200,'body'=>json_encode(array('offers'=>array(array('response'=>'upgrade','version'=>'6.4.4','download'=>'https://untrusted.invalid/never-fetch')))));
 }
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-coreaudit.php';
-require dirname(__DIR__).'/wp-internals/src/Diagnostics/class-coreintelligence.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/class-coreaudit.php';
+require dirname(__DIR__).'/site-internals/src/Diagnostics/class-coreintelligence.php';
 use UIBMS\WPInternals\Diagnostics\CoreAudit;
 use UIBMS\WPInternals\Diagnostics\CoreIntegrityScan;
 use UIBMS\WPInternals\Diagnostics\CoreIntelligence;

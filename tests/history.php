@@ -1,6 +1,7 @@
 <?php
+function wp_json_encode($value,$flags=0,$depth=512){return json_encode($value,$flags,$depth);}
 define('ABSPATH',dirname(__DIR__).'/');
-require ABSPATH.'wp-internals/src/History/class-service.php';
+require ABSPATH.'site-internals/src/History/class-service.php';
 use UIBMS\WPInternals\History\Contract as C;
 use UIBMS\WPInternals\History\Service as H;
 use UIBMS\WPInternals\Diagnostics\Finding;

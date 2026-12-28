@@ -32,7 +32,8 @@ use UIBMS\WPInternals\Admin\InfrastructureSettings as S;
 use UIBMS\WPInternals\Admin\History as H;
 use UIBMS\WPInternals\History\Contract as HistoryContract;
 function screen($post=null){$_GET=array('wpi_settings_category'=>'display');$_SERVER['REQUEST_METHOD']=$post===null?'GET':'POST';$_POST=$post??array();$_REQUEST=$_POST;ob_start();try{S::render();return ob_get_contents();}finally{ob_end_clean();}}
-function selected($html,$key,$value){
+function selected($selected,$current=true,$display=true){$out=(string)$selected===(string)$current?" selected='selected'":"";if($display) echo $out;return $out;}
+function rendered_selection($html,$key,$value){
     return preg_match('/<select[^>]* name="wpi_'.preg_quote($key,'/').'"[^>]*>(.*?)<\/select>/s',$html,$matches)
         &&preg_match('/value="'.preg_quote($value,'/').'"\s+selected\s*>/',$matches[1])===1;
 }
@@ -52,21 +53,21 @@ $legacy=$stored;
 $base=array('wpi_settings_action'=>'save','wpi_settings_category'=>'display','wpi_settings_nonce'=>'valid','wpi_duration_hours'=>'00','wpi_duration_minutes'=>'00','wpi_duration_seconds'=>'27','wpi_missing_open'=>'1');
 $initial=screen();
 foreach(M::DISPLAY_OPTIONS as $key=>$option){
-    check(M::read()[$key]===$option['default']&&selected($initial,$key,$option['default']),'Legacy default and read-only markup: '.$key);
+    check(M::read()[$key]===$option['default']&&rendered_selection($initial,$key,$option['default']),'Legacy default and read-only markup: '.$key);
 }
 check($writes===0,'GET read-only');
-check(selected(history_screen(),'range','7d'),'Saved-history screen preserves the seven-day default');
+check(rendered_selection(history_screen(),'range','7d'),'Saved-history screen preserves the seven-day default');
 $history_ranges=M::DISPLAY_OPTIONS['history_range']['choices'];
 check($history_ranges===array_keys(HistoryContract::RANGES)&&$history_ranges===array_keys(M::HISTORY_RANGE_LABELS),'History periods match the existing read contract and labels');
 foreach($history_ranges as $range){
     $previous=M::read();
-    check(selected(screen($base+array('wpi_history_range'=>$range)),'history_range',$range),'Save and render history preference');
+    check(rendered_selection(screen($base+array('wpi_history_range'=>$range)),'history_range',$range),'Save and render history preference');
     $previous['history_range']=$range;
     check(M::read()===$previous,'History preference preserves every other setting');
     $write_count=$writes;
-    check(selected(screen(),'history_range',$range)&&selected(history_screen(),'range',$range),'Fresh settings and history GET read the saved preference');
-    check(selected(history_screen(array('wpi_range'=>'24h')),'range','24h'),'Explicit history period overrides saved choice');
-    check(selected(history_screen(array('wpi_range'=>array('30d'))),'range',$range),'Malformed history period falls back to saved choice');
+    check(rendered_selection(screen(),'history_range',$range)&&rendered_selection(history_screen(),'range',$range),'Fresh settings and history GET read the saved preference');
+    check(rendered_selection(history_screen(array('wpi_range'=>'24h')),'range','24h'),'Explicit history period overrides saved choice');
+    check(rendered_selection(history_screen(array('wpi_range'=>array('30d'))),'range',$range),'Malformed history period falls back to saved choice');
     check($writes===$write_count&&$wpdb->num_queries===0,'Reads do not write preferences or initialize history');
 }
 $before=$stored;
@@ -85,5 +86,5 @@ screen($base+array('wpi_history_range'=>'30d'));
 check($stored===$before&&$writes===$write_count,'Denied capability prevents write');
 $allowed=true;
 screen(array('wpi_settings_action'=>'restore','wpi_settings_nonce'=>'valid','wpi_settings_category'=>'display'));
-check(M::read()===M::defaults()&&selected(history_screen(),'range','7d'),'Restore defaults restores seven-day history view');
+check(M::read()===M::defaults()&&rendered_selection(history_screen(),'range','7d'),'Restore defaults restores seven-day history view');
 echo "PASS: history period settings, readback, query overrides, legacy fallback, validation, authorization and restore.\n";

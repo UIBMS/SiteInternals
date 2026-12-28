@@ -15,7 +15,9 @@ foreach (array('Plugin Name: Site Internals by UIBMS', 'Requires at least: 6.4',
 }
 expect(preg_match('/^[ \t]*\*[ \t]*Version:[ \t]*[0-9]+\.[0-9]+\.[0-9]+[ \t]*$/m', $source) === 1, 'Valid semantic version header');
 // Deliberate direct-access guard check in a separate PHP process.
-$command = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('require ' . var_export($plugin, true) . '; echo "guard_failed";');
+// An isolated runtime launcher may supply its own loader and extensions.
+$phpBinary = getenv('SITE_INTERNALS_TEST_PHP') ?: PHP_BINARY;
+$command = escapeshellarg($phpBinary) . ' -r ' . escapeshellarg('require ' . var_export($plugin, true) . '; echo "guard_failed";');
 $output = array();
 $code = 0;
 exec($command, $output, $code);
@@ -58,6 +60,6 @@ foreach (array('src/Admin/class-menu.php', 'src/Admin/class-dashboard.php', 'src
     $file = dirname($plugin) . '/' . $relative;
     $output = array();
     $code = 0;
-    exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('require ' . var_export($file, true) . '; echo "guard_failed";'), $output, $code);
+    exec(escapeshellarg($phpBinary) . ' -r ' . escapeshellarg('require ' . var_export($file, true) . '; echo "guard_failed";'), $output, $code);
     expect($code === 0 && implode('', $output) === '', 'Direct-access guard: ' . $relative);
 }

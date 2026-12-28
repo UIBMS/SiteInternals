@@ -372,7 +372,7 @@ final class Frontend {
 				if ( is_int( $n ) && $n >= 0 ) {
 					$bytes = $n;
 					if ( $n <= self::GZIP_LIMIT && function_exists( 'gzencode' ) ) {
-						// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local bounded read strictly inside verified WP root for gzip estimate only.
+						// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded local read inside a verified WP root; a file may disappear or become unreadable after the checks above. False means unavailable, never expose the host path in output.
 						$contents = @file_get_contents( $file, false, null, 0, self::GZIP_LIMIT + 1 );
 						if ( is_string( $contents ) && strlen( $contents ) <= self::GZIP_LIMIT ) {
 							$gzip_bytes = self::gzip_size( $contents );
@@ -501,15 +501,15 @@ final class Frontend {
 		if ( strlen( $body ) > self::BODY_LIMIT ) {
 			return array( 'error' => 'limit' );
 		}
-		$parse_start                = microtime( true );
-		$result                     = self::parse( $body, $url );
-		$parse_ms                   = (int) round( ( microtime( true ) - $parse_start ) * 1000 );
-		$result['html_bytes']       = strlen( $body );
-		$result['html_gzip_bytes']  = self::gzip_size( $body );
-		$result['ttfb_ms']          = $ttfb_ms;
-		$result['parse_ms']         = $parse_ms;
-		$result['request_ms']       = (int) round( ( microtime( true ) - $start ) * 1000 );
-		$result['headers']          = self::response_headers( $response );
+		$parse_start               = microtime( true );
+		$result                    = self::parse( $body, $url );
+		$parse_ms                  = (int) round( ( microtime( true ) - $parse_start ) * 1000 );
+		$result['html_bytes']      = strlen( $body );
+		$result['html_gzip_bytes'] = self::gzip_size( $body );
+		$result['ttfb_ms']         = $ttfb_ms;
+		$result['parse_ms']        = $parse_ms;
+		$result['request_ms']      = (int) round( ( microtime( true ) - $start ) * 1000 );
+		$result['headers']         = self::response_headers( $response );
 		return $result;
 	}
 
@@ -823,28 +823,28 @@ final class Frontend {
 		if ( false === $nodes ) {
 			return array( 'error' => 'parser' );
 		}
-		$rows            = array();
-		$seen            = array();
-		$duplicates      = 0;
-		$inline          = 0;
-		$inline_gzip     = 0;
-		$known           = 0;
-		$known_gzip      = 0;
-		$unknown         = 0;
-		$script_count    = 0;
-		$style_count     = 0;
-		$data_count      = 0;
-		$delayed_count   = 0;
-		$blocking_count  = 0;
-		$mixed_content   = 0;
-		$missing_local   = 0;
-		$jquery_seen     = false;
-		$jquery_delayed  = false;
-		$jquery_risk     = false;
-		$is_https_page   = 0 === stripos( $url, 'https://' );
-		$origins         = array();
-		$owners          = array();
-		$has_base        = $doc->getElementsByTagName( 'base' )->length > 0;
+		$rows           = array();
+		$seen           = array();
+		$duplicates     = 0;
+		$inline         = 0;
+		$inline_gzip    = 0;
+		$known          = 0;
+		$known_gzip     = 0;
+		$unknown        = 0;
+		$script_count   = 0;
+		$style_count    = 0;
+		$data_count     = 0;
+		$delayed_count  = 0;
+		$blocking_count = 0;
+		$mixed_content  = 0;
+		$missing_local  = 0;
+		$jquery_seen    = false;
+		$jquery_delayed = false;
+		$jquery_risk    = false;
+		$is_https_page  = 0 === stripos( $url, 'https://' );
+		$origins        = array();
+		$owners         = array();
+		$has_base       = $doc->getElementsByTagName( 'base' )->length > 0;
 
 		foreach ( $nodes as $node ) {
 			if ( ! $node instanceof \DOMElement || count( $rows ) >= self::ROW_LIMIT ) {
@@ -983,10 +983,10 @@ final class Frontend {
 			}
 
 			if ( 'inline' === $asset['source'] ) {
-				$asset['identity'] = self::inline_identity( $node, 'stylesheet' === $kind ? 'stylesheet' : 'script', $handle );
-				$raw_text          = (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-				$preview_str       = function_exists( 'mb_strcut' ) ? mb_strcut( $raw_text, 0, self::PREVIEW_LIMIT, 'UTF-8' ) : substr( $raw_text, 0, self::PREVIEW_LIMIT );
-				$asset['preview']  = trim( $preview_str );
+				$asset['identity']          = self::inline_identity( $node, 'stylesheet' === $kind ? 'stylesheet' : 'script', $handle );
+				$raw_text                   = (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				$preview_str                = function_exists( 'mb_strcut' ) ? mb_strcut( $raw_text, 0, self::PREVIEW_LIMIT, 'UTF-8' ) : substr( $raw_text, 0, self::PREVIEW_LIMIT );
+				$asset['preview']           = trim( $preview_str );
 				$asset['preview_truncated'] = strlen( $raw_text ) > self::PREVIEW_LIMIT;
 				$asset['preview_lang']      = 'stylesheet' === $kind ? 'css' : ( 'data' === $kind ? 'json' : 'js' );
 			}
@@ -1008,7 +1008,8 @@ final class Frontend {
 		uasort(
 			$owners,
 			static function ( $a, $b ) {
-				return ( $b['bytes'] <=> $a['bytes'] ) ?: ( $b['count'] <=> $a['count'] );
+				$by_bytes = $b['bytes'] <=> $a['bytes'];
+				return 0 !== $by_bytes ? $by_bytes : ( $b['count'] <=> $a['count'] );
 			}
 		);
 

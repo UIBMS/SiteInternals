@@ -221,7 +221,7 @@ $appendOne=function(array $finding)use($db,$file){
 };
 proof($appendOne($rows[0])==='ready','Synthetic first checkpoint failed');
 $before=$job();$prefix=file_get_contents($sourcePath);
-proof(chmod($sourcePath,0444),'Cannot make disposable source read-only');
+proof(chmod($sourcePath,0400),'Cannot make disposable source read-only');
 clearstatcache(true,$sourcePath);
 try{
     $probe=@fopen($sourcePath,'r+b');

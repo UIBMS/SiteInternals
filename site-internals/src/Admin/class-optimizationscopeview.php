@@ -55,8 +55,8 @@ final class OptimizationScopeView {
 	 */
 	public static function render( string $prefix, array $config, bool $core = false ): void {
 		$legacy = ! isset( $config['scope'] ) && $config['page'] > 0;
-		$scope = $config['scope'] ?? Scope::definition( $legacy ? 'legacy' : ( $core ? 'global' : '' ) );
-		$rows  = OptimizationResources::pages();
+		$scope  = $config['scope'] ?? Scope::definition( $legacy ? 'legacy' : ( $core ? 'global' : '' ) );
+		$rows   = OptimizationResources::pages();
 		foreach ( array_merge( Scope::ids( $scope['include'] ) ?? array(), Scope::ids( $scope['exclude'] ) ?? array() ) as $id ) {
 			if ( ! in_array( (string) $id, array_column( $rows, 'value' ), true ) ) {
 				$post = Settings::page( $id );
