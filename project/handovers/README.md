@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-28 | COM-PRO planning | [Proposed Free/Pro packaging and commercial product roadmap](COM-PRO-ROADMAP-2026-12-28.md) |
 | 2026-12-28 | ABOUT-03 | [Original license disclosures and diagnostic footer correction, v0.0.198](ABOUT-03-2026-12-28.md) |
 | 2026-12-28 | ABOUT-02 | [Navigation dropdown overlap correction, v0.0.197](ABOUT-02-2026-12-28.md) |
 | 2026-12-28 | ABOUT-01 | [About page and third-party licensing disclosures, v0.0.196](ABOUT-01-2026-12-28.md) |
