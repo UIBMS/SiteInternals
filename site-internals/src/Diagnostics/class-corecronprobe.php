@@ -7,6 +7,8 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Modules\State as ModuleState;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once dirname( __DIR__ ) . '/Modules/class-state.php';
@@ -144,6 +146,10 @@ final class CoreCronProbe {
 			global $wpdb;
 			return ( new CoreReportStore( $wpdb, true ) )->exclusive(
 				static function ( CoreReportStore $store ) {
+					ModuleState::refresh();
+					if ( ! ModuleState::allows( 'job', self::HOOK ) ) {
+						return 'restricted';
+					}
 					$old = $store->get( 'cron_test' );
 					$now = time();
 					if ( null === $old && $store->cron_slot_exists() ) {
@@ -215,6 +221,32 @@ final class CoreCronProbe {
 			return 'restricted';}
 	}
 	/**
+	 * Cancel the recorded probe without deleting the slot or creating a table.
+	 *
+	 * @return bool
+	 */
+	public static function suspend(): bool {
+		global $wpdb;
+		return 'saved' === ( new CoreReportStore( $wpdb, true ) )->exclusive(
+			static function ( CoreReportStore $store ): string {
+				$r = $store->get( 'cron_test' );
+				if ( null === $r && ! $store->cron_slot_exists() ) {
+					return 'saved';
+				}
+				if ( ! self::valid( $r ) || ! self::remove( $r ) ) {
+					return 'restricted';
+				}
+				if ( 'pending' === $r['state'] ) {
+					$r['state'] = 'cancelled';
+					$store->put( 'cron_test', $r );
+				}
+				return 'saved';
+			},
+			true
+		);
+	}
+
+	/**
 	 * Native callback only; no actor/account identities, payloads, or output.
 	 *
 	 * @param mixed $id Id.
@@ -233,6 +265,10 @@ final class CoreCronProbe {
 			}
 			$store->exclusive(
 				static function ( CoreReportStore $locked ) use ( $id ) {
+					ModuleState::refresh();
+					if ( ! ModuleState::allows( 'job', self::HOOK ) ) {
+						return 'restricted';
+					}
 					$r   = $locked->get( 'cron_test' );
 					$now = time();
 					if ( ! self::valid( $r ) || $r['id'] !== $id || 'pending' !== $r['state'] || $now < $r['scheduled_at'] ) {

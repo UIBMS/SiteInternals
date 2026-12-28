@@ -24,6 +24,7 @@ function is_multisite() { return $GLOBALS['multi']; }
 function is_network_admin() { return $GLOBALS['network']; }
 function is_user_admin() { return $GLOBALS['user']; }
 function ms_is_switched() { return $GLOBALS['switched']; }
+function wp_cache_delete( $key, $group ) {}
 function get_option( $key, $default ) {
 	verify_registry( State::OPTION === $key, 'Unexpected read' );
 	return $GLOBALS['options'][ $GLOBALS['site'] ] ?? $default;
@@ -69,24 +70,24 @@ foreach ( $map as $surface => $entries ) {
 }
 verify_registry( ! State::observe( 'view', 'missing' ) && ! State::observe( 'invalid', 'core' ), 'Unknown keys' );
 verify_registry( array( 'available' ) === array_values( array_unique( Registry::snapshot( State::read(), false ) ) ), 'All providers resolve without cycles' );
-verify_registry( State::save( array() ) && 0 === $writes, 'No initialization write' );
+verify_registry( State::persist( array() ) && 0 === $writes, 'No initialization write' );
 foreach ( array( array( 'shell' ), array( 'x' ), array( 'php', 'php' ), array( 1 ), array( array() ), array( 'bad' => 'php' ) ) as $bad ) {
-	verify_registry( ! State::save( $bad ), 'Reject invalid choice' );
+	verify_registry( ! State::persist( $bad ), 'Reject invalid choice' );
 }
 $admin = false;
-verify_registry( ! State::save( array( 'php' ) ), 'Capability' );
+verify_registry( ! State::persist( array( 'php' ) ), 'Capability' );
 $admin = true;
 $network = true;
-verify_registry( ! State::save( array( 'core' ) ), 'Network admin' );
+verify_registry( ! State::persist( array( 'core' ) ), 'Network admin' );
 $network = false;
 $user = true;
-verify_registry( ! State::save( array( 'core' ) ), 'User admin' );
+verify_registry( ! State::persist( array( 'core' ) ), 'User admin' );
 $user = false;
 $multi = $switched = true;
-verify_registry( ! State::save( array( 'core' ) ) && 0 === $writes, 'Switched blog' );
+verify_registry( ! State::persist( array( 'core' ) ) && 0 === $writes, 'Switched blog' );
 $multi = $switched = false;
-verify_registry( State::save( array( 'plugins', 'database', 'php' ) ), 'Write' );
-verify_registry( State::save( array( 'php', 'database', 'plugins' ) ) && 1 === $writes, 'Idempotence' );
+verify_registry( State::persist( array( 'plugins', 'database', 'php' ) ), 'Write' );
+verify_registry( State::persist( array( 'php', 'database', 'plugins' ) ) && 1 === $writes, 'Idempotence' );
 foreach ( array( 'inspector', 'maintenance', 'monitoring' ) as $id ) {
 	verify_registry( 'dependency' === Registry::snapshot( State::read(), false )[ $id ], $id );
 }
@@ -97,16 +98,16 @@ $multi = true;
 verify_registry( 'available' === State::observe( 'header', 'HTTP_X_WPI_PHP_REPORT' )['monitoring'] && 'unsupported' === State::observe( 'runtime', 'php_passive' )['monitoring'], 'Live versus passive PHP' );
 verify_registry( 'available' === ScreenRoutes::observe_modules( 'plugins' )['plugins'] && 'unsupported' === State::observe( 'plugin', 'activate' )['plugins'], 'Inventory versus mutation' );
 verify_registry( array() === State::read() && 'unsupported' === State::observe( 'view', 'security' )['security'], 'Site isolation and scope' );
-verify_registry( State::save( array( 'history' ) ), 'Local multisite preference' );
+verify_registry( State::persist( array( 'history' ) ), 'Local multisite preference' );
 $site = 1;
 $multi = false;
 $fail = true;
-verify_registry( ! State::save( array() ), 'Failed write readback' );
+verify_registry( ! State::persist( array() ), 'Failed write readback' );
 $fail = false;
-verify_registry( State::save( array() ) && 'available' === State::observe( 'action', 'wpi_plugin_inspect' )['inspector'], 'Re-enable dependencies' );
+verify_registry( State::persist( array() ) && 'available' === State::observe( 'action', 'wpi_plugin_inspect' )['inspector'], 'Re-enable dependencies' );
 foreach ( array( 'bad', array( 'schema' => 2, 'disabled' => array() ), array( 'schema' => 1, 'disabled' => array( 'shell' ) ) ) as $bad ) {
 	$options[1] = $bad;
-	verify_registry( null === State::read() && ! State::save( array() ) && $options[1] === $bad, 'No implicit repair' );
+	verify_registry( null === State::read() && ! State::persist( array() ) && $options[1] === $bad, 'No implicit repair' );
 	verify_registry( 'invalid' === State::observe( 'view', 'core' )['core'] && 'available' === State::observe( 'view', 'settings' )['shell'], 'Preserve shell' );
 }
 verify_registry( false !== strpos( file_get_contents( $plugin . 'src/Privacy/class-uninstall.php' ), "'" . State::OPTION . "'" ), 'Uninstall ownership' );

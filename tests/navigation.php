@@ -19,6 +19,11 @@ expectNav(Nav::view(array('page'=>'wp-internals','wpi_view'=>'about'))==='about'
 expectNav(Nav::view(array('page'=>'wp-internals','wpi_select'=>array('fixture')))==='overview','Repeated GET fields');
 foreach(array(array('page'=>'plugins'),array('page'=>'wp-internals','action'=>'delete'),array('page'=>'wp-internals','wpi_view'=>array('core')),array('page'=>'wp-internals','wpi_view'=>'unknown')) as $q)expectNav(Nav::view($q)===null,'Reject non-native route');
 expectNav(Nav::direct_post('settings',array('wpi_settings_action'=>'save'))&&!Nav::direct_post('overview',array('wpi_settings_action'=>'save')),'Exact native direct POST route');
+$module_post = array( 'wpi_settings_action' => 'module_transition' );
+$_GET['wpi_settings_category'] = 'modules';
+expectNav( Nav::direct_post( 'settings', $module_post ) && ! Nav::direct_post( 'overview', $module_post ), 'Modules form must target Settings → Modules' );
+$_GET['wpi_settings_category'] = 'display';
+expectNav( ! Nav::direct_post( 'settings', $module_post ), 'Reject cross-category module mutation' );
 $allowed=true;$count=0;
 $_SERVER['HTTP_X_WPI_NAVIGATION']='1';$_SERVER['HTTP_X_WPI_NAV_NONCE']='fixture';$_SERVER['REQUEST_METHOD']='GET';$_GET=array('page'=>'wp-internals','wpi_view'=>'core');
 $render=static function()use(&$count){++$count;echo '<div id="wpi-dashboard">Fixture</div>';};

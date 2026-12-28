@@ -1090,6 +1090,7 @@ endif;
 			'health'         => array( 'findings', 'report' ),
 			'settings'       => array( 'about' ),
 		);
+		$navigation_groups = ModuleAccess::navigation_groups( $navigation_groups );
 		$requested         = RequestInput::get( 'wpi_view', 'overview' );
 		$active            = ScreenRoutes::active( $requested );
 		$storage           = $view['storage'];
@@ -1330,21 +1331,15 @@ else :
 					);
 					?>
 					<?php
+				elseif ( 'database' === $active ) :
+					require_once __DIR__ . '/class-databaseredesignview.php';
+					DatabaseRedesignView::render( $groups['database'] );
+					?>
+					<?php
 				elseif ( isset( $modules[ $active ] ) ) :
 					$module = $modules[ $active ];
 					?>
 					<section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon( $active ); ?></span><div><h2><?php echo esc_html( $module['title'] ); ?></h2><p><?php echo esc_html( $module['intro'] ); ?></p></div></div><?php self::form( $active, $module['action'] ); ?></section>
-					<?php
-					if ( 'database' === $active ) {
-						require_once __DIR__ . '/class-databasetaskmanager.php';
-						DatabaseTaskManager::render();
-					}
-					if ( 'database' === $active && ModuleAccess::allows( 'section', 'database.maintenance' ) ) {
-						require_once __DIR__ . '/class-databasemaintenanceview.php';
-						DatabaseMaintenanceView::render();
-						require_once __DIR__ . '/class-autoloadview.php';
-						AutoloadView::render( $groups['database'] );}
-					?>
 					<?php
 					self::diagnostic_summary( $groups[ $active ] );
 					self::diagnostic_workspace( $groups[ $active ], __( 'Latest findings', 'site-internals' ), __( 'Run the check above to start reviewing this area.', 'site-internals' ) );

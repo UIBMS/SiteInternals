@@ -21,6 +21,7 @@ function proof($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 final class FixtureDb {
     public $prefix='wp_fixture_',$last_error='';
     private $conn;
+    public $failWorkCleanup=false;
     function __construct(int $port){
         mysqli_report(MYSQLI_REPORT_OFF);
         $this->conn=new mysqli('127.0.0.1','root','',DB_NAME,$port);
@@ -38,6 +39,10 @@ final class FixtureDb {
         proof($i===count($a),'placeholder mismatch');return $out;
     }
     function query($sql){
+        if($this->failWorkCleanup && strpos($sql,'DELETE FROM `wp_fixture_uibms_wpi_inspect_work`')===0 && strpos($sql,'kind=1')!==false){
+            $this->last_error='Fixture cleanup failure';
+            return false;
+        }
         $r=$this->conn->query($sql);$this->last_error=$this->conn->error;
         if($r===false)return false;if($r instanceof mysqli_result){$n=$r->num_rows;$r->free();return $n;}return $this->conn->affected_rows;
     }
@@ -80,6 +85,7 @@ $path=function(array $j)use($scope,$key){
 };
 $first=$finish($run('start'));$previous=$score();$j=$job();$p=$path($j);
 proof($first['report']['retained']&&$first['report']['total']>5&&is_file($p),'Expected retained JSONL and multiple pages: '.json_encode($first));
+proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===0,'Completed scan retained work rows');
 proof(filesize($p)===$j['report_bytes']&&count(glob(dirname($p).'/*.jsonl'))===1,'Expected one committed report file');
 proof(strpos(str_replace('\\','/',$p),rtrim(str_replace('\\','/',realpath(ABSPATH)),'/').'/')!==0,'Public report');
 $lines=file($p,FILE_IGNORE_NEW_LINES);proof(count($lines)===$first['report']['total'],'JSONL totals mismatch');
@@ -115,10 +121,19 @@ $r=$run('start');$next=$job();$p2=$path($next);
 proof(is_file($p)&&is_file($p2)&&$score()===$previous,'Previous report replaced before scan finished');
 proof($run('saved')['report']['findings']===$first['report']['findings'],'Prior report unavailable while scanning');
 file_put_contents($p2,"uncommitted tail\n",FILE_APPEND);
+$r=$verify($r);
+$pending=(int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work");
+proof($pending>0&&$run('saved')['report']['retained']&&(int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===$pending,'Reading the prior report deleted active work');
+$db->failWorkCleanup=true;
 $r=$finish($r);
 proof($r['report']['retained']&&$r['report']['findings']===$first['report']['findings']&&!is_file($p)&&is_file($p2),'Atomic replacement or uncommitted tail recovery failed');
 proof(file($p2,FILE_IGNORE_NEW_LINES)===$lines,'Uncommitted bytes were not removed');
 proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work WHERE kind=2")===0,'Findings stored in SQL');
+proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")>0,'Expected work rows after simulated post-commit cleanup failure');
+$committedScore=$score();
+$db->failWorkCleanup=false;
+proof($run('saved')['report']['retained']&&$score()===$committedScore&&(int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===0,'Saved-report retry did not clear work and preserve the score');
+echo "PASS: post-commit work cleanup recovers without changing saved grades or report access.\n";
 echo "PASS: preserved previous report until successful replacement; interrupted tail removed; zero MySQL finding rows.\n";
 $prior=$score();$r=$verify($run('start'));$bad=$path($job());unlink($bad);
 proof($score()===$prior&&is_file($p2),'Old report lost before completion');
@@ -172,8 +187,13 @@ $allowed=false;proof((new ParallelInspectionStore($db))->reset_ratings()==='rest
 $active=$run('start');$beforeBusy=$score();
 proof($active['code']==='ready'&&(new ParallelInspectionStore($db))->reset_ratings()==='busy'&&$score()===$beforeBusy&&is_file($otherPath),'Active inspection reset guard failed');
 proof($run('cancel',$active['job']['token'],$active['job']['generation'])['code']==='cancelled','Could not cancel isolated fixture claim');
+// Production files can share this site-owned table with older report slots.
+$legacyExtra = str_repeat('a',32);
+$legacyPayload = '{"retained":true}';
+proof($db->query($db->prepare("INSERT INTO wp_fixture_uibms_wpi_inspect (report_key,payload,updated_at) VALUES (%s,%s,%s)",$legacyExtra,$legacyPayload,'2026-12-01 00:00:00'))===1,'Could not seed an unrelated legacy slot');
 $reset=(new ParallelInspectionStore($db))->reset_ratings();
 proof($reset==='reset','Explicit isolated reset did not clean up JSONL reports: '.$reset);
+proof($db->get_var($db->prepare("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key=%s",$legacyExtra))===$legacyPayload,'Reset deleted or changed an unrelated legacy slot');
 proof(is_file($blocked)&&file_get_contents($blocked)==='fixture'&&file_get_contents($rootCollision)==='unrelated fixture root','Unrelated candidate collision modified');
 unlink($blocked);unlink($rootCollision);
 proof(!file_exists($otherPath)&&!file_exists($partialPath),'Completed JSONL report survived reset');
@@ -185,7 +205,10 @@ $next=$finish($run('start'));$nextPath=$path($job());
 proof($next['report']['retained']&&is_file($nextPath),'New inspection did not work after reset');
 // A malformed entry at an actual report filename must never be traversed or deleted.
 $unsafe=dirname($nextPath).'/report-'.str_repeat('f',64).'.jsonl';mkdir($unsafe);
-proof((new ParallelInspectionStore($db))->reset_ratings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
+$pendingReset = new ParallelInspectionStore($db);
+proof($pendingReset->reset_ratings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
+proof($pendingReset->reset_blocker()==='reports','Partial reset did not report the failed stage');
+proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===0,'Private report failure stranded traversal rows');
 proof($run('start')['code']==='reset_pending','Incomplete verified cleanup did not retain reset gate');
 rmdir($unsafe);
 proof((new ParallelInspectionStore($db))->reset_ratings()==='reset'&&(new ParallelInspectionStore($db))->reset_ratings()==='reset','Interrupted or repeated reset failed');

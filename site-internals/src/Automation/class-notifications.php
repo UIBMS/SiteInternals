@@ -104,12 +104,16 @@ final class Notifications {
 	/**
 	 * Suppress.
 	 *
-	 * @param Store $store Store.
+	 * @param Store      $store    Store.
+	 * @param array|null $profiles Affected producers, or null for all.
 	 */
-	public static function suppress( Store $store ): void {
+	public static function suppress( Store $store, ?array $profiles = null ): void {
 		$pending = array();
 		$claimed = array();
 		foreach ( $store->inbox() as $r ) {
+			if ( null !== $profiles && ! in_array( $r['profile'], $profiles, true ) ) {
+				continue;
+			}
 			if ( 'pending' === $r['delivery'] ) {
 				$pending[] = $r['id'];
 			}

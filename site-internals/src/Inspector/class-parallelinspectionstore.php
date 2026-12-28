@@ -119,6 +119,20 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 	 * @var mixed
 	 */
 	private $report_location = null;
+	/**
+	 * First failed reset cleanup stage, expressed without filesystem paths.
+	 *
+	 * @var string
+	 */
+	private $reset_blocker = '';
+
+	/**
+	 * Token whose traversal rows can be discarded once the transaction commits.
+	 *
+	 * @var string|null
+	 */
+	private $completed_work_token;
+
 	private const GATE       = '0000000000000000000000000000000000000000000000000000000000000000';
 	private const READY      = '{"state":"ready"}';
 	private const PENDING    = '{"state":"reset_pending"}';
@@ -355,6 +369,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 				return null;
 			}
 		}
+		$this->completed_work_token = $ref['token'];
 		unset( $score['report_ref'] );
 		return array(
 			'token'            => $ref['token'],
@@ -771,6 +786,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		if ( self::GATE === $this->key || ! $this->allowed() ) {
 			return 'storage_permission';
 		}
+		$this->completed_work_token = null;
 		$previous    = $this->db->suppress_errors( true );
 		$locked      = false;
 		$transaction = false;
@@ -801,6 +817,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 					$this->spool = null;}
 				$this->prune_jsonl( array( $this->job['token'] ) );
 			}
+			if ( null !== $this->completed_work_token ) {
+				$this->retire_completed_work( $this->completed_work_token );
+			}
 			return $result;
 		} catch ( \Throwable $e ) {
 			if ( $transaction ) {
@@ -814,6 +833,32 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			}$this->db->suppress_errors( $previous );
 			}
 	}
+	/**
+	 * Remove only the published job's traversal metadata after the grade and
+	 * report reference commit. A later saved-report request can retry cleanup.
+	 *
+	 * @param string $token Completed job token.
+	 */
+	private function retire_completed_work( string $token ): void {
+		$deadline = microtime( true ) + 0.15;
+		try {
+			do {
+				$this->guard();
+				$count = $this->query(
+					$this->db->prepare(
+						"DELETE FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token=%s AND kind=1 AND IS_USED_LOCK(%s)=CONNECTION_ID() ORDER BY row_id LIMIT 1000",
+						$this->key,
+						$token,
+						$this->lock
+					)
+				);
+			} while ( 1000 === $count && microtime( true ) < $deadline );
+		} catch ( \Throwable $error ) {
+			// The committed grade and report remain available if cleanup is interrupted.
+			unset( $error );
+		}
+	}
+
 	/**
 	 * Read.
 	 *
@@ -830,6 +875,10 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		$this->completed_report = false;
 		if ( null !== $this->job && ! hash_equals( $this->key, hash( 'sha256', $this->job['file'] ) ) ) {
 			throw new InspectionStorageFailure( 'storage_session' );
+		}
+		if ( ( $this->job['state'] ?? null ) === 'incomplete' && $this->job['phase'] === 'done' &&
+			isset( $this->job['assessment'] ) && $this->jsonl_job( $this->job ) ) {
+			$this->completed_work_token = $this->job['token'];
 		}
 		return $this->job;
 	}
@@ -960,6 +1009,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		$this->guard();
 		$this->query( $this->db->prepare( "INSERT INTO \x60{$this->sessions}\x60 (plugin_key,payload) SELECT %s,%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE payload=VALUES(payload)", $this->key, $payload, $this->lock ) );
 		$this->confirmed_hash( $payload, $this->scalar( $this->db->prepare( "SELECT SHA2(payload,256) FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s", $this->key ) ), 'storage_session' );
+		if ( $finished && $this->jsonl_job( $job ) ) {
+			$this->completed_work_token = $job['token'];
+		}
 		$this->job = $job;
 	}
 
@@ -970,6 +1022,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 	 * @return string
 	 */
 	public function reset_ratings(): string {
+		$this->reset_blocker = '';
 		if ( self::GATE !== $this->key || ! $this->allowed() ) {
 			return 'restricted';
 		}
@@ -1007,6 +1060,11 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 				$this->query( $this->db->prepare( "UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()", self::PENDING, self::GATE, $this->lock ) );
 				$this->query( $this->db->prepare( "UPDATE \x60{$this->scores}\x60 SET payload=%s,updated_at=%s WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()", '[]', gmdate( 'Y-m-d H:i:s' ), 'quality_index', $this->lock ) );
 			}
+			// Phase one holds the exclusive reset gate and has excluded live leases.
+			// Commit disposal of internal traversal rows with the pending marker,
+			// even if a separate report or cache path needs attention afterward.
+			$this->guard();
+			$this->query( $this->db->prepare( "DELETE FROM \x60{$this->table}\x60 WHERE IS_USED_LOCK(%s)=CONNECTION_ID()", $this->lock ) );
 			$this->commit();
 			$transaction = false;
 			$invalidated = true;
@@ -1014,10 +1072,13 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			// No new plugin batch can begin while the new gate is pending.
 			$clean = true;
 			try {
-				if ( ( new NativeProgressiveStore( $this->db ) )->reset_ratings() !== 'reset' ) {
+				$legacy_result = ( new NativeProgressiveStore( $this->db ) )->reset_ratings();
+				if ( 'reset' !== $legacy_result ) {
+					$this->reset_blocker = 'legacy';
 					$clean = false;
 				}
 			} catch ( \Throwable $e ) {
+				$this->reset_blocker = 'legacy';
 				$clean = false;}
 				$this->guard();
 				$transaction = true;
@@ -1057,11 +1118,14 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 								( new InspectionAnalysisCache( $dir, '' ) )->clear();
 							}
 						} catch ( \Throwable $e ) {
+							$this->reset_blocker = '' === $this->reset_blocker ? 'scratch' : $this->reset_blocker;
 							$clean = false;}
 					}
 				}
 			} catch ( \Throwable $e ) {
-				$clean = false;}
+				$this->reset_blocker = '' === $this->reset_blocker ? 'scratch' : $this->reset_blocker;
+				$clean = false;
+			}
 				$seen = array();
 			foreach ( InspectionReportStorage::LOCATIONS as $location ) {
 				$this->guard();
@@ -1085,17 +1149,20 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 											InspectionJsonlReport::cleanup( $dir, array(), true );
 								}
 							} catch ( \Throwable $e ) {
-								$clean = false;}
+								$this->reset_blocker = '' === $this->reset_blocker ? 'reports' : $this->reset_blocker;
+								$clean = false;
+							}
 						}
 					}
 				} catch ( \Throwable $e ) {
-					$clean = false;}
+					$this->reset_blocker = '' === $this->reset_blocker ? 'reports' : $this->reset_blocker;
+					$clean = false;
+				}
 			}
 			if ( ! $clean ) {
 				throw new \RuntimeException( 'Private reset incomplete' );
 			}
 				$this->guard();
-				$this->query( $this->db->prepare( "DELETE FROM \x60{$this->table}\x60 WHERE IS_USED_LOCK(%s)=CONNECTION_ID()", $this->lock ) );
 				$this->query( $this->db->prepare( "DELETE FROM \x60{$this->sessions}\x60 WHERE plugin_key<>%s AND IS_USED_LOCK(%s)=CONNECTION_ID()", self::GATE, $this->lock ) );
 				$this->query( $this->db->prepare( "UPDATE \x60{$this->sessions}\x60 SET payload=%s WHERE plugin_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()", self::READY, self::GATE, $this->lock ) );
 				$this->commit();
@@ -1104,11 +1171,25 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		} catch ( \Throwable $e ) {
 			if ( $transaction ) {
 				$this->rollback();
-			}return $invalidated ? 'partial' : ( $e instanceof InspectionStorageFailure ? $e->reason() : 'inspection_internal' );} finally {
+			}
+			if ( $invalidated && '' === $this->reset_blocker ) {
+				$this->reset_blocker = 'finalize';
+			}
+			return $invalidated ? 'partial' : ( $e instanceof InspectionStorageFailure ? $e->reason() : 'inspection_internal' );
+		} finally {
 			if ( $locked ) {
 				$this->release();
 			}$this->db->suppress_errors( $previous );}
 	}
+	/**
+	 * Return the failure stage for a partial reset receipt.
+	 *
+	 * @return string
+	 */
+	public function reset_blocker(): string {
+		return $this->reset_blocker;
+	}
+
 	/**
 	 * Payload.
 	 *

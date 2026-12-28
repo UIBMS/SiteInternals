@@ -137,19 +137,22 @@ private static function policies( string $title, string $desc, array $rows, stri
 	 * Render.
 	 */
 public static function render(): void {
-	$allowed     = Settings::infrastructure_allowed();
+	$allowed     = current_user_can( 'manage_options' );
+	$infra       = Settings::infrastructure_allowed() && ModuleAccess::allows( 'section', 'settings.monitoring' );
 	$prefs       = MonitoringPreferences::defaults();
 	$notice      = '';
-	$section     = RequestInput::post( 'wpi_settings_category', RequestInput::get( 'wpi_settings_category', 'monitoring' ) );
+	$section     = RequestInput::post( 'wpi_settings_category', RequestInput::get( 'wpi_settings_category', $infra ? 'monitoring' : 'display' ) );
 	$cache_prefs = CacheServices::defaults();
 	$test        = array();
 	if ( ! is_string( $section ) || ! isset( self::SECTIONS[ $section ] ) ) {
 		$section = 'monitoring';
 	}
 	if ( $allowed ) {
-		$prefs       = MonitoringPreferences::read();
-		$cache_prefs = CacheServices::preferences();
-		$action      = RequestInput::post( 'wpi_settings_action', '' );
+		$prefs = MonitoringPreferences::read();
+		if ( $infra ) {
+			$cache_prefs = CacheServices::preferences();
+		}
+		$action = RequestInput::post( 'wpi_settings_action', '' );
 		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && in_array( $action, array( 'save', 'restore' ), true ) ) {
 			if ( ! RequestInput::check_post_nonce( 'wpi_infrastructure_settings', 'wpi_settings_nonce' ) ) {
 				return;
@@ -170,16 +173,24 @@ public static function render(): void {
 			$ok      = \UIBMS\WPInternals\Privacy\Preferences::save_request();
 			$notice  = $ok ? __( 'Privacy preferences saved.', 'site-internals' ) : __( 'Privacy preferences could not be saved.', 'site-internals' );
 		}
-		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && 'save_php_passive' === $action ) {
+		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && $infra && 'save_php_passive' === $action ) {
 			if ( ! RequestInput::check_post_nonce( 'wpi_infrastructure_settings', 'wpi_settings_nonce' ) ) {
 				return;
 			}
 			require_once dirname( __DIR__ ) . '/Monitoring/class-phpstats.php';
 			$section = 'monitoring';
-			$ok      = \UIBMS\WPInternals\Monitoring\PhpStats::configure( RequestInput::post( 'wpi_php_passive_rate' ) );
-			$notice  = $ok ? 'PHP collection preference saved.' : 'PHP collection preference could not be saved.';
+			require_once dirname( __DIR__ ) . '/Modules/class-lifecycle.php';
+			$rate   = RequestInput::post( 'wpi_php_passive_rate' );
+			$ok     = \UIBMS\WPInternals\Modules\Lifecycle::write_if_available(
+				'post',
+				'settings.save_php_passive',
+				static function () use ( $rate ): bool {
+					return \UIBMS\WPInternals\Monitoring\PhpStats::configure( $rate );
+				}
+			);
+			$notice = $ok ? 'PHP collection preference saved.' : 'PHP collection preference could not be saved.';
 		}
-		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && in_array( $action, array( 'save_cache', 'test_redis', 'test_memcached' ), true ) ) {
+		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && $infra && in_array( $action, array( 'save_cache', 'test_redis', 'test_memcached' ), true ) ) {
 			if ( ! RequestInput::check_post_nonce( 'wpi_infrastructure_settings', 'wpi_settings_nonce' ) ) {
 				return;
 			}
@@ -214,14 +225,24 @@ public static function render(): void {
 	 * @param array  $test Test.
 	 */
 public static function workspace( array $prefs, string $section = 'monitoring', bool $allowed = true, string $notice = '', array $cache_prefs = array(), array $test = array() ): void {
-	$prefs = MonitoringPreferences::normalize( $prefs );
-	Settings::header( $allowed );
+	$prefs    = MonitoringPreferences::normalize( $prefs );
+	$infra    = $allowed && Settings::infrastructure_allowed() && ModuleAccess::allows( 'section', 'settings.monitoring' );
+	$sections = $infra ? self::SECTIONS : array_intersect_key(
+		self::SECTIONS,
+		array(
+			'display' => true,
+			'privacy' => true,
+		)
+	);
+	$section  = isset( $sections[ $section ] ) ? $section : 'display';
+	Settings::header( $infra );
 	if ( ! $allowed ) :
 		?>
 		<div class="wpi-infra-layout"><nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
 		<?php
 		Settings::category_link( 'inspector' );
 		Settings::category_link( 'automation' );
+		Settings::category_link( 'modules' );
 		?>
 </nav><div class="wpi-infra-panes"><section class="panel"><h3><?php self::e( __( 'Infrastructure settings are restricted', 'site-internals' ) ); ?></h3><p><?php self::e( __( 'Site Health permission and, on multisite, super-administrator access are required.', 'site-internals' ) ); ?></p></section></div></div>
 		<?php
@@ -241,7 +262,7 @@ endif;
 ><?php self::e( TextCatalog::get( $notice ) ); ?></p><?php endif; ?>
 		<fieldset class="wpi-infra-settings-workspace"><legend class="wpi-infra-sr"><?php self::e( __( 'Choose a settings category', 'site-internals' ) ); ?></legend>
 		<?php
-		foreach ( self::SECTIONS as $id => $row ) :
+		foreach ( $sections as $id => $row ) :
 			?>
 <input type="radio" class="wpi-infra-choice" id="wpi-settings-select-<?php self::e( $id ); ?>" name="wpi_settings_category" value="<?php self::e( $id ); ?>" aria-controls="wpi-settings-pane-<?php self::e( $id ); ?>"
 			<?php
@@ -251,16 +272,18 @@ endif;
 ><?php endforeach; ?>
 		<div class="wpi-infra-layout"><div class="wpi-infra-categories">
 		<?php
-		foreach ( self::SECTIONS as $id => $row ) :
+		foreach ( $sections as $id => $row ) :
 			?>
 <label class="wpi-infra-category" for="wpi-settings-select-<?php self::e( $id ); ?>"><?php Settings::icon( $id ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></label>
 			<?php
 endforeach;
 		Settings::category_link( 'inspector' );
 		Settings::category_link( 'automation' );
+		Settings::category_link( 'modules' );
 		?>
 </div>
 		<div class="wpi-infra-panes">
+		<?php if ( $infra ) : ?>
 		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-monitoring">
 			<?php
 			self::monitoring_card(
@@ -272,7 +295,10 @@ endforeach;
 				'Start collecting resource snapshots while you are viewing Infrastructure. Pausing affects only the current page.'
 			);
 			?>
-			<?php self::php_card( $prefs['php'] ); ?>
+			<?php
+			if ( ModuleAccess::allows( 'section', 'runtime.monitoring' ) ) {
+				self::php_card( $prefs['php'] ); }
+			?>
 			<?php
 			self::policies(
 				'Monitoring safeguards',
@@ -289,6 +315,7 @@ endforeach;
 			);
 			?>
 		</section>
+		<?php endif; ?>
 		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-display">
 			<section class="panel wpi-infra-settings-card"><?php self::section_head( 'Information display', 'Technical table preferences.' ); ?>
 				<div class="wpi-infra-setting-row"><div><strong><?php self::e( __( 'Unavailable readings', 'site-internals' ) ); ?></strong><p><?php self::e( __( 'Available measurements appear first in every expanded card. Unavailable readings retain their scope and explanation.', 'site-internals' ) ); ?></p></div><div class="wpi-infra-setting-control wpi-infra-radio-stack">
@@ -436,6 +463,7 @@ endforeach;
 			);
 			?>
 		</section>
+		<?php if ( $infra ) : ?>
 		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-integrations">
 			<?php self::integration_card( 'redis', 'Redis / Valkey', $cache_prefs['redis'] ?? CacheServices::defaults()['redis'], $test['redis'] ?? array() ); ?>
 			<?php self::integration_card( 'memcached', 'Memcached', $cache_prefs['memcached'] ?? CacheServices::defaults()['memcached'], $test['memcached'] ?? array() ); ?>
@@ -454,6 +482,7 @@ endforeach;
 			);
 			?>
 		</section>
+		<?php endif; ?>
 		</div></div></fieldset>
 		<section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e( __( 'Defaults: Infrastructure on · PHP display 30 seconds · site collection changed separately', 'site-internals' ) ); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e( __( 'Restore defaults', 'site-internals' ) ); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e( __( 'Save preferences', 'site-internals' ) ); ?></button></div></section>
 		</form>

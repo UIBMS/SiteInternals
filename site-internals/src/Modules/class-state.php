@@ -48,16 +48,40 @@ final class State {
 	 * @return array|null Disabled IDs, or null on invalid state.
 	 */
 	public static function read(): ?array {
+		return self::record()['disabled'] ?? null;
+	}
+
+	/**
+	 * Load the committed disabled list and its optional cleanup receipt.
+	 *
+	 * @return array|null
+	 */
+	public static function record(): ?array {
 		$missing = new \stdClass();
 		$value   = get_option( self::OPTION, $missing );
 		if ( $missing === $value ) {
-			return array();
+			return array(
+				'schema'   => self::SCHEMA,
+				'disabled' => array(),
+			);
 		}
-		if ( ! is_array( $value ) || 2 !== count( $value ) || self::SCHEMA !== ( $value['schema'] ?? null )
+		if ( ! is_array( $value ) || self::SCHEMA !== ( $value['schema'] ?? null )
 			|| ! is_array( $value['disabled'] ?? null ) || ! self::valid( $value['disabled'] ) ) {
 			return null;
 		}
-		return $value['disabled'];
+		$keys = array( 'schema', 'disabled', 'cleanup', 'revision' );
+		if ( array_diff( array_keys( $value ), $keys ) ||
+			( array_key_exists( 'revision', $value ) && ( ! is_int( $value['revision'] ) || $value['revision'] < 1 ) ) ) {
+			return null;
+		}
+		if ( array_key_exists( 'cleanup', $value ) ) {
+			$cleanup = $value['cleanup'];
+			if ( ! isset( $value['revision'] ) || ! is_array( $cleanup ) || ! $cleanup
+				|| ! self::valid( $cleanup ) || array_diff( $cleanup, $value['disabled'] ) ) {
+				return null;
+			}
+		}
+		return $value;
 	}
 
 	/**
@@ -121,32 +145,55 @@ final class State {
 	}
 
 	/**
-	 * Store a complete list for the current site from a trusted caller.
-	 *
-	 * No HTTP entry point. Future UI must check POST, nonce and lifecycle
-	 * preconditions before calling. Never overwrite an unknown schema.
-	 *
-	 * @param array $ids Disabled module IDs.
-	 * @return bool Whether the requested state is confirmed.
+	 * Discard stale option caches before an explicit locked write.
 	 */
-	public static function save( array $ids ): bool {
-		if ( ! current_user_can( 'manage_options' ) || is_network_admin() || is_user_admin()
-			|| ( is_multisite() && ms_is_switched() ) || ! self::valid( $ids ) ) {
-			return false;
-		}
-		$current = self::read();
-		if ( null === $current ) {
+	public static function refresh(): void {
+		wp_cache_delete( self::OPTION, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+	}
+
+	/**
+	 * Site-level transition authority. The request entry point must check its own nonce.
+	 *
+	 * @return bool
+	 */
+	public static function permitted(): bool {
+		return current_user_can( 'manage_options' ) && ! is_network_admin() && ! is_user_admin()
+			&& ( ! is_multisite() || ! ms_is_switched() );
+	}
+
+	/**
+	 * Internal storage boundary for the lifecycle coordinator.
+	 *
+	 * @param array $ids     Disabled module IDs.
+	 * @param array $cleanup Disabled IDs whose cleanup still needs verification.
+	 * @return bool
+	 */
+	public static function persist( array $ids, array $cleanup = array() ): bool {
+		$current = self::record();
+		if ( ! self::permitted() || null === $current || ! self::valid( $ids )
+			|| ! self::valid( $cleanup ) || array_diff( $cleanup, $ids ) ) {
 			return false;
 		}
 		sort( $ids, SORT_STRING );
-		if ( $current === $ids ) {
-			return true;
-		}
+		sort( $cleanup, SORT_STRING );
 		$value = array(
 			'schema'   => self::SCHEMA,
 			'disabled' => $ids,
 		);
-		update_option( self::OPTION, $value, false );
-		return self::read() === $ids;
+		if ( $cleanup ) {
+			$value['cleanup'] = $cleanup;
+		}
+		if ( array_diff_key( $current, array( 'revision' => true ) ) !== $value ) {
+			$revision = $current['revision'] ?? 0;
+			if ( PHP_INT_MAX === $revision ) {
+				return false;
+			}
+			$value['revision'] = $revision + 1;
+			update_option( self::OPTION, $value, false );
+			self::refresh();
+			return self::record() === $value;
+		}
+		return true;
 	}
 }

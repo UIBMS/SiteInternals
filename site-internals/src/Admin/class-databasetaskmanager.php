@@ -98,7 +98,7 @@ final class DatabaseTaskManager {
 		$chart_samples = ( $allowed ? MonitoringPreferences::read() : MonitoringPreferences::defaults() )['database_chart_samples'];
 		?>
 		<section class="panel wpi-db-monitor" id="wpi-db-monitor" data-database-nonce="<?php echo esc_html( $allowed ? wp_create_nonce( self::NONCE ) : '' ); ?>" data-endpoint="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=database' ) ); ?>" data-chart-samples="<?php echo esc_html( (string) $chart_samples ); ?>">
-			<header class="wpi-db-head"><div><h2><?php self::e( 'Database Task Manager' ); ?></h2><p class="wpi-muted"><?php self::e( 'Live read-only observations of the current database connection and permitted shared server counters.' ); ?></p></div>
+			<header class="wpi-db-head"><div><h2><?php esc_html_e( 'Live Database Monitor', 'site-internals' ); ?></h2><p class="wpi-muted"><?php self::e( 'Live read-only observations of the current database connection and permitted shared server counters.' ); ?></p></div>
 				<?php
 				if ( $allowed ) :
 					?>
@@ -116,7 +116,7 @@ endif;
 			<p class="wpi-muted" role="status" data-db-state data-idle="<?php self::e( 'Monitoring is off.' ); ?>" data-running="<?php self::e( 'Collecting observations…' ); ?>" data-observed="<?php self::e( 'Latest observation' ); ?>" data-partial="<?php self::e( 'Partial observation; some counters are unavailable.' ); ?>" data-unsupported="<?php self::e( 'Custom database routing is not supported.' ); ?>" data-unavailable="<?php self::e( 'Observation unavailable. Monitoring stopped.' ); ?>" data-paused="<?php self::e( 'Paused while the page is hidden.' ); ?>" data-stopped="<?php self::e( 'Monitoring stopped.' ); ?>"><?php self::e( 'Monitoring is off.' ); ?></p>
 			<noscript><p><?php self::e( 'Enable JavaScript to start the optional observation workspace. Recorded diagnostics below do not require it.' ); ?></p></noscript>
 			<p class="wpi-muted"><?php self::e( 'While enabled and visible, the page requests up to three fixed read-only queries per sample, at least ten seconds apart. No persistent history, new background jobs or query contents.' ); ?></p>
-			<div class="wpi-db-layout">
+			<div class="wpi-db-layout" hidden>
 				<div class="wpi-db-metrics" role="group" aria-label="<?php self::e( 'Select a database measurement' ); ?>">
 					<?php
 					foreach ( self::METRICS as $id => $row ) :

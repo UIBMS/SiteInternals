@@ -67,6 +67,9 @@ final class Navigation {
 			return in_array( $post['wpi_infra_action'] ?? null, array( 'refresh', 'storage' ), true );
 		}
 		if ( 'settings' === $view ) {
+			if ( 'module_transition' === ( $post['wpi_settings_action'] ?? null ) ) {
+				return 'modules' === RequestInput::get( 'wpi_settings_category' );
+			}
 			return in_array( $post['wpi_settings_action'] ?? null, array( 'save', 'restore', 'save_cache', 'test_redis', 'test_memcached', 'save_php_passive', 'save_privacy' ), true );
 		}
 		return false;
@@ -74,9 +77,10 @@ final class Navigation {
 	/**
 	 * Serve.
 	 *
-	 * @param callable $render Render.
+	 * @param callable    $render      Render.
+	 * @param string|null $plugin_file Entrypoint for the optional asset manifest.
 	 */
-	public static function serve( callable $render ): void {
+	public static function serve( callable $render, ?string $plugin_file = null ): void {
 		if ( ! self::requested() ) {
 			return;
 		}
@@ -96,6 +100,7 @@ final class Navigation {
 		}
 		require_once __DIR__ . '/class-moduleaccess.php';
 		ModuleAccess::screen();
+		self::apply_module_transition();
 		// Render the same scoped dashboard, without loading wp-admin header,
 		// unrelated plugin chrome, or duplicating the presentation templates.
 		$level = ob_get_level();
@@ -113,13 +118,30 @@ final class Navigation {
 				wp_send_json_error( array( 'code' => 'size' ), 413 );
 				return;
 			}
-			wp_send_json_success(
-				array(
-					'html'    => $html,
-					'version' => Menu::VERSION,
-				)
+			$data = array(
+				'html'    => $html,
+				'version' => Menu::VERSION,
 			);
+			if ( null !== $plugin_file ) {
+				require_once __DIR__ . '/class-screenassets.php';
+				$data['assets'] = ScreenAssets::fragment( $plugin_file );
+			}
+			wp_send_json_success( $data );
 	}
+	/**
+	 * Dispatch the Modules form only on its exact settings URL, before rendering.
+	 */
+	public static function apply_module_transition(): void {
+		if ( 'POST' === RequestInput::server( 'REQUEST_METHOD' )
+			&& 'settings' === RequestInput::get( 'wpi_view' )
+			&& 'modules' === RequestInput::get( 'wpi_settings_category' )
+			&& 'module_transition' === RequestInput::post( 'wpi_settings_action' ) ) {
+			require_once __DIR__ . '/class-settings.php';
+			require_once __DIR__ . '/class-modulesettings.php';
+			ModuleSettings::handle();
+		}
+	}
+
 	/**
 	 * Called only after original native handlers check method/capability/nonce
 	 * and execute the single explicitly requested action. The destination is

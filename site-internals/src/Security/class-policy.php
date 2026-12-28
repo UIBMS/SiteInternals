@@ -604,6 +604,11 @@ final class Policy {
 		$result = self::locked(
 			'settings',
 			static function () use ( $revision, $operation, $id, $enabled, $slug ) {
+				require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+				\UIBMS\WPInternals\Modules\State::refresh();
+				if ( ! \UIBMS\WPInternals\Modules\State::allows( 'action', 'wpi_security' ) ) {
+					return 'restricted';
+				}
 				$raw = self::fresh( self::OPTION );
 				if ( ! is_array( $raw ) ) {
 					return 'unconfirmed';
@@ -803,6 +808,11 @@ final class Policy {
 		$result = self::locked(
 			'settings',
 			static function () use ( $revision, $file, $version, $operation, $slug, $enabled ) {
+				require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+				\UIBMS\WPInternals\Modules\State::refresh();
+				if ( ! \UIBMS\WPInternals\Modules\State::allows( 'plugin', 'custom_path' ) ) {
+					return 'restricted';
+				}
 				$raw = self::fresh( self::OPTION );
 				if ( ! is_array( $raw ) ) {
 					return 'unconfirmed';
