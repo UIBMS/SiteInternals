@@ -15,13 +15,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class AboutView {
 
 	/**
-	 * Link to an included notice or source record using the native plugin URL.
+	 * Show a bundled document as literal text, without a public file URL.
 	 *
-	 * @param string $path Packaged file path.
-	 * @param string $label Link text.
+	 * @param \WP_Filesystem_Direct $filesystem Native local filesystem reader.
+	 * @param string                $path Packaged file path (fixed by the caller).
+	 * @param string                $label Disclosure label.
 	 */
-	private static function document( string $path, string $label ): void {
-		printf( '<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>', esc_url( plugins_url( $path, UIBMS_WPI_FILE ) ), esc_html( $label ) );
+	private static function document( \WP_Filesystem_Direct $filesystem, string $path, string $label ): void {
+		// All callers use fixed packaged paths, not request or option values.
+		$contents = $filesystem->get_contents( dirname( UIBMS_WPI_FILE ) . '/' . $path );
+		?>
+		<details class="wpi-about-document">
+			<summary><?php echo esc_html( $label ); ?></summary>
+			<?php if ( is_string( $contents ) && '' !== $contents ) : ?>
+				<pre class="wpi-about-document-text" tabindex="0"><code><?php echo esc_html( str_replace( '&', '&amp;', $contents ) ); ?></code></pre>
+			<?php else : ?>
+				<p class="wpi-muted"><?php esc_html_e( 'The bundled document could not be read. Check the plugin installation or reinstall the complete package.', 'site-internals' ); ?></p>
+			<?php endif; ?>
+		</details>
+		<?php
 	}
 
 	/**
@@ -42,6 +54,13 @@ final class AboutView {
 			wp_die( esc_html__( 'You are not allowed to view Site Internals.', 'site-internals' ), '', array( 'response' => 403 ) );
 			return;
 		}
+
+		// Use WordPress's local read API without credential prompts or a remote filesystem.
+		if ( ! class_exists( '\WP_Filesystem_Direct' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+			require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+		}
+		$filesystem = new \WP_Filesystem_Direct( null );
 
 		$features = array(
 			__( 'Site Information & Site Health', 'site-internals' ) => __( 'Review WordPress configuration, environment, selected native health checks and diagnostic findings.', 'site-internals' ),
@@ -88,21 +107,26 @@ final class AboutView {
 		<section class="panel wpi-results" aria-labelledby="wpi-about-license">
 			<h2 id="wpi-about-license"><?php esc_html_e( 'Licensing and third-party acknowledgements', 'site-internals' ); ?></h2>
 			<p><?php esc_html_e( 'Site Internals first-party code is licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later). Bundled components retain their own copyright notices and license terms, including LGPL version 3 or later components. The original license texts remain included in the plugin package.', 'site-internals' ); ?></p>
-			<p><?php self::document( 'LICENSE.txt', __( 'Site Internals license', 'site-internals' ) ); ?> &middot; <?php self::document( 'inspector-engine/THIRD-PARTY-NOTICES.txt', __( 'Complete third-party notices', 'site-internals' ) ); ?></p>
+			<?php self::document( $filesystem, 'LICENSE.txt', __( 'Site Internals license', 'site-internals' ) ); ?>
+			<?php self::document( $filesystem, 'inspector-engine/THIRD-PARTY-NOTICES.txt', __( 'Complete third-party notices', 'site-internals' ) ); ?>
 			<?php foreach ( $dependencies as $dependency ) : ?>
 				<div>
 					<h3><?php echo esc_html( $dependency[0] ); ?> <span class="wpi-muted"><?php echo esc_html( $dependency[1] ); ?></span></h3>
 					<p><?php echo esc_html( $dependency[2] ); ?></p>
-					<p><?php self::source( $dependency[3], __( 'Upstream source', 'site-internals' ) ); ?> &middot; <?php self::document( $dependency[4], __( 'Original license', 'site-internals' ) ); ?></p>
+					<p><?php self::source( $dependency[3], __( 'Upstream source', 'site-internals' ) ); ?></p>
+					<?php self::document( $filesystem, $dependency[4], __( 'Original license', 'site-internals' ) ); ?>
 				</div>
 			<?php endforeach; ?>
-			<p><?php self::document( 'inspector-engine/licenses/GPL-3.0.txt', __( 'GNU GPL version 3', 'site-internals' ) ); ?> &middot; <?php self::document( 'inspector-engine/README.txt', __( 'Inspector build and modification record', 'site-internals' ) ); ?> &middot; <?php self::document( 'assets/css/uibms-source.json', __( 'CSS source provenance', 'site-internals' ) ); ?></p>
+			<?php self::document( $filesystem, 'inspector-engine/licenses/GPL-3.0.txt', __( 'GNU GPL version 3', 'site-internals' ) ); ?>
+			<?php self::document( $filesystem, 'inspector-engine/README.txt', __( 'Inspector build and modification record', 'site-internals' ) ); ?>
+			<?php self::document( $filesystem, 'assets/css/uibms-source.json', __( 'CSS source provenance', 'site-internals' ) ); ?>
 			<p class="wpi-muted"><?php esc_html_e( 'VIP Coding Standards has conflicting upstream license metadata. Both declarations and the original included-file notices are preserved; public distribution requires clarification. This page does not alter any license terms.', 'site-internals' ); ?></p>
 		</section>
 		<section class="panel wpi-results" aria-labelledby="wpi-about-privacy">
 			<h2 id="wpi-about-privacy"><?php esc_html_e( 'Privacy and external services', 'site-internals' ); ?></h2>
 			<p><?php esc_html_e( 'No telemetry is sent to UIBMS. Inspection source stays local. Relevant authorized checks may contact WordPress.org, WPVulnerability, NIST NVD, Cloudflare or configured services. Optional artwork, monitoring, schedules and notifications are controlled by settings. Reports may contain sensitive technical information; review them before sharing.', 'site-internals' ); ?></p>
-			<p><?php self::document( 'readme.txt', __( 'Full service, privacy and data retention disclosures', 'site-internals' ) ); ?> &middot; <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=privacy' ) ); ?>"><?php esc_html_e( 'Data & privacy settings', 'site-internals' ); ?></a></p>
+			<?php self::document( $filesystem, 'readme.txt', __( 'Full service, privacy and data retention disclosures', 'site-internals' ) ); ?>
+			<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=privacy' ) ); ?>"><?php esc_html_e( 'Data & privacy settings', 'site-internals' ); ?></a></p>
 		</section>
 		<?php
 	}

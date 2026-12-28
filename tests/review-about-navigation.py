@@ -23,6 +23,20 @@ for view in ("about", "overview"):
     fixtures[view] = html.replace("http://example.invalid", "https://example.invalid").replace(
         'href="site-internals/', 'href="/site-internals/').replace("</head>", extra + "</head>").replace(
         "</body>", '<script src="/site-internals/assets/js/navigation.js"></script></body>')
+documents = ["LICENSE.txt", "inspector-engine/THIRD-PARTY-NOTICES.txt",
+             "assets/css/UIBMS-LICENSE.txt", "inspector-engine/licenses/LICENSE.txt",
+             "inspector-engine/licenses/vendor-squizlabs-php_codesniffer-licence.txt",
+             "inspector-engine/licenses/vendor-wp-coding-standards-wpcs-LICENSE.txt",
+             "inspector-engine/licenses/vendor-phpcsstandards-phpcsutils-LICENSE.txt",
+             "inspector-engine/licenses/vendor-phpcsstandards-phpcsextra-LICENSE.txt",
+             "inspector-engine/licenses/vendor-automattic-vipwpcs-LICENSE.md.txt",
+             "inspector-engine/licenses/vendor-sirbrillig-phpcs-variable-analysis-LICENSE.txt",
+             "inspector-engine/licenses/LICENSE.txt", "inspector-engine/licenses/GPL-3.0.txt",
+             "inspector-engine/README.txt", "assets/css/uibms-source.json", "readme.txt"]
+# All literal text must match original files, including Markdown/entities.
+expected_documents = [(root / "site-internals" / file).read_text() for file in documents]
+assert "About diagnostic data" not in fixtures["about"]
+assert "About diagnostic data" not in fixtures["overview"]
 version = fixtures["about"].split('data-wpi-version="', 1)[1].split('"', 1)[0]
 origin = "https://example.invalid/wp-admin/admin.php?page=wp-internals&wpi_view="
 names = ["Overview", "WordPress", "Infrastructure", "Site Health", "Settings"]
@@ -63,6 +77,21 @@ with sync_playwright() as p:
                 page.locator(".wpi-header-menu-summary").click()
 
         open_menu()
+        assert page.locator(".wpi-footer details").count() == 0
+        assert page.locator(".wpi-footer").get_attribute("data-wpi-success-notice-seconds") is not None
+        assert page.locator(".wpi-about-document-text code").all_text_contents() == expected_documents
+        if width in (1467, 390):
+            docs = page.locator(".wpi-about-document")
+            before = len(requests)
+            for i, doc in enumerate(docs.all()):
+                doc.locator("summary").click()
+                assert doc.get_attribute("open") is not None
+                doc.locator("pre").wait_for(state="visible")
+                assert doc.locator("code").text_content() == expected_documents[i]
+                assert doc.locator("pre").evaluate("(el) => el.scrollWidth <= el.clientWidth + 1")
+                doc.locator("summary").click()
+            assert len(requests) == before
+            print(f"PASS: {width}px clicked and read all 15 original document disclosures without file URL requests.")
         assert page.locator(".wpi-nav-parent > span").all_text_contents() == names
         for direction in ("ltr", "rtl"):
             page.evaluate("(direction) => document.documentElement.dir = direction", direction)
@@ -94,6 +123,8 @@ with sync_playwright() as p:
         page.locator('[data-wpi-nav-key="about"]').click()
         page.wait_for_function("document.querySelector('#wpi-dashboard').dataset.wpiView==='about'")
         assert requests == ["overview", "about"] and page.evaluate("navMarker===42")
+        assert page.locator(".wpi-footer details").count() == 0
+        assert page.locator(".wpi-about-document-text code").all_text_contents() == expected_documents
         assert page.locator('[data-wpi-nav-group="settings"]').get_attribute("data-wpi-group-active") is not None
         print(f"PASS: {width}px, {'desktop' if wide else 'collapsed'}, LTR/RTL geometry, five disclosures, Escape, About AJAX round trip.")
         if width == 1467 and os.environ.get("SITE_INTERNALS_TEST_SCREENSHOT"):
