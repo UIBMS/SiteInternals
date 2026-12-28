@@ -55,6 +55,7 @@ final class Dashboard {
 			case 'health':
 				echo '<path d="M3 12h4l3-7 4 14 3-7h4"/><rect x="2" y="2" width="20" height="20" rx="2"/>';
 				break;
+			case 'about':
 			case 'site_info':
 				echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>';
 				break;
@@ -1080,13 +1081,14 @@ endif;
 			'findings'       => __( 'Findings', 'site-internals' ),
 			'report'         => __( 'Full Site Report', 'site-internals' ),
 			'settings'       => __( 'Settings', 'site-internals' ),
+			'about'          => __( 'About', 'site-internals' ),
 		);
 		$navigation_groups = array(
 			'overview'       => array( 'site_info', 'findings' ),
 			'core'           => array( 'optimization', 'security', 'plugins', 'frontend' ),
 			'infrastructure' => array( 'runtime', 'database' ),
 			'health'         => array( 'findings', 'report' ),
-			'settings'       => array(),
+			'settings'       => array( 'about' ),
 		);
 		$requested         = RequestInput::get( 'wpi_view', 'overview' );
 		$active            = ScreenRoutes::active( $requested );
@@ -1258,6 +1260,11 @@ endif;
 				elseif ( 'settings' === $active ) :
 					require_once __DIR__ . '/class-settings.php';
 					Settings::render();
+					?>
+					<?php
+				elseif ( 'about' === $active ) :
+					require_once __DIR__ . '/class-aboutview.php';
+					AboutView::render();
 					?>
 					<?php
 				elseif ( 'report' === $active ) :
