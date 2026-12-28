@@ -84,6 +84,63 @@ Candidate admin groups (not individually approved): Site Information, Server Inf
 
 No additional feature scope, code changes, new live scans, settings changes, mail, CI dispatch, deployment or commercial release authorized by this roadmap update. Detailed implementation requires separate scope approval; the existing DIA-08/DIA-10 acceptance and security alias blocker remain open.
 
+## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
+
+This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. The next product-architecture step remains a read-only MOD-01 inventory of the current code and its dependencies. Do not remove or restrict functionality in the existing development build based on this proposal.
+
+### Product principle
+
+Proposed distinction: **Free provides useful on-demand understanding; Pro adds ongoing monitoring, automation, maintenance workflows, operational history and professional delivery.** Manual diagnostic evidence and essential security findings should remain useful in Free. Pricing, exact packaging, existing-feature allocation and customer entitlements need owner approval after the inventory and distribution review.
+
+### Candidate edition allocation
+
+| Capability | Candidate Free | Candidate Pro | Status / guardrail |
+|---|---|---|---|
+| Overview, site information, WordPress/core, PHP, database and infrastructure diagnostics | On-demand diagnostics and current evidence | Same engines, plus ongoing monitoring/alerts where added | Existing functions must be mapped and verified by MOD-01; avoid withholding basic diagnostic evidence. |
+| Plugin inventory and Plugin Inspector | Manual inspection, findings, explanations and available exports | Automated batch/history/comparison workflows if added | Inspector is a proposed Free differentiator; scoring must never be sold or influenced. |
+| Frontend Analyzer | Manual page/asset analysis | Batch, trend and regression monitoring if implemented | Existing analyzer is primarily static; don't present it as browser-measured Core Web Vitals. |
+| WordPress security | Security configuration information and selected essential opt-in protections | Advanced activity/history and administration workflows if implemented | Never make a subscription lapse disable a protection already enabled by the site owner. Confirm technical boundaries and WordPress.org distribution fit. |
+| Optimization and database maintenance | Basic diagnostics and clearly documented low-risk controls, after inventory | Advanced maintenance workflows, automation and richer history, subject to safety review | Do not move destructive operations behind payment or remove safeguards. |
+| Reports and automation | Latest/local evidence and basic exports already available | Full scheduled reporting, client-ready/white-label outputs and notification workflows | Feature behavior and existing settings/storage must be inventoried; retain privacy and opt-in requirements. |
+| Licensing, updates and support | Free package updates through its chosen distribution channel | Pro package updates/support and separately defined site allowances | Separate licensing and entitlement from module activation. No mandatory runtime cloud dependency or frontend network request. |
+
+This table identifies candidate boundaries only. In particular, map the exact present-day product paths, dependencies and stored settings before deciding whether a feature belongs in either package.
+
+### Proposed commercial work sequence
+
+| Proposed batch | Outcome | Main review/acceptance question |
+|---|---|---|
+| COM-PRO-01 / MOD-01 | Read-only inventory of modules, code ownership, routes/actions, hooks, schedules, storage, data lifecycle and dependencies | Which current features can be packaged separately without duplication or behavior changes? |
+| COM-PRO-02 / MOD-02–04 | Review and implement a shared module registry, explicit dependency model and server-side inactive-module enforcement | Can Free and Pro share stable module contracts while disabling unwanted work and denying direct access safely? |
+| COM-PRO-03 / MOD-05–06 | Safe lifecycle, upgrade/migration plan and separate Free/Pro package generation | Are existing sites/settings preserved, and can either package install/update independently on supported shared hosting? |
+| COM-PRO-04 / MOD-07–08 | Commercial entitlement and licensing/update design | What can continue locally when licensing is unreachable or a renewal expires? No runtime licensing service is assumed. |
+| COM-PRO-05 | Professional reports and privacy-controlled sharing | Can an administrator produce a useful, accurate client report without exposing secrets or overstating diagnostic evidence? |
+| COM-PRO-06 | Error-log viewer and recurring-error grouping | What log sources are locally readable on shared hosting, and how are secrets/redaction and retention handled? |
+| COM-PRO-07 | Site Change Intelligence with time-linked diagnostic observations | Can it relate recorded changes and symptoms without claiming unproven causation or adding collection without consent? |
+| COM-PRO-08 | DNS, TLS-certificate and network diagnostics | Which checks can run safely and accurately from the site without mandatory external services? |
+| COM-PRO-09 | WooCommerce diagnostics | Can it detect store-specific health issues (including scheduled actions and supported database modes) without changing checkout behavior? |
+| COM-PRO-10 | Sampled plugin/theme performance profiling | Can measurements be attributed accurately with low overhead and explicit privacy controls? |
+| COM-PRO-11 | Hosting-panel detection and optional integrations | Does passive detection work first; can each authenticated integration remain explicit, least-privilege and optional across panels? |
+| COM-PRO-12 | Safe update advisor and guided repairs | Can findings be converted into previewed, authorized, reversible actions with recovery evidence? |
+| COM-PRO-13 | Public Plugin Quality Index | Is scoring reproducible, version-specific, transparent about coverage, appealable/correctable and independent of payment? |
+| COM-PRO-14 | Central multi-site management | Is demand validated, and can a separately hosted service remain optional with clear data boundaries? |
+
+The first proposed commercial additions after edition architecture are professional reports, error-log management and site-change intelligence because they build on current diagnostics and history. These priorities remain proposals and must be checked against the module inventory and customer demand.
+
+### Candidate features to keep outside the initial editions
+
+Do not expand Site Internals into a full SEO suite, form builder, page-cache product, backup/migration service, application firewall or malware scanner as part of this commercial plan. Some diagnostic integrations may be useful, but a separate product decision is needed before implementing those capabilities. The backup product direction is undecided; this proposal makes no decision about it.
+
+### Pricing discussion
+
+Previous planning considered approximately €5 per month or €50 per year for one site, with higher annual allowances for small professional and agency portfolios. These are unvalidated price hypotheses only. Do not publish prices, create entitlements or implement billing from this roadmap entry. Validate willingness to pay and support costs before adopting pricing.
+
+### Packaging and release gates
+
+Use the single development repository as the source of truth and evaluate generating separate Free and Pro installable packages, with a shared, reviewed extension contract and no duplicated engines. This is a candidate architecture, not a settled implementation. Before any public edition launch, complete the module/dependency and license inventory, verify distribution rules and original notices, decide package/update ownership, test upgrade/downgrade and data preservation, validate shared-host and supported PHP behavior, and obtain owner approval for edition boundaries and release. A licensing outage or expired subscription must not delete customer data or silently disable an already enabled protective control.
+
+No code, pricing, licenses, package behavior, live settings, CI policy, demo installation or release is authorized by this planning section. The proposal does not close the existing DIA acceptance or public-distribution gates.
+
 ## Scope discipline
 
 Return to original DIA sequence. Prioritize explanation, optimization and safe remediation over expanding scanner breadth. [WPDI-06 proposal #56](https://github.com/UIBMS/WPInternals/pull/56) is deferred without implementation approval. Keep existing basic URL/HTTPS diagnostics; reconsider only relevant, bounded public routing or mixed-content observations as part of the future DIA-07 scope. SEO/canonical auditing, unrestricted crawling, heavier malware scanning, expanded infrastructure adapters (INF-006 onward), and scheduled/history extensions are not current alpha blockers. No previously approved functionality is removed by this decision. [Owner-approved refocus](handovers/DIA-05-refocus-2026-12-04.md). Specific later scope requires separate approval; do not silently revive a deferred proposal.
