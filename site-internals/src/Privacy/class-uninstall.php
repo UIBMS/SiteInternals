@@ -58,6 +58,7 @@ final class Uninstall {
 		'uibms_wpi_autoload_state',
 		'wpi_cache_monitoring',
 		'wpi_inspector_resources',
+		'uibms_wpi_module_state',
 	);
 	private const CRON_HOOKS       = array( 'uibms_wpi_cron_probe', 'uibms_wpi_automation_dispatch', 'uibms_wpi_automation_digest' );
 

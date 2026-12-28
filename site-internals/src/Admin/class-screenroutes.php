@@ -26,6 +26,20 @@ final class ScreenRoutes {
 	const INDEPENDENT_VIEWS = array( 'infrastructure', 'settings', 'frontend', 'optimization', 'security', 'plugins', 'report', 'about' );
 
 	/**
+	 * Inspect proposed module state on demand, separate from route admission.
+	 *
+	 * Keep the original bookmark key to distinguish Automation from Settings.
+	 * Unknown identifiers have no owner and never inherit the overview.
+	 *
+	 * @param string $view Exact full-page view key.
+	 * @return array Owner IDs and their proposed status.
+	 */
+	public static function observe_modules( string $view ): array {
+		require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+		return \UIBMS\WPInternals\Modules\State::observe( 'view', $view );
+	}
+
+	/**
 	 * Resolve the active full-page screen, including retained bookmarks.
 	 *
 	 * @param mixed $requested Requested view.
