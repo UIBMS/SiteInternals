@@ -342,11 +342,13 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 		require_once dirname( __DIR__ ) . '/Privacy/class-preferences.php';
 		$remote_icons     = '1' === \UIBMS\WPInternals\Privacy\Preferences::read()['remote_icons'];
 		$plugins          = self::installed();
-		$security         = Policy::confirmed();
-		$path_revision    = Policy::revision( $security );
-		$rules_present    = ServerRules::present( $security );
-		$paths_verified   = Policy::valid( $security ) && ( $rules_present || ServerRules::present( $security, false ) );
-		$can_path         = Policy::allowed() && ! Policy::bypass() && current_user_can( 'activate_plugins' );
+		$paths            = ModuleAccess::allows( 'plugin', 'custom_path' );
+		$inspect          = ModuleAccess::allows( 'section', 'plugins.inspection' );
+		$security         = $paths ? Policy::confirmed() : array();
+		$path_revision    = $paths ? Policy::revision( $security ) : '';
+		$rules_present    = $paths && ServerRules::present( $security );
+		$paths_verified   = $paths && Policy::valid( $security ) && ( $rules_present || ServerRules::present( $security, false ) );
+		$can_path         = $paths && Policy::allowed() && ! Policy::bypass() && current_user_can( 'activate_plugins' );
 		$active_count     = 0;
 		$rated_count      = 0;
 		$score_sum        = 0;
@@ -366,7 +368,7 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 				++$active_count;
 			}
 			$p_ver = self::value( $p_data['Version'] ?? '' );
-			if ( $single ) {
+			if ( $inspect ) {
 				$p_q = PluginQuality::read( $p_file );
 				if ( is_array( $p_q ) && is_int( $p_q['score'] ?? null ) && ! PluginQuality::stale( $p_q, $p_ver ) ) {
 					++$rated_count;
@@ -394,7 +396,7 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 			}
 		}
 		$avg_score            = $rated_count > 0 ? (int) round( $score_sum / $rated_count ) : null;
-		$inspection_supported = $single && PluginInspectionView::supported();
+		$inspection_supported = $inspect && PluginInspectionView::supported();
 		$display              = MonitoringPreferences::read();
 		$inspection_page_size = $display['inspector_page_size'];
 		$prefs                = $can_update ? Work::prefs( 'plugin' ) : null;
@@ -504,7 +506,7 @@ echo "</strong></div>\n";
 				$path_value        = $path_entry['path'] ?? $path_draft['path'] ?? '';
 				$path_prepared     = null !== $path_draft && '1' === $security['plugin_path_format'] && $rules_present;
 				$path_supported    = $can_path && ServerRules::plugin_source( $file, $plugins );
-				$path_feedback     = $target === $key && in_array( $feedback_op, array( 'custom_path', 'custom_path_toggle' ), true );
+				$path_feedback     = $paths && $target === $key && in_array( $feedback_op, array( 'custom_path', 'custom_path_toggle' ), true );
 				$controls_feedback = $target === $key && in_array( $feedback_op, array( 'activate', 'deactivate', 'auto', 'refresh' ), true );
 				$vuln_feedback     = $target === $key && 0 === strpos( $feedback_result, 'advisory_' );
 
@@ -550,7 +552,7 @@ echo "</strong></div>\n";
 					__( 'Activate %s? This can affect site functionality.', 'site-internals' ),
 					$name
 				);
-				$saved_quality = $single ? PluginQuality::read( $file ) : null;
+				$saved_quality = $inspect ? PluginQuality::read( $file ) : null;
 				$card_score    = is_array( $saved_quality ) && is_int( $saved_quality['score'] ?? null ) && ! PluginQuality::stale( $saved_quality, $version ) ? $saved_quality['score'] : -1;
 				$vuln_total    = is_array( $advisory ) ? (int) ( $advisory['total'] ?? 0 ) : 0;
 				$initials      = strtoupper( substr( preg_replace( '/[^A-Za-z0-9]/', '', $name ), 0, 2 ) );
@@ -571,7 +573,7 @@ echo "</strong></div>\n";
 						$adv_label = __( 'Not checked', 'site-internals' );
 					}
 				}
-				$default_tab = $path_feedback ? 'asset_path' : ( $controls_feedback ? 'controls' : ( $vuln_feedback ? 'vulns' : 'quality' ) );
+				$default_tab = $path_feedback ? 'asset_path' : ( $controls_feedback ? 'controls' : ( ! $inspect || $vuln_feedback ? 'vulns' : 'quality' ) );
 				?>
 				<details id="wpi-plugin-<?php echo esc_attr( $key ); ?>" class="panel wpi-opt-group wpi-plugin-group"
 					data-wpi-plugin-card
@@ -637,31 +639,44 @@ endif;
 									<span><?php echo esc_html( $adv_label ); ?></span>
 								<?php endif; ?>
 							</span>
-							<?php if ( $single ) : ?>
+							<?php if ( $inspect ) : ?>
 								<span class="wpi-quality-summary" data-quality-summary><?php PluginQuality::compact( $saved_quality, $version ); ?></span>
 							<?php endif; ?>
 						</span>
 					</summary>
-					<section class="wpi-p-workspace wpi-plugin-inspection" <?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'attrs' ); ?>>
+					<section class="wpi-p-workspace wpi-plugin-inspection"
+					<?php
+					if ( $inspect ) {
+						PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'attrs' ); }
+					?>
+					>
 						<div class="wpi-p-tablist" role="tablist" aria-label="<?php esc_attr_e( 'Plugin sections', 'site-internals' ); ?>">
+						<?php if ( $inspect ) : ?>
 							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="quality" aria-selected="<?php echo 'quality' === $default_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Quality & Inspector', 'site-internals' ); ?></button>
+						<?php endif; ?>
 							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="vulns" aria-selected="<?php echo 'vulns' === $default_tab ? 'true' : 'false'; ?>"><?php echo esc_html( $vuln_total > 0 ? sprintf( /* translators: %d: vulnerability count. */ __( 'Vulnerabilities (%d)', 'site-internals' ), $vuln_total ) : __( 'Vulnerabilities', 'site-internals' ) ); ?></button>
-				<?php
-				echo "\t\t\t<button type=\"button\" role=\"tab\" class=\"wpi-p-tab\" data-wpi-tab=\"findings\" aria-selected=\"";
-				echo 'findings' === $default_tab ? 'true' : 'false';
-				echo '">';
+						<?php if ( $inspect ) : ?>
+							<?php
+							echo "\t\t\t<button type=\"button\" role=\"tab\" class=\"wpi-p-tab\" data-wpi-tab=\"findings\" aria-selected=\"";
+							echo 'findings' === $default_tab ? 'true' : 'false';
+							echo '">';
 							$findings_total = is_array( $saved_quality ) && is_array( $saved_quality['counts'] ?? null ) ? array_sum( array_filter( array( $saved_quality['counts']['status_confirmed'] ?? 0, $saved_quality['counts']['status_review'] ?? 0, $saved_quality['counts']['status_exception'] ?? 0 ) ) ) : 0;
 							echo esc_html( $findings_total > 0 ? sprintf( /* translators: %s: total unique observations. */ __( 'Findings (%s)', 'site-internals' ), number_format_i18n( $findings_total ) ) : __( 'Findings', 'site-internals' ) );
 
-				echo "</button>\n";
-				?>
+							echo "</button>\n";
+							?>
+						<?php endif; ?>
+						<?php if ( $paths ) : ?>
 							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="asset_path" aria-selected="<?php echo 'asset_path' === $default_tab ? 'true' : 'false'; ?>"><?php echo esc_html( $path_active ? __( 'Asset Path · On', 'site-internals' ) : __( 'Asset Path', 'site-internals' ) ); ?></button>
+						<?php endif; ?>
 							<button type="button" role="tab" class="wpi-p-tab" data-wpi-tab="controls" aria-selected="<?php echo 'controls' === $default_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Controls & Updates', 'site-internals' ); ?></button>
 						</div>
 
+						<?php if ( $inspect ) : ?>
 						<div data-wpi-tab-panel="quality" <?php echo 'quality' === $default_tab ? '' : 'hidden'; ?>>
 							<?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'quality' ); ?>
 						</div>
+						<?php endif; ?>
 
 						<div data-wpi-tab-panel="vulns" <?php echo 'vulns' === $default_tab ? '' : 'hidden'; ?>>
 							<?php
@@ -689,10 +704,13 @@ endif;
 				?>
 						</div>
 
+						<?php if ( $inspect ) : ?>
 						<div data-wpi-tab-panel="findings" <?php echo 'findings' === $default_tab ? '' : 'hidden'; ?>>
 							<?php PluginInspectionView::render( $key, $file, $version, $inspection_supported, $icon, $inspection_page_size, 'findings' ); ?>
 						</div>
+						<?php endif; ?>
 
+						<?php if ( $paths ) : ?>
 						<div data-wpi-tab-panel="asset_path" <?php echo 'asset_path' === $default_tab ? '' : 'hidden'; ?>>
 							<div id="wpi-plugin-custom-path-<?php echo esc_attr( $key ); ?>" class="wpi-p-asset-panel">
 								<div class="wpi-p-asset-head">
@@ -705,18 +723,18 @@ endif;
 										<input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr( $path_revision ); ?>">
 										<input type="hidden" name="wpi_plugin_path_enabled" value="<?php echo $path_on ? '0' : '1'; ?>">
 										<button id="wpi-plugin-path-toggle-<?php echo esc_attr( $key ); ?>" type="submit" class="wpi-plugin-switch" role="switch" aria-checked="<?php echo $path_on ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( __( 'Custom asset path', 'site-internals' ) . ' — ' . $name ); ?>" data-wpi-plugin-path-ready="<?php echo ( $path_on ? $can_path : ( $path_supported && '' !== $path_value ) ) ? '1' : '0'; ?>" <?php disabled( $path_on ? ! $can_path : ( ! $path_supported || '' === $path_value ) ); ?>><span class="wpi-plugin-switch-label"><?php echo esc_html( $path_on ? __( 'Enabled', 'site-internals' ) : __( 'Disabled', 'site-internals' ) ); ?></span><span class="wpi-opt-switch" aria-hidden="true"></span></button>
-				<?php
-				echo "\t\t\t\t\t\t";
-				if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' === $feedback_result ) {
+							<?php
+							echo "\t\t\t\t\t\t";
+							if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' === $feedback_result ) {
 											self::path_feedback( $key, $feedback_result, $feedback_op, $path_on, $path_value, $path_prepared || $path_active ); }
-				?>
+							?>
 									</form>
 								</div>
-				<?php
-				echo "\t\t\t\t";
-				if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' !== $feedback_result ) {
+							<?php
+							echo "\t\t\t\t";
+							if ( $path_feedback && 'custom_path_toggle' === $feedback_op && 'saved' !== $feedback_result ) {
 									self::path_feedback( $key, $feedback_result, $feedback_op, $path_on, $path_value, $path_prepared || $path_active ); }
-				?>
+							?>
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpi-p-asset-form wpi-plugin-path-form" data-wpi-plugin-path-save>
 									<?php self::form_fields( $file, $version, 'custom_path', $path_on ? '1' : '0', $page ); ?>
 									<input type="hidden" name="wpi_plugin_revision" value="<?php echo esc_attr( $path_revision ); ?>">
@@ -745,11 +763,11 @@ endif;
 										?>
 									</p>
 									<span data-wpi-plugin-path-status role="status" aria-live="polite"></span>
-				<?php
-				echo "\t\t\t\t\t";
-				if ( $path_feedback && 'custom_path' === $feedback_op ) {
+							<?php
+							echo "\t\t\t\t\t";
+							if ( $path_feedback && 'custom_path' === $feedback_op ) {
 										self::path_feedback( $key, $feedback_result, $feedback_op, $path_on, $path_value, $path_prepared || $path_active ); }
-				?>
+							?>
 								</form>
 								<dl class="wpi-p-asset-preview">
 									<div><dt><?php esc_html_e( 'Original URL', 'site-internals' ); ?></dt><dd><?php echo esc_html( '/wp-content/plugins/' . $folder . '/' ); ?></dd></div>
@@ -758,6 +776,7 @@ endif;
 								<p class="wpi-muted wpi-p-asset-note"><?php esc_html_e( 'Aliases eligible public static assets only. Original URLs and physical plugin files remain unchanged. Individual paths take priority over the global plugin asset path.', 'site-internals' ); ?></p>
 							</div>
 						</div>
+						<?php endif; ?>
 
 						<div data-wpi-tab-panel="controls" <?php echo 'controls' === $default_tab ? '' : 'hidden'; ?>>
 							<div class="wpi-p-controls-grid">
@@ -901,7 +920,7 @@ endif;
 			</nav>
 			<?php endif; ?>
 			<?php
-			if ( $single ) {
+			if ( $inspect ) {
 				PluginQuality::render_methodology();}
 			?>
 		</section>

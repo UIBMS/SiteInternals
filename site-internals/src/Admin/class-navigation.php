@@ -94,6 +94,8 @@ final class Navigation {
 			wp_send_json_error( array( 'code' => 'route' ), 400 );
 			return;
 		}
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::screen();
 		// Render the same scoped dashboard, without loading wp-admin header,
 		// unrelated plugin chrome, or duplicating the presentation templates.
 		$level = ob_get_level();
