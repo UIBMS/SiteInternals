@@ -357,6 +357,8 @@ final class Store {
 		}
 		$records = array();
 		$at      = gmdate( 'Y-m-d H:i:s' );
+		require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+		$modules = \UIBMS\WPInternals\Modules\State::availability();
 		foreach ( $findings as $raw ) {
 			$r = $raw instanceof Finding ? $raw->data() : $raw;
 			if ( ! is_array( $r ) ) {
@@ -365,7 +367,7 @@ final class Store {
 			$r      = Finding::from_row( $r )->data();
 			$id     = $r['check_id'];
 			$method = 'manual' === $kind ? Contract::method( $producer, $id ) : Contract::scheduled_method( $producer, $id );
-			if ( null === $method ) {
+			if ( null === $method || ! \UIBMS\WPInternals\Modules\State::evidence( $modules, $id ) ) {
 				continue;
 			}
 			if ( isset( $records[ $id ] ) ) {

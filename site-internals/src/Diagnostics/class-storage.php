@@ -518,8 +518,11 @@ final class Storage {
 			}
 			if ( $history_site > 0 && ( null === $authorized || $authorized() ) ) {
 				try {
-					require_once dirname( __DIR__ ) . '/History/class-service.php';
-					\UIBMS\WPInternals\History\Service::manual( $this->db, $history_prefix, $history_site, $run_id, $history_producer, $results );
+					require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+					if ( \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'manual_history' ) ) {
+						require_once dirname( __DIR__ ) . '/History/class-service.php';
+						\UIBMS\WPInternals\History\Service::manual( $this->db, $history_prefix, $history_site, $run_id, $history_producer, $results );
+					}
 				} catch ( \Throwable $history_error ) {
 					/* Primary data is retained. */ unset( $history_error ); }
 			}

@@ -209,7 +209,8 @@ final class PhpStats {
 		add_action(
 			'shutdown',
 			static function () use ( $rate, $prefix, $site ) {
-				if ( self::$excluded || is_multisite() || (int) get_current_blog_id() !== $site ) {
+				require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+				if ( self::$excluded || is_multisite() || ! \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'php_passive' ) || (int) get_current_blog_id() !== $site ) {
 					return;
 				}
 				global $wpdb;

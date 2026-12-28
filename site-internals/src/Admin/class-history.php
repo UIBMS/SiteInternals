@@ -280,6 +280,9 @@ final class History {
 		$areas          = array();
 		$checks_by_area = array();
 		foreach ( Contract::GROUPS as $area => $ids ) {
+			if ( ! ModuleAccess::allows( 'view', $area ) ) {
+				continue;
+			}
 			foreach ( $ids as $id ) {
 				if ( Store::allowed( $id ) ) {
 					$checks_by_area[ $area ][ $id ] = self::title( $id );

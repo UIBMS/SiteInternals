@@ -9,6 +9,7 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 require_once __DIR__ . '/class-corereportstore.php';
 
 /**
@@ -136,7 +137,7 @@ final class CoreCronProbe {
 	 * @return string
 	 */
 	public static function start(): string {
-		if ( ! self::allowed() ) {
+		if ( ! \UIBMS\WPInternals\Modules\State::allows( 'job', self::HOOK ) || ! self::allowed() ) {
 			return 'restricted';
 		}
 		try {
@@ -219,7 +220,7 @@ final class CoreCronProbe {
 	 * @param mixed $id Id.
 	 */
 	public static function observe( $id ): void {
-		if ( ! self::context() || ! self::valid_token( $id ) ) {
+		if ( ! self::context() || ! self::valid_token( $id ) || ! \UIBMS\WPInternals\Modules\State::allows( 'job', self::HOOK ) ) {
 			return;
 		}
 		try {

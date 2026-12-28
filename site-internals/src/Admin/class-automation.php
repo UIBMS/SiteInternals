@@ -267,6 +267,9 @@ final class Automation {
 				</datalist>
 					<?php
 					foreach ( State::PROFILES as $id => $checks ) :
+						if ( ! isset( $s['profiles'][ $id ] ) ) {
+							continue;
+						}
 						$p = $s['profiles'][ $id ];
 						?>
 				<article class="panel stack wpi-automation-profile" data-profile="<?php echo esc_attr( $id ); ?>">

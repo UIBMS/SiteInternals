@@ -9,6 +9,7 @@ namespace UIBMS\WPInternals\Automation;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 require_once __DIR__ . '/class-grant.php';
 require_once __DIR__ . '/class-scheduledcorecheck.php';
 
@@ -90,7 +91,7 @@ final class Collector {
 	 * @return array
 	 */
 	public static function collect( $db, string $profile, array $grant ): array {
-		if ( self::context() === null || ! isset( State::PROFILES[ $profile ] ) || ! Grant::valid( $grant ) ) {
+		if ( self::context() === null || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $profile ) || ! isset( State::PROFILES[ $profile ] ) || ! Grant::valid( $grant ) ) {
 			throw new \RuntimeException( 'Scheduled collection restricted' );
 		}
 		$registry = new Registry();

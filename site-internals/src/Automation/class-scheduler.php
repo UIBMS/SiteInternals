@@ -9,6 +9,7 @@ namespace UIBMS\WPInternals\Automation;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 require_once __DIR__ . '/class-store.php';
 require_once __DIR__ . '/class-collector.php';
 require_once __DIR__ . '/class-notifications.php';
@@ -51,7 +52,40 @@ final class Scheduler {
 	 * @return bool
 	 */
 	private static function permitted(): bool {
-		return current_user_can( 'manage_options' );}
+		return current_user_can( 'manage_options' ) && \UIBMS\WPInternals\Modules\State::allows( 'view', 'automation' );}
+
+	/**
+	 * Omit unavailable profiles from timing decisions without changing saved grants.
+	 *
+	 * @param array $state Persisted schedule.
+	 * @return array
+	 */
+	private static function runnable( array $state ): array {
+		foreach ( array_keys( $state['profiles'] ) as $id ) {
+			if ( ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $id ) ) {
+				unset( $state['profiles'][ $id ] );
+			}
+		}
+		return $state;
+	}
+
+	/**
+	 * Keep disabled producers out of the inbox and mail claims.
+	 *
+	 * @param array $rows Notifications.
+	 * @return array
+	 */
+	private static function visible_alerts( array $rows ): array {
+		$profiles = self::runnable( array( 'profiles' => State::PROFILES ) )['profiles'];
+		return array_values(
+			array_filter(
+				$rows,
+				static function ( $row ) use ( $profiles ) {
+					return isset( $profiles[ $row['profile'] ] );
+				}
+			)
+		);
+	}
 
 	/**
 	 * Invalidate before touching the native event. Retain failed cleanup correlation.
@@ -98,6 +132,9 @@ final class Scheduler {
 	 * @return bool
 	 */
 	private static function arm( Store $store, array &$s, string $kind, ?int $at ): bool {
+		if ( null !== $at && ! \UIBMS\WPInternals\Modules\State::allows( 'job', self::hook( $kind ) ) ) {
+			return false;
+		}
 		if ( ! self::retire( $store, $s, $kind ) ) {
 			return false;
 		}
@@ -187,7 +224,7 @@ final class Scheduler {
 	 * @return string
 	 */
 	public static function configure( string $profile, bool $enabled, int $hours, ?int $first = null ): string {
-		if ( ! self::permitted() || ! isset( State::PROFILES[ $profile ] ) || ! State::valid_hours( $hours ) ) {
+		if ( ! self::permitted() || ( $enabled && ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $profile ) ) || ! isset( State::PROFILES[ $profile ] ) || ! State::valid_hours( $hours ) ) {
 			return 'restricted';
 		}
 		$now = time();
@@ -219,7 +256,7 @@ final class Scheduler {
 					}
 					unset( $p );
 					$store->save( $s );
-					return self::arm( $store, $s, 'event', State::next_due( $s, $now ) ) ? 'saved' : 'restricted';
+					return self::arm( $store, $s, 'event', State::next_due( self::runnable( $s ), $now ) ) ? 'saved' : 'restricted';
 				},
 				$enabled
 			);
@@ -368,7 +405,7 @@ final class Scheduler {
 							$store->save( $s );
 						}
 					);
-					$a = self::arm( $store, $s, 'event', State::next_due( $s, $now ) );
+					$a = self::arm( $store, $s, 'event', State::next_due( self::runnable( $s ), $now ) );
 					// Do not defer a valid existing digest simply because a diagnostic schedule is reconciled.
 					$b = $s['mail']['enabled'] && null !== $s['digest'] && wp_next_scheduled( self::DIGEST, array( $s['digest']['token'] ) ) === $s['digest']['at']
 					? true : self::arm( $store, $s, 'digest', self::next_digest( $s, $now ) );
@@ -386,6 +423,9 @@ final class Scheduler {
 	 * @return string
 	 */
 	public static function dispatch( $token ): string {
+		if ( ! \UIBMS\WPInternals\Modules\State::allows( 'job', 'uibms_wpi_automation_dispatch' ) ) {
+			return 'restricted';
+		}
 		$context = Collector::context();
 		global $wpdb;
 		$started       = hrtime( true );
@@ -410,9 +450,9 @@ final class Scheduler {
 					if ( ! self::matches( $s, 'event', $token, $now ) || ! self::retire( $store, $s, 'event' ) ) {
 						return 'restricted';
 					}
-					$id = State::due( $s, $now );
+					$id = State::due( self::runnable( $s ), $now );
 					if ( null === $id ) {
-						return self::arm( $store, $s, 'event', State::next_due( $s, $now ) ) ? 'saved' : 'restricted';
+						return self::arm( $store, $s, 'event', State::next_due( self::runnable( $s ), $now ) ) ? 'saved' : 'restricted';
 					}
 					$p                  =&$s['profiles'][ $id ];
 					$s['last_dispatch'] = $now;
@@ -420,7 +460,7 @@ final class Scheduler {
 						self::revoke( $p, 'restricted' );
 						unset( $p );
 						$store->save( $s );
-						self::arm( $store, $s, 'event', State::next_due( $s, $now ) );
+						self::arm( $store, $s, 'event', State::next_due( self::runnable( $s ), $now ) );
 						return 'restricted';
 					}
 					$was_deferred = 'deferred' === $p['outcome'];
@@ -436,7 +476,7 @@ final class Scheduler {
 							if ( ! $within_budget() ) {
 								return 'failed';
 							}
-							if ( ! $owned() || ! $store->owns() || ! Grant::valid( $grant ) ) {
+							if ( ! $owned() || ! $store->owns() || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $id ) || ! Grant::valid( $grant ) ) {
 								return 'restricted';
 							}
 							try {
@@ -446,7 +486,7 @@ final class Scheduler {
 							if ( ! $within_budget() ) {
 								return 'failed';
 							}
-							if ( ! $owned() || ! $store->owns() || ! Grant::valid( $grant ) ) {
+							if ( ! $owned() || ! $store->owns() || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $id ) || ! Grant::valid( $grant ) ) {
 								return 'restricted';
 							}
 							$snapshot = array(
@@ -471,7 +511,7 @@ final class Scheduler {
 							// Snapshot + deduplication + notifications are committed together.
 							$store->atomic(
 								static function () use ( $store, &$s, $id, $snapshot, $complete, $grant, $owned ) {
-									if ( ! $owned() || ! Grant::valid( $grant ) ) {
+									if ( ! $owned() || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $id ) || ! Grant::valid( $grant ) ) {
 										throw new \RuntimeException( 'Grant or lock lost' );
 									}
 									$p =&$s['profiles'][ $id ];
@@ -485,7 +525,7 @@ final class Scheduler {
 									$p['outcome']  = $complete ? 'saved' : 'partial';
 									unset( $p );
 									Notifications::record( $store, $s, $id, $snapshot, $complete );
-									if ( ! $owned() || ! Grant::valid( $grant ) ) {
+									if ( ! $owned() || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $id ) || ! Grant::valid( $grant ) ) {
 										throw new \RuntimeException( 'Grant or lock lost' );
 									}
 									$store->save( $s );
@@ -494,7 +534,7 @@ final class Scheduler {
 							// Preserve the already committed snapshot/alerts on any
 							// optional history failure. Reserve budget for capture
 							// including first-use DDL and subsequent dispatcher work.
-							if ( $within_budget( 48, 1200, 1572864 ) ) {
+							if ( $within_budget( 48, 1200, 1572864 ) && \UIBMS\WPInternals\Modules\State::allows( 'runtime', 'scheduled_history' ) ) {
 								try {
 									require_once dirname( __DIR__ ) . '/History/class-service.php';
 									\UIBMS\WPInternals\History\Service::scheduled( $wpdb, $store, $id, $snapshot, $complete, $grant );
@@ -522,7 +562,7 @@ final class Scheduler {
 						$store->save( $s );
 					}
 					unset( $p );
-					$armed = self::arm( $store, $s, 'event', State::next_due( $s, time() ) );
+					$armed = self::arm( $store, $s, 'event', State::next_due( self::runnable( $s ), time() ) );
 					return $armed ? $result : 'restricted';
 				}
 			);
@@ -536,6 +576,9 @@ final class Scheduler {
 	 * @return string
 	 */
 	public static function digest( $token ): string {
+		if ( ! \UIBMS\WPInternals\Modules\State::allows( 'job', 'uibms_wpi_automation_digest' ) ) {
+			return 'restricted';
+		}
 		if ( Collector::context() === null || ! State::valid_token( $token ) ) {
 			return 'restricted';
 		}
@@ -564,7 +607,7 @@ final class Scheduler {
 						return self::arm( $store, $s, 'digest', self::next_digest( $s, $now ) ) ? 'saved' : 'restricted';
 					}
 					$store->prune( $now );
-					$rows = Notifications::pending( $store );
+					$rows = self::visible_alerts( Notifications::pending( $store ) );
 					if ( ! $rows ) {
 						$s['mail']['outcome'] = 'suppressed';
 						$store->save( $s );
@@ -581,6 +624,7 @@ final class Scheduler {
 					);
 					return array(
 						'ids'        => $ids,
+						'producers'  => array_unique( array_column( $rows, 'profile' ) ),
 						'generation' => $s['mail']['generation'],
 						'at'         => $now,
 					);
@@ -593,7 +637,7 @@ final class Scheduler {
 			// No SQL advisory or diagnostic lock across native transport.
 			// A revocation observed before submission suppresses the claim.
 			$s = self::store()->load();
-			if ( $s['mail']['generation'] !== $claim['generation'] || $s['mail']['last_attempt'] !== $claim['at'] || 'pending' !== $s['mail']['outcome'] ) {
+			if ( array_diff( $claim['producers'], array_keys( self::runnable( $s )['profiles'] ) ) || $s['mail']['generation'] !== $claim['generation'] || $s['mail']['last_attempt'] !== $claim['at'] || 'pending' !== $s['mail']['outcome'] ) {
 				$outcome = 'suppressed';
 			} else {
 				$address = Grant::address( $s['mail'] );
@@ -648,6 +692,7 @@ final class Scheduler {
 			$now       = time();
 			$event_ok  = null !== $s['event'] && wp_next_scheduled( self::HOOK, array( $s['event']['token'] ) ) === $s['event']['at'];
 			$digest_ok = null !== $s['digest'] && wp_next_scheduled( self::DIGEST, array( $s['digest']['token'] ) ) === $s['digest']['at'];
+			$s         = self::runnable( $s );
 			$states    = array();
 			foreach ( $s['profiles'] as $id => $p ) {
 				$state = $p['outcome'];
@@ -677,7 +722,7 @@ final class Scheduler {
 				'state'       => $s,
 				'profiles'    => $states,
 				'mail_status' => $mail_status,
-				'alerts'      => $store->inbox(),
+				'alerts'      => self::visible_alerts( $store->inbox() ),
 			);
 		} catch ( \Throwable $e ) {
 			return array( 'storage' => 'restricted' );}

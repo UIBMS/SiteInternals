@@ -15,7 +15,7 @@ function is_user_admin() { return $GLOBALS['mode'] === 'user'; }
 function is_multisite() { return $GLOBALS['mode'] === 'network'; }
 function is_super_admin() { return false; }
 function wp_load_alloptions() { return array(); }
-function get_option($key, $default = false) { check($key === 'active_plugins' || ($key === 'uibms_wpi_module_state' && $GLOBALS['mode'] === 'site'), 'Unexpected option read: ' . $key); return $key === 'uibms_wpi_module_state' ? ($GLOBALS['module_state'] ?? $default) : $default; }
+function get_option($key, $default = false) { check($key === 'active_plugins' || ($key === 'uibms_wpi_module_state' && in_array($GLOBALS['mode'],array('site','cron','cli'),true)), 'Unexpected option read: ' . $key); return $key === 'uibms_wpi_module_state' ? ($GLOBALS['module_state'] ?? $default) : $default; }
 function get_site_option($key, $default = false) { check($key === 'active_sitewide_plugins', 'Unexpected network read'); return $default; }
 function add_action($name,$callback,$priority=10,$args=1) { $GLOBALS['hooks'][$name][] = array($callback,$priority,$args); }
 function register_activation_hook($file,$callback) { $GLOBALS['life']['activate'] = array($file,$callback); }
@@ -141,6 +141,11 @@ if ($root === dirname(__DIR__).'/site-internals') {
     $module_state['disabled']=array('security');
     $_POST=array('wpi_plugin_operation'=>'custom_path');
     denied(function(){invoke('admin_post_wpi_plugin_manage');},403);
+    $module_state['disabled']=array('plugins','security','optimization','core','monitoring');
+    $_GET=array('wpi_view'=>'runtime'); $assets=$local=array();
+    invoke('admin_enqueue_scripts','toplevel_page_wp-internals');
+    check(array_column($assets,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-frontend-redesign','wp-internals-navigation'),'Inactive module assets absent');
+    check($assets[3][3]===array('wp-internals-admin') && !$local,'Disabled styles cannot be restored by dependencies');
     $module_state=array('schema'=>99);
     $_SERVER['REQUEST_METHOD']='GET'; $_POST=array(); $_GET=array('wpi_view'=>'core');
     denied(function(){invoke('load-toplevel_page_wp-internals');},403);

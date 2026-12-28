@@ -28,11 +28,7 @@ final class ModuleAccess {
 	 * @return bool
 	 */
 	public static function allows( string $surface, $key ): bool {
-		if ( ! is_string( $key ) ) {
-			return false;
-		}
-		$owners = State::observe( $surface, $key );
-		return ! empty( $owners ) && ! array_diff( $owners, array( 'available' ) );
+		return State::allows( $surface, $key );
 	}
 
 	/**
