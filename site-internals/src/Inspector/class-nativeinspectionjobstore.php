@@ -34,13 +34,16 @@ final class NativeInspectionJobStore implements InspectionJobStore {
 	 * Exclusive.
 	 *
 	 * @param callable $work Work.
+	 * @param bool     $reset Isolate the explicit reset to the two fixed Inspector slots.
 	 * @return string
 	 */
-	public function exclusive( callable $work ): string {
+	public function exclusive( callable $work, bool $reset = false ): string {
 		return $this->store->exclusive(
 			function () use ( $work ) {
 				return $work( $this );
-			}
+			},
+			false,
+			$reset
 		); }
 	/**
 	 * Read.

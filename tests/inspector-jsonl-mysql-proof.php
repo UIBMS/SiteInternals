@@ -172,8 +172,13 @@ $allowed=false;proof((new ParallelInspectionStore($db))->reset_ratings()==='rest
 $active=$run('start');$beforeBusy=$score();
 proof($active['code']==='ready'&&(new ParallelInspectionStore($db))->reset_ratings()==='busy'&&$score()===$beforeBusy&&is_file($otherPath),'Active inspection reset guard failed');
 proof($run('cancel',$active['job']['token'],$active['job']['generation'])['code']==='cancelled','Could not cancel isolated fixture claim');
+// Production files can share this site-owned table with older report slots.
+$legacyExtra = str_repeat('a',32);
+$legacyPayload = '{"retained":true}';
+proof($db->query($db->prepare("INSERT INTO wp_fixture_uibms_wpi_inspect (report_key,payload,updated_at) VALUES (%s,%s,%s)",$legacyExtra,$legacyPayload,'2026-12-01 00:00:00'))===1,'Could not seed an unrelated legacy slot');
 $reset=(new ParallelInspectionStore($db))->reset_ratings();
 proof($reset==='reset','Explicit isolated reset did not clean up JSONL reports: '.$reset);
+proof($db->get_var($db->prepare("SELECT payload FROM wp_fixture_uibms_wpi_inspect WHERE report_key=%s",$legacyExtra))===$legacyPayload,'Reset deleted or changed an unrelated legacy slot');
 proof(is_file($blocked)&&file_get_contents($blocked)==='fixture'&&file_get_contents($rootCollision)==='unrelated fixture root','Unrelated candidate collision modified');
 unlink($blocked);unlink($rootCollision);
 proof(!file_exists($otherPath)&&!file_exists($partialPath),'Completed JSONL report survived reset');

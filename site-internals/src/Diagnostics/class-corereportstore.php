@@ -295,9 +295,10 @@ final class CoreReportStore {
 	 * @param string $name Name.
 	 * @param array  $keys Keys.
 	 * @param bool   $create Whether to create a missing table.
+	 * @param bool   $validate_slots Whether to validate stored slot names.
 	 * @throws \RuntimeException On failure.
 	 */
-	private function ensure_table( string $name, array $keys, bool $create = true ): void {
+	private function ensure_table( string $name, array $keys, bool $create = true, bool $validate_slots = true ): void {
 		$table = "\x60$name\x60";
 		if ( $create ) {
 			$charset = $this->db->get_charset_collate();
@@ -314,6 +315,9 @@ final class CoreReportStore {
 		$indexes = $this->rows( "SHOW INDEX FROM $table" );
 		if ( count( $indexes ) !== 1 || 'PRIMARY' !== $indexes[0]['Key_name'] || 'report_key' !== $indexes[0]['Column_name'] || 0 !== (int) $indexes[0]['Non_unique'] ) {
 			throw new \RuntimeException( 'Unexpected report index' );
+		}
+		if ( ! $validate_slots ) {
+			return; // The reset addresses only its named slots in this verified table.
 		}
 		if ( $this->component_work_only || $this->inspection_only ) {
 			$observed = $this->rows( "SELECT report_key FROM $table LIMIT 5" );
@@ -332,9 +336,10 @@ final class CoreReportStore {
 	 *
 	 * @param callable $work Work.
 	 * @param bool     $existing_cron_only Skip creation of the probe table.
+	 * @param bool     $inspection_reset Preserve unrelated slots during an explicit Inspector reset.
 	 * @return string
 	 */
-	public function exclusive( callable $work, bool $existing_cron_only = false ): string {
+	public function exclusive( callable $work, bool $existing_cron_only = false, bool $inspection_reset = false ): string {
 		if ( ! $this->component_allowed() ) {
 			return 'restricted';
 		}
@@ -349,7 +354,7 @@ final class CoreReportStore {
 				if ( ! $this->component_allowed() ) {
 					return 'restricted';
 				}
-				$this->ensure_table( $this->inspection_table, self::INSPECTION_KEYS );
+				$this->ensure_table( $this->inspection_table, self::INSPECTION_KEYS, true, ! $inspection_reset );
 			} elseif ( $this->component_work_only ) {
 				if ( ! $this->component_allowed() ) {
 					return 'restricted';
@@ -492,7 +497,13 @@ final class CoreReportStore {
 			)
 		);
 		if ( (string) $this->scalar( $this->db->prepare( 'SELECT IS_USED_LOCK(%s)=CONNECTION_ID()', $this->lock ) ) !== '1' ||
-			(int) $this->scalar( "SELECT COUNT(*) FROM \x60{$this->inspection_table}\x60" ) !== 0 ) {
+			(int) $this->scalar(
+				$this->db->prepare(
+					"SELECT COUNT(*) FROM \x60{$this->inspection_table}\x60 WHERE report_key IN (%s,%s)",
+					'inspection_job',
+					'quality_index'
+				)
+			) !== 0 ) {
 			throw new \RuntimeException( 'Inspector reset unconfirmed' );
 		}
 	}

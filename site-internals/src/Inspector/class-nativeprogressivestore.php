@@ -323,7 +323,8 @@ final class NativeProgressiveStore implements ProgressiveWorkStore {
 						return 'reset';
 					} catch ( \Throwable $e ) {
 						return 'partial';}
-			}
+			},
+			true
 		);
 	}
 	/**
