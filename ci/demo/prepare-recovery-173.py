@@ -8,7 +8,7 @@ import zipfile
 previous = "940b96bbb1450e4faf69e75444785798f67bda42"
 digest = "bac37f35cf8f88d7d81268b15c839a02fd7b0805de91de167d92c6071d323e4d"
 path = Path("ci/demo/recovery/site-internals-0.0.173.zip")
-subprocess.run(["git", "archive", "--format=zip", "--output=" + str(path), previous, "site-internals"], check=True)
+# Verify the original archive directly. A local Git rebuild can differ in ZIP metadata.
 if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
     raise SystemExit("Previous verified recovery archive digest mismatch.")
 with zipfile.ZipFile(path) as archive:
