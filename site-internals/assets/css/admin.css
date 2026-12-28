@@ -1200,7 +1200,8 @@
 #wpi-dashboard .wpi-header-menu .wpi-nav a { min-inline-size:0; min-block-size:var(--wpi-target); gap:calc(var(--wpi-space)*.55); padding:calc(var(--wpi-space)*.35) calc(var(--wpi-space)*.65); border:0; border-inline-start:calc(var(--wpi-border)*3) solid transparent; border-radius:var(--wpi-inner-radius); overflow-wrap:normal; word-break:normal; line-height:1.35; }
 #wpi-dashboard .wpi-header-menu .wpi-nav a > span { min-inline-size:0; overflow-wrap:break-word; }
 #wpi-dashboard .wpi-header-menu .wpi-nav a[aria-current="page"],#wpi-dashboard .wpi-nav-group[data-wpi-group-active] > .wpi-nav-parent { background:var(--wpi-subtle); border-inline-start-color:var(--wpi-accent); font-weight:650; color:var(--wpi-ink); }
-#wpi-dashboard .wpi-nav-group > .wpi-nav-parent { padding-inline-end:calc(var(--wpi-target) + var(--wpi-space)*.35); }
+/* Reserve the complete disclosure target after the more general nav-link padding. */
+#wpi-dashboard .wpi-header-menu .wpi-nav .wpi-nav-group > .wpi-nav-parent { padding-inline-end:calc(var(--wpi-target) + var(--wpi-space)*.35); }
 #wpi-dashboard .wpi-nav-dropdown { margin:0; padding:0; }
 /* Native navigation disclosures must open immediately, including without JS.
  * The framework's animated, clipped details content hides absolutely positioned
