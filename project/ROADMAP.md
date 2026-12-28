@@ -71,8 +71,8 @@ Proposed batch sequence (detailed scope and module boundaries to be reviewed bef
 
 | Batch | Deliverable | Acceptance focus |
 |---|---|---|
-| MOD-01 | Read-only module inventory and dependency audit | Map every existing feature, route, endpoint, hook, schedule, storage dependency and persistent side effect; identify always-on core services and safe transitions. |
-| MOD-02 | Central module registry and persisted state | Stable IDs, explicit dependencies, local administrator permissions, compatibility/multisite scope and independent module state; no cloud dependency. |
+| MOD-01 | Read-only inventory completed for v0.0.198 | Map every existing feature, route, endpoint, hook, schedule, storage dependency and persistent side effect; identify always-on core services and safe transitions. |
+| MOD-02 | [MOD-02](handovers/MOD-02-2026-12-28.md) registry and persisted state merged in v0.0.199, observation only | Stable IDs, explicit dependencies, local administrator permissions, compatibility/multisite scope and independent module state; no cloud dependency. |
 | MOD-03 | Admin module manager | Proposed Settings > Modules; enable/disable available modules individually, consistent existing AJAX navigation, confirmation for consequential transitions, clear state and dependency feedback. |
 | MOD-04 | Runtime enforcement | Disabled modules hide their navigation and do not load module-specific assets or register/execute diagnostic, mutation, scheduled, monitoring or frontend work; reject direct routes/actions, AJAX, CLI and job invocation server-side as applicable. Shared core services remain available. |
 | MOD-05 | Safe module lifecycle | Suspend owned schedules and in-flight work safely, preserve configuration/history, handle dependencies and reversible security/optimization cleanup without lockout or unintentional site changes; fail safely if cleanup cannot be verified. Reactivation must not silently run scans, send mail, re-enable restricted schedules or reapply risky policies. Explain any irreversible prior changes. |
@@ -86,7 +86,7 @@ No additional feature scope, code changes, new live scans, settings changes, mai
 
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
 
-This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. The next product-architecture step remains a read-only MOD-01 inventory of the current code and its dependencies. Do not remove or restrict functionality in the existing development build based on this proposal.
+This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. MOD-01 inventoried v0.0.198. [MOD-02](handovers/MOD-02-2026-12-28.md) shipped in observation mode on main. MOD-04A admin enforcement is proposed before MOD-03 switches. Do not remove or restrict functionality in the existing development build based on this proposal.
 
 ### Product principle
 
