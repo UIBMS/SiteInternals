@@ -24,6 +24,17 @@ add_action(
 	}
 );
 
+add_action(
+	'admin_init',
+	static function () {
+		if ( ! current_user_can( 'manage_privacy_options' ) ) {
+			return;
+		}
+		require_once dirname( __DIR__ ) . '/Privacy/class-policyguide.php';
+		\UIBMS\WPInternals\Privacy\PolicyGuide::register();
+	}
+);
+
 // The authorized write route is registered only in site administration.
 add_action(
 	'admin_post_wpi_run_diagnostics',

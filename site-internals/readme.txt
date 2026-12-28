@@ -3,7 +3,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.193
+Stable tag: 0.0.194
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,9 +22,9 @@ Site Internals by UIBMS helps site administrators understand the health and inte
 
 The development build is intended for evaluation. Feature availability depends on the WordPress configuration, hosting permissions, and installed components. Diagnostics are evidence for review; they do not establish that a site is secure or guarantee a performance improvement. Create and verify a backup before using maintenance actions.
 
-Source and development documentation: https://github.com/UIBMS/WPInternals
+Source and development documentation: https://github.com/UIBMS/SiteInternals
 
-Site Internals is licensed under the GNU General Public License, version 2 or later; see LICENSE.txt. The bundled UIBMS CSS distribution retains its MIT license and copyright notice in assets/css/UIBMS-LICENSE.txt, with source provenance in assets/css/uibms-source.json.
+Site Internals is licensed under the GNU General Public License, version 2 or later; see LICENSE.txt. The bundled UIBMS CSS distribution retains its MIT license and copyright notice in assets/css/UIBMS-LICENSE.txt, with source provenance in assets/css/uibms-source.json. Bundled Inspector libraries retain their own licenses and notices, including LGPL-3.0-or-later components. See inspector-engine/README.txt and inspector-engine/licenses/ for exact versions, modifications, source references and terms. The first-party GPL-2.0-or-later grant is unchanged.
 
 == Installation ==
 
@@ -52,12 +52,24 @@ Directory indexes, common executable upload requests and a bounded set of sensit
 
 The following services are used only by the relevant authorized diagnostic, security configuration or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
 
-* WordPress.org: core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
+* WordPress.org: optional plugin directory artwork (off by default) uses cached official icon URLs on ps.w.org. If enabled under Settings → Data & privacy, the administrator’s browser requests these images, disclosing its IP address and the public plugin identifier. No new icon lookup is made. Core integrity requests send the WordPress version and locale to https://api.wordpress.org/core/checksums/1.0/; explicit core update advice sends the WordPress version, locale and PHP version to https://api.wordpress.org/core/version-check/1.7/. Native Site Health connectivity checks and requested native plugin/theme update checks also use WordPress.org services and the normal WordPress update metadata; installed components may have their own update providers. See https://wordpress.org/about/privacy/ and https://wordpress.org/about/.
 * WPVulnerability: authorized core and identified public plugin/theme advisory checks request the relevant core version or public component slug at https://www.wpvulnerability.net/. See https://www.wpvulnerability.com/license/ and https://www.wpvulnerability.com/privacy/.
 * Cloudflare: explicitly selecting or refreshing Cloudflare mode fetches the public edge ranges from https://api.cloudflare.com/client/v4/ips. No visitor address is sent by this request. See https://www.cloudflare.com/privacypolicy/.
 * NIST National Vulnerability Database (NVD): authorized core advisory checks query https://services.nvd.nist.gov/rest/json/cves/2.0 using the WordPress version and bounded result pagination. See https://nvd.nist.gov/developers/vulnerabilities and https://www.nist.gov/privacy. This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
-The frontend inspection requests a selected public URL on the same site, and optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
+The frontend inspection requests a selected public URL on the same site and may read eligible local CSS/JS/JSON asset previews. It records external asset references without fetching those external assets. Explicit security route and server-rule verification also use bounded same-origin requests. Optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
+
+== Privacy and stored data ==
+
+No telemetry is sent to UIBMS. Site diagnostics, local component inspection and report history may contain technical configuration, paths, error observations or source excerpts; the inspected plugin source is not uploaded to external services. Authorized administrative operations can record administrator identifiers, timestamps and configured notification recipients. Optional login protection stores short-lived hashed network counters. Optional PHP collection stores numeric aggregates, not individual request histories. Existing retention and resource policies apply. Exported or emailed reports are independent copies; review their contents before sharing.
+
+WordPress Settings > Privacy provides suggested policy text. It is not automatically published and should be adapted to the features enabled on each site.
+
+== Removing Site Internals ==
+
+Deactivation and updates do not erase saved records. Native activation/deactivation continues to revoke existing automation, passive collection and security grants as described above. Settings > Data & privacy includes a separate site-wide choice to remove plugin-owned data when WordPress uninstalls the inactive plugin. The default is to retain data. Saving the choice does not delete anything.
+
+On an eligible single-site installation, explicit removal attempts only the plugin's exact owned tables, settings, per-site display preferences, scheduled hooks and verified Inspector private files via its existing guarded reset. It does not undo earlier database maintenance, native WordPress configuration changes, or external copies of reports. Multisite, legacy-package coexistence, custom database routing, active inspection claims, unsafe paths and restricted storage can prevent cleanup; unknown files, unrelated data and ambiguous server-rule ownership are preserved. Other administrators' short-lived login proofs expire under the native transient policy. If cleanup is incomplete, data may remain; reinstall the plugin and check the relevant storage before retrying. Export reports and independently verify a backup before opting in.
 
 == Frequently Asked Questions ==
 
@@ -70,6 +82,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.194 =
+* Added explicit remote-artwork preference, native privacy guidance and retain-by-default guarded uninstall. Updated third-party licensing, source and distribution integrity information.
 
 = 0.0.193 =
 * Corrected translated DOM-depth placeholders and made the Inspector path classifier and optimizer scope construction explicit; no updater, query changes, or scope migration.

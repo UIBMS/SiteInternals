@@ -164,6 +164,12 @@ public static function render(): void {
 					$notice = $prefs === $new ? ( 'restore' === $action ? 'Default preferences restored.' : 'Preferences saved.' ) : 'Preferences could not be saved.';
 				}
 		}
+		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && 'save_privacy' === $action ) {
+			require_once dirname( __DIR__ ) . '/Privacy/class-preferences.php';
+			$section = 'privacy';
+			$ok      = \UIBMS\WPInternals\Privacy\Preferences::save_request();
+			$notice  = $ok ? __( 'Privacy preferences saved.', 'site-internals' ) : __( 'Privacy preferences could not be saved.', 'site-internals' );
+		}
 		if ( ( RequestInput::server( 'REQUEST_METHOD', '' ) ) === 'POST' && 'save_php_passive' === $action ) {
 			if ( ! RequestInput::check_post_nonce( 'wpi_infrastructure_settings', 'wpi_settings_nonce' ) ) {
 				return;
@@ -229,7 +235,7 @@ endif;
 			?>
 <p class="panel wpi-infra-settings-notice" role="status"
 			<?php
-			if ( in_array( $notice, array( 'Preferences saved.', 'Default preferences restored.', 'PHP collection preference saved.', 'Site-wide cache monitoring preferences saved.' ), true ) ) {
+			if ( in_array( $notice, array( 'Preferences saved.', 'Default preferences restored.', 'PHP collection preference saved.', 'Site-wide cache monitoring preferences saved.', __( 'Privacy preferences saved.', 'site-internals' ) ), true ) ) {
 				echo ' data-wpi-success';}
 			?>
 ><?php self::e( TextCatalog::get( $notice ) ); ?></p><?php endif; ?>
@@ -387,6 +393,34 @@ endforeach;
 			<?php self::policies( 'Information structure', 'Measurement, value, scope and explanation.', array( array( 'Technical table · Available first', 'Responsive stacked rows on narrow screens.', 'Always enabled' ) ) ); ?>
 		</section>
 		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-privacy">
+			<?php
+			require_once dirname( __DIR__ ) . '/Privacy/class-preferences.php';
+			$privacy = \UIBMS\WPInternals\Privacy\Preferences::read();
+			?>
+			<section class="panel wpi-infra-settings-card">
+				<header class="wpi-infra-settings-section-head"><h3><?php esc_html_e( 'Privacy preferences', 'site-internals' ); ?></h3></header>
+				<div class="wpi-infra-setting-row">
+					<div><strong><label for="wpi-privacy-icons"><?php esc_html_e( 'Plugin directory artwork', 'site-internals' ); ?></label></strong>
+						<p><?php esc_html_e( 'Optional icons are requested by your browser from WordPress.org and disclose connection metadata and the public plugin identifier. Local initials require no external request.', 'site-internals' ); ?></p></div>
+					<select id="wpi-privacy-icons" name="wpi_privacy_icons">
+						<option value="0" <?php selected( $privacy['remote_icons'], '0' ); ?>><?php esc_html_e( 'Local initials (default)', 'site-internals' ); ?></option>
+						<option value="1" <?php selected( $privacy['remote_icons'], '1' ); ?>><?php esc_html_e( 'Load directory artwork', 'site-internals' ); ?></option>
+					</select>
+				</div>
+				<?php if ( \UIBMS\WPInternals\Privacy\Preferences::removal_allowed() ) : ?>
+					<div class="wpi-infra-setting-row">
+						<div><strong><label for="wpi-privacy-uninstall"><?php esc_html_e( 'Data on uninstall', 'site-internals' ); ?></label></strong>
+							<p><?php esc_html_e( 'Removal is permanent and applies only when you delete the inactive plugin through WordPress, not when you deactivate or update it. Export reports and verify a backup first. Only known site-local plugin data is removed; restricted storage or active inspections may prevent complete cleanup.', 'site-internals' ); ?></p></div>
+						<select id="wpi-privacy-uninstall" name="wpi_privacy_uninstall">
+							<option value="0" <?php selected( $privacy['uninstall_data'], '0' ); ?>><?php esc_html_e( 'Retain data (default)', 'site-internals' ); ?></option>
+							<option value="1" <?php selected( $privacy['uninstall_data'], '1' ); ?>><?php esc_html_e( 'Remove plugin data on uninstall', 'site-internals' ); ?></option>
+						</select>
+					</div>
+				<?php else : ?>
+					<p><?php esc_html_e( 'Uninstall data removal is restricted on multisite, with the previous WP Internals package present, or without plugin removal permission.', 'site-internals' ); ?></p>
+				<?php endif; ?>
+				<button type="submit" class="primary" name="wpi_settings_action" value="save_privacy"><?php esc_html_e( 'Save privacy preferences', 'site-internals' ); ?></button>
+			</section>
 			<?php
 			self::policies(
 				'Data & privacy',

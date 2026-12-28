@@ -43,7 +43,7 @@ ob_start(); require $entry; check(ob_get_clean()==='', 'No bootstrap output');
 $prefix='UIBMS\\WPInternals\\';
 foreach(array('Admin\\Menu','Admin\\Dashboard','Admin\\DiagnosticAction','Admin\\ScreenAssets','Lifecycle\\Lifecycle','Automation\\Scheduler','Diagnostics\\Service') as $class) check(!class_exists($prefix.$class,false),'Premature load: '.$class);
 $cron=array('uibms_wpi_cron_probe','uibms_wpi_automation_dispatch','uibms_wpi_automation_digest');
-$site=array('admin_menu','admin_post_wpi_run_diagnostics','admin_post_wpi_infra_sample','admin_post_wpi_automation','admin_post_wpi_database_maintenance','admin_post_wpi_autoload','admin_post_wpi_opt_resources','admin_post_wpi_opt_policy','admin_post_wpi_full_report','admin_post_wpi_security','admin_post_wpi_plugin_manage','admin_post_wpi_plugin_inspect','admin_post_wpi_inspector_reset','admin_post_wpi_inspector_resources','load-plugins.php');
+$site=array('admin_menu','admin_init','admin_post_wpi_run_diagnostics','admin_post_wpi_infra_sample','admin_post_wpi_automation','admin_post_wpi_database_maintenance','admin_post_wpi_autoload','admin_post_wpi_opt_resources','admin_post_wpi_opt_policy','admin_post_wpi_full_report','admin_post_wpi_security','admin_post_wpi_plugin_manage','admin_post_wpi_plugin_inspect','admin_post_wpi_inspector_reset','admin_post_wpi_inspector_resources','load-plugins.php');
 check(array_keys($hooks)===($mode==='site'?$site:(in_array($mode,array('cron','cli'),true)?$cron:array())),'Exact native hook surface');
 check(count($life)===(in_array($mode,array('site','ajax','network','user','cli'),true)?2:0),'Lifecycle scope');
 foreach($life as $item) check(realpath($item[0])===realpath($entry)&&is_callable($item[1]),'Native lifecycle callback');

@@ -601,7 +601,7 @@
             const valid=(view==='frontend'&&data.get('wpi_frontend_action')==='inspect')||
                 (view==='site_info'&&data.get('wpi_info_action')==='refresh')||
                 (view==='infrastructure'&&['refresh','storage'].includes(data.get('wpi_infra_action')))||
-                (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached'].includes(data.get('wpi_settings_action')));
+                (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached','save_privacy'].includes(data.get('wpi_settings_action')));
             if(!valid)return;
         }else if(!postEndpoint(url)||!actions.has(data.get('action'))||data.get('wpi_async')==='1')return;
         event.preventDefault();
