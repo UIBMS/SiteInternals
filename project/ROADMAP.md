@@ -86,7 +86,7 @@ No additional feature scope, code changes, new live scans, settings changes, mai
 
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
 
-This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. MOD-01 inventoried v0.0.198. [MOD-02](handovers/MOD-02-2026-12-28.md) shipped in observation mode on main. MOD-04A admin enforcement is proposed before MOD-03 switches. Do not remove or restrict functionality in the existing development build based on this proposal.
+This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. MOD-01 inventoried v0.0.198. [MOD-02](handovers/MOD-02-2026-12-28.md) shipped in observation mode on main. [MOD-04A](handovers/MOD-04A-2026-12-28.md) admin enforcement merged in 0.0.200. Runtime enforcement and lifecycle work remain before MOD-03 switches. Do not remove or restrict functionality in the existing development build based on this proposal.
 
 ### Product principle
 
