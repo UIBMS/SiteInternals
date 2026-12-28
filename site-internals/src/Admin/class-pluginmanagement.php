@@ -192,9 +192,13 @@ final class PluginManagement {
 	 *
 	 * @param string $slug Slug.
 	 * @param array  $record Record.
+	 * @param bool   $allowed Explicit site privacy preference.
 	 * @return string
 	 */
-	private static function logo( string $slug, array $record ): string {
+	private static function logo( string $slug, array $record, bool $allowed = false ): string {
+		if ( ! $allowed ) {
+			return '';
+		}
 		// Native cached WordPress.org artwork only, including official SVG
 		// rendered as an image (never inline executable markup).
 		$icons = $record['icons'] ?? null;
@@ -335,6 +339,8 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 			return;
 		}
 		require_once ABSPATH . 'wp-admin/includes/update.php';
+		require_once dirname( __DIR__ ) . '/Privacy/class-preferences.php';
+		$remote_icons     = '1' === \UIBMS\WPInternals\Privacy\Preferences::read()['remote_icons'];
 		$plugins          = self::installed();
 		$security         = Policy::confirmed();
 		$path_revision    = Policy::revision( $security );
@@ -512,7 +518,7 @@ echo "</strong></div>\n";
 				$owner_url     = self::url_value( $data['AuthorURI'] ?? '' );
 				$record        = self::cached_record( $cache, $file, $version );
 				$slug          = self::directory( $data, $record );
-				$logo          = self::logo( $slug, $record );
+				$logo          = self::logo( $slug, $record, $remote_icons );
 				$latest        = self::value( $record['new_version'] ?? '' );
 				$offer         = '' !== $latest && version_compare( $latest, $version, '>' );
 				$auto          = null !== $prefs && in_array( $file, $prefs, true );

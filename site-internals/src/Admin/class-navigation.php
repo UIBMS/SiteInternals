@@ -67,7 +67,7 @@ final class Navigation {
 			return in_array( $post['wpi_infra_action'] ?? null, array( 'refresh', 'storage' ), true );
 		}
 		if ( 'settings' === $view ) {
-			return in_array( $post['wpi_settings_action'] ?? null, array( 'save', 'restore', 'save_cache', 'test_redis', 'test_memcached', 'save_php_passive' ), true );
+			return in_array( $post['wpi_settings_action'] ?? null, array( 'save', 'restore', 'save_cache', 'test_redis', 'test_memcached', 'save_php_passive', 'save_privacy' ), true );
 		}
 		return false;
 	}
