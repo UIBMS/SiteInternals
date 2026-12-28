@@ -38,6 +38,7 @@ final class InspectorSettings {
 				<?php
 				Settings::category_link( 'inspector', true );
 				Settings::category_link( 'automation' );
+				Settings::category_link( 'modules' );
 				?>
 			</nav>
 			<div class="wpi-infra-panes">

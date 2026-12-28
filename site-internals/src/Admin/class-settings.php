@@ -57,7 +57,7 @@ final class Settings {
 	 * @return string
 	 */
 	public static function url( string $section, string $tab = 'schedules' ): string {
-		if ( ! in_array( $section, array( 'automation', 'inspector' ), true ) && ! isset( self::INFRA_SECTIONS[ $section ] ) ) {
+		if ( ! in_array( $section, array( 'automation', 'inspector', 'modules' ), true ) && ! isset( self::INFRA_SECTIONS[ $section ] ) ) {
 			$section = 'monitoring';
 		}
 		$path = 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=' . $section;
@@ -143,7 +143,12 @@ final class Settings {
 		if ( ! ModuleAccess::allows( 'section', 'settings.' . $section ) || ( 'inspector' === $section && ! self::inspector_allowed() ) ) {
 			return;
 		}
-		$row = 'automation' === $section ? self::AUTOMATION : ( 'inspector' === $section ? self::INSPECTOR : ( self::INFRA_SECTIONS[ $section ] ?? null ) );
+		$special = array(
+			'modules'    => array( __( 'Modules', 'site-internals' ), __( 'Feature availability and recovery', 'site-internals' ) ),
+			'inspector'  => self::INSPECTOR,
+			'automation' => self::AUTOMATION,
+		);
+		$row     = $special[ $section ] ?? self::INFRA_SECTIONS[ $section ] ?? null;
 		if ( null === $row ) {
 			return;
 		}
@@ -158,12 +163,13 @@ final class Settings {
 		<?php
 	}
 	/**
-	 * Automation workspace.
+	 * Shared settings category workspace.
 	 *
 	 * @param callable $render Render.
 	 * @param bool     $infrastructure_allowed Infrastructure allowed.
+	 * @param string   $active Active settings category.
 	 */
-	public static function automation_workspace( callable $render, bool $infrastructure_allowed ): void {
+	public static function category_workspace( callable $render, bool $infrastructure_allowed, string $active = 'automation' ): void {
 		self::header( false );
 		?>
 		<div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
@@ -177,7 +183,8 @@ final class Settings {
 				?>
 				<?php
 				self::category_link( 'inspector' );
-				self::category_link( 'automation', true );
+				self::category_link( 'automation', 'automation' === $active );
+				self::category_link( 'modules', 'modules' === $active );
 				?>
 			</nav>
 			<div class="wpi-infra-panes wpi-settings-automation-pane"><?php $render(); ?></div>
@@ -191,6 +198,11 @@ final class Settings {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
+		if ( 'modules' === RequestInput::get( 'wpi_settings_category' ) ) {
+			require_once __DIR__ . '/class-modulesettings.php';
+			self::category_workspace( array( ModuleSettings::class, 'render' ), self::infrastructure_allowed(), 'modules' );
+			return;
+		}
 		if ( RequestInput::get( 'wpi_settings_category', '' ) === 'inspector' ) {
 			require_once __DIR__ . '/class-inspectorsettings.php';
 			InspectorSettings::render();
@@ -198,7 +210,7 @@ final class Settings {
 		}
 		if ( self::is_automation( RequestInput::get_fields() ) ) {
 			require_once __DIR__ . '/class-automation.php';
-			self::automation_workspace(
+			self::category_workspace(
 				static function () {
 					Automation::render();
 				},

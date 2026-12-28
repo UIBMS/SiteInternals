@@ -19,9 +19,10 @@ final class ScreenAssets {
 	/**
 	 * Enqueue after the menu screen and capability gate.
 	 *
-	 * @param string $plugin_file Plugin entrypoint.
+	 * @param string     $plugin_file Plugin entrypoint.
+	 * @param array|null $messages Optional fragment localization collector.
 	 */
-	public static function enqueue( string $plugin_file ): void {
+	public static function enqueue( string $plugin_file, ?array &$messages = null ): void {
 		wp_enqueue_style(
 			'wp-internals-uibms',
 			plugins_url( 'assets/css/uibms.scoped.min.css', $plugin_file ),
@@ -82,11 +83,12 @@ final class ScreenAssets {
 		if ( current_user_can( 'activate_plugins' ) && ! is_multisite() && ModuleAccess::allows( 'section', 'plugins.inspection' ) ) {
 			require_once __DIR__ . '/class-plugininspectionview.php';
 			wp_enqueue_script( 'wp-internals-plugin-inspector', plugins_url( 'assets/js/plugin-inspector.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
-			wp_localize_script( 'wp-internals-plugin-inspector', 'wpiInspectorUI', PluginInspectionView::strings() );
+			self::localize( $messages, 'wp-internals-plugin-inspector', 'wpiInspectorUI', PluginInspectionView::strings() );
 		}
 
 		if ( 'available' === $available['security'] && current_user_can( 'view_site_health_checks' ) && ! is_multisite() ) {
-			wp_localize_script(
+			self::localize(
+				$messages,
 				'wp-internals-navigation',
 				'wpiSecurityUI',
 				array(
@@ -98,7 +100,8 @@ final class ScreenAssets {
 			);
 		}
 		if ( 'available' === $available['optimization'] && current_user_can( 'view_site_health_checks' ) && ! is_multisite() ) {
-			wp_localize_script(
+			self::localize(
+				$messages,
 				'wp-internals-navigation',
 				'wpiOptSaveUI',
 				array(
@@ -119,7 +122,8 @@ final class ScreenAssets {
 					'wait'          => __( 'Wait for the current operation to finish.', 'site-internals' ),
 				)
 			);
-			wp_localize_script(
+			self::localize(
+				$messages,
 				'wp-internals-navigation',
 				'wpiPolicyUI',
 				array(
@@ -148,5 +152,52 @@ final class ScreenAssets {
 		if ( 'available' === $available['infrastructure'] && ( RequestInput::get( 'wpi_view', '' ) ) === 'infrastructure' && current_user_can( 'view_site_health_checks' ) && ( ! is_multisite() || is_super_admin() ) ) {
 			wp_enqueue_script( 'wp-internals-infrastructure', plugins_url( 'assets/js/infrastructure.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		}
+	}
+	/**
+	 * Use the same ownership and capability checks for page and fragment assets.
+	 *
+	 * @param string $plugin_file Plugin entrypoint.
+	 * @return array
+	 */
+	public static function fragment( string $plugin_file ): array {
+		$messages = array();
+		self::enqueue( $plugin_file, $messages );
+		$styles  = array( 'quality-grade', 'plugins-redesign', 'security-redesign', 'optimization-redesign', 'core-redesign', 'frontend-redesign' );
+		$scripts = array( 'plugins-page', 'security-page', 'optimization-page', 'core-page', 'plugin-inspector' );
+		return array(
+			'styles'   => array_values(
+				array_filter(
+					$styles,
+					static function ( string $name ): bool {
+						return wp_style_is( 'wp-internals-' . $name );
+					}
+				)
+			),
+			'scripts'  => array_values(
+				array_filter(
+					$scripts,
+					static function ( string $name ): bool {
+						return wp_script_is( 'wp-internals-' . $name );
+					}
+				)
+			),
+			'messages' => (object) $messages,
+		);
+	}
+
+	/**
+	 * Deliver trusted localized strings via the normal page or JSON envelope.
+	 *
+	 * @param array|null $messages Fragment localization collector.
+	 * @param string     $handle   WordPress script handle.
+	 * @param string     $name     Localized object name.
+	 * @param array      $strings  Localized strings.
+	 */
+	private static function localize( ?array &$messages, string $handle, string $name, array $strings ): void {
+		if ( null === $messages ) {
+			wp_localize_script( $handle, $name, $strings );
+			return;
+		}
+		$messages[ $name ] = $strings;
 	}
 }

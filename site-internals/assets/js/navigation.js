@@ -86,10 +86,65 @@
         if(next.dataset.wpiView!==(expected==='automation'?'settings':expected))throw Error('wrong view');
         return doc;
     }
+    const manifests=new WeakMap(),assetLoads=new Map();
+    const optionalStyles=['quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign'];
+    const optionalScripts=['plugins-page','security-page','optimization-page','core-page','plugin-inspector'];
+    function moduleAsset(name,extension){
+        const url=new URL((extension==='css'?'../css/':'')+name+'.'+extension,assets);
+        url.search=new URL(script.src).search;
+        return url.href;
+    }
+    function fragment(result,url){
+        const doc=parse(result.html,url);
+        if(result.assets)manifests.set(doc,result.assets);
+        return doc;
+    }
+    async function prepareAssets(doc){
+        const manifest=manifests.get(doc);
+        if(!manifest)return true;
+        let loaded=true;
+        for(const name of ['wpiSecurityUI','wpiOptSaveUI','wpiPolicyUI','wpiInspectorUI']){
+            if(Object.prototype.hasOwnProperty.call(manifest.messages,name))window[name]=manifest.messages[name];
+        }
+        for(const name of optionalScripts){
+            if(!manifest.scripts.includes(name))continue;
+            const id='wp-internals-'+name+'-js';
+            if(!assetLoads.has(name)){
+                if(document.getElementById(id))continue;
+                const pending=new Promise(resolve=>{
+                    const el=document.createElement('script');
+                    const finish=ok=>{clearTimeout(timer);if(!ok)el.remove();resolve(ok);};
+                    const timer=setTimeout(()=>finish(false),12000);
+                    el.id=id;el.src=moduleAsset(name,'js');
+                    el.onload=()=>finish(true);el.onerror=()=>finish(false);
+                    document.head.append(el);
+                });
+                assetLoads.set(name,pending);
+            }
+            if(!await assetLoads.get(name)){assetLoads.delete(name);loaded=false;}
+        }
+        return loaded;
+    }
+    function syncStyles(doc){
+        const manifest=manifests.get(doc);
+        if(!manifest)return;
+        let previous=document.getElementById('wp-internals-admin-css');
+        for(const name of optionalStyles){
+            const id='wp-internals-'+name+'-css';
+            let link=document.getElementById(id);
+            if(!manifest.styles.includes(name)){link?.remove();continue;}
+            if(!link){
+                link=document.createElement('link');
+                link.id=id;link.rel='stylesheet';link.href=moduleAsset(name,'css');
+                if(previous)previous.after(link);else document.head.append(link);
+            }
+            previous=link;
+        }
+    }
     async function read(url,signal){
         const u=route(url);if(!u)throw Error('route');
         const response=await fetch(u.href,options('GET',undefined,signal));
-        return parse((await envelope(response)).html,u);
+        return fragment(await envelope(response),u);
     }
     function moduleKey(){
         // The start selector is deliberately absent while a resumable scan exists.
@@ -374,6 +429,7 @@
         rememberInfrastructure();
         if(oldView==='runtime'&&!root.querySelector('#wpi-php-performance[data-php-nonce]:not([data-php-nonce=""])'))runtimeSnapshot=null;
         unmount();
+        syncStyles(doc);
         for(const child of [...root.children])if(child!==header&&child!==footer&&child!==status&&child!==loader)child.remove();
         syncNoticePreference(footer,next);
         footer.before(...children);
@@ -420,8 +476,9 @@
         moving=true;busy(true);message('');setLoader(true);
         try{
             const doc=await read(u,controller.signal);
+            const loaded=await prepareAssets(doc);
             if(generation!==sequence||write)return false;
-            commit(doc,u,mode);message('');return true;
+            commit(doc,u,mode);message(loaded?'':'Some interactive controls could not load.',loaded?null:u);return true;
         }catch(_){
             if(generation===sequence)message('Could not load this section. Your current view is unchanged.',u);
             return false;
@@ -458,10 +515,12 @@
             const result=await envelope(response);
             if(queuedPop)return;
             let target,doc;
-            if(direct){target=route(url);doc=parse(result.html,target);}
+            if(direct){target=route(url);doc=fragment(result,target);}
             else{target=route(result.location);if(!target)throw Error('destination');doc=await read(target,controller.signal);}
+            const loaded=await prepareAssets(doc);
             if(queuedPop)return;
-            commit(doc,target,'push');message('');
+            commit(doc,target,'push');message(loaded?'':'Some interactive controls could not load.',loaded?null:target);
+            if(data.get('wpi_settings_action')==='module_transition')root.querySelector('[data-wpi-module-result]')?.focus({preventScroll:true});
             if(cleanupId){
                 const row=document.getElementById(cleanupId);
                 const notice=root.querySelector('#wpi-db-maintenance > .wpi-notice:not([data-wpi-success])');
@@ -607,7 +666,8 @@
             const valid=(view==='frontend'&&data.get('wpi_frontend_action')==='inspect')||
                 (view==='site_info'&&data.get('wpi_info_action')==='refresh')||
                 (view==='infrastructure'&&['refresh','storage'].includes(data.get('wpi_infra_action')))||
-                (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached','save_php_passive','save_privacy'].includes(data.get('wpi_settings_action')));
+                (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached','save_php_passive','save_privacy'].includes(data.get('wpi_settings_action')))||
+                (view==='settings'&&direct.searchParams.get('wpi_settings_category')==='modules'&&data.get('wpi_settings_action')==='module_transition');
             if(!valid)return;
         }else if(!postEndpoint(url)||!actions.has(data.get('action'))||data.get('wpi_async')==='1')return;
         event.preventDefault();

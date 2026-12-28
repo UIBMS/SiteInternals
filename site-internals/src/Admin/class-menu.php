@@ -49,7 +49,7 @@ final class Menu {
 		// Use the native screen lifecycle, never a global admin-ajax bootstrap.
 		add_action(
 			'load-' . $screen,
-			static function () {
+			static function () use ( $plugin_file ) {
 				require_once __DIR__ . '/class-moduleaccess.php';
 				ModuleAccess::screen();
 				if ( ( RequestInput::server( 'HTTP_X_WPI_DATABASE_OBSERVATION', '' ) ) === '1' ) {
@@ -67,11 +67,12 @@ final class Menu {
 					PhpPerformance::handle_sample();
 					return;
 				}
+				require_once __DIR__ . '/class-navigation.php';
 				if ( ( RequestInput::server( 'HTTP_X_WPI_NAVIGATION', '' ) ) !== '1' ) {
+					Navigation::apply_module_transition();
 					return;
 				}
-				require_once __DIR__ . '/class-navigation.php';
-				Navigation::serve( array( self::class, 'render' ) );
+				Navigation::serve( array( self::class, 'render' ), $plugin_file );
 			}
 		);
 

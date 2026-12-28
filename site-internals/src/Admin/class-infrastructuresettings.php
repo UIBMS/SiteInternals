@@ -242,6 +242,7 @@ public static function workspace( array $prefs, string $section = 'monitoring', 
 		<?php
 		Settings::category_link( 'inspector' );
 		Settings::category_link( 'automation' );
+		Settings::category_link( 'modules' );
 		?>
 </nav><div class="wpi-infra-panes"><section class="panel"><h3><?php self::e( __( 'Infrastructure settings are restricted', 'site-internals' ) ); ?></h3><p><?php self::e( __( 'Site Health permission and, on multisite, super-administrator access are required.', 'site-internals' ) ); ?></p></section></div></div>
 		<?php
@@ -278,6 +279,7 @@ endif;
 endforeach;
 		Settings::category_link( 'inspector' );
 		Settings::category_link( 'automation' );
+		Settings::category_link( 'modules' );
 		?>
 </div>
 		<div class="wpi-infra-panes">

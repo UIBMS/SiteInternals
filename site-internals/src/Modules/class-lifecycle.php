@@ -166,9 +166,7 @@ final class Lifecycle {
 			return 'saved';
 		}
 
-		$after    = Registry::snapshot( array_merge( $current, array( $id ) ), is_multisite() );
-		$affected = array_keys( array_diff_assoc( $before, $after ) );
-		$cleanup  = array_values( array_unique( array_merge( array( $id ), $affected ) ) );
+		$cleanup  = Registry::deactivation_set( $id, $current, is_multisite() );
 		$disabled = array_values( array_unique( array_merge( $current, $cleanup ) ) );
 
 		$result = self::security_guard(

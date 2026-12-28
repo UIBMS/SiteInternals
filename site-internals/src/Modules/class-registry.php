@@ -79,6 +79,7 @@ final class Registry {
 		),
 		'section' => array(
 			'findings.history'      => array( 'history' ),
+			'settings.modules'      => array( 'shell' ),
 			'settings.automation'   => array( 'automation' ),
 			'settings.inspector'    => array( 'inspector' ),
 			'settings.monitoring'   => array( 'infrastructure' ),
@@ -130,17 +131,18 @@ final class Registry {
 			'core_audit_media_test'       => array( 'core' ),
 		),
 		'post'    => array(
-			'frontend.inspect'          => array( 'frontend' ),
-			'site_info.refresh'         => array( 'site_info' ),
-			'infrastructure.refresh'    => array( 'infrastructure' ),
-			'infrastructure.storage'    => array( 'infrastructure' ),
-			'settings.save'             => array( 'shell' ),
-			'settings.restore'          => array( 'shell' ),
-			'settings.save_cache'       => array( 'infrastructure' ),
-			'settings.test_redis'       => array( 'infrastructure' ),
-			'settings.test_memcached'   => array( 'infrastructure' ),
-			'settings.save_php_passive' => array( 'monitoring' ),
-			'settings.save_privacy'     => array( 'shell' ),
+			'frontend.inspect'           => array( 'frontend' ),
+			'site_info.refresh'          => array( 'site_info' ),
+			'infrastructure.refresh'     => array( 'infrastructure' ),
+			'infrastructure.storage'     => array( 'infrastructure' ),
+			'settings.module_transition' => array( 'shell' ),
+			'settings.save'              => array( 'shell' ),
+			'settings.restore'           => array( 'shell' ),
+			'settings.save_cache'        => array( 'infrastructure' ),
+			'settings.test_redis'        => array( 'infrastructure' ),
+			'settings.test_memcached'    => array( 'infrastructure' ),
+			'settings.save_php_passive'  => array( 'monitoring' ),
+			'settings.save_privacy'      => array( 'shell' ),
 		),
 		'plugin'  => array(
 			'activate'           => array( 'plugins' ),
@@ -214,6 +216,20 @@ final class Registry {
 			}
 		}
 		return 'available';
+	}
+
+	/**
+	 * List the requested module and the dependents made unavailable by disabling it.
+	 *
+	 * @param string $id        Requested module.
+	 * @param array  $disabled  Current choices.
+	 * @param bool   $multisite Network installation.
+	 * @return array
+	 */
+	public static function deactivation_set( string $id, array $disabled, bool $multisite ): array {
+		$before = self::snapshot( $disabled, $multisite );
+		$after  = self::snapshot( array_merge( $disabled, array( $id ) ), $multisite );
+		return array_values( array_unique( array_merge( array( $id ), array_keys( array_diff_assoc( $before, $after ) ) ) ) );
 	}
 
 	/**
