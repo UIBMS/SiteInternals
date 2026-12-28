@@ -85,7 +85,7 @@ class PreviewTheme{public function get($key){return array('Name'=>'Example theme
 function wp_get_themes(){return array('example'=>new PreviewTheme());}
 function current_user_can($cap) { return in_array($cap, array('manage_options','view_site_health_checks','list_users'), true)&&!(($GLOBALS['argv'][3]??'')==='maintenance-restricted'&&$cap==='view_site_health_checks'); }
 function __($s, $domain) { return $s; }
-function esc_html($s) { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function esc_html($s) { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false); }
 function esc_html_e($s, $domain) { echo esc_html($s); }
 function esc_attr($s){return esc_html($s);}
 function get_current_user_id(){return 1;}
@@ -96,7 +96,13 @@ function wp_unslash($s) { return stripslashes($s); }
 function sanitize_text_field($s) { return strip_tags($s); }
 if (($argv[1] ?? '') === 'about') {
     define('UIBMS_WPI_FILE', dirname(__DIR__).'/site-internals/site-internals.php');
-    function plugins_url($path, $file) { return 'https://example.invalid/wp-content/plugins/site-internals/'.$path; }
+    class WP_Filesystem_Direct {
+        public function __construct($arg) {}
+        public function get_contents($path) {
+            if (($GLOBALS['argv'][3] ?? '') === 'missing-license' && basename($path) === 'UIBMS-LICENSE.txt') return false;
+            return file_get_contents($path);
+        }
+    }
 }
 function wp_create_nonce($action) { return 'fixture'; }
 function get_user_option($key) {
