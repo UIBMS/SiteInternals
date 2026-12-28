@@ -34,6 +34,8 @@ final class DiagnosticAction {
 			wp_die( esc_html__( 'Unknown diagnostic group.', 'site-internals' ), '', array( 'response' => 400 ) );
 			return;
 		}
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::guard( 'group', $group );
 		if ( ! RequestInput::check_post_nonce( 'wpi_run_diagnostics', 'wpi_nonce' ) ) {
 			return;
 		}
