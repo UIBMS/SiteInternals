@@ -64,7 +64,7 @@ invoke('admin_enqueue_scripts','index.php'); check(!$assets,'Unrelated screen no
 $caps['manage_options']=false; invoke('admin_enqueue_scripts','toplevel_page_wp-internals'); check(!$assets,'Denied assets');
 $caps=array('manage_options'=>true,'view_site_health_checks'=>true,'activate_plugins'=>true);
 $snapshots=array();
-foreach(array('overview','core','database','runtime','frontend','infrastructure','plugins','settings','security','optimization','automation','components','findings','report','health','site_info') as $view) {
+foreach(array('overview','core','database','runtime','frontend','infrastructure','plugins','settings','security','optimization','automation','components','findings','report','health','site_info','about') as $view) {
     $_GET=array('wpi_view'=>$view); $assets=$local=array();
     invoke('admin_enqueue_scripts','toplevel_page_wp-internals');
     $expected='wp-internals-'.(array('core'=>'core-scan','database'=>'database-performance','runtime'=>'php-performance','frontend'=>'frontend-inventory','infrastructure'=>'infrastructure')[$view]??'navigation');
@@ -90,7 +90,7 @@ foreach(array(array('page'=>'plugins'),array('page'=>'wp-internals','action'=>'d
 check(Navigation::direct_post('settings',array('wpi_settings_action'=>'save'))&&!Navigation::direct_post('overview',array('wpi_settings_action'=>'save')),'Exact direct POST contract');
 if(class_exists(ScreenRoutes::class)) {
     check(ScreenRoutes::active('automation')==='settings'&&ScreenRoutes::active('components')==='plugins'&&ScreenRoutes::active(array())==='overview','Legacy full-page aliases');
-    foreach(array('infrastructure','settings','automation','components','frontend','optimization','security','plugins','report') as $v) check(!ScreenRoutes::needs_diagnostics($v,''),'Independent route '.$v);
+    foreach(array('infrastructure','settings','automation','components','frontend','optimization','security','plugins','report','about') as $v) check(!ScreenRoutes::needs_diagnostics($v,''),'Independent route '.$v);
     foreach(array('',false,'core','database','runtime','health','site_info','overview','unknown') as $v) check(ScreenRoutes::needs_diagnostics($v,''),'Diagnostic route');
     check(!ScreenRoutes::needs_diagnostics('findings','history')&&ScreenRoutes::needs_diagnostics('findings',''),'History-only bypass');
 }

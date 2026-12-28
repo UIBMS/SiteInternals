@@ -13,6 +13,7 @@ require ABSPATH.'site-internals/src/Admin/class-navigation.php';
 use UIBMS\WPInternals\Admin\Navigation as Nav;
 function expectNav($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 foreach(Nav::VIEWS as $v)expectNav(Nav::view(array('page'=>'wp-internals','wpi_view'=>$v))===$v,'Native view '.$v);
+expectNav(Nav::view(array('page'=>'wp-internals','wpi_view'=>'about'))==='about'&&!Nav::direct_post('about',array('wpi_settings_action'=>'save')),'Read-only About route');
 expectNav(Nav::view(array('page'=>'wp-internals','wpi_select'=>array('fixture')))==='overview','Repeated GET fields');
 foreach(array(array('page'=>'plugins'),array('page'=>'wp-internals','action'=>'delete'),array('page'=>'wp-internals','wpi_view'=>array('core')),array('page'=>'wp-internals','wpi_view'=>'unknown')) as $q)expectNav(Nav::view($q)===null,'Reject non-native route');
 expectNav(Nav::direct_post('settings',array('wpi_settings_action'=>'save'))&&!Nav::direct_post('overview',array('wpi_settings_action'=>'save')),'Exact native direct POST route');

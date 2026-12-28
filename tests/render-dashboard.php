@@ -92,6 +92,12 @@ function get_current_user_id(){return 1;}
 function get_bloginfo($key) { return '7.1.5'; }
 function admin_url($path='') { return 'http://example.invalid/wp-admin/' . $path; }
 function esc_url($s) { return esc_html($s); }
+function wp_unslash($s) { return stripslashes($s); }
+function sanitize_text_field($s) { return strip_tags($s); }
+if (($argv[1] ?? '') === 'about') {
+    define('UIBMS_WPI_FILE', dirname(__DIR__).'/site-internals/site-internals.php');
+    function plugins_url($path, $file) { return 'https://example.invalid/wp-content/plugins/site-internals/'.$path; }
+}
 function wp_create_nonce($action) { return 'fixture'; }
 function get_user_option($key) {
     if($key!=='wpi_infrastructure_preferences')return false;
@@ -111,6 +117,7 @@ function number_format_i18n($v,$n) { return number_format($v,$n); }
 function size_format($v,$n) { return number_format($v/1024,$n).' KB'; }
 require dirname(__DIR__) . '/site-internals/src/Admin/class-menu.php';
 require dirname(__DIR__) . '/site-internals/src/Admin/class-dashboard.php';
+require dirname(__DIR__) . '/site-internals/src/Admin/class-textcatalog.php';
 $_GET['wpi_view'] = $argv[1] ?? 'overview';
 $mode=$argv[2] ?? 'empty';
 if(in_array($argv[3]??'',array('maintenance-result','maintenance-partial','maintenance-started'),true)){$_GET['wpi_db_result']=($argv[3]==='maintenance-result'?'completed':($argv[3]==='maintenance-partial'?'partial':''));$_GET['wpi_db_record']=str_repeat('a',48);}

@@ -18,12 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ScreenRoutes {
 
-	const FRAGMENT_VIEWS    = array( 'overview', 'core', 'database', 'runtime', 'health', 'site_info', 'infrastructure', 'findings', 'settings', 'automation', 'frontend', 'optimization', 'security', 'plugins', 'report' );
+	const FRAGMENT_VIEWS    = array( 'overview', 'core', 'database', 'runtime', 'health', 'site_info', 'infrastructure', 'findings', 'settings', 'automation', 'frontend', 'optimization', 'security', 'plugins', 'report', 'about' );
 	const ALIASES           = array(
 		'automation' => 'settings',
 		'components' => 'plugins',
 	);
-	const INDEPENDENT_VIEWS = array( 'infrastructure', 'settings', 'frontend', 'optimization', 'security', 'plugins', 'report' );
+	const INDEPENDENT_VIEWS = array( 'infrastructure', 'settings', 'frontend', 'optimization', 'security', 'plugins', 'report', 'about' );
 
 	/**
 	 * Resolve the active full-page screen, including retained bookmarks.
