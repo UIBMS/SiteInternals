@@ -15,7 +15,7 @@ function is_user_admin() { return $GLOBALS['mode'] === 'user'; }
 function is_multisite() { return $GLOBALS['mode'] === 'network'; }
 function is_super_admin() { return false; }
 function wp_load_alloptions() { return array(); }
-function get_option($key, $default = false) { check($key === 'active_plugins', 'Unexpected option read: ' . $key); return $default; }
+function get_option($key, $default = false) { check($key === 'active_plugins' || ($key === 'uibms_wpi_module_state' && $GLOBALS['mode'] === 'site'), 'Unexpected option read: ' . $key); return $key === 'uibms_wpi_module_state' ? ($GLOBALS['module_state'] ?? $default) : $default; }
 function get_site_option($key, $default = false) { check($key === 'active_sitewide_plugins', 'Unexpected network read'); return $default; }
 function add_action($name,$callback,$priority=10,$args=1) { $GLOBALS['hooks'][$name][] = array($callback,$priority,$args); }
 function register_activation_hook($file,$callback) { $GLOBALS['life']['activate'] = array($file,$callback); }
@@ -105,6 +105,47 @@ denied(function()use($render){Navigation::serve($render);},400);check($count===1
 Navigation::complete('https://example.invalid/wp-admin/admin.php?page=wp-internals&wpi_run=saved');
 check(strpos($response['location'],'wpi_run=saved')!==false,'Native completion location');
 if($root===dirname(__DIR__).'/site-internals') check($response['version']===UIBMS_WPI_VERSION,'Completion version');
+if ($root === dirname(__DIR__).'/site-internals') {
+    $module_state = array('schema'=>1,'disabled'=>array('plugins','database','php','automation','history','security','report','infrastructure','frontend'));
+    $_SERVER['REQUEST_METHOD']='GET'; $_POST=array();
+    foreach (array('plugins','database','runtime','automation','security','report','frontend') as $view) {
+        $_GET=array('page'=>'wp-internals','wpi_view'=>$view);
+        denied(function()use($render){Navigation::serve($render);},403);
+        unset($_SERVER['HTTP_X_WPI_NAVIGATION']);
+        denied(function(){invoke('load-toplevel_page_wp-internals');},403);
+        $_SERVER['HTTP_X_WPI_NAVIGATION']='1';
+    }
+    foreach (array('components','unknown') as $view) { $_GET=array('wpi_view'=>$view); denied(function(){invoke('load-toplevel_page_wp-internals');},403); }
+    check($count===1,'Denied fragments never render');
+    unset($_SERVER['HTTP_X_WPI_NAVIGATION']);
+    foreach (array('HTTP_X_WPI_DATABASE_OBSERVATION','HTTP_X_WPI_PHP_REPORT','HTTP_X_WPI_PHP_SAMPLE') as $key) {
+        $_GET=array('wpi_view'=>'overview'); $_SERVER[$key]='1';
+        denied(function(){invoke('load-toplevel_page_wp-internals');},403);
+        unset($_SERVER[$key]);
+    }
+    foreach (array(array('wpi_view'=>'findings','wpi_tab'=>'history'),array('wpi_view'=>'settings','wpi_settings_category'=>'inspector')) as $query) {
+        $_GET=$query;
+        denied(function(){invoke('load-toplevel_page_wp-internals');},403);
+    }
+    $_SERVER['REQUEST_METHOD']='POST';
+    $_GET=array('wpi_view'=>'settings','wpi_settings_category'=>'display');
+    $_POST=array('wpi_settings_action'=>'save_cache');
+    denied(function(){invoke('load-toplevel_page_wp-internals');},403);
+    $_POST=array('wpi_group'=>'database','wpi_nonce'=>'fixture');
+    foreach (array('run_diagnostics','full_report','database_maintenance','autoload','automation','plugin_inspect','inspector_reset','inspector_resources','security','infra_sample') as $action) {
+        denied(function()use($action){invoke('admin_post_wpi_'.$action);},403);
+    }
+    $before_native=$hooks;
+    invoke('load-plugins.php');
+    check($before_native===$hooks,'Disabled native ratings');
+    $module_state['disabled']=array('security');
+    $_POST=array('wpi_plugin_operation'=>'custom_path');
+    denied(function(){invoke('admin_post_wpi_plugin_manage');},403);
+    $module_state=array('schema'=>99);
+    $_SERVER['REQUEST_METHOD']='GET'; $_POST=array(); $_GET=array('wpi_view'=>'core');
+    denied(function(){invoke('load-toplevel_page_wp-internals');},403);
+    $_GET=array('wpi_view'=>'about'); invoke('load-toplevel_page_wp-internals');
+}
 if (($argv[3] ?? '') === '--snapshot') {
     echo json_encode($snapshots,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)."\n";
 } else {

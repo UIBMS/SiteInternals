@@ -50,6 +50,8 @@ final class Menu {
 		add_action(
 			'load-' . $screen,
 			static function () {
+				require_once __DIR__ . '/class-moduleaccess.php';
+				ModuleAccess::screen();
 				if ( ( RequestInput::server( 'HTTP_X_WPI_DATABASE_OBSERVATION', '' ) ) === '1' ) {
 					require_once __DIR__ . '/class-databasetaskmanager.php';
 					DatabaseTaskManager::handle();
@@ -95,6 +97,8 @@ final class Menu {
 			return;
 		}
 
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::screen();
 		require_once __DIR__ . '/class-dashboard.php';
 		require_once __DIR__ . '/class-screenroutes.php';
 		if ( ! ScreenRoutes::needs_diagnostics( RequestInput::get( 'wpi_view', '' ), RequestInput::get( 'wpi_tab', '' ) ) ) {

@@ -1,4 +1,6 @@
 <?php
+function get_option($key, $default = false) { return $default; }
+function is_multisite() { return false; }
 require_once __DIR__ . '/plugin-version-fixture.php';
 /** Isolated native route/response contract; no actual diagnostic invocation. */
 define('ABSPATH',dirname(__DIR__).'/');
