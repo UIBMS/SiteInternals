@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-28 | ABOUT-02 | [Navigation dropdown overlap correction, v0.0.197](ABOUT-02-2026-12-28.md) |
 | 2026-12-28 | ABOUT-01 | [About page and third-party licensing disclosures, v0.0.196](ABOUT-01-2026-12-28.md) |
 | 2026-12-28 | COM-08 | [Final compliance, compatibility and distribution validation, v0.0.195](COM-08-2026-12-28.md) |
 | 2026-12-28 | COM-07 | [Privacy and distribution integrity, v0.0.194](COM-07-2026-12-28.md) |
