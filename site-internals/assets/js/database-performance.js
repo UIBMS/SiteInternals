@@ -105,7 +105,7 @@
             }
         }
         function status(key,time){time=time||history[history.length-1]?.time;state.textContent=state.dataset[key]+(time?' · '+(history.find(row=>row.time===time)?.timeLabel||'—'):'');}
-        function controls(){start.disabled=enabled||!!request;stop.disabled=!enabled;}
+        function controls(){start.disabled=enabled||!!request;stop.disabled=!enabled;const layout=$(".wpi-db-layout");if(layout)layout.hidden=!enabled;}
         function active(){return enabled&&!disposed&&!document.hidden&&!window.wpiNavigation?.leaving()&&root.isConnected;}
         function halt(key){
             enabled=false;generation++;clearTimeout(timer);timer=null;previous=null;

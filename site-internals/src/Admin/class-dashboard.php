@@ -1331,21 +1331,23 @@ else :
 					);
 					?>
 					<?php
+				elseif ( 'database' === $active ) :
+					require_once __DIR__ . '/class-databaseworkspace.php';
+					DatabaseWorkspace::render(
+						$groups['database'],
+						static function () {
+							self::form( 'database', __( 'Run database checks', 'site-internals' ) );
+						},
+						static function ( array $records, string $title ) {
+							self::diagnostic_workspace( $records, $title, __( 'Run database checks to collect evidence.', 'site-internals' ) );
+						}
+					);
+					?>
+					<?php
 				elseif ( isset( $modules[ $active ] ) ) :
 					$module = $modules[ $active ];
 					?>
 					<section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon( $active ); ?></span><div><h2><?php echo esc_html( $module['title'] ); ?></h2><p><?php echo esc_html( $module['intro'] ); ?></p></div></div><?php self::form( $active, $module['action'] ); ?></section>
-					<?php
-					if ( 'database' === $active ) {
-						require_once __DIR__ . '/class-databasetaskmanager.php';
-						DatabaseTaskManager::render();
-					}
-					if ( 'database' === $active && ModuleAccess::allows( 'section', 'database.maintenance' ) ) {
-						require_once __DIR__ . '/class-databasemaintenanceview.php';
-						DatabaseMaintenanceView::render();
-						require_once __DIR__ . '/class-autoloadview.php';
-						AutoloadView::render( $groups['database'] );}
-					?>
 					<?php
 					self::diagnostic_summary( $groups[ $active ] );
 					self::diagnostic_workspace( $groups[ $active ], __( 'Latest findings', 'site-internals' ), __( 'Run the check above to start reviewing this area.', 'site-internals' ) );
