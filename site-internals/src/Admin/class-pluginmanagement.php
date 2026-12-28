@@ -437,20 +437,16 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 					<a class="wpi-plugin-native-link" data-wpi-native href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Open native Plugins', 'site-internals' ); ?><?php $icon( 'external' ); ?></a>
 				</div>
 			</header>
-			<div class="wpi-p-kpis" role="region" aria-label="<?php esc_attr_e( 'Plugin summary', 'site-internals' ); ?>">
+			<div class="wpi-p-kpis" data-wpi-score-sum="<?php echo esc_attr( (string) $score_sum ); ?>" role="region" aria-label="<?php esc_attr_e( 'Plugin summary', 'site-internals' ); ?>">
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Installed', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) count( $plugins ) ); ?></strong></div>
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Active', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $active_count ); ?></strong></div>
-				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Rated', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value"><?php echo esc_html( (string) $rated_count ); ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Rated', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" data-wpi-rated-count><?php echo esc_html( (string) $rated_count ); ?></strong></div>
 		<?php
 		echo "\t\t<div class=\"wpi-p-kpi\"><p class=\"wpi-p-kpi-label\">";
 		esc_html_e( 'Avg. Score', 'site-internals' );
-		echo '</p><strong class="wpi-p-kpi-value">';
-		if ( null !== $avg_score ) :
-			echo esc_html( (string) $avg_score );
-			echo '<small>/100</small>';
-else :
-	echo '—';
-endif;
+		echo '</p><strong class="wpi-p-kpi-value" data-wpi-average-score>';
+		echo '<span>' . esc_html( null === $avg_score ? '—' : (string) $avg_score ) . '</span>';
+		echo '<small' . ( null === $avg_score ? ' hidden' : '' ) . '>/100</small>';
 echo "</strong></div>\n";
 ?>
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( (string) $vuln_plugins ); ?></strong></div>

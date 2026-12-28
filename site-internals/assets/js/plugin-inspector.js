@@ -198,6 +198,21 @@
         if(s.cursors.size>=256)s.cursors.delete(s.cursors.keys().next().value);
         s.cursors.set(cursorKey(r.filter,r.size,r.page+1),r.next_cursor);
     }
+    function updateRatedSummary(group,score){
+        const previous=Number(group.dataset.pluginScore);
+        if(!Number.isInteger(previous)||previous===score)return;
+        group.dataset.pluginScore=String(score);
+        const summary=group.closest('#wpi-plugin-management')?.querySelector('[data-wpi-score-sum]');
+        const countLabel=summary&&q(summary,'[data-wpi-rated-count]'),average=summary&&q(summary,'[data-wpi-average-score]');
+        if(!countLabel||!average)return;
+        // Start from the server's totals, which include plugins outside this page.
+        const count=Number(countLabel.textContent)+Number(score>=0)-Number(previous>=0);
+        const sum=Number(summary.dataset.wpiScoreSum)+Math.max(0,score)-Math.max(0,previous);
+        summary.dataset.wpiScoreSum=String(sum);
+        countLabel.textContent=String(count);
+        set(average,'span',count?String(Math.round(sum/count)):'—');
+        q(average,'small').hidden=!count;
+    }
     function renderReport(panel,data,nonces){
         const r=data.report,j=data.job,withoutDetails=r&&r.report_available===false;
         if(!r||!j||j.file!==panel.dataset.file||j.version!==panel.dataset.version||j.profile!==panel.dataset.profile||
@@ -223,6 +238,11 @@
             set(quality,'[data-quality-stamp]',d.stamp);
             set(quality,'[data-quality-validation]',d.validation||'');
             set(quality,'[data-quality-coverage]',d.coverage||'');
+            set(quality,'[data-quality-files]',d.files_text??'');
+            set(quality,'[data-quality-file-cov]',d.file_coverage_text??'');
+            set(quality,'[data-quality-php-range]',d.php_range??'');
+            set(quality,'[data-quality-checked]',d.checked_text??'');
+            for(const copy of panel.querySelectorAll('[data-wpi-inspection-empty-copy]'))copy.hidden=true;
             const previous=q(quality,'[data-quality-legacy]');if(previous)previous.hidden=true;
             set(quality,'[data-quality-notice]',d.notice);
             q(quality,'[data-quality-notice]').hidden=!d.notice;
@@ -245,6 +265,7 @@
                 if(badge){badge.dataset.grade=grade;badge.textContent=grade;badge.hidden=!grade;}
                 if(score){score.textContent=d.score_text||'';score.hidden=!d.score_text;}
                 set(group,'[data-quality-compact-status]',d.rating_status||'');
+                updateRatedSummary(group,grade&&Number.isInteger(a.score)?a.score:-1);
             }
             quality.hidden=false;
         }

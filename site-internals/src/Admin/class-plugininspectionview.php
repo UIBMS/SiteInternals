@@ -95,8 +95,8 @@ final class PluginInspectionView {
 	} else {
 		?>
 				<div class="wpi-p-uninspected">
-					<strong><?php esc_html_e( 'Not inspected yet', 'site-internals' ); ?></strong>
-					<p class="wpi-muted"><?php esc_html_e( 'Run a static scan to generate category marks, coverage, and third-party library visibility.', 'site-internals' ); ?></p>
+					<strong data-wpi-inspection-empty-copy><?php esc_html_e( 'Not inspected yet', 'site-internals' ); ?></strong>
+					<p class="wpi-muted" data-wpi-inspection-empty-copy><?php esc_html_e( 'Run a static scan to generate category marks, coverage, and third-party library visibility.', 'site-internals' ); ?></p>
 					<div class="wpi-p-qactions"><?php $render_actions(); ?></div>
 				</div>
 				<?php

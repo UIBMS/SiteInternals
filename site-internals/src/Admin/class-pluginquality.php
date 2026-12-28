@@ -281,7 +281,20 @@ final class PluginQuality {
 				$notes[] = __( 'Compatibility is not rated: no supported declared PHP minimum or insufficient source evidence. Detected removed and deprecated PHP APIs remain visible in the findings.', 'site-internals' );
 			}
 		}
+		$files_text         = number_format_i18n( (int) ( $r['files'] ?? 0 ) );
+		$file_coverage_text = is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' );
+		$php_range          = '—';
+		if ( is_int( $r['php_minimum'] ?? null ) ) {
+			$php_min   = intdiv( $r['php_minimum'], 10000 ) . '.' . intdiv( $r['php_minimum'] % 10000, 100 );
+			$php_max   = is_int( $r['php_maximum'] ?? null ) ? intdiv( $r['php_maximum'], 10000 ) . '.' . intdiv( $r['php_maximum'] % 10000, 100 ) : '8.5';
+			$php_range = $php_min . '–' . $php_max;
+		}
 		return self::rating( $r, $version ) + array(
+			'files_text'         => $files_text,
+			'file_coverage_text' => $file_coverage_text,
+			'php_range'          => $php_range,
+			/* translators: %1$s: PHP file coverage; %2$s: file count; %3$s: PHP version range. */
+			'checked_text'       => sprintf( __( '%1$s of PHP files (%2$s files) — syntax, WordPress coding standards, Plugin Check rules, targeted context checks, and declared PHP compatibility (%3$s).', 'site-internals' ), is_int( $r['file_coverage'] ?? null ) ? $file_coverage_text : __( 'partial', 'site-internals' ), $files_text, $php_range ),
 			'overall'    => self::rating( $r, $version )['score_text'],
 			/* translators: %1$s: inspection coverage percentage; %2$s: PHP file coverage percentage. */
 			'coverage'   => ( ( $r['model'] ?? '' ) === QualityScore::MODEL || is_int( $r['coverage'] ?? null ) ) ? sprintf( __( 'Inspection coverage: %1$s · PHP file coverage: %2$s (7 check families; equal weight per family/file)', 'site-internals' ), is_int( $r['coverage'] ?? null ) ? $r['coverage'] . '%' : __( 'Unknown', 'site-internals' ), is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' ) ) : __( 'Coverage not calculated by the previous model.', 'site-internals' ),
@@ -323,14 +336,8 @@ final class PluginQuality {
 	 * @param callable|null $actions Optional footer actions renderer (right-aligned beneath Third-party libraries).
 	 */
 	public static function render( ?array $r, string $version, ?callable $actions = null ): void {
-		$display   = $r ? self::fields( $r, $version ) : array();
-		$stale     = $r ? self::stale( $r, $version ) : false;
-		$php_range = '—';
-		if ( $r && is_int( $r['php_minimum'] ?? null ) ) {
-			$php_min   = intdiv( $r['php_minimum'], 10000 ) . '.' . intdiv( $r['php_minimum'] % 10000, 100 );
-			$php_max   = is_int( $r['php_maximum'] ?? null ) ? intdiv( $r['php_maximum'], 10000 ) . '.' . intdiv( $r['php_maximum'] % 10000, 100 ) : '8.5';
-			$php_range = $php_min . '–' . $php_max;
-		}
+		$display = $r ? self::fields( $r, $version ) : array();
+		$stale   = $r ? self::stale( $r, $version ) : false;
 		$syntax_ok   = $r && ! $stale && empty( $r['syntax'] ) && empty( $r['partial'] );
 		$cov_summary = __( 'Scan scope & limits', 'site-internals' );
 		?>
@@ -346,9 +353,9 @@ final class PluginQuality {
 					</div>
 					<small class="wpi-grade-status wpi-p-qstatus" data-quality-rating-status><?php echo esc_html( $display['rating_status'] ?? '' ); ?></small>
 					<dl class="wpi-p-qmeta">
-						<div><dt><?php esc_html_e( 'PHP files', 'site-internals' ); ?></dt><dd data-quality-files><?php echo esc_html( $r ? number_format_i18n( (int) ( $r['files'] ?? 0 ) ) : '0' ); ?></dd></div>
-						<div><dt><?php esc_html_e( 'File coverage', 'site-internals' ); ?></dt><dd data-quality-file-cov><?php echo esc_html( $r && is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' ) ); ?></dd></div>
-						<div><dt><?php esc_html_e( 'Declared PHP', 'site-internals' ); ?></dt><dd data-quality-php-range><?php echo esc_html( $php_range ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'PHP files', 'site-internals' ); ?></dt><dd data-quality-files><?php echo esc_html( $display['files_text'] ?? '0' ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'File coverage', 'site-internals' ); ?></dt><dd data-quality-file-cov><?php echo esc_html( $display['file_coverage_text'] ?? __( 'Unknown', 'site-internals' ) ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'Declared PHP', 'site-internals' ); ?></dt><dd data-quality-php-range><?php echo esc_html( $display['php_range'] ?? '—' ); ?></dd></div>
 						<div><dt><?php esc_html_e( 'Syntax check', 'site-internals' ); ?></dt><dd class="<?php echo $syntax_ok ? 'wpi-p-qok' : ''; ?>" data-quality-validation><?php echo esc_html( $syntax_ok ? __( 'Passed', 'site-internals' ) : ( $stale ? __( 'Outdated', 'site-internals' ) : ( ! empty( $r['syntax'] ) ? __( 'Review needed', 'site-internals' ) : __( 'Incomplete', 'site-internals' ) ) ) ); ?></dd></div>
 					</dl>
 					<small class="wpi-muted" data-quality-stamp hidden><?php echo esc_html( $display['stamp'] ?? '' ); ?></small>
@@ -386,17 +393,7 @@ final class PluginQuality {
 							<div class="wpi-p-scope-list">
 								<div>
 									<strong><?php esc_html_e( 'Checked', 'site-internals' ); ?></strong>
-									<span>
-										<?php
-										if ( $r ) {
-											$fc = is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'partial', 'site-internals' );
-											/* translators: 1: PHP file coverage, 2: file count, 3: PHP version range. */
-											echo esc_html( sprintf( __( '%1$s of PHP files (%2$s files) — syntax, WordPress coding standards, Plugin Check rules, targeted context checks, and declared PHP compatibility (%3$s).', 'site-internals' ), $fc, number_format_i18n( (int) ( $r['files'] ?? 0 ) ), $php_range ) );
-										} else {
-											esc_html_e( 'Run an inspection to evaluate PHP syntax, WordPress standards, security rules, and compatibility.', 'site-internals' );
-										}
-										?>
-									</span>
+									<span data-quality-checked><?php echo esc_html( $display['checked_text'] ?? __( 'Run an inspection to evaluate PHP syntax, WordPress standards, security rules, and compatibility.', 'site-internals' ) ); ?></span>
 								</div>
 								<div>
 									<strong><?php esc_html_e( 'Not checked', 'site-internals' ); ?></strong>

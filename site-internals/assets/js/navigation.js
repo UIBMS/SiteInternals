@@ -92,6 +92,7 @@
     function moduleAsset(name,extension){
         const url=new URL((extension==='css'?'../css/':'')+name+'.'+extension,assets);
         url.search=new URL(script.src).search;
+        if(name==='plugin-inspector'&&url.searchParams.has('ver'))url.searchParams.set('ver',url.searchParams.get('ver')+'-inspector.1');
         return url.href;
     }
     function fragment(result,url){
