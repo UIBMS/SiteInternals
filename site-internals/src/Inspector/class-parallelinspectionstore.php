@@ -126,6 +126,13 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 	 */
 	private $reset_blocker = '';
 
+	/**
+	 * Token whose traversal rows can be discarded once the transaction commits.
+	 *
+	 * @var string|null
+	 */
+	private $completed_work_token;
+
 	private const GATE       = '0000000000000000000000000000000000000000000000000000000000000000';
 	private const READY      = '{"state":"ready"}';
 	private const PENDING    = '{"state":"reset_pending"}';
@@ -362,6 +369,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 				return null;
 			}
 		}
+		$this->completed_work_token = $ref['token'];
 		unset( $score['report_ref'] );
 		return array(
 			'token'            => $ref['token'],
@@ -778,6 +786,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		if ( self::GATE === $this->key || ! $this->allowed() ) {
 			return 'storage_permission';
 		}
+		$this->completed_work_token = null;
 		$previous    = $this->db->suppress_errors( true );
 		$locked      = false;
 		$transaction = false;
@@ -808,6 +817,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 					$this->spool = null;}
 				$this->prune_jsonl( array( $this->job['token'] ) );
 			}
+			if ( null !== $this->completed_work_token ) {
+				$this->retire_completed_work( $this->completed_work_token );
+			}
 			return $result;
 		} catch ( \Throwable $e ) {
 			if ( $transaction ) {
@@ -821,6 +833,32 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			}$this->db->suppress_errors( $previous );
 			}
 	}
+	/**
+	 * Remove only the published job's traversal metadata after the grade and
+	 * report reference commit. A later saved-report request can retry cleanup.
+	 *
+	 * @param string $token Completed job token.
+	 */
+	private function retire_completed_work( string $token ): void {
+		$deadline = microtime( true ) + 0.15;
+		try {
+			do {
+				$this->guard();
+				$count = $this->query(
+					$this->db->prepare(
+						"DELETE FROM \x60{$this->table}\x60 WHERE plugin_key=%s AND job_token=%s AND kind=1 AND IS_USED_LOCK(%s)=CONNECTION_ID() ORDER BY row_id LIMIT 1000",
+						$this->key,
+						$token,
+						$this->lock
+					)
+				);
+			} while ( 1000 === $count && microtime( true ) < $deadline );
+		} catch ( \Throwable $error ) {
+			// The committed grade and report remain available if cleanup is interrupted.
+			unset( $error );
+		}
+	}
+
 	/**
 	 * Read.
 	 *
@@ -837,6 +875,10 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		$this->completed_report = false;
 		if ( null !== $this->job && ! hash_equals( $this->key, hash( 'sha256', $this->job['file'] ) ) ) {
 			throw new InspectionStorageFailure( 'storage_session' );
+		}
+		if ( ( $this->job['state'] ?? null ) === 'incomplete' && $this->job['phase'] === 'done' &&
+			isset( $this->job['assessment'] ) && $this->jsonl_job( $this->job ) ) {
+			$this->completed_work_token = $this->job['token'];
 		}
 		return $this->job;
 	}
@@ -967,6 +1009,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		$this->guard();
 		$this->query( $this->db->prepare( "INSERT INTO \x60{$this->sessions}\x60 (plugin_key,payload) SELECT %s,%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE payload=VALUES(payload)", $this->key, $payload, $this->lock ) );
 		$this->confirmed_hash( $payload, $this->scalar( $this->db->prepare( "SELECT SHA2(payload,256) FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s", $this->key ) ), 'storage_session' );
+		if ( $finished && $this->jsonl_job( $job ) ) {
+			$this->completed_work_token = $job['token'];
+		}
 		$this->job = $job;
 	}
 
