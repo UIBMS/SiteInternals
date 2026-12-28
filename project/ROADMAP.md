@@ -120,4 +120,4 @@ Execute sequentially with focused local validation. Routine automated CI remains
 | COM-05 | Improve module ownership and maintainability while preserving the UI and AJAX navigation |
 | COM-06 | Inspector evidence accuracy, upstream comparisons and storage/report reliability — merged v0.0.183 ([handover](handovers/COM-06-2026-12-27.md)); remaining host/full-engine acceptance in COM-08 |
 | COM-07 | WordPress.org disclosures, opt-in data lifecycle, licensing and package integrity — merged v0.0.194 ([handover](handovers/COM-07-2026-12-28.md)); actual uninstall, distribution and host acceptance in COM-08 |
-| COM-08 | Next: repair remaining local fixtures, resolve inherited WPCS findings, verify native uninstall/persistence, and complete compatibility, hosting and release validation |
+| COM-08 | Final compliance, compatibility and distribution validation — merged v0.0.195; local evidence complete, public distribution and live/shared-host acceptance held ([handover](handovers/COM-08-2026-12-28.md)) |

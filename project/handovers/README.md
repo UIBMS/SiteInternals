@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-28 | COM-08 | [Final compliance, compatibility and distribution validation, v0.0.195](COM-08-2026-12-28.md) |
 | 2026-12-28 | COM-07 | [Privacy and distribution integrity, v0.0.194](COM-07-2026-12-28.md) |
 | 2026-12-27 | PC-193 | [Four reported Plugin Check findings, v0.0.193](PC-193-2026-12-27.md) |
 | 2026-12-27 | COM-06 | [Inspector evidence revision, upstream occurrence fidelity and report consistency](COM-06-2026-12-27.md) |
