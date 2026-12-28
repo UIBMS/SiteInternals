@@ -185,7 +185,10 @@ $next=$finish($run('start'));$nextPath=$path($job());
 proof($next['report']['retained']&&is_file($nextPath),'New inspection did not work after reset');
 // A malformed entry at an actual report filename must never be traversed or deleted.
 $unsafe=dirname($nextPath).'/report-'.str_repeat('f',64).'.jsonl';mkdir($unsafe);
-proof((new ParallelInspectionStore($db))->reset_ratings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
+$pendingReset = new ParallelInspectionStore($db);
+proof($pendingReset->reset_ratings()==='partial'&&is_dir($unsafe)&&!file_exists($nextPath),'Unsafe report entry was deleted or another verified report was skipped');
+proof($pendingReset->reset_blocker()==='reports','Partial reset did not report the failed stage');
+proof((int)$db->get_var("SELECT COUNT(*) FROM wp_fixture_uibms_wpi_inspect_work")===0,'Private report failure stranded traversal rows');
 proof($run('start')['code']==='reset_pending','Incomplete verified cleanup did not retain reset gate');
 rmdir($unsafe);
 proof((new ParallelInspectionStore($db))->reset_ratings()==='reset'&&(new ParallelInspectionStore($db))->reset_ratings()==='reset','Interrupted or repeated reset failed');

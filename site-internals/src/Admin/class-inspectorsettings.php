@@ -48,6 +48,14 @@ final class InspectorSettings {
 				else :
 					$result   = RequestInput::get( 'wpi_inspector_reset_result', '' );
 					$receipt  = RequestInput::get( 'wpi_inspector_reset_receipt', '' );
+					$blocker  = RequestInput::get( 'wpi_inspector_reset_blocker', '' );
+					$details  = array(
+						'legacy'   => __( 'Legacy Inspector storage or its cleanup could not be verified.', 'site-internals' ),
+						'scratch'  => __( 'Temporary Inspector files or the analysis cache could not be safely cleared.', 'site-internals' ),
+						'reports'  => __( 'At least one private report location could not be safely cleared.', 'site-internals' ),
+						'finalize' => __( 'The final cleanup transaction could not be confirmed.', 'site-internals' ),
+					);
+					$blocker = is_string( $blocker ) && isset( $details[ $blocker ] ) ? $blocker : '';
 					$messages = array(
 						'reset'               => __( 'All plugin ratings, inspection history, temporary findings and Inspector analysis cache were cleared. No scan was started.', 'site-internals' ),
 						'busy'                => __( 'At least one inspection is active or has an unexpired claim. Finish it or wait for inactivity expiry before resetting.', 'site-internals' ),
@@ -60,7 +68,7 @@ final class InspectorSettings {
 						'storage_permission'  => __( 'Your current session is not permitted to reset the Inspector.', 'site-internals' ),
 						'inspection_internal' => __( 'An unexpected error prevented the reset. No successful reset was confirmed.', 'site-internals' ),
 					);
-					if ( is_string( $result ) && isset( $messages[ $result ] ) && is_string( $receipt ) && wp_verify_nonce( $receipt, self::ACTION . '_result_' . $result ) ) :
+					if ( is_string( $result ) && isset( $messages[ $result ] ) && is_string( $receipt ) && wp_verify_nonce( $receipt, self::ACTION . '_result_' . $result . ( '' === $blocker ? '' : '_' . $blocker ) ) ) :
 						?>
 						<p class="panel wpi-infra-settings-notice" role="status"
 						<?php
@@ -70,6 +78,11 @@ final class InspectorSettings {
 						?>
 						><?php echo esc_html( $messages[ $result ] ); ?></p>
 						<?php
+						if ( 'partial' === $result && '' !== $blocker ) :
+							?>
+							<p class="wpi-notice"><?php esc_html_e( 'Inspector work rows were cleared.', 'site-internals' ); ?> <?php echo esc_html( $details[ $blocker ] ); ?></p>
+							<?php
+						endif;
 					endif;
 					?>
 					<?php self::resources(); ?>
@@ -188,8 +201,12 @@ final class InspectorSettings {
 		require_once dirname( __DIR__ ) . '/Inspector/class-progressiveinspectioncontroller.php';
 		require_once dirname( __DIR__ ) . '/Inspector/class-parallelinspectionstore.php';
 		global $wpdb;
+		$blocker = '';
 		try {
-			$result = ( new \UIBMS\WPInternals\Inspector\ParallelInspectionStore( $wpdb ) )->reset_ratings();} catch ( \UIBMS\WPInternals\Inspector\InspectionStorageFailure $e ) {
+			$store   = new \UIBMS\WPInternals\Inspector\ParallelInspectionStore( $wpdb );
+			$result  = $store->reset_ratings();
+			$blocker = $store->reset_blocker();
+		} catch ( \UIBMS\WPInternals\Inspector\InspectionStorageFailure $e ) {
 			$result = $e->reason();} catch ( \Throwable $e ) {
 				$result = 'inspection_internal';}
 			if ( ! in_array( $result, array( 'reset', 'busy', 'partial', 'restricted', 'storage_schema', 'storage_database', 'storage_retry', 'storage_session', 'storage_permission', 'inspection_internal' ), true ) ) {
@@ -200,7 +217,8 @@ final class InspectorSettings {
 				add_query_arg(
 					array(
 						'wpi_inspector_reset_result'  => $result,
-						'wpi_inspector_reset_receipt' => wp_create_nonce( self::ACTION . '_result_' . $result ),
+						'wpi_inspector_reset_blocker' => $blocker,
+						'wpi_inspector_reset_receipt' => wp_create_nonce( self::ACTION . '_result_' . $result . ( '' === $blocker ? '' : '_' . $blocker ) ),
 					),
 					Settings::url( 'inspector' )
 				)
