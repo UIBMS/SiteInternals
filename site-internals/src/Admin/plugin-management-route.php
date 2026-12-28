@@ -15,6 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_action(
 	'admin_post_wpi_plugin_manage',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_plugin_manage' );
 		require_once __DIR__ . '/class-pluginmanagement.php';
 		PluginManagement::handle();
 	}

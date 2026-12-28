@@ -39,6 +39,8 @@ add_action(
 add_action(
 	'admin_post_wpi_run_diagnostics',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_run_diagnostics' );
 		require_once __DIR__ . '/class-diagnosticaction.php';
 		DiagnosticAction::handle();
 	}
@@ -48,6 +50,8 @@ add_action(
 add_action(
 	'admin_post_wpi_infra_sample',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_infra_sample' );
 		require_once __DIR__ . '/class-infrastructure.php';
 		Infrastructure::handle_sample();
 	}
@@ -56,6 +60,8 @@ add_action(
 add_action(
 	'admin_post_wpi_automation',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_automation' );
 		require_once __DIR__ . '/class-automation.php';
 		Automation::handle();
 	}
@@ -67,6 +73,8 @@ require_once __DIR__ . '/database-maintenance-route.php';
 add_action(
 	'admin_post_wpi_opt_resources',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_opt_resources' );
 		require_once __DIR__ . '/class-optimizationresources.php';
 		OptimizationResources::handle();
 	}
@@ -75,6 +83,8 @@ add_action(
 add_action(
 	'admin_post_wpi_opt_policy',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_opt_policy' );
 		require_once __DIR__ . '/class-optimizationpolicyview.php';
 		OptimizationPolicyView::handle();
 	}
@@ -84,6 +94,8 @@ add_action(
 add_action(
 	'admin_post_wpi_full_report',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_full_report' );
 		require_once __DIR__ . '/class-fullsitereport.php';
 		FullSiteReport::handle();
 	}
@@ -93,6 +105,8 @@ add_action(
 add_action(
 	'admin_post_wpi_security',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		ModuleAccess::action( 'wpi_security' );
 		require_once __DIR__ . '/class-securityview.php';
 		SecurityView::handle();
 	}
@@ -106,6 +120,10 @@ require_once __DIR__ . '/plugin-inspection-route.php';
 add_action(
 	'load-plugins.php',
 	static function () {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		if ( ! current_user_can( 'manage_options' ) || ! ModuleAccess::allows( 'section', 'plugins.quality' ) ) {
+			return;
+		}
 		require_once __DIR__ . '/class-pluginquality.php';
 		require_once __DIR__ . '/class-menu.php';
 		PluginQuality::register();

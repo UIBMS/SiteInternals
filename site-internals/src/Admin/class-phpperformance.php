@@ -367,7 +367,7 @@ final class PhpPerformance {
 		require_once dirname( __DIR__ ) . '/Diagnostics/class-runtimediagnostics.php';
 		require_once dirname( __DIR__ ) . '/Diagnostics/class-lifecycle.php';
 		$records = array_column( $findings, null, 'check_id' );
-		$allowed = self::permitted() && function_exists( 'wp_create_nonce' );
+		$allowed = self::permitted() && function_exists( 'wp_create_nonce' ) && ModuleAccess::allows( 'section', 'runtime.monitoring' );
 		$nonce   = $allowed ? wp_create_nonce( self::NONCE ) : '';
 		require_once __DIR__ . '/class-monitoringpreferences.php';
 		$all_prefs = $allowed ? MonitoringPreferences::read() : MonitoringPreferences::defaults();

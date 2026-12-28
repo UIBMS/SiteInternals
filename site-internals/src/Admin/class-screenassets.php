@@ -51,7 +51,8 @@ final class ScreenAssets {
 		wp_enqueue_script( 'wp-internals-security-page', plugins_url( 'assets/js/security-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-optimization-page', plugins_url( 'assets/js/optimization-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-core-page', plugins_url( 'assets/js/core-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
-		if ( current_user_can( 'activate_plugins' ) && ! is_multisite() ) {
+		require_once __DIR__ . '/class-moduleaccess.php';
+		if ( current_user_can( 'activate_plugins' ) && ! is_multisite() && ModuleAccess::allows( 'section', 'plugins.inspection' ) ) {
 			require_once __DIR__ . '/class-plugininspectionview.php';
 			wp_enqueue_script( 'wp-internals-plugin-inspector', plugins_url( 'assets/js/plugin-inspector.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 			wp_localize_script( 'wp-internals-plugin-inspector', 'wpiInspectorUI', PluginInspectionView::strings() );

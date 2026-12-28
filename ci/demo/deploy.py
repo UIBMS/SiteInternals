@@ -1188,7 +1188,7 @@ def main():
     parser.add_argument("--recovery-dir", type=Path, required=True)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    require(TARGET == "0.0.199", "Expected approved MOD-02 release.")
+    require(TARGET == "0.0.200", "Expected approved MOD-04A release.")
     prior_versions = ("0.0.198",)
     new, assets = checked_zip(args.target, TARGET, args.target_sha)
     c = Client()

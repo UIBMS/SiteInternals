@@ -1338,6 +1338,8 @@ else :
 					if ( 'database' === $active ) {
 						require_once __DIR__ . '/class-databasetaskmanager.php';
 						DatabaseTaskManager::render();
+					}
+					if ( 'database' === $active && ModuleAccess::allows( 'section', 'database.maintenance' ) ) {
 						require_once __DIR__ . '/class-databasemaintenanceview.php';
 						DatabaseMaintenanceView::render();
 						require_once __DIR__ . '/class-autoloadview.php';
