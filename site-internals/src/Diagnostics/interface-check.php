@@ -7,8 +7,8 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
-if (!defined( 'ABSPATH' )) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
 /**
@@ -16,24 +16,24 @@ if (!defined( 'ABSPATH' )) {
  * A check must itself be bounded; the runner checks cooperative budgets between
  * checks, not a hard interruption of PHP or database calls.
  */
-interface Check
-{
-    /**
-     * Id.
-     *
-     * @return string
-     */
-    public function id(): string;
-    /**
-     * Available.
-     *
-     * @return bool
-     */
-    public function available(): bool;
-    /**
-     * Run.
-     *
-     * @return Finding
-     */
-    public function run(): Finding;
+interface Check {
+
+	/**
+	 * Id.
+	 *
+	 * @return string
+	 */
+	public function id(): string;
+	/**
+	 * Available.
+	 *
+	 * @return bool
+	 */
+	public function available(): bool;
+	/**
+	 * Run.
+	 *
+	 * @return Finding
+	 */
+	public function run(): Finding;
 }

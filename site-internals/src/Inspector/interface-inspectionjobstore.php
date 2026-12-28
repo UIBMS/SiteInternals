@@ -7,14 +7,14 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
-if ( ! defined( 'ABSPATH' )) {
-exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 require_once dirname( __DIR__ ) . '/Diagnostics/class-corereportstore.php';
 
 /** Single installation-scoped private claim; no findings/history persistence. */
-interface InspectionJobStore
-{
+interface InspectionJobStore {
+
 	/**
 	 * Run under a nonblocking exclusive claim. Returns busy/restricted or callback state.
 	 *

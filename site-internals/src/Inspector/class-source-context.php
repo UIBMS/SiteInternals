@@ -132,7 +132,11 @@ final class Source_Context {
 	 * @var array
 	 */
 	private $dependencies = array();
-	/** @var Database_Proof|null Lazily indexed database evidence. */
+	/**
+	 * Lazily indexed database evidence.
+	 *
+	 * @var Database_Proof|null
+	 */
 	private $database_proof;
 
 	/**
@@ -284,13 +288,18 @@ final class Source_Context {
 		$index = $this->positions[ $line ][ $column ] ?? null;
 		// PHP 7 reports the global namespace separator as a separate token.
 		// Normalize only the exact known operation, never an adjacent arbitrary call.
-		if ( 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' === ( $row['code'] ?? '' ) ) {
-			if ( null !== $index && '\\' === ( $this->parts[ $index ] ?? '' ) && 'base64_decode' === strtolower( $this->parts[ $index + 1 ] ?? '' ) && $this->location( $index + 1 ) === array( $line, $column + 1 ) ) {
+		$known_calls = array(
+			'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' => 'base64_decode',
+			'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize' => 'unserialize',
+		);
+		$known_call  = $known_calls[ $row['code'] ?? '' ] ?? null;
+		if ( null !== $known_call ) {
+			if ( null !== $index && '\\' === ( $this->parts[ $index ] ?? '' ) && strtolower( $this->parts[ $index + 1 ] ?? '' ) === $known_call && $this->location( $index + 1 ) === array( $line, $column + 1 ) ) {
 				return $index + 1;
 			}
 			if ( null === $index && $column > 1 ) {
 				$previous = $this->positions[ $line ][ $column - 1 ] ?? null;
-				if ( null !== $previous && '\\base64_decode' === strtolower( $this->parts[ $previous ] ?? '' ) ) {
+				if ( null !== $previous && strtolower( $this->parts[ $previous ] ?? '' ) === '\\' . $known_call ) {
 					return $previous;
 				}
 			}
@@ -1145,12 +1154,87 @@ final class Source_Context {
 			return null;
 		}
 		// Use the closing delimiter of the inner call's own parenthesis.
-		$open = $decode['start'] + ( '\\' === ( $this->parts[ $decode['start'] ] ?? '' ) ? 2 : 1 );
+		$open       = $decode['start'] + ( '\\' === ( $this->parts[ $decode['start'] ] ?? '' ) ? 2 : 1 );
 		$decode_end = $this->matching( $open );
 		if ( $decode_end <= $open ) {
 			return null;
 		}
 		return $decode_end + 1 === $data[1] ? 'strict_binary_unpack_cast' : null;
+	}
+
+	/**
+	 * Detect universal PHP unserialize() calls in third-party vendor files where
+	 * the WordPress Coding Standards profile is intentionally skipped.
+	 *
+	 * @param string $file Relative file path.
+	 * @return array Static observations.
+	 */
+	public function vendor_security_findings( string $file ): array {
+		$rows = array();
+		foreach ( $this->parts as $i => $part ) {
+			if ( 'unserialize' !== strtolower( ltrim( $part, '\\' ) ) ) {
+				continue;
+			}
+			$call = $this->call_at( $i );
+			if ( ! $call || ! $this->possible_global( $call, 'unserialize' ) ) {
+				continue;
+			}
+			list( $line, $column ) = $this->location( $i );
+			$rows[]                = array(
+				'file'     => $file,
+				'line'     => $line,
+				'column'   => $column,
+				'type'     => 'warning',
+				'code'     => 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize',
+				'severity' => 5,
+				'message'  => __( 'unserialize() found in third-party library. Verify allowed_classes => false or trusted input.', 'site-internals' ),
+				'profiles' => array( 'uibms' ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Prove unserialize() explicitly disables object instantiation via allowed_classes => false.
+	 *
+	 * @param int $index Scanner token.
+	 * @return string|null Evidence basis.
+	 */
+	private function safe_unserialize_proof( int $index ): ?string {
+		$call = $this->call_at( $index );
+		if ( ! $call || 'unserialize' !== $this->global_name( $call ) || 2 !== count( $call['args'] ) ) {
+			return null;
+		}
+		list( $a, $b ) = $call['args'][1];
+		$open          = $a;
+		if ( T_ARRAY === $this->id( $open ) ) {
+			++$open;
+		}
+		if ( ! in_array( $this->parts[ $open ] ?? '', array( '(', '[' ), true ) || ( $this->pairs[ $open ] ?? -1 ) !== $b - 1 ) {
+			return null;
+		}
+		$seen = array();
+		for ( $i = $open + 1; $i < $b - 1; ) {
+			// A later duplicate, dynamic key or array unpack can override an earlier false value.
+			$key = T_CONSTANT_ENCAPSED_STRING === $this->id( $i ) ? self::literal( $this->parts[ $i ] ) : null;
+			if ( ! in_array( $key, array( 'allowed_classes', 'max_depth' ), true ) || isset( $seen[ $key ] ) || '=>' !== ( $this->parts[ $i + 1 ] ?? '' ) ) {
+				return null;
+			}
+			$value = $this->parts[ $i + 2 ] ?? '';
+			if ( 'allowed_classes' === $key ? 'false' !== strtolower( $value ) : ( T_LNUMBER !== $this->id( $i + 2 ) || ! preg_match( '/\A[0-9]+\z/D', $value ) ) ) {
+				return null;
+			}
+			$seen[ $key ] = true;
+			$i           += 3;
+			if ( $i === $b - 1 ) {
+				break;
+			}
+			if ( ',' !== ( $this->parts[ $i ] ?? '' ) ) {
+				return null;
+			}
+			++$i;
+		}
+		return isset( $seen['allowed_classes'] ) ? 'unserialize_no_classes' : null;
 	}
 
 	/**
@@ -1177,6 +1261,8 @@ final class Source_Context {
 				return $this->prepared_query_proof( $index );
 			case 'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode':
 				return $this->binary_unpack_proof( $index );
+			case 'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize':
+				return $this->safe_unserialize_proof( $index );
 			case 'WordPress.DB.DirectDatabaseQuery.DirectQuery':
 			case 'WordPress.DB.DirectDatabaseQuery.NoCaching':
 			case 'WordPress.DB.DirectDatabaseQuery.SchemaChange':

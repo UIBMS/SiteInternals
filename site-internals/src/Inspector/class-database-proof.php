@@ -13,36 +13,77 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** SQL evidence is limited to the exact operation, not a security or cost certification. */
 final class Database_Proof {
-	/** @var Source_Context Source token index. */
+	/**
+	 * Source token index.
+	 *
+	 * @var Source_Context
+	 */
 	private $context;
-	/** @var array Significant source tokens. */
+	/**
+	 * Significant source tokens.
+	 *
+	 * @var array
+	 */
 	private $parts;
-	/** @var callable|null Verified dependency loader. */
+	/**
+	 * Verified dependency loader.
+	 *
+	 * @var callable|null
+	 */
 	private $dependency;
-	/** @var array|null Lazily resolved schema summaries. */
+	/**
+	 * Lazily resolved schema summaries.
+	 *
+	 * @var array|null
+	 */
 	private $schema_summaries;
-	/** @var array|null Local owned-schema summary. */
+	/**
+	 * Local owned-schema summary.
+	 *
+	 * @var array|null
+	 */
 	private $local_schema;
-	/** @var array Resolved class names by declaring scope. */
+	/**
+	 * Resolved class names by declaring scope.
+	 *
+	 * @var array
+	 */
 	private $class_names = array();
-	/** @var array Lexical function body and captured receiver indexes. */
+	/**
+	 * Lexical function body and captured receiver indexes.
+	 *
+	 * @var array
+	 */
 	private $functions = array();
-	/** @var array Source-positioned native SQL calls. */
+	/**
+	 * Source-positioned native SQL calls.
+	 *
+	 * @var array
+	 */
 	private $queries = array();
-	/** @var array Captured receiver tokens. */
+	/**
+	 * Captured receiver tokens.
+	 *
+	 * @var array
+	 */
 	private $captures = array();
-	/** @var array Direct non-reference capture token positions. */
+	/**
+	 * Direct non-reference capture token positions.
+	 *
+	 * @var array
+	 */
 	private $capture_variables = array();
 
 	/**
 	 * Index only inert source; never execute the inspected plugin.
 	 *
-	 * @param Source_Context $context Source token index.
+	 * @param Source_Context $context    Source token index.
+	 * @param callable|null  $dependency Verified dependency loader.
 	 */
 	public function __construct( Source_Context $context, ?callable $dependency = null ) {
 		$this->dependency = $dependency;
-		$this->context = $context;
-		$this->parts   = $context->parts();
+		$this->context    = $context;
+		$this->parts      = $context->parts();
 		foreach ( $this->parts as $i => $part ) {
 			if ( T_FUNCTION !== $context->id( $i ) ) {
 				continue;
@@ -60,8 +101,8 @@ final class Database_Proof {
 			if ( '(' !== ( $this->parts[ $open ] ?? '' ) || $end <= $open ) {
 				continue;
 			}
-			$body = $end + 1;
-			$captured = false;
+			$body      = $end + 1;
+			$captured  = false;
 			$variables = array();
 			if ( T_USE === $context->id( $body ) && '(' === ( $this->parts[ $body + 1 ] ?? '' ) ) {
 				$close = $context->matching( $body + 1 );
@@ -71,21 +112,30 @@ final class Database_Proof {
 				for ( $j = $body + 2; $j < $close; ++$j ) {
 					if ( T_VARIABLE === $context->id( $j ) && '&' !== $this->parts[ $j - 1 ] ) {
 						$variables[ $this->parts[ $j ] ] = true;
-						$this->capture_variables[ $j ] = true;
+						$this->capture_variables[ $j ]   = true;
 					}
 					if ( '$wpdb' === $this->parts[ $j ] && '&' !== $this->parts[ $j - 1 ] ) {
-						$captured = true;
+						$captured             = true;
 						$this->captures[ $j ] = true;
 					}
 				}
 				$body = $close + 1;
 			}
 			// A signature may include a return type, but must have a literal body.
-			for ( $j = 0; $j < 16 && isset( $this->parts[ $body ] ) && ! in_array( $this->parts[ $body ], array( '{', ';', '}' ), true ); ++$j ) {
+			for ( $j = 0; $j < 16 && isset( $this->parts[ $body ] ); ++$j ) {
+				if ( in_array( $this->parts[ $body ], array( '{', ';', '}' ), true ) ) {
+					break;
+				}
 				++$body;
 			}
 			if ( '{' === ( $this->parts[ $body ] ?? '' ) ) {
-				$this->functions[ $body ] = array( 'global' => false, 'capture' => $captured, 'unsafe' => false, 'name' => $name, 'variables' => $variables );
+				$this->functions[ $body ] = array(
+					'global'    => false,
+					'capture'   => $captured,
+					'unsafe'    => false,
+					'name'      => $name,
+					'variables' => $variables,
+				);
 			}
 		}
 		foreach ( $this->parts as $i => $part ) {
@@ -168,13 +218,17 @@ final class Database_Proof {
 				$i = $end;
 			} elseif ( ',' === $parts[ $i ] ) {
 				$args[] = array( $from, $i );
-				$from = $i + 1;
+				$from   = $i + 1;
 			}
 		}
 		if ( $from < $close ) {
 			$args[] = array( $from, $close );
 		}
-		return array( 'method' => strtolower( $parts[ $index + 2 ] ), 'args' => $args, 'end' => $close + 1 );
+		return array(
+			'method' => strtolower( $parts[ $index + 2 ] ),
+			'args'   => $args,
+			'end'    => $close + 1,
+		);
 	}
 
 	/**
@@ -198,18 +252,18 @@ final class Database_Proof {
 		if ( ! $call || ! in_array( $call['method'], array( 'query', 'get_var', 'get_col', 'get_row', 'get_results' ), true ) || ! $call['args'] || count( $call['args'] ) > 2 ) {
 			return null;
 		}
-		$first = $call['args'][0];
-		$sql   = $this->literal( $first );
+		$first  = $call['args'][0];
+		$sql    = $this->literal( $first );
 		$sql_at = $first[0];
-		$args  = array();
+		$args   = array();
 		if ( null === $sql ) {
 			$prepare = $this->method( $first[0] );
 			if ( ! $prepare || 'prepare' !== $prepare['method'] || $prepare['end'] !== $first[1] || ! $prepare['args'] ) {
 				return null;
 			}
-			$sql  = $this->literal( $prepare['args'][0] );
+			$sql    = $this->literal( $prepare['args'][0] );
 			$sql_at = $prepare['args'][0][0];
-			$args = array_slice( $prepare['args'], 1 );
+			$args   = array_slice( $prepare['args'], 1 );
 		}
 		if ( null === $sql || preg_match( '/[;\x00-\x08\x0b\x0c\x0e-\x1f]|--|\/\*|#|%(?![idsf])|[\x22\x27]%[idsf]/', $sql ) ) {
 			return null;
@@ -218,8 +272,8 @@ final class Database_Proof {
 			return null;
 		}
 		$call['sql_at'] = $sql_at;
-		$call['sql'] = preg_replace( '/\s+/', ' ', trim( $sql ) );
-		$call['bound'] = array_map(
+		$call['sql']    = preg_replace( '/\s+/', ' ', trim( $sql ) );
+		$call['bound']  = array_map(
 			function ( $range ) {
 				return array_slice( $this->parts, $range[0], $range[1] - $range[0] );
 			},
@@ -276,7 +330,7 @@ final class Database_Proof {
 		}
 		$type = $this->type_scope( $index );
 		foreach ( $this->queries as $at => $query ) {
-			if ( $type === $this->type_scope( $at ) && $key === $this->option_cas( $query ) ) {
+			if ( $this->type_scope( $at ) === $type && $key === $this->option_cas( $query ) ) {
 				return true;
 			}
 		}
@@ -293,11 +347,11 @@ final class Database_Proof {
 	 * @return string|null Evidence basis.
 	 */
 	private function key_migration( int $index, array $query, bool $direct ): ?string {
-		$sql     = $query['sql'];
-		$method  = $query['method'];
-		$options = array( '$wpdb', '->', 'options' );
-		$meta    = array( '$wpdb', '->', 'postmeta' );
-		$table   = $query['bound'][0] ?? null;
+		$sql           = $query['sql'];
+		$method        = $query['method'];
+		$options       = array( '$wpdb', '->', 'options' );
+		$meta          = array( '$wpdb', '->', 'postmeta' );
+		$table         = $query['bound'][0] ?? null;
 		$rename_option = 'UPDATE %i SET option_name = %s WHERE option_name = %s';
 		$rename_meta   = 'UPDATE %i SET meta_key = %s WHERE meta_key = %s AND post_id BETWEEN %d AND %d';
 		if ( $direct && 'query' === $method ) {
@@ -309,16 +363,22 @@ final class Database_Proof {
 			}
 		}
 		$expected = null;
-		$keys = array();
+		$keys     = array();
 		if ( $options === $table && 'get_var' === $method && 'SELECT COUNT(*) FROM %i WHERE option_name IN (%s, %s)' === $sql ) {
 			$expected = $rename_option;
-			$keys = array( 1 => $query['bound'][2], 2 => $query['bound'][1] );
-		} elseif ( $meta === $table && $meta === ( $query['bound'][1] ?? null ) && 'get_var' === $method && 'SELECT a.meta_id FROM %i a INNER JOIN %i b ON a.post_id = b.post_id AND b.meta_key = %s WHERE a.meta_key = %s LIMIT 1' === $sql ) {
+			$keys     = array(
+				1 => $query['bound'][2],
+				2 => $query['bound'][1],
+			);
+		} elseif ( $meta === $table && ( $query['bound'][1] ?? null ) === $meta && 'get_var' === $method && 'SELECT a.meta_id FROM %i a INNER JOIN %i b ON a.post_id = b.post_id AND b.meta_key = %s WHERE a.meta_key = %s LIMIT 1' === $sql ) {
 			$expected = $rename_meta;
-			$keys = array( 1 => $query['bound'][2], 2 => $query['bound'][3] );
+			$keys     = array(
+				1 => $query['bound'][2],
+				2 => $query['bound'][3],
+			);
 		} elseif ( $meta === $table && 'get_results' === $method && preg_match( '/\ASELECT DISTINCT post_id FROM %i WHERE meta_key = %s ORDER BY post_id ASC LIMIT (?:[1-9][0-9]{0,2}|%d)\z/D', $sql ) ) {
 			$expected = $rename_meta;
-			$keys = array( 2 => $query['bound'][1] );
+			$keys     = array( 2 => $query['bound'][1] );
 		}
 		if ( null === $expected ) {
 			return null;
@@ -326,7 +386,7 @@ final class Database_Proof {
 		// The same class must actually perform a corresponding in-place rename.
 		$type = $this->type_scope( $index );
 		foreach ( $this->queries as $at => $candidate ) {
-			if ( $type >= 0 && $type === $this->type_scope( $at ) && 'query' === $candidate['method'] && $expected === $candidate['sql'] && $table === ( $candidate['bound'][0] ?? null ) && $keys === array_intersect_key( $candidate['bound'], $keys ) ) {
+			if ( $type >= 0 && $this->type_scope( $at ) === $type && 'query' === $candidate['method'] && $expected === $candidate['sql'] && ( $candidate['bound'][0] ?? null ) === $table && array_intersect_key( $candidate['bound'], $keys ) === $keys ) {
 				return 'native_key_migration_live_check';
 			}
 		}
@@ -353,8 +413,8 @@ final class Database_Proof {
 		if ( T_VARIABLE !== $this->context->id( $index - 2 ) || '=' !== ( $this->parts[ $index - 1 ] ?? '' ) ) {
 			return null;
 		}
-		$scope = $this->scope( $index );
-		$end   = $this->context->matching( $scope );
+		$scope  = $this->scope( $index );
+		$end    = $this->context->matching( $scope );
 		$primed = false;
 		$ids    = null;
 		for ( $i = $query['end']; $i < $end; ++$i ) {
@@ -427,7 +487,7 @@ final class Database_Proof {
 			return $this->local_schema;
 		}
 		$this->local_schema = array();
-		$core = array( 'posts', 'postmeta', 'options', 'users', 'usermeta', 'comments', 'commentmeta', 'terms', 'termmeta', 'term_taxonomy', 'term_relationships', 'links', 'blogs', 'blogmeta', 'blog_versions', 'registration_log', 'site', 'sitemeta', 'signups' );
+		$core               = array( 'posts', 'postmeta', 'options', 'users', 'usermeta', 'comments', 'commentmeta', 'terms', 'termmeta', 'term_taxonomy', 'term_relationships', 'links', 'blogs', 'blogmeta', 'blog_versions', 'registration_log', 'site', 'sitemeta', 'signups' );
 		foreach ( $this->functions as $body => $function ) {
 			$class = $this->class_name( $body + 1 );
 			if ( ! $class || T_FINAL !== $this->context->id( $this->type_scope( $body + 1 ) - 3 ) || '' === $function['name'] || array( 'global', '$wpdb', ';', 'return', 'array', '(' ) !== array_slice( $this->parts, $body + 1, 6 ) ) {
@@ -587,8 +647,8 @@ final class Database_Proof {
 				return false;
 			}
 			$separator = strrpos( $declaring, '\\' );
-			$resolved = 'self' === strtolower( $class ) ? $declaring : ( false === $separator ? '' : substr( $declaring, 0, $separator + 1 ) ) . strtolower( $class );
-			$schemas = $this->schemas();
+			$resolved  = 'self' === strtolower( $class ) ? $declaring : ( false === $separator ? '' : substr( $declaring, 0, $separator + 1 ) ) . strtolower( $class );
+			$schemas   = $this->schemas();
 			return in_array( $key, $schemas[ $resolved . '::' . strtolower( $method ) ] ?? array(), true );
 		}
 		return isset( $this->functions[ $scope ]['variables'][ $variable ] ) && $this->owned_map( $scope, $variable, $key, $depth + 1 );
@@ -620,13 +680,13 @@ final class Database_Proof {
 		if ( 'query' !== $call['method'] || 1 !== count( $call['args'] ) ) {
 			return false;
 		}
-		$range = $call['args'][0];
+		$range   = $call['args'][0];
 		$prepare = $this->method( $range[0] );
 		if ( ! $prepare || 'prepare' !== $prepare['method'] || $prepare['end'] !== $range[1] || 2 !== count( $prepare['args'] ) ) {
 			return false;
 		}
 		$template = $this->context->call( $prepare['args'][0][0], $prepare['args'][0][1] );
-		$merge = $this->context->call( $prepare['args'][1][0], $prepare['args'][1][1] );
+		$merge    = $this->context->call( $prepare['args'][1][0], $prepare['args'][1][1] );
 		if ( ! $template || ! $merge || 'sprintf' !== $this->context->global_name( $template ) || 'array_merge' !== $this->context->global_name( $merge ) || 2 !== count( $template['args'] ) || 2 !== count( $merge['args'] ) ) {
 			return false;
 		}
@@ -634,7 +694,7 @@ final class Database_Proof {
 		if ( ! $sql || ! preg_match( '/\ADELETE FROM %%i WHERE [a-zA-Z0-9_]+ = %%d AND [a-zA-Z0-9_]+ IN \(%s\)\z/D', $sql ) ) {
 			return false;
 		}
-		$ids = array_slice( $this->parts, $merge['args'][1][0], $merge['args'][1][1] - $merge['args'][1][0] );
+		$ids    = array_slice( $this->parts, $merge['args'][1][0], $merge['args'][1][1] - $merge['args'][1][0] );
 		$values = array_slice( $this->parts, $merge['args'][0][0], $merge['args'][0][1] - $merge['args'][0][0] );
 		if ( 1 !== count( $ids ) || ! preg_match( '/\A\$[a-zA-Z_][a-zA-Z0-9_]*\z/D', $ids[0] ) || 9 !== count( $values ) || array( 'array', '(' ) !== array_slice( $values, 0, 2 ) || ',' !== $values[6] || ')' !== $values[8] || ! $this->owned_table( $index, array_slice( $values, 2, 4 ) ) ) {
 			return false;
@@ -654,7 +714,7 @@ final class Database_Proof {
 	 */
 	private function owned_operation( int $index, string $code ): ?string {
 		$direct = 'WordPress.DB.DirectDatabaseQuery.DirectQuery' === $code;
-		$call = $this->method( $index );
+		$call   = $this->method( $index );
 		if ( ! $this->native_receiver( $index ) || ! $call ) {
 			return null;
 		}
@@ -689,11 +749,11 @@ final class Database_Proof {
 			// Explicit core uninstall context is required for a schema-change exception.
 			$scope = $this->scope( $index );
 			for ( $i = $scope + 1; $i < $index; ++$i ) {
-				$prefix = array( 'if', '(', '!' );
-				$guard = array( '\\defined', '(', "'WP_UNINSTALL_PLUGIN'", ')', ')', '{', 'return', 'false', ';', '}' );
+				$prefix       = array( 'if', '(', '!' );
+				$guard        = array( '\\defined', '(', "'WP_UNINSTALL_PLUGIN'", ')', ')', '{', 'return', 'false', ';', '}' );
 				$legacy_guard = array_merge( array( '\\', 'defined' ), array_slice( $guard, 1 ) );
-				if ( $this->context->parent( $i ) === $scope && $prefix === array_slice( $this->parts, $i, 3 ) &&
-					( $guard === array_slice( $this->parts, $i + 3, count( $guard ) ) || $legacy_guard === array_slice( $this->parts, $i + 3, count( $legacy_guard ) ) ) ) {
+				if ( $this->context->parent( $i ) === $scope && array_slice( $this->parts, $i, 3 ) === $prefix &&
+					( array_slice( $this->parts, $i + 3, count( $guard ) ) === $guard || array_slice( $this->parts, $i + 3, count( $legacy_guard ) ) === $legacy_guard ) ) {
 					return 'native_owned_uninstall_table';
 				}
 			}

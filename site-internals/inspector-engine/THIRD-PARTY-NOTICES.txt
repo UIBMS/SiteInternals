@@ -1,0 +1,51 @@
+Site Internals - third-party source and licensing notices
+========================================================
+
+First-party code: GNU GPL version 2 or later (../LICENSE.txt).
+UIBMS CSS: MIT (../assets/css/UIBMS-LICENSE.txt).
+Original CSS source and exact distribution commit:
+https://github.com/UIBMS/UIBMSCSS/tree/05aafa60b114cfd74db8cfa701a838b96cdbf956
+The packaged minified CSS artifact is identified in ../assets/css/uibms-source.json.
+
+The pinned source repositories and revision references below identify the
+Inspector's dependencies, not runtime network endpoints. Original license
+files are reproduced in licenses/. The complete installed runtime source
+and local modification record are described in README.txt.
+
+- WordPress Plugin Check 2.2.0 (GPL-2.0-or-later):
+  https://github.com/WordPress/plugin-check/tree/6991fc474cefbc9867470ae272596be4ae9d1cbd
+  licenses/LICENSE.txt
+- PHP_CodeSniffer 3.13.6 (BSD-3-Clause):
+  https://github.com/PHPCSStandards/PHP_CodeSniffer/tree/4c378e1a528ea066890fc2397cbdd2f94eb2fc91
+  licenses/vendor-squizlabs-php_codesniffer-licence.txt
+- WordPress Coding Standards 3.4.1 (MIT):
+  https://github.com/WordPress/WordPress-Coding-Standards/tree/ec2ff942335f33683a5957a85d138753876a05cf
+  licenses/vendor-wp-coding-standards-wpcs-LICENSE.txt
+- PHPCSUtils 1.2.3 (LGPL-3.0-or-later):
+  https://github.com/PHPCSStandards/PHPCSUtils/tree/5f35d9408c54d7b529501f3c688b6eae562aea1f
+  licenses/vendor-phpcsstandards-phpcsutils-LICENSE.txt
+- PHPCSExtra 1.5.1 (LGPL-3.0-or-later):
+  https://github.com/PHPCSStandards/PHPCSExtra/tree/39467533fdb742446d68c1d10ac33d625ee0311c
+  licenses/vendor-phpcsstandards-phpcsextra-LICENSE.txt
+- WordPress VIP Coding Standards 3.1.0:
+  https://github.com/Automattic/VIP-Coding-Standards/tree/9c47cd036754e0e5f354a9914568f052043c3f30
+  licenses/vendor-automattic-vipwpcs-LICENSE.md.txt
+  Upstream composer.json says MIT; the packaged original LICENSE specifies
+  GPL-2.0-or-later and separate included-file terms. Preserve all those
+  notices. Resolve the discrepancy with upstream before public distribution.
+- VariableAnalysis 2.13.0 (BSD-2-Clause):
+  https://github.com/sirbrillig/phpcs-variable-analysis/tree/a15e970b8a0bf64cfa5e86d941f5e6b08855f369
+  licenses/vendor-sirbrillig-phpcs-variable-analysis-LICENSE.txt
+- Plugin Check PHPCS sniffs (GPL-2.0-or-later):
+  https://github.com/WordPress/plugin-check/tree/6991fc474cefbc9867470ae272596be4ae9d1cbd
+  Pinned dependency reference: 86ba78de0727e4f998716b720da3919b7c14b68c.
+  licenses/LICENSE.txt; original notices in the included source.
+
+GPL version 3 text is provided at licenses/GPL-3.0.txt alongside both LGPL
+version 3 license texts. All original upstream license notices remain in
+place. The installed library is intentionally pinned for integrity and is
+modifiable in source form; a modified build must regenerate its runtime
+tree digest for its own distribution. No restriction is imposed on the
+rights granted under the original licenses. This development package is
+not an assertion of WordPress.org review approval; public corresponding
+source availability and distribution terms must be verified before release.
