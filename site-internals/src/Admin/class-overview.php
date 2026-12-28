@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 require_once __DIR__ . '/class-datedisplay.php';
+require_once __DIR__ . '/class-moduleaccess.php';
 
 /** Overview reads retained, permission-filtered evidence only. No diagnostic
  * execution, host sampling, external requests, or new storage. */
@@ -224,7 +225,7 @@ endforeach;
 	 * @return array
 	 */
 	public static function php_report(): array {
-		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'view_site_health_checks' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'view_site_health_checks' ) || ! ModuleAccess::allows( 'section', 'runtime.monitoring' ) ) {
 			return array( 'state' => 'unsupported' );
 		}
 		require_once dirname( __DIR__ ) . '/Monitoring/class-phpstats.php';
@@ -460,103 +461,115 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 		?>
 		<section class="wpi-overview-grid" aria-label="<?php self::e( __( 'Website metrics', 'site-internals' ) ); ?>">
 		<?php
-		self::card_start( 'core', 'WordPress', $icon, $link );
-		self::donut( $core );
-		$updates = self::evidence( $latest, 'core.audit_version' );
-		?>
-		<dl class="wpi-overview-facts"><?php self::fact( 'Reported core updates', ( $updates['fresh_version_response'] ?? false ) === true ? self::format( self::value( $updates, 'available_core_updates' ) ) : __( 'Not verified', 'site-internals' ) ); ?></dl>
-		<?php self::meta( ( $legacy ? __( 'Legacy checks · ', 'site-internals' ) : '' ) . self::stamp( $core ) ); ?></a>
-		<?php
-		self::card_start( 'plugins', 'Plugins', $icon, $link );
-		$ps = self::plugin_summary();
-		self::bar( 'Active plugins', null !== $ps ? (float) $ps['active'] : null, null !== $ps ? (float) $ps['total'] : null, 'information' );
-		self::bar( 'Inactive plugins', null !== $ps ? (float) $ps['inactive'] : null, null !== $ps ? (float) $ps['total'] : null, 'neutral' );
-		self::bar( 'Reported updates', null !== $ps && null !== $ps['updates'] ? (float) $ps['updates'] : null, null !== $ps ? (float) $ps['total'] : null, 'attention' );
-		?>
-		<dl class="wpi-overview-facts">
-		<?php
-		self::fact( 'Installed plugins', null !== $ps ? self::format( (float) $ps['total'] ) : __( 'Restricted', 'site-internals' ) );
-		$advisories = $ps['advisories'] ?? null;
-		self::fact(
-			'Plugins with matching advisories',
-			$advisories && $advisories['checked'] ? self::format( (float) $advisories['matches'] ) : __( 'Not verified', 'site-internals' ),
-			/* translators: %1$d: verified installed plugins; %2$d: total installed plugins. */
-			$advisories && $advisories['checked'] ? sprintf( __( '%1$d of %2$d installed plugins verified by current recorded source results', 'site-internals' ), $advisories['checked'], $advisories['total'] ) : __( 'No current recorded advisory coverage', 'site-internals' )
-		);
-		?>
-		</dl>
-		<?php
-		self::meta( __( 'Live installed plugin metadata and cached update results; no scan runs here.', 'site-internals' ) );
-		?>
-		</a>
-		<?php
-		self::card_start( 'database', 'Database', $icon, $link );
-		$tables  = self::evidence( $latest, 'database.tables' );
-		$options = self::evidence( $latest, 'database.options' );
-		?>
-		<div class="wpi-overview-primary"><span><?php self::e( __( 'Estimated observed core-table size', 'site-internals' ) ); ?></span><strong><?php self::e( self::bytes( self::value( $tables, 'estimated_data_index_bytes' ) ) ); ?></strong></div>
-		<?php
-		$expected = self::value( $tables, 'expected_tables' );
-		$sized    = self::value( $tables, 'tables_with_size' );
-		self::bar( 'Core tables with reported size', $sized, $expected, 'information', null !== $sized && null !== $expected ? self::format( $sized ) . ' / ' . self::format( $expected ) : __( 'Not measured', 'site-internals' ) );
-		?>
-		<dl class="wpi-overview-facts">
-		<?php
-		self::fact( 'Sampled autoload payload', self::bytes( self::value( $options, 'autoload_bytes' ) ) );
-		self::fact( 'Sampled option rows', self::format( self::value( $options, 'sampled_rows' ) ) );
-		?>
-</dl>
-		<?php
-		self::meta( __( 'Core-table data + indexes only; not total database size or hosting quota.', 'site-internals' ) );
-		self::meta( self::stamp( $groups['database'] ) );
-		?>
-</a>
-		<?php
-		self::card_start( 'runtime', 'PHP', $icon, $link, $host_allowed );
-		$s = self::series( $php );
-		?>
-		<div class="wpi-overview-primary"><span><?php self::e( __( 'Average observed request execution', 'site-internals' ) ); ?></span><strong><?php self::e( null === $s['duration'] ? __( 'Not measured', 'site-internals' ) : self::format( $s['duration'], 1 ) . ' ms' ); ?></strong></div>
-		<?php self::trend( $s ); ?>
-		<dl class="wpi-overview-facts">
-		<?php
-		self::fact( 'Average observed request memory', self::bytes( $s['memory'] ) );
-		$limit = self::evidence( $latest, 'runtime.memory' )['php_memory_bytes'] ?? null;
-		self::fact( 'Recorded PHP memory limit', -1 === $limit ? __( 'Unlimited', 'site-internals' ) : self::bytes( self::number( $limit ) ) );
-		?>
-		<div><dt><?php self::e( __( 'OPcache hit ratio', 'site-internals' ) ); ?></dt><dd data-overview-opcache><?php self::e( __( 'Not measured', 'site-internals' ) ); ?></dd><small data-overview-opcache-scope><?php self::e( __( 'Shared cache · requires an observed PHP snapshot', 'site-internals' ) ); ?></small></div></dl>
-		<?php
-		self::meta(
-			$s['count'] ? sprintf(
-			/* translators: %d: observed request count in the last hour. */
-				__( '%d observed requests · last 60 minutes · gaps are unmeasured', 'site-internals' ),
-				$s['count']
-			) : TextCatalog::get( ( $php['state'] ?? '' ) === 'disabled' ? 'Passive collection disabled; no recent recorded samples.' : 'No recent recorded request samples.' )
-		);
-		?>
-			</a>
-		<?php
-		self::card_start( 'infrastructure', 'Infrastructure', $icon, $link, $host_allowed );
-		foreach ( array(
-			'cpu'                 => 'CPU',
-			'memory'              => 'Memory',
-			'swap'                => 'Swap',
-			'filesystem-capacity' => 'Filesystem capacity',
-		) as $key => $label ) :
+		if ( ModuleAccess::allows( 'view', 'core' ) ) :
+			self::card_start( 'core', 'WordPress', $icon, $link );
+			self::donut( $core );
+			$updates = self::evidence( $latest, 'core.audit_version' );
 			?>
-			<div class="wpi-overview-bar" data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
-			<?php
-		endforeach;
-		self::meta( __( 'Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.', 'site-internals' ) );
-		self::meta( __( 'Host / container / filesystem scope, not a hosting-account quota.', 'site-internals' ) );
-		?>
-</a>
+		<dl class="wpi-overview-facts"><?php self::fact( 'Reported core updates', ( $updates['fresh_version_response'] ?? false ) === true ? self::format( self::value( $updates, 'available_core_updates' ) ) : __( 'Not verified', 'site-internals' ) ); ?></dl>
+			<?php self::meta( ( $legacy ? __( 'Legacy checks · ', 'site-internals' ) : '' ) . self::stamp( $core ) ); ?></a>
+		<?php endif; ?>
 		<?php
-		self::card_start( 'health', 'Site Health', $icon, $link );
-		self::donut( $groups['health'] );
-		self::meta( __( 'Selected native tests only; not a complete site assessment.', 'site-internals' ) );
-		self::meta( self::stamp( $groups['health'] ) );
-		?>
+		if ( ModuleAccess::allows( 'view', 'plugins' ) ) :
+			self::card_start( 'plugins', 'Plugins', $icon, $link );
+			$ps = self::plugin_summary();
+			self::bar( 'Active plugins', null !== $ps ? (float) $ps['active'] : null, null !== $ps ? (float) $ps['total'] : null, 'information' );
+			self::bar( 'Inactive plugins', null !== $ps ? (float) $ps['inactive'] : null, null !== $ps ? (float) $ps['total'] : null, 'neutral' );
+			self::bar( 'Reported updates', null !== $ps && null !== $ps['updates'] ? (float) $ps['updates'] : null, null !== $ps ? (float) $ps['total'] : null, 'attention' );
+			?>
+		<dl class="wpi-overview-facts">
+			<?php
+			self::fact( 'Installed plugins', null !== $ps ? self::format( (float) $ps['total'] ) : __( 'Restricted', 'site-internals' ) );
+			$advisories = $ps['advisories'] ?? null;
+			self::fact(
+				'Plugins with matching advisories',
+				$advisories && $advisories['checked'] ? self::format( (float) $advisories['matches'] ) : __( 'Not verified', 'site-internals' ),
+				/* translators: %1$d: verified installed plugins; %2$d: total installed plugins. */
+				$advisories && $advisories['checked'] ? sprintf( __( '%1$d of %2$d installed plugins verified by current recorded source results', 'site-internals' ), $advisories['checked'], $advisories['total'] ) : __( 'No current recorded advisory coverage', 'site-internals' )
+			);
+			?>
+		</dl>
+			<?php
+			self::meta( __( 'Live installed plugin metadata and cached update results; no scan runs here.', 'site-internals' ) );
+			?>
+		</a>
+		<?php endif; ?>
+		<?php
+		if ( ModuleAccess::allows( 'view', 'database' ) ) :
+			self::card_start( 'database', 'Database', $icon, $link );
+			$tables  = self::evidence( $latest, 'database.tables' );
+			$options = self::evidence( $latest, 'database.options' );
+			?>
+		<div class="wpi-overview-primary"><span><?php self::e( __( 'Estimated observed core-table size', 'site-internals' ) ); ?></span><strong><?php self::e( self::bytes( self::value( $tables, 'estimated_data_index_bytes' ) ) ); ?></strong></div>
+			<?php
+			$expected = self::value( $tables, 'expected_tables' );
+			$sized    = self::value( $tables, 'tables_with_size' );
+			self::bar( 'Core tables with reported size', $sized, $expected, 'information', null !== $sized && null !== $expected ? self::format( $sized ) . ' / ' . self::format( $expected ) : __( 'Not measured', 'site-internals' ) );
+			?>
+		<dl class="wpi-overview-facts">
+			<?php
+			self::fact( 'Sampled autoload payload', self::bytes( self::value( $options, 'autoload_bytes' ) ) );
+			self::fact( 'Sampled option rows', self::format( self::value( $options, 'sampled_rows' ) ) );
+			?>
+</dl>
+			<?php
+			self::meta( __( 'Core-table data + indexes only; not total database size or hosting quota.', 'site-internals' ) );
+			self::meta( self::stamp( $groups['database'] ) );
+			?>
 </a>
+		<?php endif; ?>
+		<?php
+		if ( ModuleAccess::allows( 'view', 'runtime' ) ) :
+			self::card_start( 'runtime', 'PHP', $icon, $link, $host_allowed );
+			$s = self::series( $php );
+			?>
+		<div class="wpi-overview-primary"><span><?php self::e( __( 'Average observed request execution', 'site-internals' ) ); ?></span><strong><?php self::e( null === $s['duration'] ? __( 'Not measured', 'site-internals' ) : self::format( $s['duration'], 1 ) . ' ms' ); ?></strong></div>
+			<?php self::trend( $s ); ?>
+		<dl class="wpi-overview-facts">
+			<?php
+			self::fact( 'Average observed request memory', self::bytes( $s['memory'] ) );
+			$limit = self::evidence( $latest, 'runtime.memory' )['php_memory_bytes'] ?? null;
+			self::fact( 'Recorded PHP memory limit', -1 === $limit ? __( 'Unlimited', 'site-internals' ) : self::bytes( self::number( $limit ) ) );
+			?>
+		<div><dt><?php self::e( __( 'OPcache hit ratio', 'site-internals' ) ); ?></dt><dd data-overview-opcache><?php self::e( __( 'Not measured', 'site-internals' ) ); ?></dd><small data-overview-opcache-scope><?php self::e( __( 'Shared cache · requires an observed PHP snapshot', 'site-internals' ) ); ?></small></div></dl>
+			<?php
+			self::meta(
+				$s['count'] ? sprintf(
+				/* translators: %d: observed request count in the last hour. */
+					__( '%d observed requests · last 60 minutes · gaps are unmeasured', 'site-internals' ),
+					$s['count']
+				) : TextCatalog::get( ( $php['state'] ?? '' ) === 'disabled' ? 'Passive collection disabled; no recent recorded samples.' : 'No recent recorded request samples.' )
+			);
+			?>
+			</a>
+		<?php endif; ?>
+		<?php
+		if ( ModuleAccess::allows( 'view', 'infrastructure' ) ) :
+			self::card_start( 'infrastructure', 'Infrastructure', $icon, $link, $host_allowed );
+			foreach ( array(
+				'cpu'                 => 'CPU',
+				'memory'              => 'Memory',
+				'swap'                => 'Swap',
+				'filesystem-capacity' => 'Filesystem capacity',
+			) as $key => $label ) :
+				?>
+			<div class="wpi-overview-bar" data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
+				<?php
+		endforeach;
+			self::meta( __( 'Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.', 'site-internals' ) );
+			self::meta( __( 'Host / container / filesystem scope, not a hosting-account quota.', 'site-internals' ) );
+			?>
+</a>
+		<?php endif; ?>
+		<?php
+		if ( ModuleAccess::allows( 'view', 'health' ) ) :
+			self::card_start( 'health', 'Site Health', $icon, $link );
+			self::donut( $groups['health'] );
+			self::meta( __( 'Selected native tests only; not a complete site assessment.', 'site-internals' ) );
+			self::meta( self::stamp( $groups['health'] ) );
+			?>
+</a>
+		<?php endif; ?>
 		</section>
 		<section class="panel wpi-overview-versions" aria-label="<?php self::e( __( 'Reported software versions', 'site-internals' ) ); ?>"><dl>
 		<?php
@@ -564,7 +577,11 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 		self::fact( 'PHP', PHP_VERSION );
 		self::fact( 'Latest finding', $last );
 		?>
-</dl><a href="<?php echo esc_url( $link( 'site_info' ) ); ?>"><?php self::e( __( 'Site information', 'site-internals' ) ); ?> <?php $icon( 'arrow' ); ?></a></section>
+</dl>
+		<?php
+		if ( ModuleAccess::allows( 'view', 'site_info' ) ) :
+			?>
+	<a href="<?php echo esc_url( $link( 'site_info' ) ); ?>"><?php self::e( __( 'Site information', 'site-internals' ) ); ?> <?php $icon( 'arrow' ); ?></a><?php endif; ?></section>
 		<?php
 	}
 }

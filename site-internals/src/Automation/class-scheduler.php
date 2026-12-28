@@ -7,6 +7,9 @@
 
 namespace UIBMS\WPInternals\Automation;
 
+use UIBMS\WPInternals\Modules\Registry;
+use UIBMS\WPInternals\Modules\State as ModuleState;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once dirname( __DIR__ ) . '/Modules/class-state.php';
@@ -237,6 +240,12 @@ final class Scheduler {
 			}
 			return self::store()->exclusive(
 				static function ( Store $store ) use ( $profile, $enabled, $hours, $first, $now ) {
+					if ( $enabled ) {
+						ModuleState::refresh();
+					}
+					if ( $enabled && ! ModuleState::allows( 'profile', $profile ) ) {
+						return 'restricted';
+					}
 					$s          = $store->load();
 					$p          =&$s['profiles'][ $profile ];
 					$p['hours'] = $hours;
@@ -303,6 +312,12 @@ final class Scheduler {
 			}
 			return self::store()->exclusive(
 				static function ( Store $store ) use ( $enabled, $confirmation ) {
+					if ( $enabled ) {
+						ModuleState::refresh();
+					}
+					if ( $enabled && ! ModuleState::allows( 'job', self::DIGEST ) ) {
+						return 'restricted';
+					}
 					$s = $store->load();
 					$m =&$s['mail'];
 					if ( $enabled ) {
@@ -445,6 +460,10 @@ final class Scheduler {
 			}
 			return self::store()->exclusive(
 				static function ( Store $store ) use ( $token, $context, $within_budget ) {
+					ModuleState::refresh();
+					if ( ! ModuleState::allows( 'job', self::HOOK ) ) {
+						return 'restricted';
+					}
 					$s   = $store->load();
 					$now = time();
 					if ( ! self::matches( $s, 'event', $token, $now ) || ! self::retire( $store, $s, 'event' ) ) {
@@ -486,6 +505,7 @@ final class Scheduler {
 							if ( ! $within_budget() ) {
 								return 'failed';
 							}
+							ModuleState::refresh();
 							if ( ! $owned() || ! $store->owns() || ! \UIBMS\WPInternals\Modules\State::allows( 'profile', $id ) || ! Grant::valid( $grant ) ) {
 								return 'restricted';
 							}
@@ -588,6 +608,10 @@ final class Scheduler {
 			}
 			$claim = self::store()->exclusive(
 				static function ( Store $store ) use ( $token ) {
+					ModuleState::refresh();
+					if ( ! ModuleState::allows( 'job', self::DIGEST ) ) {
+						return 'restricted';
+					}
 					$s   = $store->load();
 					$now = time();
 					if ( ! self::matches( $s, 'digest', $token, $now ) || ! self::retire( $store, $s, 'digest' ) ) {
@@ -636,6 +660,7 @@ final class Scheduler {
 			$outcome = 'unknown';
 			// No SQL advisory or diagnostic lock across native transport.
 			// A revocation observed before submission suppresses the claim.
+			ModuleState::refresh();
 			$s = self::store()->load();
 			if ( array_diff( $claim['producers'], array_keys( self::runnable( $s )['profiles'] ) ) || $s['mail']['generation'] !== $claim['generation'] || $s['mail']['last_attempt'] !== $claim['at'] || 'pending' !== $s['mail']['outcome'] ) {
 				$outcome = 'suppressed';
@@ -727,6 +752,53 @@ final class Scheduler {
 		} catch ( \Throwable $e ) {
 			return array( 'storage' => 'restricted' );}
 	}
+	/**
+	 * Revoke affected schedule grants while preserving history and unrelated configuration.
+	 *
+	 * @param array $modules Modules being disabled.
+	 * @return bool Whether the saved grants and owned events were settled.
+	 */
+	public static function suspend_modules( array $modules ): bool {
+		if ( ! Store::initialized() ) {
+			return true;
+		}
+		$all      = in_array( 'automation', $modules, true );
+		$profiles = array();
+		foreach ( array_keys( State::PROFILES ) as $id ) {
+			if ( $all || array_intersect( $modules, Registry::owners( 'profile', $id ) ) ) {
+				$profiles[] = $id;
+			}
+		}
+		return 'saved' === self::store()->exclusive(
+			static function ( Store $store ) use ( $all, $profiles ): string {
+				$s = $store->load();
+				foreach ( $profiles as $id ) {
+					if ( $s['profiles'][ $id ]['enabled'] ) {
+						self::revoke( $s['profiles'][ $id ], 'disabled' );
+					}
+				}
+				if ( $all ) {
+					self::revoke_mail( $s['mail'], 'disabled' );
+				}
+				$store->atomic(
+					static function () use ( $store, &$s, $profiles, $all ) {
+						Notifications::suppress( $store, $all ? null : $profiles );
+						$store->save( $s );
+					}
+				);
+				if ( $all || null === State::next_due( self::runnable( $s ), time() ) ) {
+					if ( ! self::retire( $store, $s, 'event' ) ) {
+						return 'restricted';
+					}
+				}
+				if ( $all && ! self::retire( $store, $s, 'digest' ) ) {
+					return 'restricted';
+				}
+				return 'saved';
+			}
+		);
+	}
+
 	/**
 	 * Native activation/deactivation: invalidate without creating tables or enumerating sites.
 	 *

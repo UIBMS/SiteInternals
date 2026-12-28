@@ -186,6 +186,52 @@ final class PolicySettings {
 	}
 
 	/**
+	 * Pause stored Core policies and record verified section-level history.
+	 *
+	 * @param int $revision Pending lifecycle revision, stable across retries.
+	 * @return bool
+	 */
+	public static function pause_for_module( int $revision ): bool {
+		$old = self::read();
+		$raw = get_option( self::OPTION, array() );
+		foreach ( $old as $section => $config ) {
+			if ( ! $config['rules'] ) {
+				continue;
+			}
+			if ( ! $config['paused'] ) {
+				$raw[ $section ]['paused'] = true;
+				update_option( self::OPTION, $raw, true );
+				if ( ! self::read()[ $section ]['paused'] ) {
+					return false;
+				}
+			}
+			$history = get_option( self::HISTORY, array() );
+			$history = is_array( $history ) ? $history : array();
+			$last    = $history[0] ?? array();
+			if ( ( $last['module_revision'] ?? null ) === $revision && ( $last['section'] ?? null ) === $section ) {
+				continue;
+			}
+			$history = array_slice( $history, 0, 9 );
+			array_unshift(
+				$history,
+				array(
+					'at'              => time(),
+					'section'         => $section,
+					'action'          => 'pause',
+					'before'          => array_keys( $config['rules'] ),
+					'after'           => array_keys( $config['rules'] ),
+					'module_revision' => $revision,
+				)
+			);
+			update_option( self::HISTORY, $history, false );
+			if ( get_option( self::HISTORY, array() ) !== $history ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Lifecycle.
 	 */
 	public static function lifecycle(): void {

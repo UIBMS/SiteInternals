@@ -140,7 +140,7 @@ final class Settings {
 	 * @param bool   $active Active.
 	 */
 	public static function category_link( string $section, bool $active = false ): void {
-		if ( 'inspector' === $section && ! self::inspector_allowed() ) {
+		if ( ! ModuleAccess::allows( 'section', 'settings.' . $section ) || ( 'inspector' === $section && ! self::inspector_allowed() ) ) {
 			return;
 		}
 		$row = 'automation' === $section ? self::AUTOMATION : ( 'inspector' === $section ? self::INSPECTOR : ( self::INFRA_SECTIONS[ $section ] ?? null ) );
@@ -169,9 +169,10 @@ final class Settings {
 		<div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
 			<nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
 				<?php
-				if ( $infrastructure_allowed ) {
-					foreach ( self::INFRA_SECTIONS as $section => $row ) {
-						self::category_link( $section );}
+				foreach ( array_keys( self::INFRA_SECTIONS ) as $section ) {
+					if ( $infrastructure_allowed || in_array( $section, array( 'display', 'privacy' ), true ) ) {
+						self::category_link( $section );
+					}
 				}
 				?>
 				<?php

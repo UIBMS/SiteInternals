@@ -1090,6 +1090,7 @@ endif;
 			'health'         => array( 'findings', 'report' ),
 			'settings'       => array( 'about' ),
 		);
+		$navigation_groups = ModuleAccess::navigation_groups( $navigation_groups );
 		$requested         = RequestInput::get( 'wpi_view', 'overview' );
 		$active            = ScreenRoutes::active( $requested );
 		$storage           = $view['storage'];

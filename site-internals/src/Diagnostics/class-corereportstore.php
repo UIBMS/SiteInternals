@@ -294,12 +294,15 @@ final class CoreReportStore {
 	 *
 	 * @param string $name Name.
 	 * @param array  $keys Keys.
+	 * @param bool   $create Whether to create a missing table.
 	 * @throws \RuntimeException On failure.
 	 */
-	private function ensure_table( string $name, array $keys ): void {
-		$table   = "\x60$name\x60";
-		$charset = $this->db->get_charset_collate();
-		$this->query( "CREATE TABLE IF NOT EXISTS $table (report_key varchar(32) NOT NULL, payload mediumtext NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY (report_key)) ENGINE=InnoDB $charset" );
+	private function ensure_table( string $name, array $keys, bool $create = true ): void {
+		$table = "\x60$name\x60";
+		if ( $create ) {
+			$charset = $this->db->get_charset_collate();
+			$this->query( "CREATE TABLE IF NOT EXISTS $table (report_key varchar(32) NOT NULL, payload mediumtext NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY (report_key)) ENGINE=InnoDB $charset" );
+		}
 		$status = $this->rows( $this->db->prepare( 'SHOW TABLE STATUS LIKE %s', $this->db->esc_like( $name ) ) );
 		if ( count( $status ) !== 1 || $status[0]['Name'] !== $name || strcasecmp( (string) $status[0]['Engine'], 'InnoDB' ) !== 0 ) {
 			throw new \RuntimeException( 'Unexpected report table engine' );
@@ -328,9 +331,10 @@ final class CoreReportStore {
 	 * Exclusive.
 	 *
 	 * @param callable $work Work.
+	 * @param bool     $existing_cron_only Skip creation of the probe table.
 	 * @return string
 	 */
-	public function exclusive( callable $work ): string {
+	public function exclusive( callable $work, bool $existing_cron_only = false ): string {
 		if ( ! $this->component_allowed() ) {
 			return 'restricted';
 		}
@@ -351,6 +355,12 @@ final class CoreReportStore {
 					return 'restricted';
 				}
 				$this->ensure_table( $this->component_work_table, self::COMPONENT_WORK_KEYS );
+			} elseif ( $existing_cron_only && $this->cron_only ) {
+				$status = $this->rows( $this->db->prepare( 'SHOW TABLE STATUS LIKE %s', $this->db->esc_like( $this->cron_table ) ) );
+				if ( ! $status ) {
+					return 'saved';
+				}
+				$this->ensure_table( $this->cron_table, self::CRON_KEYS, false );
 			} elseif ( $this->function_only ) {
 				$this->ensure_table( $this->function_table, self::FUNCTION_KEYS );
 			} else {

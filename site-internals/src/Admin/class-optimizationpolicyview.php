@@ -137,7 +137,15 @@ final class OptimizationPolicyView {
 		} else {
 			self::redirect( $section, 'invalid' );
 			return;}
-		if ( Policy::save( $old, $next, $section, $action ) ) {
+		require_once dirname( __DIR__ ) . '/Modules/class-lifecycle.php';
+		$saved = \UIBMS\WPInternals\Modules\Lifecycle::write_if_available(
+			'action',
+			'wpi_opt_policy',
+			static function () use ( $old, $next, $section, $action ): bool {
+				return Policy::save( $old, $next, $section, $action );
+			}
+		);
+		if ( $saved ) {
 			self::redirect( $section, 'saved', Policy::fingerprint( $next ) );
 		} else {
 			self::redirect( $section, 'unconfirmed' );

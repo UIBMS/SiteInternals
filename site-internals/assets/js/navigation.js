@@ -382,6 +382,12 @@
             else if(sameSection&&e.matches('.wpi-security-group'))e.open=false;
         }
         root.dataset.wpiView=newView;root.dataset.wpiNavNonce=next.dataset.wpiNavNonce;
+        const nav=header.querySelector('.wpi-nav'),nextNav=next.querySelector('.wpi-header .wpi-nav');
+        const layout=element=>[...element.querySelectorAll('[data-wpi-nav-key]')].map(link=>
+            [link.closest('[data-wpi-nav-group]')?.dataset.wpiNavGroup,link.dataset.wpiNavKey,link.getAttribute('href')]);
+        if(JSON.stringify(layout(nav))!==JSON.stringify(layout(nextNav))){
+            nav.replaceChildren(...[...nextNav.children].map(node=>document.importNode(node,true)));
+        }
         let matched=false;
         for(const a of header.querySelectorAll('.wpi-nav a')){
             const current=!matched&&(activeKey?a.dataset.wpiNavKey===activeKey:a.getAttribute('href')===activeNav);
@@ -601,7 +607,7 @@
             const valid=(view==='frontend'&&data.get('wpi_frontend_action')==='inspect')||
                 (view==='site_info'&&data.get('wpi_info_action')==='refresh')||
                 (view==='infrastructure'&&['refresh','storage'].includes(data.get('wpi_infra_action')))||
-                (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached','save_privacy'].includes(data.get('wpi_settings_action')));
+                (view==='settings'&&['save','restore','save_cache','test_redis','test_memcached','save_php_passive','save_privacy'].includes(data.get('wpi_settings_action')));
             if(!valid)return;
         }else if(!postEndpoint(url)||!actions.has(data.get('action'))||data.get('wpi_async')==='1')return;
         event.preventDefault();
@@ -633,7 +639,8 @@
         if(!menu)return;
         const header=menu.closest('.wpi-header'),summary=menu.querySelector(':scope > summary'),nav=menu.querySelector(':scope > .wpi-nav');
         if(!header||!summary||!nav)return;
-        const current=summary.querySelector('.wpi-nav-current'),dropdowns=[...nav.querySelectorAll('.wpi-nav-dropdown')];
+        const current=summary.querySelector('.wpi-nav-current');
+        const dropdowns=()=>[...nav.querySelectorAll('.wpi-nav-dropdown')];
         if(!current)return;
         let wide=null;
         function closeDropdown(d,restore){
@@ -642,7 +649,7 @@
             d.open=false;
             if(restore&&focused)d.querySelector(':scope > summary')?.focus({preventScroll:true});
         }
-        function closeAll(restore){for(const d of dropdowns)closeDropdown(d,restore);}
+        function closeAll(restore){for(const d of dropdowns())closeDropdown(d,restore);}
         function closeMenu(){
             if(!menu.open)return;
             const focus=nav.contains(document.activeElement);
@@ -668,11 +675,14 @@
         fit();sync();
         if(window.ResizeObserver)new ResizeObserver(fit).observe(header);
         else window.addEventListener('resize',fit,{passive:true});
-        if(window.MutationObserver)new MutationObserver(sync).observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current']});
-        for(const d of dropdowns)d.addEventListener('toggle',()=>{if(d.open)for(const other of dropdowns)if(other!==d)closeDropdown(other,false);});
+        if(window.MutationObserver)new MutationObserver(sync).observe(nav,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']});
+        nav.addEventListener('toggle',event=>{
+            const opened=event.target;
+            if(opened.matches('.wpi-nav-dropdown')&&opened.open)for(const other of dropdowns())if(other!==opened)closeDropdown(other,false);
+        },true);
         menu.addEventListener('keydown',event=>{
             if(event.key!=='Escape')return;
-            const opened=event.target.closest('.wpi-nav-dropdown[open]')||dropdowns.find(d=>d.open);
+            const opened=event.target.closest('.wpi-nav-dropdown[open]')||dropdowns().find(d=>d.open);
             if(opened){event.preventDefault();closeDropdown(opened,true);opened.querySelector(':scope > summary')?.focus({preventScroll:true});}
             else if(!wide&&menu.open){event.preventDefault();closeMenu();summary.focus({preventScroll:true});}
         });

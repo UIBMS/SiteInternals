@@ -981,6 +981,25 @@ final class ServerRules {
 		} catch ( \Throwable $error ) {
 			/* Non-fatal fallback; keep caller resilient. */ unset( $error ); }}
 	/**
+	 * Check the actual local rules before the separate module is turned off.
+	 *
+	 * @return bool Whether no active owned directives were found.
+	 */
+	public static function module_can_stop(): bool {
+		$root = realpath( ABSPATH );
+		if ( false === $root || ! is_readable( $root ) ) {
+			return false;
+		}
+		$path = $root . '/.htaccess';
+		if ( ! file_exists( $path ) && ! is_link( $path ) ) {
+			return true;
+		}
+		$raw    = self::read( $path );
+		$region = null === $raw ? null : self::region( $raw );
+		return null !== $region && array() === self::directives( $region['block'], false );
+	}
+
+	/**
 	 * Lifecycle removal is local only, no live probes or resetting third-party rules.
 	 *
 	 * @param array $state State.
