@@ -150,9 +150,10 @@ final class ServerRules {
 	 * Block.
 	 *
 	 * @param array $state State.
+	 * @param bool  $original_uri Include the LiteSpeed original request check.
 	 * @return string
 	 */
-	private static function block( array $state ): string {
+	private static function block( array $state, bool $original_uri = false ): string {
 		$ids = array_intersect( self::ids(), $state['managed'] );
 		if ( ! Policy::has_server_block( $state ) ) {
 			return '';
@@ -166,6 +167,12 @@ final class ServerRules {
 			$lines[] = 'RewriteEngine On';
 		}
 		if ( in_array( 'upload_execution', $ids, true ) ) {
+			// LiteSpeed can rewrite the per-directory path before this rule runs.
+			// Match the original request as well, without changing Apache syntax.
+			if ( $original_uri ) {
+				$lines[] = 'RewriteCond %{ORG_REQ_URI} ^/wp-content/uploads/[^?]*\.(php[0-9]*|phtml|phar|cgi|pl|aspx?)([./?]|$) [NC]';
+				$lines[] = 'RewriteRule .* - [F,L]';
+			}
 			// Deny common executable extensions, including path-info and
 			// multi-extension names. The verification file contains only CSS.
 			$lines[] = 'RewriteRule ^wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$) - [F,L,NC]';
@@ -343,7 +350,11 @@ final class ServerRules {
 			return true;
 		}
 		$actual = self::directives( $region['block'], $drafts );
-		return null !== $actual && self::directives( $block, $drafts ) === $actual;
+		if ( null === $actual ) {
+			return false;
+		}
+		return self::directives( $block, $drafts ) === $actual
+			|| ( in_array( 'upload_execution', $state['managed'], true ) && self::directives( self::block( $state, true ), $drafts ) === $actual );
 	}
 	/**
 	 * Plugin source.
@@ -995,7 +1006,8 @@ final class ServerRules {
 			}
 			self::$preview = $id;
 			if ( 'upload_execution' === $id ) {
-				return self::verify_uploads( $plan );
+				$result = self::verify_uploads( $plan );
+				return 'upload_served' === $result && 'nginx' === ServerDetection::current() ? 'nginx_upload_served' : $result;
 			}
 			$test = self::request( $plan['test'] );
 			if ( 'match' === $plan['expect'] ) {
@@ -1009,6 +1021,9 @@ final class ServerRules {
 			if ( ! self::good( self::request( $plan['control'] ), $plan['body'] )
 				|| ( $plan['sibling'] && ! self::good( self::request( $plan['sibling'] ), $plan['body'] ) ) ) {
 				return 'control_unverified';
+			}
+			if ( 'sensitive_files' === $id && 'nginx' === ServerDetection::current() && null !== $test && false !== strpos( $test['body'], $plan['body'] ) ) {
+				return 'nginx_backup_served';
 			}
 			return self::verified_denial( $test, $plan ) ? 'saved' : 'verification_failed';
 		} finally {
@@ -1042,7 +1057,8 @@ final class ServerRules {
 		// The submitted settings are authoritative for our marker alone.
 		// An absent complete marker can be rebuilt on an explicit save;
 		// never modify or reorder any unmarked or third-party directives.
-		$block = self::block( $next );
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		$block = self::block( $next, 'litespeed' === ServerDetection::current() );
 		if ( '' === $region['block'] && ! Policy::has_server_block( $old ) && '' === $block ) {
 			return 'saved';
 		}

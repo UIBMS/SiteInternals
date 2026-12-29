@@ -66,6 +66,8 @@ final class ServerTransaction {
 			'upload_network',
 			'upload_probe',
 			'upload_served',
+			'nginx_upload_served',
+			'nginx_backup_served',
 			'upload_check_error',
 			'recovery',
 		);

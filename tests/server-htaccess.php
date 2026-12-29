@@ -177,6 +177,10 @@ namespace {
 				assert_rule( 'saved' === ServerRules::change( $before, $next, $changed, $enable ), $label );
 				ServerRules::commit();
 				$bytes = file_get_contents( $path );
+				$original_uri = 'LiteSpeed' === $banner && isset( $next['rules']['upload_execution'] );
+				if ( 0 !== strpos( $banner, 'nginx' ) ) {
+					assert_rule( $original_uri === ( false !== strpos( $bytes, '%{ORG_REQ_URI}' ) ), "$label original URI" );
+				}
 				assert_rule( false !== strpos( $bytes, $foreign ), "$label preserves host rules" );
 				assert_rule( $enable ? $requests > 0 && $requests <= 10 : 0 === $requests, "$label verification requests" );
 				foreach ( $controls as $key => $needle ) {
