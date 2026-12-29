@@ -894,6 +894,15 @@ final class ServerRules {
 					return null;
 				}
 			}
+			// Like individual plugin mappings, never claim a route already serving
+			// content. Use a distinct query from the post-activation request.
+			$before = self::request( $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=before-' . $token );
+			if ( ! $before ) {
+				return array( 'error' => 'alias_preflight_network' );
+			}
+			if ( 404 !== $before['code'] ) {
+				return array( 'error' => 'alias_preflight_claimed' );
+			}
 			// Confirm that the original still works once the new route is live.
 			$sibling = $source . '/' . $relative;
 			$test    = $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=' . $token;

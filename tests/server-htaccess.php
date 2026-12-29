@@ -61,6 +61,12 @@ namespace {
 			return array( 403, 'listing' === $scenario ? 'Index: marker.css' : '' );
 		}
 		if ( 0 === strpos( $relative, 'si-media/' ) ) {
+			if ( false !== strpos( $url, 'before-' ) ) {
+				if ( 'offline' === $scenario ) {
+					return false;
+				}
+				return 'claimed' === $scenario ? array( 200, 'existing content' ) : array( 404, '' );
+			}
 			$body = file_get_contents( WP_CONTENT_DIR . '/uploads/' . basename( $file ) );
 			return 'wrong-alias' === $scenario ? array( 200, 'other' ) : array( 200, $body );
 		}
@@ -104,6 +110,8 @@ namespace {
 			array( 'sensitive_files', 'missing', 'verification_failed' ),
 			array( 'upload_execution', 'normal', 'saved' ),
 			array( 'uploads', 'normal', 'saved' ),
+			array( 'uploads', 'claimed', 'alias_preflight_claimed' ),
+			array( 'uploads', 'offline', 'alias_preflight_network' ),
 			array( 'uploads', 'wrong-source', 'control_unverified' ),
 			array( 'uploads', 'wrong-type', 'control_unverified' ),
 			array( 'uploads', 'wrong-alias', 'alias_unverified' ),
