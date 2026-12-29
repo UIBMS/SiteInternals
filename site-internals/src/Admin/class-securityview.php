@@ -276,9 +276,20 @@ final class SecurityView {
 			'restricted'          => __( 'The host does not permit the required operation or the preliminary check failed. The rule was not enabled.', 'site-internals' ),
 			'drift'               => __( 'Site Internals could not identify a single complete rule section. Check its BEGIN and END markers; other server rules were left untouched.', 'site-internals' ),
 			'verification_failed' => __( 'Verification failed. The previous configuration was retained or restored.', 'site-internals' ),
+			'upload_network'      => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
+			'upload_probe'        => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
+			'upload_served'       => __( 'The server returned the contents of the harmless uploads test file. Ask your host whether the root .htaccess rules apply to uploads. Protection remains off.', 'site-internals' ),
+			'upload_check_error'  => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
 			'recovery'            => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
 		);
 		$messages['login_storage'] = __( 'The database could not prepare login-limit storage. The setting was not enabled.', 'site-internals' );
+		if ( 'upload_execution' === $item_result && is_string( $result ) && preg_match( '/\Aupload_http_([1-5][0-9]{2})\z/', $result, $status ) ) {
+			$messages[ $result ] = sprintf(
+				/* translators: %d: HTTP status returned by the uploads test. */
+				__( 'The uploads check received HTTP %d instead of 403 or 404. Check redirects, caching and server rules with your host. Protection remains off.', 'site-internals' ),
+				(int) $status[1]
+			);
+		}
 		foreach ( array( 'host_layout', 'host_file', 'asset_layout', 'path_conflict', 'probe_preflight', 'rule_write', 'control_unverified', 'alias_network', 'alias_not_found', 'alias_denied', 'alias_unverified' ) as $code ) {
 			$messages[ $code ] = self::server_message( $code );
 		}
