@@ -1,6 +1,6 @@
 <?php
 /**
- * WordPress-routed Nginx enforcement and internal static file delivery.
+ * WordPress-routed guards and Nginx internal static delivery.
  *
  * @package SiteInternals
  */
@@ -19,13 +19,13 @@ require_once __DIR__ . '/class-serverrules.php';
 require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 
 /** No global server edits. The verified site policy owns the complete mapping. */
-final class NginxIntegration implements ServerIntegration {
+final class RoutedIntegration implements ServerIntegration {
 
 	/** Require an explicit server identity and the canonical single-site layout. */
 	public static function supported(): bool {
 		$document = RequestInput::server( 'DOCUMENT_ROOT', '' );
 		$root     = realpath( ABSPATH );
-		return 'nginx' === ServerDetection::current() && Policy::root_layout() && Policy::https()
+		return '' !== ServerDetection::routed() && Policy::root_layout() && Policy::https()
 			&& get_option( 'permalink_structure' ) && is_string( $document ) && '' !== $document
 			&& false !== $root && realpath( $document ) === $root && ! is_link( rtrim( ABSPATH, '/' ) );
 	}
@@ -40,10 +40,10 @@ final class NginxIntegration implements ServerIntegration {
 		if ( ! Policy::has_server_block( $state ) ) {
 			return self::ABSENT;
 		}
-		if ( 'nginx' !== ( $state['provider'] ?? '' ) ) {
+		if ( ! isset( $state['provider'] ) ) {
 			return self::UNAVAILABLE;
 		}
-		return self::supported() ? self::MATCHED : self::CHANGED;
+		return self::supported() && ServerDetection::current() === $state['provider'] ? self::MATCHED : self::CHANGED;
 	}
 
 	/**
@@ -56,10 +56,13 @@ final class NginxIntegration implements ServerIntegration {
 	 * @return string
 	 */
 	public function apply( array $old, array $next, string $id, bool $enable ): string {
-		if ( ! self::supported() && ( $enable || Policy::has_server_block( $next ) ) ) {
+		if ( ! in_array( $id, Policy::HOST, true ) && '' !== $id && 'nginx' !== ServerDetection::current() && Policy::has_server_block( $next ) ) {
 			return 'restricted';
 		}
-		return $enable ? ServerRules::verify_nginx( $id, $next ) : 'saved';
+		if ( Policy::has_server_block( $next ) && self::MATCHED !== $this->ownership( $next ) ) {
+			return 'restricted';
+		}
+		return $enable ? ServerRules::verify_routed( $id, $next ) : 'saved';
 	}
 
 	/**
@@ -167,7 +170,7 @@ final class NginxIntegration implements ServerIntegration {
 			&& realpath( $file ) === $file && is_file( $file ) && is_readable( $file ) ? $uri : '';
 	}
 
-	/** Run only on an explicit trial or while a verified Nginx policy is active. */
+	/** Run only on an explicit trial or while a verified routed policy is active. */
 	public static function dispatch(): void {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate the exact path separately. Encoded query values must not change the path.
 		$uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
@@ -179,7 +182,7 @@ final class NginxIntegration implements ServerIntegration {
 			return;
 		}
 		$state = Policy::read();
-		if ( Policy::has_server_block( $state ) && 'nginx' !== ( $state['provider'] ?? '' ) ) {
+		if ( Policy::has_server_block( $state ) && ServerDetection::current() !== ( $state['provider'] ?? '' ) ) {
 			return;
 		}
 		$state = self::candidate( $state, $path );
@@ -191,7 +194,7 @@ final class NginxIntegration implements ServerIntegration {
 		$deny    = in_array( 'upload_execution', $enabled, true ) && preg_match( '~^/wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i', $decoded );
 		$deny    = $deny || ( in_array( 'sensitive_files', $enabled, true ) && preg_match( '~/(?:\.git|\.svn|\.hg|\.env(?:\.[a-z0-9_-]+)*|\.htpasswd|wp-config\.php(?:\.[a-z0-9_-]+)*|wp-config(?:\.[a-z0-9_-]+)*\.(?:bak|old|save|sql|zip|tar|gz)|debug\.log(?:\.[a-z0-9_-]+)*)(?:/|$)~i', $decoded ) );
 		if ( ! $deny && in_array( 'directory_listing', $enabled, true ) && preg_match( '~\A/(?:[a-z0-9_-]+/)+\z~i', $path ) ) {
-			$dir  = realpath( ABSPATH ) . rtrim( $path, '/' );
+			$dir  = realpath( ABSPATH ) . str_replace( '/', DIRECTORY_SEPARATOR, rtrim( $path, '/' ) );
 			$deny = realpath( $dir ) === $dir && is_dir( $dir ) && ! is_file( $dir . '/index.php' ) && ! is_file( $dir . '/index.html' ) && ! is_file( $dir . '/index.htm' );
 		}
 		if ( $deny ) {
@@ -199,7 +202,7 @@ final class NginxIntegration implements ServerIntegration {
 			nocache_headers();
 			exit;
 		}
-		if ( ! in_array( RequestInput::server( 'REQUEST_METHOD', '' ), array( 'GET', 'HEAD' ), true ) || is_admin() ) {
+		if ( 'nginx' !== ServerDetection::current() || ! in_array( RequestInput::server( 'REQUEST_METHOD', '' ), array( 'GET', 'HEAD' ), true ) || is_admin() ) {
 			return;
 		}
 		$target = self::target( $path, $state );

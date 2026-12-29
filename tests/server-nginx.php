@@ -1,16 +1,16 @@
 <?php
 /** SRV-06. Offline route resolution using disposable local files. */
-use UIBMS\WPInternals\Security\NginxIntegration;
+use UIBMS\WPInternals\Security\RoutedIntegration;
 use UIBMS\WPInternals\Security\Policy;
 
 if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
 define( 'ABSPATH', sys_get_temp_dir() . '/si-nginx-' . bin2hex( random_bytes( 8 ) ) . '/' );
-require_once dirname( __DIR__ ) . '/site-internals/src/Security/class-nginxintegration.php';
+require_once dirname( __DIR__ ) . '/site-internals/src/Security/class-routedintegration.php';
 
 function check_target( $state, $path, $expected ) {
-	if ( $expected !== NginxIntegration::target( $path, $state ) ) {
+	if ( $expected !== RoutedIntegration::target( $path, $state ) ) {
 		throw new RuntimeException( 'Unexpected static route for ' . $path );
 	}
 }

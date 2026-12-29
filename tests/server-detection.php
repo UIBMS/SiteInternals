@@ -31,6 +31,7 @@ $cases = array(
 	'APACHE'                          => array( 'apache', 'Apache' ),
 	'LiteSpeed'                       => array( 'litespeed', 'LiteSpeed' ),
 	'LiteSpeed Web Server Enterprise'  => array( 'litespeed', 'LiteSpeed' ),
+	'LiteSpeed/1.9.6 Open'           => array( 'openlitespeed', 'OpenLiteSpeed' ),
 	'OpenLiteSpeed/1.8'               => array( 'openlitespeed', 'OpenLiteSpeed' ),
 	'open litespeed'                  => array( 'openlitespeed', 'OpenLiteSpeed' ),
 	'Open-LiteSpeed'                  => array( 'openlitespeed', 'OpenLiteSpeed' ),

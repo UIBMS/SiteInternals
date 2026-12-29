@@ -20,10 +20,9 @@ require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 /** Observations never authorize a rule, asset mapping or settings write. */
 final class ServerCapabilities {
 
-	/** Identify the two independent checks-only environments. */
+	/** Isolate results by the family that handled the request. */
 	public static function route_host(): string {
-		$family = ServerDetection::current();
-		return in_array( $family, array( 'nginx', 'angie' ), true ) ? $family : '';
+		return ServerDetection::routed();
 	}
 
 	/**
@@ -178,7 +177,7 @@ final class ServerCapabilities {
 	 * @return string
 	 */
 	private static function sample( string $path, string $body, bool $listing = false, ?bool &$reached = null ): string {
-		$file = realpath( ABSPATH ) . '/' . $path;
+		$file = realpath( ABSPATH ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $path );
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || is_link( $file ) ) {
 			return 'unknown';
 		}
@@ -254,7 +253,7 @@ final class ServerCapabilities {
 		);
 		if ( 'served' === $out['root'] ) {
 			$out['sensitive_files'] = self::sample( 'wp-config.wpi-' . $token . '.bak', $body, false, $seen['sensitive_files'] );
-			$dir                    = realpath( ABSPATH ) . '/' . $name;
+			$dir                    = realpath( ABSPATH ) . DIRECTORY_SEPARATOR . $name;
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive, random, disposable directory. Never use a pre-existing directory.
 			if ( @mkdir( $dir, 0755 ) ) {
 				try {

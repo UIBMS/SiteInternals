@@ -98,10 +98,12 @@ namespace {
 	$old = Policy::blank();
 	try {
 		$_SERVER['HTTP_X_FORWARDED_SERVER'] = 'Apache';
-		$_SERVER['SERVER_SOFTWARE'] = 'nginx';
-		assert_rule( 'available' === ServerRules::status( 'sensitive_files', $old ), 'Nginx may attempt runtime verification' );
-		assert_rule( 'restricted' === ServerRules::change( $old, $old, '', false ) && file_get_contents( $path ) === $foreign, 'Nginx never writes .htaccess' );
-		foreach ( array( 'OpenLiteSpeed', 'Open LiteSpeed', 'Open-LiteSpeed', 'LiteSpeed Cache', 'Apache Tomcat', 'Apache-Coyote', 'Apache OpenLiteSpeed', '' ) as $banner ) {
+		foreach ( array( 'nginx', 'OpenLiteSpeed', 'Open LiteSpeed', 'Open-LiteSpeed', 'LiteSpeed/1.9.6 Open', 'Angie/1.6', 'Microsoft-IIS/10.0', 'lighttpd/1.4' ) as $banner ) {
+			$_SERVER['SERVER_SOFTWARE'] = $banner;
+			assert_rule( 'available' === ServerRules::status( 'sensitive_files', $old ), 'runtime verification ' . $banner );
+			assert_rule( 'restricted' === ServerRules::change( $old, $old, '', false ) && file_get_contents( $path ) === $foreign, 'no .htaccess writes ' . $banner );
+		}
+		foreach ( array( 'LiteSpeed Cache', 'Apache Tomcat', 'Apache-Coyote', 'Apache OpenLiteSpeed', '' ) as $banner ) {
 			$_SERVER['SERVER_SOFTWARE'] = $banner;
 			assert_rule( 'host_layout' === ServerRules::status( 'sensitive_files', $old ), 'no writer: ' . $banner );
 		}

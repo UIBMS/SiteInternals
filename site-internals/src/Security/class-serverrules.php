@@ -37,7 +37,7 @@ final class ServerRules {
 	private static $temps = array();
 
 	/**
-	 * Candidate for signed, activation-only Nginx checks.
+	 * Candidate for signed, activation-only route checks.
 	 *
 	 * @var string
 	 */
@@ -419,9 +419,12 @@ final class ServerRules {
 		if ( isset( self::SLUGS[ $id ] ) && ! Policy::path_eligible( $id, $state['paths'][ $id ], $state ) ) {
 			return 'path_conflict';
 		}
-		require_once __DIR__ . '/class-nginxintegration.php';
-		if ( NginxIntegration::supported() ) {
-			if ( Policy::has_server_block( $state ) && 'nginx' !== ( $state['provider'] ?? '' ) && ( $state['managed'] || $state['plugin_paths'] ) ) {
+		require_once __DIR__ . '/class-routedintegration.php';
+		if ( RoutedIntegration::supported() ) {
+			if ( ! in_array( $id, Policy::HOST, true ) && 'nginx' !== ServerDetection::current() ) {
+				return 'host_layout';
+			}
+			if ( Policy::has_server_block( $state ) && ServerDetection::current() !== ( $state['provider'] ?? '' ) && ( $state['managed'] || $state['plugin_paths'] ) ) {
 				return 'drift';
 			}
 			return self::standard( $id, $state ) ? 'available' : 'asset_layout';
@@ -484,7 +487,7 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function matches( array $state, bool $drafts = true ): bool {
-		if ( 'nginx' === ( $state['provider'] ?? '' ) ) {
+		if ( isset( $state['provider'] ) ) {
 			return self::present( $state, $drafts );
 		}
 		if ( ! Policy::has_server_block( $state ) ) {
@@ -505,9 +508,9 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function present( array $state, bool $drafts = true ): bool {
-		if ( 'nginx' === ( $state['provider'] ?? '' ) ) {
-			require_once __DIR__ . '/class-nginxintegration.php';
-			return NginxIntegration::supported() && Policy::has_server_block( $state );
+		if ( isset( $state['provider'] ) ) {
+			require_once __DIR__ . '/class-routedintegration.php';
+			return ServerDetection::current() === $state['provider'] && RoutedIntegration::supported() && Policy::has_server_block( $state );
 		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return false;
@@ -585,7 +588,7 @@ final class ServerRules {
 	 */
 	private static function request( string $relative ): ?array {
 		if ( '' !== self::$preview ) {
-			$relative = NginxIntegration::preview( $relative, self::$preview );
+			$relative = RoutedIntegration::preview( $relative, self::$preview );
 		}
 		$url = home_url( '/' . $relative );
 		$r   = wp_safe_remote_get(
@@ -620,7 +623,7 @@ final class ServerRules {
 	 */
 	private static function write_probe( string $relative, string $body ): bool {
 		$root = realpath( ABSPATH );
-		$file = $root . '/' . $relative;
+		$file = $root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || file_exists( $file ) || is_link( $file ) ) {
 			return false;
 		}
@@ -700,7 +703,7 @@ final class ServerRules {
 		if ( $listing && false !== strpos( $response['body'], basename( $file ) ) ) {
 			return false;
 		}
-		return self::read( realpath( ABSPATH ) . '/' . $file ) === $plan['body'];
+		return self::read( realpath( ABSPATH ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $file ) ) === $plan['body'];
 	}
 
 	/**
@@ -731,7 +734,7 @@ final class ServerRules {
 			}
 			$test = self::request( $file . '?wpi_probe=' . $token );
 			// A missing or replaced file can also produce a misleading 404.
-			if ( self::read( $root . $file ) !== $plan['body'] ) {
+			if ( self::read( str_replace( '/', DIRECTORY_SEPARATOR, $root . $file ) ) !== $plan['body'] ) {
 				return 'upload_probe';
 			}
 			if ( null === $test || $test['code'] < 100 || $test['code'] > 599 ) {
@@ -980,7 +983,7 @@ final class ServerRules {
 	 * @param array  $next Candidate state.
 	 * @return string
 	 */
-	public static function verify_nginx( string $id, array $next ): string {
+	public static function verify_routed( string $id, array $next ): string {
 		if ( ! self::standard( $id, $next ) ) {
 			return 'asset_layout';
 		}
@@ -1199,7 +1202,7 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function deactivate( array $state ): bool {
-		if ( 'nginx' === ( $state['provider'] ?? '' ) ) {
+		if ( isset( $state['provider'] ) ) {
 			return true;
 		}
 		if ( ! Policy::has_server_block( $state ) ) {
