@@ -128,6 +128,12 @@ final class SecurityView {
 	 * @return string
 	 */
 	private static function server_message( string $status ): string {
+		if ( 'alias_preflight_network' === $status ) {
+			return __( 'The proposed URL could not be checked. The path remains inactive.', 'site-internals' );
+		}
+		if ( 'alias_preflight_claimed' === $status ) {
+			return __( 'The proposed URL is already handled or blocked. The path remains inactive.', 'site-internals' );
+		}
 		$messages = array(
 			'host_layout'        => __( 'This host or WordPress layout does not support automatic root server rules.', 'site-internals' ),
 			'host_file'          => __( 'The existing root .htaccess or its directory is not safely writable.', 'site-internals' ),
@@ -306,7 +312,7 @@ final class SecurityView {
 				(int) $status[1]
 			);
 		}
-		foreach ( array( 'host_layout', 'host_file', 'asset_layout', 'path_conflict', 'probe_preflight', 'rule_write', 'control_unverified', 'alias_network', 'alias_not_found', 'alias_denied', 'alias_unverified' ) as $code ) {
+		foreach ( array( 'host_layout', 'host_file', 'asset_layout', 'path_conflict', 'probe_preflight', 'rule_write', 'control_unverified', 'alias_network', 'alias_not_found', 'alias_denied', 'alias_unverified', 'alias_preflight_network', 'alias_preflight_claimed' ) as $code ) {
 			$messages[ $code ] = self::server_message( $code );
 		}
 		?>
