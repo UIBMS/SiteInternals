@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from [v0.0.230](https://github.com/UIBMS/SiteInternals/tree/v0.0.230) on main.** The owner confirmed the sensitive file test worked on uibms.com. [PR #487](https://github.com/UIBMS/SiteInternals/pull/487) merged the SRV-10 changes through SRV-10C. Read the [stable handover](handovers/STABLE-0.0.230.md) for verified scope and limitations.
+**Continue from [v0.0.232](https://github.com/UIBMS/SiteInternals/tree/v0.0.232) on main.** [PR #489](https://github.com/UIBMS/SiteInternals/pull/489) merged SRV-11 and the Plugin Check corrections. See the [handover](handovers/SRV-0.0.232.md). Local checks passed. Live acceptance of this build is pending.
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,7 +16,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Proposed next batch — SRV-11 recovery and rollback.** Start from the v0.0.230 tag. Test interrupted writes, permission drift, failed scheduled checks, disabled WP-Cron, upgrade and removal with both guards enabled. Preserve third-party settings and test that unrelated assets stay accessible.
+**Proposed next batch — SRV-12.** Record host-specific performance and compatibility evidence, including verification and recovery costs.
 
 Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations open. Record performance and per-server coverage under SRV-12. The [WSI roadmap](ROADMAP.md) follows the SRV compatibility work.
 
