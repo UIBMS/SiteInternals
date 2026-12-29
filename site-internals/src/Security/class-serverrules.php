@@ -1317,23 +1317,33 @@ final class ServerRules {
 		}
 		if ( isset( $state['upload_ini'] ) ) {
 			require_once __DIR__ . '/class-uploadini.php';
-			if ( ! UploadIni::remove( $state['upload_ini'] ) ) {
+			$empty = array();
+			if ( ! UploadIni::prepare( $state, $empty ) ) {
 				if ( $permissions ) {
 					$permissions->rollback();
 				}
 				return false;
 			}
-			UploadIni::cancel( $state['upload_ini'] );
+		}
+		if ( ! isset( $state['provider'] ) && Policy::has_server_block( $state ) && ! self::remove_marker() ) {
+			if ( isset( $state['upload_ini'] ) ) {
+				UploadIni::rollback();
+			}
+			if ( $permissions ) {
+				$permissions->rollback();
+			}
+			return false;
+		}
+		if ( isset( $state['upload_ini'] ) ) {
+			UploadIni::commit();
 		}
 		if ( $permissions ) {
 			$permissions->commit();
 		}
-		if ( isset( $state['provider'] ) ) {
-			return true;
-		}
-		if ( ! Policy::has_server_block( $state ) ) {
-			return true;
-		}
+		return true;
+	}
+
+	private static function remove_marker(): bool {
 		// Lifecycle can be CLI/non-HTTPS. Remove only the uniquely marked
 		// section, leaving WordPress and other writers' bytes untouched.
 		$root = realpath( ABSPATH );

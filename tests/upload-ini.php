@@ -8,6 +8,10 @@ if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 define( 'ABSPATH', sys_get_temp_dir() . '/si-ini-' . bin2hex( random_bytes( 8 ) ) . '/' );
 require_once dirname( __DIR__ ) . '/site-internals/src/Security/class-uploadini.php';
 
+function wp_clear_scheduled_hook( $hook, $args ) {
+	$GLOBALS['cancelled'][] = array( $hook, $args );
+}
+
 function check_ini( $ok ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( 'Unexpected upload INI ownership or name result' );
@@ -36,7 +40,20 @@ try {
 	$next = array();
 	check_ini( UploadIni::prepare( array( 'upload_ini' => $record ), $next ) );
 	check_ini( ! file_exists( $file ) && UploadIni::rollback() && file_get_contents( $file ) === $body );
+	// SRV-11. A malformed server marker must not lose the PHP guard.
+	require_once dirname( __DIR__ ) . '/site-internals/src/Security/class-serverrules.php';
+	$pending = $record + array( 'due' => time() + 10 );
+	$state = array( 'managed' => array( 'upload_execution' ), 'upload_ini' => $pending );
+	file_put_contents( ABSPATH . '.htaccess', "# BEGIN Site Internals Security\n" );
+	check_ini( ! UIBMS\WPInternals\Security\ServerRules::deactivate( $state ) );
+	check_ini( UploadIni::matches( $record ) && empty( $GLOBALS['cancelled'] ) );
+	unlink( ABSPATH . '.htaccess' );
 	check_ini( UploadIni::remove( $record ) && ! file_exists( $file ) );
+	// If another tool already removed our file, do not recreate it on a failed disable.
+	check_ini( UploadIni::prepare( $state, $next ) && UploadIni::rollback() && ! file_exists( $file ) );
+	check_ini( UploadIni::prepare( $state, $next ) );
+	UploadIni::commit();
+	check_ini( $GLOBALS['cancelled'] === array( array( UploadIni::HOOK, array( $record['token'] ) ) ) );
 	file_put_contents( $dir . '/external', $body );
 	if ( @symlink( $dir . '/external', $file ) ) {
 		check_ini( ! UploadIni::remove( $record ) && is_link( $file ) );

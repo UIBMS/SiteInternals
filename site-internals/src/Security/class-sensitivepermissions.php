@@ -222,6 +222,30 @@ final class SensitivePermissions {
 		return $ok;
 	}
 
+	/** Repair missing or overdue timers only while this site still owns the guard. */
+	public static function catch_up(): void {
+		$due = wp_next_scheduled( self::HOOK );
+		if ( $due && $due > time() ) {
+			return;
+		}
+		self::refresh();
+		Policy::locked(
+			'settings',
+			static function () {
+				$state = Policy::confirmed();
+				if ( ! isset( $state['sensitive_modes'] ) || ! Policy::valid( $state ) ) {
+					return;
+				}
+				$due = wp_next_scheduled( self::HOOK );
+				if ( ! $due || $due <= time() ) {
+					if ( wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::HOOK ) && $due ) {
+						wp_unschedule_event( $due, self::HOOK );
+					}
+				}
+			}
+		);
+	}
+
 	/** Cover newly created files without a frontend scan or recurring HTTP probes. */
 	public static function refresh(): void {
 		if ( Policy::bypass() || is_multisite() ) {
