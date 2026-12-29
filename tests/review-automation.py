@@ -10,7 +10,7 @@ with sync_playwright() as p:
     for mode,tab in [("empty","schedules"),("sample","schedules"),("sample","notifications"),("restricted","schedules")]:
         html=subprocess.check_output(["php",str(root/"tests/render-automation.php"),mode,tab],text=True)
         for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-            name="wp-internals/assets/css/"+asset
+            name="site-internals/assets/css/"+asset
             html=html.replace('<link rel="stylesheet" href="'+name+'">','<style>'+(root/name).read_text()+'</style>')
         for width in [320,768,1440]:
             page=browser.new_page(viewport={"width":width,"height":1000},reduced_motion="reduce")

@@ -6,7 +6,7 @@ output=Path(os.environ.get("WPI_REVIEW_OUTPUT","/mnt/data"))
 output.mkdir(parents=True,exist_ok=True)
 html=subprocess.check_output(["php",str(root/"tests/render-dashboard.php"),"core","sample","paused"],text=True)
 for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-    path="wp-internals/assets/css/"+asset
+    path="site-internals/assets/css/"+asset
     html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("WPI_CHROMIUM"),headless=True,args=["--no-sandbox","--disable-gpu"])
@@ -21,7 +21,7 @@ with sync_playwright() as p:
                 r.abort()
         page.route("**/*",route)
         page.goto("http://example.invalid/fixture")
-        page.add_script_tag(path=str(root/"wp-internals/assets/js/core-scan.js"))
+        page.add_script_tag(path=str(root/"site-internals/assets/js/core-scan.js"))
         session=page.locator("#wpi-core-session")
         assert session.get_attribute("data-active")=="1"
         assert page.locator("#wpi-core-mode").count()==0

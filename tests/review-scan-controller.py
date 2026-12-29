@@ -8,11 +8,11 @@ from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 output=Path(os.environ.get("WPI_REVIEW_OUTPUT","/mnt/data"))
 output.mkdir(parents=True,exist_ok=True)
-script=(root/"wp-internals/assets/js/core-scan.js").read_text()
+script=(root/"site-internals/assets/js/core-scan.js").read_text()
 def fixture(mode):
     html=subprocess.check_output(["php",str(root/"tests/render-dashboard.php"),"core","sample",mode],text=True)
     for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-        path="wp-internals/assets/css/"+asset
+        path="site-internals/assets/css/"+asset
         html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
     return html.replace("</body>","<script>"+script+"</script></body>")
 idle=fixture("ready")

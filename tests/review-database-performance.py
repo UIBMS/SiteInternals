@@ -7,12 +7,12 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=Path(os.environ.get("WPI_REVIEW_OUTPUT","/tmp/wpi-review")); OUT.mkdir(parents=True,exist_ok=True)
 VERSION=subprocess.check_output(["bash",str(ROOT/"scripts/version.sh")],text=True).strip()
 BASE="http://example.invalid/wp-admin/admin.php?page=wp-internals"
-SCRIPT=(ROOT/"wp-internals/assets/js/database-performance.js").read_text()
-NAV=(ROOT/"wp-internals/assets/js/navigation.js").read_text()
+SCRIPT=(ROOT/"site-internals/assets/js/database-performance.js").read_text()
+NAV=(ROOT/"site-internals/assets/js/navigation.js").read_text()
 def markup(view,mode="sample"):
     html=subprocess.check_output(["php",str(ROOT/"tests/render-dashboard.php"),view,mode],text=True)
     for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-        path="wp-internals/assets/css/"+asset
+        path="site-internals/assets/css/"+asset
         html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(ROOT/path).read_text()+'</style>')
     return html
 HTML=markup("database");OVERVIEW=markup("overview","empty")

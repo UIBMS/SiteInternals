@@ -5,8 +5,8 @@ from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 VERSION=subprocess.check_output(["bash",str(root/"scripts/version.sh")],text=True).strip()
-script=(root/"wp-internals/assets/js/navigation.js").read_text()
-advisory=(root/"wp-internals/assets/js/component-advisory.js").read_text()
+script=(root/"site-internals/assets/js/navigation.js").read_text()
+advisory=(root/"site-internals/assets/js/component-advisory.js").read_text()
 base="https://example.invalid/wp-admin/admin.php?page=wp-internals"
 post="https://example.invalid/wp-admin/admin-post.php"
 def page(view="overview",nonce="fixture",category=""):
@@ -41,7 +41,7 @@ with sync_playwright() as p:
             if q.get("wpi_search")==["failure"]:
                 r.fulfill(status=503,content_type="text/plain",body="unavailable");return
             r.fulfill(status=200,content_type="application/json",body=envelope(html=page(view,category=q.get("wpi_category",[""])[0])));return
-        r.fulfill(status=200,content_type="text/html",body=page()+f"<script src='/wp-content/plugins/wp-internals/assets/js/navigation.js?ver={VERSION}'></script>")
+        r.fulfill(status=200,content_type="text/html",body=page()+f"<script src='/wp-content/plugins/site-internals/assets/js/navigation.js?ver={VERSION}'></script>")
     tab.route("https://example.invalid/**",handler)
     tab.goto(base)
     tab.evaluate("window.documentMarker=42; window.oldHeader=document.querySelector('.wpi-header'); window.oldFooter=document.querySelector('.wpi-footer')")
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     # A real PHP-rendered active Core scan intentionally has no start selector.
     # Exercise the actual scanner module through AJAX navigation, not a standalone
     # script fixture. Both explicit auto-start and manual continuation must work.
-    core_script=(root/"wp-internals/assets/js/core-scan.js").read_text()
+    core_script=(root/"site-internals/assets/js/core-scan.js").read_text()
     def core_fixture(state):
         return subprocess.check_output(
             ["php",str(root/"tests/render-dashboard.php"),"core","sample",state],
@@ -89,7 +89,7 @@ with sync_playwright() as p:
     assert 'id="wpi-core-mode"' in core_idle and 'id="wpi-core-mode"' not in core_active
     assert 'data-active="1"' in core_active
     core_url=base+"&wpi_view=core"
-    nav_asset=f"/wp-content/plugins/wp-internals/assets/js/navigation.js?ver={VERSION}"
+    nav_asset=f"/wp-content/plugins/site-internals/assets/js/navigation.js?ver={VERSION}"
     scan_id="a"*32
     for automatic in (True,False):
         scan=browser.new_page(viewport={"width":1440,"height":1000})

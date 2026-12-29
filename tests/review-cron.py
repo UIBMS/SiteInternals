@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 output=Path(os.environ.get("WPI_REVIEW_OUTPUT","/mnt/data"));output.mkdir(parents=True,exist_ok=True)
 html=subprocess.check_output(["php",str(root/"tests/render-dashboard.php"),"core","sample","cron"],text=True)
 for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-    path="wp-internals/assets/css/"+asset
+    path="site-internals/assets/css/"+asset
     html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("WPI_CHROMIUM"),headless=True,args=["--no-sandbox","--disable-gpu"])
@@ -16,7 +16,7 @@ with sync_playwright() as p:
             if r.request.url=="http://example.invalid/fixture":r.fulfill(status=200,content_type="text/html",body=html)
             else:requests.append(r.request.url);r.abort()
         page.route("**/*",route);page.goto("http://example.invalid/fixture")
-        page.add_script_tag(path=str(root/"wp-internals/assets/js/core-scan.js"))
+        page.add_script_tag(path=str(root/"site-internals/assets/js/core-scan.js"))
         report=page.locator("#wpi-core-report")
         assert report.is_visible() and "Scheduler and execution context" in report.inner_text()
         assert "external scheduler is required but not verified" in report.inner_text()

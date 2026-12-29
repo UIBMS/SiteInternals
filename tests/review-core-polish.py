@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 output=Path(os.environ.get("WPI_REVIEW_OUTPUT","/mnt/data"));output.mkdir(parents=True,exist_ok=True)
 html=subprocess.check_output(["php",str(root/"tests/render-dashboard.php"),"core","sample","core_polish"],text=True)
 for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-    path="wp-internals/assets/css/"+asset
+    path="site-internals/assets/css/"+asset
     html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("WPI_CHROMIUM"),headless=True,args=["--no-sandbox","--disable-gpu"])

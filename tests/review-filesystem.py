@@ -9,7 +9,7 @@ with sync_playwright() as p:
     for mode in ("file_permissions","file_changes"):
         html=subprocess.check_output(["php",str(root/"tests/render-dashboard.php"),"core","sample",mode],text=True)
         for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-            path="wp-internals/assets/css/"+asset
+            path="site-internals/assets/css/"+asset
             html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
         for width in [320,768,1440]:
             page=browser.new_page(viewport={"width":width,"height":1000},reduced_motion="reduce")
@@ -22,7 +22,7 @@ with sync_playwright() as p:
                     r.abort()
             page.route("**/*",route)
             page.goto("http://example.invalid/fixture")
-            page.add_script_tag(path=str(root/"wp-internals/assets/js/core-scan.js"))
+            page.add_script_tag(path=str(root/"site-internals/assets/js/core-scan.js"))
             report=page.locator("#wpi-core-report")
             assert report.is_visible() and "3 changed paths" in report.inner_text()
             assert report.locator("table tbody tr").count()==(3 if mode=="file_changes" else 1)
