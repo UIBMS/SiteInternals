@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once __DIR__ . '/class-policy.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
 
 /** Bounded, opt-in Apache-compatible root rules. Never edit wp-config.php,
  * server-wide configuration or an existing WordPress/core file. */
@@ -52,12 +53,8 @@ final class ServerRules {
 			return null;
 		}
 		$software = RequestInput::server( 'SERVER_SOFTWARE', '' );
-		if ( ! is_string( $software ) ) {
-			return null;
-		}
-		// Exclude OpenLiteSpeed (partial htaccess support) and Nginx unless PHP
-		// is actually behind the supported Apache/LiteSpeed server.
-		if ( ! preg_match( '/\b(?:Apache|LiteSpeed)\b/i', $software ) || stripos( $software, 'OpenLiteSpeed' ) !== false ) {
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		if ( ! is_string( $software ) || ! ServerDetection::htaccess_candidate( $software ) ) {
 			return null;
 		}
 		$root          = realpath( ABSPATH );
@@ -652,6 +649,37 @@ final class ServerRules {
 		return null !== $r && in_array( $r['code'], array( 403, 404 ), true );}
 
 	/**
+	 * Both the original URL and its alias must retain the expected bytes and type.
+	 *
+	 * @param array|null $response Public response.
+	 * @param string     $body     Expected static resource.
+	 * @param array      $types    Allowed MIME types.
+	 * @return bool
+	 */
+	private static function asset_matches( ?array $response, string $body, array $types ): bool {
+		return self::good( $response, $body ) && in_array( trim( explode( ';', $response['type'] )[0] ), $types, true );
+	}
+
+	/**
+	 * A missing probe or an error page showing the sample cannot prove denial.
+	 *
+	 * @param array|null $response Directory or synthetic backup response.
+	 * @param array      $plan     Inert probe and expected marker.
+	 * @return bool
+	 */
+	private static function verified_denial( ?array $response, array $plan ): bool {
+		if ( ! self::denied( $response ) || false !== strpos( $response['body'], $plan['body'] ) ) {
+			return false;
+		}
+		$listing = '' !== $plan['sibling'];
+		$file    = explode( '?', $listing ? $plan['sibling'] : $plan['test'] )[0];
+		if ( $listing && false !== strpos( $response['body'], basename( $file ) ) ) {
+			return false;
+		}
+		return self::read( realpath( ABSPATH ) . '/' . $file ) === $plan['body'];
+	}
+
+	/**
 	 * Verify the uploads rule on a fresh filename after each delayed retry.
 	 * A cache may reuse a previous path even when the query string changes.
 	 *
@@ -866,8 +894,10 @@ final class ServerRules {
 					return null;
 				}
 			}
-			$test   = $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=' . $token;
-			$expect = 'match';
+			// Confirm that the original still works once the new route is live.
+			$sibling = $source . '/' . $relative;
+			$test    = $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=' . $token;
+			$expect  = 'match';
 		} elseif ( 'directory_listing' === $id ) {
 			$dir  = 'wpi-probe-' . $token;
 			$path = realpath( ABSPATH ) . '/' . $dir;
@@ -989,14 +1019,20 @@ final class ServerRules {
 				$suffix  = '&wpi_retry=' . $attempt;
 				$control = self::request( $plan['control'] . $suffix );
 				$ok      = self::good( $control, $plan['body'] );
+				$mapping = 'match' === $plan['expect'];
+				$types   = $plan['types'] ?? array( 'text/css' );
 				if ( $ok && '' !== $plan['sibling'] ) {
-					$ok = self::good( self::request( $plan['sibling'] . $suffix ), $plan['body'] );
+					$original = self::request( $plan['sibling'] . $suffix );
+					$ok       = $mapping ? self::asset_matches( $original, $plan['compare'], $types ) : self::good( $original, $plan['body'] );
+				} elseif ( $ok && $mapping ) {
+					// An individual plugin uses its original asset as the control.
+					$ok = self::asset_matches( $control, $plan['compare'], $types );
 				}
 				if ( ! $ok ) {
 					$failure = 'control_unverified';
 					continue;}
 				$test = self::request( $plan['test'] . $suffix );
-				$ok   = 'match' === $plan['expect'] ? ( self::good( $test, $plan['compare'] ) && in_array( trim( explode( ';', $test['type'] )[0] ), $plan['types'] ?? array( 'text/css' ), true ) ) : self::denied( $test );
+				$ok   = $mapping ? self::asset_matches( $test, $plan['compare'], $types ) : self::verified_denial( $test, $plan );
 				if ( $ok ) {
 					break;
 				}

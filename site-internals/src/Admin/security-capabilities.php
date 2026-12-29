@@ -72,9 +72,15 @@ $sample_label = static function ( $key ) use ( $checks, $observed ) {
 	$value = $checks[ $key ] ?? 'unknown';
 	return is_string( $value ) && isset( $observed[ $value ] ) ? $observed[ $value ] : $observed['unknown'];
 };
-$readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, $server_statuses ) {
+$readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, $server_statuses, $checks, $ownership ) {
 	if ( in_array( $key, $state['managed'], true ) ) {
+		if ( in_array( $checks[ $key ] ?? '', array( 'served', 'listed' ), true ) ) {
+			return __( 'Review settings. The sample was accessible despite the saved rule.', 'site-internals' );
+		}
 		return $intact && $valid && isset( $state['rules'][ $key ] ) ? __( 'Plugin managed', 'site-internals' ) : __( 'Review settings', 'site-internals' );
+	}
+	if ( 'blocked' === ( $checks[ $key ] ?? '' ) && in_array( $ownership, array( ServerIntegration::ABSENT, ServerIntegration::MATCHED ), true ) ) {
+		return __( 'No Site Internals rule for this sample. The host or proxy may be blocking it.', 'site-internals' );
 	}
 	return $local[ $server_statuses[ $key ] ] ?? __( 'Unavailable', 'site-internals' );
 };

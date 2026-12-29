@@ -38,10 +38,37 @@ final class ServerDetection {
 	 * @return string
 	 */
 	public static function identify( string $software, string $sapi ): string {
-		$found = array();
+		$found = self::products( $software );
 		if ( 'apache2handler' === $sapi ) {
 			$found['apache'] = true;
 		}
+		if ( count( $found ) > 1 ) {
+			return 'mixed';
+		}
+		return array_key_first( $found ) ?? 'unknown';
+	}
+
+	/**
+	 * Preserve explicit backend names on proxied installations. Do not select
+	 * a writer from a forwarding header, PHP interface or cache product.
+	 * A candidate still requires a supported layout and per-control checks.
+	 *
+	 * @param string $software Local server banner.
+	 * @return bool
+	 */
+	public static function htaccess_candidate( string $software ): bool {
+		$found = self::products( $software );
+		return ! isset( $found['openlitespeed'] ) && ( isset( $found['apache'] ) || isset( $found['litespeed'] ) );
+	}
+
+	/**
+	 * Parse only the known web server product names.
+	 *
+	 * @param string $software Local server banner.
+	 * @return array
+	 */
+	private static function products( string $software ): array {
+		$found = array();
 		if ( strlen( $software ) <= 512 && ! preg_match( '/[\x00-\x1f\x7f]/', $software ) ) {
 			// Match whole product names, including the spaced Open LiteSpeed form.
 			$pattern = '~(?:^|[ (;,])(open[ -]?litespeed|litespeed(?! cache\b)|apache(?! tomcat\b)|nginx|angie|microsoft-iis|iis|lighttpd)(?=$|[/ );,])~i';
@@ -57,10 +84,7 @@ final class ServerDetection {
 				}
 			}
 		}
-		if ( count( $found ) > 1 ) {
-			return 'mixed';
-		}
-		return array_key_first( $found ) ?? 'unknown';
+		return $found;
 	}
 
 	/**
