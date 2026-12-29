@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-29 | v0.0.226 | [Regression test maintenance](STABLE-0.0.226.md) |
 | 2026-12-29 | v0.0.225 | [Inspector and multisite stabilization](STABLE-0.0.225.md) |
 | 2026-12-29 | v0.0.224 | [Server compatibility and About](SRV-0.0.224.md) |
 | 2026-12-29 | v0.0.215 | [Uploads protection verification and rollback](UPLOADS-0.0.215-2026-12-29.md) |
