@@ -11,7 +11,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__ . '/interface-serverintegration.php';
+require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 
 /** Run only inside the existing site settings lock after authorization and validation. */
 final class ServerTransaction {
@@ -38,6 +41,35 @@ final class ServerTransaction {
 		}
 		require_once __DIR__ . '/class-htaccessintegration.php';
 		return new HtaccessIntegration();
+	}
+
+	/** Catch up missed work on an authorized visit to Security, never on a public request. */
+	public static function catch_up(): void {
+		if ( ! is_admin() || wp_doing_ajax() || ! Policy::allowed() || Policy::bypass()
+			|| 'GET' !== RequestInput::server( 'REQUEST_METHOD', '' )
+			|| 'wp-internals' !== RequestInput::get( 'page', '' ) || 'security' !== RequestInput::get( 'wpi_view', '' ) ) {
+			return;
+		}
+		$state = Policy::confirmed();
+		if ( ! Policy::valid( $state ) ) {
+			return;
+		}
+		$ini = $state['upload_ini'] ?? array();
+		if ( isset( $ini['due'] ) && time() >= $ini['due'] ) {
+			require_once __DIR__ . '/class-uploadini.php';
+			$event = wp_next_scheduled( UploadIni::HOOK, array( $ini['token'] ) );
+			if ( ! $event || $event <= time() ) {
+				UploadIni::confirm( $ini['token'] );
+				$current = Policy::confirmed();
+				if ( ! isset( $current['upload_ini']['due'] ) || $current['upload_ini']['token'] !== $ini['token'] ) {
+					UploadIni::cancel( $ini );
+				}
+			}
+		}
+		if ( isset( $state['sensitive_modes'] ) ) {
+			require_once __DIR__ . '/class-sensitivepermissions.php';
+			SensitivePermissions::catch_up();
+		}
 	}
 
 	/**
@@ -92,6 +124,28 @@ final class ServerTransaction {
 		}
 		require_once __DIR__ . '/class-uploadini.php';
 		self::$running = true;
+		// Register ahead of the provider's shutdown rollback. If an option hook
+		// exits after the DB write, keep only a fully verified, persisted candidate.
+		$interrupted = null;
+		register_shutdown_function(
+			static function () use ( &$interrupted ) {
+				if ( null === $interrupted ) {
+					return;
+				}
+				list( $provider, $candidate ) = $interrupted;
+				try {
+					if ( Policy::fresh( Policy::OPTION ) === $candidate && UploadIni::verified() && $provider->verify( $candidate ) ) {
+						$provider->commit();
+						UploadIni::commit();
+						wp_cache_delete( Policy::OPTION, 'options' );
+						wp_cache_delete( 'alloptions', 'options' );
+					}
+				} catch ( \Throwable $error ) {
+					// Leave the existing guarded rollback callbacks armed.
+					unset( $error );
+				}
+			}
+		);
 		$exception     = 'restricted';
 		try {
 			$ownership = $integration->ownership( $old );
@@ -116,6 +170,7 @@ final class ServerTransaction {
 					$failure = 'rule_write';
 				} else {
 					// Even a throwing hook can run after the option has changed.
+					$interrupted = array( $integration, $next );
 					$attempted = true;
 					$failure   = 'unconfirmed';
 					if ( true === $persist( $next ) ) {
@@ -132,6 +187,7 @@ final class ServerTransaction {
 				// Restore both resources below. Keep the failing phase's safe code.
 				unset( $error );
 			}
+			$interrupted = null;
 			$restored = false;
 			try {
 				$restored = $integration->rollback();
@@ -147,6 +203,7 @@ final class ServerTransaction {
 		} catch ( \Throwable $error ) {
 			return $exception;
 		} finally {
+			$interrupted = null;
 			self::$running = false;
 		}
 	}

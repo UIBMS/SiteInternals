@@ -15,6 +15,7 @@ final class UploadIni {
 	const HOOK = 'uibms_wpi_upload_ini_verify';
 	private static $pending;
 	private static $removing = false;
+	private static $missing = false;
 
 	/** The basename is supplied by the PHP handler, never by a request. */
 	public static function valid_name( $name ): bool {
@@ -54,18 +55,22 @@ final class UploadIni {
 		if ( ! $path || is_link( $path ) || file_exists( $path ) ) {
 			return false;
 		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation must fail if a host or another plugin already owns the INI.
 		$handle = @fopen( $path, 'xb' );
 		if ( ! $handle ) {
 			return false;
 		}
 		$data = self::contents( $record );
 		$stat = fstat( $handle );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Set private permissions before writing through the exclusive handle. Never reopen or overwrite an existing INI.
 		$ok   = @chmod( $path, 0600 ) && @fwrite( $handle, $data ) === strlen( $data ) && fflush( $handle );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive INI handle before checking the saved bytes.
 		fclose( $handle );
 		if ( ! $ok ) {
 			clearstatcache( true, $path );
 			$now = @lstat( $path );
 			if ( $stat && $now && $stat['ino'] === $now['ino'] && $stat['dev'] === $now['dev'] ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only our incomplete file after matching its device and inode. A filtered deletion path could target another file.
 				@unlink( $path );
 			}
 			return false;
@@ -83,6 +88,7 @@ final class UploadIni {
 		if ( ! file_exists( $path ) && ! is_link( $path ) ) {
 			return is_readable( dirname( $path ) );
 		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Only remove the exact owned INI after checking the marker, contents and file identity. Do not allow deletion filters to redirect it.
 		return self::matches( $record ) && @unlink( $path );
 	}
 
@@ -124,12 +130,11 @@ final class UploadIni {
 		if ( isset( $old['upload_ini'] ) && ! isset( $next['rules']['upload_execution'] ) ) {
 			$record = $old['upload_ini'];
 			unset( $next['upload_ini'] );
-			if ( ! self::matches( $record ) ) {
-				return self::remove( $record );
-			}
+			$missing = ! self::matches( $record );
 			if ( ! self::remove( $record ) ) {
 				return false;
 			}
+			self::$missing = $missing;
 			self::$pending  = $record;
 			self::$removing = true;
 			register_shutdown_function( array( self::class, 'rollback' ) );
@@ -206,13 +211,14 @@ final class UploadIni {
 		}
 		self::$pending  = null;
 		self::$removing = false;
+		self::$missing  = false;
 	}
 
 	public static function rollback(): bool {
 		if ( null === self::$pending ) {
 			return true;
 		}
-		$ok = self::$removing ? self::create( self::$pending ) : self::remove( self::$pending );
+		$ok = self::$removing ? ( self::$missing || self::create( self::$pending ) ) : self::remove( self::$pending );
 		if ( $ok ) {
 			if ( ! self::$removing ) {
 				self::cancel( self::$pending );
