@@ -90,6 +90,7 @@ final class SensitivePermissions {
 	private function change( string $path, array $before, int $mode ): bool {
 		$after = $before;
 		$after['mode'] = $mode;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- The permission probe requires a local mode change on the exact verified inode. Remote filesystem transports cannot establish local access.
 		if ( self::snapshot( $path ) !== $before || ! @chmod( $path, $mode ) ) {
 			return false;
 		}
@@ -208,6 +209,7 @@ final class SensitivePermissions {
 		$ok = true;
 		foreach ( array_reverse( $this->undo ) as list( $path, $after, $before ) ) {
 			$current = self::snapshot( $path );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore only the original local mode after confirming the same inode and current permissions.
 			if ( $current !== $before && ( $current !== $after || ! @chmod( $path, $before['mode'] ) || self::snapshot( $path ) !== $before ) ) {
 				$ok = false;
 			}

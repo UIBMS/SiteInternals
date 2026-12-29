@@ -351,9 +351,15 @@ final class DatabaseRedesignView {
 					</div>
 					<div class="wpi-d-toolbar">
 						<div class="wpi-d-pills" data-d-tbl-filters>
-							<button type="button" class="wpi-d-pill is-active" data-filter="all"><?php echo esc_html( sprintf( __( 'All (%d)', 'site-internals' ), count( $tables ) ) ); ?></button>
-							<button type="button" class="wpi-d-pill" data-filter="core"><?php echo esc_html( sprintf( __( 'Core (%d)', 'site-internals' ), $core_count ) ); ?></button>
-							<button type="button" class="wpi-d-pill" data-filter="plugin"><?php echo esc_html( sprintf( __( 'Plugin (%d)', 'site-internals' ), $plugin_count ) ); ?></button>
+							<button type="button" class="wpi-d-pill is-active" data-filter="all"><?php
+								/* translators: %d: total number of database tables. */
+								echo esc_html( sprintf( __( 'All (%d)', 'site-internals' ), count( $tables ) ) ); ?></button>
+							<button type="button" class="wpi-d-pill" data-filter="core"><?php
+								/* translators: %d: number of WordPress core tables. */
+								echo esc_html( sprintf( __( 'Core (%d)', 'site-internals' ), $core_count ) ); ?></button>
+							<button type="button" class="wpi-d-pill" data-filter="plugin"><?php
+								/* translators: %d: number of plugin tables. */
+								echo esc_html( sprintf( __( 'Plugin (%d)', 'site-internals' ), $plugin_count ) ); ?></button>
 							<button type="button" class="wpi-d-pill" data-filter="overhead"><?php esc_html_e( 'Overhead > 1 MiB', 'site-internals' ); ?></button>
 						</div>
 						<div class="wpi-d-toolbar-group">

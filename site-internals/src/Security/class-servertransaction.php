@@ -11,7 +11,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use UIBMS\WPInternals\Support\RequestInput;
+
 require_once __DIR__ . '/interface-serverintegration.php';
+require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 
 /** Run only inside the existing site settings lock after authorization and validation. */
 final class ServerTransaction {
@@ -43,8 +46,8 @@ final class ServerTransaction {
 	/** Catch up missed work on an authorized visit to Security, never on a public request. */
 	public static function catch_up(): void {
 		if ( ! is_admin() || wp_doing_ajax() || ! Policy::allowed() || Policy::bypass()
-			|| 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' )
-			|| 'wp-internals' !== ( $_GET['page'] ?? '' ) || 'security' !== ( $_GET['wpi_view'] ?? '' ) ) {
+			|| 'GET' !== RequestInput::server( 'REQUEST_METHOD', '' )
+			|| 'wp-internals' !== RequestInput::get( 'page', '' ) || 'security' !== RequestInput::get( 'wpi_view', '' ) ) {
 			return;
 		}
 		$state = Policy::confirmed();

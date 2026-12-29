@@ -471,11 +471,11 @@ final class SecurityView {
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
 						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
-						if ( $route_host && in_array( $id, Policy::HOST, true ) && isset( $checks[ $id ] ) ) {
-							if ( 'blocked' === $checks[ $id ] && ! $on ) {
+						if ( $uibms_wpi_route_host && in_array( $id, Policy::HOST, true ) && isset( $uibms_wpi_checks[ $id ] ) ) {
+							if ( 'blocked' === $uibms_wpi_checks[ $id ] && ! $on ) {
 								$enforce_label = __( 'Sample blocked', 'site-internals' );
 								$enforce_tone  = 'muted';
-							} elseif ( in_array( $checks[ $id ], array( 'served', 'listed' ), true ) ) {
+							} elseif ( in_array( $uibms_wpi_checks[ $id ], array( 'served', 'listed' ), true ) ) {
 								$enforce_label = __( 'Sample accessible', 'site-internals' );
 								$enforce_tone  = 'warning';
 							}

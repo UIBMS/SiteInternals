@@ -55,18 +55,22 @@ final class UploadIni {
 		if ( ! $path || is_link( $path ) || file_exists( $path ) ) {
 			return false;
 		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation must fail if a host or another plugin already owns the INI.
 		$handle = @fopen( $path, 'xb' );
 		if ( ! $handle ) {
 			return false;
 		}
 		$data = self::contents( $record );
 		$stat = fstat( $handle );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Set private permissions before writing through the exclusive handle. Never reopen or overwrite an existing INI.
 		$ok   = @chmod( $path, 0600 ) && @fwrite( $handle, $data ) === strlen( $data ) && fflush( $handle );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive INI handle before checking the saved bytes.
 		fclose( $handle );
 		if ( ! $ok ) {
 			clearstatcache( true, $path );
 			$now = @lstat( $path );
 			if ( $stat && $now && $stat['ino'] === $now['ino'] && $stat['dev'] === $now['dev'] ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only our incomplete file after matching its device and inode. A filtered deletion path could target another file.
 				@unlink( $path );
 			}
 			return false;
@@ -84,6 +88,7 @@ final class UploadIni {
 		if ( ! file_exists( $path ) && ! is_link( $path ) ) {
 			return is_readable( dirname( $path ) );
 		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Only remove the exact owned INI after checking the marker, contents and file identity. Do not allow deletion filters to redirect it.
 		return self::matches( $record ) && @unlink( $path );
 	}
 

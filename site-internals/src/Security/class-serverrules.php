@@ -735,6 +735,7 @@ final class ServerRules {
 			if ( in_array( ServerDetection::current(), array( 'nginx', 'litespeed', 'openlitespeed' ), true ) && UploadIni::stage() ) {
 				$dir  = 'wp-content/uploads/wpi-probe-' . bin2hex( random_bytes( 12 ) );
 				$path = realpath( ABSPATH ) . '/' . $dir;
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- A fresh probe directory must fail on collision. wp_mkdir_p also succeeds for pre-existing directories.
 				if ( @mkdir( $path, 0755 ) ) {
 					self::$temps[] = $path;
 					$child         = $dir . '/' . bin2hex( random_bytes( 12 ) ) . '.php';
@@ -1097,6 +1098,7 @@ final class ServerRules {
 				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
 					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
 					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Test local owner-only access on the verified disposable sample, independent of the WordPress filesystem transport.
 					|| ! @chmod( $file, 0600 ) ) {
 					return 'nginx_backup_served';
 				}
@@ -1106,6 +1108,7 @@ final class ServerRules {
 				if ( ! $now || $now['ino'] !== $stat['ino'] || $now['dev'] !== $stat['dev']
 					|| 1 !== $now['nlink'] || 0100600 !== $now['mode'] || ! self::verified_denial( $denied, $plan )
 					|| ! self::good( self::request( $plan['control'] . '&phase=private' ), $plan['body'] )
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore the verified local probe mode for the final public control request.
 					|| self::read( $file ) !== $plan['body'] || ! @chmod( $file, $stat['mode'] & 0777 )
 					|| ! self::good( self::request( $plan['test'] . '&phase=restored' ), $plan['body'] ) ) {
 					return 'nginx_backup_served';

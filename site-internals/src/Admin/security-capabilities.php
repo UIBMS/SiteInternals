@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
 
-$ownership_labels = array(
+$uibms_wpi_ownership_labels = array(
 	ServerIntegration::ABSENT      => Policy::has_server_block( $state ) ? __( 'Managed rules missing', 'site-internals' ) : __( 'No managed rules', 'site-internals' ),
 	ServerIntegration::MATCHED     => __( 'Managed rules match saved settings', 'site-internals' ),
 	ServerIntegration::CHANGED     => __( 'Managed rules differ from saved settings', 'site-internals' ),
@@ -27,17 +27,17 @@ $ownership_labels = array(
 	ServerIntegration::UNAVAILABLE => __( 'Checks only. Rule management is unavailable on this installation.', 'site-internals' ),
 );
 
-$check_id   = RequestInput::get( 'wpi_srv_check', '' );
-$check_id   = is_string( $check_id ) ? $check_id : '';
-$checks     = ServerCapabilities::report( $check_id, $state );
-$route_host = ServerCapabilities::route_host();
-$failures   = array(
+$uibms_wpi_check_id   = RequestInput::get( 'wpi_srv_check', '' );
+$uibms_wpi_check_id   = is_string( $uibms_wpi_check_id ) ? $uibms_wpi_check_id : '';
+$uibms_wpi_checks     = ServerCapabilities::report( $uibms_wpi_check_id, $state );
+$uibms_wpi_route_host = ServerCapabilities::route_host();
+$uibms_wpi_failures   = array(
 	'busy'       => __( 'The check could not finish. Try again when other security changes are complete.', 'site-internals' ),
 	'stale'      => __( 'Security settings changed. Run the check again.', 'site-internals' ),
 	'restricted' => __( 'Checking is unavailable while security controls are bypassed or disabled.', 'site-internals' ),
 	'layout'     => __( 'This check requires HTTPS and a single WordPress site at the document root.', 'site-internals' ),
 );
-$observed   = array(
+$uibms_wpi_observed   = array(
 	'served'  => __( 'Test file served', 'site-internals' ),
 	'listed'  => __( 'Listing visible', 'site-internals' ),
 	'blocked' => __( 'Sample blocked', 'site-internals' ),
@@ -45,7 +45,7 @@ $observed   = array(
 	'cleanup' => __( 'Cleanup incomplete', 'site-internals' ),
 	'unknown' => __( 'Inconclusive', 'site-internals' ),
 );
-$local      = array(
+$uibms_wpi_local      = array(
 	'available'     => __( 'Can attempt setup', 'site-internals' ),
 	'host_layout'   => __( 'No compatible rule writer', 'site-internals' ),
 	'host_file'     => __( 'Rule file unavailable', 'site-internals' ),
@@ -53,84 +53,84 @@ $local      = array(
 	'path_conflict' => __( 'Path conflict', 'site-internals' ),
 	'drift'         => __( 'Rule conflict', 'site-internals' ),
 );
-$routing    = array(
+$uibms_wpi_routing    = array(
 	'permalink' => __( 'Page path', 'site-internals' ),
 	'asset'     => __( 'Missing CSS path', 'site-internals' ),
 	'root'      => __( 'Root CSS file', 'site-internals' ),
 	'uploads'   => __( 'Uploads CSS file', 'site-internals' ),
 );
 
-$control_names = array();
-foreach ( self::catalogue() as $items ) {
-	foreach ( $items as $key => $entry ) {
-		$control_names[ $key ] = $entry[0];
+$uibms_wpi_control_names = array();
+foreach ( self::catalogue() as $uibms_wpi_items ) {
+	foreach ( $uibms_wpi_items as $uibms_wpi_key => $uibms_wpi_entry ) {
+		$uibms_wpi_control_names[ $uibms_wpi_key ] = $uibms_wpi_entry[0];
 	}
 }
-$sample_label = static function ( $key ) use ( $checks, $observed ) {
-	if ( ! $checks ) {
+$uibms_wpi_sample_label = static function ( $uibms_wpi_key ) use ( $uibms_wpi_checks, $uibms_wpi_observed ) {
+	if ( ! $uibms_wpi_checks ) {
 		return __( 'Unchecked', 'site-internals' );
 	}
-	$value = $checks[ $key ] ?? 'unknown';
-	$label = is_string( $value ) && isset( $observed[ $value ] ) ? $observed[ $value ] : $observed['unknown'];
-	return 'reached' === ( $checks[ $key . '_route' ] ?? '' ) ? $label . ' · ' . $observed['reached'] : $label;
+	$value = $uibms_wpi_checks[ $uibms_wpi_key ] ?? 'unknown';
+	$label = is_string( $value ) && isset( $uibms_wpi_observed[ $value ] ) ? $uibms_wpi_observed[ $value ] : $uibms_wpi_observed['unknown'];
+	return 'reached' === ( $uibms_wpi_checks[ $uibms_wpi_key . '_route' ] ?? '' ) ? $label . ' · ' . $uibms_wpi_observed['reached'] : $label;
 };
-$readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, $server_statuses, $checks, $ownership ) {
-	if ( in_array( $key, $state['managed'], true ) ) {
-		if ( in_array( $checks[ $key ] ?? '', array( 'served', 'listed' ), true ) ) {
+$uibms_wpi_readiness    = static function ( $uibms_wpi_key ) use ( $state, $intact, $valid, $uibms_wpi_local, $server_statuses, $uibms_wpi_checks, $ownership ) {
+	if ( in_array( $uibms_wpi_key, $state['managed'], true ) ) {
+		if ( in_array( $uibms_wpi_checks[ $uibms_wpi_key ] ?? '', array( 'served', 'listed' ), true ) ) {
 			return __( 'Review settings. The sample was accessible despite the saved rule.', 'site-internals' );
 		}
-		if ( $intact && $valid && isset( $state['provider'] ) && in_array( $key, Policy::HOST, true ) ) {
+		if ( $intact && $valid && isset( $state['provider'] ) && in_array( $uibms_wpi_key, Policy::HOST, true ) ) {
 			return __( 'WordPress guard enabled. Host rules are independent.', 'site-internals' );
 		}
-		return $intact && $valid && isset( $state['rules'][ $key ] ) ? __( 'Plugin managed', 'site-internals' ) : __( 'Review settings', 'site-internals' );
+		return $intact && $valid && isset( $state['rules'][ $uibms_wpi_key ] ) ? __( 'Plugin managed', 'site-internals' ) : __( 'Review settings', 'site-internals' );
 	}
 	if ( '' !== ServerCapabilities::route_host() ) {
-		if ( 'available' === ( $server_statuses[ $key ] ?? '' ) && 'blocked' !== ( $checks[ $key ] ?? '' ) ) {
+		if ( 'available' === ( $server_statuses[ $uibms_wpi_key ] ?? '' ) && 'blocked' !== ( $uibms_wpi_checks[ $uibms_wpi_key ] ?? '' ) ) {
 			return __( 'Verify on activation', 'site-internals' );
 		}
-		if ( isset( Policy::ALIASES[ $key ] ) ) {
+		if ( isset( Policy::ALIASES[ $uibms_wpi_key ] ) ) {
 			return __( 'Requires verified static routing', 'site-internals' );
 		}
-		if ( 'blocked' === ( $checks[ $key ] ?? '' ) ) {
+		if ( 'blocked' === ( $uibms_wpi_checks[ $uibms_wpi_key ] ?? '' ) ) {
 			return __( 'Blocked independently of Site Internals', 'site-internals' );
 		}
 		return __( 'Requires server enforcement', 'site-internals' );
 	}
-	if ( 'blocked' === ( $checks[ $key ] ?? '' ) && in_array( $ownership, array( ServerIntegration::ABSENT, ServerIntegration::MATCHED ), true ) ) {
+	if ( 'blocked' === ( $uibms_wpi_checks[ $uibms_wpi_key ] ?? '' ) && in_array( $ownership, array( ServerIntegration::ABSENT, ServerIntegration::MATCHED ), true ) ) {
 		return __( 'No Site Internals rule for this sample. The host or proxy may be blocking it.', 'site-internals' );
 	}
-	return $local[ $server_statuses[ $key ] ] ?? __( 'Unavailable', 'site-internals' );
+	return $uibms_wpi_local[ $server_statuses[ $uibms_wpi_key ] ] ?? __( 'Unavailable', 'site-internals' );
 };
 ?>
-<details id="wpi-server-capabilities" class="wpi-s-card wpi-s-guide" <?php echo '' !== $check_id ? 'open' : ''; ?>>
+<details id="wpi-server-capabilities" class="wpi-s-card wpi-s-guide" <?php echo '' !== $uibms_wpi_check_id ? 'open' : ''; ?>>
 	<summary>
 		<span><span class="wpi-s-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Server capabilities', 'site-internals' ); ?></span>
 		<span><?php echo esc_html( ServerDetection::label() ); ?></span>
 	</summary>
-	<?php if ( '' !== $check_id && ! $checks ) : ?>
-		<p class="wpi-s-notice" role="status"><?php echo esc_html( $failures[ $check_id ] ?? __( 'The result expired or settings changed. Run the check again.', 'site-internals' ) ); ?></p>
+	<?php if ( '' !== $uibms_wpi_check_id && ! $uibms_wpi_checks ) : ?>
+		<p class="wpi-s-notice" role="status"><?php echo esc_html( $uibms_wpi_failures[ $uibms_wpi_check_id ] ?? __( 'The result expired or settings changed. Run the check again.', 'site-internals' ) ); ?></p>
 	<?php endif; ?>
 	<div class="wpi-s-guide-grid">
 		<div>
 			<strong><?php esc_html_e( 'Files & directories', 'site-internals' ); ?></strong>
-			<?php foreach ( Policy::HOST as $key ) : ?>
-				<p><?php echo esc_html( $control_names[ $key ] ); ?><br><b><?php echo esc_html( $sample_label( $key ) ); ?></b> · <?php echo esc_html( $readiness( $key ) ); ?></p>
+			<?php foreach ( Policy::HOST as $uibms_wpi_key ) : ?>
+				<p><?php echo esc_html( $uibms_wpi_control_names[ $uibms_wpi_key ] ); ?><br><b><?php echo esc_html( $uibms_wpi_sample_label( $uibms_wpi_key ) ); ?></b> · <?php echo esc_html( $uibms_wpi_readiness( $uibms_wpi_key ) ); ?></p>
 			<?php endforeach; ?>
 		</div>
 		<div>
 			<strong><?php esc_html_e( 'Request routing', 'site-internals' ); ?></strong>
-			<?php foreach ( $routing as $key => $caption ) : ?>
-				<p><?php echo esc_html( $caption ); ?> · <b><?php echo esc_html( $sample_label( $key ) ); ?></b></p>
+			<?php foreach ( $uibms_wpi_routing as $uibms_wpi_key => $uibms_wpi_caption ) : ?>
+				<p><?php echo esc_html( $uibms_wpi_caption ); ?> · <b><?php echo esc_html( $uibms_wpi_sample_label( $uibms_wpi_key ) ); ?></b></p>
 			<?php endforeach; ?>
-			<?php if ( $route_host ) : ?>
+			<?php if ( $uibms_wpi_route_host ) : ?>
 				<p><?php esc_html_e( 'A signed response confirms a request reached WordPress. A missing response marker is inconclusive. Page routing alone cannot verify static URLs.', 'site-internals' ); ?></p>
-				<?php if ( 'nginx' === $route_host ) : ?>
+				<?php if ( 'nginx' === $uibms_wpi_route_host ) : ?>
 					<p><?php esc_html_e( 'Automatic Nginx setup checks each switch separately. Static paths require internal redirect support. Controls can only guard requests that reach WordPress.', 'site-internals' ); ?></p>
-				<?php elseif ( 'openlitespeed' === $route_host ) : ?>
+				<?php elseif ( 'openlitespeed' === $uibms_wpi_route_host ) : ?>
 					<p><?php esc_html_e( 'OpenLiteSpeed may delay rewrite changes until restart. Site Internals uses verified WordPress guards without changing rewrite files.', 'site-internals' ); ?></p>
-				<?php elseif ( 'iis' === $route_host || 'lighttpd' === $route_host ) : ?>
+				<?php elseif ( 'iis' === $uibms_wpi_route_host || 'lighttpd' === $uibms_wpi_route_host ) : ?>
 					<p><?php esc_html_e( 'WordPress guards are verified separately. Existing server configuration remains untouched. Static aliases are unavailable.', 'site-internals' ); ?></p>
-				<?php elseif ( 'angie' === $route_host ) : ?>
+				<?php elseif ( 'angie' === $uibms_wpi_route_host ) : ?>
 					<p><?php esc_html_e( 'Angie is evaluated separately from Nginx on this installation.', 'site-internals' ); ?></p>
 				<?php endif; ?>
 			<?php else : ?>
@@ -139,8 +139,8 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 		</div>
 		<div>
 			<strong><?php esc_html_e( 'URL customization', 'site-internals' ); ?></strong>
-			<?php foreach ( array_keys( Policy::ALIASES ) as $key ) : ?>
-				<p><?php echo esc_html( $control_names[ $key ] ); ?> · <b><?php echo esc_html( $readiness( $key ) ); ?></b></p>
+			<?php foreach ( array_keys( Policy::ALIASES ) as $uibms_wpi_key ) : ?>
+				<p><?php echo esc_html( $uibms_wpi_control_names[ $uibms_wpi_key ] ); ?> · <b><?php echo esc_html( $uibms_wpi_readiness( $uibms_wpi_key ) ); ?></b></p>
 			<?php endforeach; ?>
 			<p>
 				<?php
@@ -157,8 +157,8 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 		?>
 		<button class="wpi-s-btn" type="submit" <?php disabled( Policy::bypass() ); ?>><?php esc_html_e( 'Check capabilities', 'site-internals' ); ?></button>
 		<div>
-			<p><b><?php esc_html_e( 'Rule management', 'site-internals' ); ?></b> · <?php echo esc_html( $ownership_labels[ $ownership ] ?? $ownership_labels[ ServerIntegration::UNAVAILABLE ] ); ?></p>
-			<?php if ( $checks ) : ?>
+			<p><b><?php esc_html_e( 'Rule management', 'site-internals' ); ?></b> · <?php echo esc_html( $uibms_wpi_ownership_labels[ $ownership ] ?? $uibms_wpi_ownership_labels[ ServerIntegration::UNAVAILABLE ] ); ?></p>
+			<?php if ( $uibms_wpi_checks ) : ?>
 				<p role="status"><?php esc_html_e( 'These samples reflect this check only. A host or proxy may block a sample independently of Site Internals. Results expire after five minutes.', 'site-internals' ); ?></p>
 			<?php endif; ?>
 			<p><?php esc_html_e( 'Tests anonymous HTTPS requests using temporary CSS text, including a file with a .php extension and a dummy backup. No rules or settings change.', 'site-internals' ); ?></p>
