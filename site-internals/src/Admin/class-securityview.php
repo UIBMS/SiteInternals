@@ -18,6 +18,7 @@ use UIBMS\WPInternals\Security\ClientAddress;
 use UIBMS\WPInternals\Security\Policy;
 use UIBMS\WPInternals\Security\ServerRules;
 use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
 
 /** Single-page, native opt-in security controls. Shared optimizer presentation. */
 final class SecurityView {
@@ -178,7 +179,7 @@ final class SecurityView {
 			2 => __( 'Alternate login route, brute-force limits, and credential-safe error messages.', 'site-internals' ),
 			3 => __( 'Serve eligible public static assets from custom alias paths. Original URLs remain intact.', 'site-internals' ),
 			4 => __( 'Reduce passive version and user-account discovery on public endpoints.', 'site-internals' ),
-			5 => __( 'Reversible Apache/LiteSpeed rules protecting directories, uploads, and sensitive files.', 'site-internals' ),
+			5 => __( 'Server rules protecting directories, uploads, and sensitive files.', 'site-internals' ),
 			6 => __( 'Standard browser hardening headers applied to WordPress responses.', 'site-internals' ),
 		);
 		return $map[ $index ] ?? '';
@@ -320,6 +321,7 @@ final class SecurityView {
 				<?php
 				return;
 			endif;
+			require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 			?>
 			<?php if ( is_string( $result ) && isset( $messages[ $result ] ) && ! in_array( $item_result, Policy::IDS, true ) ) : ?>
 				<div class="wpi-s-notice" role="status" <?php echo ( 'saved' === $result ) ? 'data-wpi-success' : ''; ?>><p><?php echo esc_html( $messages[ $result ] ); ?></p></div>
@@ -576,7 +578,7 @@ endif;
 			<details class="wpi-s-card wpi-s-guide">
 				<summary>
 					<span style="display:inline-flex;align-items:center;gap:.5rem;"><span class="wpi-s-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Compatibility and emergency recovery', 'site-internals' ); ?></span>
-					<span style="font-weight:400;"><?php esc_html_e( 'Single-site · Apache / LiteSpeed', 'site-internals' ); ?></span>
+					<span style="font-weight:400;"><?php echo esc_html( ServerDetection::label() ); ?></span>
 				</summary>
 				<div class="wpi-s-guide-grid">
 					<div>
@@ -585,7 +587,7 @@ endif;
 					</div>
 					<div>
 						<strong><?php esc_html_e( 'Hosting requirements', 'site-internals' ); ?></strong>
-						<p><?php esc_html_e( 'Automatic server rules require a standard HTTPS single-site layout with Apache/LiteSpeed. Nginx-only hosts need server-level equivalents. No wp-config.php edits are needed.', 'site-internals' ); ?></p>
+						<p><?php esc_html_e( 'PHP reports the server for this request. A proxy may hide other servers. Automatic rules currently require a standard HTTPS single-site installation with compatible Apache or LiteSpeed Web Server settings.', 'site-internals' ); ?></p>
 					</div>
 					<div>
 						<strong><?php esc_html_e( 'Emergency bypass', 'site-internals' ); ?></strong>
