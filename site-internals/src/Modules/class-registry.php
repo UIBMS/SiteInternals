@@ -134,6 +134,7 @@ final class Registry {
 		'post'    => array(
 			'frontend.inspect'           => array( 'frontend' ),
 			'site_info.refresh'          => array( 'site_info' ),
+			'web_server.sample'          => array( 'infrastructure' ),
 			'infrastructure.refresh'     => array( 'infrastructure' ),
 			'infrastructure.storage'     => array( 'infrastructure' ),
 			'settings.module_transition' => array( 'shell' ),

@@ -131,6 +131,7 @@ final class ModuleAccess {
 				'frontend'       => 'wpi_frontend_action',
 				'site_info'      => 'wpi_info_action',
 				'infrastructure' => 'wpi_infra_action',
+				'web_server'     => 'wpi_ws_action',
 				'settings'       => 'wpi_settings_action',
 			);
 			$operation = isset( $fields[ $view ] ) ? RequestInput::post( $fields[ $view ] ) : null;
