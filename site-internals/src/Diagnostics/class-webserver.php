@@ -1,0 +1,151 @@
+<?php
+/**
+ * Local, request-scoped server readings.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Diagnostics;
+
+use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+
+/** Consume only explicit host evidence. Never discover status URLs or search log directories. */
+final class WebServer {
+	/** Collect allowlisted values for the authorized page only. */
+	public static function snapshot(): array {
+		$family = ServerDetection::current();
+		$data   = array();
+		foreach ( array( 'SERVER_SOFTWARE', 'SERVER_NAME', 'SERVER_ADDR', 'SERVER_ADMIN', 'SERVER_SIGNATURE', 'SERVER_PORT', 'SERVER_PROTOCOL', 'DOCUMENT_ROOT', 'GATEWAY_INTERFACE', 'HTTPS', 'SSL_PROTOCOL', 'SSL_CIPHER', 'SSL_CIPHER_USEKEYSIZE', 'SSL_SESSION_RESUMED', 'SSL_TLS_SNI', 'SSL_SERVER_S_DN_CN', 'SSL_SERVER_I_DN_CN', 'SSL_SERVER_V_START', 'SSL_SERVER_V_END', 'SSL_SERVER_A_KEY' ) as $key ) {
+			$value = RequestInput::server( $key );
+			if ( is_string( $value ) && '' !== $value && strlen( $value ) <= 256 ) {
+				$data[ $key ] = $value;
+			}
+		}
+		$banner = $data['SERVER_SOFTWARE'] ?? '';
+		if ( 'apache' === $family && function_exists( 'apache_get_version' ) ) {
+			$banner = apache_get_version() ?: $banner;
+			$data['SERVER_SOFTWARE'] = $banner;
+		}
+		if ( ! in_array( $family, array( 'unknown', 'mixed' ), true ) && preg_match( '~\b(?:apache|nginx|angie|openlitespeed|litespeed|microsoft-iis|lighttpd)/([0-9][0-9.]{0,30})~i', $banner, $match ) ) {
+			$data['version'] = $match[1];
+		}
+		if ( isset( $data['SSL_SERVER_V_END'] ) ) {
+			$expiry = strtotime( $data['SSL_SERVER_V_END'] );
+			if ( false !== $expiry ) {
+				$data['days'] = floor( ( $expiry - time() ) / DAY_IN_SECONDS );
+			}
+		}
+		$modules = array();
+		if ( 'apache' === $family && function_exists( 'apache_get_modules' ) ) {
+			foreach ( (array) apache_get_modules() as $name ) {
+				if ( is_string( $name ) && preg_match( '/^[a-zA-Z0-9_.-]{1,100}$/D', $name ) ) {
+					$modules[] = $name;
+					if ( preg_match( '/^(?:mod_)?mpm_(prefork|event|worker)$/', $name, $match ) ) {
+						$data['mpm'] = $match[1];
+					}
+				}
+			}
+			if ( $modules ) {
+				$data['modules'] = count( $modules );
+			}
+		}
+		/**
+		 * Supply an already authorized native status snapshot, up to 12 complete
+		 * minute request counts, and site-only 15-minute aggregate log counters.
+		 * Adapters must not pass URLs, paths, raw logs or other tenants' records.
+		 *
+		 * @param array  $feed   Keys status, minutes and site.
+		 * @param string $family Detected server.
+		 */
+		$feed = (array) apply_filters( 'uibms_site_internals_web_server_snapshot', array(), $family );
+		$raw  = $feed['status'] ?? '';
+		if ( is_string( $raw ) && strlen( $raw ) <= 65536 ) {
+			$data += self::status( $family, $raw );
+		}
+		$minutes = $feed['minutes'] ?? array();
+		$series  = array();
+		if ( is_array( $minutes ) && count( $minutes ) <= 12 ) {
+			foreach ( $minutes as $value ) {
+				if ( ! is_int( $value ) || $value < 0 ) {
+					$series = array();
+					break;
+				}
+				$series[] = round( $value / 60, 2 );
+			}
+			if ( $series ) {
+				$data['last'] = end( $minutes );
+				$data['rate'] = end( $series );
+				if ( 12 === count( $series ) ) {
+					$data['peak'] = max( $series );
+					$data['mean'] = round( array_sum( $series ) / 12, 2 );
+				}
+			}
+		}
+		$site = $feed['site'] ?? array();
+		if ( is_array( $site ) ) {
+			foreach ( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes', 'mean_ms', 'median_ms', 'p95_ms', 'p99_ms', 'slow', 'hits', 'misses', 'bypass', 'critical', 'errors', 'warnings', 'permission', 'timeouts' ) as $key ) {
+				if ( isset( $site[ $key ] ) && is_numeric( $site[ $key ] ) && is_finite( (float) $site[ $key ] ) && $site[ $key ] >= 0 ) {
+					$data[ $key ] = $site[ $key ] + 0;
+				}
+			}
+		}
+		foreach ( array( 'busy_share' => array( 'busy', 'idle' ), 'hit_ratio' => array( 'hits', 'misses' ), 'error_rate' => array( '5xx', 'requests' ), 'utilization' => array( 'active', 'limit' ) ) as $key => list( $first, $second ) ) {
+			if ( isset( $data[ $first ], $data[ $second ] ) ) {
+				$total = $data[ $second ] + ( in_array( $key, array( 'busy_share', 'hit_ratio' ), true ) ? $data[ $first ] : 0 );
+				if ( $total > 0 && $data[ $first ] <= $total ) {
+					$data[ $key ] = round( 100 * $data[ $first ] / $total, 2 ) . '%';
+				}
+			}
+		}
+		return array( $family, $data, $modules, $series );
+	}
+
+	/** Parse a single native status response without exposing raw output. */
+	private static function status( string $family, string $raw ): array {
+		$out = array();
+		if ( 'nginx' === $family && preg_match( '/Active connections:\s*(\d+)\s+server accepts handled requests\s+(\d+)\s+(\d+)\s+(\d+)\s+Reading:\s*(\d+)\s+Writing:\s*(\d+)\s+Waiting:\s*(\d+)/', $raw, $m ) ) {
+			$out = array_combine( array( 'active', 'accepted', 'handled', 'total', 'reading', 'writing', 'waiting' ), array_map( 'intval', array_slice( $m, 1 ) ) );
+			if ( $out['accepted'] >= $out['handled'] ) {
+				$out['delta'] = $out['accepted'] - $out['handled'];
+			}
+			if ( $out['handled'] ) {
+				$out['ratio'] = round( $out['total'] / $out['handled'], 2 );
+			}
+		}
+		if ( 'apache' === $family ) {
+			foreach ( array( 'Total Accesses' => 'total', 'Total kBytes' => 'kb', 'BusyWorkers' => 'busy', 'IdleWorkers' => 'idle', 'Uptime' => 'uptime', 'BytesPerReq' => 'bpr', 'BytesPerSec' => 'bps', 'CPULoad' => 'cpu' ) as $field => $key ) {
+				if ( preg_match( '/^' . $field . ':[ \t]*([0-9.]+)\s*$/m', $raw, $m ) && is_numeric( $m[1] ) ) {
+					$out[ $key ] = round( (float) $m[1], 2 );
+				}
+			}
+			if ( preg_match( '/^Scoreboard: ([A-Z_.]+)\s*$/m', $raw, $m ) ) {
+				foreach ( array( 'W' => 'sending', 'R' => 'reading', 'K' => 'keepalive' ) as $code => $key ) {
+					$out[ $key ] = substr_count( $m[1], $code );
+				}
+			}
+		}
+		if ( in_array( $family, array( 'litespeed', 'openlitespeed' ), true ) ) {
+			foreach ( array( 'MAXCONN' => 'limit', 'PLAINCONN' => 'plain', 'SSLCONN' => 'secure', 'BPS_IN' => 'in', 'BPS_OUT' => 'out', 'REQ_PROCESSING' => 'processing', 'TOT_REQS' => 'total' ) as $field => $key ) {
+				if ( preg_match( '/^(?!.*\[.+\]).*?\b' . $field . ':\s*(\d+)\b/m', $raw, $m ) ) {
+					$out[ $key ] = (int) $m[1];
+				}
+			}
+			if ( isset( $out['plain'], $out['secure'] ) ) {
+				$out['active'] = $out['plain'] + $out['secure'];
+			}
+			if ( preg_match( '/^UPTIME:\s*(?:(\d+) days?,?\s*)?(\d+):(\d+):(\d+)/mi', $raw, $m ) ) {
+				$out['uptime'] = (int) $m[1] * DAY_IN_SECONDS + (int) $m[2] * HOUR_IN_SECONDS + (int) $m[3] * 60 + (int) $m[4];
+			}
+		}
+		if ( isset( $out['uptime'] ) && $out['uptime'] <= time() ) {
+			$out['restart'] = gmdate( 'Y-m-d H:i:s', time() - (int) $out['uptime'] );
+		}
+		return $out;
+	}
+}

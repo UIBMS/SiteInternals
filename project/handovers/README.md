@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-29 | v0.0.234 | [Web Server workspace](WSI-0.0.234.md) |
 | 2026-12-29 | v0.0.233 | [SRV-12 compatibility and performance](SRV-0.0.233.md) |
 | 2026-12-29 | v0.0.232 | [SRV-11 recovery and Plugin Check](SRV-0.0.232.md) |
 | 2026-12-29 | v0.0.230 | [SRV-10 through SRV-10C and stable baseline](STABLE-0.0.230.md) |

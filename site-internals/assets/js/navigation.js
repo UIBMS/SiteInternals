@@ -24,8 +24,8 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','health','site_info','infrastructure','findings','settings','automation','frontend','optimization','security','plugins','report','about']);
-    const files={core:'core-scan.js',infrastructure:'infrastructure.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
+    const views=new Set(['overview','core','database','runtime','health','site_info','infrastructure','web_server','findings','settings','automation','frontend','optimization','security','plugins','report','about']);
+    const files={web_server:'web-server.js',core:'core-scan.js',infrastructure:'infrastructure.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
     const actions=new Set(['wpi_run_diagnostics','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security','wpi_plugin_manage','wpi_inspector_resources']); // Inspector reset uses a native confirmed POST and redirect.
     const registry=new Map(),loads=new Map();
     const status=document.createElement('div');status.className='wpi-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
@@ -87,7 +87,7 @@
         return doc;
     }
     const manifests=new WeakMap(),assetLoads=new Map();
-    const optionalStyles=['quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign','database-redesign'];
+    const optionalStyles=['web-server','quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign','database-redesign'];
     const optionalScripts=['plugins-page','security-page','optimization-page','core-page','plugin-inspector','database-page'];
     function moduleAsset(name,extension){
         const url=new URL((extension==='css'?'../css/':'')+name+'.'+extension,assets);
@@ -147,6 +147,7 @@
         return fragment(await envelope(response),u);
     }
     function moduleKey(){
+        if(root.dataset.wpiView==='web_server'&&root.querySelector('#wpi-web-server'))return 'web_server';
         // The start selector is deliberately absent while a resumable scan exists.
         if(root.dataset.wpiView==='core'&&root.querySelector('#wpi-core-mode, #wpi-core-session[data-active="1"]'))return 'core';
         if(root.dataset.wpiView==='database'&&root.querySelector('#wpi-db-monitor[data-database-nonce]:not([data-database-nonce=""])'))return 'database';

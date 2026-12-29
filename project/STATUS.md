@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from [v0.0.233](https://github.com/UIBMS/SiteInternals/tree/v0.0.233) on main.** [PR #491](https://github.com/UIBMS/SiteInternals/pull/491) merged SRV-12. The owner confirmed successful testing on both sites. See the [handover](handovers/SRV-0.0.233.md).
+**Development build v0.0.234 on main.** Web Server is a separate page in the Infrastructure group. [Implementation and data sources](handovers/WSI-0.0.234.md). The last owner-tested baseline remains [v0.0.233](handovers/SRV-0.0.233.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,7 +16,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Proposed next batch — WSI-01.** Inventory existing server diagnostics, overlapping measurements and permitted data sources without changing runtime behavior or the interface.
+**Web Server acceptance.** Verify automatic readings on actual hosts, including restricted accounts. Optional workload and log metrics require a permitted host adapter. Further monitoring and log integrations remain open.
 
 Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations open. The [WSI roadmap](ROADMAP.md) follows the SRV compatibility work.
 

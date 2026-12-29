@@ -66,6 +66,7 @@ final class Registry {
 			'health'         => array( 'health' ),
 			'site_info'      => array( 'site_info' ),
 			'infrastructure' => array( 'infrastructure' ),
+			'web_server'     => array( 'infrastructure' ),
 			'findings'       => array( 'shell' ),
 			'settings'       => array( 'shell' ),
 			'automation'     => array( 'automation' ),

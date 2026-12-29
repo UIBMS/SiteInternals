@@ -1,0 +1,112 @@
+#wpi-dashboard #wpi-web-server * {box-sizing:border-box}
+#wpi-dashboard #wpi-web-server {--p:var(--color-panel);--mut:var(--color-text-muted);--s:var(--color-surface-subtle);--gold:var(--color-accent);--line:var(--color-border);font:13px/1.45 var(--font-family);color:var(--color-text);min-width:0;width:100%}
+#wpi-dashboard #wpi-web-server .box, #wpi-dashboard #wpi-web-server aside, #wpi-dashboard #wpi-web-server .kpi, #wpi-dashboard #wpi-web-server .reading, #wpi-dashboard #wpi-web-server details {background:var(--p);box-shadow:0 3px 14px #0000000d;border:1px solid var(--line)}
+#wpi-dashboard #wpi-web-server header {padding:0 12px 12px;margin-bottom:18px}
+#wpi-dashboard #wpi-web-server .ws-flex, #wpi-dashboard #wpi-web-server .ws-bar, #wpi-dashboard #wpi-web-server button, #wpi-dashboard #wpi-web-server summary, #wpi-dashboard #wpi-web-server .ws-title, #wpi-dashboard #wpi-web-server .category, #wpi-dashboard #wpi-web-server .ws-chips, #wpi-dashboard #wpi-web-server .tools {display:flex;align-items:center;gap:10px}
+#wpi-dashboard #wpi-web-server .ws-bar {justify-content:space-between}
+#wpi-dashboard #wpi-web-server .logo {background:var(--gold);color:#171717;padding:6px;display:grid;place-items:center}
+#wpi-dashboard #wpi-web-server .logo svg {width:24px;height:24px;color:inherit}
+#wpi-dashboard #wpi-web-server svg {width:17px;height:17px;flex:none;color:var(--mut)}
+#wpi-dashboard #wpi-web-server h1, #wpi-dashboard #wpi-web-server h2, #wpi-dashboard #wpi-web-server h3, #wpi-dashboard #wpi-web-server p {margin:0}
+#wpi-dashboard #wpi-web-server h1 {font-size:17px;letter-spacing:-.4px}
+#wpi-dashboard #wpi-web-server h2 {font-size:20px;letter-spacing:-.6px}
+#wpi-dashboard #wpi-web-server h3 {font-size:16px;letter-spacing:-.25px}
+#wpi-dashboard #wpi-web-server small, #wpi-dashboard #wpi-web-server .hint {color:var(--mut);font-size:12px}
+#wpi-dashboard #wpi-web-server button, #wpi-dashboard #wpi-web-server select {cursor:pointer;background:var(--p);color:inherit;border:1px solid var(--line);font:inherit;padding:8px 11px;min-height:36px}
+#wpi-dashboard #wpi-web-server button:hover, #wpi-dashboard #wpi-web-server summary:hover {background:var(--s)}
+#wpi-dashboard #wpi-web-server :focus-visible {outline:2px solid currentColor;outline-offset:1px}
+#wpi-dashboard #wpi-web-server .hero {padding:13px 17px;margin-bottom:18px;min-height:74px}
+#wpi-dashboard #wpi-web-server .ws-title>svg {width:24px;height:24px}
+#wpi-dashboard #wpi-web-server .ws-title {gap:14px}
+#wpi-dashboard #wpi-web-server .tools {gap:7px;flex-wrap:wrap}
+#wpi-dashboard #wpi-web-server .ws-primary, #wpi-dashboard #wpi-web-server .ws-primary:hover {background:var(--gold);color:#171717;border-color:#755e18;font-weight:700}
+#wpi-dashboard #wpi-web-server .ws-primary svg {color:inherit}
+#wpi-dashboard #wpi-web-server .workspace {display:grid;grid-template-columns:272px minmax(0,1fr);align-items:start;gap:var(--space)}
+#wpi-dashboard #wpi-web-server aside {position:sticky;top:42px}
+#wpi-dashboard #wpi-web-server .sidehead {padding:11px 14px;background:var(--s);font-size:11px;font-weight:650;color:var(--mut);letter-spacing:.04em}
+#wpi-dashboard #wpi-web-server .category {width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:9px 13px;min-height:54px}
+#wpi-dashboard #wpi-web-server .category span {flex:1;min-width:0}
+#wpi-dashboard #wpi-web-server .category small {display:block;font-size:11px}
+#wpi-dashboard #wpi-web-server .category[aria-current] {background:color-mix(in srgb,var(--p),#c58000 10%);box-shadow:inset 3px 0 #bd8000}
+#wpi-dashboard #wpi-web-server .category[aria-current] svg {color:#bd8000}
+#wpi-dashboard #wpi-web-server em {display:inline-block;font:normal 12px/1.45 var(--font-family);background:var(--s);color:var(--mut);padding:2px 8px}
+#wpi-dashboard #wpi-web-server .ok {background:color-mix(in srgb,var(--color-success) 8%,var(--p));color:var(--color-success);border:1px solid color-mix(in srgb,var(--color-success) 40%,transparent)}
+#wpi-dashboard #wpi-web-server main {display:grid;gap:12px;min-width:0}
+#wpi-dashboard #wpi-web-server .pane {min-height:66px;padding:12px 18px}
+#wpi-dashboard #wpi-web-server .ws-grid, #wpi-dashboard #wpi-web-server .cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+#wpi-dashboard #wpi-web-server .kpi, #wpi-dashboard #wpi-web-server .reading {background:color-mix(in srgb,var(--p),var(--s) 48%);padding:14px 15px;display:grid;gap:5px;align-content:start;overflow-wrap:anywhere}
+#wpi-dashboard #wpi-web-server .kpi {border-top:2px solid #bb8000;min-height:98px}
+#wpi-dashboard #wpi-web-server .kpi label {font-size:11.5px;font-weight:650;color:var(--mut);text-transform:uppercase}
+#wpi-dashboard #wpi-web-server .kpi b {font-size:16px}
+#wpi-dashboard #wpi-web-server .kpi small {font-size:11.5px}
+#wpi-dashboard #wpi-web-server summary {list-style:none;padding:11px 16px;cursor:pointer;min-height:46px;font-size:14px;font-weight:700}
+#wpi-dashboard #wpi-web-server summary::-webkit-details-marker {display:none}
+#wpi-dashboard #wpi-web-server summary:after {margin:0 3px 3px 3px;flex:none}
+#wpi-dashboard #wpi-web-server details[open]>summary:after {transform:rotate(225deg);margin-top:5px}
+#wpi-dashboard #wpi-web-server .ws-chips {margin-left:auto;justify-content:end;flex-wrap:wrap;gap:5px}
+#wpi-dashboard #wpi-web-server .cards {padding:15px;border-top:1px solid var(--line);grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr))}
+#wpi-dashboard #wpi-web-server .reading {font-size:12px}
+#wpi-dashboard #wpi-web-server .reading b {font-size:14px}
+#wpi-dashboard #wpi-web-server .reading em {justify-self:start;overflow-wrap:anywhere}
+#wpi-dashboard #wpi-web-server .missing {background:var(--s);box-shadow:none;border:0}
+#wpi-dashboard #wpi-web-server .missing summary {font-weight:500;font-size:12px;min-height:40px;justify-content:space-between}
+#wpi-dashboard #wpi-web-server .missing p {padding:7px 16px;border-top:1px solid var(--line);font-size:12px}
+#wpi-dashboard #wpi-web-server .mod {margin:0 15px 14px}
+#wpi-dashboard #wpi-web-server .mod em {margin:2px;font-family:var(--font-family-mono)}
+#wpi-dashboard #wpi-web-server footer {margin-top:20px;line-height:2}
+#wpi-dashboard #wpi-web-server .note {font-size:12px;color:var(--mut)}
+#wpi-dashboard #wpi-web-server .chart {padding:12px 16px}
+#wpi-dashboard #wpi-web-server .hist {display:flex;gap:5px;align-items:end;height:68px;margin:8px 0}
+#wpi-dashboard #wpi-web-server .hist i {background:var(--gold);flex:1}
+#wpi-dashboard #wpi-web-server .track {display:flex;height:9px;gap:2px;margin:7px 0;background:var(--s)}
+#wpi-dashboard #wpi-web-server .track i {background:var(--gold)}
+#wpi-dashboard #wpi-web-server .track i:nth-child(2) {background:#628ba9}
+#wpi-dashboard #wpi-web-server .track i:nth-child(3) {background:#ce8433}
+#wpi-dashboard #wpi-web-server .track i:nth-child(4) {background:#af4747}
+#wpi-dashboard #wpi-web-server .mobile {display:none}
+#wpi-dashboard #wpi-web-server .two {display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#wpi-dashboard #wpi-web-server .two summary {flex-wrap:wrap}
+#wpi-dashboard #wpi-web-server .two .ws-chips {max-width:52%}
+#wpi-dashboard #wpi-web-server .two summary:after {margin-left:auto}
+#wpi-dashboard #wpi-web-server .two .cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))}
+
+@media(max-width:1180px){#wpi-dashboard #wpi-web-server .ws-grid {grid-template-columns:1fr 1fr}
+#wpi-dashboard #wpi-web-server .two {grid-template-columns:1fr}
+#wpi-dashboard #wpi-web-server .hero {flex-wrap:wrap}
+#wpi-dashboard #wpi-web-server .workspace {grid-template-columns:235px minmax(0,1fr)}
+}
+
+@media(max-width:850px){#wpi-dashboard #wpi-web-server .workspace {display:block}
+#wpi-dashboard #wpi-web-server aside {display:none}
+#wpi-dashboard #wpi-web-server .mobile {display:block;width:100%;margin-bottom:10px;position:sticky;top:46px;z-index:2;border-left:3px solid var(--gold)}
+#wpi-dashboard #wpi-web-server .ws-chips em+em {display:none}
+#wpi-dashboard #wpi-web-server summary {font-size:13px;padding:10px;gap:6px}
+#wpi-dashboard #wpi-web-server .ws-chips em {font-size:11px}
+#wpi-dashboard #wpi-web-server .tools select {max-width:100%}
+#wpi-dashboard #wpi-web-server .kpi {padding:10px}
+#wpi-dashboard #wpi-web-server .ws-grid {gap:7px}
+#wpi-dashboard #wpi-web-server .hero {padding:12px}
+#wpi-dashboard #wpi-web-server .hero, #wpi-dashboard #wpi-web-server .pane {gap:8px}
+#wpi-dashboard #wpi-web-server footer .ws-bar {display:block}
+#wpi-dashboard #wpi-web-server .two .ws-chips {max-width:42%}
+#wpi-dashboard #wpi-web-server {padding:0 8px}
+#wpi-dashboard #wpi-web-server .ws-chips {max-width:40%}
+}
+
+
+#wpi-dashboard #wpi-web-server [hidden] {display:none!important}
+#wpi-dashboard #wpi-web-server .ws-pane {display:grid;gap:var(--space);min-width:0}
+#wpi-dashboard #wpi-web-server .category {justify-content:flex-start;border-radius:var(--radius)}
+#wpi-dashboard #wpi-web-server .category span {display:block}
+#wpi-dashboard #wpi-web-server .category small {line-height:1.4}
+#wpi-dashboard #wpi-web-server .entry {margin:0;padding:0}
+#wpi-dashboard #wpi-web-server em {font-style:normal}
+#wpi-dashboard #wpi-web-server .workspace {scroll-margin-top:55px}
+#wpi-dashboard #wpi-web-server .ws-primary {border-radius:var(--radius)}
+#wpi-dashboard #wpi-web-server summary {list-style:none}
+#wpi-dashboard #wpi-web-server .track meter {width:100%;height:12px;accent-color:var(--gold)}
+#wpi-dashboard #wpi-web-server .track meter::-webkit-meter-optimum-value {background:var(--gold)}
+
+#wpi-dashboard #wpi-web-server .ws-chips em {max-width:100%; overflow-wrap:anywhere}
+#wpi-dashboard #wpi-web-server .ws-chips {min-width:0}
+#wpi-dashboard #wpi-web-server .kpi b {overflow-wrap:anywhere}
