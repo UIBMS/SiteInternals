@@ -12,7 +12,7 @@ parser.add_argument("--chromium", default="/usr/bin/chromium")
 args = parser.parse_args()
 html = subprocess.check_output(["php", str(root / "tests/render-dashboard.php")], text=True)
 for asset in ["uibms.scoped.min.css", "uibms-custom.css", "admin.css"]:
-    path = "wp-internals/assets/css/" + asset
+    path = "site-internals/assets/css/" + asset
     html = html.replace('<link rel="stylesheet" href="' + path + '">',
                         "<style>" + (root / path).read_text(encoding="utf-8") + "</style>")
 

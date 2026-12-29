@@ -12,7 +12,7 @@ wp_test() { "$WP_CLI" --path="$WP_TEST_PATH" "$@"; }
 set -E
 trap 'printf "FAIL: HTTP test at line %s\n" "$LINENO" >&2' ERR
 wp_test core is-installed
-wp_test plugin install "$root/dist/wp-internals-$(bash "$root/scripts/version.sh").zip" --force
+wp_test plugin install "$root/dist/site-internals-$(bash "$root/scripts/version.sh").zip" --force
 mkdir -p "$WP_TEST_PATH/wp-content/mu-plugins"
 cp "$root/tests/frontend-probe.php" "$WP_TEST_PATH/wp-content/mu-plugins/wpi-ci-probe.php"
 work="$(mktemp -d)"
@@ -30,16 +30,16 @@ sample() {
   done
   test -s "$work/$name.html"
 }
-if wp_test plugin is-active wp-internals; then wp_test plugin deactivate wp-internals; fi
+if wp_test plugin is-active site-internals; then wp_test plugin deactivate site-internals; fi
 sample baseline
-wp_test plugin activate wp-internals
-wp_test plugin is-active wp-internals
+wp_test plugin activate site-internals
+wp_test plugin is-active site-internals
 sample active
 if ! cmp -s "$work/baseline.count" "$work/active.count"; then
   echo "FAIL: plugin load changed boot query count ($(cat "$work/baseline.count") -> $(cat "$work/active.count"))" >&2
   exit 1
 fi
-if grep -Eiq '<(script|link)[^>]+(wp-internals/|wp-internals[^>]*\.css|wp-internals[^>]*\.js)' "$work/active.html"; then
+if grep -Eiq '<(script|link)[^>]+(site-internals/|wp-internals/|wp-internals[^>]*\.css|wp-internals[^>]*\.js)' "$work/active.html"; then
   echo 'FAIL: detected plugin asset on public page.' >&2; exit 1
 fi
 printf 'PASS: public bootstrap query parity (%s), no public admin classes, attributable boot HTTP calls or assets.\n' "$(cat "$work/active.count")"
@@ -85,7 +85,7 @@ custom_line="$(grep -nE "id=['\"]wp-internals-custom-css['\"]" "$work/admin.html
 admin_line="$(grep -nE "id=['\"]wp-internals-admin-css['\"]" "$work/admin.html" | head -n 1 | cut -d: -f1)"
 [[ "$framework_line" -lt "$custom_line" && "$custom_line" -lt "$admin_line" ]]
 grep -Fq 'wp-internals-navigation-js' "$work/admin.html"
-if grep -Eiq '<script[^>]+wp-internals/assets/js/(core-scan|infrastructure|php-performance|database-performance)\.js' "$work/admin.html"; then
+if grep -Eiq '<script[^>]+site-internals/assets/js/(core-scan|infrastructure|php-performance|database-performance)\.js' "$work/admin.html"; then
     echo "FAIL: unrelated module scripts loaded on Overview" >&2; exit 1
 fi
 # Authenticated read-only native screen fragments; no full WP admin chrome.
@@ -101,8 +101,8 @@ nav_status="$(curl -sS --max-time 30 -b "$work/admin.cookies" -H 'X-WPI-Navigati
 [[ "$nav_status" == 400 ]]
 
 for asset in uibms.scoped.min.css uibms-custom.css admin.css; do
-  curl -fsS --max-time 30 "$WP_TEST_URL/wp-content/plugins/wp-internals/assets/css/$asset" -o "$work/$asset"
-  cmp "$root/wp-internals/assets/css/$asset" "$work/$asset"
+  curl -fsS --max-time 30 "$WP_TEST_URL/wp-content/plugins/site-internals/assets/css/$asset" -o "$work/$asset"
+  cmp "$root/site-internals/assets/css/$asset" "$work/$asset"
 done
 curl -fsS --max-time 30 -b "$work/admin.cookies" "$WP_TEST_URL/wp-admin/index.php" -o "$work/other-admin.html"
 no_dashboard "$work/other-admin.html"
@@ -483,7 +483,7 @@ sample initialized
 cmp -s "$work/baseline.count" "$work/initialized.count" || { echo 'FAIL: initialized storage changes public boot queries' >&2; exit 1; }
 no_dashboard "$work/initialized.html"
 printf 'PASS: explicit POST/nonce authorization, real recorded results, storage invariants and initialized frontend isolation.\n'
-wp_test plugin deactivate wp-internals
+wp_test plugin deactivate site-internals
 sample deactivated
 wp_test eval 'global $wpdb; if ((string)get_option("uibms_wpi_schema_version",false)!=="1" || (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}uibms_diagnostics")!==500 || (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}uibms_events")!==1) { exit(1); }'
 printf 'PASS: WordPress install, activate, HTTP smoke test, boot query parity (%s), no detected plugin frontend assets, deactivate.\n' "$(cat "$work/active.count")"

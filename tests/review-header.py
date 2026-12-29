@@ -9,13 +9,13 @@ OUT=Path(os.environ.get("WPI_REVIEW_OUTPUT","/tmp/wpi-review")); OUT.mkdir(paren
 ORDER=["overview","site_info","findings","core","components","infrastructure","runtime","database","health","findings","settings"]
 LABELS=["Overview","Site Information","Findings","WordPress","Plugins & Themes","Infrastructure","PHP","Database","Site Health","Findings","Settings"]
 VERSION=subprocess.check_output(["bash",str(ROOT/"scripts/version.sh")],text=True).strip()
-SCRIPT=(ROOT/"wp-internals/assets/js/navigation.js").read_text()
-PHP_SCRIPT=(ROOT/"wp-internals/assets/js/php-performance.js").read_text()
+SCRIPT=(ROOT/"site-internals/assets/js/navigation.js").read_text()
+PHP_SCRIPT=(ROOT/"site-internals/assets/js/php-performance.js").read_text()
 BASE="http://example.invalid/wp-admin/admin.php?page=wp-internals"
 def render(view,mode="empty",profile=""):
     html=subprocess.check_output(["php",str(ROOT/"tests/render-dashboard.php"),view,mode,profile],text=True)
     for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-        path="wp-internals/assets/css/"+asset
+        path="site-internals/assets/css/"+asset
         html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(ROOT/path).read_text()+'</style>')
     return re.sub(r'data-wpi-nav-nonce="[^"]*"', 'data-wpi-nav-nonce="fixture"',html,count=1)
 htmls={v:render(v) for v in ["overview","site_info","core","database","runtime","health","findings"]}
@@ -29,11 +29,11 @@ def routes(tab,mode="empty",profile=""):
         elif view=="overview" and (mode!="empty" or profile):page_html=render(view,mode,profile)
         else:page_html=htmls.get(view,htmls["overview"])
         if urlparse(r.request.url).path.endswith("database-performance.js"):
-            r.fulfill(content_type="application/javascript",body=(ROOT/"wp-internals/assets/js/database-performance.js").read_text());return
+            r.fulfill(content_type="application/javascript",body=(ROOT/"site-internals/assets/js/database-performance.js").read_text());return
         if urlparse(r.request.url).path.endswith("php-performance.js"):
             r.fulfill(content_type="application/javascript",body=PHP_SCRIPT); return
         if urlparse(r.request.url).path.endswith("core-scan.js"):
-            r.fulfill(content_type="application/javascript",body=(ROOT/"wp-internals/assets/js/core-scan.js").read_text());return
+            r.fulfill(content_type="application/javascript",body=(ROOT/"site-internals/assets/js/core-scan.js").read_text());return
         if r.request.url.endswith("navigation.js"):
             r.fulfill(content_type="application/javascript",body=SCRIPT); return
         if r.request.headers.get("x-wpi-navigation")=="1":

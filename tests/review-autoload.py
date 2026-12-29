@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def markup(case):
     html=subprocess.check_output(["php",str(ROOT/"tests/render-dashboard.php"),"database","sample",case],text=True)
     for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-        path="wp-internals/assets/css/"+asset
+        path="site-internals/assets/css/"+asset
         html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(ROOT/path).read_text()+'</style>')
     return html
 CASES={k:markup(k) for k in ("","autoload-inventory","autoload-preview","autoload-result","maintenance-restricted")}

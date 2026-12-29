@@ -41,7 +41,8 @@ function wp_die($message, $title, $args) { throw new RuntimeException($message, 
 function expect($result, $message) { if (!$result) throw new RuntimeException($message); }
 
 require ABSPATH.'site-internals/src/Admin/class-textcatalog.php';
-require ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
+require ABSPATH.'site-internals/src/Admin/class-moduleaccess.php';
+require_once ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
 require ABSPATH.'site-internals/src/Admin/class-fullsitereport.php';
 
 use UIBMS\WPInternals\Admin\InfrastructureSettings;

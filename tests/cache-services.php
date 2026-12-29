@@ -29,6 +29,7 @@ function wp_die($message,...$args){throw new RuntimeException($message);}
 require_once ABSPATH.'site-internals/src/Admin/class-textcatalog.php';
 require_once ABSPATH.'site-internals/src/Diagnostics/class-infrastructure.php';
 require_once ABSPATH.'site-internals/src/Diagnostics/class-cacheservices.php';
+require_once ABSPATH.'site-internals/src/Admin/class-moduleaccess.php';
 require_once ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
 require_once ABSPATH.'site-internals/src/Admin/class-infrastructure.php';
 use UIBMS\WPInternals\Diagnostics\CacheServices as C;

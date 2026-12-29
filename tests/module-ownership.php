@@ -71,9 +71,10 @@ foreach(array('overview','core','database','runtime','frontend','infrastructure'
     check(in_array($expected,array_column($assets,1),true),'Screen script: '.$view);
     check(count($local)===4,'Preserved inspector/security/optimization messages');
     $styles=array_values(array_filter($assets,static function($asset){return $asset[0]==='style';}));
-    check(array_column($styles,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-quality-grade','wp-internals-plugins-redesign','wp-internals-security-redesign','wp-internals-optimization-redesign','wp-internals-core-redesign','wp-internals-frontend-redesign','wp-internals-database-redesign'),'Exact local style handles');
+    check(array_column($styles,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-quality-grade','wp-internals-plugins-redesign','wp-internals-security-redesign','wp-internals-optimization-redesign','wp-internals-core-redesign','wp-internals-frontend-redesign','wp-internals-database-redesign','site-internals-about'),'Exact local style handles');
     check($styles[0][3]===array(),'No dependency for pinned framework');
-    for($i=1;$i<count($styles);++$i) check($styles[$i][3]===array($styles[$i-1][1]),'Pinned native stylesheet dependency order');
+    check(end($styles)[3]===array('wp-internals-admin'),'About depends only on admin styles');
+    for($i=1;$i<count($styles)-1;++$i) check($styles[$i][3]===array($styles[$i-1][1]),'Pinned native stylesheet dependency order');
     foreach($assets as &$asset) {
         if ($asset[1]!=='wp-internals-uibms') {
             if ($root===dirname(__DIR__).'/site-internals') check($asset[4]===UIBMS_WPI_VERSION,'Runtime asset version');
@@ -144,7 +145,7 @@ if ($root === dirname(__DIR__).'/site-internals') {
     $module_state['disabled']=array('plugins','security','optimization','core','monitoring','database');
     $_GET=array('wpi_view'=>'runtime'); $assets=$local=array();
     invoke('admin_enqueue_scripts','toplevel_page_wp-internals');
-    check(array_column($assets,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-frontend-redesign','wp-internals-navigation'),'Inactive module assets absent');
+    check(array_column($assets,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-frontend-redesign','site-internals-about','site-internals-about','wp-internals-navigation'),'Inactive module assets absent');
     check($assets[3][3]===array('wp-internals-admin') && !$local,'Disabled styles cannot be restored by dependencies');
     $module_state=array('schema'=>99);
     $_SERVER['REQUEST_METHOD']='GET'; $_POST=array(); $_GET=array('wpi_view'=>'core');

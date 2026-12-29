@@ -25,7 +25,8 @@ function check_admin_referer($action,$key){check($action==='wpi_infrastructure_s
 function wp_die(...$args){throw new RuntimeException('Request denied');}
 function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
 require ABSPATH.'site-internals/src/Admin/class-textcatalog.php';
-require ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
+require ABSPATH.'site-internals/src/Admin/class-moduleaccess.php';
+require_once ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
 require ABSPATH.'site-internals/src/Admin/class-history.php';
 use UIBMS\WPInternals\Admin\MonitoringPreferences as M;
 use UIBMS\WPInternals\Admin\InfrastructureSettings as S;

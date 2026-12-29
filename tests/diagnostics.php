@@ -23,7 +23,9 @@ function rejects(callable $fn, $message) {
     try { $fn(); } catch (InvalidArgumentException $error) { return; }
     check(false, $message);
 }
+function is_multisite() { return false; }
 function get_option($key, $default) {
+    if ($key === 'uibms_wpi_module_state') { return $default; }
     check($key === Storage::OPTION, 'Only schema option requested');
     return $GLOBALS['schema'];
 }

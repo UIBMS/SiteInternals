@@ -8,7 +8,7 @@ assets=['uibms.scoped.min.css','uibms-custom.css','admin.css']
 def render(view,mode):
     html=subprocess.check_output(['php',str(root/'tests/render-dashboard.php'),view,mode],text=True)
     for asset in assets:
-        path='wp-internals/assets/css/'+asset
+        path='site-internals/assets/css/'+asset
         html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
     return html
 with sync_playwright() as p:
@@ -22,7 +22,7 @@ with sync_playwright() as p:
                 page=browser.new_page(viewport={'width':width,'height':1000},color_scheme='dark',reduced_motion='reduce')
                 page.set_content(html)
                 if view=='core':
-                    page.add_script_tag(path=str(root/'wp-internals/assets/js/core-scan.js'))
+                    page.add_script_tag(path=str(root/'site-internals/assets/js/core-scan.js'))
                 r=page.evaluate('''() => {let root=document.querySelector('#wpi-dashboard'),c=getComputedStyle(root), panel=root.querySelector('.panel');return {width:innerWidth,scroll:document.documentElement.scrollWidth,rootScroll:root.scrollWidth,rootWidth:root.clientWidth,radius:getComputedStyle(panel).borderTopLeftRadius,scheme:c.colorScheme,globalRadius:getComputedStyle(document.documentElement).getPropertyValue('--radius'),shadow:getComputedStyle(panel).boxShadow,rootbg:c.backgroundColor,bodyBg:getComputedStyle(document.querySelector('#outside')).backgroundColor,motion:c.getPropertyValue('--signature-time').trim(),active:root.querySelectorAll('nav [aria-current="page"]').length,links:root.querySelectorAll('nav a').length,buttons:[...root.querySelectorAll('button[type="submit"]:not(#wpi-db-maintenance button)')].map(e=>[e.value,e.getBoundingClientRect().height]),validForms:[...root.querySelectorAll('form')].every(f=>f.method==='post'&&((f.getAttribute('action').endsWith('/wp-admin/admin-post.php')&&f.querySelector('[name="wpi_nonce"]')&&(f.querySelector('[name="action"]').value==='wpi_run_diagnostics'||(f.closest('#wpi-db-maintenance')&&f.querySelector('[name="action"]').value==='wpi_database_maintenance'&&f.querySelector('[name="wpi_db_intent"]'))))||(f.getAttribute('action').includes('wpi_view=site_info')&&f.querySelector('[name="wpi_info_nonce"]')&&f.querySelector('[name="wpi_info_action"]')))),results:root.querySelectorAll('.wpi-result').length}}''')
                 assert r['scroll']<=width+1 and r['rootScroll']<=r['rootWidth']+1,(view,mode,r)
                 assert r['radius']=='0px' and 'dark' not in r['scheme'] and r['globalRadius']=='' and r['shadow']!='none' and r['motion']=='0ms',r

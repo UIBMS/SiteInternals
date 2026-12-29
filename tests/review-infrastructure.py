@@ -8,9 +8,9 @@ endpoint="https://example.invalid/wp-admin/admin.php?page=wp-internals&wpi_view=
 ids=["overview","system","storage","limits","cache","network","history"]
 def inline(html):
     for asset in ["uibms.scoped.min.css","uibms-custom.css","admin.css"]:
-        path="wp-internals/assets/css/"+asset
+        path="site-internals/assets/css/"+asset
         html=html.replace('<link rel="stylesheet" href="'+path+'">','<style>'+(root/path).read_text()+'</style>')
-    path="wp-internals/assets/js/infrastructure.js"
+    path="site-internals/assets/js/infrastructure.js"
     return html.replace('<script src="'+path+'"></script>','<script>'+(root/path).read_text()+'</script>')
 def fixture(mode,sample=0,format="page"):
     return inline(subprocess.check_output(["php",str(root/"tests/infrastructure-fixture.php"),mode,str(sample),format],text=True))
