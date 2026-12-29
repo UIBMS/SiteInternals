@@ -442,6 +442,30 @@ final class ServerRules {
 		return self::status( $id, $state ) === 'available';
 	}
 	/**
+	 * Inspect the complete managed section, including commented drafts.
+	 * Missing, modified and ambiguous sections require distinct handling.
+	 *
+	 * @param array $state Expected policy.
+	 * @return string
+	 */
+	public static function ownership( array $state ): string {
+		require_once __DIR__ . '/interface-serverintegration.php';
+		$path = self::path();
+		$raw  = null === $path ? null : self::read( $path );
+		if ( null === $raw ) {
+			return ServerIntegration::UNAVAILABLE;
+		}
+		$region = self::region( $raw );
+		if ( null === $region ) {
+			return ServerIntegration::AMBIGUOUS;
+		}
+		if ( '' === $region['block'] ) {
+			return ServerIntegration::ABSENT;
+		}
+		return self::confirmed( $raw, $state, true ) ? ServerIntegration::MATCHED : ServerIntegration::CHANGED;
+	}
+
+	/**
 	 * Matches.
 	 *
 	 * @param array $state State.

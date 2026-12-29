@@ -724,29 +724,13 @@ final class Policy {
 					return 'saved';
 				}
 				if ( $server_change ) {
-					require_once __DIR__ . '/class-serverrules.php';
-					$changed = ServerRules::change( $old, $next, $id, $enable );
-					if ( 'saved' !== $changed ) {
-						return $changed;
-					}
+					return self::commit_server_state( $old, $next, $id, $enable );
 				}
-				$written = false;
 				try {
-					$written = self::write( self::OPTION, $next, true );
+					return self::write( self::OPTION, $next, true ) ? 'saved' : 'unconfirmed';
 				} catch ( \Throwable $error ) {
-					/* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
-				if ( $written ) {
-					if ( $server_change ) {
-						ServerRules::commit();
-					}
-					return 'saved';
+					return 'unconfirmed';
 				}
-				if ( $server_change ) {
-					$restored        = ServerRules::rollback();
-					$option_restored = self::write( self::OPTION, $old, true );
-					return $restored && $option_restored ? 'unconfirmed' : 'recovery';
-				}
-				return 'unconfirmed';
 			}
 		);
 		return is_string( $result ) ? $result : 'busy';
@@ -774,21 +758,17 @@ final class Policy {
 	 * @return string
 	 */
 	private static function commit_server_state( array $old, array $next, string $id, bool $enable ): string {
-		$changed = ServerRules::change( $old, $next, $id, $enable );
-		if ( 'saved' !== $changed ) {
-			return $changed;
-		}
-		$written = false;
-		try {
-			$written = self::write( self::OPTION, $next, true );
-		} catch ( \Throwable $error ) {
-			/* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
-		if ( $written ) {
-			ServerRules::commit();
-			return 'saved';}
-		$restored        = ServerRules::rollback();
-		$option_restored = self::write( self::OPTION, $old, true );
-		return $restored && $option_restored ? 'unconfirmed' : 'recovery';
+		require_once __DIR__ . '/class-servertransaction.php';
+		return ServerTransaction::run(
+			ServerTransaction::integration(),
+			$old,
+			$next,
+			$id,
+			$enable,
+			static function ( array $policy ): bool {
+				return self::write( self::OPTION, $policy, true );
+			}
+		);
 	}
 	/**
 	 * Stage an inactive path separately from enabling its server mapping.
