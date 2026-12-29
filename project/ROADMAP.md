@@ -115,6 +115,38 @@ Owner requirement, 29 December 2026. Start SRV-01 from [v0.0.215](https://github
 
 The initial implementation covers detection only. The remaining milestones describe planned work. No live changes, public release or expansion of server privileges is implied.
 
+## WSI — Native web server intelligence (roadmap addition, 2026-12-29)
+
+Expand the existing Infrastructure workspace with dedicated web server diagnostics; do not introduce a separate plugin or duplicate the current SRV security controls. The owner requested this workstream be added to the roadmap. Plan it before public alpha, after the current SRV compatibility work; individual implementation scopes and release timing remain subject to review.
+
+Baseline (v0.0.226): the [Infrastructure collector](../site-internals/src/Diagnostics/class-infrastructure.php) already samples visible OS/cgroup CPU, memory, swap, storage, I/O, network counters and cache metrics; its [administration workspace](../site-internals/src/Admin/class-infrastructure.php) provides session-only trends. [Server detection](../site-internals/src/Support/class-serverdetection.php) identifies reported web server families, and [server capabilities](../site-internals/src/Security/class-servercapabilities.php) observes routing and protection evidence. Server-specific performance/status adapters are not present in the reviewed infrastructure engine. WSI adds that missing layer, not a replacement for existing OS metrics.
+
+| Batch | Deliverable |
+|---|---|
+| WSI-01 | Read-only inventory of existing server, PHP, cache, frontend and security diagnostics; identify duplication, scope and permitted sources. |
+| WSI-02 | Shared capability and measurement contracts: automatic detection, optional available status sources, timestamps, scope, unavailable/restricted states, bounded read-only adapters. |
+| WSI-03 | Apache monitoring via already available mod_status: requests, throughput, uptime, worker utilization and aggregate traffic where reported. |
+| WSI-04 | Nginx monitoring via already available stub_status; active/reading/writing/waiting connections, request counters and sampled request rates. Assess Nginx Plus separately. |
+| WSI-05 | LiteSpeed Enterprise native statistics: permitted aggregate connections, requests, worker/process and cache evidence where available. |
+| WSI-06 | Assess OpenLiteSpeed separately; capability-driven adapters for Angie, IIS and Lighttpd only where supported. |
+| WSI-07 | HTTP protocol diagnostics: HTTP/1.1, HTTP/2, HTTP/3/QUIC, ALPN and Alt-Svc; distinguish negotiated, advertised and unverified capabilities. |
+| WSI-08 | TLS and certificate diagnostics: observed protocol, certificate validity/expiry and chain validation where supported. |
+| WSI-09 | Bounded site HTTP/network timing: DNS, connection, TLS handshake, TTFB, redirects, compression and response headers; distinguish origin from public edge. |
+| WSI-10 | Server cache intelligence: Apache mod_cache, Nginx FastCGI cache, LiteSpeed Cache and Varnish detection, observed HIT/MISS and accessible aggregate statistics; distinguish WordPress, origin and edge caches. |
+| WSI-11 | Accessible server error-log intelligence: bounded read-only collection, severity/status grouping, upstream/timeouts and redaction; never expose other tenants' information. |
+| WSI-12 | Historical server performance: reuse current session monitoring and assess optional retained/scheduled observations with explicit consent and retention; no default background collection. |
+| WSI-13 | Cross-layer correlation of server, PHP-FPM, database, cache and WordPress evidence; report correlations without claiming unsupported causation. Assess PHP-FPM status metrics where already available. |
+| WSI-14 | Shared-host and VPS acceptance, permission/failure tests, direct/proxied scope, module lifecycle, PHP 7.4 and supported modern PHP compatibility, performance and first-party WPCS/Plugin Check review. |
+
+Acceptance and constraints:
+
+- Apache, Nginx and LiteSpeed Enterprise are primary; secondary servers are conditional on evidence. Do not equate server identity with available metrics. Never confuse host-wide, account-wide, container, PHP worker and site-specific data.
+- Prefer existing native PHP/WordPress APIs and explicitly authorized read-only existing sources. No editing global server configuration, enabling status endpoints, exposing private status pages, installing agents, SSH/root, shell commands, broad port scans or bypassing hosting restrictions. Missing sources are unavailable, not zero or healthy.
+- Reuse the existing Infrastructure UI, UIBMS design tokens, AJAX, settings, module registry, evidence model and monitoring budgets. No added frontend assets, diagnostic queries, blocking network requests or continuous scans in default mode; fast compute-only sampling remains separate.
+- Protect endpoint access and credentials, constrain network destinations, response size, time and frequency, redact sensitive log content and avoid collecting unrelated tenant data. Preserve existing module lifecycle and local-first privacy safeguards.
+- Native on-demand diagnostics are candidate Free functionality; advanced retained monitoring, incident correlation and authenticated third-party service connections are candidate Pro scope. Exact edition boundaries and pricing remain subject to owner approval.
+- This is a roadmap-only addition. No implementation, new live probes, automatic CI, deployment, or public release is authorized by this entry.
+
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
 
 This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. MOD-01 inventoried v0.0.198. [MOD-02](handovers/MOD-02-2026-12-28.md) shipped in observation mode on main. [MOD-04A](handovers/MOD-04A-2026-12-28.md) admin enforcement merged in 0.0.200. [MOD-04B](handovers/MOD-04B-2026-12-28.md) runtime enforcement merged in 0.0.201. Lifecycle work remains before MOD-03 switches. Do not remove or restrict functionality in the existing development build based on this proposal.
