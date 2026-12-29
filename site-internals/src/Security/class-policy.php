@@ -212,6 +212,16 @@ final class Policy {
 		if ( in_array( $raw['provider'] ?? '', array( 'nginx', 'openlitespeed', 'lighttpd', 'iis', 'angie' ), true ) && self::has_server_block( $normalized ) ) {
 			$normalized['provider'] = $raw['provider'];
 		}
+		if ( isset( $normalized['rules']['upload_execution'], $raw['upload_ini']['name'], $raw['upload_ini']['token'] )
+			&& is_string( $raw['upload_ini']['token'] ) && preg_match( '/\A[a-f0-9]{32}\z/', $raw['upload_ini']['token'] ) ) {
+			require_once __DIR__ . '/class-uploadini.php';
+			if ( UploadIni::valid_name( $raw['upload_ini']['name'] ) ) {
+				$normalized['upload_ini'] = array( 'name' => $raw['upload_ini']['name'], 'token' => $raw['upload_ini']['token'] );
+				if ( isset( $raw['upload_ini']['due'] ) && is_int( $raw['upload_ini']['due'] ) ) {
+					$normalized['upload_ini']['due'] = $raw['upload_ini']['due'];
+				}
+			}
+		}
 		return $normalized;
 	}
 	/**
@@ -917,6 +927,10 @@ final class Policy {
 	public static function effective( array $state, string $id ): bool {
 		if ( ! self::valid( $state ) || ! isset( $state['rules'][ $id ] ) ) {
 			return false;
+		}
+		if ( 'upload_execution' === $id && isset( $state['upload_ini'] ) ) {
+			require_once __DIR__ . '/class-uploadini.php';
+			return ! isset( $state['upload_ini']['due'] ) && in_array( $id, $state['managed'], true ) && ini_get( 'user_ini.filename' ) === $state['upload_ini']['name'] && UploadIni::matches( $state['upload_ini'] );
 		}
 		if ( 'rate' === $id || 'lockout' === $id ) {
 			require_once __DIR__ . '/class-logincounter.php';

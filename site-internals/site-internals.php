@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.228
+ * Version: 0.0.229
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.228' );
+	define( 'UIBMS_WPI_VERSION', '0.0.229' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -82,6 +82,9 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 		if ( Modules\State::allows( 'runtime', 'security' ) ) {
 			require_once __DIR__ . '/src/Security/class-policy.php';
 			$uibms_wpi_security = Security\Policy::read();
+			if ( isset( $uibms_wpi_security['upload_ini']['due'] ) ) {
+				add_action( Security\UploadIni::HOOK, array( Security\UploadIni::class, 'confirm' ) );
+			}
 			if ( $uibms_wpi_preview || isset( $uibms_wpi_security['provider'] ) ) {
 				require_once __DIR__ . '/src/Security/class-routedintegration.php';
 				add_action( 'plugins_loaded', array( Security\RoutedIntegration::class, 'dispatch' ), 1 );

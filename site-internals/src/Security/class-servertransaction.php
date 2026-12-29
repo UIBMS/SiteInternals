@@ -90,6 +90,7 @@ final class ServerTransaction {
 		if ( self::$running ) {
 			return 'busy';
 		}
+		require_once __DIR__ . '/class-uploadini.php';
 		self::$running = true;
 		$exception     = 'restricted';
 		try {
@@ -109,7 +110,7 @@ final class ServerTransaction {
 				$result = $integration->apply( $old, $next, $id, $enable );
 				if ( 'saved' !== $result ) {
 					$failure = self::failure( $result );
-				} elseif ( ! $integration->verify( $next ) ) {
+				} elseif ( ! UploadIni::prepare( $old, $next ) || ! $integration->verify( $next ) ) {
 					$failure = 'rule_write';
 				} else {
 					// Even a throwing hook can run after the option has changed.
@@ -117,9 +118,10 @@ final class ServerTransaction {
 					$failure   = 'unconfirmed';
 					if ( true === $persist( $next ) ) {
 						$failure = 'rule_write';
-						if ( $integration->verify( $next ) ) {
+						if ( UploadIni::verified() && $integration->verify( $next ) ) {
 							$failure = 'recovery';
 							$integration->commit();
+							UploadIni::commit();
 							return 'saved';
 						}
 					}
@@ -135,6 +137,7 @@ final class ServerTransaction {
 				// Still attempt option restoration even if server recovery failed.
 				unset( $error );
 			}
+			$restored = UploadIni::rollback() && $restored;
 			if ( $attempted && true !== $persist( $old ) ) {
 				return 'recovery';
 			}

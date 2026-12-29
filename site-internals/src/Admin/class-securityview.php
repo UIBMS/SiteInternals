@@ -222,6 +222,9 @@ final class SecurityView {
 	private static function enforcement_badge( string $id, array $state, bool $on, bool $active, bool $server ): array {
 		if ( $server ) {
 			if ( $on && $active ) {
+				if ( 'upload_execution' === $id && isset( $state['upload_ini'] ) ) {
+					return array( __( 'Verified', 'site-internals' ), 'live' );
+				}
 				if ( isset( $state['provider'] ) && in_array( $id, Policy::HOST, true ) ) {
 					return array( __( 'WordPress guard', 'site-internals' ), 'live' );
 				}
@@ -475,6 +478,11 @@ final class SecurityView {
 								$enforce_label = __( 'Sample accessible', 'site-internals' );
 								$enforce_tone  = 'warning';
 							}
+						}
+						if ( 'upload_execution' === $id && isset( $state['upload_ini']['due'] ) ) {
+							$enforce_label = __( 'Verification pending', 'site-internals' );
+							$enforce_tone  = 'warning';
+							$row_message   = __( 'PHP caches directory settings. Site Internals will automatically verify protection after the cache expires.', 'site-internals' );
 						}
 						$scope_slug   = $server ? 'server' : 'runtime';
 						$scope_label  = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
