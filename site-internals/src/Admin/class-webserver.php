@@ -1,0 +1,425 @@
+<?php
+/**
+ * Web Server workspace.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Admin;
+
+use UIBMS\WPInternals\Diagnostics\WebServer as Collector;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/** Assemble the seven views once per authorized request. */
+final class WebServer {
+	/** Build the reading catalogue for this family. */
+	private static function catalogue( string $family, array $data ): array {
+		$views = array(
+			array( __( 'Overview', 'site-internals' ), __( 'Server snapshot', 'site-internals' ), array() ),
+			array( __( 'Server information', 'site-internals' ), __( 'Identity and configuration', 'site-internals' ), array() ),
+			array( __( 'Transport & TLS', 'site-internals' ), __( 'Connection and certificate', 'site-internals' ), array() ),
+			array( __( 'Workload', 'site-internals' ), __( 'Requests and uptime', 'site-internals' ), array() ),
+			array( __( 'Workers & connections', 'site-internals' ), __( 'Capacity and utilization', 'site-internals' ), array() ),
+			array( __( 'Site traffic', 'site-internals' ), __( 'Responses and latency', 'site-internals' ), array() ),
+			array( __( 'Cache & errors', 'site-internals' ), __( 'Cache outcomes and events', 'site-internals' ), array() ),
+		);
+		$views[1][2][] = array(
+			__( 'Server identity', 'site-internals' ),
+			array(
+				array( __( 'Server software', 'site-internals' ), 'SERVER_SOFTWARE', $data['SERVER_SOFTWARE'] ?? null ),
+				array( __( 'Server version', 'site-internals' ), __( 'Server banner', 'site-internals' ), $data['version'] ?? null ),
+				array( __( 'Virtual host name', 'site-internals' ), 'SERVER_NAME', $data['SERVER_NAME'] ?? null ),
+				array( __( 'Server address', 'site-internals' ), 'SERVER_ADDR', $data['SERVER_ADDR'] ?? null ),
+				array( __( 'Administrator', 'site-internals' ), 'SERVER_ADMIN', $data['SERVER_ADMIN'] ?? null ),
+				array( __( 'Signature', 'site-internals' ), 'SERVER_SIGNATURE', $data['SERVER_SIGNATURE'] ?? null ),
+			),
+		);
+		$views[1][2][] = array(
+			__( 'Request environment', 'site-internals' ),
+			array(
+				array( __( 'Local port', 'site-internals' ), 'SERVER_PORT', $data['SERVER_PORT'] ?? null ),
+				array( __( 'Request protocol', 'site-internals' ), 'SERVER_PROTOCOL', $data['SERVER_PROTOCOL'] ?? null ),
+				array( __( 'Document root', 'site-internals' ), 'DOCUMENT_ROOT', $data['DOCUMENT_ROOT'] ?? null ),
+				array( __( 'Gateway interface', 'site-internals' ), 'GATEWAY_INTERFACE', $data['GATEWAY_INTERFACE'] ?? null ),
+			),
+		);
+		$views[2][2][] = array(
+			__( 'Transport', 'site-internals' ),
+			array(
+				array( __( 'HTTPS indicator', 'site-internals' ), 'HTTPS', $data['HTTPS'] ?? null ),
+				array( __( 'TLS version', 'site-internals' ), 'SSL_PROTOCOL', $data['SSL_PROTOCOL'] ?? null ),
+				array( __( 'Cipher suite', 'site-internals' ), 'SSL_CIPHER', $data['SSL_CIPHER'] ?? null ),
+			),
+		);
+		$views[1][2][] = array(
+			__( 'Server modules', 'site-internals' ),
+			array(
+				array( __( 'Loaded modules', 'site-internals' ), __( 'Module inventory', 'site-internals' ), $data['modules'] ?? null ),
+				array( __( 'Processing model', 'site-internals' ), __( 'Apache MPM', 'site-internals' ), $data['mpm'] ?? null ),
+			),
+		);
+		$views[2][2][] = array(
+			__( 'Encryption and session', 'site-internals' ),
+			array(
+				array( __( 'Effective cipher bits', 'site-internals' ), 'SSL_CIPHER_USEKEYSIZE', $data['SSL_CIPHER_USEKEYSIZE'] ?? null ),
+				array( __( 'Session', 'site-internals' ), 'SSL_SESSION_RESUMED', $data['SSL_SESSION_RESUMED'] ?? null ),
+				array( __( 'SNI hostname', 'site-internals' ), 'SSL_TLS_SNI', $data['SSL_TLS_SNI'] ?? null ),
+			),
+		);
+		$views[2][2][] = array(
+			__( 'Server certificate', 'site-internals' ),
+			array(
+				array( __( 'Server certificate subject', 'site-internals' ), 'SSL_SERVER_S_DN_CN', $data['SSL_SERVER_S_DN_CN'] ?? null ),
+				array( __( 'Certificate issuer', 'site-internals' ), 'SSL_SERVER_I_DN_CN', $data['SSL_SERVER_I_DN_CN'] ?? null ),
+				array( __( 'Valid from', 'site-internals' ), 'SSL_SERVER_V_START', $data['SSL_SERVER_V_START'] ?? null ),
+				array( __( 'Valid until', 'site-internals' ), 'SSL_SERVER_V_END', $data['SSL_SERVER_V_END'] ?? null ),
+				array( __( 'Certificate days remaining', 'site-internals' ), 'SSL_SERVER_V_END', $data['days'] ?? null ),
+				array( __( 'Public key algorithm', 'site-internals' ), 'SSL_SERVER_A_KEY', $data['SSL_SERVER_A_KEY'] ?? null ),
+			),
+		);
+		$views[3][2][] = array(
+			__( 'Server activity', 'site-internals' ),
+			array(
+				array( __( 'Requests per second', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), $data['rate'] ?? null ),
+				array( __( 'Requests counted', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), $data['total'] ?? null ),
+				array( __( 'Requests in last minute', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), $data['last'] ?? null ),
+				array( __( 'Peak requests/s · 12 min', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), $data['peak'] ?? null ),
+				array( __( 'Mean requests/s · 12 min', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), $data['mean'] ?? null ),
+			),
+		);
+		$views[3][2][] = array(
+			__( 'Service history', 'site-internals' ),
+			array(
+				array( __( 'Server uptime', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), isset( $data['uptime'] ) ? $data['uptime'] . ' s' : null ),
+				array( __( 'Last start · UTC', 'site-internals' ), __( 'Server-wide status', 'site-internals' ), $data['restart'] ?? null ),
+			),
+		);
+		if ( 'apache' === $family ) {
+			$views[4][2][] = array(
+				__( 'Worker pool', 'site-internals' ),
+				array(
+					array( __( 'Busy workers', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), $data['busy'] ?? null ),
+					array( __( 'Idle workers', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), $data['idle'] ?? null ),
+					array( __( 'Busy share of current pool', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), $data['busy_share'] ?? null ),
+				),
+			);
+			$views[4][2][] = array(
+				__( 'Traffic and worker states', 'site-internals' ),
+				array(
+					array( __( 'Total traffic', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), isset( $data['kb'] ) ? $data['kb'] . ' KiB' : null ),
+					array( __( 'Mean bytes/request', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), isset( $data['bpr'] ) ? $data['bpr'] . ' B' : null ),
+					array( __( 'Mean throughput since start', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), isset( $data['bps'] ) ? $data['bps'] . ' B/s' : null ),
+					array( __( 'Server CPU load', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), isset( $data['cpu'] ) ? $data['cpu'] . ' %' : null ),
+					array( __( 'Workers sending a reply', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), $data['sending'] ?? null ),
+					array( __( 'Workers reading requests', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), $data['reading'] ?? null ),
+					array( __( 'Workers in keep-alive', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), $data['keepalive'] ?? null ),
+				),
+			);
+		} elseif ( 'nginx' === $family ) {
+			$views[4][2][] = array(
+				__( 'Client connections', 'site-internals' ),
+				array(
+					array( __( 'Active connections', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['active'] ?? null ),
+					array( __( 'Reading headers', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['reading'] ?? null ),
+					array( __( 'Writing responses', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['writing'] ?? null ),
+					array( __( 'Waiting for requests', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['waiting'] ?? null ),
+				),
+			);
+			$views[4][2][] = array(
+				__( 'Connection counters', 'site-internals' ),
+				array(
+					array( __( 'Connections accepted', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['accepted'] ?? null ),
+					array( __( 'Connections handled', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['handled'] ?? null ),
+					array( __( 'Accepted minus handled', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['delta'] ?? null ),
+					array( __( 'Requests per handled connection', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), $data['ratio'] ?? null ),
+				),
+			);
+		} elseif ( in_array( $family, array( 'litespeed', 'openlitespeed' ), true ) ) {
+			$views[4][2][] = array(
+				__( 'Connection capacity', 'site-internals' ),
+				array(
+					array( __( 'Active connections', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), $data['active'] ?? null ),
+					array( __( 'TLS connections', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), $data['secure'] ?? null ),
+					array( __( 'Plain connections', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), $data['plain'] ?? null ),
+				),
+			);
+			$views[4][2][] = array(
+				__( 'Traffic and capacity', 'site-internals' ),
+				array(
+					array( __( 'Connection limit', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), $data['limit'] ?? null ),
+					array( __( 'Connection utilization', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), $data['utilization'] ?? null ),
+					array( __( 'Inbound traffic', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), isset( $data['in'] ) ? $data['in'] . ' KiB/s' : null ),
+					array( __( 'Outbound traffic', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), isset( $data['out'] ) ? $data['out'] . ' KiB/s' : null ),
+					array( __( 'Requests in progress', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), $data['processing'] ?? null ),
+				),
+			);
+		} else {
+			$views[4][2][] = array( __( 'Server capacity', 'site-internals' ), array( array( __( 'Native worker and connection counters', 'site-internals' ), __( 'Native status', 'site-internals' ), null ) ) );
+		}
+		$views[5][2][] = array(
+			__( 'HTTP responses', 'site-internals' ),
+			array(
+				array( __( 'Requests', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['requests'] ?? null ),
+				array( __( '2xx successful', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['2xx'] ?? null ),
+				array( __( '3xx redirects', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['3xx'] ?? null ),
+				array( __( '4xx client errors', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['4xx'] ?? null ),
+				array( __( '5xx server errors', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['5xx'] ?? null ),
+				array( __( 'Server error rate', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['error_rate'] ?? null ),
+			),
+		);
+		$views[5][2][] = array(
+			__( 'Client and server errors', 'site-internals' ),
+			array(
+				array( __( '404 missing', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['404'] ?? null ),
+				array( __( '403 forbidden', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['403'] ?? null ),
+				array( __( '429 rate limited', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['429'] ?? null ),
+				array( __( '500 internal error', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['500'] ?? null ),
+				array( __( '502 bad gateway', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['502'] ?? null ),
+				array( __( '503 unavailable', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['503'] ?? null ),
+				array( __( '504 timeout', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['504'] ?? null ),
+				array( __( 'Response bytes', 'site-internals' ), __( 'Site access log', 'site-internals' ), isset( $data['bytes'] ) ? $data['bytes'] . ' B' : null ),
+			),
+		);
+		$views[5][2][] = array(
+			__( 'Request duration', 'site-internals' ),
+			array(
+				array( __( 'Mean duration', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['mean_ms'] ) ? $data['mean_ms'] . ' ms' : null ),
+				array( __( 'Median duration', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['median_ms'] ) ? $data['median_ms'] . ' ms' : null ),
+				array( __( '95th percentile', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['p95_ms'] ) ? $data['p95_ms'] . ' ms' : null ),
+				array( __( '99th percentile', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['p99_ms'] ) ? $data['p99_ms'] . ' ms' : null ),
+				array( __( 'Slow requests over 1 s', 'site-internals' ), __( 'Timed site log', 'site-internals' ), $data['slow'] ?? null ),
+			),
+		);
+		$views[6][2][] = array(
+			__( 'Cache outcomes', 'site-internals' ),
+			array(
+				array( __( 'Cache hits', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['hits'] ?? null ),
+				array( __( 'Cache misses', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['misses'] ?? null ),
+				array( __( 'Bypassed', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['bypass'] ?? null ),
+				array( __( 'Hit ratio · hits and misses', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['hit_ratio'] ?? null ),
+			),
+		);
+		$views[6][2][] = array(
+			__( 'Site errors', 'site-internals' ),
+			array(
+				array( __( 'Critical events', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['critical'] ?? null ),
+				array( __( 'Errors', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['errors'] ?? null ),
+				array( __( 'Warnings', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['warnings'] ?? null ),
+				array( __( 'Permission errors', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['permission'] ?? null ),
+				array( __( 'Timeout events', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['timeouts'] ?? null ),
+			),
+		);
+		return $views;
+	}
+
+	/** Print one of the local line icons. */
+	private static function icon( int $index ): void {
+		$paths = array(
+			'M2 12h5l3-8 5 16 3-8h4',
+			'M3 4h18v6H3zM3 14h18v6H3zM6 7h1m-1 10h1',
+			'M4 19a9 9 0 1 1 16 0M12 14l5-6',
+			'M12 2l9 4v6q0 6-9 10Q3 18 3 12V6zM8 12l3 3 5-6',
+			'M3 3v18h18M6 16l5-6 4 3 6-8',
+			'M9 2h6v6H9zM3 16h6v6H3zM15 16h6v6h-6zM12 8v4M6 16v-4h12v4',
+			'M4 6q8-6 16 0v12q-8 6-16 0zM4 6q8 6 16 0M4 12q8 6 16 0',
+			'M12 3L2 21h20zM12 9v5m0 3v1',
+		);
+		echo '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="' . esc_attr( $paths[ $index ] ) . '"/></svg>';
+	}
+
+	/** Keep real zero values. */
+	private static function partition( array $rows ): array {
+		$available = array();
+		$missing   = array();
+		foreach ( $rows as $row ) {
+			if ( null === $row[2] ) {
+				$missing[] = $row;
+			} else {
+				$available[] = $row;
+			}
+		}
+		return array( $available, $missing );
+	}
+
+	/** Print missing sources only on demand. */
+	private static function missing( array $rows ): void {
+		if ( ! $rows ) {
+			return;
+		}
+		echo '<details class="missing"><summary>';
+		/* translators: %d is the count of unavailable readings. */
+		echo esc_html( sprintf( __( 'Unavailable readings (%d)', 'site-internals' ), count( $rows ) ) );
+		echo '</summary>';
+		foreach ( $rows as $row ) {
+			echo '<p class="ws-bar">' . esc_html( $row[0] ) . '<small>' . esc_html( $row[1] ) . ' · ' . esc_html__( 'Not exposed', 'site-internals' ) . '</small></p>';
+		}
+		echo '</details>';
+	}
+
+	/** Render a summary strip or a grid of details. */
+	private static function cards( array $rows, bool $summary = false ): void {
+		if ( ! $rows ) {
+			return;
+		}
+		echo $summary ? '<div class="ws-grid">' : '<div class="cards">';
+		foreach ( $rows as $row ) {
+			echo $summary ? '<div class="kpi"><label>' : '<div class="reading"><span>';
+			echo esc_html( $row[0] );
+			echo $summary ? '</label>' : '</span>';
+			echo '<b>' . esc_html( $row[2] ) . '</b>';
+			echo $summary ? '<small>' : '<em>';
+			echo esc_html( $row[1] );
+			echo $summary ? '</small></div>' : '</em></div>';
+		}
+		echo '</div>';
+	}
+
+	/** Label each meter with its measurement and denominator. */
+	private static function meter( string $label, float $percent ): void {
+		echo '<div class="chart"><small>' . esc_html( $label ) . ' · ' . esc_html( round( $percent, 1 ) ) . '%</small><div class="track"><meter aria-label="' . esc_attr( $label ) . '" max="100" value="' . esc_attr( $percent ) . '"></meter></div></div>';
+	}
+
+	/** Render the page only if the owning module and administrator allow it. */
+	public static function render(): void {
+		if ( ! ModuleAccess::allows( 'view', 'web_server' ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'view_site_health_checks' ) || ( is_multisite() && ! is_super_admin() ) ) {
+			esc_html_e( 'Web server information is restricted.', 'site-internals' );
+			return;
+		}
+		require_once dirname( __DIR__ ) . '/Diagnostics/class-webserver.php';
+		list( $family, $data, $modules, $series ) = Collector::snapshot();
+		$views = self::catalogue( $family, $data );
+		$icons = array( 2, 1, 3, 4, 5, 0, 6 );
+		$hints = array( null, 'unknown' === $family ? null : \UIBMS\WPInternals\Support\ServerDetection::label(), $data['SSL_PROTOCOL'] ?? null, isset( $data['rate'] ) ? $data['rate'] . ' req/s' : null, $data['busy_share'] ?? null, $data['error_rate'] ?? null, $data['hit_ratio'] ?? null );
+		foreach ( array_slice( $views, 1, null, true ) as $id => $view ) {
+			$flat = array_merge( ...array_column( $view[2], 1 ) );
+			$views[0][2][] = array( $view[0], $flat, $id );
+		}
+		foreach ( $views as $id => $view ) {
+			$flat = array_merge( ...array_column( $view[2], 1 ) );
+			list( $shown ) = self::partition( $flat );
+			$counts[ $id ] = count( $shown ) . ' / ' . count( $flat );
+		}
+		?>
+		<section id="wpi-web-server">
+			<div class="box ws-bar hero">
+				<div class="ws-title"><?php self::icon( 1 ); ?><div><h2><?php esc_html_e( 'Web Server', 'site-internals' ); ?></h2><small><?php esc_html_e( 'Explore server capabilities, workload and site traffic.', 'site-internals' ); ?></small></div></div>
+				<div class="tools"><button type="button" class="ws-primary" data-ws-toggle data-expand="<?php esc_attr_e( 'Expand all', 'site-internals' ); ?>" data-collapse="<?php esc_attr_e( 'Collapse all', 'site-internals' ); ?>"><?php esc_html_e( 'Expand all', 'site-internals' ); ?></button></div>
+			</div>
+			<div class="workspace">
+				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '7 VIEWS', 'site-internals' ); ?></span></div>
+					<?php foreach ( $views as $id => $view ) : ?>
+						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php if ( ! $id ) { echo 'aria-current="page"'; } ?>>
+							<?php self::icon( $icons[ $id ] ); ?>
+							<span><b><?php echo esc_html( $view[0] ); ?></b><small><?php echo esc_html( $view[1] ); ?></small></span><em><?php echo esc_html( substr( $hints[ $id ] ?? $counts[ $id ], 0, 16 ) ); ?></em>
+						</button>
+					<?php endforeach; ?>
+				</aside>
+				<div><select class="mobile" aria-label="<?php esc_attr_e( 'Category', 'site-internals' ); ?>">
+					<?php foreach ( $views as $id => $view ) : ?>
+						<option value="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $view[0] ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<?php foreach ( $views as $id => $view ) :
+					$flat = array_merge( ...array_column( $view[2], 1 ) );
+					list( $shown, $unavailable ) = self::partition( $flat );
+					$scope = $id < 3 ? __( 'Current request', 'site-internals' ) : ( $id < 5 ? __( 'Server-wide', 'site-internals' ) : __( 'This site · last 15 min', 'site-internals' ) );
+					if ( ! $id ) {
+						$scope = __( 'Available sources', 'site-internals' );
+						list( $shown ) = self::partition( array_merge( array_slice( $flat, 0, 2 ), array_slice( $flat, 6, 2 ), array_slice( $flat, 2, 4 ), array_slice( $flat, 8 ) ) );
+					}
+					?>
+					<div class="ws-pane" data-ws-pane="<?php echo esc_attr( $id ); ?>" <?php if ( $id ) { echo 'hidden'; } ?>>
+						<div class="box ws-bar pane"><div class="ws-title"><?php self::icon( $icons[ $id ] ); ?><div><h3><?php echo esc_html( $view[0] ); ?></h3><small><?php echo esc_html( $view[1] . ' · ' . $counts[ $id ] . ' ' . __( 'readings available', 'site-internals' ) ); ?></small></div></div><em><?php echo esc_html( $scope ); ?></em></div>
+						<?php
+						self::cards( array_slice( $shown, 0, 4 ), true );
+						$panels = array();
+						$hidden = array();
+						foreach ( $view[2] as $group ) {
+							list( $values, $missing ) = self::partition( $group[1] );
+							if ( $values ) {
+								$panels[] = array( $group, $values, $missing );
+							} else {
+								$hidden = array_merge( $hidden, $missing );
+							}
+						}
+						$pair = ( 1 === $id || 2 === $id ) && count( $panels ) >= 2;
+						foreach ( $panels as $index => list( $group, $values, $missing ) ) {
+							if ( $pair && 0 === $index ) {
+								echo '<div class="two">';
+							}
+							$open = $pair && $index < 2;
+							echo $open ? '<details class="entry" open>' : '<details class="entry">';
+							echo '<summary>';
+							self::icon( $icons[ $group[2] ?? $id ] );
+							echo esc_html( $group[0] ) . '<span class="ws-chips">';
+							if ( ! $id ) {
+								$target = $group[2];
+								echo '<em>' . esc_html( $hints[ $target ] ?? $views[ $target ][1] ) . '</em><em>' . esc_html( $counts[ $target ] ) . '</em>';
+							} else {
+								foreach ( array_slice( $values, 0, 2 ) as $row ) {
+									echo '<em>' . esc_html( $row[0] . ': ' . $row[2] ) . '</em>';
+								}
+							}
+							echo '</span></summary>';
+							if ( ! $id ) {
+								self::meter( __( 'Reading availability', 'site-internals' ), 100 * count( $values ) / count( $group[1] ) );
+								echo '<button type="button" data-ws-go="' . esc_attr( $target ) . '">' . esc_html__( 'View category →', 'site-internals' ) . '</button>';
+							} elseif ( 3 === $id && 0 === $index && $series ) {
+								echo '<div class="chart">' . esc_html__( 'Requests per second · recent minute averages', 'site-internals' ) . '<div class="hist">';
+								foreach ( $series as $rate ) {
+									echo '<i title="' . esc_attr( $rate ) . '" style="height:' . esc_attr( round( 100 * $rate / max( 1, max( $series ) ) ) ) . '%"></i>';
+								}
+								echo '</div></div>';
+							}
+							if ( 5 === $id && $group === $view[2][0] && isset( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'] ) ) {
+								$parts = array( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'] );
+								$sum   = array_sum( $parts );
+								if ( $sum > 0 ) {
+									echo '<div class="chart"><div class="track" aria-hidden="true">';
+									foreach ( $parts as $part ) {
+										echo '<i style="width:' . esc_attr( round( 100 * $part / $sum, 3 ) ) . '%"></i>';
+									}
+									echo '</div></div>';
+								}
+							}
+							foreach ( $values as $row ) {
+								if ( $id && is_string( $row[2] ) && preg_match( '/^([0-9.]+)%$/D', $row[2], $matches ) ) {
+									self::meter( $row[0], (float) $matches[1] );
+								}
+							}
+							self::cards( $id ? $values : array_slice( $values, 0, 4 ) );
+							if ( 1 === $id && $modules && $group === $view[2][2] ) {
+								echo '<div class="mod">';
+								foreach ( $modules as $module ) {
+									echo '<em>' . esc_html( $module ) . '</em>';
+								}
+								echo '</div>';
+							}
+							if ( $id ) {
+								self::missing( $missing );
+							}
+							echo '</details>';
+							if ( $pair && 1 === $index ) {
+								echo '</div>';
+							}
+						}
+						self::missing( $id ? $hidden : $unavailable );
+						?>
+						<div class="ws-flex note"><?php self::icon( 3 ); ?><?php if ( 3 === $id || 4 === $id ) {
+							esc_html_e( 'Server-wide readings may include other sites. A permitted status source is required.', 'site-internals' );
+						} elseif ( $id >= 5 ) {
+							esc_html_e( 'Only site-specific log aggregates are shown. Missing values are not zero.', 'site-internals' );
+						} else {
+							esc_html_e( 'Missing readings indicate limited visibility. They do not imply a fault.', 'site-internals' );
+						} ?></div>
+					</div>
+				<?php endforeach; ?>
+				</div>
+			</div>
+		</section>
+		<?php
+	}
+}

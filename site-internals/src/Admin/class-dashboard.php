@@ -59,6 +59,7 @@ final class Dashboard {
 			case 'site_info':
 				echo '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>';
 				break;
+			case 'web_server':
 			case 'infrastructure':
 				echo '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>';
 				break;
@@ -1076,6 +1077,7 @@ endif;
 			'frontend'       => __( 'Frontend', 'site-internals' ),
 			'database'       => $modules['database']['title'],
 			'runtime'        => $modules['runtime']['title'],
+			'web_server'     => __( 'Web Server', 'site-internals' ),
 			'infrastructure' => __( 'Infrastructure', 'site-internals' ),
 			'health'         => __( 'Site Health', 'site-internals' ),
 			'findings'       => __( 'Findings', 'site-internals' ),
@@ -1086,7 +1088,7 @@ endif;
 		$navigation_groups = array(
 			'overview'       => array( 'site_info' ),
 			'core'           => array( 'optimization', 'security', 'plugins', 'frontend' ),
-			'infrastructure' => array( 'runtime', 'database' ),
+			'infrastructure' => array( 'web_server', 'runtime', 'database' ),
 			'health'         => array( 'findings', 'report' ),
 			'settings'       => array( 'about' ),
 		);
@@ -1252,6 +1254,9 @@ endif;
 					SiteInformation::render();
 					?>
 					<?php
+				elseif ( 'web_server' === $active ) :
+					require_once __DIR__ . '/class-webserver.php';
+					WebServer::render();
 				elseif ( 'infrastructure' === $active ) :
 					require_once __DIR__ . '/class-infrastructure.php';
 					Infrastructure::render();

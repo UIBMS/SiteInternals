@@ -44,6 +44,10 @@ final class ScreenAssets {
 		require_once __DIR__ . '/class-moduleaccess.php';
 		$available = \UIBMS\WPInternals\Modules\State::availability();
 		$previous  = 'wp-internals-admin';
+		if ( 'web_server' === RequestInput::get( 'wpi_view' ) && 'available' === $available['infrastructure'] ) {
+			wp_enqueue_script( 'wp-internals-web-server', plugins_url( 'assets/js/web-server.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
+			wp_enqueue_style( 'wp-internals-web-server', plugins_url( 'assets/css/web-server.css', $plugin_file ), array( $previous ), Menu::VERSION );
+		}
 		if ( 'available' === $available['inspector'] ) {
 			wp_enqueue_style( 'wp-internals-quality-grade', plugins_url( 'assets/css/quality-grade.css', $plugin_file ), array( $previous ), Menu::VERSION );
 			$previous = 'wp-internals-quality-grade';
@@ -172,7 +176,7 @@ final class ScreenAssets {
 	public static function fragment( string $plugin_file ): array {
 		$messages = array();
 		self::enqueue( $plugin_file, $messages );
-		$styles  = array( 'quality-grade', 'plugins-redesign', 'security-redesign', 'optimization-redesign', 'core-redesign', 'frontend-redesign', 'database-redesign' );
+		$styles  = array( 'web-server', 'quality-grade', 'plugins-redesign', 'security-redesign', 'optimization-redesign', 'core-redesign', 'frontend-redesign', 'database-redesign' );
 		$scripts = array( 'plugins-page', 'security-page', 'optimization-page', 'core-page', 'plugin-inspector', 'database-page' );
 		return array(
 			'styles'   => array_values(
