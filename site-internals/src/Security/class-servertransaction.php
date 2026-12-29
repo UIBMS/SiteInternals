@@ -27,9 +27,15 @@ final class ServerTransaction {
 	 * The existing writer determines its own availability. Hosts without a
 	 * supported writer stay observation-only, regardless of probe results.
 	 *
+	 * @param array $state Existing site ownership.
 	 * @return ServerIntegration
 	 */
-	public static function integration(): ServerIntegration {
+	public static function integration( array $state = array() ): ServerIntegration {
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		if ( 'nginx' === ( $state['provider'] ?? '' ) || 'nginx' === \UIBMS\WPInternals\Support\ServerDetection::current() ) {
+			require_once __DIR__ . '/class-nginxintegration.php';
+			return new NginxIntegration();
+		}
 		require_once __DIR__ . '/class-htaccessintegration.php';
 		return new HtaccessIntegration();
 	}

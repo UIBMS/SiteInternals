@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.222
+Stable tag: 0.0.223
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,8 @@ Optional collection, schedules and email notifications require separate opt-in. 
 == WordPress Security ==
 
 All Site Internals hardening rules are off by default and limited to single-site WordPress. Changes are saved individually and can be reverted. No wp-config.php edits are required. The optional legacy emergency bypass remains supported for WordPress runtime only. Restore defaults removes the plugin's exact managed server-rule block. Normal deactivation removes that block; filesystem-only deactivation may require removing that exact block using a hosting file manager. Keep independent administrator access and backups.
+
+On Nginx, Site Internals verifies each activation using anonymous requests. It can guard requests routed to WordPress and use X-Accel-Redirect for static assets when supported. Nginx serves the original files. No server configuration or reload is required. Requests served before WordPress runs depend on host enforcement. A blocked sample can reflect an existing host rule. Disabling a control cannot remove host rules.
 
 The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate session before relying on the route. Hiding login URLs is not an authentication boundary.
 
