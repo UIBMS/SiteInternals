@@ -4,6 +4,8 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-29 | v0.0.225 | [Inspector and multisite stabilization](STABLE-0.0.225.md) |
+| 2026-12-29 | v0.0.224 | [Server compatibility and About](SRV-0.0.224.md) |
 | 2026-12-29 | v0.0.215 | [Uploads protection verification and rollback](UPLOADS-0.0.215-2026-12-29.md) |
 | 2026-12-28 | v0.0.214 | [Security controls and code audit, Inspector and navigation checkpoint](AUDIT-0.0.214-2026-12-28.md) |
 | 2026-12-28 | COM-PRO planning | [Proposed Free/Pro packaging and commercial product roadmap](COM-PRO-ROADMAP-2026-12-28.md) |

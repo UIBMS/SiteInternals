@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from [v0.0.224](https://github.com/UIBMS/SiteInternals/tree/v0.0.224) on main.** [PR #480](https://github.com/UIBMS/SiteInternals/pull/480) integrates the owner-tested server compatibility work and About update. See the [baseline handover](handovers/SRV-0.0.224.md).
+**Continue from [v0.0.225](https://github.com/UIBMS/SiteInternals/tree/v0.0.225) on main.** The owner confirmed successful testing on btcy.eu and uibms.com. [PR #482](https://github.com/UIBMS/SiteInternals/pull/482) merged the Inspector and multisite fixes. See the [stable handover](handovers/STABLE-0.0.225.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,12 +16,11 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-The next test build is v0.0.225. Keep v0.0.224 as the stable reference until the new build is accepted.
+**Proposed v0.0.226 — regression test maintenance.** Five of the six previously failing fixtures still fail on PHP 8.4. The Inspector display preference fixture now passes.
 
-1. Fix personal display saves for ordinary site administrators on multisite. Subdirectory and subdomain tests both returned an invalid-preferences notice and retained the default page size. Preserve the monitoring restrictions and update the outdated test fixture.
-2. Resolve the PHP 8.5 null-offset deprecation in the Inspector, then verify classification parity on all supported runtimes.
-3. Review the Findings tab count, active score sorting, syntax label and singular file wording after a new scan. Keep the saved grade, report and work cleanup checks in the regression pass.
-4. Address the standards backlog and legacy harness paths in focused changes. Keep this checkpoint available for comparison.
+1. Restore the module bootstrap in the cache, history and report preference tests. Verify the diagnostic option reads and Overview asset budget against current behavior before changing assertions.
+2. Update obsolete package paths in active browser and shell checks. Preserve historical references and the WordPress route slug.
+3. Rerun the broader suite across PHP 7.4, 8.3, 8.4 and 8.5. Track coding standards and outstanding native host coverage separately.
 
 ## Scope and acceptance
 
