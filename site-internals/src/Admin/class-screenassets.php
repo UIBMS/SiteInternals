@@ -71,6 +71,9 @@ final class ScreenAssets {
 		if ( 'available' === $available['database'] ) {
 			wp_enqueue_style( 'wp-internals-database-redesign', plugins_url( 'assets/css/database-redesign.css', $plugin_file ), array( $previous ), Menu::VERSION );
 		}
+		// About can be entered through AJAX from any Site Internals screen.
+		wp_enqueue_style( 'site-internals-about', plugins_url( 'assets/css/about.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
+		wp_enqueue_script( 'site-internals-about', plugins_url( 'assets/js/about.js', $plugin_file ), array(), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-navigation', plugins_url( 'assets/js/navigation.js', $plugin_file ), array(), Menu::VERSION, true );
 		if ( 'available' === $available['database'] ) {
 			wp_enqueue_script( 'wp-internals-database-page', plugins_url( 'assets/js/database-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );

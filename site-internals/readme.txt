@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.221
+Stable tag: 0.0.222
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,6 +50,8 @@ For virtual static assets and files/directory controls, the plugin supports a st
 Directory indexes, common executable upload requests and a bounded set of sensitive filenames are checked with synthetic non-secret probes, not a comprehensive server audit. Unsupported hosts (including Nginx-only or OpenLiteSpeed) and unwritable layouts remain restricted. Prior constant-only alias/login-limit settings require native configuration before enforcement can resume. Existing unrelated security settings are retained. The Full Site Report exports settings and managed-rule presence, not proof of enforcement, and omits private routes and client identifiers.
 
 == External services ==
+
+The optional contribution links at the bottom of About open Stripe Checkout in a new tab. Stripe handles one-time contributions and monthly subscriptions. The plugin does not load Stripe scripts or send diagnostic data to Stripe. See https://stripe.com/legal and https://stripe.com/privacy.
 
 The following services are used only by the relevant authorized diagnostic, security configuration or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
 
