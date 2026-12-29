@@ -9,6 +9,7 @@ namespace UIBMS\WPInternals\Admin;
 
 use UIBMS\WPInternals\Security\Policy;
 use UIBMS\WPInternals\Security\ServerCapabilities;
+use UIBMS\WPInternals\Security\ServerIntegration;
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
 
@@ -17,6 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
+
+$ownership_labels = array(
+	ServerIntegration::ABSENT      => Policy::has_server_block( $state ) ? __( 'Managed rules missing', 'site-internals' ) : __( 'No managed rules', 'site-internals' ),
+	ServerIntegration::MATCHED     => __( 'Managed rules match saved settings', 'site-internals' ),
+	ServerIntegration::CHANGED     => __( 'Managed rules differ from saved settings', 'site-internals' ),
+	ServerIntegration::AMBIGUOUS   => __( 'Conflicting rule markers. Changes are blocked.', 'site-internals' ),
+	ServerIntegration::UNAVAILABLE => __( 'Checks only. Rule management is unavailable on this installation.', 'site-internals' ),
+);
 
 $check_id = RequestInput::get( 'wpi_srv_check', '' );
 $check_id = is_string( $check_id ) ? $check_id : '';
@@ -112,6 +121,7 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 		?>
 		<button class="wpi-s-btn" type="submit" <?php disabled( Policy::bypass() ); ?>><?php esc_html_e( 'Check capabilities', 'site-internals' ); ?></button>
 		<div>
+			<p><b><?php esc_html_e( 'Rule management', 'site-internals' ); ?></b> · <?php echo esc_html( $ownership_labels[ $ownership ] ?? $ownership_labels[ ServerIntegration::UNAVAILABLE ] ); ?></p>
 			<?php if ( $checks ) : ?>
 				<p role="status"><?php esc_html_e( 'These samples reflect this check only. A host or proxy may block a sample independently of Site Internals. Results expire after five minutes.', 'site-internals' ); ?></p>
 			<?php endif; ?>

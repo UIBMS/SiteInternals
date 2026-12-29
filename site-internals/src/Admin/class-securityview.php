@@ -17,7 +17,9 @@ require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Security\ClientAddress;
 use UIBMS\WPInternals\Security\Policy;
 use UIBMS\WPInternals\Security\ServerCapabilities;
+use UIBMS\WPInternals\Security\ServerIntegration;
 use UIBMS\WPInternals\Security\ServerRules;
+use UIBMS\WPInternals\Security\ServerTransaction;
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
 
@@ -247,10 +249,12 @@ final class SecurityView {
 	 * @param callable $icon Icon.
 	 */
 	public static function render( callable $icon ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Retain the existing public render callback signature for backwards compatibility.
+		require_once dirname( __DIR__ ) . '/Security/class-servertransaction.php';
 		$allowed        = Policy::allowed();
 		$state          = $allowed ? Policy::confirmed() : Policy::blank();
 		$valid          = $allowed && Policy::valid( $state );
-		$intact         = $allowed && ServerRules::matches( $state );
+		$ownership      = $allowed ? ServerTransaction::integration()->ownership( $state ) : ServerIntegration::UNAVAILABLE;
+		$intact         = $allowed && ( ! Policy::has_server_block( $state ) || ServerIntegration::MATCHED === $ownership );
 		$configured     = count( $state['rules'] );
 		$total_controls = count( Policy::IDS );
 		$enabled        = 0;
