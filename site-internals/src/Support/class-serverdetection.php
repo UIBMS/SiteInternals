@@ -48,6 +48,12 @@ final class ServerDetection {
 		return array_key_first( $found ) ?? 'unknown';
 	}
 
+	/** Identify a single family eligible for verified WordPress guards. */
+	public static function routed(): string {
+		$family = self::current();
+		return in_array( $family, array( 'nginx', 'angie', 'openlitespeed', 'lighttpd', 'iis' ), true ) ? $family : '';
+	}
+
 	/**
 	 * Preserve explicit backend names on proxied installations. Do not select
 	 * a writer from a forwarding header, PHP interface or cache product.
@@ -70,6 +76,8 @@ final class ServerDetection {
 	private static function products( string $software ): array {
 		$found = array();
 		if ( strlen( $software ) <= 512 && ! preg_match( '/[\x00-\x1f\x7f]/', $software ) ) {
+			// The Open edition can also expose its version before the edition.
+			$software = preg_replace( '~\blitespeed/[0-9.]+ +open\b~i', 'OpenLiteSpeed', $software );
 			// Match whole product names, including the spaced Open LiteSpeed form.
 			$pattern = '~(?:^|[ (;,])(open[ -]?litespeed|litespeed(?! cache\b)|apache(?! tomcat\b)|nginx|angie|microsoft-iis|iis|lighttpd)(?=$|[/ );,])~i';
 			if ( preg_match_all( $pattern, $software, $matches ) ) {

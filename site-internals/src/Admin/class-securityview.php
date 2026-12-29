@@ -165,10 +165,10 @@ final class SecurityView {
 			if ( 'available' !== $status ) {
 				return self::server_message( $status );
 			}
-			if ( 'nginx' === ServerCapabilities::route_host() ) {
+			if ( '' !== ServerCapabilities::route_host() ) {
 				return isset( Policy::ALIASES[ $id ] )
 					? __( 'Nginx serves the original static file through an internal redirect. Activation checks both URLs.', 'site-internals' )
-					: __( 'Guards requests reaching WordPress. Requests handled earlier depend on Nginx or the proxy. A blocked sample may reflect an existing host rule.', 'site-internals' );
+					: __( 'Guards requests reaching WordPress. Requests handled earlier depend on the server or proxy. A blocked sample may reflect an existing host rule.', 'site-internals' );
 			}
 			if ( isset( Policy::ALIASES[ $id ] ) ) {
 				if ( in_array( $id, $state['managed'], true ) ) {
@@ -222,7 +222,7 @@ final class SecurityView {
 	private static function enforcement_badge( string $id, array $state, bool $on, bool $active, bool $server ): array {
 		if ( $server ) {
 			if ( $on && $active ) {
-				if ( 'nginx' === ( $state['provider'] ?? '' ) && in_array( $id, Policy::HOST, true ) ) {
+				if ( isset( $state['provider'] ) && in_array( $id, Policy::HOST, true ) ) {
 					return array( __( 'WordPress guard', 'site-internals' ), 'live' );
 				}
 				return array( __( 'Verified', 'site-internals' ), 'live' );

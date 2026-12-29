@@ -209,8 +209,8 @@ final class Policy {
 			'plugin_path_format' => ( $raw['plugin_path_format'] ?? null ) === '1' ? '1' : '0',
 			'alias_path_staged'  => $staged,
 		);
-		if ( 'nginx' === ( $raw['provider'] ?? '' ) && self::has_server_block( $normalized ) ) {
-			$normalized['provider'] = 'nginx';
+		if ( in_array( $raw['provider'] ?? '', array( 'nginx', 'openlitespeed', 'lighttpd', 'iis', 'angie' ), true ) && self::has_server_block( $normalized ) ) {
+			$normalized['provider'] = $raw['provider'];
 		}
 		return $normalized;
 	}
@@ -764,10 +764,10 @@ final class Policy {
 	private static function commit_server_state( array $old, array &$next, string $id, bool $enable ): string {
 		require_once __DIR__ . '/class-servertransaction.php';
 		$integration = ServerTransaction::integration( $old );
-		if ( $integration instanceof NginxIntegration ) {
+		if ( $integration instanceof RoutedIntegration ) {
 			unset( $next['provider'] );
 			if ( self::has_server_block( $next ) ) {
-				$next['provider'] = 'nginx';
+				$next['provider'] = $old['provider'] ?? \UIBMS\WPInternals\Support\ServerDetection::routed();
 			}
 		}
 		return ServerTransaction::run(

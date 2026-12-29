@@ -32,9 +32,9 @@ final class ServerTransaction {
 	 */
 	public static function integration( array $state = array() ): ServerIntegration {
 		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
-		if ( 'nginx' === ( $state['provider'] ?? '' ) || 'nginx' === \UIBMS\WPInternals\Support\ServerDetection::current() ) {
-			require_once __DIR__ . '/class-nginxintegration.php';
-			return new NginxIntegration();
+		if ( isset( $state['provider'] ) || '' !== \UIBMS\WPInternals\Support\ServerDetection::routed() ) {
+			require_once __DIR__ . '/class-routedintegration.php';
+			return new RoutedIntegration();
 		}
 		require_once __DIR__ . '/class-htaccessintegration.php';
 		return new HtaccessIntegration();
