@@ -111,8 +111,11 @@ final class Runtime {
 			self::$aliases = array_intersect_key( Policy::aliases( $state ), $rules );
 			require_once __DIR__ . '/class-serverrules.php';
 			if ( ( self::$aliases || $state['plugin_paths'] ) && ServerRules::present( $state, false ) ) {
-				foreach ( array( 'content_url', 'plugins_url', 'includes_url', 'script_loader_src', 'style_loader_src', 'wp_get_attachment_url' ) as $hook ) {
+				foreach ( array( 'content_url', 'plugins_url', 'includes_url', 'script_loader_src', 'style_loader_src', 'wp_get_attachment_url', 'theme_file_uri', 'parent_theme_file_uri', 'stylesheet_uri' ) as $hook ) {
 					add_filter( $hook, array( self::class, 'asset_url' ), 100 );
+				}
+				if ( isset( self::$aliases['uploads'] ) ) {
+					add_filter( 'wp_get_attachment_image_src', array( self::class, 'image_source' ), 100 );
 				}
 				add_filter( 'wp_calculate_image_srcset', array( self::class, 'srcset' ), 100 );
 			}
@@ -269,7 +272,11 @@ final class Runtime {
 			return $url;
 		}
 		$base = rtrim( (string) get_option( 'home' ), '/' );
-		if ( strpos( $url, $base . '/' ) !== 0 ) {
+		// Root-relative loader URLs stay relative. Never interpret a network
+		// path reference as a local asset.
+		if ( 0 === strpos( $url, '/' ) && 0 !== strpos( $url, '//' ) ) {
+			$base = '';
+		} elseif ( strpos( $url, $base . '/' ) !== 0 ) {
 			return $url;
 		}
 		$path = wp_parse_url( $url, PHP_URL_PATH );
@@ -297,6 +304,19 @@ final class Runtime {
 		}
 		return $url;
 	}
+	/**
+	 * Map the final image URL after WordPress has selected an intermediate size.
+	 *
+	 * @param mixed $image Image tuple or false.
+	 * @return mixed
+	 */
+	public static function image_source( $image ) {
+		if ( is_array( $image ) && isset( $image[0] ) ) {
+			$image[0] = self::asset_url( $image[0] );
+		}
+		return $image;
+	}
+
 	/**
 	 * Srcset.
 	 *

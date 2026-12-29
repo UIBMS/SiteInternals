@@ -1,0 +1,242 @@
+<?php
+/**
+ * WordPress-routed guards and Nginx internal static delivery.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Security;
+
+use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+require_once __DIR__ . '/interface-serverintegration.php';
+require_once __DIR__ . '/class-serverrules.php';
+require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+
+/** No global server edits. The verified site policy owns the complete mapping. */
+final class RoutedIntegration implements ServerIntegration {
+
+	/** Require an explicit server identity and the canonical single-site layout. */
+	public static function supported(): bool {
+		$document = RequestInput::server( 'DOCUMENT_ROOT', '' );
+		$root     = realpath( ABSPATH );
+		return '' !== ServerDetection::routed() && Policy::root_layout() && Policy::https()
+			&& get_option( 'permalink_structure' ) && is_string( $document ) && '' !== $document
+			&& false !== $root && realpath( $document ) === $root && ! is_link( rtrim( ABSPATH, '/' ) );
+	}
+
+	/**
+	 * Never adopt another provider's settings.
+	 *
+	 * @param array $state Security policy.
+	 * @return string
+	 */
+	public function ownership( array $state ): string {
+		if ( ! Policy::has_server_block( $state ) ) {
+			return self::ABSENT;
+		}
+		if ( ! isset( $state['provider'] ) ) {
+			return self::UNAVAILABLE;
+		}
+		return self::supported() && ServerDetection::current() === $state['provider'] ? self::MATCHED : self::CHANGED;
+	}
+
+	/**
+	 * Test a draft before committing it to public traffic.
+	 *
+	 * @param array  $old    Previous state.
+	 * @param array  $next   Proposed state.
+	 * @param string $id     Control identifier.
+	 * @param bool   $enable Whether activating.
+	 * @return string
+	 */
+	public function apply( array $old, array $next, string $id, bool $enable ): string {
+		if ( ! in_array( $id, Policy::HOST, true ) && '' !== $id && 'nginx' !== ServerDetection::current() && Policy::has_server_block( $next ) ) {
+			return 'restricted';
+		}
+		if ( Policy::has_server_block( $next ) && self::MATCHED !== $this->ownership( $next ) ) {
+			return 'restricted';
+		}
+		return $enable ? ServerRules::verify_routed( $id, $next ) : 'saved';
+	}
+
+	/**
+	 * The transaction confirms the exact stored option on write.
+	 *
+	 * @param array $state Proposed policy.
+	 * @return bool
+	 */
+	public function verify( array $state ): bool {
+		return ! Policy::has_server_block( $state ) || ( self::supported() && self::MATCHED === $this->ownership( $state ) );
+	}
+
+	/** No external configuration to finalize. */
+	public function commit(): void {}
+
+	/** The transaction restores the option. Preview requests have no persistent effect. */
+	public function rollback(): bool {
+		return true;
+	}
+
+	/**
+	 * Authorize just the exact synthetic request for the current minute.
+	 *
+	 * @param string $relative Inert sample path and existing query.
+	 * @param string $id       Candidate identifier.
+	 * @return string
+	 */
+	public static function preview( string $relative, string $id ): string {
+		$path  = '/' . explode( '?', $relative )[0];
+		$proof = wp_hash( 'wpi-preview|' . (int) floor( time() / 60 ) . '|' . $id . '|' . $path );
+		return $relative . ( false === strpos( $relative, '?' ) ? '?' : '&' ) . 'wpi_preview=' . rawurlencode( $id ) . '&wpi_proof=' . $proof;
+	}
+
+	/**
+	 * Only enable an already prepared mapping, for one signed request.
+	 *
+	 * @param array  $state Current site policy.
+	 * @param string $path Exact request path.
+	 * @return array
+	 */
+	private static function candidate( array $state, string $path ): array {
+		$id    = RequestInput::get( 'wpi_preview', '' );
+		$proof = RequestInput::get( 'wpi_proof', '' );
+		if ( ! is_string( $id ) || ! is_string( $proof ) || '' === $id || strlen( $id ) > 90 ) {
+			return $state;
+		}
+		$now = (int) floor( time() / 60 );
+		foreach ( array( $now, $now - 1 ) as $minute ) {
+			if ( ! hash_equals( wp_hash( 'wpi-preview|' . $minute . '|' . $id . '|' . $path ), $proof ) ) {
+				continue;
+			}
+			if ( in_array( $id, Policy::HOST, true ) || in_array( $id, $state['alias_path_staged'], true ) ) {
+				$state['managed'][]    = $id;
+				$state['rules'][ $id ] = '1';
+			} elseif ( 0 === strpos( $id, 'plugin:' ) ) {
+				$folder = substr( $id, 7 );
+				if ( isset( $state['plugin_path_drafts'][ $folder ] ) ) {
+					$state['plugin_paths'][ $folder ] = $state['plugin_path_drafts'][ $folder ];
+				}
+			}
+			$state['context'] = Policy::context();
+			break;
+		}
+		return $state;
+	}
+
+	/**
+	 * Resolve only existing, canonical static assets. No PHP file reads or proxy.
+	 *
+	 * @param string $path  Absolute URI path.
+	 * @param array  $state Validated policy.
+	 * @return string
+	 */
+	public static function target( string $path, array $state ): string {
+		$parts = explode( '/', ltrim( $path, '/' ), 2 );
+		if ( count( $parts ) !== 2 || ! Policy::slug( $parts[0] ) ) {
+			return '';
+		}
+		list( $slug, $tail ) = $parts;
+		$source              = '';
+		foreach ( $state['plugin_paths'] as $folder => $entry ) {
+			if ( $slug === $entry['path'] ) {
+				$source = 'wp-content/plugins/' . $folder;
+				break;
+			}
+		}
+		if ( '' === $source ) {
+			$id = array_search( $slug, $state['paths'], true );
+			if ( ! isset( Policy::ALIASES[ $id ], $state['rules'][ $id ] ) || ! in_array( $id, $state['managed'], true ) ) {
+				return '';
+			}
+			if ( 'content' === $id && preg_match( '~^(plugins|themes|uploads)/~i', $tail ) ) {
+				return '';
+			}
+			$source = Policy::ALIASES[ $id ];
+		}
+		if ( ! preg_match( '~\A(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*/)*[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)\z~i', $tail )
+			|| preg_match( '~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i', $tail ) ) {
+			return '';
+		}
+		$uri  = '/' . $source . '/' . $tail;
+		$root = realpath( ABSPATH );
+		$file = $root . $uri;
+		return false !== $root && ! file_exists( $root . '/' . $slug ) && ! is_link( $root . '/' . $slug )
+			&& realpath( $file ) === $file && is_file( $file ) && is_readable( $file ) ? $uri : '';
+	}
+
+	/** Run only on an explicit trial or while a verified routed policy is active. */
+	public static function dispatch(): void {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate the exact path separately. Encoded query values must not change the path.
+		$uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		if ( ! is_string( $uri ) || strlen( $uri ) > 8192 || headers_sent() || ! self::supported() || Policy::bypass() ) {
+			return;
+		}
+		$path = explode( '?', $uri )[0];
+		if ( '/' !== substr( $path, 0, 1 ) || '//' === substr( $path, 0, 2 ) ) {
+			return;
+		}
+		$state = Policy::read();
+		if ( Policy::has_server_block( $state ) && ServerDetection::current() !== ( $state['provider'] ?? '' ) ) {
+			return;
+		}
+		$state = self::candidate( $state, $path );
+		if ( ! Policy::valid( $state ) ) {
+			return;
+		}
+		$enabled = array_intersect( $state['managed'], array_keys( $state['rules'] ) );
+		$decoded = rawurldecode( $path );
+		$deny    = in_array( 'upload_execution', $enabled, true ) && preg_match( '~^/wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i', $decoded );
+		$deny    = $deny || ( in_array( 'sensitive_files', $enabled, true ) && preg_match( '~/(?:\.git|\.svn|\.hg|\.env(?:\.[a-z0-9_-]+)*|\.htpasswd|wp-config\.php(?:\.[a-z0-9_-]+)*|wp-config(?:\.[a-z0-9_-]+)*\.(?:bak|old|save|sql|zip|tar|gz)|debug\.log(?:\.[a-z0-9_-]+)*)(?:/|$)~i', $decoded ) );
+		if ( ! $deny && in_array( 'directory_listing', $enabled, true ) && preg_match( '~\A/(?:[a-z0-9_-]+/)+\z~i', $path ) ) {
+			$dir  = realpath( ABSPATH ) . str_replace( '/', DIRECTORY_SEPARATOR, rtrim( $path, '/' ) );
+			$deny = realpath( $dir ) === $dir && is_dir( $dir ) && ! is_file( $dir . '/index.php' ) && ! is_file( $dir . '/index.html' ) && ! is_file( $dir . '/index.htm' );
+		}
+		if ( $deny ) {
+			status_header( 403 );
+			nocache_headers();
+			exit;
+		}
+		if ( 'nginx' !== ServerDetection::current() || ! in_array( RequestInput::server( 'REQUEST_METHOD', '' ), array( 'GET', 'HEAD' ), true ) || is_admin() ) {
+			return;
+		}
+		$target = self::target( $path, $state );
+		if ( '' !== $target ) {
+			// Nginx retains the FastCGI Content-Type across an internal redirect.
+			$types = array(
+				'css'      => 'text/css',
+				'js|mjs'   => 'application/javascript',
+				'png'      => 'image/png',
+				'jpg|jpeg' => 'image/jpeg',
+				'gif'      => 'image/gif',
+				'webp'     => 'image/webp',
+				'avif'     => 'image/avif',
+				'ico'      => 'image/x-icon',
+				'svg'      => 'image/svg+xml',
+				'woff'     => 'font/woff',
+				'woff2'    => 'font/woff2',
+				'ttf'      => 'font/ttf',
+				'otf'      => 'font/otf',
+				'pdf'      => 'application/pdf',
+				'mp4'      => 'video/mp4',
+				'webm'     => 'video/webm',
+				'mp3'      => 'audio/mpeg',
+				'ogg'      => 'audio/ogg',
+				'wav'      => 'audio/wav',
+			);
+			$type  = wp_check_filetype( $target, $types );
+			if ( ! $type['type'] || ! in_array( $type['type'], $types, true ) ) {
+				return;
+			}
+			header( 'Content-Type: ' . $type['type'] );
+			header( 'X-Content-Type-Options: nosniff' );
+			header( 'X-Accel-Redirect: ' . $target );
+			exit;
+		}
+	}
+}

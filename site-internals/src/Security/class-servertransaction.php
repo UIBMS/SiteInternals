@@ -1,0 +1,146 @@
+<?php
+/**
+ * Coordinate verified server changes and security option persistence.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Security;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+require_once __DIR__ . '/interface-serverintegration.php';
+
+/** Run only inside the existing site settings lock after authorization and validation. */
+final class ServerTransaction {
+
+	/**
+	 * Prevent an option hook from starting a second change over a pending one.
+	 *
+	 * @var bool
+	 */
+	private static $running = false;
+
+	/**
+	 * The existing writer determines its own availability. Hosts without a
+	 * supported writer stay observation-only, regardless of probe results.
+	 *
+	 * @param array $state Existing site ownership.
+	 * @return ServerIntegration
+	 */
+	public static function integration( array $state = array() ): ServerIntegration {
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		if ( isset( $state['provider'] ) || '' !== \UIBMS\WPInternals\Support\ServerDetection::routed() ) {
+			require_once __DIR__ . '/class-routedintegration.php';
+			return new RoutedIntegration();
+		}
+		require_once __DIR__ . '/class-htaccessintegration.php';
+		return new HtaccessIntegration();
+	}
+
+	/**
+	 * Retain existing feedback for known failures. Do not expose paths,
+	 * exception messages, response bodies or arbitrary provider strings.
+	 *
+	 * @param string $result Provider response.
+	 * @return string
+	 */
+	private static function failure( string $result ): string {
+		$known = array(
+			'restricted',
+			'drift',
+			'asset_layout',
+			'probe_preflight',
+			'rule_write',
+			'control_unverified',
+			'alias_network',
+			'alias_not_found',
+			'alias_denied',
+			'alias_unverified',
+			'asset_discovery',
+			'asset_original_unverified',
+			'alias_preflight_network',
+			'alias_preflight_claimed',
+			'upload_network',
+			'upload_probe',
+			'upload_served',
+			'upload_check_error',
+			'recovery',
+		);
+		return in_array( $result, $known, true ) || preg_match( '/\Aupload_http_[1-5][0-9]{2}\z/', $result ) ? $result : 'verification_failed';
+	}
+
+	/**
+	 * One transaction for host rules, shared aliases and individual plugin paths.
+	 * Staging and activation remain separate so a failed activation keeps its draft.
+	 *
+	 * @param ServerIntegration $integration Reversible server operation.
+	 * @param array             $old         Committed policy.
+	 * @param array             $next        Validated candidate.
+	 * @param string            $id          Control or plugin identifier.
+	 * @param bool              $enable      Verify a newly enabled public route.
+	 * @param callable          $persist     Write and confirm one policy, returning true on success.
+	 * @return string
+	 */
+	public static function run( ServerIntegration $integration, array $old, array $next, string $id, bool $enable, callable $persist ): string {
+		if ( self::$running ) {
+			return 'busy';
+		}
+		self::$running = true;
+		$exception     = 'restricted';
+		try {
+			$ownership = $integration->ownership( $old );
+			if ( ServerIntegration::AMBIGUOUS === $ownership ) {
+				return 'drift';
+			}
+			// Explicit saves may recreate a missing block or refresh a uniquely
+			// owned section. No other ownership state grants write permission.
+			if ( ! in_array( $ownership, array( ServerIntegration::ABSENT, ServerIntegration::MATCHED, ServerIntegration::CHANGED ), true ) ) {
+				return 'restricted';
+			}
+			$exception = 'recovery';
+			$attempted = false;
+			$failure   = 'verification_failed';
+			try {
+				$result = $integration->apply( $old, $next, $id, $enable );
+				if ( 'saved' !== $result ) {
+					$failure = self::failure( $result );
+				} elseif ( ! $integration->verify( $next ) ) {
+					$failure = 'rule_write';
+				} else {
+					// Even a throwing hook can run after the option has changed.
+					$attempted = true;
+					$failure   = 'unconfirmed';
+					if ( true === $persist( $next ) ) {
+						$failure = 'rule_write';
+						if ( $integration->verify( $next ) ) {
+							$failure = 'recovery';
+							$integration->commit();
+							return 'saved';
+						}
+					}
+				}
+			} catch ( \Throwable $error ) {
+				// Restore both resources below. Keep the failing phase's safe code.
+				unset( $error );
+			}
+			$restored = false;
+			try {
+				$restored = $integration->rollback();
+			} catch ( \Throwable $error ) {
+				// Still attempt option restoration even if server recovery failed.
+				unset( $error );
+			}
+			if ( $attempted && true !== $persist( $old ) ) {
+				return 'recovery';
+			}
+			return $restored ? $failure : 'recovery';
+		} catch ( \Throwable $error ) {
+			return $exception;
+		} finally {
+			self::$running = false;
+		}
+	}
+}

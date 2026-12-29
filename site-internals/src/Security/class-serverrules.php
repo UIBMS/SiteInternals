@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once __DIR__ . '/class-policy.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
 
 /** Bounded, opt-in Apache-compatible root rules. Never edit wp-config.php,
  * server-wide configuration or an existing WordPress/core file. */
@@ -36,6 +37,13 @@ final class ServerRules {
 	private static $temps = array();
 
 	/**
+	 * Candidate for signed, activation-only route checks.
+	 *
+	 * @var string
+	 */
+	private static $preview = '';
+
+	/**
 	 * Ids.
 	 *
 	 * @return array
@@ -52,12 +60,8 @@ final class ServerRules {
 			return null;
 		}
 		$software = RequestInput::server( 'SERVER_SOFTWARE', '' );
-		if ( ! is_string( $software ) ) {
-			return null;
-		}
-		// Exclude OpenLiteSpeed (partial htaccess support) and Nginx unless PHP
-		// is actually behind the supported Apache/LiteSpeed server.
-		if ( ! preg_match( '/\b(?:Apache|LiteSpeed)\b/i', $software ) || stripos( $software, 'OpenLiteSpeed' ) !== false ) {
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		if ( ! is_string( $software ) || ! ServerDetection::htaccess_candidate( $software ) ) {
 			return null;
 		}
 		$root          = realpath( ABSPATH );
@@ -415,7 +419,17 @@ final class ServerRules {
 		if ( isset( self::SLUGS[ $id ] ) && ! Policy::path_eligible( $id, $state['paths'][ $id ], $state ) ) {
 			return 'path_conflict';
 		}
-		if ( self::root() === null ) {
+		require_once __DIR__ . '/class-routedintegration.php';
+		if ( RoutedIntegration::supported() ) {
+			if ( ! in_array( $id, Policy::HOST, true ) && 'nginx' !== ServerDetection::current() ) {
+				return 'host_layout';
+			}
+			if ( Policy::has_server_block( $state ) && ServerDetection::current() !== ( $state['provider'] ?? '' ) && ( $state['managed'] || $state['plugin_paths'] ) ) {
+				return 'drift';
+			}
+			return self::standard( $id, $state ) ? 'available' : 'asset_layout';
+		}
+		if ( isset( $state['provider'] ) || self::root() === null ) {
 			return 'host_layout';
 		}
 		$path = self::path();
@@ -442,6 +456,30 @@ final class ServerRules {
 		return self::status( $id, $state ) === 'available';
 	}
 	/**
+	 * Inspect the complete managed section, including commented drafts.
+	 * Missing, modified and ambiguous sections require distinct handling.
+	 *
+	 * @param array $state Expected policy.
+	 * @return string
+	 */
+	public static function ownership( array $state ): string {
+		require_once __DIR__ . '/interface-serverintegration.php';
+		$path = self::path();
+		$raw  = null === $path ? null : self::read( $path );
+		if ( null === $raw ) {
+			return ServerIntegration::UNAVAILABLE;
+		}
+		$region = self::region( $raw );
+		if ( null === $region ) {
+			return ServerIntegration::AMBIGUOUS;
+		}
+		if ( '' === $region['block'] ) {
+			return ServerIntegration::ABSENT;
+		}
+		return self::confirmed( $raw, $state, true ) ? ServerIntegration::MATCHED : ServerIntegration::CHANGED;
+	}
+
+	/**
 	 * Matches.
 	 *
 	 * @param array $state State.
@@ -449,6 +487,9 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function matches( array $state, bool $drafts = true ): bool {
+		if ( isset( $state['provider'] ) ) {
+			return self::present( $state, $drafts );
+		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return true;
 		}
@@ -467,6 +508,10 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function present( array $state, bool $drafts = true ): bool {
+		if ( isset( $state['provider'] ) ) {
+			require_once __DIR__ . '/class-routedintegration.php';
+			return ServerDetection::current() === $state['provider'] && RoutedIntegration::supported() && Policy::has_server_block( $state );
+		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return false;
 		}
@@ -542,6 +587,9 @@ final class ServerRules {
 	 * @return array|null
 	 */
 	private static function request( string $relative ): ?array {
+		if ( '' !== self::$preview ) {
+			$relative = RoutedIntegration::preview( $relative, self::$preview );
+		}
 		$url = home_url( '/' . $relative );
 		$r   = wp_safe_remote_get(
 			$url,
@@ -575,7 +623,7 @@ final class ServerRules {
 	 */
 	private static function write_probe( string $relative, string $body ): bool {
 		$root = realpath( ABSPATH );
-		$file = $root . '/' . $relative;
+		$file = $root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || file_exists( $file ) || is_link( $file ) ) {
 			return false;
 		}
@@ -628,6 +676,37 @@ final class ServerRules {
 		return null !== $r && in_array( $r['code'], array( 403, 404 ), true );}
 
 	/**
+	 * Both the original URL and its alias must retain the expected bytes and type.
+	 *
+	 * @param array|null $response Public response.
+	 * @param string     $body     Expected static resource.
+	 * @param array      $types    Allowed MIME types.
+	 * @return bool
+	 */
+	private static function asset_matches( ?array $response, string $body, array $types ): bool {
+		return self::good( $response, $body ) && in_array( trim( explode( ';', $response['type'] )[0] ), $types, true );
+	}
+
+	/**
+	 * A missing probe or an error page showing the sample cannot prove denial.
+	 *
+	 * @param array|null $response Directory or synthetic backup response.
+	 * @param array      $plan     Inert probe and expected marker.
+	 * @return bool
+	 */
+	private static function verified_denial( ?array $response, array $plan ): bool {
+		if ( ! self::denied( $response ) || false !== strpos( $response['body'], $plan['body'] ) ) {
+			return false;
+		}
+		$listing = '' !== $plan['sibling'];
+		$file    = explode( '?', $listing ? $plan['sibling'] : $plan['test'] )[0];
+		if ( $listing && false !== strpos( $response['body'], basename( $file ) ) ) {
+			return false;
+		}
+		return self::read( realpath( ABSPATH ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $file ) ) === $plan['body'];
+	}
+
+	/**
 	 * Verify the uploads rule on a fresh filename after each delayed retry.
 	 * A cache may reuse a previous path even when the query string changes.
 	 *
@@ -655,7 +734,7 @@ final class ServerRules {
 			}
 			$test = self::request( $file . '?wpi_probe=' . $token );
 			// A missing or replaced file can also produce a misleading 404.
-			if ( self::read( $root . $file ) !== $plan['body'] ) {
+			if ( self::read( str_replace( '/', DIRECTORY_SEPARATOR, $root . $file ) ) !== $plan['body'] ) {
 				return 'upload_probe';
 			}
 			if ( null === $test || $test['code'] < 100 || $test['code'] > 599 ) {
@@ -842,8 +921,19 @@ final class ServerRules {
 					return null;
 				}
 			}
-			$test   = $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=' . $token;
-			$expect = 'match';
+			// Like individual plugin mappings, never claim a route already serving
+			// content. Use a distinct query from the post-activation request.
+			$before = self::request( $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=before-' . $token );
+			if ( ! $before ) {
+				return array( 'error' => 'alias_preflight_network' );
+			}
+			if ( 404 !== $before['code'] ) {
+				return array( 'error' => 'alias_preflight_claimed' );
+			}
+			// Confirm that the original still works once the new route is live.
+			$sibling = $source . '/' . $relative;
+			$test    = $next['paths'][ $id ] . '/' . $relative . '?wpi_probe=' . $token;
+			$expect  = 'match';
 		} elseif ( 'directory_listing' === $id ) {
 			$dir  = 'wpi-probe-' . $token;
 			$path = realpath( ABSPATH ) . '/' . $dir;
@@ -886,6 +976,47 @@ final class ServerRules {
 			'sibling' => $sibling ? $sibling . '?wpi_probe=after-' . $token : '',
 		);
 	}
+	/**
+	 * Verify the same resources as the file writer before publishing a route.
+	 *
+	 * @param string $id   Rule or plugin.
+	 * @param array  $next Candidate state.
+	 * @return string
+	 */
+	public static function verify_routed( string $id, array $next ): string {
+		if ( ! self::standard( $id, $next ) ) {
+			return 'asset_layout';
+		}
+		register_shutdown_function( array( self::class, 'recover' ) );
+		try {
+			$plan = self::plan( $id, $next );
+			if ( ! $plan || isset( $plan['error'] ) ) {
+				return $plan['error'] ?? 'probe_preflight';
+			}
+			self::$preview = $id;
+			if ( 'upload_execution' === $id ) {
+				return self::verify_uploads( $plan );
+			}
+			$test = self::request( $plan['test'] );
+			if ( 'match' === $plan['expect'] ) {
+				$types    = $plan['types'] ?? array( 'text/css' );
+				$original = $plan['sibling'] ? $plan['sibling'] : $plan['control'];
+				if ( ! self::asset_matches( self::request( $original ), $plan['compare'], $types ) ) {
+					return 'control_unverified';
+				}
+				return self::asset_matches( $test, $plan['compare'], $types ) ? 'saved' : 'alias_unverified';
+			}
+			if ( ! self::good( self::request( $plan['control'] ), $plan['body'] )
+				|| ( $plan['sibling'] && ! self::good( self::request( $plan['sibling'] ), $plan['body'] ) ) ) {
+				return 'control_unverified';
+			}
+			return self::verified_denial( $test, $plan ) ? 'saved' : 'verification_failed';
+		} finally {
+			self::$preview = '';
+			self::cleanup();
+		}
+	}
+
 	/**
 	 * Change.
 	 *
@@ -965,14 +1096,20 @@ final class ServerRules {
 				$suffix  = '&wpi_retry=' . $attempt;
 				$control = self::request( $plan['control'] . $suffix );
 				$ok      = self::good( $control, $plan['body'] );
+				$mapping = 'match' === $plan['expect'];
+				$types   = $plan['types'] ?? array( 'text/css' );
 				if ( $ok && '' !== $plan['sibling'] ) {
-					$ok = self::good( self::request( $plan['sibling'] . $suffix ), $plan['body'] );
+					$original = self::request( $plan['sibling'] . $suffix );
+					$ok       = $mapping ? self::asset_matches( $original, $plan['compare'], $types ) : self::good( $original, $plan['body'] );
+				} elseif ( $ok && $mapping ) {
+					// An individual plugin uses its original asset as the control.
+					$ok = self::asset_matches( $control, $plan['compare'], $types );
 				}
 				if ( ! $ok ) {
 					$failure = 'control_unverified';
 					continue;}
 				$test = self::request( $plan['test'] . $suffix );
-				$ok   = 'match' === $plan['expect'] ? ( self::good( $test, $plan['compare'] ) && in_array( trim( explode( ';', $test['type'] )[0] ), $plan['types'] ?? array( 'text/css' ), true ) ) : self::denied( $test );
+				$ok   = $mapping ? self::asset_matches( $test, $plan['compare'], $types ) : self::verified_denial( $test, $plan );
 				if ( $ok ) {
 					break;
 				}
@@ -1065,6 +1202,9 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function deactivate( array $state ): bool {
+		if ( isset( $state['provider'] ) ) {
+			return true;
+		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return true;
 		}

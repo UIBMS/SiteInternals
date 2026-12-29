@@ -636,6 +636,26 @@
 }
 
 /* Recovery Disclosure & Diagnostic Links */
+#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-guide-grid p + p {
+    margin-block-start: .45rem;
+}
+#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    padding: .8rem 1rem;
+    border-block-start: 1px solid var(--wpi-s-hairline);
+}
+#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-check div {
+    flex: 1 1 22rem;
+}
+#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-check p {
+    margin: 0;
+    color: var(--wpi-s-muted);
+    font-size: .75rem;
+    line-height: 1.55;
+}
 #wpi-dashboard[data-wpi-view="security"] details.wpi-s-guide > summary {
     list-style: none;
     display: flex;

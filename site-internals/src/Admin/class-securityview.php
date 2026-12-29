@@ -16,8 +16,12 @@ require_once dirname( __DIR__ ) . '/Security/class-clientaddress.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Security\ClientAddress;
 use UIBMS\WPInternals\Security\Policy;
+use UIBMS\WPInternals\Security\ServerCapabilities;
+use UIBMS\WPInternals\Security\ServerIntegration;
 use UIBMS\WPInternals\Security\ServerRules;
+use UIBMS\WPInternals\Security\ServerTransaction;
 use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
 
 /** Single-page, native opt-in security controls. Shared optimizer presentation. */
 final class SecurityView {
@@ -94,9 +98,19 @@ final class SecurityView {
 		$op       = RequestInput::post( 'wpi_security_action', '' );
 		$id       = RequestInput::post( 'wpi_security_id', '' );
 		$revision = RequestInput::post( 'wpi_security_revision', '' );
-		$slug     = RequestInput::post( 'wpi_security_slug', '' );
-		$enabled  = RequestInput::post( 'wpi_security_enabled', '0' );
-		$result   = 'invalid';
+		if ( 'capabilities' === $op && '' === $id && is_string( $revision ) ) {
+			if ( ! RequestInput::check_post_nonce( 'wpi_check_capabilities', 'wpi_capabilities_nonce' ) ) {
+				return;
+			}
+			require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
+			require_once __DIR__ . '/class-navigation.php';
+			$reference = ServerCapabilities::check( $revision );
+			Navigation::complete( admin_url( 'admin.php?page=wp-internals&wpi_view=security&wpi_srv_check=' . $reference ) );
+			return;
+		}
+		$slug    = RequestInput::post( 'wpi_security_slug', '' );
+		$enabled = RequestInput::post( 'wpi_security_enabled', '0' );
+		$result  = 'invalid';
 		if ( is_string( $op ) && is_string( $id ) && is_string( $revision ) && is_string( $slug ) && is_string( $enabled ) ) {
 			$result = Policy::mutate( $revision, $op, $id, $enabled, $slug );
 		}
@@ -114,6 +128,12 @@ final class SecurityView {
 	 * @return string
 	 */
 	private static function server_message( string $status ): string {
+		if ( 'alias_preflight_network' === $status ) {
+			return __( 'The proposed URL could not be checked. The path remains inactive.', 'site-internals' );
+		}
+		if ( 'alias_preflight_claimed' === $status ) {
+			return __( 'The proposed URL is already handled or blocked. The path remains inactive.', 'site-internals' );
+		}
 		$messages = array(
 			'host_layout'        => __( 'This host or WordPress layout does not support automatic root server rules.', 'site-internals' ),
 			'host_file'          => __( 'The existing root .htaccess or its directory is not safely writable.', 'site-internals' ),
@@ -144,6 +164,11 @@ final class SecurityView {
 			$status = ServerRules::status( $id, $state );
 			if ( 'available' !== $status ) {
 				return self::server_message( $status );
+			}
+			if ( '' !== ServerCapabilities::route_host() ) {
+				return isset( Policy::ALIASES[ $id ] )
+					? __( 'Nginx serves the original static file through an internal redirect. Activation checks both URLs.', 'site-internals' )
+					: __( 'Guards requests reaching WordPress. Requests handled earlier depend on the server or proxy. A blocked sample may reflect an existing host rule.', 'site-internals' );
 			}
 			if ( isset( Policy::ALIASES[ $id ] ) ) {
 				if ( in_array( $id, $state['managed'], true ) ) {
@@ -178,7 +203,7 @@ final class SecurityView {
 			2 => __( 'Alternate login route, brute-force limits, and credential-safe error messages.', 'site-internals' ),
 			3 => __( 'Serve eligible public static assets from custom alias paths. Original URLs remain intact.', 'site-internals' ),
 			4 => __( 'Reduce passive version and user-account discovery on public endpoints.', 'site-internals' ),
-			5 => __( 'Reversible Apache/LiteSpeed rules protecting directories, uploads, and sensitive files.', 'site-internals' ),
+			5 => __( 'Server rules protecting directories, uploads, and sensitive files.', 'site-internals' ),
 			6 => __( 'Standard browser hardening headers applied to WordPress responses.', 'site-internals' ),
 		);
 		return $map[ $index ] ?? '';
@@ -197,6 +222,9 @@ final class SecurityView {
 	private static function enforcement_badge( string $id, array $state, bool $on, bool $active, bool $server ): array {
 		if ( $server ) {
 			if ( $on && $active ) {
+				if ( isset( $state['provider'] ) && in_array( $id, Policy::HOST, true ) ) {
+					return array( __( 'WordPress guard', 'site-internals' ), 'live' );
+				}
 				return array( __( 'Verified', 'site-internals' ), 'live' );
 			}
 			if ( isset( Policy::ALIASES[ $id ] ) ) {
@@ -235,10 +263,12 @@ final class SecurityView {
 	 * @param callable $icon Icon.
 	 */
 	public static function render( callable $icon ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Retain the existing public render callback signature for backwards compatibility.
+		require_once dirname( __DIR__ ) . '/Security/class-servertransaction.php';
 		$allowed        = Policy::allowed();
 		$state          = $allowed ? Policy::confirmed() : Policy::blank();
 		$valid          = $allowed && Policy::valid( $state );
-		$intact         = $allowed && ServerRules::matches( $state );
+		$ownership      = $allowed ? ServerTransaction::integration( $state )->ownership( $state ) : ServerIntegration::UNAVAILABLE;
+		$intact         = $allowed && ( ! Policy::has_server_block( $state ) || ServerIntegration::MATCHED === $ownership );
 		$configured     = count( $state['rules'] );
 		$total_controls = count( Policy::IDS );
 		$enabled        = 0;
@@ -278,7 +308,7 @@ final class SecurityView {
 			'verification_failed' => __( 'Verification failed. The previous configuration was retained or restored.', 'site-internals' ),
 			'upload_network'      => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
 			'upload_probe'        => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
-			'upload_served'       => __( 'The server returned the contents of the harmless uploads test file. Ask your host whether the root .htaccess rules apply to uploads. Protection remains off.', 'site-internals' ),
+			'upload_served'       => __( 'The server returned the harmless uploads sample. Protection remains off.', 'site-internals' ),
 			'upload_check_error'  => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
 			'recovery'            => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
 		);
@@ -290,7 +320,7 @@ final class SecurityView {
 				(int) $status[1]
 			);
 		}
-		foreach ( array( 'host_layout', 'host_file', 'asset_layout', 'path_conflict', 'probe_preflight', 'rule_write', 'control_unverified', 'alias_network', 'alias_not_found', 'alias_denied', 'alias_unverified' ) as $code ) {
+		foreach ( array( 'host_layout', 'host_file', 'asset_layout', 'path_conflict', 'probe_preflight', 'rule_write', 'control_unverified', 'alias_network', 'alias_not_found', 'alias_denied', 'alias_unverified', 'alias_preflight_network', 'alias_preflight_claimed' ) as $code ) {
 			$messages[ $code ] = self::server_message( $code );
 		}
 		?>
@@ -320,6 +350,7 @@ final class SecurityView {
 				<?php
 				return;
 			endif;
+			require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 			?>
 			<?php if ( is_string( $result ) && isset( $messages[ $result ] ) && ! in_array( $item_result, Policy::IDS, true ) ) : ?>
 				<div class="wpi-s-notice" role="status" <?php echo ( 'saved' === $result ) ? 'data-wpi-success' : ''; ?>><p><?php echo esc_html( $messages[ $result ] ); ?></p></div>
@@ -358,6 +389,13 @@ final class SecurityView {
 				</div>
 			</div>
 
+			<?php
+			$server_statuses = array();
+			foreach ( ServerRules::ids() as $server_id ) {
+				$server_statuses[ $server_id ] = ServerRules::status( $server_id, $state );
+			}
+			require __DIR__ . '/security-capabilities.php';
+			?>
 			<div class="wpi-s-card wpi-s-toolbar">
 				<div class="wpi-s-toolbar-left">
 					<input type="search" class="wpi-s-input wpi-s-search" placeholder="<?php esc_attr_e( 'Filter security controls…', 'site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter security controls', 'site-internals' ); ?>" data-wpi-s-search>
@@ -425,11 +463,20 @@ final class SecurityView {
 						$active                             = Policy::effective( $state, $id ) && ( ! $server || $intact );
 						$available                          = $on || Policy::available( $id, $state );
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
-						$server_status                      = $server ? ServerRules::status( $id, $state ) : '';
+						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
-						$scope_slug                         = $server ? 'server' : 'runtime';
-						$scope_label                        = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
-						$explain_text                       = ( ! $available || $server || in_array( $id, array( 'login_url', 'rate', 'lockout' ), true ) || ( $on && ! $active ) )
+						if ( $route_host && in_array( $id, Policy::HOST, true ) && isset( $checks[ $id ] ) ) {
+							if ( 'blocked' === $checks[ $id ] && ! $on ) {
+								$enforce_label = __( 'Sample blocked', 'site-internals' );
+								$enforce_tone  = 'muted';
+							} elseif ( in_array( $checks[ $id ], array( 'served', 'listed' ), true ) ) {
+								$enforce_label = __( 'Sample accessible', 'site-internals' );
+								$enforce_tone  = 'warning';
+							}
+						}
+						$scope_slug   = $server ? 'server' : 'runtime';
+						$scope_label  = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
+						$explain_text = ( ! $available || $server || in_array( $id, array( 'login_url', 'rate', 'lockout' ), true ) || ( $on && ! $active ) )
 							? trim( ( $on && ! $active ? __( 'Configured; enforcement not confirmed. ', 'site-internals' ) : '' ) . self::explanation( $id, $state, $intact ) . ( $on && $active && $server ? ' ' . __( 'Last activation verified the managed rule.', 'site-internals' ) : '' ) )
 							: '';
 						?>
@@ -576,7 +623,7 @@ endif;
 			<details class="wpi-s-card wpi-s-guide">
 				<summary>
 					<span style="display:inline-flex;align-items:center;gap:.5rem;"><span class="wpi-s-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Compatibility and emergency recovery', 'site-internals' ); ?></span>
-					<span style="font-weight:400;"><?php esc_html_e( 'Single-site · Apache / LiteSpeed', 'site-internals' ); ?></span>
+					<span style="font-weight:400;"><?php echo esc_html( ServerDetection::label() ); ?></span>
 				</summary>
 				<div class="wpi-s-guide-grid">
 					<div>
@@ -585,7 +632,7 @@ endif;
 					</div>
 					<div>
 						<strong><?php esc_html_e( 'Hosting requirements', 'site-internals' ); ?></strong>
-						<p><?php esc_html_e( 'Automatic server rules require a standard HTTPS single-site layout with Apache/LiteSpeed. Nginx-only hosts need server-level equivalents. No wp-config.php edits are needed.', 'site-internals' ); ?></p>
+						<p><?php esc_html_e( 'On Nginx, Site Internals verifies WordPress routing and internal asset delivery without editing server files. Turning off a control leaves independent host protections in place.', 'site-internals' ); ?></p>
 					</div>
 					<div>
 						<strong><?php esc_html_e( 'Emergency bypass', 'site-internals' ); ?></strong>

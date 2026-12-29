@@ -196,7 +196,7 @@ final class Policy {
 		}
 		$staged = array_values( array_unique( $staged ) );
 		sort( $staged, SORT_STRING );
-		return array(
+		$normalized = array(
 			'rules'              => $rules,
 			'slug'               => $raw['slug'],
 			'context'            => $raw['context'],
@@ -209,6 +209,10 @@ final class Policy {
 			'plugin_path_format' => ( $raw['plugin_path_format'] ?? null ) === '1' ? '1' : '0',
 			'alias_path_staged'  => $staged,
 		);
+		if ( in_array( $raw['provider'] ?? '', array( 'nginx', 'openlitespeed', 'lighttpd', 'iis', 'angie' ), true ) && self::has_server_block( $normalized ) ) {
+			$normalized['provider'] = $raw['provider'];
+		}
+		return $normalized;
 	}
 	/**
 	 * Whether this exact state owns a server marker, including staged comments.
@@ -724,29 +728,13 @@ final class Policy {
 					return 'saved';
 				}
 				if ( $server_change ) {
-					require_once __DIR__ . '/class-serverrules.php';
-					$changed = ServerRules::change( $old, $next, $id, $enable );
-					if ( 'saved' !== $changed ) {
-						return $changed;
-					}
+					return self::commit_server_state( $old, $next, $id, $enable );
 				}
-				$written = false;
 				try {
-					$written = self::write( self::OPTION, $next, true );
+					return self::write( self::OPTION, $next, true ) ? 'saved' : 'unconfirmed';
 				} catch ( \Throwable $error ) {
-					/* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
-				if ( $written ) {
-					if ( $server_change ) {
-						ServerRules::commit();
-					}
-					return 'saved';
+					return 'unconfirmed';
 				}
-				if ( $server_change ) {
-					$restored        = ServerRules::rollback();
-					$option_restored = self::write( self::OPTION, $old, true );
-					return $restored && $option_restored ? 'unconfirmed' : 'recovery';
-				}
-				return 'unconfirmed';
 			}
 		);
 		return is_string( $result ) ? $result : 'busy';
@@ -773,22 +761,25 @@ final class Policy {
 	 * @param bool   $enable Enable.
 	 * @return string
 	 */
-	private static function commit_server_state( array $old, array $next, string $id, bool $enable ): string {
-		$changed = ServerRules::change( $old, $next, $id, $enable );
-		if ( 'saved' !== $changed ) {
-			return $changed;
+	private static function commit_server_state( array $old, array &$next, string $id, bool $enable ): string {
+		require_once __DIR__ . '/class-servertransaction.php';
+		$integration = ServerTransaction::integration( $old );
+		if ( $integration instanceof RoutedIntegration ) {
+			unset( $next['provider'] );
+			if ( self::has_server_block( $next ) ) {
+				$next['provider'] = $old['provider'] ?? \UIBMS\WPInternals\Support\ServerDetection::routed();
+			}
 		}
-		$written = false;
-		try {
-			$written = self::write( self::OPTION, $next, true );
-		} catch ( \Throwable $error ) {
-			/* Non-fatal fallback; keep caller resilient. */ unset( $error ); }
-		if ( $written ) {
-			ServerRules::commit();
-			return 'saved';}
-		$restored        = ServerRules::rollback();
-		$option_restored = self::write( self::OPTION, $old, true );
-		return $restored && $option_restored ? 'unconfirmed' : 'recovery';
+		return ServerTransaction::run(
+			$integration,
+			$old,
+			$next,
+			$id,
+			$enable,
+			static function ( array $policy ): bool {
+				return self::write( self::OPTION, $policy, true );
+			}
+		);
 	}
 	/**
 	 * Stage an inactive path separately from enabling its server mapping.

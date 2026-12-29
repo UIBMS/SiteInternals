@@ -19,31 +19,15 @@ final class AboutView {
 	 *
 	 * @param \WP_Filesystem_Direct $filesystem Native local filesystem reader.
 	 * @param string                $path Packaged file path (fixed by the caller).
-	 * @param string                $label Disclosure label.
 	 */
-	private static function document( \WP_Filesystem_Direct $filesystem, string $path, string $label ): void {
+	private static function document( \WP_Filesystem_Direct $filesystem, string $path ): void {
 		// All callers use fixed packaged paths, not request or option values.
 		$contents = $filesystem->get_contents( dirname( UIBMS_WPI_FILE ) . '/' . $path );
-		?>
-		<details class="wpi-about-document">
-			<summary><?php echo esc_html( $label ); ?></summary>
-			<?php if ( is_string( $contents ) && '' !== $contents ) : ?>
-				<pre class="wpi-about-document-text" tabindex="0"><code><?php echo esc_html( str_replace( '&', '&amp;', $contents ) ); ?></code></pre>
-			<?php else : ?>
-				<p class="wpi-muted"><?php esc_html_e( 'The bundled document could not be read. Check the plugin installation or reinstall the complete package.', 'site-internals' ); ?></p>
-			<?php endif; ?>
-		</details>
-		<?php
-	}
-
-	/**
-	 * Link to the exact upstream source revision.
-	 *
-	 * @param string $url Source URL.
-	 * @param string $label Link text.
-	 */
-	private static function source( string $url, string $label ): void {
-		printf( '<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>', esc_url( $url ), esc_html( $label ) );
+		if ( is_string( $contents ) && '' !== $contents ) {
+			echo '<pre tabindex="0">' . esc_html( str_replace( '&', '&amp;', $contents ) ) . '</pre>';
+		} else {
+			echo '<p>' . esc_html__( 'The bundled document could not be read. Check the plugin installation or reinstall the complete package.', 'site-internals' ) . '</p>';
+		}
 	}
 
 	/**
@@ -89,45 +73,114 @@ final class AboutView {
 			array( 'Plugin Check PHPCS sniffs', '86ba78de0727', 'GPL-2.0-or-later', 'https://github.com/WordPress/plugin-check/tree/6991fc474cefbc9867470ae272596be4ae9d1cbd', 'inspector-engine/licenses/LICENSE.txt' ),
 		);
 		?>
-		<section class="panel wpi-results" aria-labelledby="wpi-about-heading">
-			<header class="wpi-section-head">
-				<div><h2 id="wpi-about-heading"><?php esc_html_e( 'About Site Internals', 'site-internals' ); ?></h2>
-				<p class="wpi-muted"><?php esc_html_e( 'Website intelligence by UIBMS', 'site-internals' ); ?> &middot; v<?php echo esc_html( UIBMS_WPI_VERSION ); ?></p></div>
-			</header>
-			<p><?php esc_html_e( 'Site Internals helps WordPress administrators understand, maintain and protect their installations using local diagnostic evidence, native WordPress functionality and optional, controlled maintenance tools.', 'site-internals' ); ?></p>
-			<p><?php esc_html_e( 'Feature availability depends on permissions, configuration and hosting support. Findings do not guarantee security or performance. Site Internals is an independent project, not endorsed by the WordPress Foundation.', 'site-internals' ); ?></p>
-			<p><?php self::source( 'https://github.com/UIBMS/SiteInternals', __( 'Project source and documentation', 'site-internals' ) ); ?></p>
-		</section>
-		<section class="panel wpi-results" aria-labelledby="wpi-about-features">
-			<h2 id="wpi-about-features"><?php esc_html_e( 'Features', 'site-internals' ); ?></h2>
-			<?php foreach ( $features as $name => $description ) : ?>
-				<div><h3><?php echo esc_html( $name ); ?></h3><p class="wpi-muted"><?php echo esc_html( $description ); ?></p></div>
-			<?php endforeach; ?>
-		</section>
-		<section class="panel wpi-results" aria-labelledby="wpi-about-license">
-			<h2 id="wpi-about-license"><?php esc_html_e( 'Licensing and third-party acknowledgements', 'site-internals' ); ?></h2>
-			<p><?php esc_html_e( 'Site Internals first-party code is licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later). Bundled components retain their own copyright notices and license terms, including LGPL version 3 or later components. The original license texts remain included in the plugin package.', 'site-internals' ); ?></p>
-			<?php self::document( $filesystem, 'LICENSE.txt', __( 'Site Internals license', 'site-internals' ) ); ?>
-			<?php self::document( $filesystem, 'inspector-engine/THIRD-PARTY-NOTICES.txt', __( 'Complete third-party notices', 'site-internals' ) ); ?>
-			<?php foreach ( $dependencies as $dependency ) : ?>
-				<div>
-					<h3><?php echo esc_html( $dependency[0] ); ?> <span class="wpi-muted"><?php echo esc_html( $dependency[1] ); ?></span></h3>
-					<p><?php echo esc_html( $dependency[2] ); ?></p>
-					<p><?php self::source( $dependency[3], __( 'Upstream source', 'site-internals' ) ); ?></p>
-					<?php self::document( $filesystem, $dependency[4], __( 'Original license', 'site-internals' ) ); ?>
+		<div class="wpi-about">
+			<div class="heading">
+				<div><h1><?php esc_html_e( 'About Site Internals', 'site-internals' ); ?></h1> <small class="byline">v<?php echo esc_html( UIBMS_WPI_VERSION ); ?> · <?php esc_html_e( 'By UIBMS', 'site-internals' ); ?></small>
+					<div><?php esc_html_e( 'Explore features, review licenses and see how Site Internals handles your data.', 'site-internals' ); ?>
+					</div>
 				</div>
-			<?php endforeach; ?>
-			<?php self::document( $filesystem, 'inspector-engine/licenses/GPL-3.0.txt', __( 'GNU GPL version 3', 'site-internals' ) ); ?>
-			<?php self::document( $filesystem, 'inspector-engine/README.txt', __( 'Inspector build and modification record', 'site-internals' ) ); ?>
-			<?php self::document( $filesystem, 'assets/css/uibms-source.json', __( 'CSS source provenance', 'site-internals' ) ); ?>
-			<p class="wpi-muted"><?php esc_html_e( 'VIP Coding Standards has conflicting upstream license metadata. Both declarations and the original included-file notices are preserved; public distribution requires clarification. This page does not alter any license terms.', 'site-internals' ); ?></p>
-		</section>
-		<section class="panel wpi-results" aria-labelledby="wpi-about-privacy">
-			<h2 id="wpi-about-privacy"><?php esc_html_e( 'Privacy and external services', 'site-internals' ); ?></h2>
-			<p><?php esc_html_e( 'No telemetry is sent to UIBMS. Inspection source stays local. Relevant authorized checks may contact WordPress.org, WPVulnerability, NIST NVD, Cloudflare or configured services. Optional artwork, monitoring, schedules and notifications are controlled by settings. Reports may contain sensitive technical information; review them before sharing.', 'site-internals' ); ?></p>
-			<?php self::document( $filesystem, 'readme.txt', __( 'Full service, privacy and data retention disclosures', 'site-internals' ) ); ?>
-			<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=privacy' ) ); ?>"><?php esc_html_e( 'Data & privacy settings', 'site-internals' ); ?></a></p>
-		</section>
+				<div class="line">
+					<button type="button" id="wpi-about-expand"><?php esc_html_e( 'Expand all', 'site-internals' ); ?></button>
+					<button type="button" id="wpi-about-collapse"><?php esc_html_e( 'Collapse all', 'site-internals' ); ?></button>
+				</div>
+			</div>
+			<article>
+				<div><span class="metric"><?php esc_html_e( 'Version', 'site-internals' ); ?></span><b><?php echo esc_html( UIBMS_WPI_VERSION ); ?></b>
+				</div>
+				<div><span class="metric"><?php esc_html_e( 'Developer', 'site-internals' ); ?></span><b>UIBMS</b>
+				</div>
+				<div><span class="metric"><?php esc_html_e( 'Feature areas', 'site-internals' ); ?></span><b><?php echo (int) count( $features ); ?></b>
+				</div>
+				<div><span class="metric"><?php esc_html_e( 'Components', 'site-internals' ); ?></span><b><?php echo (int) count( $dependencies ); ?></b>
+				</div>
+				<div><span class="metric"><?php esc_html_e( 'License', 'site-internals' ); ?></span><b>GPL-2.0+</b>
+				</div>
+				<div><span class="metric"><?php esc_html_e( 'UIBMS telemetry', 'site-internals' ); ?></span><b><?php esc_html_e( 'None', 'site-internals' ); ?></b>
+				</div>
+			</article>
+			<aside><span><?php esc_html_e( 'Site Internals helps WordPress administrators diagnose problems, maintain their sites and manage security using local checks and optional maintenance tools.', 'site-internals' ); ?></span>
+				<a class="btn" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( 'https://github.com/UIBMS/SiteInternals' ); ?>"><?php esc_html_e( 'Project source and documentation', 'site-internals' ); ?> <svg class="wpi-about-arrow" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 10 10 2M3 2h7v7"/></svg></a>
+			</aside>
+			<div class="bar"><input type="search" aria-label="<?php esc_attr_e( 'Filter About sections', 'site-internals' ); ?>" placeholder="<?php esc_attr_e( 'Filter features and documents…', 'site-internals' ); ?>">
+				<div class="tabs">
+					<button type="button" aria-pressed="true" data-cat="All"><?php esc_html_e( 'All', 'site-internals' ); ?></button>
+					<button type="button" data-cat="Features"><?php esc_html_e( 'Features', 'site-internals' ); ?></button>
+					<button type="button" data-cat="Licensing"><?php esc_html_e( 'Licensing', 'site-internals' ); ?></button>
+					<button type="button" data-cat="Privacy"><?php esc_html_e( 'Privacy', 'site-internals' ); ?></button>
+				</div><output aria-live="polite" data-pattern="<?php
+				/* translators: 1: Matching section count, 2: Total section count. */
+				esc_attr_e( '%1$d of %2$d sections', 'site-internals' );
+				?>"><?php
+				/* translators: 1: Matching section count, 2: Total section count. */
+				printf( esc_html__( '%1$d of %2$d sections', 'site-internals' ), 4, 4 );
+				?></output>
+			</div>
+			<div class="legend"><span><?php esc_html_e( 'Section / Details', 'site-internals' ); ?></span><?php esc_html_e( 'Contents', 'site-internals' ); ?>
+			</div>
+			<details class="group" data-cat="Features" open><summary><span><b><?php esc_html_e( 'Features', 'site-internals' ); ?></b><small><?php esc_html_e( 'Explore the tools available in Site Internals.', 'site-internals' ); ?></small></span><em><?php esc_html_e( '10 areas', 'site-internals' ); ?></em></summary>
+				<div>
+					<?php foreach ( $features as $name => $description ) : ?>
+						<div class="item feature"><strong><?php echo esc_html( $name ); ?></strong><span><?php echo esc_html( $description ); ?></span>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			</details>
+			<details class="group" data-cat="Licensing"><summary><span><b><?php esc_html_e( 'Licensing and documentation', 'site-internals' ); ?></b><small><?php esc_html_e( 'Read the plugin license, third-party notices and build records.', 'site-internals' ); ?></small></span><em><?php esc_html_e( '5 documents', 'site-internals' ); ?></em></summary>
+				<div><p><?php esc_html_e( 'Site Internals code is licensed under the GNU General Public License, version 2 or later. Bundled components retain their own copyright notices and license terms.', 'site-internals' ); ?></p>
+					<details class="item"><summary><strong><?php esc_html_e( 'Site Internals license', 'site-internals' ); ?></strong></summary><?php self::document( $filesystem, 'LICENSE.txt' ); ?>
+					</details>
+					<details class="item"><summary><strong><?php esc_html_e( 'Complete third-party notices', 'site-internals' ); ?></strong></summary><?php self::document( $filesystem, 'inspector-engine/THIRD-PARTY-NOTICES.txt' ); ?>
+					</details>
+					<details class="item"><summary><strong><?php esc_html_e( 'GNU GPL version 3', 'site-internals' ); ?></strong></summary><?php self::document( $filesystem, 'inspector-engine/licenses/GPL-3.0.txt' ); ?>
+					</details>
+					<details class="item"><summary><strong><?php esc_html_e( 'Inspector build and modification record', 'site-internals' ); ?></strong></summary><?php self::document( $filesystem, 'inspector-engine/README.txt' ); ?>
+					</details>
+					<details class="item"><summary><strong><?php esc_html_e( 'CSS source provenance', 'site-internals' ); ?></strong></summary><?php self::document( $filesystem, 'assets/css/uibms-source.json' ); ?>
+					</details>
+				</div>
+			</details>
+			<details class="group" data-cat="Licensing"><summary><span><b><?php esc_html_e( 'Third-party acknowledgements', 'site-internals' ); ?></b><small><?php esc_html_e( 'Check component versions, upstream sources and original licenses.', 'site-internals' ); ?></small></span><em><?php esc_html_e( '9 components', 'site-internals' ); ?></em></summary>
+				<div>
+					<?php foreach ( $dependencies as $dependency ) : ?>
+						<details class="item">
+							<summary><strong><?php echo esc_html( $dependency[0] ); ?></strong><code><?php echo esc_html( $dependency[1] ); ?></code><span><?php echo esc_html( $dependency[2] ); ?></span></summary>
+							<p>
+							<a href="<?php echo esc_url( $dependency[3] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upstream source', 'site-internals' ); ?> <svg class="wpi-about-arrow" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 10 10 2M3 2h7v7"/></svg></a></p>
+							<?php self::document( $filesystem, $dependency[4] ); ?>
+						</details>
+					<?php endforeach; ?>
+					<p><?php esc_html_e( 'VIP Coding Standards has conflicting upstream license metadata. Both declarations and the original included-file notices are preserved; public distribution requires clarification. This page does not alter any license terms.', 'site-internals' ); ?></p>
+				</div>
+			</details>
+			<details class="group" data-cat="Privacy"><summary><span><b><?php esc_html_e( 'Privacy and external services', 'site-internals' ); ?></b><small><?php esc_html_e( 'Review external connections, reporting and data retention.', 'site-internals' ); ?></small></span><em><?php esc_html_e( 'Local inspection', 'site-internals' ); ?></em></summary>
+				<div><p><?php esc_html_e( 'No telemetry is sent to UIBMS. Inspection source stays local. Relevant authorized checks may contact WordPress.org, WPVulnerability, NIST NVD, Cloudflare or configured services. Optional artwork, monitoring, schedules and notifications are controlled by settings. Reports may contain sensitive technical information; review them before sharing.', 'site-internals' ); ?></p>
+					<details class="item"><summary><strong><?php esc_html_e( 'Full service, privacy and data retention disclosures', 'site-internals' ); ?></strong></summary><?php self::document( $filesystem, 'readme.txt' ); ?>
+					</details><p>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=privacy' ) ); ?>"><?php esc_html_e( 'Manage these preferences in Settings → Data & privacy.', 'site-internals' ); ?></a></p>
+				</div>
+			</details>
+			<p id="wpi-about-empty" hidden><?php esc_html_e( 'No matching sections.', 'site-internals' ); ?>
+			<button type="button"><?php esc_html_e( 'Clear filters', 'site-internals' ); ?></button></p>
+			<section class="support" aria-labelledby="wpi-about-support-title">
+				<div class="intro"><h2 id="wpi-about-support-title"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z"/></svg><?php esc_html_e( 'Support Site Internals', 'site-internals' ); ?></h2><p><?php esc_html_e( 'If Site Internals helped you solve a problem, your contribution helps us keep improving the plugin for everyone.', 'site-internals' ); ?></p><small><?php esc_html_e( 'Optional contributions via Stripe · Opens in a new tab', 'site-internals' ); ?></small>
+				</div>
+				<div class="choices">
+					<div class="once"><strong><?php esc_html_e( 'One-time contribution', 'site-internals' ); ?></strong>
+						<a class="btn" href="<?php echo esc_url( 'https://buy.stripe.com/dRm8wQ4jz8R24Jbgbz1kA00' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Choose your amount', 'site-internals' ); ?> <svg class="wpi-about-arrow" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 10 10 2M3 2h7v7"/></svg></a>
+					</div>
+					<div class="monthly"><strong><?php esc_html_e( 'Monthly support', 'site-internals' ); ?></strong>
+						<div class="amounts">
+							<a class="btn" aria-label="<?php esc_attr_e( '€3 per month via Stripe', 'site-internals' ); ?>" href="<?php echo esc_url( 'https://donate.stripe.com/00w3cw17nc3e4Jb2kJ1kA02' ); ?>" target="_blank" rel="noopener noreferrer">€3</a>
+							<a class="btn" aria-label="<?php esc_attr_e( '€5 per month via Stripe', 'site-internals' ); ?>" href="<?php echo esc_url( 'https://buy.stripe.com/3cIaEYg2h9V6dfH5wV1kA06' ); ?>" target="_blank" rel="noopener noreferrer">€5</a>
+							<a class="btn" aria-label="<?php esc_attr_e( '€10 per month via Stripe', 'site-internals' ); ?>" href="<?php echo esc_url( 'https://buy.stripe.com/7sY14o4jzd7ia3v2kJ1kA03' ); ?>" target="_blank" rel="noopener noreferrer">€10</a>
+							<a class="btn" aria-label="<?php esc_attr_e( '€25 per month via Stripe', 'site-internals' ); ?>" href="<?php echo esc_url( 'https://buy.stripe.com/aFa14o8zP6IUdfH5wV1kA05' ); ?>" target="_blank" rel="noopener noreferrer">€25</a>
+						</div><small><?php esc_html_e( 'Renews monthly until you cancel.', 'site-internals' ); ?></small>
+					</div>
+				</div>
+			</section>
+			<footer><?php esc_html_e( 'Features depend on permissions, configuration and hosting support. Findings do not guarantee security or performance. Site Internals is an independent project, not endorsed by the WordPress Foundation.', 'site-internals' ); ?><br><br><?php esc_html_e( '© Site Internals by UIBMS', 'site-internals' ); ?>
+			</footer>
+		</div>
 		<?php
 	}
 }
