@@ -7,14 +7,48 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 require_once __DIR__ . '/class-serverrules.php';
+require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 
 /** Observations never authorize a rule, asset mapping or settings write. */
 final class ServerCapabilities {
+
+	/** Identify the two independent checks-only environments. */
+	public static function route_host(): string {
+		$family = ServerDetection::current();
+		return in_array( $family, array( 'nginx', 'angie' ), true ) ? $family : '';
+	}
+
+	/**
+	 * Mark only an authentic, short-lived, exact sample request. Keep the
+	 * site's normal body, status, permissions and routing untouched.
+	 */
+	public static function mark_route(): void {
+		$uri   = RequestInput::server( 'REQUEST_URI', '' );
+		$proof = RequestInput::get( 'wpi_srv_route', '' );
+		if ( ! is_string( $uri ) || ! is_string( $proof ) || headers_sent() || 'GET' !== RequestInput::server( 'REQUEST_METHOD', '' ) ) {
+			return;
+		}
+		$path = explode( '?', $uri, 2 )[0];
+		if ( ! preg_match( '~\A/(?:wpi-probe-[a-f0-9]{24}(?:-route/|-route\.css|\.css|/)|wp-content/uploads/wpi-probe-[a-f0-9]{24}\.(?:css|php)|wp-config\.wpi-[a-f0-9]{24}\.bak)\z~', $path ) ) {
+			return;
+		}
+		$now = (int) floor( time() / 60 );
+		foreach ( array( $now, $now - 1 ) as $minute ) {
+			if ( hash_equals( wp_hash( 'wpi-route|' . $minute . $path ), $proof ) ) {
+				header( 'X-Site-Internals-Route: ' . wp_hash( 'wpi-reached|' . $proof ) );
+				return;
+			}
+		}
+	}
+
 
 	/**
 	 * Keep at most one short-lived result per administrator and site.
@@ -45,6 +79,7 @@ final class ServerCapabilities {
 					'id'       => bin2hex( random_bytes( 12 ) ),
 					'revision' => $revision,
 					'context'  => Policy::context(),
+					'server'   => self::route_host(),
 					'results'  => self::observe(),
 				);
 				return set_transient( 'uibms_wpi_srv_' . get_current_user_id(), $report, 300 ) ? $report['id'] : 'expired';
@@ -65,7 +100,7 @@ final class ServerCapabilities {
 			return array();
 		}
 		$data = get_transient( 'uibms_wpi_srv_' . get_current_user_id() );
-		if ( ! is_array( $data ) || ( $data['id'] ?? null ) !== $id || Policy::revision( $state ) !== ( $data['revision'] ?? null ) ||
+		if ( ! is_array( $data ) || self::route_host() !== ( $data['server'] ?? '' ) || ( $data['id'] ?? null ) !== $id || Policy::revision( $state ) !== ( $data['revision'] ?? null ) ||
 			Policy::context() !== ( $data['context'] ?? null ) || ! is_array( $data['results'] ?? null ) ) {
 			return array();
 		}
@@ -94,6 +129,11 @@ final class ServerCapabilities {
 	 * @return array
 	 */
 	private static function request( string $path ): array {
+		$proof = '';
+		if ( '' !== self::route_host() ) {
+			$proof = wp_hash( 'wpi-route|' . (int) floor( time() / 60 ) . '/' . $path );
+			$path .= '?wpi_srv_route=' . $proof;
+		}
 		$response = wp_safe_remote_get(
 			rtrim( (string) get_option( 'home' ), '/' ) . '/' . $path,
 			array(
@@ -106,9 +146,10 @@ final class ServerCapabilities {
 			)
 		);
 		if ( is_wp_error( $response ) ) {
-			return array( 0, '' );
+			return array( 0, '', false );
 		}
-		return array( (int) wp_remote_retrieve_response_code( $response ), (string) wp_remote_retrieve_body( $response ) );
+		$reached = '' !== $proof && hash_equals( wp_hash( 'wpi-reached|' . $proof ), (string) wp_remote_retrieve_header( $response, 'x-site-internals-route' ) );
+		return array( (int) wp_remote_retrieve_response_code( $response ), (string) wp_remote_retrieve_body( $response ), $reached );
 	}
 
 	/**
@@ -119,6 +160,9 @@ final class ServerCapabilities {
 	 * @return string
 	 */
 	private static function routing( string $path ): string {
+		if ( '' !== self::route_host() ) {
+			return self::request( $path )[2] ? 'reached' : 'unknown';
+		}
 		list( $code, $body ) = self::request( $path . '?rest_route=/&_fields=home,url' );
 		$json                = 200 === $code ? json_decode( $body, true, 4 ) : null;
 		return is_array( $json ) && home_url() === ( $json['home'] ?? null ) && site_url() === ( $json['url'] ?? null ) ? 'reached' : 'unknown';
@@ -130,9 +174,10 @@ final class ServerCapabilities {
 	 * @param string $path     Random relative filename.
 	 * @param string $body     Inert marker.
 	 * @param bool   $listing  Request the containing directory after its control.
+	 * @param bool   $reached  Whether WordPress marked the sample.
 	 * @return string
 	 */
-	private static function sample( string $path, string $body, bool $listing = false ): string {
+	private static function sample( string $path, string $body, bool $listing = false, ?bool &$reached = null ): string {
 		$file = realpath( ABSPATH ) . '/' . $path;
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || is_link( $file ) ) {
 			return 'unknown';
@@ -150,9 +195,12 @@ final class ServerCapabilities {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close exclusive descriptor before anonymous read.
 			fclose( $handle );
 			if ( $ok ) {
-				list( $code, $content ) = self::request( $path );
+				list( $code, $content, $reached ) = self::request( $path );
+				if ( $listing && ( 200 !== $code || $body !== $content ) ) {
+					$reached = false;
+				}
 				if ( $listing && 200 === $code && $body === $content ) {
-					list( $code, $content ) = self::request( dirname( $path ) . '/' );
+					list( $code, $content, $reached ) = self::request( dirname( $path ) . '/' );
 					if ( 200 === $code && false !== strpos( $content, basename( $path ) ) ) {
 						$result = 'listed';
 					} elseif ( in_array( $code, array( 403, 404 ), true ) && false === strpos( $content, basename( $path ) ) ) {
@@ -198,18 +246,19 @@ final class ServerCapabilities {
 		$token = bin2hex( random_bytes( 12 ) );
 		$name  = 'wpi-probe-' . $token;
 		$body  = '.wpi-probe-' . $token . '{color:inherit}';
+		$seen  = array();
 		$out   = array(
 			'permalink' => self::routing( $name . '-route/' ),
 			'asset'     => self::routing( $name . '-route.css' ),
-			'root'      => self::sample( $name . '.css', $body ),
+			'root'      => self::sample( $name . '.css', $body, false, $seen['root'] ),
 		);
 		if ( 'served' === $out['root'] ) {
-			$out['sensitive_files'] = self::sample( 'wp-config.wpi-' . $token . '.bak', $body );
+			$out['sensitive_files'] = self::sample( 'wp-config.wpi-' . $token . '.bak', $body, false, $seen['sensitive_files'] );
 			$dir                    = realpath( ABSPATH ) . '/' . $name;
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive, random, disposable directory. Never use a pre-existing directory.
 			if ( @mkdir( $dir, 0755 ) ) {
 				try {
-					$out['directory_listing'] = self::sample( $name . '/marker-' . $token . '.css', $body, true );
+					$out['directory_listing'] = self::sample( $name . '/marker-' . $token . '.css', $body, true, $seen['directory_listing'] );
 				} finally {
 					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Only remove this exact empty test directory.
 					if ( ! @rmdir( $dir ) ) {
@@ -220,10 +269,13 @@ final class ServerCapabilities {
 		}
 		if ( ServerRules::standard( 'upload_execution', array() ) ) {
 			$base           = 'wp-content/uploads/' . $name;
-			$out['uploads'] = self::sample( $base . '.css', $body );
+			$out['uploads'] = self::sample( $base . '.css', $body, false, $seen['uploads'] );
 			if ( 'served' === $out['uploads'] ) {
-				$out['upload_execution'] = self::sample( $base . '.php', $body );
+				$out['upload_execution'] = self::sample( $base . '.php', $body, false, $seen['upload_execution'] );
 			}
+		}
+		foreach ( array_filter( $seen ) as $key => $reached ) {
+			$out[ $key . '_route' ] = 'reached';
 		}
 		return $out;
 	}

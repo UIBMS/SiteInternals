@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.220
+ * Version: 0.0.221
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.220' );
+	define( 'UIBMS_WPI_VERSION', '0.0.221' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -59,6 +59,14 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 				Optimization\PolicyRuntime::register();
 			}
 			unset( $uibms_wpi_policies, $uibms_wpi_policy );
+		}
+	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence only. The callback validates a signed, read-only sample after pluggable functions load.
+	if ( isset( $_GET['wpi_srv_route'] ) && ! is_multisite() && ! ( defined( 'UIBMS_WPI_SECURITY_BYPASS' ) && UIBMS_WPI_SECURITY_BYPASS ) ) {
+		require_once __DIR__ . '/src/Modules/class-state.php';
+		if ( Modules\State::allows( 'runtime', 'security' ) ) {
+			require_once __DIR__ . '/src/Security/class-servercapabilities.php';
+			add_action( 'plugins_loaded', array( Security\ServerCapabilities::class, 'mark_route' ) );
 		}
 	}
 	// Security is opt-in. A route proof is an explicit authenticated request;
