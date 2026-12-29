@@ -657,6 +657,9 @@ final class Source_Context {
 	 * @return string|null Output context.
 	 */
 	private function escape_kind( ?string $name ): ?string {
+		if ( null === $name ) {
+			return null;
+		}
 		return array(
 			'esc_html'     => 'html',
 			'esc_textarea' => 'html',

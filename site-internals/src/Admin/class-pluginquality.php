@@ -189,7 +189,7 @@ final class PluginQuality {
 		}
 		$parts = array();
 		/* translators: %d: third-party vendor PHP file count. */
-		$parts[] = sprintf( __( '%d vendor files', 'site-internals' ), $files );
+		$parts[] = sprintf( _n( '%d vendor file', '%d vendor files', $files, 'site-internals' ), $files );
 		if ( ! empty( $summary['critical'] ) ) {
 			/* translators: %d: critical security observations in vendor files. */
 			$parts[] = sprintf( __( '%d critical', 'site-internals' ), (int) $summary['critical'] );
@@ -211,6 +211,19 @@ final class PluginQuality {
 			'label'   => $rated ? $mark . '/100' : __( 'N/A', 'site-internals' ),
 			'note'    => implode( ' · ', $parts ),
 		);
+	}
+
+	/**
+	 * Use all classified observations, including those outside the current page.
+	 *
+	 * @param array|null $record Saved assessment.
+	 * @return string
+	 */
+	public static function findings_label( ?array $record ): string {
+		$counts = $record['counts'] ?? array();
+		$total  = (int) ( $counts['status_confirmed'] ?? 0 ) + (int) ( $counts['status_review'] ?? 0 ) + (int) ( $counts['status_exception'] ?? 0 );
+		/* translators: %s: total unique observations. */
+		return $total > 0 ? sprintf( __( 'Findings (%s)', 'site-internals' ), number_format_i18n( $total ) ) : __( 'Findings', 'site-internals' );
 	}
 
 	/**
@@ -272,11 +285,11 @@ final class PluginQuality {
 				$notes[] = sprintf( __( 'Third-party vendor files (%1$d) are checked for universal PHP security, syntax and PHP version compatibility (%2$d observations), while WordPress-only conventions are excluded.', 'site-internals' ), (int) $r['vendor_files'], (int) ( $r['vendor_findings'] ?? 0 ) );
 			}
 			/* translators: %d: number of PHP files with targeted static context checks. */
-			$notes[] = sprintf( __( 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
+			$notes[] = sprintf( _n( 'Targeted context checks: %d PHP file. Full dataflow coverage is not claimed.', 'Targeted context checks: %d PHP files. Full dataflow coverage is not claimed.', (int) ( $limited['advanced_dataflow'] ?? 0 ), 'site-internals' ), (int) ( $limited['advanced_dataflow'] ?? 0 ) );
 			if ( ! empty( $limited['cross_version_compatibility'] ) && is_int( $r['php_minimum'] ?? null ) ) {
 				$minimum = intdiv( $r['php_minimum'], 10000 ) . '.' . intdiv( $r['php_minimum'] % 10000, 100 );
 				/* translators: %1$s: declared PHP minimum version; %2$s: maximum PHP version; %3$d: PHP files evaluated with selected compatibility rules. */
-				$notes[] = sprintf( __( 'Selected compatibility rules: declared PHP %1$s through %2$s, %3$d files. Not a complete version audit.', 'site-internals' ), $minimum, intdiv( $r['php_maximum'], 10000 ) . '.' . intdiv( $r['php_maximum'] % 10000, 100 ), (int) $limited['cross_version_compatibility'] );
+				$notes[] = sprintf( _n( 'Selected compatibility rules: declared PHP %1$s through %2$s, %3$d file. Not a complete version audit.', 'Selected compatibility rules: declared PHP %1$s through %2$s, %3$d files. Not a complete version audit.', (int) $limited['cross_version_compatibility'], 'site-internals' ), $minimum, intdiv( $r['php_maximum'], 10000 ) . '.' . intdiv( $r['php_maximum'] % 10000, 100 ), (int) $limited['cross_version_compatibility'] );
 			} else {
 				$notes[] = __( 'Compatibility is not rated: no supported declared PHP minimum or insufficient source evidence. Detected removed and deprecated PHP APIs remain visible in the findings.', 'site-internals' );
 			}
@@ -290,25 +303,27 @@ final class PluginQuality {
 			$php_range = $php_min . '–' . $php_max;
 		}
 		return self::rating( $r, $version ) + array(
+			'findings_label'     => self::findings_label( $r ),
+			'validation_ok'      => ! $stale && empty( $r['syntax'] ) && empty( $r['partial'] ),
 			'files_text'         => $files_text,
 			'file_coverage_text' => $file_coverage_text,
 			'php_range'          => $php_range,
 			/* translators: %1$s: PHP file coverage; %2$s: file count; %3$s: PHP version range. */
-			'checked_text'       => sprintf( __( '%1$s of PHP files (%2$s files) — syntax, WordPress coding standards, Plugin Check rules, targeted context checks, and declared PHP compatibility (%3$s).', 'site-internals' ), is_int( $r['file_coverage'] ?? null ) ? $file_coverage_text : __( 'partial', 'site-internals' ), $files_text, $php_range ),
-			'overall'    => self::rating( $r, $version )['score_text'],
+			'checked_text'       => sprintf( _n( '%1$s of PHP files (%2$s file) — syntax, WordPress coding standards, Plugin Check rules, targeted context checks, and declared PHP compatibility (%3$s).', '%1$s of PHP files (%2$s files) — syntax, WordPress coding standards, Plugin Check rules, targeted context checks, and declared PHP compatibility (%3$s).', (int) $r['files'], 'site-internals' ), is_int( $r['file_coverage'] ?? null ) ? $file_coverage_text : __( 'partial', 'site-internals' ), $files_text, $php_range ),
+			'overall'            => self::rating( $r, $version )['score_text'],
 			/* translators: %1$s: inspection coverage percentage; %2$s: PHP file coverage percentage. */
-			'coverage'   => ( ( $r['model'] ?? '' ) === QualityScore::MODEL || is_int( $r['coverage'] ?? null ) ) ? sprintf( __( 'Inspection coverage: %1$s · PHP file coverage: %2$s (7 check families; equal weight per family/file)', 'site-internals' ), is_int( $r['coverage'] ?? null ) ? $r['coverage'] . '%' : __( 'Unknown', 'site-internals' ), is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' ) ) : __( 'Coverage not calculated by the previous model.', 'site-internals' ),
-			'stamp'      => sprintf(
+			'coverage'           => ( ( $r['model'] ?? '' ) === QualityScore::MODEL || is_int( $r['coverage'] ?? null ) ) ? sprintf( __( 'Inspection coverage: %1$s · PHP file coverage: %2$s (7 check families; equal weight per family/file)', 'site-internals' ), is_int( $r['coverage'] ?? null ) ? $r['coverage'] . '%' : __( 'Unknown', 'site-internals' ), is_int( $r['file_coverage'] ?? null ) ? $r['file_coverage'] . '%' : __( 'Unknown', 'site-internals' ) ) : __( 'Coverage not calculated by the previous model.', 'site-internals' ),
+			'stamp'              => sprintf(
 				/* translators: %1$s: saved date and time; %2$s: plugin version; %3$d: inspected PHP file count; %4$s: scoring model. */
-				__( 'Saved %1$s · v%2$s · %3$d PHP files · Model %4$s', 'site-internals' ),
+				_n( 'Saved %1$s · v%2$s · %3$d PHP file · Model %4$s', 'Saved %1$s · v%2$s · %3$d PHP files · Model %4$s', (int) $r['files'], 'site-internals' ),
 				wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $r['time'] ),
 				$r['version'],
 				$r['files'],
 				$r['model']
 			),
-			'notice'     => implode( ' ', $notes ),
-			'vendor'     => self::vendor_display( $r ),
-			'validation' => $stale ? __( 'Previous PHP validation', 'site-internals' ) : ( $r['syntax'] ? __( 'PHP syntax: review needed', 'site-internals' ) : ( $r['partial'] ? __( 'PHP syntax: incomplete', 'site-internals' ) : __( 'PHP syntax: passed on the installed PHP version', 'site-internals' ) ) ),
+			'notice'             => implode( ' ', $notes ),
+			'vendor'             => self::vendor_display( $r ),
+			'validation'         => $stale ? __( 'Outdated', 'site-internals' ) : ( ! empty( $r['syntax'] ) ? __( 'Review needed', 'site-internals' ) : ( ! empty( $r['partial'] ) ? __( 'Incomplete', 'site-internals' ) : __( 'Passed', 'site-internals' ) ) ),
 		);
 	}
 
@@ -336,9 +351,8 @@ final class PluginQuality {
 	 * @param callable|null $actions Optional footer actions renderer (right-aligned beneath Third-party libraries).
 	 */
 	public static function render( ?array $r, string $version, ?callable $actions = null ): void {
-		$display = $r ? self::fields( $r, $version ) : array();
-		$stale   = $r ? self::stale( $r, $version ) : false;
-		$syntax_ok   = $r && ! $stale && empty( $r['syntax'] ) && empty( $r['partial'] );
+		$display     = $r ? self::fields( $r, $version ) : array();
+		$syntax_ok   = ! empty( $display['validation_ok'] );
 		$cov_summary = __( 'Scan scope & limits', 'site-internals' );
 		?>
 		<section class="wpi-quality" data-wpi-quality <?php echo ( ! $r ) ? 'hidden' : ''; ?>>
@@ -356,7 +370,7 @@ final class PluginQuality {
 						<div><dt><?php esc_html_e( 'PHP files', 'site-internals' ); ?></dt><dd data-quality-files><?php echo esc_html( $display['files_text'] ?? '0' ); ?></dd></div>
 						<div><dt><?php esc_html_e( 'File coverage', 'site-internals' ); ?></dt><dd data-quality-file-cov><?php echo esc_html( $display['file_coverage_text'] ?? __( 'Unknown', 'site-internals' ) ); ?></dd></div>
 						<div><dt><?php esc_html_e( 'Declared PHP', 'site-internals' ); ?></dt><dd data-quality-php-range><?php echo esc_html( $display['php_range'] ?? '—' ); ?></dd></div>
-						<div><dt><?php esc_html_e( 'Syntax check', 'site-internals' ); ?></dt><dd class="<?php echo $syntax_ok ? 'wpi-p-qok' : ''; ?>" data-quality-validation><?php echo esc_html( $syntax_ok ? __( 'Passed', 'site-internals' ) : ( $stale ? __( 'Outdated', 'site-internals' ) : ( ! empty( $r['syntax'] ) ? __( 'Review needed', 'site-internals' ) : __( 'Incomplete', 'site-internals' ) ) ) ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'Syntax check', 'site-internals' ); ?></dt><dd class="<?php echo $syntax_ok ? 'wpi-p-qok' : ''; ?>" data-quality-validation><?php echo esc_html( $display['validation'] ?? '' ); ?></dd></div>
 					</dl>
 					<small class="wpi-muted" data-quality-stamp hidden><?php echo esc_html( $display['stamp'] ?? '' ); ?></small>
 				</div>

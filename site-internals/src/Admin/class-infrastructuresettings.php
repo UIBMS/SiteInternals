@@ -157,11 +157,22 @@ public static function render(): void {
 			if ( ! RequestInput::check_post_nonce( 'wpi_infrastructure_settings', 'wpi_settings_nonce' ) ) {
 				return;
 			}
-			$new = 'restore' === $action ? MonitoringPreferences::defaults() : MonitoringPreferences::parse( RequestInput::post_fields(), $prefs );
+			if ( $infra ) {
+				$new = 'restore' === $action ? MonitoringPreferences::defaults() : MonitoringPreferences::parse( RequestInput::post_fields(), $prefs );
+			} else {
+				$base    = 'restore' === $action ? MonitoringPreferences::defaults() : $prefs;
+				$display = MonitoringPreferences::parse_display( 'restore' === $action ? array() : RequestInput::post_fields(), $base );
+				$new     = null === $display ? null : array_replace( $prefs, $display );
+			}
 			if ( null === $new ) {
 				$notice = __( 'Invalid monitoring or display preferences. Nothing was changed.', 'site-internals' ); } else {
 				if ( $new !== $prefs ) {
-					update_user_option( get_current_user_id(), self::KEY, $new, false );
+					$record = $new;
+					if ( ! $infra ) {
+						$stored = get_user_option( self::KEY );
+						$record = array_replace( is_array( $stored ) ? $stored : array(), $display );
+					}
+					update_user_option( get_current_user_id(), self::KEY, $record, false );
 				}
 					$prefs  = MonitoringPreferences::read();
 					$notice = $prefs === $new ? ( 'restore' === $action ? 'Default preferences restored.' : 'Preferences saved.' ) : 'Preferences could not be saved.';

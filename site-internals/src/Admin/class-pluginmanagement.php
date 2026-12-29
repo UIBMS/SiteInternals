@@ -447,8 +447,8 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 		echo '</p><strong class="wpi-p-kpi-value" data-wpi-average-score>';
 		echo '<span>' . esc_html( null === $avg_score ? '—' : (string) $avg_score ) . '</span>';
 		echo '<small' . ( null === $avg_score ? ' hidden' : '' ) . '>/100</small>';
-echo "</strong></div>\n";
-?>
+		echo "</strong></div>\n";
+		?>
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( (string) $vuln_plugins ); ?></strong></div>
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Updates', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $update_offers > 0 ? 'data-tone="warning"' : ''; ?>><?php echo esc_html( (string) $update_offers ); ?></strong></div>
 			</div>
@@ -656,8 +656,7 @@ endif;
 							echo "\t\t\t<button type=\"button\" role=\"tab\" class=\"wpi-p-tab\" data-wpi-tab=\"findings\" aria-selected=\"";
 							echo 'findings' === $default_tab ? 'true' : 'false';
 							echo '">';
-							$findings_total = is_array( $saved_quality ) && is_array( $saved_quality['counts'] ?? null ) ? array_sum( array_filter( array( $saved_quality['counts']['status_confirmed'] ?? 0, $saved_quality['counts']['status_review'] ?? 0, $saved_quality['counts']['status_exception'] ?? 0 ) ) ) : 0;
-							echo esc_html( $findings_total > 0 ? sprintf( /* translators: %s: total unique observations. */ __( 'Findings (%s)', 'site-internals' ), number_format_i18n( $findings_total ) ) : __( 'Findings', 'site-internals' ) );
+							echo esc_html( PluginQuality::findings_label( $saved_quality ) );
 
 							echo "</button>\n";
 							?>
