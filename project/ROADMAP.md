@@ -84,6 +84,37 @@ Candidate admin groups (not individually approved): Site Information, Server Inf
 
 No additional feature scope, code changes, new live scans, settings changes, mail, CI dispatch, deployment or commercial release authorized by this roadmap update. Detailed implementation requires separate scope approval; the existing DIA-08/DIA-10 acceptance and security alias blocker remain open.
 
+## SRV server compatibility
+
+Owner requirement, 29 December 2026. Start SRV-01 from [v0.0.215](https://github.com/UIBMS/SiteInternals/commit/ccceb6674a9730829115fc583b7dca6a9f62af61). **Apache, LiteSpeed Web Server (Enterprise) and Nginx each require full support.** OpenLiteSpeed, Angie, Microsoft IIS and Lighttpd are secondary compatibility targets. Track OpenLiteSpeed separately from LiteSpeed Enterprise.
+
+### Acceptance for each mandatory server
+
+- Provide the same existing controls with automatic detection and zero manual configuration. Customers must never have to edit server files, install a helper, configure credentials, use SSH, reload the server or contact a host to complete setup.
+- Verify all three Files & Directories protections independently. Prevent directory listing, prevent PHP execution in uploads and protect sensitive files. Distinguish existing host protection from rules owned by Site Internals.
+- Verify all five URL customization controls for WordPress content, plugins, themes, media uploads and core assets, plus individual plugin paths. Preserve original URLs, stored content, media, administration and executable routes. Enable only verified static mappings.
+- Preserve authorization, settings, module ownership, automatic verification and rollback. Confirm activation, failed activation, disable, recovery, upgrade and deactivation on each server. Leave unrelated configuration intact. Keep idle frontend requests free of added detection, probes and database work.
+- Test direct and proxied installations. A server name or WordPress permalink support alone cannot establish enforcement. Record inconclusive results honestly and leave unsupported controls inactive. Missing evidence, partial support or a manual workaround keeps the relevant milestone open.
+
+### Work sequence
+
+| Milestone | Deliverable |
+| --- | --- |
+| SRV-01 | Detect the server reported to PHP in a shared read-only component. Show a safe name in the existing Security view. Handle missing, mixed and ambiguous evidence. Preserve current rule and URL behavior. |
+| SRV-02 | Determine individual capabilities independently of server identity, including host-managed protections and request routing. |
+| SRV-03 | Share integration contracts for verification, ownership, failure and restoration across servers. |
+| SRV-04 | Preserve Apache and LiteSpeed Web Server behavior and verify each against the mandatory criteria. |
+| SRV-05 | Support automatic URL customization for all five asset groups and individual plugins. Verify static delivery and original URLs. |
+| SRV-06 | Implement Nginx support and assess Angie separately. Verify which requests reach WordPress and which require enforcement by the host. |
+| SRV-07 | Validate OpenLiteSpeed separately, including rule activation timing. |
+| SRV-08 | Integrate Microsoft IIS where supported and verify configuration ownership. |
+| SRV-09 | Integrate Lighttpd where supported and verify routing behavior. |
+| SRV-10 | Verify the three Files & Directories protections across supported environments. |
+| SRV-11 | Validate automatic verification, rollback, recovery and lifecycle cleanup under failures. |
+| SRV-12 | Record per-server functional, compatibility and performance results. Require all mandatory criteria on each primary server before declaring full support. |
+
+The initial implementation covers detection only. The remaining milestones describe planned work. No live changes, public release or expansion of server privileges is implied.
+
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
 
 This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. MOD-01 inventoried v0.0.198. [MOD-02](handovers/MOD-02-2026-12-28.md) shipped in observation mode on main. [MOD-04A](handovers/MOD-04A-2026-12-28.md) admin enforcement merged in 0.0.200. [MOD-04B](handovers/MOD-04B-2026-12-28.md) runtime enforcement merged in 0.0.201. Lifecycle work remains before MOD-03 switches. Do not remove or restrict functionality in the existing development build based on this proposal.
