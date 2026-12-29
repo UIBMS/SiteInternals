@@ -150,6 +150,46 @@ namespace {
 				assert_rule( ServerRules::deactivate( $before ) && $foreign === file_get_contents( $path ), 'deactivation' );
 				assert_rule( ! glob( ABSPATH . 'wpi-probe-*' ) && ! glob( ABSPATH . 'wp-config.wpi-*' ) && ! glob( $uploads . '/*' ), 'cleanup' );
 			}
+			// SRV-10. Visit all eight combinations, changing one protection at a time.
+			$before   = $old;
+			$scenario = 'normal';
+			$controls = array(
+				'directory_listing' => 'Options -Indexes',
+				'upload_execution'  => 'RewriteRule ^wp-content/uploads/',
+				'sensitive_files'   => 'wp-config\.',
+			);
+			foreach ( array( 1, 3, 2, 6, 7, 5, 4, 0 ) as $mask ) {
+				$next = $old;
+				foreach ( array_keys( $controls ) as $bit => $key ) {
+					$active = (bool) ( $mask & ( 1 << $bit ) );
+					if ( $active ) {
+						$next['managed'][]     = $key;
+						$next['rules'][ $key ] = '1';
+					}
+					if ( isset( $before['rules'][ $key ] ) !== $active ) {
+						$changed = $key;
+						$enable  = $active;
+					}
+				}
+				$requests = 0;
+				$waits    = array();
+				$label    = "$banner combination $mask";
+				assert_rule( 'saved' === ServerRules::change( $before, $next, $changed, $enable ), $label );
+				ServerRules::commit();
+				$bytes = file_get_contents( $path );
+				$original_uri = 'LiteSpeed' === $banner && isset( $next['rules']['upload_execution'] );
+				if ( 0 !== strpos( $banner, 'nginx' ) ) {
+					assert_rule( $original_uri === ( false !== strpos( $bytes, '%{ORG_REQ_URI}' ) ), "$label original URI" );
+				}
+				assert_rule( false !== strpos( $bytes, $foreign ), "$label preserves host rules" );
+				assert_rule( $enable ? $requests > 0 && $requests <= 10 : 0 === $requests, "$label verification requests" );
+				foreach ( $controls as $key => $needle ) {
+					assert_rule( isset( $next['rules'][ $key ] ) === ( false !== strpos( $bytes, $needle ) ), "$label $key" );
+				}
+				$before = $next;
+			}
+			assert_rule( $foreign === $bytes, 'exact restoration after combined changes' );
+			assert_rule( ! glob( ABSPATH . 'wpi-probe-*' ) && ! glob( ABSPATH . 'wp-config.wpi-*' ) && ! glob( $uploads . '/*' ), 'combined cleanup' );
 			echo "PASS simulated $banner checks, original assets, rollback and deactivation\n";
 		}
 	} finally {

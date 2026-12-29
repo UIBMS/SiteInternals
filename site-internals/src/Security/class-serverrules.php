@@ -150,9 +150,10 @@ final class ServerRules {
 	 * Block.
 	 *
 	 * @param array $state State.
+	 * @param bool  $original_uri Include the LiteSpeed original request check.
 	 * @return string
 	 */
-	private static function block( array $state ): string {
+	private static function block( array $state, bool $original_uri = false ): string {
 		$ids = array_intersect( self::ids(), $state['managed'] );
 		if ( ! Policy::has_server_block( $state ) ) {
 			return '';
@@ -166,6 +167,12 @@ final class ServerRules {
 			$lines[] = 'RewriteEngine On';
 		}
 		if ( in_array( 'upload_execution', $ids, true ) ) {
+			// LiteSpeed can rewrite the per-directory path before this rule runs.
+			// Match the original request as well, without changing Apache syntax.
+			if ( $original_uri ) {
+				$lines[] = 'RewriteCond %{ORG_REQ_URI} ^/wp-content/uploads/[^?]*\.(php[0-9]*|phtml|phar|cgi|pl|aspx?)([./?]|$) [NC]';
+				$lines[] = 'RewriteRule .* - [F,L]';
+			}
 			// Deny common executable extensions, including path-info and
 			// multi-extension names. The verification file contains only CSS.
 			$lines[] = 'RewriteRule ^wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$) - [F,L,NC]';
@@ -343,7 +350,11 @@ final class ServerRules {
 			return true;
 		}
 		$actual = self::directives( $region['block'], $drafts );
-		return null !== $actual && self::directives( $block, $drafts ) === $actual;
+		if ( null === $actual ) {
+			return false;
+		}
+		return self::directives( $block, $drafts ) === $actual
+			|| ( in_array( 'upload_execution', $state['managed'], true ) && self::directives( self::block( $state, true ), $drafts ) === $actual );
 	}
 	/**
 	 * Plugin source.
@@ -609,7 +620,8 @@ final class ServerRules {
 			return null;
 		}
 		return array(
-			'code' => (int) wp_remote_retrieve_response_code( $r ),
+			'guard' => wp_remote_retrieve_header( $r, 'x-site-internals-guard' ),
+			'code'  => (int) wp_remote_retrieve_response_code( $r ),
 			'body' => wp_remote_retrieve_body( $r ),
 			'type' => strtolower( (string) wp_remote_retrieve_header( $r, 'content-type' ) ),
 		);
@@ -714,10 +726,44 @@ final class ServerRules {
 	 * @return string Result code only. Never return response contents or paths.
 	 */
 	private static function verify_uploads( array $plan ): string {
+		// Try PHP only in the authorized upload transaction. Use a fresh directory
+		// first so a cached negative per-directory lookup cannot establish success.
+		$ini = false;
+		if ( in_array( PHP_SAPI, array( 'fpm-fcgi', 'cgi-fcgi', 'litespeed' ), true ) ) {
+			require_once __DIR__ . '/class-uploadini.php';
+			require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+			if ( in_array( ServerDetection::current(), array( 'nginx', 'litespeed', 'openlitespeed' ), true ) && UploadIni::stage() ) {
+				$dir  = 'wp-content/uploads/wpi-probe-' . bin2hex( random_bytes( 12 ) );
+				$path = realpath( ABSPATH ) . '/' . $dir;
+				if ( @mkdir( $path, 0755 ) ) {
+					self::$temps[] = $path;
+					$child         = $dir . '/' . bin2hex( random_bytes( 12 ) ) . '.php';
+					if ( self::write_probe( $child, $plan['body'] ) ) {
+						$response = self::request( $child );
+						$ini      = $response && 403 === $response['code'] && hash( 'sha256', basename( $child ) ) === $response['guard']
+							&& false === strpos( $response['body'], $plan['body'] ) && self::read( realpath( ABSPATH ) . '/' . $child ) === $plan['body'];
+					}
+				}
+				if ( ! $ini && ! UploadIni::rollback() ) {
+					return 'recovery';
+				}
+			}
+		}
 		$failure  = 'upload_network';
 		$deadline = microtime( true ) + 12;
 		$root     = realpath( ABSPATH ) . '/';
-		foreach ( array( 0, 700000, 1400000, 2400000 ) as $attempt => $delay ) {
+		$waits = array( 0, 700000, 1400000, 2400000 );
+		// A fresh child proves the handler. Recheck the root only after every
+		// worker has had a full cache lifetime, without sleeping in an admin POST.
+		if ( $ini && (int) ini_get( 'user_ini.cache_ttl' ) > 0 ) {
+			foreach ( array( 'control', 'sibling' ) as $key ) {
+				if ( ! self::good( self::request( $plan[ $key ] ), $plan['body'] ) ) {
+					return 'control_unverified';
+				}
+			}
+			return 'saved';
+		}
+		foreach ( $waits as $attempt => $delay ) {
 			// Leave room for one full HTTP timeout. Never retry a settings write.
 			if ( microtime( true ) + $delay / 1000000 + 4 > $deadline ) {
 				break;
@@ -741,6 +787,8 @@ final class ServerRules {
 				$failure = 'upload_network';
 			} elseif ( false !== strpos( $test['body'], $plan['body'] ) ) {
 				$failure = 'upload_served';
+			} elseif ( $ini && ( 403 !== $test['code'] || hash( 'sha256', basename( $file ) ) !== $test['guard'] ) ) {
+				$failure = 'upload_check_error';
 			} elseif ( ! self::denied( $test ) ) {
 				$failure = 'upload_http_' . $test['code'];
 			} else {
@@ -755,6 +803,34 @@ final class ServerRules {
 			}
 		}
 		return $failure;
+	}
+
+	/** Confirm both the PHP guard and normal static delivery without a signed preview. */
+	public static function confirm_upload_ini( array $state ): bool {
+		if ( ! self::standard( 'upload_execution', $state ) || ! Policy::root_layout() || ! Policy::https() ) {
+			return false;
+		}
+		register_shutdown_function( array( self::class, 'recover' ) );
+		try {
+			$plan = self::plan( 'upload_execution', $state );
+			if ( ! $plan || isset( $plan['error'] ) ) {
+				return false;
+			}
+			for ( $i = 0; $i < 2; ++$i ) {
+				$file = 'wp-content/uploads/wpi-probe-' . bin2hex( random_bytes( 12 ) ) . '.php';
+				if ( ! self::write_probe( $file, $plan['body'] ) ) {
+					return false;
+				}
+				$test = self::request( $file );
+				if ( ! $test || 403 !== $test['code'] || hash( 'sha256', basename( $file ) ) !== $test['guard']
+					|| false !== strpos( $test['body'], $plan['body'] ) || self::read( realpath( ABSPATH ) . '/' . $file ) !== $plan['body'] ) {
+					return false;
+				}
+			}
+			return self::good( self::request( $plan['sibling'] ), $plan['body'] );
+		} finally {
+			self::cleanup();
+		}
 	}
 
 	/** A disposable probe validates a specific route, not every server path.
@@ -981,9 +1057,10 @@ final class ServerRules {
 	 *
 	 * @param string $id   Rule or plugin.
 	 * @param array  $next Candidate state.
+	 * @param int|null $owner Filesystem owner if independent permission checks pass.
 	 * @return string
 	 */
-	public static function verify_routed( string $id, array $next ): string {
+	public static function verify_routed( string $id, array $next, ?int &$owner = null ): string {
 		if ( ! self::standard( $id, $next ) ) {
 			return 'asset_layout';
 		}
@@ -995,7 +1072,8 @@ final class ServerRules {
 			}
 			self::$preview = $id;
 			if ( 'upload_execution' === $id ) {
-				return self::verify_uploads( $plan );
+				$result = self::verify_uploads( $plan );
+				return 'upload_served' === $result && 'nginx' === ServerDetection::current() ? 'nginx_upload_served' : $result;
 			}
 			$test = self::request( $plan['test'] );
 			if ( 'match' === $plan['expect'] ) {
@@ -1009,6 +1087,31 @@ final class ServerRules {
 			if ( ! self::good( self::request( $plan['control'] ), $plan['body'] )
 				|| ( $plan['sibling'] && ! self::good( self::request( $plan['sibling'] ), $plan['body'] ) ) ) {
 				return 'control_unverified';
+			}
+			if ( 'sensitive_files' === $id && 'nginx' === ServerDetection::current() && null !== $test && false !== strpos( $test['body'], $plan['body'] ) ) {
+				// Prove access changes with no signed WordPress preview. The exact
+				// disposable backup must be public, denied, then public again.
+				self::$preview = '';
+				$file = realpath( ABSPATH ) . '/' . explode( '?', $plan['test'] )[0];
+				$stat = @lstat( $file );
+				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
+					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
+					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )
+					|| ! @chmod( $file, 0600 ) ) {
+					return 'nginx_backup_served';
+				}
+				$denied = self::request( $plan['test'] . '&phase=private' );
+				clearstatcache( true, $file );
+				$now = @lstat( $file );
+				if ( ! $now || $now['ino'] !== $stat['ino'] || $now['dev'] !== $stat['dev']
+					|| 1 !== $now['nlink'] || 0100600 !== $now['mode'] || ! self::verified_denial( $denied, $plan )
+					|| ! self::good( self::request( $plan['control'] . '&phase=private' ), $plan['body'] )
+					|| self::read( $file ) !== $plan['body'] || ! @chmod( $file, $stat['mode'] & 0777 )
+					|| ! self::good( self::request( $plan['test'] . '&phase=restored' ), $plan['body'] ) ) {
+					return 'nginx_backup_served';
+				}
+				$owner = $stat['uid'];
+				return 'saved';
 			}
 			return self::verified_denial( $test, $plan ) ? 'saved' : 'verification_failed';
 		} finally {
@@ -1042,7 +1145,8 @@ final class ServerRules {
 		// The submitted settings are authoritative for our marker alone.
 		// An absent complete marker can be rebuilt on an explicit save;
 		// never modify or reorder any unmarked or third-party directives.
-		$block = self::block( $next );
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		$block = self::block( $next, 'litespeed' === ServerDetection::current() );
 		if ( '' === $region['block'] && ! Policy::has_server_block( $old ) && '' === $block ) {
 			return 'saved';
 		}
@@ -1202,6 +1306,28 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function deactivate( array $state ): bool {
+		$permissions = null;
+		if ( isset( $state['sensitive_modes'] ) ) {
+			require_once __DIR__ . '/class-sensitivepermissions.php';
+			$permissions = new SensitivePermissions();
+			if ( ! $permissions->restore( $state['sensitive_modes'] ) ) {
+				$permissions->rollback();
+				return false;
+			}
+		}
+		if ( isset( $state['upload_ini'] ) ) {
+			require_once __DIR__ . '/class-uploadini.php';
+			if ( ! UploadIni::remove( $state['upload_ini'] ) ) {
+				if ( $permissions ) {
+					$permissions->rollback();
+				}
+				return false;
+			}
+			UploadIni::cancel( $state['upload_ini'] );
+		}
+		if ( $permissions ) {
+			$permissions->commit();
+		}
 		if ( isset( $state['provider'] ) ) {
 			return true;
 		}

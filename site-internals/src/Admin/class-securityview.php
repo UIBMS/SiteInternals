@@ -222,6 +222,9 @@ final class SecurityView {
 	private static function enforcement_badge( string $id, array $state, bool $on, bool $active, bool $server ): array {
 		if ( $server ) {
 			if ( $on && $active ) {
+				if ( 'upload_execution' === $id && isset( $state['upload_ini'] ) ) {
+					return array( __( 'Verified', 'site-internals' ), 'live' );
+				}
 				if ( isset( $state['provider'] ) && in_array( $id, Policy::HOST, true ) ) {
 					return array( __( 'WordPress guard', 'site-internals' ), 'live' );
 				}
@@ -308,6 +311,9 @@ final class SecurityView {
 			'verification_failed' => __( 'Verification failed. The previous configuration was retained or restored.', 'site-internals' ),
 			'upload_network'      => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
 			'upload_probe'        => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
+			'nginx_upload_served' => __( 'Nginx returned the uploads sample. Site Internals could not block this request through WordPress. Uploads protection remains off.', 'site-internals' ),
+			'nginx_backup_served' => __( 'The server did not confirm that private permissions block the backup sample. Sensitive file protection remains off.', 'site-internals' ),
+			'sensitive_permissions' => __( 'The filesystem did not allow a safe permission change. The previous settings were retained.', 'site-internals' ),
 			'upload_served'       => __( 'The server returned the harmless uploads sample. Protection remains off.', 'site-internals' ),
 			'upload_check_error'  => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
 			'recovery'            => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
@@ -473,6 +479,18 @@ final class SecurityView {
 								$enforce_label = __( 'Sample accessible', 'site-internals' );
 								$enforce_tone  = 'warning';
 							}
+						}
+						if ( 'sensitive_files' === $id && isset( $state['sensitive_modes'] ) ) {
+							$enforce_label = $active ? __( 'File permissions', 'site-internals' ) : __( 'Review', 'site-internals' );
+							$enforce_tone  = $active ? 'live' : 'warning';
+							if ( '' === $row_message ) {
+								$row_message = __( 'Checks eligible files in the WordPress root and wp-content hourly. New files can be public until the next check.', 'site-internals' );
+							}
+						}
+						if ( 'upload_execution' === $id && isset( $state['upload_ini']['due'] ) ) {
+							$enforce_label = __( 'Verification pending', 'site-internals' );
+							$enforce_tone  = 'warning';
+							$row_message   = __( 'PHP caches directory settings. Site Internals will automatically verify protection after the cache expires.', 'site-internals' );
 						}
 						$scope_slug   = $server ? 'server' : 'runtime';
 						$scope_label  = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
