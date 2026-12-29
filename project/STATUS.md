@@ -16,6 +16,8 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
+The current priority is [SRV-01 server detection](ROADMAP.md#srv-server-compatibility) from v0.0.215. Keep all existing enforcement and routing decisions intact. The following audit items remain open.
+
 1. Fix personal display saves for ordinary site administrators on multisite. Subdirectory and subdomain tests both returned an invalid-preferences notice and retained the default page size. Preserve the monitoring restrictions and update the outdated test fixture.
 2. Resolve the PHP 8.5 null-offset deprecation in the Inspector, then verify classification parity on all supported runtimes.
 3. Review the Findings tab count, active score sorting, syntax label and singular file wording after a new scan. Keep the saved grade, report and work cleanup checks in the regression pass.
