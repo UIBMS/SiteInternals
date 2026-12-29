@@ -1,8 +1,8 @@
 # Current project status
 
-Snapshot 29 December 2026 · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
+Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from v0.0.215 on `main`.** [PR #469](https://github.com/UIBMS/SiteInternals/pull/469) merged the [uploads verification fix](handovers/UPLOADS-0.0.215-2026-12-29.md). The owner confirmed the toggle works on btcy.eu. All 784 files in plugin tree `d04f7f21d55fa121f770f9e32520f6a4e914dff5` matched the delivered ZIP.
+**Continue from [v0.0.224](https://github.com/UIBMS/SiteInternals/tree/v0.0.224) on main.** [PR #480](https://github.com/UIBMS/SiteInternals/pull/480) integrates the owner-tested server compatibility work and About update. See the [baseline handover](handovers/SRV-0.0.224.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,7 +16,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-The current priority is [SRV-01 server detection](ROADMAP.md#srv-server-compatibility) from v0.0.215. Keep all existing enforcement and routing decisions intact. The following audit items remain open.
+The next test build is v0.0.225. Keep v0.0.224 as the stable reference until the new build is accepted.
 
 1. Fix personal display saves for ordinary site administrators on multisite. Subdirectory and subdomain tests both returned an invalid-preferences notice and retained the default page size. Preserve the monitoring restrictions and update the outdated test fixture.
 2. Resolve the PHP 8.5 null-offset deprecation in the Inspector, then verify classification parity on all supported runtimes.
