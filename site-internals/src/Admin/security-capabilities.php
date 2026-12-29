@@ -27,16 +27,17 @@ $ownership_labels = array(
 	ServerIntegration::UNAVAILABLE => __( 'Checks only. Rule management is unavailable on this installation.', 'site-internals' ),
 );
 
-$check_id = RequestInput::get( 'wpi_srv_check', '' );
-$check_id = is_string( $check_id ) ? $check_id : '';
-$checks   = ServerCapabilities::report( $check_id, $state );
-$failures = array(
+$check_id   = RequestInput::get( 'wpi_srv_check', '' );
+$check_id   = is_string( $check_id ) ? $check_id : '';
+$checks     = ServerCapabilities::report( $check_id, $state );
+$route_host = ServerCapabilities::route_host();
+$failures   = array(
 	'busy'       => __( 'The check could not finish. Try again when other security changes are complete.', 'site-internals' ),
 	'stale'      => __( 'Security settings changed. Run the check again.', 'site-internals' ),
 	'restricted' => __( 'Checking is unavailable while security controls are bypassed or disabled.', 'site-internals' ),
 	'layout'     => __( 'This check requires HTTPS and a single WordPress site at the document root.', 'site-internals' ),
 );
-$observed = array(
+$observed   = array(
 	'served'  => __( 'Test file served', 'site-internals' ),
 	'listed'  => __( 'Listing visible', 'site-internals' ),
 	'blocked' => __( 'Sample blocked', 'site-internals' ),
@@ -44,7 +45,7 @@ $observed = array(
 	'cleanup' => __( 'Cleanup incomplete', 'site-internals' ),
 	'unknown' => __( 'Inconclusive', 'site-internals' ),
 );
-$local    = array(
+$local      = array(
 	'available'     => __( 'Can attempt setup', 'site-internals' ),
 	'host_layout'   => __( 'No compatible rule writer', 'site-internals' ),
 	'host_file'     => __( 'Rule file unavailable', 'site-internals' ),
@@ -52,7 +53,7 @@ $local    = array(
 	'path_conflict' => __( 'Path conflict', 'site-internals' ),
 	'drift'         => __( 'Rule conflict', 'site-internals' ),
 );
-$routing  = array(
+$routing    = array(
 	'permalink' => __( 'Page path', 'site-internals' ),
 	'asset'     => __( 'Missing CSS path', 'site-internals' ),
 	'root'      => __( 'Root CSS file', 'site-internals' ),
@@ -70,7 +71,8 @@ $sample_label = static function ( $key ) use ( $checks, $observed ) {
 		return __( 'Unchecked', 'site-internals' );
 	}
 	$value = $checks[ $key ] ?? 'unknown';
-	return is_string( $value ) && isset( $observed[ $value ] ) ? $observed[ $value ] : $observed['unknown'];
+	$label = is_string( $value ) && isset( $observed[ $value ] ) ? $observed[ $value ] : $observed['unknown'];
+	return 'reached' === ( $checks[ $key . '_route' ] ?? '' ) ? $label . ' · ' . $observed['reached'] : $label;
 };
 $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, $server_statuses, $checks, $ownership ) {
 	if ( in_array( $key, $state['managed'], true ) ) {
@@ -78,6 +80,15 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 			return __( 'Review settings. The sample was accessible despite the saved rule.', 'site-internals' );
 		}
 		return $intact && $valid && isset( $state['rules'][ $key ] ) ? __( 'Plugin managed', 'site-internals' ) : __( 'Review settings', 'site-internals' );
+	}
+	if ( '' !== ServerCapabilities::route_host() ) {
+		if ( isset( Policy::ALIASES[ $key ] ) ) {
+			return __( 'Requires verified static routing', 'site-internals' );
+		}
+		if ( 'blocked' === ( $checks[ $key ] ?? '' ) ) {
+			return __( 'Blocked independently of Site Internals', 'site-internals' );
+		}
+		return __( 'Requires server enforcement', 'site-internals' );
 	}
 	if ( 'blocked' === ( $checks[ $key ] ?? '' ) && in_array( $ownership, array( ServerIntegration::ABSENT, ServerIntegration::MATCHED ), true ) ) {
 		return __( 'No Site Internals rule for this sample. The host or proxy may be blocking it.', 'site-internals' );
@@ -105,7 +116,14 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 			<?php foreach ( $routing as $key => $caption ) : ?>
 				<p><?php echo esc_html( $caption ); ?> · <b><?php echo esc_html( $sample_label( $key ) ); ?></b></p>
 			<?php endforeach; ?>
-			<p><?php esc_html_e( 'The page and CSS samples test whether a missing path reaches WordPress. An inconclusive result can also mean the REST API is restricted.', 'site-internals' ); ?></p>
+			<?php if ( $route_host ) : ?>
+				<p><?php esc_html_e( 'A signed response confirms a request reached WordPress. A missing response marker is inconclusive. Page routing alone cannot verify static URLs.', 'site-internals' ); ?></p>
+				<?php if ( 'angie' === $route_host ) : ?>
+					<p><?php esc_html_e( 'Angie is evaluated separately from Nginx on this installation.', 'site-internals' ); ?></p>
+				<?php endif; ?>
+			<?php else : ?>
+				<p><?php esc_html_e( 'The page and CSS samples test whether a missing path reaches WordPress. An inconclusive result can also mean the REST API is restricted.', 'site-internals' ); ?></p>
+			<?php endif; ?>
 		</div>
 		<div>
 			<strong><?php esc_html_e( 'URL customization', 'site-internals' ); ?></strong>

@@ -457,9 +457,18 @@ final class SecurityView {
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
 						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
-						$scope_slug                         = $server ? 'server' : 'runtime';
-						$scope_label                        = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
-						$explain_text                       = ( ! $available || $server || in_array( $id, array( 'login_url', 'rate', 'lockout' ), true ) || ( $on && ! $active ) )
+						if ( $route_host && ! $on && in_array( $id, Policy::HOST, true ) && isset( $checks[ $id ] ) ) {
+							if ( 'blocked' === $checks[ $id ] ) {
+								$enforce_label = __( 'Sample blocked', 'site-internals' );
+								$enforce_tone  = 'muted';
+							} elseif ( in_array( $checks[ $id ], array( 'served', 'listed' ), true ) ) {
+								$enforce_label = __( 'Sample accessible', 'site-internals' );
+								$enforce_tone  = 'warning';
+							}
+						}
+						$scope_slug   = $server ? 'server' : 'runtime';
+						$scope_label  = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
+						$explain_text = ( ! $available || $server || in_array( $id, array( 'login_url', 'rate', 'lockout' ), true ) || ( $on && ! $active ) )
 							? trim( ( $on && ! $active ? __( 'Configured; enforcement not confirmed. ', 'site-internals' ) : '' ) . self::explanation( $id, $state, $intact ) . ( $on && $active && $server ? ' ' . __( 'Last activation verified the managed rule.', 'site-internals' ) : '' ) )
 							: '';
 						?>

@@ -65,11 +65,17 @@ namespace {
 	function is_wp_error( $r ) { return false === $r; }
 	function wp_remote_retrieve_response_code( $r ) { return $r[0]; }
 	function wp_remote_retrieve_body( $r ) { return $r[1]; }
+	function wp_hash( $text ) { return md5( $text ); }
+	function wp_remote_retrieve_header( $r, $name ) { return $r[2] ?? ''; }
 	function wp_safe_remote_get( $url, $args ) {
 		global $scenario, $requests;
 		++$requests;
 		expect_capability( 0 === strpos( $url, home_url() . '/' ) && ! $args['cookies'] && $args['sslverify'] && ! $args['redirection'] && 2 === $args['timeout'] && 16384 === $args['limit_response_size'], 'anonymous local HTTP' );
 		$file = rtrim( ABSPATH, '/' ) . parse_url( $url, PHP_URL_PATH );
+		parse_str( parse_url( $url, PHP_URL_QUERY ), $query );
+		if ( isset( $query['wpi_srv_route'] ) && false !== strpos( $file, '-route' ) ) {
+			return array( 404, '', 'foreign' === $scenario ? 'wrong' : wp_hash( 'wpi-reached|' . $query['wpi_srv_route'] ) );
+		}
 		if ( false !== strpos( $url, '?rest_route=' ) ) {
 			return array( 200, json_encode( array( 'url' => site_url(), 'home' => 'foreign' === $scenario ? 'https://other.invalid' : home_url() ) ) );
 		}
