@@ -237,6 +237,7 @@
             set(quality,'[data-quality-rating-status]',d.rating_status||'');
             set(quality,'[data-quality-stamp]',d.stamp);
             set(quality,'[data-quality-validation]',d.validation||'');
+            if(typeof d.validation_ok==='boolean')q(quality,'[data-quality-validation]')?.classList.toggle('wpi-p-qok',d.validation_ok);
             set(quality,'[data-quality-coverage]',d.coverage||'');
             set(quality,'[data-quality-files]',d.files_text??'');
             set(quality,'[data-quality-file-cov]',d.file_coverage_text??'');
@@ -265,7 +266,10 @@
                 if(badge){badge.dataset.grade=grade;badge.textContent=grade;badge.hidden=!grade;}
                 if(score){score.textContent=d.score_text||'';score.hidden=!d.score_text;}
                 set(group,'[data-quality-compact-status]',d.rating_status||'');
+                if(typeof d.findings_label==='string')set(group,'[data-wpi-tab="findings"]',d.findings_label);
+                const oldScore=group.dataset.pluginScore;
                 updateRatedSummary(group,grade&&Number.isInteger(a.score)?a.score:-1);
+                if(group.dataset.pluginScore!==oldScore)group.dispatchEvent(new CustomEvent('wpi:scorechange',{bubbles:true}));
             }
             quality.hidden=false;
         }

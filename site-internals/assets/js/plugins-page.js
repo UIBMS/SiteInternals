@@ -105,6 +105,9 @@
             return (a.dataset.pluginName || '').localeCompare(b.dataset.pluginName || '');
         });
 
+        // Keep the focused card in place so moving its neighbours cannot close a scan dialog.
+        const pinned = cards.find(card => card.contains(document.activeElement));
+        let beforePinned = Boolean(pinned);
         let visible = 0;
         for (const card of cards) {
             const name = card.dataset.pluginName || '';
@@ -131,12 +134,27 @@
             if (show) {
                 ++visible;
             }
-            list.appendChild(card);
+            if (card === pinned) {
+                beforePinned = false;
+            } else if (beforePinned) {
+                list.insertBefore(card, pinned);
+            } else {
+                list.appendChild(card);
+            }
         }
         if (emptyEl) {
             emptyEl.hidden = visible > 0;
         }
     }
+
+    document.addEventListener('wpi:scorechange', function (event) {
+        const root = event.target.closest('#wpi-plugin-management');
+        if (!root) return;
+        const sort = root.querySelector('[data-wpi-plugin-sort]')?.value;
+        if (sort === 'score-asc' || sort === 'score-desc' || root.querySelector('[data-wpi-plugin-filter="rated"][aria-pressed="true"]')) {
+            applyFilters(root);
+        }
+    });
 
     function restoreTabs() {
         const cards = document.querySelectorAll('#wpi-plugin-management [data-wpi-plugin-card]');

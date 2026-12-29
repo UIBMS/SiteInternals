@@ -1,9 +1,11 @@
 <?php
 // Focused local contract for personal display settings; no real WP/database/network.
 define('ABSPATH', dirname(__DIR__).'/');
+$wpdb=(object)array('prefix'=>'fixture_');
 $allowed=true;$stored=array('live'=>false,'interval'=>27,'missing_open'=>true,'php'=>array('live'=>true,'interval'=>18));$writes=0;
 function current_user_can($cap){return $GLOBALS['allowed'];}
-function is_multisite(){return false;}
+function is_multisite(){return !empty($GLOBALS['multi']);}
+function is_super_admin(){return false;}
 function get_current_user_id(){return 42;}
 function get_current_blog_id(){return 1;}
 function get_option($key,$default=false){return $default;}
@@ -29,6 +31,7 @@ function check_admin_referer($action,$key){check($action==='wpi_infrastructure_s
 function wp_die(...$args){throw new RuntimeException('Request denied');}
 function disabled($v){if($v)echo 'disabled';}
 function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);}
+require ABSPATH.'site-internals/src/Admin/class-moduleaccess.php';
 require ABSPATH.'site-internals/src/Admin/class-textcatalog.php';
 require ABSPATH.'site-internals/src/Admin/class-infrastructuresettings.php';
 require ABSPATH.'site-internals/src/Admin/class-plugininspectionview.php';
@@ -119,4 +122,13 @@ screen(array_replace($base,array('wpi_settings_nonce'=>'bad','wpi_inspector_page
 $allowed=false;screen($base+array('wpi_inspector_page_size'=>'5','wpi_success_notice_seconds'=>'10','wpi_plugin_inventory_page_size'=>'5'));check($stored===$before,'Denied capability');$allowed=true;
 screen(array('wpi_settings_action'=>'restore','wpi_settings_nonce'=>'valid','wpi_settings_category'=>'display'));check(M::read()===M::defaults(),'Restore defaults');
 check(M::normalize(array('inspector_page_size'=>'50'))['inspector_page_size']===5,'Malformed stored value normalized');
+$multi=true;
+$stored=$legacy;
+$personal=array('wpi_settings_action'=>'save','wpi_settings_nonce'=>'valid','wpi_settings_category'=>'display','wpi_plugin_inventory_page_size'=>'10');
+screen($personal+array('wpi_duration_seconds'=>'55','wpi_php_default_live'=>'0'));
+check(M::read()['plugin_inventory_page_size']===10,'Multisite personal display');
+check(M::infrastructure(M::read())===M::infrastructure(M::defaults())&&M::read()['php']===M::defaults()['php'],'Restricted monitoring stays masked');
+check(array_intersect_key($stored,$legacy)===$legacy,'Stored monitoring profiles preserved');
+screen(array_replace($personal,array('wpi_settings_action'=>'restore')));
+check(M::read()===M::defaults()&&array_intersect_key($stored,$legacy)===$legacy,'Personal restore preserves monitoring');
 echo "PASS: all personal display choices, legacy defaults, fresh GET/readback, monitoring runtime windows, inventory feedback, preserved profiles, atomic validation, nonce, capability and restore.\n";

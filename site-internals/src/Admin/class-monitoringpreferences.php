@@ -186,10 +186,11 @@ final class MonitoringPreferences {
 	 * @return array
 	 */
 	public static function read(): array {
-		if ( ! Settings::infrastructure_allowed() || ! function_exists( 'get_user_option' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'get_user_option' ) ) {
 			return self::defaults();
 		}
-		return self::normalize( get_user_option( self::KEY ) );
+		$prefs = self::normalize( get_user_option( self::KEY ) );
+		return Settings::infrastructure_allowed() ? $prefs : array_replace( self::defaults(), array_intersect_key( $prefs, self::DISPLAY_OPTIONS ) );
 	}
 
 	/**
@@ -254,6 +255,30 @@ final class MonitoringPreferences {
 		}
 		$current = self::normalize( $current );
 		$php     = $current['php'];
+		$display = self::parse_display( $post, $current );
+		if ( null === $display ) {
+			return null;
+		}
+		foreach ( array( 'wpi_php_duration_hours', 'wpi_php_duration_minutes', 'wpi_php_duration_seconds', 'wpi_php_default_live' ) as $key ) {
+			if ( array_key_exists( $key, $post ) ) {
+				$php = self::parse_profile( $post, 'wpi_php_duration_', 'wpi_php_default_live' );
+				if ( null === $php ) {
+					return null;
+				}
+				break;
+			}
+		}
+		return $infra + $display + array( 'php' => $php );
+	}
+
+	/**
+	 * Validate only the personal display fields, independently of monitoring.
+	 *
+	 * @param array $post    Form values.
+	 * @param array $current Normalized preferences.
+	 * @return array|null
+	 */
+	public static function parse_display( array $post, array $current ): ?array {
 		$display = array();
 		foreach ( self::DISPLAY_OPTIONS as $key => $option ) {
 			$field           = 'wpi_' . $key;
@@ -267,19 +292,7 @@ final class MonitoringPreferences {
 				$display[ $key ] = $option['choices'][ $choice ];
 			}
 		}
-		$has_php = false;
-		foreach ( array( 'wpi_php_duration_hours', 'wpi_php_duration_minutes', 'wpi_php_duration_seconds', 'wpi_php_default_live' ) as $key ) {
-			if ( array_key_exists( $key, $post ) ) {
-				$has_php = true;
-			}
-		}
-		if ( $has_php ) {
-			$php = self::parse_profile( $post, 'wpi_php_duration_', 'wpi_php_default_live' );
-			if ( null === $php ) {
-				return null;
-			}
-		}
-		return $infra + $display + array( 'php' => $php );
+		return $display;
 	}
 
 	/**
