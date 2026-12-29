@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.221
+Stable tag: 0.0.223
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,8 @@ Optional collection, schedules and email notifications require separate opt-in. 
 
 All Site Internals hardening rules are off by default and limited to single-site WordPress. Changes are saved individually and can be reverted. No wp-config.php edits are required. The optional legacy emergency bypass remains supported for WordPress runtime only. Restore defaults removes the plugin's exact managed server-rule block. Normal deactivation removes that block; filesystem-only deactivation may require removing that exact block using a hosting file manager. Keep independent administrator access and backups.
 
+On Nginx, Site Internals verifies each activation using anonymous requests. It can guard requests routed to WordPress and use X-Accel-Redirect for static assets when supported. Nginx serves the original files. No server configuration or reload is required. Requests served before WordPress runs depend on host enforcement. A blocked sample can reflect an existing host rule. Disabling a control cannot remove host rules.
+
 The custom login route requires HTTPS, root WordPress installation, working permalinks, no known route collision and an authenticated, expiring route-reachability proof. That proof is not an end-to-end authentication test. Test login, logout and password reset in a separate session before relying on the route. Hiding login URLs is not an authentication boundary.
 
 Login limits require selecting a trusted client-address source in WordPress. Direct mode uses REMOTE_ADDR only after the administrator confirms that it is the real or securely normalized address. Cloudflare mode obtains its public edge ranges on explicit request, trusts CF-Connecting-IP only from a listed peer, and expires after 30 days. The limiter reserves attempts before native interactive WordPress login and releases successful attempts. XML-RPC, REST application passwords and third-party forms are outside its scope. It stores short-lived hashed IPv4 or IPv6 network counters in the local WordPress database. Shared addresses and networks can affect multiple users. WordPress handles login normally when the trusted address or counter database is unavailable. Changing address source disables both limits until explicitly re-enabled.
@@ -50,6 +52,8 @@ For virtual static assets and files/directory controls, the plugin supports a st
 Directory indexes, common executable upload requests and a bounded set of sensitive filenames are checked with synthetic non-secret probes, not a comprehensive server audit. Unsupported hosts (including Nginx-only or OpenLiteSpeed) and unwritable layouts remain restricted. Prior constant-only alias/login-limit settings require native configuration before enforcement can resume. Existing unrelated security settings are retained. The Full Site Report exports settings and managed-rule presence, not proof of enforcement, and omits private routes and client identifiers.
 
 == External services ==
+
+The optional contribution links at the bottom of About open Stripe Checkout in a new tab. Stripe handles one-time contributions and monthly subscriptions. The plugin does not load Stripe scripts or send diagnostic data to Stripe. See https://stripe.com/legal and https://stripe.com/privacy.
 
 The following services are used only by the relevant authorized diagnostic, security configuration or component update operations (including an explicitly enabled schedule where applicable), not for routine telemetry. HTTPS service requests expose ordinary connection metadata such as the server's IP address to their destinations.
 

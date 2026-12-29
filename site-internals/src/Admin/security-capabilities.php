@@ -79,9 +79,15 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 		if ( in_array( $checks[ $key ] ?? '', array( 'served', 'listed' ), true ) ) {
 			return __( 'Review settings. The sample was accessible despite the saved rule.', 'site-internals' );
 		}
+		if ( $intact && $valid && 'nginx' === ( $state['provider'] ?? '' ) && in_array( $key, Policy::HOST, true ) ) {
+			return __( 'WordPress guard enabled. Host rules are independent.', 'site-internals' );
+		}
 		return $intact && $valid && isset( $state['rules'][ $key ] ) ? __( 'Plugin managed', 'site-internals' ) : __( 'Review settings', 'site-internals' );
 	}
 	if ( '' !== ServerCapabilities::route_host() ) {
+		if ( 'nginx' === ServerCapabilities::route_host() && 'available' === ( $server_statuses[ $key ] ?? '' ) && 'blocked' !== ( $checks[ $key ] ?? '' ) ) {
+			return __( 'Verify on activation', 'site-internals' );
+		}
 		if ( isset( Policy::ALIASES[ $key ] ) ) {
 			return __( 'Requires verified static routing', 'site-internals' );
 		}
@@ -118,7 +124,9 @@ $readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, 
 			<?php endforeach; ?>
 			<?php if ( $route_host ) : ?>
 				<p><?php esc_html_e( 'A signed response confirms a request reached WordPress. A missing response marker is inconclusive. Page routing alone cannot verify static URLs.', 'site-internals' ); ?></p>
-				<?php if ( 'angie' === $route_host ) : ?>
+				<?php if ( 'nginx' === $route_host ) : ?>
+					<p><?php esc_html_e( 'Automatic Nginx setup checks each switch separately. Static paths require internal redirect support. Controls can only guard requests that reach WordPress.', 'site-internals' ); ?></p>
+				<?php elseif ( 'angie' === $route_host ) : ?>
 					<p><?php esc_html_e( 'Angie is evaluated separately from Nginx on this installation.', 'site-internals' ); ?></p>
 				<?php endif; ?>
 			<?php else : ?>

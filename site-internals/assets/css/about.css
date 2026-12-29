@@ -1,0 +1,420 @@
+/* About uses the compact UIBMS palette, spacing, shape and elevation. */
+#wpi-dashboard[data-wpi-view="about"] > .wpi-footer { display: none; }
+#wpi-dashboard[data-wpi-view="about"] { gap: 0; }
+#wpi-dashboard .wpi-about {
+	--about-step: calc(var(--wpi-space) / 12);
+	--about-text: color-mix(in srgb, var(--wpi-muted) 75%, var(--wpi-ink));
+	--about-edge: var(--border-width, 1px) solid var(--color-border-strong, var(--wpi-line));
+	display: flow-root;
+	min-width: 0;
+	width: 100%;
+	color: var(--about-text);
+	font: calc(var(--font-size, 1rem) * .8125)/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, var(--font-family, sans-serif);
+}
+#wpi-dashboard .wpi-about :where(:not(path)) {
+	all: revert;
+	box-sizing: border-box;
+}
+#wpi-dashboard .wpi-about :is(h1,h2) { line-height: inherit; letter-spacing: normal; font-weight: 700; }
+#wpi-dashboard .wpi-about :is(code,pre) { font-family: var(--font-family-mono, monospace); }
+#wpi-dashboard .wpi-about .byline { display: inline; }
+#wpi-dashboard .wpi-about :is(input,button,a,summary,pre):focus-visible { outline: 2px solid var(--wpi-focus); outline-offset: 2px; }
+#wpi-dashboard .wpi-about .tabs { flex-wrap: wrap; }
+#wpi-dashboard .wpi-about .item { min-width: 0; overflow-wrap: anywhere; }
+#wpi-dashboard .wpi-about .item summary code { font-size: .75rem; }
+#wpi-dashboard .wpi-about .support h2 svg { stroke-width: 1.55; stroke-linejoin: round; }
+#wpi-dashboard .wpi-about article>div,
+#wpi-dashboard .wpi-about .bar,
+#wpi-dashboard .wpi-about .group,
+#wpi-dashboard .wpi-about aside {
+	background: var(--wpi-panel);
+	border: var(--about-edge);
+	box-shadow: var(--wpi-shadow);
+}
+#wpi-dashboard .wpi-about .line,
+#wpi-dashboard .wpi-about .bar,
+#wpi-dashboard .wpi-about .tabs,
+#wpi-dashboard .wpi-about summary,
+#wpi-dashboard .wpi-about aside,
+#wpi-dashboard .wpi-about .heading {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--about-step) * 8);
+}
+#wpi-dashboard .wpi-about b,
+#wpi-dashboard .wpi-about strong,
+#wpi-dashboard .wpi-about h1 {
+	color: var(--wpi-ink);
+}
+#wpi-dashboard .wpi-about .heading {
+	margin: calc(var(--about-step) * 19) 0;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+#wpi-dashboard .wpi-about h1 {
+	font-size: calc(var(--about-step) * 21);
+	margin: 0 0 calc(var(--about-step) * 2);
+	display: inline-block;
+	margin-right: calc(var(--about-step) * 10);
+}
+#wpi-dashboard .wpi-about button,
+#wpi-dashboard .wpi-about input,
+#wpi-dashboard .wpi-about .btn {
+	font: inherit;
+	font-size: calc(var(--about-step) * 12);
+	background: var(--wpi-panel);
+	border: var(--about-edge);
+	color: var(--wpi-ink);
+	padding: calc(var(--about-step) * 5) calc(var(--about-step) * 12);
+	border-radius: var(--radius, 0px);
+}
+#wpi-dashboard .wpi-about button,
+#wpi-dashboard .wpi-about .btn {
+	cursor: pointer;
+	font-weight: 600;
+	text-decoration: none;
+}
+#wpi-dashboard .wpi-about button:hover,
+#wpi-dashboard .wpi-about .btn:hover,
+#wpi-dashboard .wpi-about summary:hover {
+	background: var(--wpi-subtle);
+}
+#wpi-dashboard .wpi-about a {
+	color: var(--about-text);
+}
+#wpi-dashboard .wpi-about article {
+	display: grid;
+	grid-template-columns: repeat(6,1fr);
+	gap: calc(var(--about-step) * 10);
+}
+#wpi-dashboard .wpi-about article>div {
+	padding: calc(var(--about-step) * 14) calc(var(--about-step) * 16);
+}
+#wpi-dashboard .wpi-about .metric,
+#wpi-dashboard .wpi-about .legend {
+	text-transform: uppercase;
+	letter-spacing: .055em;
+	font-size: calc(var(--about-step) * 11);
+}
+#wpi-dashboard .wpi-about article b {
+	display: block;
+	font-size: calc(var(--about-step) * 21);
+	margin-top: calc(var(--about-step) * 3);
+}
+#wpi-dashboard .wpi-about article div:last-child b {
+	color: var(--color-success, var(--wpi-ink));
+}
+#wpi-dashboard .wpi-about aside,
+#wpi-dashboard .wpi-about .bar {
+	margin-top: calc(var(--about-step) * 16);
+	padding: calc(var(--about-step) * 12) calc(var(--about-step) * 16);
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+#wpi-dashboard .wpi-about aside .btn {
+	white-space: nowrap;
+}
+#wpi-dashboard .wpi-about aside span {
+	max-width: 1000px;
+	flex: 1 1 360px;
+}
+#wpi-dashboard .wpi-about .bar {
+	justify-content: flex-start;
+	gap: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about input {
+	width: 220px;
+}
+#wpi-dashboard .wpi-about .tabs {
+	gap: 0;
+	border: var(--about-edge);
+}
+#wpi-dashboard .wpi-about .tabs button {
+	border: 0;
+	background: var(--wpi-subtle);
+	font-weight: 400;
+}
+#wpi-dashboard .wpi-about .tabs button[aria-pressed=true] {
+	background: var(--wpi-panel);
+	font-weight: bold;
+	box-shadow: 0 1px calc(var(--about-step) * 5) var(--wpi-line);
+}
+#wpi-dashboard .wpi-about .tabs button:hover {
+	background: var(--wpi-subtle);
+}
+#wpi-dashboard .wpi-about output {
+	margin-left: auto;
+	font-size: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about .legend {
+	display: flex;
+	justify-content: space-between;
+	margin: calc(var(--about-step) * 19) calc(var(--about-step) * 16) calc(var(--about-step) * 14) calc(var(--about-step) * 40);
+}
+#wpi-dashboard .wpi-about .group {
+	margin-bottom: calc(var(--about-step) * 13);
+}
+#wpi-dashboard .wpi-about summary {
+	cursor: pointer;
+	list-style: none;
+	padding: calc(var(--about-step) * 14) calc(var(--about-step) * 18);
+	gap: calc(var(--about-step) * 16);
+}
+#wpi-dashboard .wpi-about summary::-webkit-details-marker {
+	display: none;
+}
+#wpi-dashboard .wpi-about summary:before {
+	content: "";
+	width: calc(var(--about-step) * 5);
+	height: calc(var(--about-step) * 5);
+	border: solid var(--wpi-muted);
+	border-width: 0 1px 1px 0;
+	transform: rotate(-45deg);
+	flex: none;
+}
+#wpi-dashboard .wpi-about details[open]>summary:before {
+	transform: rotate(45deg);
+}
+#wpi-dashboard .wpi-about .group[open]>summary {
+	box-shadow: inset calc(var(--about-step) * 3) 0 var(--wpi-accent);
+	background: var(--wpi-subtle);
+	border-bottom: var(--about-edge);
+}
+#wpi-dashboard .wpi-about summary b {
+	font-size: calc(var(--about-step) * 15);
+}
+#wpi-dashboard .wpi-about small {
+	display: block;
+	font-size: .78125rem;
+	margin-top: calc(var(--about-step) * 2);
+}
+#wpi-dashboard .wpi-about em {
+	margin-left: auto;
+	font-style: normal;
+	white-space: nowrap;
+	font-size: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about .item+.item {
+	border-top: var(--about-edge);
+}
+#wpi-dashboard .wpi-about .feature,
+#wpi-dashboard .wpi-about .item summary {
+	padding: calc(var(--about-step) * 12) calc(var(--about-step) * 22) calc(var(--about-step) * 12) calc(var(--about-step) * 40);
+}
+#wpi-dashboard .wpi-about .feature {
+	display: grid;
+	grid-template-columns: 25% 1fr;
+	gap: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about .feature:hover {
+	background: var(--wpi-subtle);
+}
+#wpi-dashboard .wpi-about .item summary {
+	flex-wrap: wrap;
+}
+#wpi-dashboard .wpi-about .item summary span {
+	margin-left: auto;
+}
+#wpi-dashboard .wpi-about p,
+#wpi-dashboard .wpi-about pre {
+	margin: calc(var(--about-step) * 16) calc(var(--about-step) * 40);
+}
+#wpi-dashboard .wpi-about pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 360px;
+	overflow: auto;
+	background: var(--wpi-subtle);
+	padding: calc(var(--about-step) * 16);
+	font: calc(var(--about-step) * 12)/1.6 monospace;
+}
+#wpi-dashboard .wpi-about footer {
+	margin: calc(var(--about-step) * 22) 0;
+	color: var(--wpi-muted);
+	font-size: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about [hidden] {
+	display: none;
+}
+@media(max-width:950px) {
+#wpi-dashboard .wpi-about article {
+	grid-template-columns: repeat(3,1fr);
+}
+}
+@media(max-width:700px) {
+#wpi-dashboard .wpi-about article {
+	grid-template-columns: repeat(2,1fr);
+}
+#wpi-dashboard .wpi-about article>div {
+	padding: calc(var(--about-step) * 10);
+}
+#wpi-dashboard .wpi-about article b {
+	font-size: calc(var(--about-step) * 18);
+}
+#wpi-dashboard .wpi-about .feature {
+	grid-template-columns: 1fr;
+	gap: calc(var(--about-step) * 3);
+}
+#wpi-dashboard .wpi-about .feature,
+#wpi-dashboard .wpi-about .item summary,
+#wpi-dashboard .wpi-about summary {
+	padding: calc(var(--about-step) * 12);
+	gap: calc(var(--about-step) * 8);
+}
+#wpi-dashboard .wpi-about .tabs button {
+	padding: calc(var(--about-step) * 6) calc(var(--about-step) * 8);
+}
+#wpi-dashboard .wpi-about .bar {
+	padding: calc(var(--about-step) * 10);
+}
+#wpi-dashboard .wpi-about input {
+	width: 100%;
+}
+#wpi-dashboard .wpi-about em {
+	white-space: normal;
+	text-align: right;
+	font-size: calc(var(--about-step) * 11);
+}
+#wpi-dashboard .wpi-about p,
+#wpi-dashboard .wpi-about pre {
+	margin: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about .legend {
+	margin-left: calc(var(--about-step) * 25);
+}
+#wpi-dashboard .wpi-about output {
+	margin-left: 0;
+}
+#wpi-dashboard .wpi-about .heading {
+	margin: calc(var(--about-step) * 14) 0;
+}
+}
+#wpi-dashboard .wpi-about .support {
+	margin-top: calc(var(--about-step) * 16);
+	background: var(--wpi-panel);
+	border: var(--about-edge);
+	box-shadow: inset calc(var(--about-step) * 3) 0 var(--wpi-accent),var(--wpi-shadow);
+	display: flex;
+	align-items: center;
+	gap: calc(var(--about-step) * 20);
+	padding: calc(var(--about-step) * 15) calc(var(--about-step) * 18);
+	flex-wrap: wrap;
+}
+#wpi-dashboard .wpi-about .support h2 {
+	color: var(--wpi-ink);
+	font-size: calc(var(--about-step) * 15);
+	display: flex;
+	align-items: center;
+	gap: calc(var(--about-step) * 7);
+	margin: 0 0 calc(var(--about-step) * 3);
+}
+#wpi-dashboard .wpi-about .support h2 svg {
+	fill: var(--wpi-accent);
+	stroke: var(--wpi-ink);
+	width: calc(var(--about-step) * 18);
+	height: calc(var(--about-step) * 18);
+}
+#wpi-dashboard .wpi-about .support .intro {
+	flex: 1 1 320px;
+}
+#wpi-dashboard .wpi-about .support p {
+	margin: 0;
+	max-width: 62ch;
+}
+#wpi-dashboard .wpi-about .choices {
+	display: flex;
+	align-items: start;
+	gap: calc(var(--about-step) * 18);
+	flex-wrap: wrap;
+}
+#wpi-dashboard .wpi-about .choices strong {
+	display: block;
+	font-size: calc(var(--about-step) * 12);
+	margin-bottom: calc(var(--about-step) * 6);
+}
+#wpi-dashboard .wpi-about .choices .btn {
+	display: block;
+	text-align: center;
+	min-width: 52px;
+	padding: calc(var(--about-step) * 7) calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about .choices .once .btn {
+	background: var(--wpi-accent);
+	border-color: var(--wpi-accent);
+}
+#wpi-dashboard .wpi-about .choices .btn:hover,
+#wpi-dashboard .wpi-about .choices .btn:focus-visible {
+	background: color-mix(in srgb, var(--wpi-accent) 20%, var(--wpi-panel));
+	border-color: var(--wpi-accent);
+}
+#wpi-dashboard .wpi-about .choices .monthly {
+	padding-left: calc(var(--about-step) * 18);
+	border-left: var(--about-edge);
+}
+#wpi-dashboard .wpi-about .choices .amounts {
+	display: grid;
+	grid-template-columns: repeat(4,1fr);
+	gap: calc(var(--about-step) * 6);
+}
+#wpi-dashboard .wpi-about .choices small {
+	display: block;
+	margin-top: calc(var(--about-step) * 4);
+	font-size: calc(var(--about-step) * 11);
+	color: var(--wpi-muted);
+}
+@media(max-width:890px) {
+#wpi-dashboard .wpi-about .support .intro,
+#wpi-dashboard .wpi-about .choices {
+	flex-basis: 100%;
+}
+#wpi-dashboard .wpi-about .monthly {
+	flex: 1;
+}
+}
+@media(max-width:560px) {
+#wpi-dashboard .wpi-about .support,
+#wpi-dashboard .wpi-about .choices {
+	gap: calc(var(--about-step) * 12);
+}
+#wpi-dashboard .wpi-about .choices>div {
+	flex-basis: 100%;
+}
+#wpi-dashboard .wpi-about .choices .monthly {
+	border: 0;
+	padding: 0;
+}
+#wpi-dashboard .wpi-about .choices .btn {
+	padding: calc(var(--about-step) * 9) calc(var(--about-step) * 3);
+	min-width: 0;
+}
+}
+
+#wpi-dashboard .wpi-about [hidden] { display: none !important; }
+#wpi-dashboard .wpi-about .once .btn { color: var(--wpi-on-accent); }
+@media (max-width: 420px) {
+	#wpi-dashboard .wpi-about aside .btn { white-space: normal; }
+	#wpi-dashboard .wpi-about .choices { min-width: 0; width: 100%; }
+}
+
+#wpi-dashboard[data-wpi-view="about"] {
+	max-inline-size: 1620px;
+	margin-inline: auto;
+}
+#wpi-dashboard .wpi-about :is(button,input,.btn) {
+	border-color: color-mix(in srgb, var(--color-border-strong, var(--wpi-line)) 94%, var(--wpi-ink));
+}
+#wpi-dashboard .wpi-about .choices .once .btn {
+	border-color: color-mix(in srgb, var(--wpi-accent) 90%, var(--wpi-ink));
+}
+@media (max-width: 700px) {
+	#wpi-dashboard[data-wpi-view="about"] { padding-inline: calc(var(--wpi-space) / 6); }
+}
+#wpi-dashboard .wpi-about svg.wpi-about-arrow {
+	display: inline-block;
+	width: .75em;
+	height: .75em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+}

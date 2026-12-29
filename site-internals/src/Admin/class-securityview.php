@@ -165,6 +165,11 @@ final class SecurityView {
 			if ( 'available' !== $status ) {
 				return self::server_message( $status );
 			}
+			if ( 'nginx' === ServerCapabilities::route_host() ) {
+				return isset( Policy::ALIASES[ $id ] )
+					? __( 'Nginx serves the original static file through an internal redirect. Activation checks both URLs.', 'site-internals' )
+					: __( 'Guards requests reaching WordPress. Requests handled earlier depend on Nginx or the proxy. A blocked sample may reflect an existing host rule.', 'site-internals' );
+			}
 			if ( isset( Policy::ALIASES[ $id ] ) ) {
 				if ( in_array( $id, $state['managed'], true ) ) {
 					return __( 'Original URLs stay available.', 'site-internals' );
@@ -217,6 +222,9 @@ final class SecurityView {
 	private static function enforcement_badge( string $id, array $state, bool $on, bool $active, bool $server ): array {
 		if ( $server ) {
 			if ( $on && $active ) {
+				if ( 'nginx' === ( $state['provider'] ?? '' ) && in_array( $id, Policy::HOST, true ) ) {
+					return array( __( 'WordPress guard', 'site-internals' ), 'live' );
+				}
 				return array( __( 'Verified', 'site-internals' ), 'live' );
 			}
 			if ( isset( Policy::ALIASES[ $id ] ) ) {
@@ -259,7 +267,7 @@ final class SecurityView {
 		$allowed        = Policy::allowed();
 		$state          = $allowed ? Policy::confirmed() : Policy::blank();
 		$valid          = $allowed && Policy::valid( $state );
-		$ownership      = $allowed ? ServerTransaction::integration()->ownership( $state ) : ServerIntegration::UNAVAILABLE;
+		$ownership      = $allowed ? ServerTransaction::integration( $state )->ownership( $state ) : ServerIntegration::UNAVAILABLE;
 		$intact         = $allowed && ( ! Policy::has_server_block( $state ) || ServerIntegration::MATCHED === $ownership );
 		$configured     = count( $state['rules'] );
 		$total_controls = count( Policy::IDS );
@@ -300,7 +308,7 @@ final class SecurityView {
 			'verification_failed' => __( 'Verification failed. The previous configuration was retained or restored.', 'site-internals' ),
 			'upload_network'      => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
 			'upload_probe'        => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
-			'upload_served'       => __( 'The server returned the contents of the harmless uploads test file. Ask your host whether the root .htaccess rules apply to uploads. Protection remains off.', 'site-internals' ),
+			'upload_served'       => __( 'The server returned the harmless uploads sample. Protection remains off.', 'site-internals' ),
 			'upload_check_error'  => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
 			'recovery'            => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
 		);
@@ -457,8 +465,8 @@ final class SecurityView {
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
 						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
-						if ( $route_host && ! $on && in_array( $id, Policy::HOST, true ) && isset( $checks[ $id ] ) ) {
-							if ( 'blocked' === $checks[ $id ] ) {
+						if ( $route_host && in_array( $id, Policy::HOST, true ) && isset( $checks[ $id ] ) ) {
+							if ( 'blocked' === $checks[ $id ] && ! $on ) {
 								$enforce_label = __( 'Sample blocked', 'site-internals' );
 								$enforce_tone  = 'muted';
 							} elseif ( in_array( $checks[ $id ], array( 'served', 'listed' ), true ) ) {
@@ -624,7 +632,7 @@ endif;
 					</div>
 					<div>
 						<strong><?php esc_html_e( 'Hosting requirements', 'site-internals' ); ?></strong>
-						<p><?php esc_html_e( 'PHP reports the server for this request. A proxy may hide other servers. Automatic rules currently require a standard HTTPS single-site installation with compatible Apache or LiteSpeed Web Server settings.', 'site-internals' ); ?></p>
+						<p><?php esc_html_e( 'On Nginx, Site Internals verifies WordPress routing and internal asset delivery without editing server files. Turning off a control leaves independent host protections in place.', 'site-internals' ); ?></p>
 					</div>
 					<div>
 						<strong><?php esc_html_e( 'Emergency bypass', 'site-internals' ); ?></strong>

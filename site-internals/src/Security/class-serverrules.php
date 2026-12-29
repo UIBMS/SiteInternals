@@ -37,6 +37,13 @@ final class ServerRules {
 	private static $temps = array();
 
 	/**
+	 * Candidate for signed, activation-only Nginx checks.
+	 *
+	 * @var string
+	 */
+	private static $preview = '';
+
+	/**
 	 * Ids.
 	 *
 	 * @return array
@@ -412,7 +419,14 @@ final class ServerRules {
 		if ( isset( self::SLUGS[ $id ] ) && ! Policy::path_eligible( $id, $state['paths'][ $id ], $state ) ) {
 			return 'path_conflict';
 		}
-		if ( self::root() === null ) {
+		require_once __DIR__ . '/class-nginxintegration.php';
+		if ( NginxIntegration::supported() ) {
+			if ( Policy::has_server_block( $state ) && 'nginx' !== ( $state['provider'] ?? '' ) && ( $state['managed'] || $state['plugin_paths'] ) ) {
+				return 'drift';
+			}
+			return self::standard( $id, $state ) ? 'available' : 'asset_layout';
+		}
+		if ( isset( $state['provider'] ) || self::root() === null ) {
 			return 'host_layout';
 		}
 		$path = self::path();
@@ -470,6 +484,9 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function matches( array $state, bool $drafts = true ): bool {
+		if ( 'nginx' === ( $state['provider'] ?? '' ) ) {
+			return self::present( $state, $drafts );
+		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return true;
 		}
@@ -488,6 +505,10 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function present( array $state, bool $drafts = true ): bool {
+		if ( 'nginx' === ( $state['provider'] ?? '' ) ) {
+			require_once __DIR__ . '/class-nginxintegration.php';
+			return NginxIntegration::supported() && Policy::has_server_block( $state );
+		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return false;
 		}
@@ -563,6 +584,9 @@ final class ServerRules {
 	 * @return array|null
 	 */
 	private static function request( string $relative ): ?array {
+		if ( '' !== self::$preview ) {
+			$relative = NginxIntegration::preview( $relative, self::$preview );
+		}
 		$url = home_url( '/' . $relative );
 		$r   = wp_safe_remote_get(
 			$url,
@@ -950,6 +974,47 @@ final class ServerRules {
 		);
 	}
 	/**
+	 * Verify the same resources as the file writer before publishing a route.
+	 *
+	 * @param string $id   Rule or plugin.
+	 * @param array  $next Candidate state.
+	 * @return string
+	 */
+	public static function verify_nginx( string $id, array $next ): string {
+		if ( ! self::standard( $id, $next ) ) {
+			return 'asset_layout';
+		}
+		register_shutdown_function( array( self::class, 'recover' ) );
+		try {
+			$plan = self::plan( $id, $next );
+			if ( ! $plan || isset( $plan['error'] ) ) {
+				return $plan['error'] ?? 'probe_preflight';
+			}
+			self::$preview = $id;
+			if ( 'upload_execution' === $id ) {
+				return self::verify_uploads( $plan );
+			}
+			$test = self::request( $plan['test'] );
+			if ( 'match' === $plan['expect'] ) {
+				$types    = $plan['types'] ?? array( 'text/css' );
+				$original = $plan['sibling'] ? $plan['sibling'] : $plan['control'];
+				if ( ! self::asset_matches( self::request( $original ), $plan['compare'], $types ) ) {
+					return 'control_unverified';
+				}
+				return self::asset_matches( $test, $plan['compare'], $types ) ? 'saved' : 'alias_unverified';
+			}
+			if ( ! self::good( self::request( $plan['control'] ), $plan['body'] )
+				|| ( $plan['sibling'] && ! self::good( self::request( $plan['sibling'] ), $plan['body'] ) ) ) {
+				return 'control_unverified';
+			}
+			return self::verified_denial( $test, $plan ) ? 'saved' : 'verification_failed';
+		} finally {
+			self::$preview = '';
+			self::cleanup();
+		}
+	}
+
+	/**
 	 * Change.
 	 *
 	 * @param array  $old Old.
@@ -1134,6 +1199,9 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function deactivate( array $state ): bool {
+		if ( 'nginx' === ( $state['provider'] ?? '' ) ) {
+			return true;
+		}
 		if ( ! Policy::has_server_block( $state ) ) {
 			return true;
 		}

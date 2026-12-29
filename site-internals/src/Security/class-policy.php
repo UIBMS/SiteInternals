@@ -196,7 +196,7 @@ final class Policy {
 		}
 		$staged = array_values( array_unique( $staged ) );
 		sort( $staged, SORT_STRING );
-		return array(
+		$normalized = array(
 			'rules'              => $rules,
 			'slug'               => $raw['slug'],
 			'context'            => $raw['context'],
@@ -209,6 +209,10 @@ final class Policy {
 			'plugin_path_format' => ( $raw['plugin_path_format'] ?? null ) === '1' ? '1' : '0',
 			'alias_path_staged'  => $staged,
 		);
+		if ( 'nginx' === ( $raw['provider'] ?? '' ) && self::has_server_block( $normalized ) ) {
+			$normalized['provider'] = 'nginx';
+		}
+		return $normalized;
 	}
 	/**
 	 * Whether this exact state owns a server marker, including staged comments.
@@ -757,10 +761,17 @@ final class Policy {
 	 * @param bool   $enable Enable.
 	 * @return string
 	 */
-	private static function commit_server_state( array $old, array $next, string $id, bool $enable ): string {
+	private static function commit_server_state( array $old, array &$next, string $id, bool $enable ): string {
 		require_once __DIR__ . '/class-servertransaction.php';
+		$integration = ServerTransaction::integration( $old );
+		if ( $integration instanceof NginxIntegration ) {
+			unset( $next['provider'] );
+			if ( self::has_server_block( $next ) ) {
+				$next['provider'] = 'nginx';
+			}
+		}
 		return ServerTransaction::run(
-			ServerTransaction::integration(),
+			$integration,
 			$old,
 			$next,
 			$id,
