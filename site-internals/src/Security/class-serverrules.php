@@ -1057,9 +1057,10 @@ final class ServerRules {
 	 *
 	 * @param string $id   Rule or plugin.
 	 * @param array  $next Candidate state.
+	 * @param int|null $owner Filesystem owner if independent permission checks pass.
 	 * @return string
 	 */
-	public static function verify_routed( string $id, array $next ): string {
+	public static function verify_routed( string $id, array $next, ?int &$owner = null ): string {
 		if ( ! self::standard( $id, $next ) ) {
 			return 'asset_layout';
 		}
@@ -1088,7 +1089,29 @@ final class ServerRules {
 				return 'control_unverified';
 			}
 			if ( 'sensitive_files' === $id && 'nginx' === ServerDetection::current() && null !== $test && false !== strpos( $test['body'], $plan['body'] ) ) {
-				return 'nginx_backup_served';
+				// Prove access changes with no signed WordPress preview. The exact
+				// disposable backup must be public, denied, then public again.
+				self::$preview = '';
+				$file = realpath( ABSPATH ) . '/' . explode( '?', $plan['test'] )[0];
+				$stat = @lstat( $file );
+				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
+					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
+					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )
+					|| ! @chmod( $file, 0600 ) ) {
+					return 'nginx_backup_served';
+				}
+				$denied = self::request( $plan['test'] . '&phase=private' );
+				clearstatcache( true, $file );
+				$now = @lstat( $file );
+				if ( ! $now || $now['ino'] !== $stat['ino'] || $now['dev'] !== $stat['dev']
+					|| 1 !== $now['nlink'] || 0100600 !== $now['mode'] || ! self::verified_denial( $denied, $plan )
+					|| ! self::good( self::request( $plan['control'] . '&phase=private' ), $plan['body'] )
+					|| self::read( $file ) !== $plan['body'] || ! @chmod( $file, $stat['mode'] & 0777 )
+					|| ! self::good( self::request( $plan['test'] . '&phase=restored' ), $plan['body'] ) ) {
+					return 'nginx_backup_served';
+				}
+				$owner = $stat['uid'];
+				return 'saved';
 			}
 			return self::verified_denial( $test, $plan ) ? 'saved' : 'verification_failed';
 		} finally {
@@ -1283,12 +1306,27 @@ final class ServerRules {
 	 * @return bool
 	 */
 	public static function deactivate( array $state ): bool {
+		$permissions = null;
+		if ( isset( $state['sensitive_modes'] ) ) {
+			require_once __DIR__ . '/class-sensitivepermissions.php';
+			$permissions = new SensitivePermissions();
+			if ( ! $permissions->restore( $state['sensitive_modes'] ) ) {
+				$permissions->rollback();
+				return false;
+			}
+		}
 		if ( isset( $state['upload_ini'] ) ) {
 			require_once __DIR__ . '/class-uploadini.php';
 			if ( ! UploadIni::remove( $state['upload_ini'] ) ) {
+				if ( $permissions ) {
+					$permissions->rollback();
+				}
 				return false;
 			}
 			UploadIni::cancel( $state['upload_ini'] );
+		}
+		if ( $permissions ) {
+			$permissions->commit();
 		}
 		if ( isset( $state['provider'] ) ) {
 			return true;

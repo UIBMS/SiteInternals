@@ -11,7 +11,7 @@ find site-internals/assets/js -name '*.js' -type f -print0 | xargs -0 -n1 node -
 # Only fixtures maintained for the current package are in this baseline.
 # Legacy suites remain available for repair and separate release validation.
 for fixture in \
-    server-htaccess server-nginx server-capabilities security-uploads upload-ini \
+    server-htaccess server-nginx server-capabilities security-uploads upload-ini sensitive-permissions \
     diagnostics infrastructure cache-services history-display-preference \
     inspection-display-preference report-format-preference \
     inspector-accuracy-proof inspector-compatibility-proof inspector-scoring-proof \

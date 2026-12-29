@@ -20,6 +20,8 @@ require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 
 /** No global server edits. The verified site policy owns the complete mapping. */
 final class RoutedIntegration implements ServerIntegration {
+	private $owner;
+	private $permissions;
 
 	/** Require an explicit server identity and the canonical single-site layout. */
 	public static function supported(): bool {
@@ -62,7 +64,7 @@ final class RoutedIntegration implements ServerIntegration {
 		if ( Policy::has_server_block( $next ) && self::MATCHED !== $this->ownership( $next ) ) {
 			return 'restricted';
 		}
-		return $enable ? ServerRules::verify_routed( $id, $next ) : 'saved';
+		return $enable ? ServerRules::verify_routed( $id, $next, $this->owner ) : 'saved';
 	}
 
 	/**
@@ -72,15 +74,36 @@ final class RoutedIntegration implements ServerIntegration {
 	 * @return bool
 	 */
 	public function verify( array $state ): bool {
+		if ( null !== $this->owner && ( ! isset( $state['sensitive_modes'] ) || ! SensitivePermissions::intact( $state['sensitive_modes'] ) ) ) {
+			return false;
+		}
 		return ! Policy::has_server_block( $state ) || ( self::supported() && self::MATCHED === $this->ownership( $state ) );
 	}
 
-	/** No external configuration to finalize. */
-	public function commit(): void {}
-
-	/** The transaction restores the option. Preview requests have no persistent effect. */
-	public function rollback(): bool {
+	/** Stage only verified local changes under the existing settings lock. */
+	public function prepare( array $old, array &$next ): bool {
+		if ( null !== $this->owner ) {
+			require_once __DIR__ . '/class-sensitivepermissions.php';
+			$this->permissions = new SensitivePermissions();
+			return $this->permissions->protect( $this->owner, $next ) && $this->permissions->schedule();
+		}
+		if ( isset( $old['sensitive_modes'] ) && ! isset( $next['rules']['sensitive_files'] ) ) {
+			require_once __DIR__ . '/class-sensitivepermissions.php';
+			$this->permissions = new SensitivePermissions();
+			unset( $next['sensitive_modes'] );
+			return $this->permissions->restore( $old['sensitive_modes'] );
+		}
 		return true;
+	}
+
+	public function commit(): void {
+		if ( $this->permissions ) {
+			$this->permissions->commit();
+		}
+	}
+
+	public function rollback(): bool {
+		return ! $this->permissions || $this->permissions->rollback();
 	}
 
 	/**

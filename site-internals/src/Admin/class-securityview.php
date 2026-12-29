@@ -312,7 +312,8 @@ final class SecurityView {
 			'upload_network'      => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
 			'upload_probe'        => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
 			'nginx_upload_served' => __( 'Nginx returned the uploads sample. Site Internals could not block this request through WordPress. Uploads protection remains off.', 'site-internals' ),
-			'nginx_backup_served' => __( 'Nginx returned the harmless backup sample. Site Internals could not block this request through WordPress. Sensitive file protection remains off.', 'site-internals' ),
+			'nginx_backup_served' => __( 'The server did not confirm that private permissions block the backup sample. Sensitive file protection remains off.', 'site-internals' ),
+			'sensitive_permissions' => __( 'The filesystem did not allow a safe permission change. The previous settings were retained.', 'site-internals' ),
 			'upload_served'       => __( 'The server returned the harmless uploads sample. Protection remains off.', 'site-internals' ),
 			'upload_check_error'  => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
 			'recovery'            => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
@@ -477,6 +478,13 @@ final class SecurityView {
 							} elseif ( in_array( $checks[ $id ], array( 'served', 'listed' ), true ) ) {
 								$enforce_label = __( 'Sample accessible', 'site-internals' );
 								$enforce_tone  = 'warning';
+							}
+						}
+						if ( 'sensitive_files' === $id && isset( $state['sensitive_modes'] ) ) {
+							$enforce_label = $active ? __( 'File permissions', 'site-internals' ) : __( 'Review', 'site-internals' );
+							$enforce_tone  = $active ? 'live' : 'warning';
+							if ( '' === $row_message ) {
+								$row_message = __( 'Checks eligible files in the WordPress root and wp-content hourly. New files can be public until the next check.', 'site-internals' );
 							}
 						}
 						if ( 'upload_execution' === $id && isset( $state['upload_ini']['due'] ) ) {

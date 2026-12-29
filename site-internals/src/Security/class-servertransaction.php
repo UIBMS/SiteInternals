@@ -110,6 +110,8 @@ final class ServerTransaction {
 				$result = $integration->apply( $old, $next, $id, $enable );
 				if ( 'saved' !== $result ) {
 					$failure = self::failure( $result );
+				} elseif ( $integration instanceof RoutedIntegration && ! $integration->prepare( $old, $next ) ) {
+					$failure = 'sensitive_permissions';
 				} elseif ( ! UploadIni::prepare( $old, $next ) || ! $integration->verify( $next ) ) {
 					$failure = 'rule_write';
 				} else {

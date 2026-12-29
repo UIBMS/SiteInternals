@@ -222,6 +222,11 @@ final class Policy {
 				}
 			}
 		}
+		if ( isset( $normalized['rules']['sensitive_files'] ) && 'nginx' === ( $normalized['provider'] ?? '' )
+			&& in_array( 'sensitive_files', $managed, true ) && is_int( $raw['sensitive_modes']['owner'] ?? null )
+			&& is_array( $raw['sensitive_modes']['files'] ?? null ) && count( $raw['sensitive_modes']['files'] ) <= 64 ) {
+			$normalized['sensitive_modes'] = $raw['sensitive_modes'];
+		}
 		return $normalized;
 	}
 	/**
@@ -927,6 +932,10 @@ final class Policy {
 	public static function effective( array $state, string $id ): bool {
 		if ( ! self::valid( $state ) || ! isset( $state['rules'][ $id ] ) ) {
 			return false;
+		}
+		if ( 'sensitive_files' === $id && isset( $state['sensitive_modes'] ) ) {
+			require_once __DIR__ . '/class-sensitivepermissions.php';
+			return SensitivePermissions::intact( $state['sensitive_modes'] );
 		}
 		if ( 'upload_execution' === $id && isset( $state['upload_ini'] ) ) {
 			require_once __DIR__ . '/class-uploadini.php';
