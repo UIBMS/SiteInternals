@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from [v0.0.232](https://github.com/UIBMS/SiteInternals/tree/v0.0.232) on main.** [PR #489](https://github.com/UIBMS/SiteInternals/pull/489) merged SRV-11 and the Plugin Check corrections. See the [handover](handovers/SRV-0.0.232.md). Local checks passed. Live acceptance of this build is pending.
+**Continue from [v0.0.233](https://github.com/UIBMS/SiteInternals/tree/v0.0.233) on main.** [PR #491](https://github.com/UIBMS/SiteInternals/pull/491) merged SRV-12. The owner confirmed successful testing on both sites. See the [handover](handovers/SRV-0.0.233.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,9 +16,9 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Proposed next batch — SRV-12.** Record host-specific performance and compatibility evidence, including verification and recovery costs.
+**Proposed next batch — WSI-01.** Inventory existing server diagnostics, overlapping measurements and permitted data sources without changing runtime behavior or the interface.
 
-Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations open. Record performance and per-server coverage under SRV-12. The [WSI roadmap](ROADMAP.md) follows the SRV compatibility work.
+Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations open. The [WSI roadmap](ROADMAP.md) follows the SRV compatibility work.
 
 ## Scope and acceptance
 
