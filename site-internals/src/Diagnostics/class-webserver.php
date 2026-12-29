@@ -15,16 +15,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 
-/** Consume only explicit host evidence. Never discover status URLs or search log directories. */
+/** Collect site-local evidence and explicitly requested native status. */
 final class WebServer {
 	/** Collect allowlisted values for the authorized page only. */
-	public static function snapshot(): array {
+	public static function snapshot( bool $sample = false ): array {
+		require_once __DIR__ . '/class-weblogs.php';
+		require_once __DIR__ . '/class-webstatus.php';
+		$notes = array();
 		$family = ServerDetection::current();
 		$data   = array();
 		foreach ( array( 'SERVER_SOFTWARE', 'SERVER_NAME', 'SERVER_ADDR', 'SERVER_ADMIN', 'SERVER_SIGNATURE', 'SERVER_PORT', 'SERVER_PROTOCOL', 'DOCUMENT_ROOT', 'GATEWAY_INTERFACE', 'HTTPS', 'SSL_PROTOCOL', 'SSL_CIPHER', 'SSL_CIPHER_USEKEYSIZE', 'SSL_SESSION_RESUMED', 'SSL_TLS_SNI', 'SSL_SERVER_S_DN_CN', 'SSL_SERVER_I_DN_CN', 'SSL_SERVER_V_START', 'SSL_SERVER_V_END', 'SSL_SERVER_A_KEY' ) as $key ) {
 			$value = RequestInput::server( $key );
 			if ( is_string( $value ) && '' !== $value && strlen( $value ) <= 256 ) {
 				$data[ $key ] = $value;
+			}
+		}
+		foreach ( array( 'SSL_SERVER_NAME' => 'SSL_TLS_SNI', 'SSL_SERVER_PROTOCOL' => 'SSL_PROTOCOL', 'SSL_CIPHER_BITS' => 'SSL_CIPHER_USEKEYSIZE', 'SSL_SESSION_REUSED' => 'SSL_SESSION_RESUMED' ) as $source => $target ) {
+			$value = RequestInput::server( $source );
+			if ( ! isset( $data[ $target ] ) && is_string( $value ) && '' !== $value && strlen( $value ) <= 256 ) {
+				$data[ $target ] = $value;
 			}
 		}
 		$banner = $data['SERVER_SOFTWARE'] ?? '';
@@ -39,6 +48,12 @@ final class WebServer {
 			$expiry = strtotime( $data['SSL_SERVER_V_END'] );
 			if ( false !== $expiry ) {
 				$data['days'] = floor( ( $expiry - time() ) / DAY_IN_SECONDS );
+			}
+		}
+		if ( ! isset( $data['version'] ) && ! in_array( $family, array( 'mixed', 'unknown' ), true ) ) {
+			$value = RequestInput::server( strtoupper( $family ) . '_VERSION' );
+			if ( is_string( $value ) && preg_match( '/^\d+(?:\.\d+){1,4}$/D', $value ) ) {
+				$data['version'] = $value;
 			}
 		}
 		$modules = array();
@@ -64,11 +79,22 @@ final class WebServer {
 		 * @param string $family Detected server.
 		 */
 		$feed = (array) apply_filters( 'uibms_site_internals_web_server_snapshot', array(), $family );
-		$raw  = $feed['status'] ?? '';
+		$raw = $feed['status'] ?? '';
+		if ( $sample && '' === $raw ) {
+			$raw = WebStatus::read( $family, $notes );
+		}
 		if ( is_string( $raw ) && strlen( $raw ) <= 65536 ) {
 			$data += self::status( $family, $raw );
 		}
+		if ( isset( $data['total'] ) || isset( $data['active'] ) || isset( $data['busy'] ) ) {
+			unset( $notes['status'] );
+		} elseif ( $sample && is_string( $raw ) && '' !== $raw ) {
+			$notes['status'] = __( 'Unrecognized status format', 'site-internals' );
+		}
 		$minutes = $feed['minutes'] ?? array();
+		if ( $sample && ! $minutes && isset( $data['total'] ) ) {
+			$minutes = WebStatus::sample( $family, (int) $data['total'] );
+		}
 		$series  = array();
 		if ( is_array( $minutes ) && count( $minutes ) <= 12 ) {
 			foreach ( $minutes as $value ) {
@@ -88,6 +114,9 @@ final class WebServer {
 			}
 		}
 		$site = $feed['site'] ?? array();
+		if ( ! $site ) {
+			$site = WebLogs::read( $notes );
+		}
 		if ( is_array( $site ) ) {
 			foreach ( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes', 'mean_ms', 'median_ms', 'p95_ms', 'p99_ms', 'slow', 'hits', 'misses', 'bypass', 'critical', 'errors', 'warnings', 'permission', 'timeouts' ) as $key ) {
 				if ( isset( $site[ $key ] ) && is_numeric( $site[ $key ] ) && is_finite( (float) $site[ $key ] ) && $site[ $key ] >= 0 ) {
@@ -103,13 +132,13 @@ final class WebServer {
 				}
 			}
 		}
-		return array( $family, $data, $modules, $series );
+		return array( $family, $data, $modules, $series, $notes );
 	}
 
 	/** Parse a single native status response without exposing raw output. */
 	private static function status( string $family, string $raw ): array {
 		$out = array();
-		if ( 'nginx' === $family && preg_match( '/Active connections:\s*(\d+)\s+server accepts handled requests\s+(\d+)\s+(\d+)\s+(\d+)\s+Reading:\s*(\d+)\s+Writing:\s*(\d+)\s+Waiting:\s*(\d+)/', $raw, $m ) ) {
+		if ( in_array( $family, array( 'nginx', 'angie' ), true ) && preg_match( '/Active connections:\s*(\d+)\s+server accepts handled requests\s+(\d+)\s+(\d+)\s+(\d+)\s+Reading:\s*(\d+)\s+Writing:\s*(\d+)\s+Waiting:\s*(\d+)/', $raw, $m ) ) {
 			$out = array_combine( array( 'active', 'accepted', 'handled', 'total', 'reading', 'writing', 'waiting' ), array_map( 'intval', array_slice( $m, 1 ) ) );
 			if ( $out['accepted'] >= $out['handled'] ) {
 				$out['delta'] = $out['accepted'] - $out['handled'];
@@ -118,7 +147,10 @@ final class WebServer {
 				$out['ratio'] = round( $out['total'] / $out['handled'], 2 );
 			}
 		}
-		if ( 'apache' === $family ) {
+		if ( 'lighttpd' === $family ) {
+			$raw = str_replace( array( 'BusyServers:', 'IdleServers:' ), array( 'BusyWorkers:', 'IdleWorkers:' ), $raw );
+		}
+		if ( in_array( $family, array( 'apache', 'lighttpd' ), true ) ) {
 			foreach ( array( 'Total Accesses' => 'total', 'Total kBytes' => 'kb', 'BusyWorkers' => 'busy', 'IdleWorkers' => 'idle', 'Uptime' => 'uptime', 'BytesPerReq' => 'bpr', 'BytesPerSec' => 'bps', 'CPULoad' => 'cpu' ) as $field => $key ) {
 				if ( preg_match( '/^' . $field . ':[ \t]*([0-9.]+)\s*$/m', $raw, $m ) && is_numeric( $m[1] ) ) {
 					$out[ $key ] = round( (float) $m[1], 2 );

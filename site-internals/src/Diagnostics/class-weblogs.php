@@ -1,0 +1,298 @@
+<?php
+/**
+ * Site-only web log summaries. No paths or raw records leave this class.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Diagnostics;
+
+use UIBMS\WPInternals\Support\RequestInput;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Read a bounded tail of known site logs on the Web Server page only. */
+final class WebLogs {
+	/** Only use local regular files. Reject stream wrappers and relative paths. */
+	public static function local( $path ): bool {
+		return is_string( $path ) && '' !== $path && false === strpos( $path, "\0" )
+			&& ( '/' === $path[0] || preg_match( '~^[A-Za-z]:[\\\\/]~', $path ) )
+			&& ! preg_match( '~^[/\\\\]{2}~', $path ) && ! @is_link( $path ) && @is_file( $path ) && @is_readable( $path );
+	}
+
+	/** Discover only an exact site name in a protected hosting log directory. */
+	private static function paths(): array {
+		$paths = array( 'access' => array(), 'error' => array() );
+		foreach ( array( 'access', 'error' ) as $type ) {
+			$key = 'UIBMS_WS_' . strtoupper( $type ) . '_LOG';
+			if ( defined( $key ) ) {
+				$paths[ $type ][] = constant( $key );
+			}
+		}
+		$root = RequestInput::server( 'DOCUMENT_ROOT', '' );
+		$host = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+		if ( ! is_string( $root ) || ! $root || ! preg_match( '/^[a-z0-9][a-z0-9.-]+[a-z0-9]$/D', $host ) || false !== strpos( $host, '..' ) ) {
+			return $paths;
+		}
+		$dir = @realpath( $root );
+		if ( function_exists( 'posix_geteuid' ) && function_exists( 'posix_getegid' ) ) {
+			$uid = posix_geteuid();
+			$gid = posix_getegid();
+		} elseif ( '/home/' . $host . '/public_html' === $dir ) {
+			// Without POSIX require a domain-bound home and matching account ownership.
+			$uid = @fileowner( dirname( $dir ) );
+			$gid = @filegroup( dirname( $dir ) );
+		} else {
+			return $paths;
+		}
+		if ( ! $dir || ! $uid || ! $gid || @fileowner( $dir ) !== $uid || @filegroup( $dir ) !== $gid || @realpath( ABSPATH ) !== $dir ) {
+			return $paths;
+		}
+		foreach ( array( '/var/log/virtualmin', '/usr/local/apache/domlogs', '/var/www/vhosts/system/' . $host . '/logs' ) as $base ) {
+			if ( @realpath( $base ) !== $base || 0 !== @fileowner( $base ) || ( @fileperms( $base ) & 0022 ) ) {
+				continue;
+			}
+			$names = array(
+				'access' => array( $host . '_site_internals.log', $host . '_access_log', $host ),
+				'error'  => array( $host . '_error_log' ),
+			);
+			if ( 0 === strpos( $base, '/var/www/vhosts/' ) ) {
+				$names = array( 'access' => array( 'access_ssl_log' ), 'error' => array( 'error_log' ) );
+			}
+			foreach ( $names as $type => $files ) {
+				foreach ( $files as $file ) {
+					$path = $base . '/' . $file;
+					if ( defined( 'UIBMS_WS_' . strtoupper( $type ) . '_LOG' ) ) {
+						break;
+					}
+					if ( self::local( $path ) && @filegroup( $path ) === $gid ) {
+						$paths[ $type ][] = $path;
+					}
+				}
+			}
+		}
+		return $paths;
+	}
+
+	/** Read backwards by bounded blocks, preserving complete lines across rename rotation. */
+	private static function lines( string $path, int $limit ): array {
+		$text = '';
+		$cut  = false;
+		foreach ( array( $path, $path . '.1' ) as $file ) {
+			if ( ! self::local( $file ) || @filegroup( $file ) !== @filegroup( $path ) ) {
+				break;
+			}
+			$size = @filesize( $file );
+			if ( ! $size ) {
+				continue;
+			}
+			$offset = max( 0, $size - $limit );
+			$chunk  = @file_get_contents( $file, false, null, $offset, $limit );
+			if ( false === $chunk ) {
+				break;
+			}
+			$limit -= strlen( $chunk );
+			if ( $offset ) {
+				$cut = true;
+				$pos = strpos( $chunk, "\n" );
+				$chunk = false === $pos ? '' : substr( $chunk, $pos + 1 );
+			}
+			$end = strrpos( $chunk, "\n" );
+			if ( false !== $end ) {
+				$text = substr( $chunk, 0, $end + 1 ) . $text;
+			}
+			if ( $limit <= 0 ) {
+				$cut = true;
+				break;
+			}
+		}
+		return array( $text, $cut );
+	}
+
+	/** JSON, common/combined and IIS W3C with an explicit field header. */
+	private static function record( string $line, array $fields ): ?array {
+		if ( '{' === $line[0] ) {
+			$v = json_decode( $line, true, 6 );
+			if ( ! is_array( $v ) ) {
+				return null;
+			}
+			$date = $v['time'] ?? $v['time_iso8601'] ?? $v['time_local'] ?? '';
+			if ( ! is_string( $date ) || ! preg_match( '~^(?:\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)|\d\d/[A-Za-z]{3}/\d{4}:\d\d:\d\d:\d\d [+-]\d{4})$~D', $date ) ) {
+				return null;
+			}
+			$time = strtotime( $date );
+			$status = $v['status'] ?? null;
+			$bytes = $v['body_bytes_sent'] ?? $v['bytes_sent'] ?? null;
+			$duration = $v['request_time'] ?? null;
+			$cache = $v['cache_status'] ?? $v['upstream_cache_status'] ?? '';
+		} elseif ( preg_match( '~^\S+ \S+ \S+ \[([0-9]{2}/[A-Za-z]{3}/[0-9]{4}:[0-9:]{8} [+-][0-9]{4})\] ".*?" ([1-5][0-9]{2}) (\d+|-)(?: |$)~D', $line, $m ) ) {
+			$time = strtotime( $m[1] );
+			$status = $m[2];
+			$bytes = '-' === $m[3] ? 0 : $m[3];
+		} elseif ( $fields ) {
+			$cols = explode( ' ', $line );
+			if ( count( $cols ) !== count( $fields ) ) {
+				return null;
+			}
+			$v = array_combine( $fields, $cols );
+			$time = strtotime( ( $v['date'] ?? '' ) . ' ' . ( $v['time'] ?? '' ) . ' UTC' );
+			$status = $v['sc-status'] ?? null;
+			$bytes = $v['sc-bytes'] ?? null;
+			$duration = is_numeric( $v['time-taken'] ?? null ) ? $v['time-taken'] / 1000 : null;
+		} else {
+			return null;
+		}
+		if ( ! $time || ! is_scalar( $status ) || ! preg_match( '/^[1-5][0-9]{2}$/D', (string) $status ) ) {
+			return null;
+		}
+		return array( $time, (int) $status, $bytes, $duration ?? null, $cache ?? '' );
+	}
+
+	/** Aggregate only the current 15-minute window. Return no estimates for truncated windows. */
+	public static function access( string $text, int $now, bool $cut ): array {
+		$stats = array_fill_keys( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes' ), 0 );
+		$times = array();
+		$fields = array();
+		$cache = array( 'hits' => 0, 'misses' => 0, 'bypass' => 0 );
+		$known = array( 'HIT' => 'hits', 'MISS' => 'misses', 'BYPASS' => 'bypass' );
+		$seen = false;
+		$lines = 0;
+		foreach ( self::records( $text ) as $line ) {
+			if ( ++$lines > 30000 ) {
+				return array();
+			}
+			if ( 0 === strpos( $line, '#Fields: ' ) ) {
+				$fields = explode( ' ', substr( $line, 9 ) );
+				if ( array_diff( array( 'date', 'time', 'sc-status' ), $fields ) ) {
+					return array();
+				}
+				continue;
+			}
+			if ( '#' === $line[0] ) {
+				continue;
+			}
+			$row = self::record( $line, $fields );
+			if ( ! $row ) {
+				return array();
+			}
+			list( $ts, $status, $bytes, $duration, $state ) = $row;
+			$seen = $seen || $ts <= $now;
+			if ( $ts <= $now - 900 ) {
+				$cut = false;
+				continue;
+			}
+			if ( $ts > $now ) {
+				continue;
+			}
+			++$stats['requests'];
+			++$stats[ intdiv( $status, 100 ) . 'xx' ];
+			if ( isset( $stats[ $status ] ) ) {
+				++$stats[ $status ];
+			}
+			if ( ! is_numeric( $bytes ) || $bytes < 0 || ! is_finite( (float) $bytes ) ) {
+				unset( $stats['bytes'] );
+			} elseif ( isset( $stats['bytes'] ) ) {
+				$stats['bytes'] += (int) $bytes;
+			}
+			if ( is_numeric( $duration ) && $duration >= 0 && $duration < 86400 ) {
+				$times[] = 1000 * $duration;
+			}
+			if ( is_string( $state ) && isset( $known[ $state ] ) ) {
+				++$cache[ $known[ $state ] ];
+			}
+		}
+		if ( $cut || ! $seen ) {
+			return array();
+		}
+		$n = count( $times );
+		if ( $n && $n === $stats['requests'] ) {
+			sort( $times, SORT_NUMERIC );
+			$stats['mean_ms'] = round( array_sum( $times ) / $n, 2 );
+			$stats['median_ms'] = round( ( $times[ intdiv( $n - 1, 2 ) ] + $times[ intdiv( $n, 2 ) ] ) / 2, 2 );
+			$stats['p95_ms'] = round( $times[ (int) ceil( $n * .95 ) - 1 ], 2 );
+			$stats['p99_ms'] = round( $times[ (int) ceil( $n * .99 ) - 1 ], 2 );
+			$stats['slow'] = count( array_filter( $times, static function ( $ms ) { return $ms > 1000; } ) );
+		}
+		return array_sum( $cache ) ? $stats + $cache : $stats;
+	}
+
+	/** Limit memory even on malformed files with many short records. */
+	private static function records( string $text ): \Generator {
+		$pos = 0;
+		while ( false !== ( $end = strpos( $text, "\n", $pos ) ) ) {
+			$line = trim( substr( $text, $pos, $end - $pos ) );
+			$pos = $end + 1;
+			if ( '' !== $line ) {
+				yield $line;
+			}
+		}
+	}
+
+	/** Count timestamped error entries without returning messages or identifiers. */
+	public static function errors( string $text, int $now, bool $cut ): array {
+		$out = array_fill_keys( array( 'critical', 'errors', 'warnings', 'permission', 'timeouts' ), 0 );
+		$seen = false;
+		$zone = new \DateTimeZone( defined( 'UIBMS_WS_LOG_TIMEZONE' ) ? UIBMS_WS_LOG_TIMEZONE : 'UTC' );
+		foreach ( self::records( $text ) as $line ) {
+			if ( ! preg_match( '~^\[?([0-9]{4}[-/][0-9]{2}[-/][0-9]{2} [0-9:]{8}|[A-Za-z]{3} [A-Za-z]{3} +\d+ [0-9:]{8}(?:\.\d+)? \d{4})(?:\.\d+)?\]? +\[(?:[\w-]+:)?(\w+)\]~', $line, $m ) ) {
+				continue;
+			}
+			$ts = ( new \DateTimeImmutable( $m[1], $zone ) )->getTimestamp();
+			$seen = $seen || $ts <= $now;
+			if ( $ts <= $now - 900 ) {
+				$cut = false;
+				continue;
+			}
+			if ( $ts > $now ) {
+				continue;
+			}
+			$level = strtolower( $m[2] );
+			if ( in_array( $level, array( 'crit', 'critical', 'alert', 'emerg', 'fatal' ), true ) ) {
+				++$out['critical'];
+			} elseif ( 'error' === $level ) {
+				++$out['errors'];
+			} elseif ( in_array( $level, array( 'warn', 'warning' ), true ) ) {
+				++$out['warnings'];
+			}
+			if ( preg_match( '/permission denied|access denied/i', $line ) ) {
+				++$out['permission'];
+			}
+			if ( preg_match( '/timed out|timeout/i', $line ) ) {
+				++$out['timeouts'];
+			}
+		}
+		return $seen && ! $cut ? $out : array();
+	}
+
+	/** Pick one source per type. Do not double-count mirrored access logs. */
+	public static function read( array &$notes ): array {
+		if ( is_multisite() ) {
+			return array();
+		}
+		$site = array();
+		foreach ( self::paths() as $type => $candidates ) {
+			if ( ! $candidates ) {
+				$notes[ $type ] = __( 'No verified readable site log', 'site-internals' );
+			}
+			foreach ( $candidates as $path ) {
+				if ( ! self::local( $path ) ) {
+					$notes[ $type ] = __( 'File missing or unreadable', 'site-internals' );
+					continue;
+				}
+				try {
+					list( $text, $cut ) = self::lines( $path, 'access' === $type ? 4194304 : 524288 );
+					$result = self::$type( $text, time(), $cut );
+				} catch ( \Throwable $exception ) {
+					$result = array();
+				}
+				if ( $result ) {
+					$site += $result;
+					unset( $notes[ $type ] );
+					break;
+				}
+				$notes[ $type ] = __( 'Incomplete window or unrecognized log', 'site-internals' );
+			}
+		}
+		return $site;
+	}
+}

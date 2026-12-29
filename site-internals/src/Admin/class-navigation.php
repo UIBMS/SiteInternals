@@ -63,6 +63,9 @@ final class Navigation {
 		if ( 'site_info' === $view ) {
 			return ( $post['wpi_info_action'] ?? null ) === 'refresh';
 		}
+		if ( 'web_server' === $view ) {
+			return ( $post['wpi_ws_action'] ?? null ) === 'sample';
+		}
 		if ( 'infrastructure' === $view ) {
 			return in_array( $post['wpi_infra_action'] ?? null, array( 'refresh', 'storage' ), true );
 		}
