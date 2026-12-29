@@ -1,0 +1,121 @@
+<?php
+/**
+ * Per-control readiness and optional anonymous observations for Security.
+ *
+ * @package SiteInternals
+ */
+
+namespace UIBMS\WPInternals\Admin;
+
+use UIBMS\WPInternals\Security\Policy;
+use UIBMS\WPInternals\Security\ServerCapabilities;
+use UIBMS\WPInternals\Support\RequestInput;
+use UIBMS\WPInternals\Support\ServerDetection;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
+
+$check_id = RequestInput::get( 'wpi_srv_check', '' );
+$check_id = is_string( $check_id ) ? $check_id : '';
+$checks   = ServerCapabilities::report( $check_id, $state );
+$failures = array(
+	'busy'       => __( 'The check could not finish. Try again when other security changes are complete.', 'site-internals' ),
+	'stale'      => __( 'Security settings changed. Run the check again.', 'site-internals' ),
+	'restricted' => __( 'Checking is unavailable while security controls are bypassed or disabled.', 'site-internals' ),
+	'layout'     => __( 'This check requires HTTPS and a single WordPress site at the document root.', 'site-internals' ),
+);
+$observed = array(
+	'served'  => __( 'Test file served', 'site-internals' ),
+	'listed'  => __( 'Listing visible', 'site-internals' ),
+	'blocked' => __( 'Sample blocked', 'site-internals' ),
+	'reached' => __( 'Reached WordPress', 'site-internals' ),
+	'cleanup' => __( 'Cleanup incomplete', 'site-internals' ),
+	'unknown' => __( 'Inconclusive', 'site-internals' ),
+);
+$local    = array(
+	'available'     => __( 'Can attempt setup', 'site-internals' ),
+	'host_layout'   => __( 'No compatible rule writer', 'site-internals' ),
+	'host_file'     => __( 'Rule file unavailable', 'site-internals' ),
+	'asset_layout'  => __( 'Unsupported layout', 'site-internals' ),
+	'path_conflict' => __( 'Path conflict', 'site-internals' ),
+	'drift'         => __( 'Rule conflict', 'site-internals' ),
+);
+$routing  = array(
+	'permalink' => __( 'Page path', 'site-internals' ),
+	'asset'     => __( 'Missing CSS path', 'site-internals' ),
+	'root'      => __( 'Root CSS file', 'site-internals' ),
+	'uploads'   => __( 'Uploads CSS file', 'site-internals' ),
+);
+
+$control_names = array();
+foreach ( self::catalogue() as $items ) {
+	foreach ( $items as $key => $entry ) {
+		$control_names[ $key ] = $entry[0];
+	}
+}
+$sample_label = static function ( $key ) use ( $checks, $observed ) {
+	if ( ! $checks ) {
+		return __( 'Unchecked', 'site-internals' );
+	}
+	$value = $checks[ $key ] ?? 'unknown';
+	return is_string( $value ) && isset( $observed[ $value ] ) ? $observed[ $value ] : $observed['unknown'];
+};
+$readiness    = static function ( $key ) use ( $state, $intact, $valid, $local, $server_statuses ) {
+	if ( in_array( $key, $state['managed'], true ) ) {
+		return $intact && $valid && isset( $state['rules'][ $key ] ) ? __( 'Plugin managed', 'site-internals' ) : __( 'Review settings', 'site-internals' );
+	}
+	return $local[ $server_statuses[ $key ] ] ?? __( 'Unavailable', 'site-internals' );
+};
+?>
+<details id="wpi-server-capabilities" class="wpi-s-card wpi-s-guide" <?php echo '' !== $check_id ? 'open' : ''; ?>>
+	<summary>
+		<span><span class="wpi-s-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Server capabilities', 'site-internals' ); ?></span>
+		<span><?php echo esc_html( ServerDetection::label() ); ?></span>
+	</summary>
+	<?php if ( '' !== $check_id && ! $checks ) : ?>
+		<p class="wpi-s-notice" role="status"><?php echo esc_html( $failures[ $check_id ] ?? __( 'The result expired or settings changed. Run the check again.', 'site-internals' ) ); ?></p>
+	<?php endif; ?>
+	<div class="wpi-s-guide-grid">
+		<div>
+			<strong><?php esc_html_e( 'Files & directories', 'site-internals' ); ?></strong>
+			<?php foreach ( Policy::HOST as $key ) : ?>
+				<p><?php echo esc_html( $control_names[ $key ] ); ?><br><b><?php echo esc_html( $sample_label( $key ) ); ?></b> · <?php echo esc_html( $readiness( $key ) ); ?></p>
+			<?php endforeach; ?>
+		</div>
+		<div>
+			<strong><?php esc_html_e( 'Request routing', 'site-internals' ); ?></strong>
+			<?php foreach ( $routing as $key => $caption ) : ?>
+				<p><?php echo esc_html( $caption ); ?> · <b><?php echo esc_html( $sample_label( $key ) ); ?></b></p>
+			<?php endforeach; ?>
+			<p><?php esc_html_e( 'The page and CSS samples test whether a missing path reaches WordPress. An inconclusive result can also mean the REST API is restricted.', 'site-internals' ); ?></p>
+		</div>
+		<div>
+			<strong><?php esc_html_e( 'URL customization', 'site-internals' ); ?></strong>
+			<?php foreach ( array_keys( Policy::ALIASES ) as $key ) : ?>
+				<p><?php echo esc_html( $control_names[ $key ] ); ?> · <b><?php echo esc_html( $readiness( $key ) ); ?></b></p>
+			<?php endforeach; ?>
+			<p>
+				<?php
+				/* translators: %d: number of configured individual plugin paths. */
+				echo esc_html( sprintf( __( 'Individual plugin paths configured: %d', 'site-internals' ), count( $state['plugin_paths'] ) ) );
+				?>
+			</p>
+		</div>
+	</div>
+	<form class="wpi-s-check" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<?php
+		self::fields( $state, 'capabilities' );
+		wp_nonce_field( 'wpi_check_capabilities', 'wpi_capabilities_nonce', false );
+		?>
+		<button class="wpi-s-btn" type="submit" <?php disabled( Policy::bypass() ); ?>><?php esc_html_e( 'Check capabilities', 'site-internals' ); ?></button>
+		<div>
+			<?php if ( $checks ) : ?>
+				<p role="status"><?php esc_html_e( 'These samples reflect this check only. A host or proxy may block a sample independently of Site Internals. Results expire after five minutes.', 'site-internals' ); ?></p>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'Tests anonymous HTTPS requests using temporary CSS text, including a file with a .php extension and a dummy backup. No rules or settings change.', 'site-internals' ); ?></p>
+		</div>
+	</form>
+</details>

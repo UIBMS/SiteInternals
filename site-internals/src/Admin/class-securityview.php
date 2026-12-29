@@ -16,6 +16,7 @@ require_once dirname( __DIR__ ) . '/Security/class-clientaddress.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Security\ClientAddress;
 use UIBMS\WPInternals\Security\Policy;
+use UIBMS\WPInternals\Security\ServerCapabilities;
 use UIBMS\WPInternals\Security\ServerRules;
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
@@ -95,9 +96,19 @@ final class SecurityView {
 		$op       = RequestInput::post( 'wpi_security_action', '' );
 		$id       = RequestInput::post( 'wpi_security_id', '' );
 		$revision = RequestInput::post( 'wpi_security_revision', '' );
-		$slug     = RequestInput::post( 'wpi_security_slug', '' );
-		$enabled  = RequestInput::post( 'wpi_security_enabled', '0' );
-		$result   = 'invalid';
+		if ( 'capabilities' === $op && '' === $id && is_string( $revision ) ) {
+			if ( ! RequestInput::check_post_nonce( 'wpi_check_capabilities', 'wpi_capabilities_nonce' ) ) {
+				return;
+			}
+			require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
+			require_once __DIR__ . '/class-navigation.php';
+			$reference = ServerCapabilities::check( $revision );
+			Navigation::complete( admin_url( 'admin.php?page=wp-internals&wpi_view=security&wpi_srv_check=' . $reference ) );
+			return;
+		}
+		$slug    = RequestInput::post( 'wpi_security_slug', '' );
+		$enabled = RequestInput::post( 'wpi_security_enabled', '0' );
+		$result  = 'invalid';
 		if ( is_string( $op ) && is_string( $id ) && is_string( $revision ) && is_string( $slug ) && is_string( $enabled ) ) {
 			$result = Policy::mutate( $revision, $op, $id, $enabled, $slug );
 		}
@@ -360,6 +371,13 @@ final class SecurityView {
 				</div>
 			</div>
 
+			<?php
+			$server_statuses = array();
+			foreach ( ServerRules::ids() as $server_id ) {
+				$server_statuses[ $server_id ] = ServerRules::status( $server_id, $state );
+			}
+			require __DIR__ . '/security-capabilities.php';
+			?>
 			<div class="wpi-s-card wpi-s-toolbar">
 				<div class="wpi-s-toolbar-left">
 					<input type="search" class="wpi-s-input wpi-s-search" placeholder="<?php esc_attr_e( 'Filter security controls…', 'site-internals' ); ?>" aria-label="<?php esc_attr_e( 'Filter security controls', 'site-internals' ); ?>" data-wpi-s-search>
@@ -427,7 +445,7 @@ final class SecurityView {
 						$active                             = Policy::effective( $state, $id ) && ( ! $server || $intact );
 						$available                          = $on || Policy::available( $id, $state );
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
-						$server_status                      = $server ? ServerRules::status( $id, $state ) : '';
+						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
 						$scope_slug                         = $server ? 'server' : 'runtime';
 						$scope_label                        = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
