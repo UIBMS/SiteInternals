@@ -1,17 +1,17 @@
 # Current project status
 
-Snapshot 28 December 2026 · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
+Snapshot 29 December 2026 · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from v0.0.214 on `main`.** [PR #467](https://github.com/UIBMS/SiteInternals/pull/467) merged the reviewed software at [aba5e79d](https://github.com/UIBMS/SiteInternals/commit/aba5e79dd5a75ce1df3f5d28b20862718f9330b2). The plugin tree is `30d546e022401ed41e1a1cf32baa6bf24205430e`. All 784 files matched the delivered ZIP.
+**Continue from v0.0.215 on `main`.** [PR #469](https://github.com/UIBMS/SiteInternals/pull/469) merged the [uploads verification fix](handovers/UPLOADS-0.0.215-2026-12-29.md). The owner confirmed the toggle works on btcy.eu. All 784 files in plugin tree `d04f7f21d55fa121f770f9e32520f6a4e914dff5` matched the delivered ZIP.
 
-Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for the open findings, exact package digest, acceptance checks and full coding-standard inventory.
+Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
 ## Current baseline
 
 - [PR #466](https://github.com/UIBMS/SiteInternals/pull/466) merged the module lifecycle and Settings controls, the owner-supplied Database workspace and Inspector reset, recovery and work cleanup through v0.0.211.
 - [PR #467](https://github.com/UIBMS/SiteInternals/pull/467) keeps one Findings link under Site Health, adjusts header sizing, preserves the bundled scanner bytes and refreshes the Inspector status, files, coverage, Rated count and average after saving.
 - Local WordPress 6.4.3 and MySQL 8.0.46 tests verified preservation of a prior assessment and report on upgrade, zero work rows after completion, desktop and mobile database controls, and immediate module navigation changes. The test covered selected module transitions. Complete module-by-module and real-host acceptance remains open.
-- All packaged PHP files parsed on PHP 7.4, 8.3, 8.4 and 8.5. The maintained checks passed. The wider suite passed 55 of 61 invocations per runtime. The six repeat failures also occurred on the previous main version on PHP 8.4. The audit lists the first failing assertion and remaining verification for each.
+- In the v0.0.214 audit, all packaged PHP files parsed on PHP 7.4, 8.3, 8.4 and 8.5. The maintained checks passed. The wider suite passed 55 of 61 invocations per runtime. The six repeat failures also occurred on the previous main version on PHP 8.4. The audit lists the first failing assertion and remaining verification for each.
 - The [demo branch manifest](https://github.com/UIBMS/SiteInternals/blob/f58fbeb6684ac20e2764c81cc6a78bc3ece11997/ci/demo/preview-release.json) still targets v0.0.200. The owner handles installation. The v0.0.214 review and merge used local fixtures only. Installed site versions require separate verification.
 
 ## Next work
