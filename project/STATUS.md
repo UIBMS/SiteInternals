@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Continue from [v0.0.226](https://github.com/UIBMS/SiteInternals/tree/v0.0.226) on main.** The owner confirmed successful testing on btcy.eu and uibms.com. [PR #484](https://github.com/UIBMS/SiteInternals/pull/484) merged the regression test repairs. See the [stable handover](handovers/STABLE-0.0.226.md).
+**Continue from [v0.0.230](https://github.com/UIBMS/SiteInternals/tree/v0.0.230) on main.** The owner confirmed the sensitive file test worked on uibms.com. [PR #487](https://github.com/UIBMS/SiteInternals/pull/487) merged the SRV-10 changes through SRV-10C. Read the [stable handover](handovers/STABLE-0.0.230.md) for verified scope and limitations.
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,11 +16,9 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Proposed v0.0.227 — SRV-10 verification of Files & Directories protections.** Prioritize Apache, Nginx and LiteSpeed Enterprise. Preserve the existing interface and zero-configuration requirement.
+**Proposed next batch — SRV-11 recovery and rollback.** Start from the v0.0.230 tag. Test interrupted writes, permission drift, failed scheduled checks, disabled WP-Cron, upgrade and removal with both guards enabled. Preserve third-party settings and test that unrelated assets stay accessible.
 
-1. Test directory listing, uploads PHP blocking and sensitive file protection independently on isolated hosts. Confirm normal asset delivery.
-2. Distinguish host protection from plugin rules. Verify that disabling each control preserves unrelated rules and existing host protections.
-3. Record direct and proxied results per server. Keep unavailable native environments open. Carry failure recovery into SRV-11 and performance measurements into SRV-12. Track coding standards separately.
+Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations open. Record performance and per-server coverage under SRV-12. The [WSI roadmap](ROADMAP.md) follows the SRV compatibility work.
 
 ## Scope and acceptance
 
