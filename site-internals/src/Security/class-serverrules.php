@@ -163,7 +163,7 @@ final class ServerRules {
 		}
 		if ( in_array( 'upload_execution', $ids, true ) ) {
 			// Deny common executable extensions, including path-info and
-			// multi-extension names. Never execute a probe or modify uploads.
+			// multi-extension names. The verification file contains only CSS.
 			$lines[] = 'RewriteRule ^wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$) - [F,L,NC]';
 		}
 		if ( in_array( 'sensitive_files', $ids, true ) ) {
@@ -626,6 +626,58 @@ final class ServerRules {
 	 */
 	private static function denied( ?array $r ): bool {
 		return null !== $r && in_array( $r['code'], array( 403, 404 ), true );}
+
+	/**
+	 * Verify the uploads rule on a fresh filename after each delayed retry.
+	 * A cache may reuse a previous path even when the query string changes.
+	 *
+	 * @param array $plan Inert probe and two known-good public controls.
+	 * @return string Result code only. Never return response contents or paths.
+	 */
+	private static function verify_uploads( array $plan ): string {
+		$failure  = 'upload_network';
+		$deadline = microtime( true ) + 12;
+		$root     = realpath( ABSPATH ) . '/';
+		foreach ( array( 0, 700000, 1400000, 2400000 ) as $attempt => $delay ) {
+			// Leave room for one full HTTP timeout. Never retry a settings write.
+			if ( microtime( true ) + $delay / 1000000 + 4 > $deadline ) {
+				break;
+			}
+			while ( $delay > 0 ) {
+				$chunk = min( $delay, 800000 );
+				usleep( $chunk );
+				$delay -= $chunk;
+			}
+			$token = bin2hex( random_bytes( 12 ) );
+			$file  = 'wp-content/uploads/wpi-probe-' . $token . '.php';
+			if ( ! self::write_probe( $file, $plan['body'] ) ) {
+				return 'upload_probe';
+			}
+			$test = self::request( $file . '?wpi_probe=' . $token );
+			// A missing or replaced file can also produce a misleading 404.
+			if ( self::read( $root . $file ) !== $plan['body'] ) {
+				return 'upload_probe';
+			}
+			if ( null === $test || $test['code'] < 100 || $test['code'] > 599 ) {
+				$failure = 'upload_network';
+			} elseif ( false !== strpos( $test['body'], $plan['body'] ) ) {
+				$failure = 'upload_served';
+			} elseif ( ! self::denied( $test ) ) {
+				$failure = 'upload_http_' . $test['code'];
+			} else {
+				$failure = 'control_unverified';
+				$suffix  = '&wpi_retry=' . $attempt;
+				foreach ( array( 'control', 'sibling' ) as $key ) {
+					if ( microtime( true ) + 4 > $deadline || ! self::good( self::request( $plan[ $key ] . $suffix ), $plan['body'] ) ) {
+						continue 2;
+					}
+				}
+				return 'saved';
+			}
+		}
+		return $failure;
+	}
+
 	/** A disposable probe validates a specific route, not every server path.
 	 * Only the explicit toggle triggers requests. No credentials or real
 	 * sensitive file content are requested. */
@@ -806,11 +858,7 @@ final class ServerRules {
 			$test    = $dir . '/';
 			$sibling = $dir . '/marker.css';
 		} elseif ( 'upload_execution' === $id ) {
-			// Inert plain text with a PHP extension; no PHP statements.
-			$test = 'wp-content/uploads/wpi-probe-' . $token . '.php';
-			if ( ! self::write_probe( $test, $body ) ) {
-				return null;
-			}
+			// Only create a PHP-shaped file once the deny rule is in place.
 			$sibling = 'wp-content/uploads/wpi-probe-' . $token . '.css';
 			if ( ! self::write_probe( $sibling, $body ) || ! self::good( self::request( $sibling ), $body ) ) {
 				return null;
@@ -826,7 +874,7 @@ final class ServerRules {
 		if ( ! self::good( self::request( $control . '?wpi_probe=before-' . $token ), $body ) ) {
 			return null;
 		}
-		if ( strpos( $test, '?' ) === false ) {
+		if ( '' !== $test && strpos( $test, '?' ) === false ) {
 			$test .= '?wpi_probe=' . $token;
 		}
 		return array(
@@ -895,6 +943,16 @@ final class ServerRules {
 			if ( ! $enable ) {
 				return 'saved';
 			}
+			if ( 'upload_execution' === $id ) {
+				$result = self::verify_uploads( $plan );
+				if ( 'saved' === $result && self::read( $path ) !== $updated ) {
+					$result = 'rule_write';
+				}
+				if ( 'saved' !== $result && ! self::rollback() ) {
+					return 'recovery';
+				}
+				return $result;
+			}
 			// LiteSpeed/Apache may observe a rewritten .htaccess after a short
 			// delay. Only retry bounded, anonymous GET verification, never the
 			// settings mutation; unique queries avoid stale intermediary caches.
@@ -926,7 +984,8 @@ final class ServerRules {
 			// Keep the exact preimage until Policy confirms its DB option write.
 			return 'saved';
 		} catch ( \Throwable $error ) {
-			return self::rollback() ? 'verification_failed' : 'recovery';} finally {
+			$failure = 'upload_execution' === $id && $enable ? 'upload_check_error' : 'verification_failed';
+			return self::rollback() ? $failure : 'recovery';} finally {
 			self::cleanup();}
 	}
 	/**
