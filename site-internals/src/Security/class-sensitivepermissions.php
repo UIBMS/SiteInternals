@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Support\ContentLayout;
+
+require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -21,11 +25,11 @@ final class SensitivePermissions {
 	/** Only inspect the two WordPress configuration roots, never traverse links. */
 	private static function inventory( bool $restoring = false ): ?array {
 		$base = realpath( ABSPATH );
-		if ( ! $base || '/' !== DIRECTORY_SEPARATOR || realpath( WP_CONTENT_DIR ) !== $base . '/wp-content' ) {
+		if ( ! $base || '/' !== DIRECTORY_SEPARATOR || null === ContentLayout::directory() ) {
 			return null;
 		}
 		$out = array();
-		foreach ( array( $base, $base . '/wp-content' ) as $dir ) {
+		foreach ( array( $base, ContentLayout::directory() ) as $dir ) {
 			clearstatcache( true, $dir );
 			if ( realpath( $dir ) !== $dir || ! is_dir( $dir ) || ( fileperms( $dir ) & 0002 ) ) {
 				return null;

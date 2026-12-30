@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\History;
 
+use UIBMS\WPInternals\Support\ReferencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-referencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once dirname( __DIR__ ) . '/Diagnostics/engine.php';
@@ -454,12 +458,12 @@ final class Contract {
 		}
 		if ( in_array( $id, array( 'database.options', 'database.transients', 'database.revisions' ), true ) ) {
 			$n = $e['sampled_rows'] ?? null;
-			if ( ( $e['sample_limit'] ?? null ) !== 256 || ! self::unsigned( $n ) || $n > 256 || ( $e['limit_reached'] ?? null ) !== ( 256 === $n ) ) {
+			if ( ( $e['sample_limit'] ?? null ) !== ReferencePolicy::DATABASE_SAMPLE_V1 || ! self::unsigned( $n ) || $n > ReferencePolicy::DATABASE_SAMPLE_V1 || ( $e['limit_reached'] ?? null ) !== ( ReferencePolicy::DATABASE_SAMPLE_V1 === $n ) ) {
 				return null;
 			}
 			$out = array(
 				'sampled_rows' => $n,
-				'sample_limit' => 256,
+				'sample_limit' => ReferencePolicy::DATABASE_SAMPLE_V1,
 			);
 			if ( 'database.options' === $id ) {
 				$mask = $e['autoload_selection_mask'] ?? null;
@@ -598,7 +602,7 @@ final class Contract {
 			return false;
 		}
 		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
-		if ( 'runtime.wordpress' === $id && ( self::metric( $row, 'wp_version' ) === null || ( $e['php_version_id'] < 80300 ) !== ( 'runtime_wordpress_php_baseline' === $row['code'] ) ) ) {
+		if ( 'runtime.wordpress' === $id && ( self::metric( $row, 'wp_version' ) === null || ( $e['php_version_id'] < ReferencePolicy::PHP_BASELINE_V1 ) !== ( 'runtime_wordpress_php_baseline' === $row['code'] ) ) ) {
 			return false;
 		}
 		if ( 'runtime.memory' === $id && self::metric( $row, 'php_memory_bytes' ) === null ) {

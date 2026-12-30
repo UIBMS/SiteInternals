@@ -654,7 +654,7 @@ endif;
 							<?php if ( isset( Policy::ALIASES[ $id ] ) ) : ?>
 								<form method="post" class="wpi-s-sub" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-security-slug>
 									<?php self::fields( $state, 'alias_path', $id ); ?>
-									<code id="wpi-security-original-<?php echo esc_attr( $id ); ?>" class="wpi-s-mono" data-security-original-path="<?php echo esc_attr( '/' . Policy::ALIASES[ $id ] . '/' ); ?>"><?php echo esc_html( '/' . Policy::ALIASES[ $id ] . '/' ); ?></code>
+									<code id="wpi-security-original-<?php echo esc_attr( $id ); ?>" class="wpi-s-mono" data-security-original-path="<?php echo esc_attr( '/' . Policy::source( $id ) . '/' ); ?>"><?php echo esc_html( '/' . Policy::source( $id ) . '/' ); ?></code>
 									<span class="wpi-s-slash" aria-hidden="true">→</span>
 									<span class="wpi-s-slash-group">
 										<span class="wpi-s-slash">/</span>

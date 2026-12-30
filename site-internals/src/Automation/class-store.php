@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Automation;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once __DIR__ . '/class-state.php';
@@ -15,8 +19,8 @@ require_once __DIR__ . '/class-state.php';
 final class Store {
 
 	const OPTION     = 'uibms_wpi_automation_schema';
-	const MAX_ALERTS = 100;
-	const RETENTION  = 2592000;
+	const MAX_ALERTS = EvidencePolicy::ALERT_ROWS;
+	const RETENTION  = EvidencePolicy::ALERT_SECONDS;
 	const PRUNE      = 20;
 	/**
 	 * Db.

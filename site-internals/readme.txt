@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.249
+Stable tag: 0.0.251
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,15 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.251 =
+* HC-05 verifies renamed local content folders for asset paths, upload guards and security checks. Adds compatible site log discovery.
+* HC-06 shares database sample and reference limits across collection, history and advisory checks. Existing settings and scores are unchanged.
+
+= 0.0.250 =
+* HC-02 shares Infrastructure warnings and Web Server sampling thresholds across collection and display.
+* HC-03 keeps existing login limits and evaluates both fixed windows on every reservation attempt.
+* HC-04 separates evidence retention and PHP bucket storage from personal display preferences.
 
 = 0.0.249 =
 * HC-01 centralizes personal monitoring and display preferences with the same defaults and controls. Multisite reads use the current site's saved values.

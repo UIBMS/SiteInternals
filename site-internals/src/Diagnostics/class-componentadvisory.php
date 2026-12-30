@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\ReferencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-referencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -19,7 +23,7 @@ final class ComponentAdvisory {
 
 	const MAX_ROWS   = 150;
 	const MAX_DETAIL = 12;
-	const MAX_AGE    = 604800;
+	const MAX_AGE    = ReferencePolicy::ADVISORY_SECONDS;
 	const STATES     = array( 'recorded', 'partial', 'stale', 'no_advisory_list', 'unverified', 'unreachable', 'rate_limited', 'identity_unverified' );
 	/**
 	 * Allowed.

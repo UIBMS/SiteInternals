@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\History;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once __DIR__ . '/class-contract.php';
@@ -21,12 +25,12 @@ use UIBMS\WPInternals\Diagnostics\CoreAccess;
 final class Store {
 
 	const OPTION        = 'uibms_wpi_history_schema';
-	const MANUAL_CAP    = 500;
-	const SCHEDULED_CAP = 900;
-	const LANE_CAP      = 30;
+	const MANUAL_CAP    = EvidencePolicy::MANUAL_ROWS;
+	const SCHEDULED_CAP = EvidencePolicy::SCHEDULED_ROWS;
+	const LANE_CAP      = EvidencePolicy::LANE_ROWS;
 	const PRUNE         = 20;
 	const EVICT         = 8;
-	const RETENTION     = 2592000;
+	const RETENTION     = EvidencePolicy::HISTORY_SECONDS;
 	const MAX_QUERIES   = 20;
 	const MAX_MS        = 250;
 	const MAX_MEMORY    = 1048576;

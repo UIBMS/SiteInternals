@@ -169,7 +169,7 @@ final class ResourceInventory {
 			'security_upload_ini' => array(
 				'modules'   => array( 'security' ),
 				'kind'      => 'verified_configuration',
-				'templates' => array( '{root}/wp-content/uploads/{user_ini.filename}' ),
+				'templates' => array( '{root}/{content_dir}/uploads/{user_ini.filename}' ),
 				'marker'    => '; Site Internals uploads {token}',
 			),
 			'security_probes'     => array(
@@ -181,9 +181,9 @@ final class ResourceInventory {
 					'{root}/wpi-probe-{hex24}/marker.css',
 					'{root}/wpi-probe-{hex24}/marker-{hex24}.css',
 					'{root}/{asset_source}/wpi-probe-{hex24}.css',
-					'{root}/wp-content/uploads/wpi-probe-{hex24}.css',
-					'{root}/wp-content/uploads/wpi-probe-{hex24}.php',
-					'{root}/wp-content/uploads/wpi-probe-{hex24}/{hex24}.php',
+					'{root}/{content_dir}/uploads/wpi-probe-{hex24}.css',
+					'{root}/{content_dir}/uploads/wpi-probe-{hex24}.php',
+					'{root}/{content_dir}/uploads/wpi-probe-{hex24}/{hex24}.php',
 				),
 			),
 		);

@@ -22,8 +22,9 @@ namespace {
 		}
 	}
 	define( 'ABSPATH', sys_get_temp_dir() . '/si-htaccess-' . bin2hex( random_bytes( 8 ) ) . '/' );
-	define( 'WP_CONTENT_DIR', ABSPATH . 'wp-content' );
-	define( 'WP_CONTENT_URL', 'https://fixture.invalid/wp-content' );
+	define( 'HC_CONTENT', 'relocated' === ( $argv[1] ?? '' ) ? 'local-assets' : 'wp-content' );
+	define( 'WP_CONTENT_DIR', ABSPATH . HC_CONTENT );
+	define( 'WP_CONTENT_URL', 'https://fixture.invalid/' . HC_CONTENT );
 	define( 'WP_PLUGIN_URL', WP_CONTENT_URL . '/plugins' );
 	$uploads = WP_CONTENT_DIR . '/uploads';
 	assert_rule( mkdir( $uploads, 0700, true ), 'disposable root' );
@@ -80,7 +81,7 @@ namespace {
 			return array( 403, '' );
 		}
 		$body = file_get_contents( $file );
-		if ( 0 === strpos( $relative, 'wp-content/uploads/' ) && false !== strpos( $url, 'after-' ) ) {
+		if ( 0 === strpos( $relative, HC_CONTENT . '/uploads/' ) && false !== strpos( $url, 'after-' ) ) {
 			if ( 'wrong-source' === $scenario ) {
 				return array( 200, 'changed original' );
 			}
@@ -155,7 +156,7 @@ namespace {
 			$scenario = 'normal';
 			$controls = array(
 				'directory_listing' => 'Options -Indexes',
-				'upload_execution'  => 'RewriteRule ^wp-content/uploads/',
+				'upload_execution'  => 'RewriteRule ^' . HC_CONTENT . '/uploads/',
 				'sensitive_files'   => 'wp-config\.',
 			);
 			foreach ( array( 1, 3, 2, 6, 7, 5, 4, 0 ) as $mask ) {

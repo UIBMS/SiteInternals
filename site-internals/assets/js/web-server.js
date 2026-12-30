@@ -4,6 +4,11 @@
     function mount() {
         const root = document.getElementById('wpi-web-server');
         if (!root) return;
+        // A missing or malformed attribute must never create a zero-delay timer.
+        const seconds = Number(root.dataset.sampleSeconds);
+        const length = Number(root.dataset.seriesLength);
+        const sampleMs = Number.isSafeInteger(seconds) && seconds >= 60 && seconds <= 900 ? seconds * 1000 : 60000;
+        const seriesLength = Number.isSafeInteger(length) && length > 0 && length <= 12 ? length : 12;
         let panes = Array.from(root.querySelectorAll('[data-ws-pane]'));
         let select = root.querySelector('.mobile');
         const toggle = root.querySelector('[data-ws-toggle]');
@@ -105,7 +110,7 @@
             const last = history[history.length - 1];
             const selected = selectors.map(el => el.value);
             clear.disabled = !last || !!interval;
-            panel.querySelector('[data-ws-count]').textContent = history.length + ' / 12';
+            panel.querySelector('[data-ws-count]').textContent = history.length + ' / ' + seriesLength;
             const missing = panel.querySelector('[data-ws-absent]');
             const absent = missing.querySelector('div');
             absent.replaceChildren();
@@ -211,7 +216,7 @@
                     });
                 }
                 history.push(point);
-                if (history.length > 12) history.shift();
+                if (history.length > seriesLength) history.shift();
                 message.textContent = record.dataset.live + ' · ' + point.label + ' UTC';
                 displayHistory();
             } catch (error) {
@@ -324,7 +329,7 @@
                 if (monitor) monitor.hidden = true;
                 record.textContent = record.dataset.stop;
                 clear.disabled = true;
-                interval = setInterval(observe, 60000);
+                interval = setInterval(observe, sampleMs);
                 observe();
                 return;
             }
@@ -334,7 +339,7 @@
                 if (!window.confirm(monitor.dataset.confirm)) return;
                 endHistory();
                 monitor.textContent = monitor.dataset.stop;
-                timer = setInterval(sample, 60000);
+                timer = setInterval(sample, sampleMs);
                 sample();
             }
             const button = event.target.closest('[data-ws-go]');

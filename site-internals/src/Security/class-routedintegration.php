@@ -160,6 +160,9 @@ final class RoutedIntegration implements ServerIntegration {
 	 * @return string
 	 */
 	public static function target( string $path, array $state ): string {
+		if ( '' === Policy::source( 'content' ) ) {
+			return '';
+		}
 		$parts = explode( '/', ltrim( $path, '/' ), 2 );
 		if ( count( $parts ) !== 2 || ! Policy::slug( $parts[0] ) ) {
 			return '';
@@ -168,7 +171,7 @@ final class RoutedIntegration implements ServerIntegration {
 		$source              = '';
 		foreach ( $state['plugin_paths'] as $folder => $entry ) {
 			if ( $slug === $entry['path'] ) {
-				$source = 'wp-content/plugins/' . $folder;
+				$source = Policy::source( 'plugins' ) . '/' . $folder;
 				break;
 			}
 		}
@@ -180,7 +183,7 @@ final class RoutedIntegration implements ServerIntegration {
 			if ( 'content' === $id && preg_match( '~^(plugins|themes|uploads)/~i', $tail ) ) {
 				return '';
 			}
-			$source = Policy::ALIASES[ $id ];
+			$source = Policy::source( $id );
 		}
 		if ( ! preg_match( '~\A(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*/)*[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)\z~i', $tail )
 			|| preg_match( '~\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i', $tail ) ) {
@@ -209,7 +212,7 @@ final class RoutedIntegration implements ServerIntegration {
 		}
 		$enabled = array_intersect( $state['managed'], array_keys( $state['rules'] ) );
 		$decoded = rawurldecode( $path );
-		$deny    = in_array( 'upload_execution', $enabled, true ) && preg_match( '~^/wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i', $decoded );
+		$deny    = in_array( 'upload_execution', $enabled, true ) && preg_match( '~^/' . preg_quote( Policy::source( 'uploads' ), '~' ) . '/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$)~i', $decoded );
 		$deny    = $deny || ( in_array( 'sensitive_files', $enabled, true ) && preg_match( '~/(?:\.git|\.svn|\.hg|\.env(?:\.[a-z0-9_-]+)*|\.htpasswd|wp-config\.php(?:\.[a-z0-9_-]+)*|wp-config(?:\.[a-z0-9_-]+)*\.(?:bak|old|save|sql|zip|tar|gz)|debug\.log(?:\.[a-z0-9_-]+)*)(?:/|$)~i', $decoded ) );
 		if ( ! $deny && in_array( 'directory_listing', $enabled, true ) && preg_match( '~\A/(?:[a-z0-9_-]+/)+\z~i', $path ) ) {
 			$dir  = realpath( ABSPATH ) . str_replace( '/', DIRECTORY_SEPARATOR, rtrim( $path, '/' ) );

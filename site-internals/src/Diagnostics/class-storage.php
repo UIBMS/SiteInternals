@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -31,12 +35,12 @@ final class Storage {
 	 */
 	public static function supported_version( $version ): bool {
 		return in_array( $version, array( self::VERSION, (string) self::VERSION, self::COMPONENT_ACCESS_VERSION, (string) self::COMPONENT_ACCESS_VERSION ), true );}
-	const MAX_ROWS       = 500;
-	const RETENTION_DAYS = 30;
+	const MAX_ROWS       = EvidencePolicy::DIAGNOSTIC_ROWS;
+	const RETENTION_DAYS = EvidencePolicy::DIAGNOSTIC_DAYS;
 	const MAX_PRUNE      = 50;
 	// Maximum distinct current checks (not the number of global recent rows).
 	const READ_LIMIT    = 128;
-	const HISTORY_LIMIT = 20;
+	const HISTORY_LIMIT = EvidencePolicy::HISTORY_RESULTS;
 	/**
 	 * Db.
 	 *

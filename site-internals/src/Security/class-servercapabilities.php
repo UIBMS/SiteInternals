@@ -36,7 +36,7 @@ final class ServerCapabilities {
 			return;
 		}
 		$path = explode( '?', $uri, 2 )[0];
-		if ( ! preg_match( '~\A/(?:wpi-probe-[a-f0-9]{24}(?:-route/|-route\.css|\.css|/)|wp-content/uploads/wpi-probe-[a-f0-9]{24}\.(?:css|php)|wp-config\.wpi-[a-f0-9]{24}\.bak)\z~', $path ) ) {
+		if ( ! preg_match( '~\A/(?:wpi-probe-[a-f0-9]{24}(?:-route/|-route\.css|\.css|/)|' . preg_quote( Policy::source( 'uploads' ), '~' ) . '/wpi-probe-[a-f0-9]{24}\.(?:css|php)|wp-config\.wpi-[a-f0-9]{24}\.bak)\z~', $path ) ) {
 			return;
 		}
 		$now = (int) floor( time() / 60 );
@@ -267,7 +267,7 @@ final class ServerCapabilities {
 			}
 		}
 		if ( ServerRules::standard( 'upload_execution', array() ) ) {
-			$base           = 'wp-content/uploads/' . $name;
+			$base           = Policy::source( 'uploads' ) . '/' . $name;
 			$out['uploads'] = self::sample( $base . '.css', $body, false, $seen['uploads'] );
 			if ( 'served' === $out['uploads'] ) {
 				$out['upload_execution'] = self::sample( $base . '.php', $body, false, $seen['upload_execution'] );

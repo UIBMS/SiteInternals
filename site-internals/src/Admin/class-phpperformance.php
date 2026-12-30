@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -102,9 +106,9 @@ final class PhpPerformance {
 			$report['last_label']   = DateDisplay::format( $report['last_at'] ?? null );
 			$report['clock_labels'] = array();
 			$report['date_labels']  = array();
-			$bucket                 = intdiv( $report['now'], 300 );
-			for ( $i = 0;$i < 12;++$i ) {
-				$at                            = ( $bucket - $i ) * 300;
+			$bucket                 = intdiv( $report['now'], EvidencePolicy::PHP_SECONDS );
+			for ( $i = 0;$i < EvidencePolicy::PHP_SLOTS;++$i ) {
+				$at                            = ( $bucket - $i ) * EvidencePolicy::PHP_SECONDS;
 				$report['clock_labels'][ $at ] = DateDisplay::clock( $at );
 				$report['date_labels'][ $at ]  = DateDisplay::format( $at );}
 			wp_send_json_success(
@@ -376,7 +380,7 @@ final class PhpPerformance {
 		$kpi         = self::kpi_runtime( $records );
 		$diag_groups = array( 'runtime', 'memory', 'limits', 'extensions', 'wordpress' );
 		?>
-		<div class="wpi-php-shell"><section class="wpi-php layout design-c" id="wpi-php-performance" data-interval="<?php echo esc_html( $prefs['interval'] ); ?>" data-live-default="<?php echo esc_html( $prefs['live'] ? '1' : '0' ); ?>" data-php-nonce="<?php echo esc_html( $nonce ); ?>" data-report-url="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=runtime' ) ); ?>">
+		<div class="wpi-php-shell"><section class="wpi-php layout design-c" id="wpi-php-performance" data-bucket-seconds="<?php echo esc_attr( EvidencePolicy::PHP_SECONDS ); ?>" data-bucket-count="<?php echo esc_attr( EvidencePolicy::PHP_SLOTS ); ?>" data-window-default="<?php echo esc_attr( EvidencePolicy::PHP_DEFAULT ); ?>" data-interval="<?php echo esc_html( $prefs['interval'] ); ?>" data-live-default="<?php echo esc_html( $prefs['live'] ? '1' : '0' ); ?>" data-php-nonce="<?php echo esc_html( $nonce ); ?>" data-report-url="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=runtime' ) ); ?>">
 		<?php PhpTaskManager::render( $allowed, $form, $all_prefs['php_report_window'], $kpi, count( $records ) ); ?>
 
 		<div class="diagnostics wpi-php-tab-panel" data-php-tab="diagnostics"<?php echo $allowed ? ' data-php-tab-hidden="1"' : ''; ?>>

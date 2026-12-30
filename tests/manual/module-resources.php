@@ -107,6 +107,8 @@ foreach ( $jobs as $hook => $owner ) {
 check_names( InspectionReportStorage::LOCATIONS, $all['files']['inspector_reports']['locations'], 'report locations' );
 check_inventory( array( ServerRules::BEGIN, ServerRules::END ) === $all['files']['security_rules']['markers'], 'managed section' );
 check_inventory( 'managed_section' === $all['files']['security_rules']['kind'], 'shared config file' );
+check_inventory( array( '{root}/{content_dir}/uploads/{user_ini.filename}' ) === $all['files']['security_upload_ini']['templates'], 'content-relative INI' );
+check_inventory( in_array( '{root}/{content_dir}/uploads/wpi-probe-{hex24}.php', $all['files']['security_probes']['templates'], true ), 'content-relative probes' );
 check_inventory( 3 === count( Registry::resources( 'inspector' )['files'] ) && 4 === count( Registry::resources( 'security' )['files'] ), 'file families' );
 check_inventory( 5 === count( $all['transients'] ) && 1 === count( $all['object_cache'] ), 'temporary data' );
 check_inventory( $all === Registry::resources(), 'mutation' );

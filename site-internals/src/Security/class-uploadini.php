@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Support\ContentLayout;
+
+require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -24,8 +28,8 @@ final class UploadIni {
 	}
 
 	private static function path( string $name ): ?string {
-		$base = realpath( ABSPATH );
-		$dir  = $base . '/wp-content/uploads';
+		$base = ContentLayout::directory();
+		$dir  = $base . '/uploads';
 		if ( ! $base || ! self::valid_name( $name ) || realpath( $dir ) !== $dir || ! is_dir( $dir ) ) {
 			return null;
 		}
@@ -101,7 +105,7 @@ final class UploadIni {
 		}
 		$guard = __DIR__ . '/upload-guard.php';
 		if ( ! preg_match( '~\A/[a-zA-Z0-9_./ -]+\z~', $guard ) || realpath( $guard ) !== $guard
-			|| ! is_readable( $guard ) || dirname( __DIR__, 4 ) !== realpath( ABSPATH ) . '/wp-content' ) {
+			|| ! is_readable( $guard ) || dirname( __DIR__, 4 ) !== ContentLayout::directory() ) {
 			return false;
 		}
 		// Parent settings can differ from wp-admin. Do not mask an inherited firewall.

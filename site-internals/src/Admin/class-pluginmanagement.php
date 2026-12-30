@@ -765,7 +765,7 @@ endif;
 							?>
 								</form>
 								<dl class="wpi-p-asset-preview">
-									<div><dt><?php esc_html_e( 'Original URL', 'site-internals' ); ?></dt><dd><?php echo esc_html( '/wp-content/plugins/' . $folder . '/' ); ?></dd></div>
+									<div><dt><?php esc_html_e( 'Original URL', 'site-internals' ); ?></dt><dd><?php echo esc_html( '/' . Policy::source( 'plugins' ) . '/' . $folder . '/' ); ?></dd></div>
 									<div><dt><?php esc_html_e( 'Public alias', 'site-internals' ); ?></dt><dd class="<?php echo $path_active ? 'wpi-p-qok' : ''; ?>"><?php echo esc_html( '' !== $path_value ? '/' . $path_value . '/' : __( 'Not configured', 'site-internals' ) ); ?></dd></div>
 								</dl>
 								<p class="wpi-muted wpi-p-asset-note"><?php esc_html_e( 'Aliases eligible public static assets only. Original URLs and physical plugin files remain unchanged. Individual paths take priority over the global plugin asset path.', 'site-internals' ); ?></p>

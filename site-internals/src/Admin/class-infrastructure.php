@@ -7,6 +7,14 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\ContentLayout;
+
+require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
+
+use UIBMS\WPInternals\Support\MonitoringPolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once __DIR__ . '/class-datedisplay.php';
@@ -512,7 +520,7 @@ endforeach;
 		$label   = $valid ? self::num( $p ) . '%' : ( $m && 'not_configured' === $m['state'] ? __( 'Not configured', 'site-internals' ) : self::missing( $s ) );
 		$circ    = 2 * M_PI * 44;
 		$arc     = $valid ? min( 100, max( 0, $p ) ) * $circ / 100 : 0;
-		$warn    = $valid && $p >= 80;
+		$warn    = MonitoringPolicy::warning( $p );
 		$classes = 'wpi-infra-metric' . ( $warn ? ' is-warning' : '' ) . ( ! $valid ? ' is-empty' : '' );
 		?>
 		<div data-infra-gauge="<?php self::e( strtolower( str_replace( ' ', '-', $title ) ) ); ?>" data-wpi-overview-time="<?php self::e( $s['time'] ?? '' ); ?>" data-wpi-overview-time-label="<?php self::e( DateDisplay::format( $s['time'] ?? null ) ); ?>" data-wpi-overview-percent="<?php self::e( $valid ? $p : '' ); ?>" data-wpi-overview-label="<?php self::e( $label ); ?>" data-wpi-overview-scope="<?php self::e( self::scope( $m, $fallback ) ); ?>" class="<?php echo esc_attr( $classes ); ?>"><strong class="wpi-infra-metric-title"><?php self::e( TextCatalog::get( $title ) ); ?></strong><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/>
@@ -644,7 +652,7 @@ endforeach;
 				array( 'CPU sample', self::cpu( $s ), 'Visible OS / cgroup' ),
 			) as $r ) {
 				$percent = $r[1]['percent'] ?? null;
-				if ( is_numeric( $percent ) && is_finite( (float) $percent ) && $percent >= 80 ) {
+				if ( MonitoringPolicy::warning( $percent ) ) {
 					$high[] = TextCatalog::get( $r[0] ) . ' (' . self::scope( $r[1], $r[2] ) . ')';
 				}
 			}
@@ -662,7 +670,8 @@ endforeach;
 			if ( $high && ! empty( $s['time'] ) ) {
 				self::pill( __( 'Detailed snapshot', 'site-internals' ) . ' · ' . DateDisplay::format( $s['time'] ), 'danger' ); }
 			echo '</div><p>';
-			self::e( $high ? implode( ', ', $high ) . ' — ' . __( 'At or above 80% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ) : TextCatalog::get( $s ? 'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.' : 'Refresh information to collect a bounded, read-only snapshot.' ) );
+			/* translators: %d is the resource warning percentage. */
+			self::e( $high ? implode( ', ', $high ) . ' — ' . sprintf( __( 'At or above %d%% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ), MonitoringPolicy::WARNING_PERCENT ) : TextCatalog::get( $s ? 'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.' : 'Refresh information to collect a bounded, read-only snapshot.' ) );
 			echo '</p><p>';
 			self::e( __( 'Account disk quota, inodes and resource allowances are not collected in this version. They require a separate authoritative source.', 'site-internals' ) );
 			echo "</p></div></div>\n";
@@ -1366,7 +1375,7 @@ endforeach;
 						if ( empty( $survey['restricted'] ) ) :
 							echo '<div class="wpi-infra-dir-chips">';
 							foreach ( $root_paths as $rp ) {
-								self::pill( $rp, 'muted', true ); }
+								self::pill( str_replace( 'wp-content/', ( '' !== ContentLayout::name() ? ContentLayout::name() : 'wp-content' ) . '/', $rp ), 'muted', true ); }
 							echo '</div>';
 endif;
 						echo '</div>';
@@ -1644,7 +1653,7 @@ endif;
 		$limits_badge  = isset( $pids['used'] ) ? self::num( $pids['used'] ) . ' ' . __( 'tasks', 'site-internals' ) : ( isset( $data['cores'] ) ? self::num( $data['cores'] ) . ' ' . __( 'CPU', 'site-internals' ) : '' );
 		return array(
 			'overview' => array( null !== $mem_pct ? self::num( $mem_pct ) . '% ' . __( 'RAM', 'site-internals' ) : '', null !== $mem_pct ? 'orange' : 'muted', false ),
-			'system'   => array( null !== $cpu_pct ? self::num( $cpu_pct ) . '% ' . __( 'CPU', 'site-internals' ) : '', null !== $cpu_pct && $cpu_pct >= 80 ? 'danger' : 'muted', false ),
+			'system'   => array( null !== $cpu_pct ? self::num( $cpu_pct ) . '% ' . __( 'CPU', 'site-internals' ) : '', MonitoringPolicy::warning( $cpu_pct ) ? 'danger' : 'muted', false ),
 			'storage'  => array( null !== $disk_pct ? self::num( $disk_pct ) . '%' : '', null !== $disk_pct ? 'orange' : 'muted', false ),
 			'limits'   => array( $limits_badge, 'muted', false ),
 			'cache'    => array( $cache_label, $cache_tone, false ),
@@ -1672,7 +1681,7 @@ endif;
 		<?php
 		if ( $allowed ) :
 			?>
-<div class="wpi-infra-controls"><form id="wpi-infra-refresh" class="wpi-infra-actions" method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>" data-sample-url="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-interval="<?php self::e( $prefs['interval'] ); ?>" data-live-default="<?php self::e( $prefs['live'] ? '1' : '0' ); ?>" data-trend-samples="<?php self::e( $prefs['infrastructure_trend_samples'] ); ?>">
+<div class="wpi-infra-controls"><form id="wpi-infra-refresh" class="wpi-infra-actions" method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>" data-sample-url="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-interval="<?php self::e( $prefs['interval'] ); ?>" data-live-default="<?php self::e( $prefs['live'] ? '1' : '0' ); ?>" data-warning-percent="<?php echo esc_attr( MonitoringPolicy::WARNING_PERCENT ); ?>" data-trend-samples="<?php self::e( $prefs['infrastructure_trend_samples'] ); ?>">
 			<?php wp_nonce_field( 'wpi_infra_snapshot', 'wpi_infra_nonce', false ); ?><input type="hidden" name="wpi_infra_section" value="<?php self::e( $selected ); ?>">
 		<label class="wpi-infra-live<?php echo $prefs['live'] ? ' is-active' : ''; ?>" hidden><input type="checkbox" id="wpi-infra-live"
 			<?php

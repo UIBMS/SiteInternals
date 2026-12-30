@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Monitoring;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -22,8 +26,8 @@ final class PhpStats {
 	const RATES        = array( 1, 5, 10, 100 );
 	const LANES        = array( 'frontend', 'admin', 'ajax', 'rest', 'cron', 'cli', 'internals' );
 	const METRICS      = array( 'duration', 'memory', 'peak' );
-	const SLOTS        = 12;
-	const SECONDS      = 300;
+	const SLOTS        = EvidencePolicy::PHP_SLOTS;
+	const SECONDS      = EvidencePolicy::PHP_SECONDS;
 	const MAX_COUNT    = 100000;
 	const MAX_DURATION = 86400000000; // Microseconds, 24 hours.
 	const MAX_MEMORY   = 68719476736; // 64 GiB
