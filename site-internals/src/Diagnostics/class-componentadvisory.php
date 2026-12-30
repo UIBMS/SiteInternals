@@ -176,10 +176,7 @@ final class ComponentAdvisory {
 		}
 		try {
 			$s   = ComponentWork::store();
-			$out = array(
-				'latest' => self::map( $s->get( 'advisory_latest' ) ),
-				'usable' => self::map( $s->get( 'advisory_usable' ) ),
-			);
+			$out = self::maps( $s );
 			if ( ! $include_mismatch ) {
 				foreach ( $out as &$rows ) {
 					foreach ( $rows as $key => $row ) {
@@ -239,16 +236,49 @@ final class ComponentAdvisory {
 		);
 	}
 	/**
-	 * Save map.
+	 * Expand the ordered usable map before applying the existing validation and expiry rules.
 	 *
-	 * @param CoreReportStore $s S.
-	 * @param string          $slot Slot.
-	 * @param array           $map Map.
-	 * @param string          $key Key.
-	 * @param array           $report Report.
-	 * @throws \RuntimeException On failure.
+	 * @param CoreReportStore $store Component store.
+	 * @throws \RuntimeException On a broken reference.
 	 */
-	private static function save_map( CoreReportStore $s, string $slot, array $map, string $key, array $report ): void {
+	private static function maps( CoreReportStore $store ): array {
+		$data = $store->get( 'advisory_latest' );
+		if ( 2 === ( $data['schema'] ?? null ) ) {
+			if ( ! is_array( $data['usable'] ?? null ) || count( $data['usable'] ) > self::MAX_ROWS ) {
+				throw new \RuntimeException( 'Invalid advisory fallback' );
+			}
+			$rows = $data['usable'];
+			foreach ( $rows as $key => $value ) {
+				if ( null === $value ) {
+					if ( 'recorded' !== ( $data['rows'][ $key ]['state'] ?? null ) ) {
+						throw new \RuntimeException( 'Missing advisory reference' );
+					}
+					$rows[ $key ] = $data['rows'][ $key ];
+				}
+			}
+			$data['schema'] = 1;
+			$usable         = array(
+				'schema' => 1,
+				'rows'   => $rows,
+			);
+		} else {
+			$usable = $store->get( 'advisory_usable' );
+		}
+		return array(
+			'latest' => self::map( $data ),
+			'usable' => self::map( $usable ),
+		);
+	}
+
+	/**
+	 * Apply the original capacity independently to each logical map.
+	 *
+	 * @param array  $map    Prior rows.
+	 * @param string $key    Component identity.
+	 * @param array  $report New evidence.
+	 * @throws \RuntimeException On report overflow.
+	 */
+	private static function updated_map( array $map, string $key, array $report ): array {
 		unset( $map[ $key ] );
 		$map[ $key ] = $report;
 		while ( true ) {
@@ -269,11 +299,47 @@ final class ComponentAdvisory {
 			}
 			array_shift( $map );
 		}
-		$s->put(
-			$slot,
+		return $map;
+	}
+
+	/**
+	 * Keep identical evidence once. Never evict extra rows to fit a single slot.
+	 *
+	 * @param CoreReportStore $store  Locked component store.
+	 * @param array           $latest Latest attempts.
+	 * @param array           $usable Last successful evidence.
+	 */
+	private static function save_maps( CoreReportStore $store, array $latest, array $usable ): void {
+		$shared = $usable;
+		foreach ( $usable as $key => $row ) {
+			if ( 'recorded' === $row['state'] && ( $latest[ $key ] ?? null ) === $row ) {
+				$shared[ $key ] = null;
+			}
+		}
+		$data = array(
+			'schema' => 2,
+			'rows'   => $latest,
+			'usable' => $shared,
+		);
+		$json = wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+		if ( is_string( $json ) && strlen( $json ) <= CoreReportStore::COMPONENT_WORK_BYTES ) {
+			$store->put( 'advisory_latest', $data );
+			$store->retire( 'advisory_usable' );
+			return;
+		}
+		// The packed reader ignores this separate slot until latest switches to schema 1.
+		$store->put(
+			'advisory_usable',
 			array(
 				'schema' => 1,
-				'rows'   => $map,
+				'rows'   => $usable,
+			)
+		);
+		$store->put(
+			'advisory_latest',
+			array(
+				'schema' => 1,
+				'rows'   => $latest,
 			)
 		);
 	}
@@ -321,8 +387,9 @@ final class ComponentAdvisory {
 	 */
 	private static function scan_row( CoreReportStore $s, array $row, ?string $slug, bool $extended = false ): string {
 		$key    = self::key( $row );
-		$latest = self::map( $s->get( 'advisory_latest' ) );
-		$usable = self::map( $s->get( 'advisory_usable' ) );
+		$maps   = self::maps( $s );
+		$latest = $maps['latest'];
+		$usable = $maps['usable'];
 		// Revalidate the local identity, and do not send custom/private slugs.
 		if ( ! ( new ComponentInventory() )->verify_header( $row ) || null === $slug ) {
 			$state  = 'identity_unverified';
@@ -340,10 +407,11 @@ final class ComponentAdvisory {
 			if ( ! self::allowed() || ( ! ( new ComponentInventory() )->verify_header( $row ) && 'identity_unverified' !== $state ) ) {
 				return 'restricted';
 			}
-			self::save_map( $s, 'advisory_latest', $latest, $key, $data );
+			$latest = self::updated_map( $latest, $key, $data );
 			if ( 'recorded' === $state ) {
-				self::save_map( $s, 'advisory_usable', $usable, $key, $data );
+				$usable = self::updated_map( $usable, $key, $data );
 			}
+			self::save_maps( $s, $latest, $usable );
 			return in_array( $state, array( 'unreachable', 'rate_limited' ), true ) ? $state : 'saved';
 	}
 }

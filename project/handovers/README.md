@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | v0.0.246 | [DBSO-01–03 Core and Inspector storage](DBSO-0.0.246.md) |
 | 2026-12-30 | v0.0.245 | [Core filesystem storage optimization](CORE-0.0.245.md) |
 | 2026-12-30 | v0.0.244 | [Core Optimization runtime and exclusions](OPT-0.0.244.md) |
 | 2026-12-30 | v0.0.242 | [Core Optimization scope pickers](OPT-0.0.242.md) |

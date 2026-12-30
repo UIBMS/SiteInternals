@@ -174,12 +174,15 @@ final class NativeProgressiveStore implements ProgressiveWorkStore {
 	/**
 	 * Ensure.
 	 *
+	 * @param bool $create Allow table creation.
 	 * @throws \RuntimeException On failure.
 	 */
-	private function ensure(): void {
-		$t       = "\x60{$this->table}\x60";
-		$charset = $this->db->get_charset_collate();
-		$this->query( "CREATE TABLE IF NOT EXISTS $t (row_id bigint unsigned NOT NULL AUTO_INCREMENT, job_token char(64) NOT NULL, kind tinyint unsigned NOT NULL, state tinyint unsigned NOT NULL, severity tinyint unsigned NOT NULL, payload mediumtext NOT NULL, PRIMARY KEY (row_id), KEY job_work (job_token,kind,state,row_id), KEY job_findings (job_token,kind,severity,row_id), KEY job_entry (job_token,kind,row_id)) ENGINE=InnoDB $charset" );
+	private function ensure( bool $create = true ): void {
+		$t = "\x60{$this->table}\x60";
+		if ( $create ) {
+			$charset = $this->db->get_charset_collate();
+			$this->query( "CREATE TABLE IF NOT EXISTS $t (row_id bigint unsigned NOT NULL AUTO_INCREMENT, job_token char(64) NOT NULL, kind tinyint unsigned NOT NULL, state tinyint unsigned NOT NULL, severity tinyint unsigned NOT NULL, payload mediumtext NOT NULL, PRIMARY KEY (row_id), KEY job_work (job_token,kind,state,row_id), KEY job_findings (job_token,kind,severity,row_id), KEY job_entry (job_token,kind,row_id)) ENGINE=InnoDB $charset" );
+		}
 		$status  = $this->rows( $this->db->prepare( 'SHOW TABLE STATUS LIKE %s', $this->db->esc_like( $this->table ) ) );
 		$columns = $this->rows( "SHOW COLUMNS FROM $t" );
 		$indexes = $this->rows( "SHOW INDEX FROM $t" );
@@ -212,6 +215,38 @@ final class NativeProgressiveStore implements ProgressiveWorkStore {
 			throw new \RuntimeException( 'Unexpected Inspector work schema' );
 		}
 	}
+	/**
+	 * Retire one bounded batch from the old single-job store. Never create
+	 * the legacy work table, remove findings or touch a resumable cursor.
+	 */
+	public function retire_orphans(): void {
+		$status = $this->rows( $this->db->prepare( 'SHOW TABLE STATUS LIKE %s', $this->db->esc_like( $this->table ) ) );
+		if ( ! $status ) {
+			return;
+		}
+		$this->core->exclusive(
+			function () {
+				$this->guard();
+				$this->ensure( false );
+				$job = $this->core->read();
+				if ( null !== $job && ! in_array( $job['state'] ?? '', array( 'cancelled', 'stale', 'failed', 'incomplete', 'complete' ), true ) ) {
+					return 'busy';
+				}
+				if ( null !== $job && ! in_array( $job['state'], array( 'cancelled', 'stale', 'failed' ), true ) && 'done' !== ( $job['phase'] ?? '' ) ) {
+					return 'busy';
+				}
+				$this->guard();
+				$this->query(
+					$this->db->prepare(
+						"DELETE FROM \x60{$this->table}\x60 WHERE kind=1 AND IS_USED_LOCK(%s)=CONNECTION_ID() ORDER BY row_id LIMIT 1000",
+						$this->lock
+					)
+				);
+				return 'saved';
+			}
+		);
+	}
+
 	/**
 	 * Exclusive.
 	 *
