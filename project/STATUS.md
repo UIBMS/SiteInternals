@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Stable baseline [v0.0.242](https://github.com/UIBMS/SiteInternals/tree/v0.0.242) on main.** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.242.md).
+**Stable baseline [v0.0.244](https://github.com/UIBMS/SiteInternals/tree/v0.0.244) on main.** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.244.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
