@@ -124,6 +124,8 @@ final class WebLogs {
 			$status = $v['status'] ?? null;
 			$bytes = $v['body_bytes_sent'] ?? $v['bytes_sent'] ?? null;
 			$duration = $v['request_time'] ?? null;
+			$upstream = $v['upstream_status'] ?? null;
+			$up_time  = $v['upstream_time'] ?? $v['upstream_response_time'] ?? null;
 			$cache = $v['cache_status'] ?? $v['upstream_cache_status'] ?? '';
 		} elseif ( preg_match( '~^\S+ \S+ \S+ \[([0-9]{2}/[A-Za-z]{3}/[0-9]{4}:[0-9:]{8} [+-][0-9]{4})\] ".*?" ([1-5][0-9]{2}) (\d+|-)(?: |$)~D', $line, $m ) ) {
 			$time = strtotime( $m[1] );
@@ -145,7 +147,7 @@ final class WebLogs {
 		if ( ! $time || ! is_scalar( $status ) || ! preg_match( '/^[1-5][0-9]{2}$/D', (string) $status ) ) {
 			return null;
 		}
-		return array( $time, (int) $status, $bytes, $duration ?? null, $cache ?? '' );
+		return array( $time, (int) $status, $bytes, $duration ?? null, $cache ?? '', $upstream ?? null, $up_time ?? null );
 	}
 
 	/** Aggregate only the current 15-minute window. Return no estimates for truncated windows. */
@@ -153,8 +155,11 @@ final class WebLogs {
 		$stats = array_fill_keys( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes' ), 0 );
 		$times = array();
 		$fields = array();
-		$cache = array( 'hits' => 0, 'misses' => 0, 'bypass' => 0 );
-		$known = array( 'HIT' => 'hits', 'MISS' => 'misses', 'BYPASS' => 'bypass' );
+		$known = array( 'HIT' => 'hits', 'MISS' => 'misses', 'BYPASS' => 'bypass', 'EXPIRED' => 'expired', 'STALE' => 'stale', 'REVALIDATED' => 'revalidated', 'UPDATING' => 'updating' );
+		$cache = array_fill_keys( array_values( $known ), 0 );
+		$backend = array( 'upstream_requests' => 0, 'upstream_5xx' => 0, 'multiple_attempts' => 0 );
+		$up_count = 0;
+		$up_total = 0.0;
 		$seen = false;
 		$lines = 0;
 		foreach ( self::records( $text ) as $line ) {
@@ -175,7 +180,7 @@ final class WebLogs {
 			if ( ! $row ) {
 				return array();
 			}
-			list( $ts, $status, $bytes, $duration, $state ) = $row;
+			list( $ts, $status, $bytes, $duration, $state, $upstream, $up_time ) = $row;
 			$seen = $seen || $ts <= $now;
 			if ( $ts <= $now - 900 ) {
 				$cut = false;
@@ -197,8 +202,24 @@ final class WebLogs {
 			if ( is_numeric( $duration ) && $duration >= 0 && $duration < 86400 ) {
 				$times[] = 1000 * $duration;
 			}
-			if ( is_string( $state ) && isset( $known[ $state ] ) ) {
-				++$cache[ $known[ $state ] ];
+			if ( is_string( $state ) ) {
+				$state = strtoupper( $state );
+				if ( isset( $known[ $state ] ) ) {
+					++$cache[ $known[ $state ] ];
+				}
+			}
+			if ( is_scalar( $upstream ) && preg_match( '/^[1-5]\d\d(?:\s*[:,]\s*[1-5]\d\d)*$/D', (string) $upstream ) ) {
+				++$backend['upstream_requests'];
+				if ( preg_match( '/5\d\d$/D', (string) $upstream ) ) {
+					++$backend['upstream_5xx'];
+				}
+				if ( preg_match( '/[:,]/', (string) $upstream ) ) {
+					++$backend['multiple_attempts'];
+				}
+			}
+			if ( is_numeric( $up_time ) && $up_time >= 0 && $up_time < 86400 ) {
+				$up_total += 1000 * $up_time;
+				++$up_count;
 			}
 		}
 		if ( $cut || ! $seen ) {
@@ -212,6 +233,13 @@ final class WebLogs {
 			$stats['p95_ms'] = round( $times[ (int) ceil( $n * .95 ) - 1 ], 2 );
 			$stats['p99_ms'] = round( $times[ (int) ceil( $n * .99 ) - 1 ], 2 );
 			$stats['slow'] = count( array_filter( $times, static function ( $ms ) { return $ms > 1000; } ) );
+		}
+		if ( $backend['upstream_requests'] ) {
+			$stats += $backend;
+		}
+		if ( $up_count ) {
+			$stats['upstream_timed'] = $up_count;
+			$stats['upstream_ms'] = round( $up_total / $up_count, 2 );
 		}
 		return array_sum( $cache ) ? $stats + $cache : $stats;
 	}
@@ -230,7 +258,7 @@ final class WebLogs {
 
 	/** Count timestamped error entries without returning messages or identifiers. */
 	public static function errors( string $text, int $now, bool $cut ): array {
-		$out = array_fill_keys( array( 'critical', 'errors', 'warnings', 'permission', 'timeouts' ), 0 );
+		$out = array_fill_keys( array( 'critical', 'errors', 'warnings', 'permission', 'timeouts', 'upstream_errors', 'upstream_timeouts', 'refused', 'resets', 'invalid_headers' ), 0 );
 		$seen = false;
 		$zone = new \DateTimeZone( defined( 'UIBMS_WS_LOG_TIMEZONE' ) ? UIBMS_WS_LOG_TIMEZONE : 'UTC' );
 		foreach ( self::records( $text ) as $line ) {
@@ -254,10 +282,27 @@ final class WebLogs {
 			} elseif ( in_array( $level, array( 'warn', 'warning' ), true ) ) {
 				++$out['warnings'];
 			}
-			if ( preg_match( '/permission denied|access denied/i', $line ) ) {
+			// Limit classification to the message before request and client context.
+			$message = preg_split( '/, (?:client|server|request|host|referrer):|\b(?:GET|POST|PUT|DELETE|HEAD|PATCH) \//i', substr( $line, 0, 2048 ), 2 )[0];
+			if ( preg_match( '/\bupstream\b|proxy_fcgi|AH0(?:100[1-9]|1067|1075|1102|1103)\b/i', $message ) ) {
+				++$out['upstream_errors'];
+				if ( preg_match( '/timed out|timeout/i', $message ) ) {
+					++$out['upstream_timeouts'];
+				}
+			}
+			if ( preg_match( '/connection refused/i', $message ) ) {
+				++$out['refused'];
+			}
+			if ( preg_match( '/connection reset|prematurely closed/i', $message ) ) {
+				++$out['resets'];
+			}
+			if ( preg_match( '/invalid header|too big header|malformed header/i', $message ) ) {
+				++$out['invalid_headers'];
+			}
+			if ( preg_match( '/permission denied|access denied/i', $message ) ) {
 				++$out['permission'];
 			}
-			if ( preg_match( '/timed out|timeout/i', $line ) ) {
+			if ( preg_match( '/timed out|timeout/i', $message ) ) {
 				++$out['timeouts'];
 			}
 		}

@@ -118,7 +118,7 @@ final class WebServer {
 			$site = WebLogs::read( $notes );
 		}
 		if ( is_array( $site ) ) {
-			foreach ( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes', 'mean_ms', 'median_ms', 'p95_ms', 'p99_ms', 'slow', 'hits', 'misses', 'bypass', 'critical', 'errors', 'warnings', 'permission', 'timeouts' ) as $key ) {
+			foreach ( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes', 'mean_ms', 'median_ms', 'p95_ms', 'p99_ms', 'slow', 'hits', 'misses', 'bypass', 'critical', 'errors', 'warnings', 'permission', 'timeouts', 'expired', 'stale', 'updating', 'revalidated', 'upstream_requests', 'upstream_5xx', 'multiple_attempts', 'upstream_ms', 'upstream_timed', 'upstream_errors', 'upstream_timeouts', 'refused', 'resets', 'invalid_headers' ) as $key ) {
 				if ( isset( $site[ $key ] ) && is_numeric( $site[ $key ] ) && is_finite( (float) $site[ $key ] ) && $site[ $key ] >= 0 ) {
 					$data[ $key ] = $site[ $key ] + 0;
 				}

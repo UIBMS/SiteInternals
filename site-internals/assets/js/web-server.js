@@ -83,6 +83,142 @@
             }
         }
         browserProtocol();
+        // Shared lifecycle with the server monitor. No storage or background worker.
+        const panel = root.querySelector('[data-ws-pane="8"]');
+        const record = panel.querySelector('[data-ws-record]');
+        const stopHistory = root.querySelector('[data-ws-stop-history]');
+        const clear = panel.querySelector('[data-ws-clear]');
+        const message = panel.querySelector('[data-ws-session]');
+        const initial = message.textContent;
+        const selectors = Array.from(panel.querySelectorAll('[data-ws-metric]'));
+        const keys = Array.from(selectors[0].options, option => option.value);
+        const history = [];
+        let interval, observation;
+        function displayHistory() {
+            const last = history[history.length - 1];
+            const selected = selectors.map(el => el.value);
+            clear.disabled = !last || !!interval;
+            panel.querySelector('[data-ws-count]').textContent = history.length + ' / 12';
+            const missing = panel.querySelector('[data-ws-absent]');
+            const absent = missing.querySelector('div');
+            absent.replaceChildren();
+            panel.querySelectorAll('[data-ws-reading]').forEach(card => {
+                const value = last && last.values[card.dataset.wsReading];
+                card.hidden = !Number.isFinite(value);
+                card.querySelector('b').textContent = card.hidden ? '' : String(value);
+                if (last && card.hidden) {
+                    const line = document.createElement('p');
+                    line.textContent = card.querySelector('span').textContent;
+                    absent.append(line);
+                }
+            });
+            missing.hidden = !absent.childElementCount;
+            selectors.forEach((select, index) => {
+                const key = select.value;
+                const current = last && last.values[key];
+                const values = history.map(point => point.values[key]);
+                const peak = Math.max(0, ...values.filter(Number.isFinite));
+                const chart = panel.querySelectorAll('.ws-bars')[index];
+                chart.replaceChildren();
+                chart.hidden = !last;
+                panel.querySelectorAll('[data-ws-heading]')[index].textContent = select.selectedOptions[0].textContent;
+                panel.querySelectorAll('[data-ws-latest]')[index].textContent = Number.isFinite(current) ? String(current) : '—';
+                Array.from(select.options).forEach(option => { option.disabled = option.value === selected[1-index]; });
+                values.forEach((value, i) => {
+                    const bar = document.createElement('i');
+                    if (Number.isFinite(value)) {
+                        bar.style.height = (peak ? 100 * value / peak : 0) + '%';
+                        bar.title = history[i].label + ' UTC · ' + value;
+                    } else {
+                        bar.className = 'ws-gap';
+                        bar.title = history[i].label + ' UTC · —';
+                    }
+                    chart.append(bar);
+                });
+            });
+            const table = panel.querySelector('tbody');
+            table.replaceChildren();
+            const totals = [0, 0, 0];
+            history.forEach((point, index) => {
+                const row = table.insertRow(0);
+                row.insertCell().textContent = point.label;
+                selected.forEach(key => {
+                    row.insertCell().textContent = Number.isFinite(point.values[key]) ? point.values[key] : '—';
+                });
+                const prev = history[index-1];
+                if (!prev || point.time - prev.time < 50 || point.time - prev.time > 70) return;
+                if (!selected.every(key => Number.isFinite(point.values[key]) && Number.isFinite(prev.values[key]))) return;
+                const [a,b] = selected.map(key => Math.sign(point.values[key] - prev.values[key]));
+                totals[!a || !b ? 2 : (a === b ? 0 : 1)]++;
+            });
+            panel.querySelectorAll('[data-ws-movement]').forEach((el,i) => {
+                el.textContent = totals.some(Boolean) ? String(totals[i]) : '—';
+            });
+        }
+        function endHistory() {
+            clearInterval(interval);
+            interval = null;
+            if (observation) observation.abort();
+            observation = null;
+            stopHistory.hidden = true;
+            if (monitor) monitor.hidden = false;
+            record.textContent = record.dataset.start;
+            message.textContent = history.length ? record.dataset.stopped : initial;
+            clear.disabled = !history.length;
+        }
+        async function observe() {
+            if (!interval || observation || document.hidden || !root.isConnected) return;
+            const request = new AbortController();
+            observation = request;
+            const timeout = setTimeout(() => request.abort(), 15000);
+            message.textContent = record.dataset.working;
+            try {
+                const url = new URL(location.href);
+                url.search = '?page=wp-internals&wpi_view=web_server';
+                const response = await fetch(url, {
+                    method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
+                    headers:{'X-WPI-Navigation':'1', 'X-WPI-Nav-Nonce':dashboard.dataset.wpiNavNonce, Accept:'application/json'},
+                    body:new URLSearchParams({wpi_ws_action:'observe', wpi_ws_nonce:record.dataset.wsRecord}),
+                    signal:request.signal
+                });
+                const result = await response.json();
+                if (observation !== request || !root.isConnected) return;
+                const point = result.data;
+                if (response.status === 403 || (point && Array.isArray(point.keys) && point.keys.join() !== keys.join())) {
+                    history.length = 0;
+                    displayHistory();
+                    throw Error();
+                }
+                if (!response.ok || !result.success || point.version !== dashboard.dataset.wpiVersion ||
+                    !Number.isInteger(point.time) || !point.values || !Array.isArray(point.keys) ||
+                    point.keys.join() !== keys.join()) throw Error();
+                point.label = new Date(point.time * 1000).toISOString().slice(11,19);
+                if (!history.length) {
+                    const options = keys.filter(key => Number.isFinite(point.values[key]));
+                    const chosen = [];
+                    selectors.forEach(select => {
+                        const value = [select.value, ...options].find(key => options.includes(key) && !chosen.includes(key));
+                        if (value) select.value = value;
+                        else if (chosen.includes(select.value)) select.value = keys.find(key => !chosen.includes(key));
+                        chosen.push(select.value);
+                    });
+                }
+                history.push(point);
+                if (history.length > 12) history.shift();
+                message.textContent = record.dataset.live + ' · ' + point.label + ' UTC';
+                displayHistory();
+            } catch (error) {
+                if (observation === request) {
+                    endHistory();
+                    message.textContent = record.dataset.error;
+                }
+            } finally {
+                clearTimeout(timeout);
+                if (observation === request) observation = null;
+            }
+        }
+        selectors.forEach(el => el.addEventListener('change', displayHistory));
+        displayHistory();
         function stop() {
             clearInterval(timer);
             timer = null;
@@ -112,6 +248,9 @@
             });
             const placeholder = next.querySelector('[data-ws-pane="7"]');
             if (!placeholder || !check) throw Error();
+            const session = next.querySelector('[data-ws-pane="8"]');
+            if (!session) throw Error();
+            session.replaceWith(panel);
             placeholder.replaceWith(check.closest('[data-ws-pane]'));
             select.removeEventListener('change', change);
             root.querySelector('.ws-snapshot').replaceWith(next);
@@ -154,10 +293,30 @@
             }
         }
         function click(event) {
+            if (event.target === clear && !interval) {
+                history.length = 0;
+                message.textContent = initial;
+                displayHistory();
+                return;
+            }
+            if (event.target === stopHistory) return endHistory();
+            if (event.target === record) {
+                if (interval) return endHistory();
+                if (!window.confirm(record.dataset.confirm)) return;
+                stop();
+                stopHistory.hidden = false;
+                if (monitor) monitor.hidden = true;
+                record.textContent = record.dataset.stop;
+                clear.disabled = true;
+                interval = setInterval(observe, 60000);
+                observe();
+                return;
+            }
             if (event.target === check) return inspect();
             if (monitor && event.target === monitor) {
                 if (timer) return stop();
                 if (!window.confirm(monitor.dataset.confirm)) return;
+                endHistory();
                 monitor.textContent = monitor.dataset.stop;
                 timer = setInterval(sample, 60000);
                 sample();
@@ -179,6 +338,8 @@
         go('0', false);
         return () => {
             stop();
+            endHistory();
+            history.length = 0;
             if (checking) checking.abort();
             checking = null;
             root.removeEventListener('click', click);
