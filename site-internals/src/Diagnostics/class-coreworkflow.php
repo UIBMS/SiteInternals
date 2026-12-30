@@ -14,6 +14,7 @@ require_once __DIR__ . '/class-coresecurityaudit.php';
 require_once __DIR__ . '/class-corereportstore.php';
 require_once __DIR__ . '/class-coreintegrityscan.php';
 require_once __DIR__ . '/class-corefilesystemsurvey.php';
+require_once __DIR__ . '/class-corefilesnapshots.php';
 require_once __DIR__ . '/class-coreintelligence.php';
 require_once __DIR__ . '/class-storage.php';
 require_once __DIR__ . '/class-coreaccess.php';
@@ -147,6 +148,9 @@ final class CoreWorkflow {
 			$session['saved_steps'] = (int) ( $session['saved_steps'] ?? 0 ) + 1;
 		}
 		$reports->put( 'session', $session );
+		if ( in_array( $phase, array( 'cancelled', 'invalidated' ), true ) ) {
+			$reports->release_files();
+		}
 		return 'saved';
 	}
 	/**
@@ -345,40 +349,54 @@ final class CoreWorkflow {
 				}
 				return self::commit_session( $reports, $session, self::next_after_integrity() );
 			case 'file_survey':
-				$work = $reports->get( 'file_work' );
-				if ( ! is_array( $work ) || ( $work['scan_id'] ?? null ) !== $id ) {
+				$reports->prepare_files();
+				$work = CoreFileSnapshots::resume( $reports, $id );
+				if ( null === $work ) {
+					if ( isset( $session['file_entries'] ) ) {
+						return self::refused( 'working_state_missing' );
+					}
 					$work = CoreFilesystemSurvey::start( $id, $version, $locale );
 				}
 				if ( ( $work['format'] ?? null ) !== CoreFilesystemSurvey::FORMAT || ( $work['version'] ?? null ) !== $version || ( $work['locale'] ?? null ) !== $locale ) {
 					return 'restricted';
 				}
 				if ( 'survey' === $work['phase'] ) {
+					// Keep storage metadata outside the survey's original JSON size budget.
+					$parts = $work['parts'] ?? array();
+					unset( $work['parts'] );
 					$next = CoreFilesystemSurvey::slice( $work );
 					if ( $next === $work ) {
 						return self::refused( 'no_progress' );
 					}
-					$work = $next;
+					$work          = $next;
+					$work['parts'] = $parts;
+					CoreFileSnapshots::checkpoint( $reports, $work );
 				}
-				$reports->put( 'file_work', $work );
 				$session['file_entries']   = $work['visited'];
 				$session['file_bytes']     = $work['bytes'];
 				$session['file_dirs_done'] = $work['dir_index'];
 				return self::commit_session( $reports, $session, 'complete' === $work['phase'] ? 'file_finalize' : 'file_survey' );
 			case 'file_finalize':
-				$work = $reports->get( 'file_work' );
+				$reports->prepare_files();
+				$work = CoreFileSnapshots::resume( $reports, $id );
 				if ( ! is_array( $work ) || ( $work['scan_id'] ?? null ) !== $id || ( $work['phase'] ?? null ) !== 'complete' ) {
 					return self::refused( 'working_state_missing' );
 				}
 				$result = $reports->get( 'file_latest' );
 				if ( ! is_array( $result ) || ( $result['scan_id'] ?? null ) !== $id ) {
-					$result                      = CoreFilesystemSurvey::summarize( $work, $reports->get( 'file_baseline' ) );
+					$previous                    = $result;
+					$result                      = CoreFilesystemSurvey::summarize( $work, CoreFileSnapshots::expand( $reports->get( 'file_baseline' ) ) );
 					$sample                      = ( new CoreAudit( 'core.audit_permissions' ) )->run()->data();
 					$result['fixed_path_sample'] = json_decode( $sample['evidence'], true );
+					// Preserve a complete predecessor before publishing an incomplete attempt.
+					if ( ! $result['complete'] && ! empty( $previous['complete'] ) ) {
+						$reports->put( 'file_usable', $previous );
+					}
 					$reports->put( 'file_latest', $result );
 				}
 				if ( $result['complete'] ) {
-					$reports->put( 'file_usable', $result );
-					$reports->put( 'file_baseline', CoreFilesystemSurvey::baseline( $work, $result ) );
+					$baseline = CoreFilesystemSurvey::baseline( $work, $result );
+					$reports->put( 'file_baseline', CoreFileSnapshots::compact( $baseline ) );
 				}
 				$out = self::save_finding( CoreFilesystemSurvey::finding( $result ) );
 				if ( 'saved' !== $out ) {
@@ -388,7 +406,9 @@ final class CoreWorkflow {
 				if ( ! $result['complete'] ) {
 					++$session['unavailable_stages'];
 				}
-				return self::commit_session( $reports, $session, 'deep' === $session['mode'] ? 'vulnerabilities' : 'complete' );
+				self::commit_session( $reports, $session, 'deep' === $session['mode'] ? 'vulnerabilities' : 'complete' );
+				$reports->release_files( $result['complete'] );
+				return 'saved';
 			case 'vulnerabilities':
 				list($attempt, $result) = CoreIntelligence::query_provider( 'wpvulnerability', $version, $id );
 				$reports->put( 'probe_wpvulnerability', $attempt );
@@ -637,6 +657,8 @@ final class CoreWorkflow {
 						return 'restricted';
 					}
 					$reports->put( 'session', $session );
+					// The prior session is now superseded, even if its final cleanup was interrupted.
+					$reports->release_files();
 					return self::advance( $reports, $session );
 				}
 			);

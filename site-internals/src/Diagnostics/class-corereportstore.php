@@ -15,7 +15,8 @@ final class CoreReportStore {
 
 	const KEYS                 = array( 'session', 'working', 'integrity', 'integrity_previous', 'vulnerabilities', 'vulnerabilities_previous', 'cron', 'updates' );
 	const ADVISORY_KEYS        = array( 'advisory_work', 'probe_wpvulnerability', 'probe_nvd', 'vulnerabilities_wpv', 'vulnerabilities_nvd' );
-	const FILE_KEYS            = array( 'file_work', 'file_latest', 'file_baseline', 'file_usable' );
+	const FILE_PARTS           = array( 'file_part_0', 'file_part_1', 'file_part_2', 'file_part_3', 'file_part_4', 'file_part_5', 'file_part_6' );
+	const FILE_KEYS            = array( 'file_work', 'file_latest', 'file_baseline', 'file_usable', ...self::FILE_PARTS );
 	const RUN_KEYS             = array( 'quick_latest' );
 	const SECURITY_KEYS        = array( 'security_latest', 'security_usable' );
 	const CRON_KEYS            = array( 'cron_test' );
@@ -397,24 +398,32 @@ final class CoreReportStore {
 		if ( ! $this->component_allowed() ) {
 			return null;
 		}
+		// A complete latest report serves both detail views until a partial scan replaces it.
+		if ( 'file_usable' === $key ) {
+			$latest = $this->get( 'file_latest' );
+			if ( ! empty( $latest['complete'] ) ) {
+				return $latest;
+			}
+		}
 		$table    = $this->table_for( $key );
+		$strict   = $this->locked && ( 'session' === $key || $this->component_work_only || $this->inspection_only || ( $this->file_ready && $table === $this->file_table ) );
 		$previous = $this->db->suppress_errors( true );
 		try {
 			$payload = $this->scalar( $this->db->prepare( "SELECT payload FROM \x60$table\x60 WHERE report_key=%s AND OCTET_LENGTH(payload)<=%d", $key, $this->limit( $key ) ) );
 			if ( ! is_string( $payload ) || strlen( $payload ) > $this->limit( $key ) ) {
-				if ( ( $this->component_work_only || $this->inspection_only ) && $this->locked && $this->scalar( $this->db->prepare( "SELECT report_key FROM \x60$table\x60 WHERE report_key=%s", $key ) ) !== null ) {
-					throw new \RuntimeException( 'Component payload unreadable' );
+				if ( $strict && $this->scalar( $this->db->prepare( "SELECT report_key FROM \x60$table\x60 WHERE report_key=%s", $key ) ) !== null ) {
+					throw new \RuntimeException( 'Report payload unreadable' );
 				}
 				return null;
 			}
 			$data = json_decode( $payload, true, 16 );
 			if ( ! is_array( $data ) || json_last_error() !== JSON_ERROR_NONE ) {
-				if ( ( $this->component_work_only || $this->inspection_only ) && $this->locked ) {
-					throw new \RuntimeException( 'Component payload invalid' );
+				if ( $strict ) {
+					throw new \RuntimeException( 'Report payload invalid' );
 				}return null;}
 			return $data;
 		} catch ( \Throwable $e ) {
-			if ( ( $this->component_work_only || $this->inspection_only ) && $this->locked ) {
+			if ( $strict ) {
 				throw $e;
 			}return null; } finally {
 			$this->db->suppress_errors( $previous ); }
@@ -448,8 +457,8 @@ final class CoreReportStore {
 			$this->ensure_table( $table, self::ADVISORY_KEYS );
 			$this->advisory_ready = true;}
 		if ( $table === $this->file_table && ! $this->file_ready ) {
-			$this->ensure_table( $table, self::FILE_KEYS );
-			$this->file_ready = true;}
+			$this->prepare_files();
+		}
 		if ( $table === $this->run_table && ! $this->run_ready ) {
 			$this->ensure_table( $table, self::RUN_KEYS );
 			$this->run_ready = true;}
@@ -479,6 +488,56 @@ final class CoreReportStore {
 			throw new \RuntimeException( 'Report verification failed' );
 		}
 	}
+	/**
+	 * Validate the file table before reading slots that a locked scan may replace.
+	 *
+	 * @throws \RuntimeException On a missing scan lock.
+	 */
+	public function prepare_files(): void {
+		$this->valid_key( 'file_work' );
+		if ( ! $this->locked ) {
+			throw new \RuntimeException( 'Filesystem survey requires lock' );
+		}
+		if ( ! $this->file_ready ) {
+			$this->ensure_table( $this->file_table, self::FILE_KEYS );
+			$this->file_ready = true;
+		}
+	}
+
+	/**
+	 * Reclaim a superseded checkpoint only after the session transition was verified.
+	 * A failed cleanup must not turn a committed step into a failed scan.
+	 *
+	 * @param bool $complete Whether the latest verified report replaces the fallback.
+	 */
+	public function release_files( bool $complete = false ): void {
+		$this->valid_key( 'file_work' );
+		if ( ! $this->locked ) {
+			return;
+		}
+		try {
+			if ( ! $this->file_ready ) {
+				$this->ensure_table( $this->file_table, self::FILE_KEYS, false );
+				$this->file_ready = true;
+			}
+			$keys = array_merge( array( 'file_work' ), self::FILE_PARTS );
+			if ( $complete ) {
+				$keys[] = 'file_usable';
+			}
+			$slots  = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+			$keys[] = $this->lock;
+			$this->query(
+				$this->db->prepare(
+					"DELETE FROM \x60{$this->file_table}\x60 WHERE report_key IN ($slots) AND IS_USED_LOCK(%s)=CONNECTION_ID()",
+					$keys
+				)
+			);
+		} catch ( \Throwable $exception ) {
+			// A missing table needs no cleanup. Leftover work is retried at the next scan.
+			return;
+		}
+	}
+
 	/**
 	 * Only the Inspector's two fixed slots, under its existing verified site lock.
 	 *
