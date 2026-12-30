@@ -22,7 +22,7 @@ The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC 
 
 **Storage follow-up.** [MySQL and MariaDB upgrade checks](handovers/DBSO-0.0.252.md) passed locally. Full multisite, SQL DELETE restrictions, process interruption, live scheduler dispatch and browser downloads remain open. Back up before upgrading from older formats.
 
-**Recommended next batch · WSI-14 host acceptance.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
+**WSI-14 host acceptance · partial, still open.** [Local host and standards checkpoint](handovers/WSI-14-2026-12-30.md) records Apache/Nginx native parser and loopback proxy checks. HTTP 101 correction is in [draft PR #520](https://github.com/UIBMS/SiteInternals/pull/520), unmerged pending full checkout/package verification. Installed WordPress, remaining hosts and full standards review remain open.
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 
