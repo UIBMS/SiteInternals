@@ -1217,6 +1217,9 @@ endif;
 					);
 					?>
 					<?php
+				elseif ( in_array( $active, array( 'web_server', 'security' ), true ) && 'compatibility' === RequestInput::get( 'wpi_tab' ) && ModuleAccess::allows( 'view', 'security' ) && ! is_multisite() && current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' ) ) :
+					require_once __DIR__ . '/class-securityview.php';
+					SecurityView::compatibility();
 				elseif ( 'security' === $active ) :
 					require_once __DIR__ . '/class-securityview.php';
 					SecurityView::render(

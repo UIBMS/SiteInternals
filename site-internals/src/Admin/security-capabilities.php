@@ -29,7 +29,7 @@ $uibms_wpi_ownership_labels = array(
 
 $uibms_wpi_check_id   = RequestInput::get( 'wpi_srv_check', '' );
 $uibms_wpi_check_id   = is_string( $uibms_wpi_check_id ) ? $uibms_wpi_check_id : '';
-$uibms_wpi_checks     = ServerCapabilities::report( $uibms_wpi_check_id, $state );
+$uibms_wpi_checks     = '' === $uibms_wpi_check_id ? self::recent_checks( $state ) : ServerCapabilities::report( $uibms_wpi_check_id, $state );
 $uibms_wpi_route_host = ServerCapabilities::route_host();
 $uibms_wpi_failures   = array(
 	'busy'       => __( 'The check could not finish. Try again when other security changes are complete.', 'site-internals' ),
@@ -102,7 +102,7 @@ $uibms_wpi_readiness    = static function ( $uibms_wpi_key ) use ( $state, $inta
 	return $uibms_wpi_local[ $server_statuses[ $uibms_wpi_key ] ] ?? __( 'Unavailable', 'site-internals' );
 };
 ?>
-<details id="wpi-server-capabilities" class="wpi-s-card wpi-s-guide" <?php echo '' !== $uibms_wpi_check_id ? 'open' : ''; ?>>
+<details id="wpi-server-capabilities" class="wpi-s-card wpi-s-guide" open>
 	<summary>
 		<span><span class="wpi-s-caret" aria-hidden="true">▸</span> <?php esc_html_e( 'Server capabilities', 'site-internals' ); ?></span>
 		<span><?php echo esc_html( ServerDetection::label() ); ?></span>

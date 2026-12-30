@@ -105,7 +105,7 @@ final class SecurityView {
 			require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
 			require_once __DIR__ . '/class-navigation.php';
 			$reference = ServerCapabilities::check( $revision );
-			Navigation::complete( admin_url( 'admin.php?page=wp-internals&wpi_view=security&wpi_srv_check=' . $reference ) );
+			Navigation::complete( add_query_arg( 'wpi_srv_check', $reference, self::compatibility_url() ) );
 			return;
 		}
 		$slug    = RequestInput::post( 'wpi_security_slug', '' );
@@ -260,6 +260,55 @@ final class SecurityView {
 		return array( __( 'Runtime hook', 'site-internals' ), 'muted' );
 	}
 
+	/** Keep the diagnostic available when Infrastructure is disabled. */
+	private static function compatibility_url(): string {
+		$view = ModuleAccess::allows( 'view', 'web_server' ) ? 'web_server' : 'security';
+		return admin_url( 'admin.php?page=wp-internals&wpi_view=' . $view . '&wpi_tab=compatibility' );
+	}
+
+	/** Read only the current administrator's short-lived, validated observations.
+	 *
+	 * @param array $state Confirmed security configuration.
+	 */
+	private static function recent_checks( array $state ): array {
+		if ( ! Policy::allowed() || Policy::bypass() ) {
+			return array();
+		}
+		$data = get_transient( 'uibms_wpi_srv_' . get_current_user_id() );
+		return is_array( $data ) && is_string( $data['id'] ?? null ) ? ServerCapabilities::report( $data['id'], $state ) : array();
+	}
+
+	/** Render the separate server diagnostic without initiating any probes. */
+	public static function compatibility(): void {
+		if ( ! ModuleAccess::allows( 'view', 'security' ) || ! Policy::allowed() ) {
+			return;
+		}
+		require_once dirname( __DIR__ ) . '/Security/class-servertransaction.php';
+		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
+		$state           = Policy::confirmed();
+		$valid           = Policy::valid( $state );
+		$ownership       = ServerTransaction::integration( $state )->ownership( $state );
+		$intact          = ! Policy::has_server_block( $state ) || ServerIntegration::MATCHED === $ownership;
+		$server_statuses = array();
+		foreach ( ServerRules::ids() as $server_id ) {
+			$server_statuses[ $server_id ] = ServerRules::status( $server_id, $state );
+		}
+		?>
+		<section id="wpi-security" class="wpi-opt-workspace wpi-compatibility">
+			<header class="wpi-s-header">
+				<div class="wpi-s-title-row"><h2><?php esc_html_e( 'Server Compatibility', 'site-internals' ); ?></h2></div>
+				<div class="wpi-s-header-actions">
+					<?php if ( ModuleAccess::allows( 'view', 'web_server' ) ) : ?>
+						<a class="wpi-s-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=web_server' ) ); ?>"><?php esc_html_e( 'Web Server', 'site-internals' ); ?></a>
+					<?php endif; ?>
+					<a class="wpi-s-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=security' ) ); ?>"><?php esc_html_e( 'WordPress Security', 'site-internals' ); ?></a>
+				</div>
+			</header>
+			<?php require __DIR__ . '/security-capabilities.php'; ?>
+		</section>
+		<?php
+	}
+
 	/**
 	 * Render.
 	 *
@@ -400,7 +449,15 @@ final class SecurityView {
 			foreach ( ServerRules::ids() as $server_id ) {
 				$server_statuses[ $server_id ] = ServerRules::status( $server_id, $state );
 			}
-			require __DIR__ . '/security-capabilities.php';
+			require_once dirname( __DIR__ ) . '/Security/class-servercapabilities.php';
+			$uibms_wpi_checks = self::recent_checks( $state );
+			$sample_labels    = array(
+				'blocked' => __( 'Last check · Sample blocked', 'site-internals' ),
+				'listed'  => __( 'Last check · Directory listing visible', 'site-internals' ),
+				'served'  => __( 'Last check · Test file accessible', 'site-internals' ),
+				'cleanup' => __( 'Last check · Cleanup incomplete', 'site-internals' ),
+				'unknown' => __( 'Last check · Inconclusive', 'site-internals' ),
+			);
 			?>
 			<div class="wpi-s-card wpi-s-toolbar">
 				<div class="wpi-s-toolbar-left">
@@ -471,15 +528,7 @@ final class SecurityView {
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
 						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
-						if ( $uibms_wpi_route_host && in_array( $id, Policy::HOST, true ) && isset( $uibms_wpi_checks[ $id ] ) ) {
-							if ( 'blocked' === $uibms_wpi_checks[ $id ] && ! $on ) {
-								$enforce_label = __( 'Sample blocked', 'site-internals' );
-								$enforce_tone  = 'muted';
-							} elseif ( in_array( $uibms_wpi_checks[ $id ], array( 'served', 'listed' ), true ) ) {
-								$enforce_label = __( 'Sample accessible', 'site-internals' );
-								$enforce_tone  = 'warning';
-							}
-						}
+						$sample = $uibms_wpi_checks && in_array( $id, Policy::HOST, true ) ? ( $uibms_wpi_checks[ $id ] ?? 'unknown' ) : '';
 						if ( 'sensitive_files' === $id && isset( $state['sensitive_modes'] ) ) {
 							$enforce_label = $active ? __( 'File permissions', 'site-internals' ) : __( 'Review', 'site-internals' );
 							$enforce_tone  = $active ? 'live' : 'warning';
@@ -491,6 +540,13 @@ final class SecurityView {
 							$enforce_label = __( 'Verification pending', 'site-internals' );
 							$enforce_tone  = 'warning';
 							$row_message   = __( 'PHP caches directory settings. Site Internals will automatically verify protection after the cache expires.', 'site-internals' );
+						}
+						if ( in_array( $sample, array( 'served', 'listed', 'cleanup' ), true ) ) {
+							$enforce_label = 'cleanup' === $sample ? __( 'Cleanup incomplete', 'site-internals' ) : __( 'Sample accessible', 'site-internals' );
+							$enforce_tone  = 'warning';
+						} elseif ( 'blocked' === $sample && ! $on ) {
+							$enforce_label = __( 'Sample blocked', 'site-internals' );
+							$enforce_tone  = 'muted';
 						}
 						$scope_slug   = $server ? 'server' : 'runtime';
 						$scope_label  = $server ? __( 'Server rule', 'site-internals' ) : __( 'WordPress', 'site-internals' );
@@ -504,6 +560,9 @@ final class SecurityView {
 								<div class="wpi-s-row-copy">
 									<label class="wpi-s-name" for="wpi-security-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[0] ); ?></label>
 									<p id="wpi-security-help-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $item[1] ); ?></p>
+									<?php if ( is_string( $sample ) && isset( $sample_labels[ $sample ] ) ) : ?>
+										<p class="wpi-s-note"><strong><?php echo esc_html( $sample_labels[ $sample ] ); ?></strong></p>
+									<?php endif; ?>
 									<?php if ( '' !== $explain_text ) : ?>
 										<p class="wpi-s-note"><?php echo esc_html( $explain_text ); ?></p>
 									<?php endif; ?>
@@ -660,6 +719,8 @@ endif;
 			</details>
 
 			<p class="wpi-s-foot-links">
+				<a href="<?php echo esc_url( self::compatibility_url() ); ?>"><?php esc_html_e( 'Server Compatibility', 'site-internals' ); ?></a>
+				<span aria-hidden="true">·</span>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_security' ) ); ?>"><?php esc_html_e( 'Security configuration diagnostics', 'site-internals' ); ?></a>
 				<span aria-hidden="true">·</span>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=core&wpi_category=core.audit_vulnerabilities' ) ); ?>"><?php esc_html_e( 'Known vulnerabilities', 'site-internals' ); ?></a>

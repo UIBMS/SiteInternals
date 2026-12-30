@@ -1,7 +1,7 @@
-/* WordPress Security Page Redesign — strictly scoped to wpi_view=security.
+/* WordPress Security Page Redesign — Security and its dedicated server diagnostic.
  * Mirrors plugins-redesign.css and approved UIBMS tokens (sharp 0px, lighter bg, --shadow). */
 
-#wpi-dashboard[data-wpi-view="security"] {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) {
     --wpi-s-accent: var(--color-accent, oklch(83.7718% 0.171198 88.6684));
     --wpi-s-on-accent: var(--color-on-accent, oklch(20.4627% 0 0));
     --wpi-s-bg: oklch(97.6% 0.002 99.992);
@@ -22,7 +22,7 @@
     --wpi-s-shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.04);
 }
 
-#wpi-dashboard[data-wpi-view="security"] #wpi-security {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) #wpi-security {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
@@ -31,7 +31,7 @@
 }
 
 /* Header */
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-header {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-header {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -39,13 +39,13 @@
     gap: .75rem;
     padding-block-end: .2rem;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-title-row {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-title-row {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: .65rem;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-title-row h2 {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-title-row h2 {
     margin: 0;
     font-size: 1.35rem;
     font-weight: 700;
@@ -53,28 +53,28 @@
     line-height: 1.2;
     color: var(--wpi-s-ink);
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-title-meta {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-title-meta {
     font-size: .74rem;
     color: var(--wpi-s-muted);
     font-variant-numeric: tabular-nums;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-subtitle {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-subtitle {
     margin: .2rem 0 0;
     font-size: .8rem;
     color: var(--wpi-s-muted);
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-header-actions {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-header-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-header-actions form {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-header-actions form {
     margin: 0;
 }
 
 /* Cards */
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-card {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-card {
     background: var(--wpi-s-surface);
     border: 1px solid var(--wpi-s-hairline);
     border-radius: 0px;
@@ -84,7 +84,7 @@
 }
 
 /* Buttons */
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-btn {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -104,28 +104,28 @@
     box-shadow: var(--wpi-s-shadow-sm);
     transition: background 100ms ease, border-color 100ms ease;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-btn:hover:not(:disabled) {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-btn:hover:not(:disabled) {
     background: var(--wpi-s-subtle);
     border-color: var(--wpi-s-focus);
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-btn:disabled {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-btn:disabled {
     opacity: .45;
     cursor: not-allowed;
     box-shadow: none;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-btn-accent {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-btn-accent {
     background: var(--wpi-s-accent);
     color: var(--wpi-s-on-accent);
     border-color: color-mix(in oklab, var(--wpi-s-accent), #000 12%);
     font-weight: 650;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-btn-accent:hover:not(:disabled) {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-btn-accent:hover:not(:disabled) {
     background: color-mix(in oklab, var(--wpi-s-accent), #000 8%);
     border-color: color-mix(in oklab, var(--wpi-s-accent), #000 18%);
 }
 
 /* Notices */
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-notice {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-notice {
     padding: .65rem .9rem;
     background: var(--wpi-s-surface);
     border: 1px solid var(--wpi-s-hairline);
@@ -135,10 +135,10 @@
     color: var(--wpi-s-ink);
     margin: 0;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-notice[data-wpi-success] {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-notice[data-wpi-success] {
     border-inline-start-color: var(--wpi-s-success);
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-notice p { margin: 0; }
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-notice p { margin: 0; }
 
 /* Separated 6-tile KPI cards */
 #wpi-dashboard[data-wpi-view="security"] .wpi-s-kpis {
@@ -361,7 +361,7 @@
     gap: .75rem;
     min-inline-size: 0;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-caret {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-caret {
     display: inline-block;
     inline-size: .75rem;
     flex: none;
@@ -369,7 +369,7 @@
     color: var(--wpi-s-quiet);
     transition: transform 100ms ease;
 }
-#wpi-dashboard[data-wpi-view="security"] details[open] > summary .wpi-s-caret {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) details[open] > summary .wpi-s-caret {
     transform: rotate(90deg);
 }
 #wpi-dashboard[data-wpi-view="security"] .wpi-s-group-copy {
@@ -636,10 +636,10 @@
 }
 
 /* Recovery Disclosure & Diagnostic Links */
-#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-guide-grid p + p {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) #wpi-server-capabilities .wpi-s-guide-grid p + p {
     margin-block-start: .45rem;
 }
-#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-check {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) #wpi-server-capabilities .wpi-s-check {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -647,16 +647,16 @@
     padding: .8rem 1rem;
     border-block-start: 1px solid var(--wpi-s-hairline);
 }
-#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-check div {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) #wpi-server-capabilities .wpi-s-check div {
     flex: 1 1 22rem;
 }
-#wpi-dashboard[data-wpi-view="security"] #wpi-server-capabilities .wpi-s-check p {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) #wpi-server-capabilities .wpi-s-check p {
     margin: 0;
     color: var(--wpi-s-muted);
     font-size: .75rem;
     line-height: 1.55;
 }
-#wpi-dashboard[data-wpi-view="security"] details.wpi-s-guide > summary {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) details.wpi-s-guide > summary {
     list-style: none;
     display: flex;
     align-items: center;
@@ -669,10 +669,10 @@
     color: var(--wpi-s-muted);
     cursor: pointer;
 }
-#wpi-dashboard[data-wpi-view="security"] details.wpi-s-guide > summary::-webkit-details-marker {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) details.wpi-s-guide > summary::-webkit-details-marker {
     display: none;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-guide-grid {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-guide-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.25rem;
@@ -681,17 +681,17 @@
     font-size: .75rem;
     color: var(--wpi-s-muted);
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-guide-grid strong {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-guide-grid strong {
     display: block;
     color: var(--wpi-s-ink);
     font-weight: 650;
     margin-block-end: .3rem;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-guide-grid p {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-guide-grid p {
     margin: 0;
     line-height: 1.55;
 }
-#wpi-dashboard[data-wpi-view="security"] .wpi-s-guide-grid code {
+#wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-guide-grid code {
     font-family: var(--font-family-mono, ui-monospace, monospace);
     font-size: .72rem;
     background: var(--wpi-s-subtle);
@@ -718,7 +718,7 @@
     #wpi-dashboard[data-wpi-view="security"] .wpi-s-kpis {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    #wpi-dashboard[data-wpi-view="security"] .wpi-s-guide-grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+    #wpi-dashboard:is([data-wpi-view="security"], [data-wpi-view="web_server"]) .wpi-s-guide-grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
 }
 @media (max-width: 720px) {
     #wpi-dashboard[data-wpi-view="security"] .wpi-s-kpis {
