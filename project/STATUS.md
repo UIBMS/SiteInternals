@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Owner-tested stable baseline [v0.0.249](https://github.com/UIBMS/SiteInternals/tree/v0.0.249) on main.** The owner confirmed both installations. [PR #512](https://github.com/UIBMS/SiteInternals/pull/512) completed HC-01. See the [configuration handover](handovers/HC-01-0.0.249.md) for validation and limits.
+**Owner-tested stable baseline [v0.0.251](https://github.com/UIBMS/SiteInternals/tree/v0.0.251) on main.** The owner confirmed both installations. [PR #514](https://github.com/UIBMS/SiteInternals/pull/514) combined HC-02 through HC-06. See the [handover](handovers/HC-02-06-0.0.251.md).
 
 The [v0.0.248 resource inventory](handovers/MODULES-0.0.248.md) remains read-only. Factory reset is deferred. The v0.0.247 installed database checks remain open.
 
@@ -18,7 +18,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**HC-02 · Infrastructure and Web Server** is next for v0.0.250. Start with consistent warning and slow-request thresholds on initial display and live refresh. Follow the [configuration plan](handovers/HC-2026-12-30.md#ordered-roadmap-and-acceptance). Sampling changes require compatible collection and display logic.
+The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 
 **Storage acceptance.** Follow the [history upgrade checklist](handovers/DBSO-0.0.247.md) and [Core and Inspector checks](handovers/DBSO-0.0.246.md). Take a database backup before upgrading. Earlier builds cannot read new compact evidence.
 
