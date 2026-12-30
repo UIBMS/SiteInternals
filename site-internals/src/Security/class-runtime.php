@@ -134,12 +134,7 @@ final class Runtime {
 		if ( ! Policy::root_layout() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
 			return;
 		}
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate only the bounded URL path, preserving encoded native login query values.
-		$uri = $_SERVER['REQUEST_URI'] ?? null;
-		if ( ! is_string( $uri ) || strlen( $uri ) > 8192 ) {
-			return;
-		}
-		$path  = explode( '?', wp_unslash( $uri ), 2 )[0];
+		$path = RequestInput::request_path();
 		$slug  = self::$state['slug'];
 		$alias = '/' . $slug . '/';
 		$probe = RequestInput::get( 'wpi_login_probe', '' );

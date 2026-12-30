@@ -11,6 +11,8 @@ use UIBMS\WPInternals\Support\RequestInput;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-nativeprobe.php';
+
 /** Read a bounded tail of known site logs on the Web Server page only. */
 final class WebLogs {
 	/**
@@ -22,7 +24,8 @@ final class WebLogs {
 		return function_exists( 'is_link' ) && function_exists( 'is_file' ) && function_exists( 'is_readable' )
 			&& is_string( $path ) && '' !== $path && false === strpos( $path, "\0" )
 			&& ( '/' === $path[0] || preg_match( '~^[A-Za-z]:[\\\\/]~', $path ) )
-			&& ! preg_match( '~^[/\\\\]{2}~', $path ) && ! @is_link( $path ) && @is_file( $path ) && @is_readable( $path );
+			&& ! preg_match( '~^[/\\\\]{2}~', $path )
+			&& NativeProbe::attempt( static fn() => ! is_link( $path ) && is_file( $path ) && is_readable( $path ) );
 	}
 
 	/** Discover only an exact site name in a protected hosting log directory. */
@@ -47,23 +50,26 @@ final class WebLogs {
 		if ( ! is_string( $root ) || ! $root || ! preg_match( '/^[a-z0-9][a-z0-9.-]+[a-z0-9]$/D', $host ) || false !== strpos( $host, '..' ) ) {
 			return $paths;
 		}
-		$dir = @realpath( $root );
+		$dir = NativeProbe::attempt( static fn() => realpath( $root ) );
 		if ( function_exists( 'posix_geteuid' ) && function_exists( 'posix_getegid' ) ) {
 			$uid = posix_geteuid();
 			$gid = posix_getegid();
 		} elseif ( '/home/' . $host . '/public_html' === $dir ) {
 			// Without POSIX require a domain-bound home and matching account ownership.
-			$uid = @fileowner( dirname( $dir ) );
-			$gid = @filegroup( dirname( $dir ) );
+			$uid = NativeProbe::attempt( static fn() => fileowner( dirname( $dir ) ) );
+			$gid = NativeProbe::attempt( static fn() => filegroup( dirname( $dir ) ) );
 		} else {
 			return $paths;
 		}
-		if ( ! $dir || ! $uid || ! $gid || @fileowner( $dir ) !== $uid || @filegroup( $dir ) !== $gid || @realpath( ABSPATH ) !== $dir ) {
+		if ( ! $dir || ! $uid || ! $gid || ! NativeProbe::attempt(
+			static fn() => fileowner( $dir ) === $uid && filegroup( $dir ) === $gid && realpath( ABSPATH ) === $dir
+		) ) {
 			return $paths;
 		}
 		foreach ( array( '/var/log/virtualmin', '/usr/local/apache/domlogs', '/var/www/vhosts/system/' . $host . '/logs' ) as $base ) {
-			$mode = @fileperms( $base );
-			if ( false === $mode || @realpath( $base ) !== $base || 0 !== @fileowner( $base ) || ( $mode & 0022 ) ) {
+			$mode = NativeProbe::attempt( static fn() => fileperms( $base ) );
+			if ( false === $mode || ( $mode & 0022 )
+				|| ! NativeProbe::attempt( static fn() => realpath( $base ) === $base && 0 === fileowner( $base ) ) ) {
 				continue;
 			}
 			$names = array(
@@ -82,13 +88,47 @@ final class WebLogs {
 					if ( defined( 'UIBMS_WS_' . strtoupper( $type ) . '_LOG' ) ) {
 						break;
 					}
-					if ( self::local( $path ) && @filegroup( $path ) === $gid ) {
+					if ( self::local( $path ) && NativeProbe::attempt( static fn() => filegroup( $path ) ) === $gid ) {
 						$paths[ $type ][] = $path;
 					}
 				}
 			}
 		}
 		return $paths;
+	}
+
+	/**
+	 * Read a bounded region from a local regular file, checking the opened descriptor.
+	 *
+	 * @param string $path   Trusted local path.
+	 * @param int    $offset Start of snapshot.
+	 * @param int    $length Maximum number of bytes.
+	 * @return string|false
+	 */
+	public static function read_bytes( string $path, int $offset, int $length ) {
+		if ( $offset < 0 || $length < 1 || $length > 4194304 || ! self::local( $path ) || ! function_exists( 'file_get_contents' ) ) {
+			return false;
+		}
+		return NativeProbe::attempt(
+			static function () use ( $path, $offset, $length ) {
+				$before = lstat( $path );
+				if ( ! $before || 0100000 !== ( $before['mode'] & 0170000 ) ) {
+					return false;
+				}
+				$file   = new \SplFileObject( $path, 'rb' );
+				$opened = $file->fstat();
+				if ( ! $opened || $before['dev'] !== $opened['dev'] || $before['ino'] !== $opened['ino']
+					|| $before['gid'] !== $opened['gid'] || 0100000 !== ( $opened['mode'] & 0170000 )
+					|| ( $offset && 0 !== $file->fseek( $offset ) ) ) {
+					return false;
+				}
+				$data = $file->fread( $length );
+				clearstatcache( true, $path );
+				$after = lstat( $path );
+				return $after && $after['dev'] === $opened['dev'] && $after['ino'] === $opened['ino']
+					&& $after['gid'] === $opened['gid'] && 0100000 === ( $after['mode'] & 0170000 ) ? $data : false;
+			}
+		);
 	}
 
 	/**
@@ -102,16 +142,19 @@ final class WebLogs {
 		$cut  = false;
 		foreach ( array( $path, $path . '.1' ) as $file ) {
 			if ( ! self::local( $file ) ) {
-				if ( $file === $path || @is_file( $file ) || @is_link( $file ) ) {
+				if ( $file === $path || NativeProbe::attempt( static fn() => is_file( $file ) ) || NativeProbe::attempt( static fn() => is_link( $file ) ) ) {
 					$cut = true;
 				}
 				break;
 			}
-			if ( $file !== $path && ( ! function_exists( 'filegroup' ) || false === @filegroup( $path ) || @filegroup( $file ) !== @filegroup( $path ) ) ) {
-				$cut = true;
-				break;
+			if ( $file !== $path ) {
+				$group = NativeProbe::attempt( static fn() => filegroup( $path ) );
+				if ( false === $group || NativeProbe::attempt( static fn() => filegroup( $file ) ) !== $group ) {
+					$cut = true;
+					break;
+				}
 			}
-			$size = @filesize( $file );
+			$size = NativeProbe::attempt( static fn() => filesize( $file ) );
 			if ( false === $size || $size < 0 ) {
 				$cut = true;
 				break;
@@ -122,11 +165,11 @@ final class WebLogs {
 			$offset = max( 0, $size - $limit );
 			// Snapshot only the known bytes. Do not mix two files if rotation occurs during a read.
 			$length = $size - $offset;
-			$inode  = function_exists( 'fileinode' ) ? @fileinode( $file ) : false;
-			$chunk  = @file_get_contents( $file, false, null, $offset, $length );
+			$inode  = function_exists( 'fileinode' ) ? NativeProbe::attempt( static fn() => fileinode( $file ) ) : false;
+			$chunk  = self::read_bytes( $file, $offset, $length );
 			clearstatcache( true, $file );
 			if ( false === $chunk || strlen( $chunk ) !== $length || ! self::local( $file )
-				|| ( false !== $inode && @fileinode( $file ) !== $inode ) ) {
+				|| ( false !== $inode && NativeProbe::attempt( static fn() => fileinode( $file ) ) !== $inode ) ) {
 				return array( '', true );
 			}
 			$limit -= strlen( $chunk );

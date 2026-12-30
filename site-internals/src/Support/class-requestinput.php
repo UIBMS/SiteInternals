@@ -68,12 +68,8 @@ final class RequestInput {
 	 * @return string
 	 */
 	public static function search( string $key ): string {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read only to validate scalar type/length before native unslashing and sanitization below.
-		$raw = $_GET[ $key ] ?? null;
-		if ( ! is_string( $raw ) || strlen( $raw ) > self::MAX_TEXT ) {
-			return '';
-		}
-		return sanitize_text_field( wp_unslash( $raw ) );
+		$value = self::bounded_string( $_GET, $key, self::MAX_TEXT );
+		return null === $value ? '' : sanitize_text_field( $value );
 	}
 
 	/**
@@ -120,6 +116,28 @@ final class RequestInput {
 	}
 
 	/**
+	 * Bound a single string before unslashing. Callers validate its specific grammar.
+	 *
+	 * @param array  $source Request collection.
+	 * @param string $key    Field name.
+	 * @param int    $limit  Maximum raw bytes.
+	 */
+	private static function bounded_string( array $source, string $key, int $limit ): ?string {
+		$value = $source[ $key ] ?? null;
+		return is_string( $value ) && strlen( $value ) <= $limit ? wp_unslash( $value ) : null;
+	}
+
+	/** Preserve percent escapes for the route matcher. Never forward the query. */
+	public static function request_path(): ?string {
+		$uri = self::bounded_string( $_SERVER, 'REQUEST_URI', 8192 );
+		if ( null === $uri ) {
+			return null;
+		}
+		$path = explode( '?', $uri, 2 )[0];
+		return 1 === preg_match( '~^/[^\x00-\x20\x7f]*$~D', $path ) ? $path : null;
+	}
+
+	/**
 	 * PHP SAPI numeric metadata is not a string or a form field.
 	 * Preserve the existing strict numeric type contract.
 	 *
@@ -127,8 +145,17 @@ final class RequestInput {
 	 * @return float|null
 	 */
 	public static function number( string $key ): ?float {
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only finite native integer/float SAPI metadata is accepted; strings are rejected.
-		$raw = $_SERVER[ $key ] ?? null;
+		return self::finite_number( $_SERVER, $key );
+	}
+
+	/**
+	 * Reject numeric strings and non-finite metadata.
+	 *
+	 * @param array  $source Server metadata.
+	 * @param string $key    Field name.
+	 */
+	private static function finite_number( array $source, string $key ): ?float {
+		$raw = $source[ $key ] ?? null;
 		return ( is_float( $raw ) || is_int( $raw ) ) && is_finite( (float) $raw ) ? (float) $raw : null;
 	}
 

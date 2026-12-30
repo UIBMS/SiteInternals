@@ -195,13 +195,8 @@ final class RoutedIntegration implements ServerIntegration {
 
 	/** Run only on an explicit trial or while a verified routed policy is active. */
 	public static function dispatch(): void {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate the exact path separately. Encoded query values must not change the path.
-		$uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
-		if ( ! is_string( $uri ) || strlen( $uri ) > 8192 || headers_sent() || ! self::supported() || Policy::bypass() ) {
-			return;
-		}
-		$path = explode( '?', $uri )[0];
-		if ( '/' !== substr( $path, 0, 1 ) || '//' === substr( $path, 0, 2 ) ) {
+		$path = RequestInput::request_path();
+		if ( null === $path || '//' === substr( $path, 0, 2 ) || headers_sent() || ! self::supported() || Policy::bypass() ) {
 			return;
 		}
 		$state = Policy::read();
