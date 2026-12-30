@@ -60,10 +60,15 @@
                     body:new URLSearchParams({wpi_ws_action:'connection', wpi_ws_nonce:check.dataset.wsCheck}),
                     signal:request.signal
                 });
-                const result = await response.json();
+                const result = response.status === 403 ? null : await response.json();
                 if (checking !== request || !root.isConnected) return;
-                if (response.status === 429 && result.data.code === 'cooldown') {
+                if (response.status === 429 && result.data && result.data.code === 'cooldown') {
                     feedback.textContent = check.dataset.wait;
+                    return;
+                }
+                if (response.status === 403) {
+                    resetSession();
+                    root.querySelector('[role=status]').textContent = record.dataset.error;
                     return;
                 }
                 if (!response.ok || !result.success || result.data.version !== dashboard.dataset.wpiVersion) throw Error();
@@ -78,8 +83,10 @@
                 if (checking === request) feedback.textContent = check.dataset.error;
             } finally {
                 clearTimeout(timeout);
-                checking = null;
-                check.disabled = false;
+                if (checking === request) {
+                    checking = null;
+                    check.disabled = false;
+                }
             }
         }
         browserProtocol();
@@ -181,13 +188,13 @@
                     body:new URLSearchParams({wpi_ws_action:'observe', wpi_ws_nonce:record.dataset.wsRecord}),
                     signal:request.signal
                 });
-                const result = await response.json();
+                const result = response.status === 403 ? null : await response.json();
                 if (observation !== request || !root.isConnected) return;
-                const point = result.data;
+                const point = result && result.data;
                 if (response.status === 403 || (point && Array.isArray(point.keys) && point.keys.join() !== keys.join())) {
-                    history.length = 0;
-                    displayHistory();
-                    throw Error();
+                    resetSession();
+                    message.textContent = record.dataset.error;
+                    return;
                 }
                 if (!response.ok || !result.success || point.version !== dashboard.dataset.wpiVersion ||
                     !Number.isInteger(point.time) || !point.values || !Array.isArray(point.keys) ||
@@ -249,7 +256,11 @@
             const placeholder = next.querySelector('[data-ws-pane="7"]');
             if (!placeholder || !check) throw Error();
             const session = next.querySelector('[data-ws-pane="8"]');
-            if (!session) throw Error();
+            const options = session && session.querySelector('[data-ws-metric]');
+            if (!options || Array.from(options.options, option => option.value).join() !== keys.join()) {
+                resetSession();
+                throw Error();
+            }
             session.replaceWith(panel);
             placeholder.replaceWith(check.closest('[data-ws-pane]'));
             select.removeEventListener('change', change);
@@ -273,8 +284,13 @@
                     body: new URLSearchParams({wpi_ws_action:'sample', wpi_ws_nonce:monitor.dataset.wsSample}),
                     signal: request.signal
                 });
-                const result = await response.json();
+                const result = response.status === 403 ? null : await response.json();
                 if (pending !== request || !root.isConnected) return;
+                if (response.status === 403) {
+                    resetSession();
+                    root.querySelector('[role=status]').textContent = record.dataset.error;
+                    return;
+                }
                 if (!response.ok || !result.success || result.data.version !== dashboard.dataset.wpiVersion) throw Error();
                 const doc = new DOMParser().parseFromString(result.data.html, 'text/html');
                 const next = doc.querySelector('#wpi-web-server .ws-snapshot');
@@ -336,12 +352,24 @@
         root.addEventListener('toggle', sync, true);
         select.addEventListener('change', change);
         go('0', false);
-        return () => {
+        function resetSession() {
             stop();
-            endHistory();
             history.length = 0;
+            endHistory();
+            displayHistory();
             if (checking) checking.abort();
             checking = null;
+            check.disabled = false;
+            resultBox.replaceChildren();
+            feedback.hidden = true;
+            sync();
+        }
+        // A browser history snapshot can otherwise retain private readings and timers.
+        window.addEventListener('pagehide', resetSession);
+        return () => {
+            window.removeEventListener('pagehide', resetSession);
+            resetSession();
+            selectors.forEach(el => el.removeEventListener('change', displayHistory));
             root.removeEventListener('click', click);
             root.removeEventListener('toggle', sync, true);
             select.removeEventListener('change', change);

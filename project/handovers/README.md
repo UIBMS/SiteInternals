@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | v0.0.239 | [WSI-14 local validation and repairs](WSI-0.0.239.md) |
 | 2026-12-30 | v0.0.238 | [WSI-10–13 cache, errors and session comparisons](WSI-0.0.238.md) |
 | 2026-12-30 | v0.0.237 | [WSI-07–09 public connection diagnostics](WSI-0.0.237.md) |
 | 2026-12-30 | v0.0.236 | [Server Compatibility and inline security results](WSI-0.0.236.md) |
