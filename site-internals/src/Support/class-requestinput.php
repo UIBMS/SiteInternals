@@ -127,6 +127,15 @@ final class RequestInput {
 		return is_string( $value ) && strlen( $value ) <= $limit ? wp_unslash( $value ) : null;
 	}
 
+	/** Accept only bounded, unambiguous ASCII query tokens for scope checks. */
+	public static function scope_query(): ?string {
+		if ( ! isset( $_SERVER['QUERY_STRING'] ) ) {
+			return '';
+		}
+		$query = self::bounded_string( $_SERVER, 'QUERY_STRING', 2048 );
+		return is_string( $query ) && preg_match( '/\A(?:[a-zA-Z0-9._~+&=-]|%20)*\z/D', $query ) ? $query : null;
+	}
+
 	/** Preserve percent escapes for the route matcher. Never forward the query. */
 	public static function request_path(): ?string {
 		$uri = self::bounded_string( $_SERVER, 'REQUEST_URI', 8192 );
