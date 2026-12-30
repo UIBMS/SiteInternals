@@ -310,7 +310,8 @@ final class WebLogs {
 				continue;
 			}
 			++$stats['requests'];
-			++$stats[ intdiv( $status, 100 ) . 'xx' ];
+			$class          = intdiv( $status, 100 ) . 'xx';
+			$stats[ $class ] = ( $stats[ $class ] ?? 0 ) + 1;
 			if ( isset( $stats[ $status ] ) ) {
 				++$stats[ $status ];
 			}
