@@ -128,9 +128,7 @@ final class PolicyRuntime {
 	 * @param int $interval Interval.
 	 */
 	private static function heartbeat( int $interval ): void {
-		if ( has_filter( 'heartbeat_settings' ) ) {
-			return;
-		}
+		// Core registers wp_heartbeat_settings for nonce and AJAX URL even without an interval.
 		add_filter(
 			'heartbeat_settings',
 			static function ( $settings ) use ( $interval ) {
@@ -139,8 +137,21 @@ final class PolicyRuntime {
 				}
 				$settings['interval'] = $interval;
 				return $settings;
-			}
+			},
+			PHP_INT_MAX
 		);
+
+		// An early script registry can localize Heartbeat before the screen/query is known.
+		// Attach to the existing handle only. Never enqueue it or replace a custom interval.
+		global $wp_scripts;
+		if ( $wp_scripts instanceof \WP_Scripts && $wp_scripts->get_data( 'heartbeat', 'data' )
+			&& ! in_array( 'heartbeat', $wp_scripts->done, true ) ) {
+			wp_add_inline_script(
+				'heartbeat',
+				'if (window.heartbeatSettings && typeof window.heartbeatSettings.interval === "undefined") { window.heartbeatSettings.interval = ' . (int) $interval . '; }',
+				'before'
+			);
+		}
 	}
 
 	/**
@@ -238,6 +249,38 @@ final class PolicyRuntime {
 	}
 
 	/**
+	 * Follow active style chains, including indirect dependencies and pending output.
+	 * Registration alone is not evidence that a style will be printed.
+	 *
+	 * @param object $registry Validated WordPress style registry.
+	 * @param string $handle   Style being considered for removal.
+	 */
+	private static function style_required( $registry, string $handle ): bool {
+		$pending = array_merge( $registry->queue, $registry->to_do ?? array() );
+		$seen    = array();
+		$budget  = 4096;
+		while ( $pending ) {
+			$name = array_pop( $pending );
+			--$budget;
+			if ( $budget < 0 || ! is_string( $name ) ) {
+				return true;
+			}
+			$name = explode( '?', $name, 2 )[0];
+			if ( isset( $seen[ $name ] ) || $name === $handle ) {
+				continue;
+			}
+			$seen[ $name ] = true;
+			foreach ( (array) ( $registry->registered[ $name ]->deps ?? array() ) as $dep ) {
+				if ( ! is_string( $dep ) || explode( '?', $dep, 2 )[0] === $handle || count( $pending ) >= $budget ) {
+					return true;
+				}
+				$pending[] = $dep;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Core dequeue.
 	 *
 	 * @param mixed  $registry Registry.
@@ -245,7 +288,10 @@ final class PolicyRuntime {
 	 * @param bool   $style Style.
 	 */
 	private static function core_dequeue( $registry, string $handle, bool $style ): void {
-		if ( ! self::registry( $registry ) || ! in_array( $handle, $registry->queue, true ) || in_array( $handle, (array) $registry->done, true ) || self::dependent( $registry, $handle ) ) {
+		if ( ! self::registry( $registry ) || ! in_array( $handle, $registry->queue, true ) || in_array( $handle, (array) $registry->done, true ) ) {
+			return;
+		}
+		if ( $style ? self::style_required( $registry, $handle ) : self::dependent( $registry, $handle ) ) {
 			return;
 		}
 		$item = $registry->registered[ $handle ] ?? null;

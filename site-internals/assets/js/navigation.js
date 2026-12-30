@@ -178,6 +178,9 @@
     // Each pane has its own search. Only committed IDs reach the existing save path.
     function mountScopePicker(select, endpoint, nonce) {
         const pane = select.closest('[data-opt-scope-list]');
+        const mode = select.form.querySelector('[data-opt-scope-mode]');
+        const include = select.form.querySelector('[data-opt-scope-select="include"]');
+        const excludes = select.dataset.optScopeSelect === 'exclude';
         const picker = pane.querySelector('.wpi-o-picker');
         const input = picker.querySelector('input');
         const list = picker.querySelector('[role=listbox]');
@@ -198,7 +201,12 @@
                 options[index].scrollIntoView({block:'nearest'});
             } else input.removeAttribute('aria-activedescendant');
         }
+        const placeholder = input.placeholder;
         function sync() {
+            const selectedOnly = excludes && mode.value === 'selected';
+            const selectedIds = new Set([...include.selectedOptions].map(item => item.value));
+            input.disabled = selectedOnly && !selectedIds.size;
+            input.placeholder = input.disabled ? picker.dataset.first : placeholder;
             const ids = new Set([...select.selectedOptions].map(item => item.value));
             pane.querySelector('[data-wpi-o-pane-count]').textContent = ids.size + ' / 20';
             chips.replaceChildren();
@@ -206,6 +214,11 @@
                 const tag = document.createElement('span');
                 tag.className = 'wpi-o-chip';
                 tag.textContent = option.text;
+                if (excludes && !(selectedOnly ? selectedIds.has(option.value) :
+                    option.dataset.modes.split(' ').includes(mode.value))) {
+                    tag.classList.add('is-outside');
+                    tag.textContent += ' · ' + picker.dataset.outside;
+                }
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.textContent = '×';
@@ -230,7 +243,13 @@
             else if (select.selectedOptions.length >= 20) {
                 status.textContent = picker.dataset.limit;
                 return;
-            } else select.add(new Option(rows.get(id).label, id, true, true));
+            } else {
+                const row = rows.get(id);
+                const option = new Option(row.label, id, true, true);
+                option.dataset.modes = row.modes.join(' ');
+                option.dataset.group = row.group;
+                select.add(option);
+            }
             status.textContent = '';
             sync();
             select.dispatchEvent(new Event('change', {bubbles:true}));
@@ -275,7 +294,21 @@
             cancel();
             const controller = new AbortController();
             request = controller;
+            // In selected-only mode, use the unsaved as well as saved selection.
+            if (excludes && mode.value === 'selected') {
+                const term = input.value.trim().toLocaleLowerCase();
+                for (const option of include.selectedOptions) {
+                    if (option.text.toLocaleLowerCase().includes(term)) {
+                        rows.set(option.value, {value:option.value, label:option.text,
+                            group:option.dataset.group, modes:option.dataset.modes.split(' ')});
+                    }
+                }
+                render();
+                status.textContent = rows.size ? '' : picker.dataset.none;
+                return;
+            }
             const body = new FormData();
+            body.set('scope', excludes ? mode.value : 'global');
             body.set('action','wpi_opt_resources');
             body.set('kind','pages');
             body.set('wpi_opt_resource_nonce',nonce);
@@ -293,7 +326,7 @@
                 offset += 50;
                 render();
                 more.hidden = !json.data.more;
-                status.textContent = rows.size || json.data.more ? '' : messages.none;
+                status.textContent = rows.size || json.data.more ? '' : picker.dataset.none;
                 if (append) highlight(choices().findIndex(item => !old.has(item.dataset.id)));
             } catch (_) {
                 if (!controller.signal.aborted) status.textContent = messages.failed;
@@ -341,8 +374,20 @@
                     (cursor + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
             }
         });
+        function refresh() {
+            close();
+            rows.clear();
+            list.replaceChildren();
+            sync();
+        }
+        mode.addEventListener('change', refresh);
+        if (excludes) include.addEventListener('change', refresh);
         sync();
-        return cancel;
+        return () => {
+            cancel();
+            mode.removeEventListener('change', refresh);
+            if (excludes) include.removeEventListener('change', refresh);
+        };
     }
 
 
@@ -365,7 +410,8 @@
             for(const select of scopeLists){
                 const key=select.dataset.optScopeSelect,field=key==='include'?include:exclude;
                 if(field)field.value=key==='include'&&scopeField.value!=='selected'?'':[...select.selectedOptions].map(o=>o.value).slice(0,20).join(',');
-                select.closest('[data-opt-scope-list]').hidden=key==='include'&&scopeField.value!=='selected';
+                select.closest('[data-opt-scope-list]').hidden = key === 'include'
+                    ? scopeField.value !== 'selected' : !scopeField.value || scopeField.value === 'legacy';
             }
         }
         scopeSync();

@@ -84,7 +84,9 @@
         const incSel = scopeCard.querySelector('[data-opt-scope-select="include"]');
         const excSel = scopeCard.querySelector('[data-opt-scope-select="exclude"]');
         const incCount = incSel ? incSel.selectedOptions.length : 0;
-        const excCount = excSel ? excSel.selectedOptions.length : 0;
+        // Saved exclusions outside the current scope still occupy a tag slot.
+        const outside = scopeCard.querySelectorAll('[data-opt-scope-list="exclude"] .wpi-o-chip.is-outside').length;
+        const excCount = excSel ? Math.max(0, excSel.selectedOptions.length - outside) : 0;
 
         if (rightEl) {
             rightEl.textContent = modeLabel;

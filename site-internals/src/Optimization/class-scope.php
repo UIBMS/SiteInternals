@@ -103,13 +103,60 @@ final class Scope {
 		return is_array( $s ) && is_string( $s['mode'] ?? null ) && is_string( $s['include'] ?? null ) && is_string( $s[ self::EXCLUDED_IDS ] ?? null ) && self::validate( $s['mode'], $s['include'], $s[ self::EXCLUDED_IDS ] ) === $s;
 	}
 	/**
+	 * Accept plain post/page permalinks and a small set of campaign parameters.
+	 * Unknown, repeated and action-bearing keys keep native WordPress behavior.
+	 */
+	private static function eligible_query(): bool {
+		$query = RequestInput::scope_query();
+		if ( '' === $query ) {
+			return true;
+		}
+		if ( null === $query ) {
+			return false;
+		}
+		$seen = array();
+		foreach ( explode( '&', $query ) as $pair ) {
+			$parts = explode( '=', $pair, 2 );
+			$key   = $parts[0];
+			if ( isset( $seen[ $key ] ) || '' === ( $parts[1] ?? '' ) || strlen( $parts[1] ) > 512 ) {
+				return false;
+			}
+			$seen[ $key ] = true;
+			if ( in_array( $key, array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'gclid', 'fbclid', 'msclkid' ), true ) ) {
+				continue;
+			}
+			if ( ! ( ( 'p' === $key && is_singular( 'post' ) ) || ( 'page_id' === $key && is_page() ) ) ||
+				(string) get_queried_object_id() !== $parts[1] ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Resolve only the page backing the main listing, never a taxonomy or product ID. */
+	private static function content_id(): int {
+		if ( is_singular() ) {
+			return (int) get_queried_object_id();
+		}
+		if ( is_home() && 'page' === get_option( 'show_on_front' ) ) {
+			$id = (int) get_option( 'page_for_posts' );
+		} elseif ( is_post_type_archive( 'product' ) && function_exists( 'is_shop' ) && function_exists( 'wc_get_page_id' ) && is_shop() ) {
+			$id = (int) wc_get_page_id( 'shop' );
+		} else {
+			return 0;
+		}
+		$page = Settings::page( $id );
+		return $page && 'page' === $page->post_type ? $id : 0;
+	}
+
+	/**
 	 * Request.
 	 *
 	 * @return bool
 	 */
 	public static function request(): bool {
 		if ( is_admin() || is_user_logged_in() || is_multisite() || is_feed() || is_embed() || is_preview() || is_customize_preview() || is_404() || is_search() ||
-			( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_ajax() || wp_doing_cron() || Settings::bypass() || RequestInput::server( 'REQUEST_METHOD', '' ) !== 'GET' || RequestInput::server( 'QUERY_STRING', '' ) !== '' ) {
+			( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_ajax() || wp_doing_cron() || Settings::bypass() || RequestInput::server( 'REQUEST_METHOD', '' ) !== 'GET' || ! self::eligible_query() ) {
 			return false;
 		}
 		foreach ( array( 'is_cart', 'is_checkout', 'is_account_page' ) as $check ) {
@@ -132,13 +179,13 @@ final class Scope {
 		if ( ! isset( $config['scope'] ) ) {
 			$id   = (int) get_queried_object_id();
 			$post = Settings::page( $id );
-			return is_page() && $id === $config['page'] && null !== $post && $post->post_modified_gmt === $config['modified'];
+			return '' === RequestInput::scope_query() && is_page() && $id === $config['page'] && null !== $post && $post->post_modified_gmt === $config['modified'];
 		}
 		if ( ! self::valid( $config ) ) {
 			return false;
 		}
 		$s  = $config['scope'];
-		$id = is_singular() ? (int) get_queried_object_id() : 0;
+		$id = self::content_id();
 		if ( $id && in_array( $id, self::ids( $s[ self::EXCLUDED_IDS ] ), true ) ) {
 			return false;
 		}

@@ -120,7 +120,7 @@ final class ScreenAssets {
 				'wpiOptSaveUI',
 				array(
 					'ready'         => __( 'Changes to enabled rules save automatically. Selections for off rules are temporary.', 'site-internals' ),
-					'active'        => __( 'Active', 'site-internals' ),
+					'active'        => __( 'Enabled', 'site-internals' ),
 					'disabled'      => __( 'Disabled', 'site-internals' ),
 					'configuration' => __( 'Configuration required', 'site-internals' ),
 					'notSaved'      => __( 'Not saved', 'site-internals' ),
