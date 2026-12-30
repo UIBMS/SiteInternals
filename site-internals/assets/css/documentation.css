@@ -1,0 +1,37 @@
+/* Documentation: scoped UIBMS tokens and native Security-style disclosures. */
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-workspace {
+    --wpi-doc-surface:var(--color-surface, white);
+    --wpi-doc-border:var(--color-border, #d6d6d6);
+    --wpi-doc-accent:var(--color-accent, #dfbe42);
+    --wpi-doc-ink:var(--color-text, #222);
+    --wpi-doc-muted:var(--color-text-muted, #626262);
+    display:grid; gap:1rem; min-inline-size:0;
+}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-header {
+    display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.75rem;
+}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-header h2 {margin:0;font-size:1.35rem;font-weight:700;color:var(--wpi-doc-ink);}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-header p {margin:.2rem 0 0;color:var(--wpi-doc-muted);}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-actions {display:flex;flex-wrap:wrap;gap:.5rem;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-groups {display:grid;gap:.75rem;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-group {
+    background:var(--wpi-doc-surface);border:1px solid var(--wpi-doc-border);border-radius:0;margin:0;padding:0;
+    box-shadow:var(--shadow, 0 0.2rem .9rem rgba(0,0,0,.08));min-inline-size:0;
+}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-group > summary {
+    display:flex;align-items:center;gap:.75rem;list-style:none;padding:.8rem 1rem;cursor:pointer;color:var(--wpi-doc-ink);
+}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-group > summary::-webkit-details-marker {display:none;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-group[open] > summary {
+    box-shadow:inset 3px 0 0 var(--wpi-doc-accent);border-block-end:1px solid var(--wpi-doc-border);
+    background:color-mix(in srgb,var(--wpi-doc-surface) 94%,var(--wpi-doc-ink));
+}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-group > summary:focus-visible,
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-topic:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-group[open] > summary .wpi-doc-caret {transform:rotate(90deg);}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-body {padding:0 1rem;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-topic {padding:.8rem 0;scroll-margin-block-start:3rem;overflow-wrap:anywhere;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-topic + .wpi-doc-topic {border-block-start:1px solid var(--wpi-doc-border);}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-topic h3 {margin:0 0 .35rem;font-size:.9rem;font-weight:650;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-topic h3 a {color:var(--wpi-doc-ink);text-decoration:underline;text-underline-offset:.18em;}
+#wpi-dashboard[data-wpi-view="documentation"] .wpi-doc-topic p {margin:0;line-height:1.55;max-inline-size:90ch;color:var(--wpi-doc-ink);}

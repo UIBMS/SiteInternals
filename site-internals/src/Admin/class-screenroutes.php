@@ -18,12 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ScreenRoutes {
 
-	const FRAGMENT_VIEWS    = array( 'overview', 'core', 'database', 'runtime', 'health', 'site_info', 'infrastructure', 'web_server', 'findings', 'settings', 'automation', 'frontend', 'optimization', 'security', 'plugins', 'report', 'about' );
+	const FRAGMENT_VIEWS    = array( 'overview', 'core', 'database', 'runtime', 'health', 'site_info', 'infrastructure', 'web_server', 'findings', 'settings', 'automation', 'frontend', 'optimization', 'security', 'plugins', 'report', 'documentation', 'about' );
 	const ALIASES           = array(
 		'automation' => 'settings',
 		'components' => 'plugins',
 	);
-	const INDEPENDENT_VIEWS = array( 'infrastructure', 'web_server', 'settings', 'frontend', 'optimization', 'security', 'plugins', 'report', 'about' );
+	const INDEPENDENT_VIEWS = array( 'infrastructure', 'web_server', 'settings', 'frontend', 'optimization', 'security', 'plugins', 'report', 'documentation', 'about' );
 
 	/**
 	 * Inspect proposed module state on demand, separate from route admission.
