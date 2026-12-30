@@ -18,6 +18,8 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
+**Configuration planning.** The [v0.0.248 hardcoding audit and HC-01–06 roadmap](handovers/HC-2026-12-30.md) is ready for review. HC-01 is the proposed first batch. No implementation or recurring cleanup has started.
+
 **Storage acceptance.** Follow the [history upgrade checklist](handovers/DBSO-0.0.247.md) and [Core and Inspector checks](handovers/DBSO-0.0.246.md). Take a database backup before upgrading. Earlier builds cannot read new compact evidence.
 
 **WSI-14 acceptance remains open.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
