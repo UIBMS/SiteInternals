@@ -24,7 +24,7 @@
     if(!home)return;
     const base=new URL(home.href,location.href),assets=new URL('.',script.src);
     if(base.origin!==location.origin||assets.origin!==location.origin)return;
-    const views=new Set(['overview','core','database','runtime','health','site_info','infrastructure','web_server','findings','settings','automation','frontend','optimization','security','plugins','report','about']);
+    const views=new Set(['overview','core','database','runtime','health','site_info','infrastructure','web_server','findings','settings','automation','frontend','optimization','security','plugins','report','documentation','about']);
     const files={web_server:'web-server.js',core:'core-scan.js',infrastructure:'infrastructure.js',php:'php-performance.js',database:'database-performance.js',frontend:'frontend-inventory.js'};
     const actions=new Set(['wpi_run_diagnostics','wpi_automation','wpi_database_maintenance','wpi_autoload','wpi_opt_policy','wpi_security','wpi_plugin_manage','wpi_inspector_resources']); // Inspector reset uses a native confirmed POST and redirect.
     const registry=new Map(),loads=new Map();
@@ -552,6 +552,21 @@
         return registry.get(key)();
     }
     function mount(){
+        if(root.dataset.wpiView==='documentation'){
+            const docs=root.querySelector('[data-wpi-documentation]');
+            if(docs){
+                for(const button of docs.querySelectorAll('[data-wpi-doc-toggle]')){
+                    button.hidden=false;
+                    button.onclick=()=>{for(const panel of docs.querySelectorAll('details.wpi-doc-group'))panel.open=button.dataset.wpiDocToggle==='expand';};
+                }
+                const target=docs.querySelector('[data-wpi-doc-selected]');
+                if(target){
+                    const panel=target.closest('details');
+                    if(panel)panel.open=true;
+                    window.requestAnimationFrame(()=>{if(target.isConnected){target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}});
+                }
+            }
+        }
         if(root.dataset.wpiView==='database')window.wpiInitDatabasePage?.();
         if(root.dataset.wpiView==='plugins'){
             for(const image of root.querySelectorAll('.wpi-plugin-logo img'))if(image.complete&&!image.naturalWidth)image.hidden=true;

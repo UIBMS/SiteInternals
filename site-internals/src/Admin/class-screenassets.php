@@ -75,6 +75,8 @@ final class ScreenAssets {
 		if ( 'available' === $available['database'] ) {
 			wp_enqueue_style( 'wp-internals-database-redesign', plugins_url( 'assets/css/database-redesign.css', $plugin_file ), array( $previous ), Menu::VERSION );
 		}
+		// Static help is part of the permanent shell, independent of other modules.
+		wp_enqueue_style( 'site-internals-documentation', plugins_url( 'assets/css/documentation.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
 		// About can be entered through AJAX from any Site Internals screen.
 		wp_enqueue_style( 'site-internals-about', plugins_url( 'assets/css/about.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
 		wp_enqueue_script( 'site-internals-about', plugins_url( 'assets/js/about.js', $plugin_file ), array(), Menu::VERSION, true );

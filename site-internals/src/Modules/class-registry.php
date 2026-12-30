@@ -75,6 +75,7 @@ final class Registry {
 			'security'       => array( 'security' ),
 			'plugins'        => array( 'plugins' ),
 			'report'         => array( 'report' ),
+			'documentation'  => array( 'shell' ),
 			'about'          => array( 'shell' ),
 			'components'     => array( 'plugins' ),
 		),
