@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | HC-01 · v0.0.249 | [Personal preference foundation](HC-01-0.0.249.md) |
 | 2026-12-30 | HC-01–06 | [Hardcoded values audit and remediation plan](HC-2026-12-30.md) |
 | 2026-12-30 | v0.0.248 | [Module resource inventory](MODULES-0.0.248.md) |
 | 2026-12-30 | v0.0.247 | [DBSO-04 and DBSO-05 historical diagnostics and validation](DBSO-0.0.247.md) |

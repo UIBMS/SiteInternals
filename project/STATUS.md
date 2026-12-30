@@ -2,9 +2,9 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Development build [v0.0.248](handovers/MODULES-0.0.248.md) on main.** [PR #508](https://github.com/UIBMS/SiteInternals/pull/508) registers module resources for read-only inspection. Factory reset is deferred. The v0.0.247 installed database checks remain open.
+**Owner-tested stable baseline [v0.0.249](https://github.com/UIBMS/SiteInternals/tree/v0.0.249) on main.** The owner confirmed both installations. [PR #512](https://github.com/UIBMS/SiteInternals/pull/512) completed HC-01. See the [configuration handover](handovers/HC-01-0.0.249.md) for validation and limits.
 
-**Owner-tested stable baseline [v0.0.244](https://github.com/UIBMS/SiteInternals/tree/v0.0.244).** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.244.md).
+The [v0.0.248 resource inventory](handovers/MODULES-0.0.248.md) remains read-only. Factory reset is deferred. The v0.0.247 installed database checks remain open.
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -18,7 +18,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Configuration planning.** The [v0.0.248 hardcoding audit and HC-01–06 roadmap](handovers/HC-2026-12-30.md) is ready for review. HC-01 is the proposed first batch. No implementation or recurring cleanup has started.
+**HC-02 · Infrastructure and Web Server** is next for v0.0.250. Start with consistent warning and slow-request thresholds on initial display and live refresh. Follow the [configuration plan](handovers/HC-2026-12-30.md#ordered-roadmap-and-acceptance). Sampling changes require compatible collection and display logic.
 
 **Storage acceptance.** Follow the [history upgrade checklist](handovers/DBSO-0.0.247.md) and [Core and Inspector checks](handovers/DBSO-0.0.246.md). Take a database backup before upgrading. Earlier builds cannot read new compact evidence.
 
