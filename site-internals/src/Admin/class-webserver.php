@@ -345,6 +345,14 @@ final class WebServer {
 			<div class="box ws-bar hero">
 				<div class="ws-title"><?php self::icon( 1 ); ?><div><h2><?php esc_html_e( 'Web Server', 'site-internals' ); ?></h2><small><?php esc_html_e( 'Explore server capabilities, workload and site traffic.', 'site-internals' ); ?></small></div></div>
 				<div class="tools">
+					<?php if ( ModuleAccess::allows( 'view', 'security' ) && ! is_multisite() && current_user_can( 'manage_options' ) && current_user_can( 'view_site_health_checks' ) ) : ?>
+						<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+							<input type="hidden" name="page" value="wp-internals">
+							<input type="hidden" name="wpi_view" value="web_server">
+							<input type="hidden" name="wpi_tab" value="compatibility">
+							<button type="submit"><?php esc_html_e( 'Server Compatibility', 'site-internals' ); ?></button>
+						</form>
+					<?php endif; ?>
 					<?php if ( $can_sample ) : ?>
 						<button type="button" data-ws-sample="<?php echo esc_attr( wp_create_nonce( 'wpi_ws_sample' ) ); ?>" data-start="<?php esc_attr_e( 'Monitor server', 'site-internals' ); ?>" data-stop="<?php esc_attr_e( 'Stop monitoring', 'site-internals' ); ?>" data-confirm="<?php esc_attr_e( 'Only continue if authorized to see server-wide counters across all sites. Sample local status every minute while this page is visible? Counts expire after 15 minutes.', 'site-internals' ); ?>" data-error="<?php esc_attr_e( 'Refresh failed. Monitoring stopped.', 'site-internals' ); ?>"><?php esc_html_e( 'Monitor server', 'site-internals' ); ?></button>
 					<?php endif; ?>
