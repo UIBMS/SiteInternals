@@ -10,6 +10,10 @@ namespace UIBMS\WPInternals\Diagnostics;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
+require_once dirname( __DIR__ ) . '/Inspector/class-assessmentstorage.php';
+
+use UIBMS\WPInternals\Inspector\AssessmentStorage;
+
 /** A fixed number of private, site-scoped report slots; no autoloaded payloads. */
 final class CoreReportStore {
 
@@ -399,14 +403,19 @@ final class CoreReportStore {
 			return null;
 		}
 		// A complete latest report serves both detail views until a partial scan replaces it.
-		if ( 'file_usable' === $key ) {
-			$latest = $this->get( 'file_latest' );
-			if ( ! empty( $latest['complete'] ) ) {
+		$aliases = array(
+			'file_usable'     => 'file_latest',
+			'security_usable' => 'security_latest',
+			'function_usable' => 'function_latest',
+		);
+		if ( isset( $aliases[ $key ] ) ) {
+			$latest = $this->get( $aliases[ $key ] );
+			if ( true === ( $latest['complete'] ?? false ) ) {
 				return $latest;
 			}
 		}
 		$table    = $this->table_for( $key );
-		$strict   = $this->locked && ( 'session' === $key || $this->component_work_only || $this->inspection_only || ( $this->file_ready && $table === $this->file_table ) );
+		$strict   = $this->locked && ( in_array( $key, array( 'session', 'security_latest', 'function_latest' ), true ) || $this->component_work_only || $this->inspection_only || ( $this->file_ready && $table === $this->file_table ) );
 		$previous = $this->db->suppress_errors( true );
 		try {
 			$payload = $this->scalar( $this->db->prepare( "SELECT payload FROM \x60$table\x60 WHERE report_key=%s AND OCTET_LENGTH(payload)<=%d", $key, $this->limit( $key ) ) );
@@ -421,7 +430,7 @@ final class CoreReportStore {
 				if ( $strict ) {
 					throw new \RuntimeException( 'Report payload invalid' );
 				}return null;}
-			return $data;
+			return 'quality_index' === $key ? AssessmentStorage::unpack_index( $data ) : $data;
 		} catch ( \Throwable $e ) {
 			if ( $strict ) {
 				throw $e;
@@ -465,6 +474,9 @@ final class CoreReportStore {
 		if ( $table === $this->security_table && ! $this->security_ready ) {
 			$this->ensure_table( $table, self::SECURITY_KEYS );
 			$this->security_ready = true;}
+		if ( 'quality_index' === $key ) {
+			$data = AssessmentStorage::pack_index( $data );
+		}
 		$payload = wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 		if ( ! is_string( $payload ) || strlen( $payload ) > $this->limit( $key ) ) {
 			throw new \RuntimeException( 'Report size limit reached' );
@@ -488,6 +500,73 @@ final class CoreReportStore {
 			throw new \RuntimeException( 'Report verification failed' );
 		}
 	}
+	/**
+	 * Preserve the last successful report before replacing it with a partial attempt.
+	 *
+	 * @param string $key    Current report slot.
+	 * @param array  $report New validated report.
+	 * @throws \InvalidArgumentException On an unsupported slot or status.
+	 */
+	public function publish( string $key, array $report ): void {
+		$pairs = array(
+			'security_latest' => 'security_usable',
+			'function_latest' => 'function_usable',
+		);
+		$this->valid_key( $key );
+		if ( ! isset( $pairs[ $key ] ) || ! is_bool( $report['complete'] ?? null ) ) {
+			throw new \InvalidArgumentException( 'Invalid report pair' );
+		}
+		if ( ! $report['complete'] ) {
+			// A security table might not exist on a first partial result.
+			if ( 'security_latest' === $key && $this->locked && ! $this->security_ready ) {
+				$this->ensure_table( $this->security_table, self::SECURITY_KEYS );
+				$this->security_ready = true;
+			}
+			$prior = $this->get( $key );
+			if ( true === ( $prior['complete'] ?? false ) ) {
+				$this->put( $pairs[ $key ], $prior );
+			}
+		}
+		$this->put( $key, $report );
+		if ( $report['complete'] ) {
+			$this->retire( $pairs[ $key ] );
+		}
+	}
+
+	/**
+	 * Best-effort cleanup after a verified write under the owning site's lock.
+	 * Only these five redundant or temporary slots are eligible.
+	 *
+	 * @param string $key Obsolete slot.
+	 */
+	public function retire( string $key ): void {
+		if ( ! $this->locked || ! $this->component_allowed() || $this->db->prefix !== $this->component_prefix
+			|| ! in_array( $key, array( 'working', 'advisory_work', 'security_usable', 'function_usable', 'advisory_usable' ), true ) ) {
+			return;
+		}
+		$this->valid_key( $key );
+		$table = $this->table_for( $key );
+		try {
+			if ( 'advisory_work' === $key && ! $this->advisory_ready ) {
+				$this->ensure_table( $table, self::ADVISORY_KEYS, false );
+				$this->advisory_ready = true;
+			}
+			if ( 'security_usable' === $key && ! $this->security_ready ) {
+				return;
+			}
+			$this->query(
+				$this->db->prepare(
+					"DELETE FROM \x60$table\x60 WHERE report_key=%s AND IS_USED_LOCK(%s)=CONNECTION_ID()",
+					$key,
+					$this->lock
+				)
+			);
+		} catch ( \Throwable $exception ) {
+			// A missing table or denied DELETE cannot invalidate the committed report.
+			return;
+		}
+	}
+
 	/**
 	 * Validate the file table before reading slots that a locked scan may replace.
 	 *

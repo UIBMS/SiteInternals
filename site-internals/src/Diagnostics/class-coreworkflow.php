@@ -142,6 +142,7 @@ final class CoreWorkflow {
 	 * @return string
 	 */
 	private static function commit_session( CoreReportStore $reports, array $session, string $phase ): string {
+		$previous              = $session['phase'];
 		$session['phase']      = $phase;
 		$session['updated_at'] = gmdate( 'Y-m-d H:i:s' );
 		if ( ! in_array( $phase, array( 'cancelled', 'invalidated' ), true ) ) {
@@ -150,6 +151,12 @@ final class CoreWorkflow {
 		$reports->put( 'session', $session );
 		if ( in_array( $phase, array( 'cancelled', 'invalidated' ), true ) ) {
 			$reports->release_files();
+			$reports->retire( 'working' );
+			$reports->retire( 'advisory_work' );
+		} elseif ( 'finalize' === $previous && 'finalize' !== $phase ) {
+			$reports->retire( 'working' );
+		} elseif ( 'vulnerability_nvd' === $previous && 'complete' === $phase ) {
+			$reports->retire( 'advisory_work' );
 		}
 		return 'saved';
 	}
@@ -222,10 +229,7 @@ final class CoreWorkflow {
 			return self::refused( 'capability' );
 		}
 		$findings = CoreSecurityAudit::findings( $result );
-		$reports->put( 'security_latest', $result );
-		if ( $result['complete'] ) {
-			$reports->put( 'security_usable', $result );
-		}
+		$reports->publish( 'security_latest', $result );
 		return ( new Storage( $wpdb ) )->record(
 			static function () use ( $findings ) {
 				return $findings;
@@ -324,8 +328,8 @@ final class CoreWorkflow {
 						return self::refused( 'no_progress' );
 					}
 					$work = $next;
+					$reports->put( 'working', $work );
 				}
-				$reports->put( 'working', $work );
 				$session['processed']         = $work['cursor'];
 				$session['expected']          = count( $work['expected'] );
 				$session['inventory_entries'] = $work['inventory_count'];
@@ -659,6 +663,8 @@ final class CoreWorkflow {
 					$reports->put( 'session', $session );
 					// The prior session is now superseded, even if its final cleanup was interrupted.
 					$reports->release_files();
+					$reports->retire( 'working' );
+					$reports->retire( 'advisory_work' );
 					return self::advance( $reports, $session );
 				}
 			);

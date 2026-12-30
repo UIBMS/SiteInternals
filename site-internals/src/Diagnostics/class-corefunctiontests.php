@@ -207,9 +207,10 @@ final class CoreFunctionTests {
 					if ( null === $report ) {
 						return 'restricted';
 					}
-					$store->put( $slot, $report );
-					if ( 'function_latest' === $slot && $report['complete'] ) {
-						$store->put( 'function_usable', $report );
+					if ( 'function_latest' === $slot ) {
+						$store->publish( $slot, $report );
+					} else {
+						$store->put( $slot, $report );
 					}
 					return 'saved';
 				}

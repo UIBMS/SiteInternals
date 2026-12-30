@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Development build [v0.0.245](handovers/CORE-0.0.245.md) on main.** Core filesystem scans now keep incremental checkpoints, compact the baseline and share the latest complete report. Verify on installed MySQL and MariaDB hosts.
+**Development build [v0.0.246](handovers/DBSO-0.0.246.md) on main.** DBSO-01 through DBSO-03 reduce duplicate reports, reclaim temporary records and compact Inspector grades. Built on [v0.0.245 filesystem storage](handovers/CORE-0.0.245.md). Installed MySQL and MariaDB acceptance remains open.
 
 **Owner-tested stable baseline [v0.0.244](https://github.com/UIBMS/SiteInternals/tree/v0.0.244).** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.244.md).
 
@@ -17,6 +17,8 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 - The [demo branch manifest](https://github.com/UIBMS/SiteInternals/blob/f58fbeb6684ac20e2764c81cc6a78bc3ece11997/ci/demo/preview-release.json) still targets v0.0.200. The owner handles installation. The v0.0.214 review and merge used local fixtures only. Installed site versions require separate verification.
 
 ## Next work
+
+**Storage acceptance.** Verify upgrade, interruptions, report views, ratings and downloads using the [DBSO checklist](handovers/DBSO-0.0.246.md). DBSO-04 historical storage and DBSO-05 broader validation remain proposals.
 
 **WSI-14 acceptance remains open.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
 

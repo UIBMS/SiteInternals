@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 require_once __DIR__ . '/class-nativeprogressivestore.php';
+require_once __DIR__ . '/class-assessmentstorage.php';
 require_once __DIR__ . '/class-inspectionjsonlreport.php';
 require_once dirname( __DIR__ ) . '/Diagnostics/class-componentaccess.php';
 use UIBMS\WPInternals\Diagnostics\ComponentAccess;
@@ -133,9 +134,16 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 	 */
 	private $completed_work_token;
 
-	private const GATE       = '0000000000000000000000000000000000000000000000000000000000000000';
-	private const READY      = '{"state":"ready"}';
-	private const PENDING    = '{"state":"reset_pending"}';
+	/**
+	 * A terminal transition can also retire a bounded batch of legacy work.
+	 *
+	 * @var bool
+	 */
+	private $legacy_cleanup = false;
+
+	private const GATE    = '0000000000000000000000000000000000000000000000000000000000000000';
+	private const READY   = '{"state":"ready"}';
+	private const PENDING = '{"state":"reset_pending"}';
 
 	/**
 	 * Initialize the instance.
@@ -343,7 +351,10 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		}
 		$index = json_decode( $payload, true, 16 );
 		$score = $index[ $this->key ][0] ?? null;
-		$ref   = $score['report_ref'] ?? null;
+		if ( is_array( $score ) ) {
+			$score = AssessmentStorage::unpack( $score );
+		}
+		$ref = $score['report_ref'] ?? null;
 		if ( ! is_array( $score ) || ! is_array( $ref ) || ( $score['file'] ?? null ) !== $file || ( $score['version'] ?? null ) !== $version ||
 			( $ref['site'] ?? null ) !== $site || ( $ref['format'] ?? null ) !== InspectionJsonlReport::FORMAT ||
 			! in_array( $ref['location'] ?? null, InspectionReportStorage::LOCATIONS, true ) ||
@@ -770,6 +781,9 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			throw new InspectionStorageFailure( 'storage_session' );
 		}
 		$j = json_decode( $payload, true, 16 );
+		if ( is_array( $j['assessment'] ?? null ) ) {
+			$j['assessment'] = AssessmentStorage::unpack( $j['assessment'] );
+		}
 		if ( ! is_array( $j ) || ! ProgressiveInspectionController::valid_job( $j ) ) {
 			throw new InspectionStorageFailure( 'storage_session' );
 		}
@@ -787,9 +801,11 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			return 'storage_permission';
 		}
 		$this->completed_work_token = null;
-		$previous    = $this->db->suppress_errors( true );
-		$locked      = false;
-		$transaction = false;
+		$this->legacy_cleanup       = false;
+		$reclaim_legacy             = false;
+		$previous                   = $this->db->suppress_errors( true );
+		$locked                     = false;
+		$transaction                = false;
 		try {
 			if ( ! $this->acquire() ) {
 				return 'busy';
@@ -819,6 +835,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			}
 			if ( null !== $this->completed_work_token ) {
 				$this->retire_completed_work( $this->completed_work_token );
+				$reclaim_legacy = $this->legacy_cleanup;
 			}
 			return $result;
 		} catch ( \Throwable $e ) {
@@ -830,12 +847,32 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 				$this->spool = null;}
 			if ( $locked ) {
 				$this->release();
-			}$this->db->suppress_errors( $previous );
+			}
+			if ( $reclaim_legacy ) {
+				try {
+					// Acquire the independent legacy lock only after releasing the plugin lock.
+					( new NativeProgressiveStore( $this->db ) )->retire_orphans();
+				} catch ( \Throwable $exception ) {
+					// A maintenance failure cannot change a committed assessment.
+					unset( $exception );
+				}
+			}
+			$this->db->suppress_errors( $previous );
 			}
 	}
 	/**
-	 * Remove only the published job's traversal metadata after the grade and
-	 * report reference commit. A later saved-report request can retry cleanup.
+	 * Expired ready cursors can still resume. A terminal job never traverses files again.
+	 *
+	 * @param array $job Validated cursor.
+	 */
+	private static function retirable( array $job ): bool {
+		return in_array( $job['state'], array( 'cancelled', 'failed', 'stale' ), true ) ||
+			( 'incomplete' === $job['state'] && 'done' === $job['phase'] && isset( $job['assessment'] ) );
+	}
+
+	/**
+	 * Remove only terminal traversal metadata after commit. A later
+	 * saved-report request can retry cleanup.
 	 *
 	 * @param string $token Completed job token.
 	 */
@@ -876,8 +913,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		if ( null !== $this->job && ! hash_equals( $this->key, hash( 'sha256', $this->job['file'] ) ) ) {
 			throw new InspectionStorageFailure( 'storage_session' );
 		}
-		if ( ( $this->job['state'] ?? null ) === 'incomplete' && $this->job['phase'] === 'done' &&
-			isset( $this->job['assessment'] ) && $this->jsonl_job( $this->job ) ) {
+		if ( null !== $this->job && self::retirable( $this->job ) ) {
 			$this->completed_work_token = $this->job['token'];
 		}
 		return $this->job;
@@ -899,7 +935,8 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 		if ( ! is_array( $index ) ) {
 			throw new InspectionStorageFailure( 'storage_rating' );
 		}
-		$new = wp_json_encode( QualityScore::remember( $index, $assessment ), JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+		$history = QualityScore::remember( AssessmentStorage::unpack_index( $index ), $assessment );
+		$new     = wp_json_encode( AssessmentStorage::pack_index( $history ), JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 		if ( ! is_string( $new ) || strlen( $new ) > 2097152 ) {
 			throw new InspectionStorageFailure( 'storage_rating' );
 		}
@@ -1002,15 +1039,23 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			}
 			$this->remember( $assessment );
 		}
-		$payload = wp_json_encode( $job, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+		$stored = $job;
+		if ( 'done' === $job['phase'] && is_array( $job['assessment'] ?? null ) ) {
+			$stored['assessment'] = AssessmentStorage::pack( $job['assessment'] );
+		}
+		$payload = wp_json_encode( $stored, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 		if ( ! is_string( $payload ) || strlen( $payload ) > 32768 ) {
 			throw new InspectionStorageFailure( 'storage_session' );
 		}
 		$this->guard();
 		$this->query( $this->db->prepare( "INSERT INTO \x60{$this->sessions}\x60 (plugin_key,payload) SELECT %s,%s WHERE IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE payload=VALUES(payload)", $this->key, $payload, $this->lock ) );
 		$this->confirmed_hash( $payload, $this->scalar( $this->db->prepare( "SELECT SHA2(payload,256) FROM \x60{$this->sessions}\x60 WHERE plugin_key=%s", $this->key ) ), 'storage_session' );
-		if ( $finished && $this->jsonl_job( $job ) ) {
+		if ( self::retirable( $job ) ) {
 			$this->completed_work_token = $job['token'];
+			$this->legacy_cleanup       = 'ready' === ( $this->job['state'] ?? null );
+		} elseif ( null !== $this->job && $this->job['token'] !== $job['token'] ) {
+			// A replacement claim supersedes the old cursor only once this transaction commits.
+			$this->completed_work_token = $this->job['token'];
 		}
 		$this->job = $job;
 	}
@@ -1075,11 +1120,11 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 				$legacy_result = ( new NativeProgressiveStore( $this->db ) )->reset_ratings();
 				if ( 'reset' !== $legacy_result ) {
 					$this->reset_blocker = 'legacy';
-					$clean = false;
+					$clean               = false;
 				}
 			} catch ( \Throwable $e ) {
 				$this->reset_blocker = 'legacy';
-				$clean = false;}
+				$clean               = false;}
 				$this->guard();
 				$transaction = true;
 				$this->begin();
@@ -1119,12 +1164,12 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 							}
 						} catch ( \Throwable $e ) {
 							$this->reset_blocker = '' === $this->reset_blocker ? 'scratch' : $this->reset_blocker;
-							$clean = false;}
+							$clean               = false;}
 					}
 				}
 			} catch ( \Throwable $e ) {
 				$this->reset_blocker = '' === $this->reset_blocker ? 'scratch' : $this->reset_blocker;
-				$clean = false;
+				$clean               = false;
 			}
 				$seen = array();
 			foreach ( InspectionReportStorage::LOCATIONS as $location ) {
@@ -1150,13 +1195,13 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 								}
 							} catch ( \Throwable $e ) {
 								$this->reset_blocker = '' === $this->reset_blocker ? 'reports' : $this->reset_blocker;
-								$clean = false;
+								$clean               = false;
 							}
 						}
 					}
 				} catch ( \Throwable $e ) {
 					$this->reset_blocker = '' === $this->reset_blocker ? 'reports' : $this->reset_blocker;
-					$clean = false;
+					$clean               = false;
 				}
 			}
 			if ( ! $clean ) {
