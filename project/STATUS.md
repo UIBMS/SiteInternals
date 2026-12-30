@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Development build [v0.0.247](handovers/DBSO-0.0.247.md) on main.** DBSO-04 compacts diagnostic and scheduled history evidence. DBSO-05 local validation passed across the storage series. Installed MySQL and MariaDB acceptance remains open.
+**Development build [v0.0.248](handovers/MODULES-0.0.248.md) on main.** [PR #508](https://github.com/UIBMS/SiteInternals/pull/508) registers module resources for read-only inspection. Factory reset is deferred. The v0.0.247 installed database checks remain open.
 
 **Owner-tested stable baseline [v0.0.244](https://github.com/UIBMS/SiteInternals/tree/v0.0.244).** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.244.md).
 
