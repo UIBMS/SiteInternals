@@ -175,6 +175,177 @@
         });
         loads.set(key,task);task.catch(()=>loads.delete(key));return task;
     }
+    // Each pane has its own search. Only committed IDs reach the existing save path.
+    function mountScopePicker(select, endpoint, nonce) {
+        const pane = select.closest('[data-opt-scope-list]');
+        const picker = pane.querySelector('.wpi-o-picker');
+        const input = picker.querySelector('input');
+        const list = picker.querySelector('[role=listbox]');
+        const chips = picker.querySelector('[data-wpi-o-chips]');
+        const more = picker.querySelector('[data-more]');
+        const status = picker.querySelector('[role=status]');
+        const messages = window.wpiPolicyUI || {};
+        let timer, request, cursor = -1, offset = 0;
+        const rows = new Map();
+        const choices = () => [...list.querySelectorAll('[role=option]')];
+
+        function highlight(index) {
+            cursor = index;
+            const options = choices();
+            options.forEach((item, i) => item.classList.toggle('is-current', i === index));
+            if (options[index]) {
+                input.setAttribute('aria-activedescendant', options[index].id);
+                options[index].scrollIntoView({block:'nearest'});
+            } else input.removeAttribute('aria-activedescendant');
+        }
+        function sync() {
+            const ids = new Set([...select.selectedOptions].map(item => item.value));
+            pane.querySelector('[data-wpi-o-pane-count]').textContent = ids.size + ' / 20';
+            chips.replaceChildren();
+            for (const option of select.selectedOptions) {
+                const tag = document.createElement('span');
+                tag.className = 'wpi-o-chip';
+                tag.textContent = option.text;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = '×';
+                button.setAttribute('aria-label', picker.dataset.remove + ' ' + option.text);
+                button.addEventListener('click', () => {
+                    input.focus({preventScroll:true});
+                    toggle(option.value);
+                    close();
+                });
+                tag.append(button);
+                chips.append(tag);
+            }
+            for (const item of choices()) {
+                const selected = ids.has(item.dataset.id);
+                item.setAttribute('aria-selected', String(selected));
+                item.setAttribute('aria-disabled', String(!selected && ids.size >= 20));
+            }
+        }
+        function toggle(id) {
+            const option = [...select.options].find(item => item.value === id);
+            if (option) option.remove();
+            else if (select.selectedOptions.length >= 20) {
+                status.textContent = picker.dataset.limit;
+                return;
+            } else select.add(new Option(rows.get(id).label, id, true, true));
+            status.textContent = '';
+            sync();
+            select.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+        function render() {
+            const groups = new Map();
+            list.replaceChildren();
+            for (const row of rows.values()) {
+                if (!groups.has(row.group)) {
+                    const group = document.createElement('div');
+                    group.setAttribute('role','group');
+                    group.setAttribute('aria-label',row.group);
+                    const heading = document.createElement('strong');
+                    heading.textContent = row.group;
+                    group.append(heading);
+                    groups.set(row.group, group);
+                    list.append(group);
+                }
+                const item = document.createElement('div');
+                item.id = list.id + '-' + row.value;
+                item.dataset.id = row.value;
+                item.setAttribute('role','option');
+                item.textContent = row.label;
+                groups.get(row.group).append(item);
+            }
+            highlight(-1);
+            sync();
+        }
+        function cancel() {
+            clearTimeout(timer);
+            request?.abort();
+        }
+        function close() {
+            cancel();
+            highlight(-1);
+            input.value = '';
+            list.hidden = more.hidden = true;
+            input.setAttribute('aria-expanded','false');
+            status.textContent = '';
+        }
+        async function load(append) {
+            cancel();
+            const controller = new AbortController();
+            request = controller;
+            const body = new FormData();
+            body.set('action','wpi_opt_resources');
+            body.set('kind','pages');
+            body.set('wpi_opt_resource_nonce',nonce);
+            body.set('search',input.value.trim());
+            body.set('offset',String(offset));
+            status.textContent = messages.working;
+            more.hidden = true;
+            try {
+                const response = await fetch(endpoint.href,{method:'POST',credentials:'same-origin',cache:'no-store',body,signal:controller.signal});
+                const json = await response.json();
+                if (controller.signal.aborted) return;
+                if (!response.ok || !json.success || !Array.isArray(json.data.rows)) throw Error('lookup');
+                const old = new Set(rows.keys());
+                for (const row of json.data.rows) rows.set(row.value,row);
+                offset += 50;
+                render();
+                more.hidden = !json.data.more;
+                status.textContent = rows.size || json.data.more ? '' : messages.none;
+                if (append) highlight(choices().findIndex(item => !old.has(item.dataset.id)));
+            } catch (_) {
+                if (!controller.signal.aborted) status.textContent = messages.failed;
+            }
+        }
+        function search(delay) {
+            cancel();
+            rows.clear();
+            offset = 0;
+            list.replaceChildren();
+            highlight(-1);
+            input.setAttribute('aria-expanded','true');
+            list.hidden = false;
+            more.hidden = true;
+            status.textContent = messages.working;
+            timer = setTimeout(() => load(false), delay);
+        }
+        input.addEventListener('click', () => { if (list.hidden) search(0); });
+        input.addEventListener('input', () => search(180));
+        picker.addEventListener('focusout', event => {
+            if (!picker.contains(event.relatedTarget)) close();
+        });
+        list.addEventListener('mousedown', event => event.preventDefault());
+        list.addEventListener('click', event => {
+            const item = event.target.closest('[role=option]');
+            if (item) {
+                input.focus({preventScroll:true});
+                toggle(item.dataset.id);
+            }
+        });
+        more.addEventListener('click', () => {
+            input.focus({preventScroll:true});
+            load(true);
+        });
+        input.addEventListener('keydown', event => {
+            if (event.isComposing || !['ArrowUp','ArrowDown','Enter','Escape'].includes(event.key)) return;
+            event.preventDefault();
+            if (event.key === 'Escape') return close();
+            if (list.hidden) return search(0);
+            const items = choices();
+            if (event.key === 'Enter') {
+                if (items[cursor]) toggle(items[cursor].dataset.id);
+            } else if (items.length) {
+                highlight((cursor < 0 && event.key === 'ArrowUp') ? items.length - 1 :
+                    (cursor + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+            }
+        });
+        sync();
+        return cancel;
+    }
+
+
     // Optimization writes share UI-023's authenticated completion and
     // serialized write lock. Keep the picker DOM intact across saves.
     function mountOptimization(form){
@@ -194,31 +365,11 @@
             for(const select of scopeLists){
                 const key=select.dataset.optScopeSelect,field=key==='include'?include:exclude;
                 if(field)field.value=key==='include'&&scopeField.value!=='selected'?'':[...select.selectedOptions].map(o=>o.value).slice(0,20).join(',');
-                select.closest('label').hidden=key==='include'&&scopeField.value!=='selected';
+                select.closest('[data-opt-scope-list]').hidden=key==='include'&&scopeField.value!=='selected';
             }
         }
         scopeSync();
-        const scopeSearch=form.querySelector('[data-opt-scope-find]');
-        const searchScope=async()=>{
-            if(scopeSearch.disabled)return;
-            scopeSearch.disabled=true;
-            const statusNode=form.querySelector('[data-opt-scope-status]');
-            const body=new FormData();body.set('action','wpi_opt_resources');body.set('kind','pages');
-            body.set('wpi_opt_resource_nonce',form.dataset.policyNonce);
-            body.set('search',form.querySelector('[data-opt-scope-search]').value);
-            try{
-                const res=await fetch(endpoint.href,{method:'POST',credentials:'same-origin',cache:'no-store',body});
-                const json=await res.json();if(!res.ok||!json.success||!Array.isArray(json.data))throw Error('search');
-                for(const select of scopeLists){
-                    const selected=[...select.selectedOptions].map(o=>({value:o.value,label:o.textContent}));
-                    select.replaceChildren();
-                    const entries=new Map([...selected,...json.data].map(row=>[row.value,row.label]));
-                    for(const [value,label] of entries)select.add(new Option(label,value,false,selected.some(o=>o.value===value)));
-                }
-                statusNode.textContent=json.data.length?(window.wpiPolicyUI||{}).results:(window.wpiPolicyUI||{}).none;
-            }catch(_){statusNode.textContent=t.failed;}finally{scopeSearch.disabled=false;}
-        };
-        scopeSearch?.addEventListener('click',searchScope);
+        const pickers = scopeLists.map(select => mountScopePicker(select, endpoint, form.dataset.policyNonce));
         const switches=[...form.querySelectorAll('[role="switch"]')];
         const rows=new Map(switches.map(toggle=>[toggle.name.slice(prefix.length+8,-1),toggle]));
         switches.forEach(toggle=>toggle.dataset.optConfirmed=toggle.checked?'1':'0');
@@ -349,7 +500,7 @@
         form.addEventListener('change',change);form.addEventListener('wpi-opt-change',change);
         form.addEventListener('submit',submit);workspace.addEventListener('click',resume);
         window.addEventListener('beforeunload',leave);
-        return ()=>{alive=false;timers.forEach(clearTimeout);timers.clear();scopeSearch?.removeEventListener('click',searchScope);form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
+        return ()=>{alive=false;timers.forEach(clearTimeout);timers.clear();pickers.forEach(cancel => cancel());form.removeEventListener('change',change);form.removeEventListener('wpi-opt-change',change);form.removeEventListener('submit',submit);workspace.removeEventListener('click',resume);window.removeEventListener('beforeunload',leave);};
     }
     function startModule(key){
         return registry.get(key)();

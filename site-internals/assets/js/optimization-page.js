@@ -1,5 +1,5 @@
 /* Delegated Core Optimization page UX: search, segmented filters, expand/collapse all,
- * and modern chip + checkbox scope picker synced directly to hidden native <select multiple> elements. */
+ * and modern searchable tag scope picker synced directly to hidden native <select multiple> elements. */
 (function () {
     'use strict';
 
@@ -106,90 +106,6 @@
         }
     }
 
-    function renderScopePane(pane) {
-        const select = pane.querySelector('[data-opt-scope-select]');
-        const chipsEl = pane.querySelector('[data-wpi-o-chips]');
-        const listEl = pane.querySelector('[data-wpi-o-checklist]');
-        const countEl = pane.querySelector('[data-wpi-o-pane-count]');
-        if (!select || !chipsEl || !listEl) {
-            return;
-        }
-        const options = Array.from(select.options);
-        const selected = options.filter(function (opt) { return opt.selected; });
-
-        if (countEl) {
-            countEl.textContent = selected.length + ' / 20';
-        }
-
-        chipsEl.replaceChildren();
-        if (selected.length === 0) {
-            const empty = document.createElement('span');
-            empty.className = 'wpi-o-chip-empty';
-            empty.textContent = chipsEl.dataset.emptyLabel || 'No items selected yet.';
-            chipsEl.appendChild(empty);
-        } else {
-            for (const opt of selected) {
-                const chip = document.createElement('span');
-                chip.className = 'wpi-o-chip';
-                chip.appendChild(document.createTextNode(opt.textContent));
-                const removeBtn = document.createElement('button');
-                removeBtn.type = 'button';
-                removeBtn.dataset.wpiORemove = opt.value;
-                removeBtn.setAttribute('aria-label', 'Remove ' + opt.textContent);
-                removeBtn.textContent = '×';
-                chip.appendChild(removeBtn);
-                chipsEl.appendChild(chip);
-            }
-        }
-
-        listEl.replaceChildren();
-        if (options.length === 0) {
-            const none = document.createElement('div');
-            none.className = 'wpi-o-chip-empty';
-            none.style.padding = '.55rem .65rem';
-            none.textContent = 'No content available. Use Search to find published items.';
-            listEl.appendChild(none);
-            return;
-        }
-        for (const opt of options) {
-            const row = document.createElement('label');
-            row.className = 'wpi-o-scope-row';
-            const main = document.createElement('span');
-            main.className = 'wpi-o-scope-row-main';
-            const cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.checked = opt.selected;
-            cb.dataset.wpiOCheck = opt.value;
-            const label = document.createElement('span');
-            label.className = 'wpi-o-scope-row-label';
-            label.textContent = opt.textContent;
-            main.append(cb, label);
-            row.appendChild(main);
-            listEl.appendChild(row);
-        }
-    }
-
-    function initScopePicker(root) {
-        const scopeCard = root.querySelector('[data-wpi-o-scope-card]');
-        if (!scopeCard) {
-            return;
-        }
-        const panes = scopeCard.querySelectorAll('[data-wpi-o-scope-pane]');
-        for (const pane of panes) {
-            const select = pane.querySelector('[data-opt-scope-select]');
-            if (!select) {
-                continue;
-            }
-            renderScopePane(pane);
-            const observer = new MutationObserver(function () {
-                renderScopePane(pane);
-                syncScopeSummary(scopeCard);
-            });
-            observer.observe(select, { childList: true });
-        }
-        syncScopeSummary(scopeCard);
-    }
-
     function updateGroupCounts(root) {
         const groups = root.querySelectorAll('details.wpi-o-group');
         let totalAll = 0;
@@ -265,27 +181,6 @@
             updateToggleAllLabel(root);
             return;
         }
-        const removeBtn = event.target.closest('[data-wpi-o-remove]');
-        if (removeBtn) {
-            event.preventDefault();
-            const pane = removeBtn.closest('[data-wpi-o-scope-pane]');
-            const select = pane ? pane.querySelector('[data-opt-scope-select]') : null;
-            if (!select) {
-                return;
-            }
-            const val = removeBtn.dataset.wpiORemove;
-            for (const opt of select.options) {
-                if (opt.value === val) {
-                    opt.selected = false;
-                }
-            }
-            select.dispatchEvent(new Event('change', { bubbles: true }));
-            renderScopePane(pane);
-            const scopeCard = pane.closest('[data-wpi-o-scope-card]');
-            if (scopeCard) {
-                syncScopeSummary(scopeCard);
-            }
-        }
     });
 
     document.addEventListener('change', function (event) {
@@ -293,32 +188,7 @@
         if (!(target instanceof Element)) {
             return;
         }
-        if (target.matches('[data-wpi-o-check]')) {
-            const pane = target.closest('[data-wpi-o-scope-pane]');
-            const select = pane ? pane.querySelector('[data-opt-scope-select]') : null;
-            if (!select) {
-                return;
-            }
-            const val = target.dataset.wpiOCheck;
-            const currentCount = select.selectedOptions.length;
-            for (const opt of select.options) {
-                if (opt.value === val) {
-                    if (target.checked && !opt.selected && currentCount >= 20) {
-                        target.checked = false;
-                        return;
-                    }
-                    opt.selected = target.checked;
-                }
-            }
-            select.dispatchEvent(new Event('change', { bubbles: true }));
-            renderScopePane(pane);
-            const scopeCard = pane.closest('[data-wpi-o-scope-card]');
-            if (scopeCard) {
-                syncScopeSummary(scopeCard);
-            }
-            return;
-        }
-        if (target.matches('[data-opt-scope-mode]')) {
+        if (target.matches('[data-opt-scope-mode],[data-opt-scope-select]')) {
             const scopeCard = target.closest('[data-wpi-o-scope-card]');
             if (scopeCard) {
                 syncScopeSummary(scopeCard);
@@ -356,7 +226,6 @@
     function boot() {
         const root = document.getElementById('wpi-policy-optimization');
         if (root) {
-            initScopePicker(root);
             updateToggleAllLabel(root);
         }
     }
