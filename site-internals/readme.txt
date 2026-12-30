@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.236
+Stable tag: 0.0.237
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -66,6 +66,8 @@ The following services are used only by the relevant authorized diagnostic, secu
 
 The frontend inspection requests a selected public URL on the same site and may read eligible local CSS/JS/JSON asset previews. It records external asset references without fetching those external assets. Explicit security route and server-rule verification also use bounded same-origin requests. Optional cache-service checks connect to the configured existing Redis/Valkey or Memcached endpoint. Native Site Health REST and loopback checks may use the current authenticated session only within the same site. Optional email digests use WordPress mail delivery and the saved notification recipient. No new services are enabled by activation.
 
+Under Infrastructure > Web Server > Public connection, Check connection makes one anonymous GET to the configured public homepage. HTTPS also offers HTTP/2 on a separate TLS connection. The homepage or its CDN can log the server address and user agent. The check sends no cookies, follows no redirects and saves no report. A per-administrator cooldown flag expires after 30 seconds.
+
 == Privacy and stored data ==
 
 No telemetry is sent to UIBMS. Site diagnostics, local component inspection and report history may contain technical configuration, paths, error observations or source excerpts; the inspected plugin source is not uploaded to external services. Authorized administrative operations can record administrator identifiers, timestamps and configured notification recipients. Optional login protection stores short-lived hashed network counters. Optional PHP collection stores numeric aggregates, not individual request histories. Existing retention and resource policies apply. Exported or emailed reports are independent copies; review their contents before sharing.
@@ -89,6 +91,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.237 =
+* Web Server adds on-demand public protocol, TLS certificate and connection timing diagnostics.
 
 = 0.0.201 =
 * Respect module availability in scheduled work, runtime hooks, admin assets, history and reports.

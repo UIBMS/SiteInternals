@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | v0.0.237 | [WSI-07–09 public connection diagnostics](WSI-0.0.237.md) |
 | 2026-12-30 | v0.0.236 | [Server Compatibility and inline security results](WSI-0.0.236.md) |
 | 2026-12-29 | v0.0.235 | [Native Web Server readings](WSI-0.0.235.md) |
 | 2026-12-29 | v0.0.234 | [Web Server workspace](WSI-0.0.234.md) |

@@ -64,7 +64,7 @@ final class Navigation {
 			return ( $post['wpi_info_action'] ?? null ) === 'refresh';
 		}
 		if ( 'web_server' === $view ) {
-			return ( $post['wpi_ws_action'] ?? null ) === 'sample';
+			return in_array( $post['wpi_ws_action'] ?? null, array( 'sample', 'connection' ), true );
 		}
 		if ( 'infrastructure' === $view ) {
 			return in_array( $post['wpi_infra_action'] ?? null, array( 'refresh', 'storage' ), true );
@@ -103,6 +103,11 @@ final class Navigation {
 		}
 		require_once __DIR__ . '/class-moduleaccess.php';
 		ModuleAccess::screen();
+		if ( 'web_server' === $view && 'POST' === $method && 'connection' === RequestInput::post( 'wpi_ws_action' ) ) {
+			require_once __DIR__ . '/class-webserver.php';
+			WebServer::connection();
+			return;
+		}
 		self::apply_module_transition();
 		// Render the same scoped dashboard, without loading wp-admin header,
 		// unrelated plugin chrome, or duplicating the presentation templates.

@@ -110,3 +110,19 @@
 #wpi-dashboard #wpi-web-server .ws-chips em {max-width:100%; overflow-wrap:anywhere}
 #wpi-dashboard #wpi-web-server .ws-chips {min-width:0}
 #wpi-dashboard #wpi-web-server .kpi b {overflow-wrap:anywhere}
+
+#wpi-dashboard #wpi-web-server .ws-check {flex-wrap:wrap}
+#wpi-dashboard #wpi-web-server .ws-check .ws-title {min-width:0;overflow-wrap:anywhere}
+#wpi-dashboard #wpi-web-server .ws-report {display:grid;gap:var(--space);min-width:0}
+#wpi-dashboard #wpi-web-server .ws-report .entry {min-width:0}
+#wpi-dashboard #wpi-web-server .ws-report summary {overflow-wrap:anywhere}
+#wpi-dashboard #wpi-web-server .ws-timing {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr) auto;align-items:center;gap:var(--space);background:var(--s)}
+#wpi-dashboard #wpi-web-server .ws-timing meter {width:100%;min-width:0;height:16px;accent-color:var(--gold)}
+#wpi-dashboard #wpi-web-server .ws-timing meter::-webkit-meter-optimum-value {background:var(--gold)}
+#wpi-dashboard #wpi-web-server .ws-timing b {font:12px var(--font-family-mono);text-align:right}
+#wpi-dashboard #wpi-web-server [data-ws-check]:disabled {opacity:.65;cursor:progress}
+#wpi-dashboard #wpi-web-server [data-ws-result]:empty {display:none}
+@media(max-width:600px){
+#wpi-dashboard #wpi-web-server .ws-timing {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px}
+#wpi-dashboard #wpi-web-server .ws-timing small {overflow-wrap:anywhere}
+}

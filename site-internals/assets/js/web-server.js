@@ -13,7 +13,9 @@
             return list.length ? list : Array.from(pane.querySelectorAll('details'));
         }
         function sync() {
-            const expanded = entries().every(item => item.open);
+            const list = entries();
+            toggle.hidden = !list.length;
+            const expanded = list.length && list.every(item => item.open);
             toggle.textContent = expanded ? toggle.dataset.collapse : toggle.dataset.expand;
         }
         function go(value, scroll = true) {
@@ -30,6 +32,57 @@
         const monitor = root.querySelector('[data-ws-sample]');
         const dashboard = root.closest('#wpi-dashboard');
         let timer, pending;
+        const check = root.querySelector('[data-ws-check]');
+        const feedback = root.querySelector('[data-ws-feedback]');
+        const resultBox = root.querySelector('[data-ws-result]');
+        let checking;
+        function browserProtocol() {
+            if (!window.performance || !performance.getEntriesByType) return;
+            const entry = performance.getEntriesByType('navigation')[0];
+            const protocol = entry && entry.nextHopProtocol;
+            const label = {'http/1.1':'HTTP/1.1', h2:'HTTP/2', h3:'HTTP/3 · QUIC'}[protocol];
+            if (label) root.querySelector('[data-ws-browser]').textContent = label;
+        }
+        async function inspect() {
+            if (checking || !root.isConnected) return;
+            checking = new AbortController();
+            const request = checking;
+            const timeout = setTimeout(() => request.abort(), 15000);
+            check.disabled = true;
+            feedback.hidden = false;
+            feedback.textContent = check.dataset.loading;
+            try {
+                const url = new URL(location.href);
+                url.search = '?page=wp-internals&wpi_view=web_server';
+                const response = await fetch(url, {
+                    method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
+                    headers:{'X-WPI-Navigation':'1', 'X-WPI-Nav-Nonce':dashboard.dataset.wpiNavNonce, Accept:'application/json'},
+                    body:new URLSearchParams({wpi_ws_action:'connection', wpi_ws_nonce:check.dataset.wsCheck}),
+                    signal:request.signal
+                });
+                const result = await response.json();
+                if (checking !== request || !root.isConnected) return;
+                if (response.status === 429 && result.data.code === 'cooldown') {
+                    feedback.textContent = check.dataset.wait;
+                    return;
+                }
+                if (!response.ok || !result.success || result.data.version !== dashboard.dataset.wpiVersion) throw Error();
+                const doc = new DOMParser().parseFromString(result.data.html, 'text/html');
+                const report = doc.querySelector('.ws-report');
+                if (!report || report.querySelector('script,iframe,object,embed,base,meta')) throw Error();
+                resultBox.replaceChildren(report);
+                feedback.textContent = '';
+                feedback.hidden = true;
+                sync();
+            } catch (error) {
+                if (checking === request) feedback.textContent = check.dataset.error;
+            } finally {
+                clearTimeout(timeout);
+                checking = null;
+                check.disabled = false;
+            }
+        }
+        browserProtocol();
         function stop() {
             clearInterval(timer);
             timer = null;
@@ -57,6 +110,9 @@
             next.querySelectorAll('details.entry').forEach(item => {
                 if (groups.has(key(item))) item.open = groups.get(key(item));
             });
+            const placeholder = next.querySelector('[data-ws-pane="7"]');
+            if (!placeholder || !check) throw Error();
+            placeholder.replaceWith(check.closest('[data-ws-pane]'));
             select.removeEventListener('change', change);
             root.querySelector('.ws-snapshot').replaceWith(next);
             panes = Array.from(root.querySelectorAll('[data-ws-pane]'));
@@ -98,6 +154,7 @@
             }
         }
         function click(event) {
+            if (event.target === check) return inspect();
             if (monitor && event.target === monitor) {
                 if (timer) return stop();
                 if (!window.confirm(monitor.dataset.confirm)) return;
@@ -122,6 +179,8 @@
         go('0', false);
         return () => {
             stop();
+            if (checking) checking.abort();
+            checking = null;
             root.removeEventListener('click', click);
             root.removeEventListener('toggle', sync, true);
             select.removeEventListener('change', change);
