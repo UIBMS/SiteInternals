@@ -63,7 +63,9 @@ final class OptimizationScopeView {
 				if ( $post ) {
 					$rows[] = array(
 						'value' => (string) $id,
-						'label' => ( $post->post_title ?: '#' . $id ) . ' — ' . get_post_type_object( $post->post_type )->labels->singular_name,
+						'modes' => implode( ' ', OptimizationResources::modes( $post ) ),
+						'group' => get_post_type_object( $post->post_type )->labels->name,
+						'label' => ( $post->post_title ? $post->post_title : '#' . $id ) . ' — ' . get_post_type_object( $post->post_type )->labels->singular_name,
 					);
 				}
 			}
@@ -96,9 +98,17 @@ final class OptimizationScopeView {
 			/* translators: %d: number of included content items. */
 			$badge_parts[] = sprintf( __( '%d included', 'site-internals' ), count( $inc_ids ) );
 		}
-		if ( $exc_ids ) {
+		$matching = 0;
+		foreach ( $rows as $row ) {
+			$id      = (int) $row['value'];
+			$applies = 'selected' === $mode_key ? in_array( $id, $inc_ids, true ) : in_array( $mode_key, explode( ' ', $row['modes'] ), true );
+			if ( $applies && in_array( $id, $exc_ids, true ) ) {
+				++$matching;
+			}
+		}
+		if ( $matching ) {
 			/* translators: %d: number of excluded content items. */
-			$badge_parts[] = sprintf( __( '%d excluded', 'site-internals' ), count( $exc_ids ) );
+			$badge_parts[] = sprintf( __( '%d excluded', 'site-internals' ), $matching );
 		}
 		?>
 		<details class="wpi-o-accordion wpi-opt-scope" data-wpi-o-scope-card <?php echo ( $legacy ) ? 'open' : ''; ?>>
@@ -149,11 +159,10 @@ final class OptimizationScopeView {
 							</span>
 							<span class="wpi-o-badge" data-tone="muted" data-wpi-o-pane-count><?php echo esc_html( count( $pane[2] ) . ' / 20' ); ?></span>
 						</span>
-						<div class="wpi-o-picker" data-remove="<?php esc_attr_e( 'Remove', 'site-internals' ); ?>" data-limit="<?php esc_attr_e( 'Remove an item before adding another.', 'site-internals' ); ?>">
+						<div class="wpi-o-picker" data-outside="<?php esc_attr_e( 'Outside this scope', 'site-internals' ); ?>" data-first="<?php esc_attr_e( 'Select a post or page first.', 'site-internals' ); ?>" data-none="<?php esc_attr_e( 'No matching content in this scope.', 'site-internals' ); ?>" data-remove="<?php esc_attr_e( 'Remove', 'site-internals' ); ?>" data-limit="<?php esc_attr_e( 'Remove an item before adding another.', 'site-internals' ); ?>">
 							<div class="wpi-o-chips" data-wpi-o-chips></div>
 							<div class="wpi-o-query">
-								<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="wpi-choices-<?php echo esc_attr( $key ); ?>" aria-label="<?php echo esc_attr( $pane[0] ); ?>" autocomplete="off" maxlength="100" placeholder="<?php esc_attr_e( 'Search or select posts and pages…', 'site-internals' ); ?>">
-								<span aria-hidden="true">▾</span>
+								<input type="search" class="wpi-o-select" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="wpi-choices-<?php echo esc_attr( $key ); ?>" aria-label="<?php echo esc_attr( $pane[0] ); ?>" autocomplete="off" maxlength="100" placeholder="<?php esc_attr_e( 'Search or select posts and pages…', 'site-internals' ); ?>">
 							</div>
 							<div class="wpi-o-options" id="wpi-choices-<?php echo esc_attr( $key ); ?>" role="listbox" aria-label="<?php echo esc_attr( $pane[0] ); ?>" aria-multiselectable="true" hidden></div>
 							<button type="button" class="wpi-o-btn" data-more hidden><?php esc_html_e( 'Load more', 'site-internals' ); ?></button>
@@ -161,8 +170,12 @@ final class OptimizationScopeView {
 						</div>
 						<select multiple hidden data-opt-scope-select="<?php echo esc_attr( $key ); ?>">
 							<?php foreach ( $rows as $row ) : ?>
-								<?php if ( ! in_array( (int) $row['value'], $pane[2], true ) ) { continue; } ?>
-								<option value="<?php echo esc_attr( $row['value'] ); ?>" <?php selected( in_array( (int) $row['value'], $pane[2], true ) ); ?>><?php echo esc_html( $row['label'] ); ?></option>
+								<?php
+								if ( ! in_array( (int) $row['value'], $pane[2], true ) ) {
+									continue;
+								}
+								?>
+								<option data-modes="<?php echo esc_attr( $row['modes'] ); ?>" data-group="<?php echo esc_attr( $row['group'] ); ?>" value="<?php echo esc_attr( $row['value'] ); ?>" selected><?php echo esc_html( $row['label'] ); ?></option>
 							<?php endforeach; ?>
 						</select>
 						<input type="hidden" name="<?php echo esc_attr( $prefix . $key ); ?>" value="<?php echo esc_attr( $scope[ $key ] ); ?>">
@@ -176,8 +189,8 @@ final class OptimizationScopeView {
 					<?php
 					echo esc_html(
 						'selected' === $mode_key
-							? sprintf( /* translators: 1: included count, 2: excluded count. */ __( '%1$d / 20 included · %2$d / 20 excluded', 'site-internals' ), count( $inc_ids ), count( $exc_ids ) )
-							: sprintf( /* translators: %d: excluded count. */ __( '%d / 20 excluded', 'site-internals' ), count( $exc_ids ) )
+							? sprintf( /* translators: 1: included count, 2: excluded count. */ __( '%1$d / 20 included · %2$d / 20 excluded', 'site-internals' ), count( $inc_ids ), $matching )
+							: sprintf( /* translators: %d: excluded count. */ __( '%d / 20 excluded', 'site-internals' ), $matching )
 					);
 					?>
 				</span>
