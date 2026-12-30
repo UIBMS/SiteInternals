@@ -7,3 +7,14 @@ PHP code must parse on PHP 7.4 unless isolated behind a tested compatibility gat
 The frontend foundation remains inert; DIA-01 provides the capability-gated administration dashboard. DIA-02 provides the authorized on-demand engine and bounded native diagnostic storage. Extend trusted checks through the existing contracts; no frontend diagnostic overhead. Retain existing unit/integration/compatibility tests and extend as needed for release validation. Investigate known performance regressions; disclose tests not run. Keep docs accurate about what was tested and what remains restricted or unavailable.
 
 Security reporting channel and public distribution license must be confirmed before a public release. No public release has been authorized by this starter alone.
+
+## Module Registry checklist
+
+Complete this checklist in the same pull request that adds a module or adds, changes or retires a resource. Reviewers must check coverage before merging.
+
+- [ ] Register the module ID and dependencies in [Registry](site-internals/src/Modules/class-registry.php). Check its full resource list with `Registry::resources( $module_id )`, including when the module is disabled.
+- [ ] Update [ResourceInventory](site-internals/src/Modules/class-resourceinventory.php) for every table, site option, network option, user option, transient, object cache group, scheduled task and generated or managed file. Include temporary work, probes and retained legacy data. Keep entries for resources that can still exist after upgrades.
+- [ ] List the primary custodian first and identify shared participants. Use exact table suffixes and keys or symbolic templates for dynamic names. Distinguish managed sections from whole files. Keep the inventory read-only and lazy. Registration never authorizes deletion or reset.
+- [ ] Register each scheduled hook in `Registry::OWNERS['job']` and its recurrence and argument names in `ResourceInventory::TASKS`.
+- [ ] Update the [local inventory fixture](tests/manual/module-resources.php) to check the affected resources against their producers. If a new module has no resources, add its ID to the fixture’s expected empty list and explain why in the PR. Remove that exemption when it acquires its first resource.
+- [ ] Run `php tests/manual/module-resources.php` locally and record the result and resource changes in the PR. Compare the inventory with actual storage, scheduling and file operations during review.
