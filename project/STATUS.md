@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Development build [v0.0.246](handovers/DBSO-0.0.246.md) on main.** DBSO-01 through DBSO-03 reduce duplicate reports, reclaim temporary records and compact Inspector grades. Built on [v0.0.245 filesystem storage](handovers/CORE-0.0.245.md). Installed MySQL and MariaDB acceptance remains open.
+**Development build [v0.0.247](handovers/DBSO-0.0.247.md) on main.** DBSO-04 compacts diagnostic and scheduled history evidence. DBSO-05 local validation passed across the storage series. Installed MySQL and MariaDB acceptance remains open.
 
 **Owner-tested stable baseline [v0.0.244](https://github.com/UIBMS/SiteInternals/tree/v0.0.244).** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.244.md).
 
@@ -18,7 +18,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Storage acceptance.** Verify upgrade, interruptions, report views, ratings and downloads using the [DBSO checklist](handovers/DBSO-0.0.246.md). DBSO-04 historical storage and DBSO-05 broader validation remain proposals.
+**Storage acceptance.** Follow the [history upgrade checklist](handovers/DBSO-0.0.247.md) and [Core and Inspector checks](handovers/DBSO-0.0.246.md). Take a database backup before upgrading. Earlier builds cannot read new compact evidence.
 
 **WSI-14 acceptance remains open.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
 

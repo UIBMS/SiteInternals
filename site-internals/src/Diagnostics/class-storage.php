@@ -315,7 +315,7 @@ final class Storage {
 			$invalid  = false;
 			foreach ( $rows as $row ) {
 				try {
-					$findings[] = Finding::from_row( $row )->data();
+					$findings[] = Finding::from_row( $row, true )->data();
 				} catch ( \Throwable $error ) {
 					$invalid = true;
 				}
@@ -357,7 +357,7 @@ final class Storage {
 			);
 			$out  = array();
 			foreach ( $rows as $row ) {
-				$out[] = Finding::from_row( $row )->data(); }
+				$out[] = Finding::from_row( $row, true )->data(); }
 			// Preserve visibility of the last usable observation even after many unsuccessful attempts.
 			$usable = $this->rows(
 				$this->db->prepare(
@@ -367,7 +367,7 @@ final class Storage {
 				)
 			);
 			if ( $usable ) {
-				$saved = Finding::from_row( $usable[0] )->data();
+				$saved = Finding::from_row( $usable[0], true )->data();
 				if ( ! in_array( $saved, $out, true ) ) {
 					if ( count( $out ) >= self::HISTORY_LIMIT ) {
 						array_pop( $out );
@@ -477,7 +477,7 @@ final class Storage {
 				if ( null !== $authorized && ! $authorized() ) {
 					throw new \RuntimeException( 'Authorization changed' );
 				}
-				$data = array_merge( array( $run_id ), array_values( $finding->data() ), array( $this->lock ) );
+				$data = array_merge( array( $run_id ), array_values( $finding->storage_data() ), array( $this->lock ) );
 				// Guard the write in SQL too: wpdb may reconnect and retry a query.
 				$sql = $this->db->prepare(
 					"INSERT INTO \x60$this->diagnostics\x60 (run_id,check_id,status,code,source,scope,confidence,evidence,measured_at)

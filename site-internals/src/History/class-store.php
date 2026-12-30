@@ -364,9 +364,10 @@ final class Store {
 			if ( ! is_array( $r ) ) {
 				return 'restricted';
 			}
-			$r      = Finding::from_row( $r )->data();
-			$id     = $r['check_id'];
-			$method = 'manual' === $kind ? Contract::method( $producer, $id ) : Contract::scheduled_method( $producer, $id );
+			$finding = Finding::from_row( $r );
+			$r       = $finding->data();
+			$id      = $r['check_id'];
+			$method  = 'manual' === $kind ? Contract::method( $producer, $id ) : Contract::scheduled_method( $producer, $id );
 			if ( null === $method || ! \UIBMS\WPInternals\Modules\State::evidence( $modules, $id ) ) {
 				continue;
 			}
@@ -375,7 +376,7 @@ final class Store {
 			}
 			// Exact source identity and UTC measurement, no actor/site inputs.
 			$verified       = $complete && Contract::complete( $r, $method );
-			$payload        = 'scheduled' === $kind ? array( $r['status'], $r['code'], $r['source'], $r['scope'], $r['confidence'], $r['evidence'] ) : array( '', '', '', '', '', '' );
+			$payload        = 'scheduled' === $kind ? array( $r['status'], $r['code'], $r['source'], $r['scope'], $r['confidence'], $finding->storage_data()['evidence'] ) : array( '', '', '', '', '', '' );
 			$records[ $id ] = array_merge( array( $this->site, $kind, $run, $id, $lane, $sapi, $method, Contract::REVISION, (int) $verified, $r['measured_at'], $at ), $payload );
 		}
 		if ( ! $records ) {
@@ -528,7 +529,7 @@ final class Store {
 	 * @return array|null
 	 */
 	private function point( array $row, bool $scheduled ): ?array {
-		$f = Finding::from_row( $row )->data();
+		$f = Finding::from_row( $row, true )->data();
 		if ( ! self::visible( $f ) ) {
 			return null;
 		}
