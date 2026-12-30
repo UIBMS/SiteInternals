@@ -15,6 +15,8 @@ function wpiInitInfrastructure() {
     const endpoint=new URL(form.dataset.sampleUrl,location.href);
     if(endpoint.origin!==location.origin) return;
     const TIMEOUT=10000, MAX_BODY=1024*1024, MAX_INTERVAL=359999, DETAIL_INTERVAL=30000;
+    const warningPercent=Number(form.dataset.warningPercent);
+    const isWarning=value=>Number.isFinite(value)&&warningPercent>0&&warningPercent<=100&&value>=warningPercent;
     const trendSamples=[6,12,24,60].includes(Number(form.dataset.trendSamples))?Number(form.dataset.trendSamples):12;
     const validInterval=v=>Number.isSafeInteger(v)&&v>=1&&v<=MAX_INTERVAL;
     const saved=validInterval(Number(form.dataset.interval))?Number(form.dataset.interval):30;
@@ -27,7 +29,7 @@ function wpiInitInfrastructure() {
     const svg=(tag,attrs,text)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));if(text!==undefined)el.textContent=text;return el;};
     function observed(next) {
         if(!next||typeof next.time!=='string'||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/.test(next.time))return;
-        const read=v=>v!==null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+        const read=v=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
         next={time:next.time,timeLabel:next.time_label||next.timeLabel||'—',clockLabel:next.clock_label||next.clockLabel||'—',cpu:read(next.cpu),memory:read(next.memory),cpuScope:next.cpuScope||'',memoryScope:next.memoryScope||''};
         if(samples.length&&samples[samples.length-1].time===next.time)return;
         if(samples.length){
@@ -60,8 +62,8 @@ function wpiInitInfrastructure() {
         }
         if(samples.length){
             const last=samples[samples.length-1];
-            if(last.memory!==null)setBadge('overview',Math.round(last.memory)+'% RAM','orange',false);
-            if(last.cpu!==null)setBadge('system',Math.round(last.cpu)+'% CPU',last.cpu>=80?'danger':'muted',false);
+            setBadge('overview',last.memory===null?'':Math.round(last.memory)+'% RAM','orange',false);
+            setBadge('system',last.cpu===null?'':Math.round(last.cpu)+'% CPU',isWarning(last.cpu)?'danger':'muted',false);
         }
         setBadge('history',samples.length+'/'+trendSamples,'muted',false);
     }

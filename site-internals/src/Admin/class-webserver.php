@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\MonitoringPolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
+
 use UIBMS\WPInternals\Diagnostics\WebServer as Collector;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -208,7 +212,8 @@ final class WebServer {
 				array( __( 'Median duration', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['median_ms'] ) ? $data['median_ms'] . ' ms' : null ),
 				array( __( '95th percentile', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['p95_ms'] ) ? $data['p95_ms'] . ' ms' : null ),
 				array( __( '99th percentile', 'site-internals' ), __( 'Timed site log', 'site-internals' ), isset( $data['p99_ms'] ) ? $data['p99_ms'] . ' ms' : null ),
-				array( __( 'Slow requests over 1 s', 'site-internals' ), __( 'Timed site log', 'site-internals' ), $data['slow'] ?? null ),
+				/* translators: %s is the slow request threshold in seconds. */
+				array( sprintf( __( 'Slow requests over %s s', 'site-internals' ), MonitoringPolicy::SLOW_MS / 1000 ), __( 'Timed site log', 'site-internals' ), $data['slow'] ?? null ),
 			),
 		);
 		$views[6][2][] = array(
@@ -571,7 +576,7 @@ final class WebServer {
 		if ( $can_sample && ! $sample && ! isset( $data['total'] ) && ! isset( $data['active'] ) && ! isset( $data['busy'] ) ) {
 			$notes['status'] = __( 'Monitoring not started', 'site-internals' );
 		}
-		if ( $sample && ! isset( $notes['sampling'] ) && isset( $data['total'] ) && count( $series ) < 12 ) {
+		if ( $sample && ! isset( $notes['sampling'] ) && isset( $data['total'] ) && count( $series ) < MonitoringPolicy::SERIES_LENGTH ) {
 			$notes['sampling'] = __( 'Collecting minute samples', 'site-internals' );
 		}
 		$views = self::catalogue( $family, $data );
@@ -593,7 +598,7 @@ final class WebServer {
 		$icons[] = 4;
 		$hints[] = __( 'Session', 'site-internals' );
 		?>
-		<section id="wpi-web-server">
+		<section id="wpi-web-server" data-sample-seconds="<?php echo esc_attr( MonitoringPolicy::SAMPLE_SECONDS ); ?>" data-series-length="<?php echo esc_attr( MonitoringPolicy::SERIES_LENGTH ); ?>">
 			<div class="box ws-bar hero">
 				<div class="ws-title"><?php self::icon( 1 ); ?><div><h2><?php esc_html_e( 'Web Server', 'site-internals' ); ?></h2><small><?php esc_html_e( 'Explore server capabilities, workload and site traffic.', 'site-internals' ); ?></small></div></div>
 				<div class="tools">

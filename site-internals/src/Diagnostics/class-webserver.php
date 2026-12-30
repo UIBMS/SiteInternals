@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\MonitoringPolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
+
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
 
@@ -127,20 +131,20 @@ final class WebServer {
 			}
 		}
 		$series = array();
-		if ( is_array( $minutes ) && count( $minutes ) <= 12 ) {
+		if ( is_array( $minutes ) && count( $minutes ) <= MonitoringPolicy::SERIES_LENGTH ) {
 			foreach ( $minutes as $value ) {
 				if ( ! is_int( $value ) || $value < 0 ) {
 					$series = array();
 					break;
 				}
-				$series[] = round( $value / 60, 2 );
+				$series[] = round( $value / MonitoringPolicy::SAMPLE_SECONDS, 2 );
 			}
 			if ( $series ) {
 				$data['last'] = end( $minutes );
 				$data['rate'] = end( $series );
-				if ( 12 === count( $series ) ) {
+				if ( MonitoringPolicy::SERIES_LENGTH === count( $series ) ) {
 					$data['peak'] = max( $series );
-					$data['mean'] = round( array_sum( $series ) / 12, 2 );
+					$data['mean'] = round( array_sum( $series ) / MonitoringPolicy::SERIES_LENGTH, 2 );
 				}
 			}
 		}

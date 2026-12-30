@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\MonitoringPolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
+
 use UIBMS\WPInternals\Support\RequestInput;
 
 defined( 'ABSPATH' ) || exit;
@@ -344,7 +348,7 @@ final class WebLogs {
 			$stats['p99_ms']    = round( $times[ (int) ceil( $n * .99 ) - 1 ], 2 );
 			$stats['slow']      = 0;
 			foreach ( $times as $ms ) {
-				if ( $ms > 1000 ) {
+				if ( $ms > MonitoringPolicy::SLOW_MS ) {
 					++$stats['slow'];
 				}
 			}

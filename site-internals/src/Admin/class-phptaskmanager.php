@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -54,9 +58,9 @@ final class PhpTaskManager {
 	 * @param array    $kpi_runtime   Optional recorded runtime summary for top KPI cards.
 	 * @param int      $record_count  Number of recorded PHP checks.
 	 */
-	public static function render( bool $allowed, callable $form, int $report_window = 12, array $kpi_runtime = array(), int $record_count = 0 ): void {
+	public static function render( bool $allowed, callable $form, int $report_window = EvidencePolicy::PHP_DEFAULT, array $kpi_runtime = array(), int $record_count = 0 ): void {
 		if ( ! isset( self::REPORT_WINDOWS[ $report_window ] ) ) {
-			$report_window = 12;
+			$report_window = EvidencePolicy::PHP_DEFAULT;
 		}
 		$rt_version    = ! empty( $kpi_runtime['version'] ) ? $kpi_runtime['version'] : PHP_VERSION;
 		$rt_badge      = ! empty( $kpi_runtime['badge'] ) ? $kpi_runtime['badge'] : __( 'Recorded', 'site-internals' );

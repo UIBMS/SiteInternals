@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\EvidencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
+
 use UIBMS\WPInternals\Support\InspectionPagination;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -40,8 +44,8 @@ final class PreferenceCatalog {
 			'choices' => array( 6, 12, 24, 60 ),
 		),
 		'php_report_window'            => array(
-			'default' => 12,
-			'choices' => array( 3, 6, 12 ),
+			'default' => EvidencePolicy::PHP_DEFAULT,
+			'choices' => EvidencePolicy::PHP_WINDOWS,
 		),
 		'database_chart_samples'       => array(
 			'default' => 60,

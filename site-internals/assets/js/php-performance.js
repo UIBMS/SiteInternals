@@ -7,6 +7,13 @@
         const $=s=>root.querySelector(s),all=s=>Array.from(root.querySelectorAll(s));
         const workload=$('#wpi-php-workload'),period=$('#wpi-php-period'),svg=$('#wpi-php-chart');
         if(!workload||!period||!svg)return;
+        // Keep storage geometry independent of the selected display period.
+        const bucketSeconds=Number(root.dataset.bucketSeconds)||300;
+        const bucketCount=Number(root.dataset.bucketCount)||12;
+        const defaultWindow=Number(root.dataset.windowDefault)||12;
+        if(!Number.isSafeInteger(bucketSeconds)||bucketSeconds<1||!Number.isSafeInteger(bucketCount)||bucketCount<1||bucketCount>12)return;
+        const windows=Array.from(period.options,o=>Number(o.value)).filter(v=>Number.isSafeInteger(v)&&v>0&&v<=bucketCount);
+        if(!windows.includes(defaultWindow))return;
         let endpoint;
         try{endpoint=new URL(root.dataset.reportUrl,location.href);}catch(_){return;}
         if(endpoint.origin!==location.origin||endpoint.username||endpoint.password||endpoint.hash||
@@ -31,12 +38,12 @@
         function checkedReport(raw){
             if(!raw||!['ready','disabled','unsupported','unavailable'].includes(raw.state)||![0,1,5,10,100].includes(raw.rate)||
                 !whole(raw.now)||raw.now<1||(raw.last_at!==null&&(!whole(raw.last_at)||raw.last_at>raw.now))||
-                !Array.isArray(raw.recent)||raw.recent.length>84||!Array.isArray(raw.records)||raw.records.length>7)throw Error('report');
-            const bucket=Math.floor(raw.now/300),keys=new Set();
+                !Array.isArray(raw.recent)||raw.recent.length>lanes.length*bucketCount||!Array.isArray(raw.records)||raw.records.length>lanes.length)throw Error('report');
+            const bucket=Math.floor(raw.now/bucketSeconds),keys=new Set();
             function row(r,historical){
                 if(!r||!lanes.includes(r.lane)||!whole(r.n)||r.n<1||r.n>100000||!whole(r.bucket)||!whole(r.last_at)||
                     (historical?(r.bucket!==0||r.n!==1||r.last_at!==0):
-                    (r.bucket<bucket-11||r.bucket>bucket||Math.floor(r.last_at/300)!==r.bucket||r.last_at>raw.now)))throw Error('row');
+                    (r.bucket<bucket-bucketCount+1||r.bucket>bucket||Math.floor(r.last_at/bucketSeconds)!==r.bucket||r.last_at>raw.now)))throw Error('row');
                 const key=r.lane+':'+(historical?'history':r.bucket);if(keys.has(key))throw Error('duplicate');keys.add(key);
                 if(!Number.isSafeInteger(r.limit)||r.limit< -2||r.limit>68719476736||(historical&&r.limit!==-2))throw Error('limit');
                 for(const k of metrics){
@@ -84,12 +91,12 @@
         }
         function mean(r,k){return r.n?r[k].sum/r.n:null;}
         function filtered(){
-            const n=[3,6,12].includes(Number(period.value))?Number(period.value):12;
-            const current=Math.floor((report?.now||Date.now()/1000)/300),start=current-n+1;
+            const n=windows.includes(Number(period.value))?Number(period.value):defaultWindow;
+            const current=Math.floor((report?.now||Date.now()/1000)/bucketSeconds),start=current-n+1;
             const allRows=(report?.recent||[]).filter(r=>r.bucket>=start&&r.bucket<=current);
             const filter=lanes.includes(workload.value)?workload.value:'all';
             const rows=allRows.filter(r=>filter==='all'||r.lane===filter);
-            const bins=Array.from({length:n},(_,i)=>({time:(start+i)*300,s:merge(rows.filter(r=>r.bucket===start+i))}));
+            const bins=Array.from({length:n},(_,i)=>({time:(start+i)*bucketSeconds,s:merge(rows.filter(r=>r.bucket===start+i))}));
             return {n,current,rows,allRows,bins,s:merge(rows),filter};
         }
         function ring(key,value,detail,scope,visible){
@@ -210,7 +217,7 @@
             const v=filtered(),s=v.s,r=runtime||{},worker=r.total!==null&&whole(r.total),op=finite(r.op_total),queue=whole(r.queue),rate=whole(r.accepted)&&!!r.token;
             const counts={};for(const lane of lanes)counts[lane]=v.allRows.filter(x=>x.lane===lane).reduce((n,x)=>n+x.n,0);
             const total=Object.values(counts).reduce((n,x)=>n+x,0);
-            set('#wpi-php-total',report?fmt(total)+' observed':'—');set('#wpi-php-window','Last '+(v.n*5)+' minutes · select a measurement');
+            set('#wpi-php-total',report?fmt(total)+' observed':'—');set('#wpi-php-window','Last '+(v.n*bucketSeconds/60)+' minutes · select a measurement');
             all('[data-lane]').forEach(n=>{const count=counts[n.dataset.lane]||0;set(n.querySelector('strong'),report?fmt(count):'—');n.querySelector('i').style.width=(total?count/total*100:0)+'%';});
             const visible={execution:true,memory:true,volume:true,workers:worker,connections:rate,queue,opcache:op};
             if(!visible[selected])selected='execution';
@@ -230,7 +237,7 @@
                 graph({labels,points,bar:selected==='volume'});
                 if(selected==='execution')defs([['Average duration',ms(mean(s,'duration'))],['Minimum duration',ms(s.duration.min)],['Maximum duration',ms(s.duration.max)],['Latest observation',ms(s.duration.last)],['Recorded observations',report?fmt(s.n):'—']]);
                 else if(selected==='memory')defs([['Average allocation',mib(mean(s,'memory'))],['Lowest allocation',mib(s.memory.min)],['Highest allocation',mib(s.memory.max)],['Highest peak',mib(s.peak.max)],['Latest request memory limit',s.limit===-1?'Unlimited':mib(s.limit)]]);
-                else defs([['Recorded observations',report?fmt(s.n):'—'],['Window',v.n*5+' minutes'],['Scope',workload.options[workload.selectedIndex]?.textContent||'All workloads'],['Coverage','Observed samples only']]);
+                else defs([['Recorded observations',report?fmt(s.n):'—'],['Window',v.n*bucketSeconds/60+' minutes'],['Scope',workload.options[workload.selectedIndex]?.textContent||'All workloads'],['Coverage','Observed samples only']]);
             }else if(selected==='opcache'){
                 opGraph(r);defs([['Used',mib(r.op_used)],['Wasted',mib(r.op_wasted)],['Free',mib(r.op_free)],['Hit ratio',pct(r.op_hits)],['Cache capacity',mib(r.op_total)]]);
             }else{
@@ -249,7 +256,7 @@
             const opMeter=$('[data-native-meter="opcache"]');if(opMeter)opMeter.dataset.tone=opHigh?'danger':'orange';
             fact('idle',fmt(r.idle),worker);fact('queue',fmt(r.queue),queue);fact('rate',values.connections,rate);fact('hits',pct(r.op_hits),finite(r.op_hits));fact('limit',s.limit===-1?'Unlimited':mib(s.limit),memoryVisible&&s.limit>=-1);
             // Update Top 4 Priority KPI Cards
-            setKPI('performance',values.execution,report?fmt(s.n)+(s.n===1?' sample':' samples'):'Awaiting','orange',mib(mean(s,'memory'))+' avg memory · Last '+(v.n*5)+' min','orange');
+            setKPI('performance',values.execution,report?fmt(s.n)+(s.n===1?' sample':' samples'):'Awaiting','orange',mib(mean(s,'memory'))+' avg memory · Last '+(v.n*bucketSeconds/60)+' min','orange');
             setKPI('workers',worker?fmt(r.active)+' / '+fmt(r.total)+' busy':'—',worker?pct(ratio(r.active,r.total))+' pool':'Unavailable',worker&&ratio(r.active,r.total)>=100?'orange':'muted',worker?fmt(r.idle)+' idle · '+(queue?fmt(r.queue)+' queued · ':'')+(r.rate===null?'—':fmt(r.rate,1)+' req/s'):'FPM status unavailable',worker?'orange':'muted');
             setKPI('opcache',op?pct(opOcc):'—',op?(opHigh?'High · '+mib(r.op_wasted)+' wasted':mib(r.op_wasted)+' wasted'):'Unavailable',opHigh?'danger':(op?'orange':'muted'),op?mib(r.op_used+r.op_wasted)+' / '+mib(r.op_total)+(finite(r.op_hits)?' · '+pct(r.op_hits)+' hits':''):'OPcache status unavailable',opHigh?'danger':(op?'orange':'muted'));
             const runtimePanel=$('#wpi-php-native-runtime');runtimePanel.hidden=!(worker||op||queue||rate||finite(r.op_hits)||memoryVisible);
@@ -274,7 +281,7 @@
                 set('#wpi-php-state','Display unavailable · last observations retained');
                 if(statusPill)statusPill.dataset.tone='danger';if(statusDot)statusDot.classList.remove('is-active');
             }else if(report){
-                const isLive=report.state==='ready'&&report.last_at!==null&&report.now-report.last_at<=300;
+                const isLive=report.state==='ready'&&report.last_at!==null&&report.now-report.last_at<=bucketSeconds;
                 set('#wpi-php-state',report.state==='ready'?(isLive?'Monitoring active':'Awaiting activity'):report.state==='disabled'?'Passive collection disabled':report.state==='unsupported'?'Limited coverage':'Collection unavailable');
                 if(statusPill)statusPill.dataset.tone=isLive?'success':(report.state==='ready'?'orange':'muted');
                 if(statusDot)statusDot.classList.toggle('is-active',isLive);

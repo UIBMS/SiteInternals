@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Support\LoginPolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-loginpolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -14,10 +18,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** One private counter row per address bucket, in the existing WordPress database. */
 final class LoginCounter {
 
-	const SHORT_LIMIT  = 5;
-	const SHORT_WINDOW = 60;
-	const LONG_LIMIT   = 10;
-	const LONG_WINDOW  = 900;
+	const SHORT_LIMIT  = LoginPolicy::SHORT_LIMIT;
+	const SHORT_WINDOW = LoginPolicy::SHORT_WINDOW;
+	const LONG_LIMIT   = LoginPolicy::LONG_LIMIT;
+	const LONG_WINDOW  = LoginPolicy::LONG_WINDOW;
 
 	private const SCHEMA_OPTION  = 'uibms_wpi_login_counter_schema';
 	private const UPGRADE_PAUSE  = 'uibms_wpi_login_counter_upgrade_pause';
@@ -207,26 +211,20 @@ final class LoginCounter {
 					);
 				}
 
-				$short_current = (int) $row['short_until'] > $now;
-				$long_current  = (int) $row['long_until'] > $now;
-				$short_count   = $short_current ? (int) $row['short_count'] : 0;
-				$long_count    = $long_current ? (int) $row['long_count'] : 0;
-				if ( ( isset( $rules['rate'] ) && self::SHORT_LIMIT <= $short_count )
-					|| ( isset( $rules['lockout'] ) && self::LONG_LIMIT <= $long_count ) ) {
+				$next = LoginPolicy::next_attempt( $row, $rules, $now );
+				if ( null === $next ) {
 					return array( 'status' => 'limited' );
 				}
 
-				$short_until = $short_current ? (int) $row['short_until'] : $now + self::SHORT_WINDOW;
-				$long_until  = $long_current ? (int) $row['long_until'] : $now + self::LONG_WINDOW;
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare and update atomically so concurrent requests cannot consume the same slot.
 				$changed = $wpdb->query(
 					$wpdb->prepare(
 						'UPDATE %i SET short_count = %d, long_count = %d, short_until = %d, long_until = %d, revision = revision + 1 WHERE peer_key = %s AND revision = %s AND long_until = %d',
 						$table,
-						min( 65535, $short_count + 1 ),
-						min( 65535, $long_count + 1 ),
-						$short_until,
-						$long_until,
+						$next['short_count'],
+						$next['long_count'],
+						$next['short_until'],
+						$next['long_until'],
 						$key,
 						(string) $row['revision'],
 						(int) $row['long_until']
@@ -239,8 +237,8 @@ final class LoginCounter {
 					self::prune( $table, $now );
 					return array(
 						'status'      => 'reserved',
-						'short_until' => $short_until,
-						'long_until'  => $long_until,
+						'short_until' => $next['short_until'],
+						'long_until'  => $next['long_until'],
 					);
 				}
 			}

@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\MonitoringPolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
+
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-nativeprobe.php';
@@ -150,15 +154,15 @@ final class WebStatus {
 		$series = array();
 		if ( is_array( $last ) && isset( $last['time'], $last['count'], $last['series'] )
 			&& is_int( $last['time'] ) && is_int( $last['count'] ) && $last['count'] >= 0
-			&& is_array( $last['series'] ) && count( $last['series'] ) <= 12 && $count >= $last['count'] ) {
+			&& is_array( $last['series'] ) && count( $last['series'] ) <= MonitoringPolicy::SERIES_LENGTH && $count >= $last['count'] ) {
 			$elapsed = $now - $last['time'];
-			if ( $elapsed >= 0 && $elapsed < 59 ) {
+			if ( $elapsed >= 0 && $elapsed < MonitoringPolicy::MIN_ELAPSED ) {
 				// A second tab or quick restart has no new full minute to report.
 				return array();
 			}
-			if ( $elapsed >= 59 && $elapsed <= 65 ) {
-				$series   = array_slice( $last['series'], -11 );
-				$series[] = (int) round( ( $count - $last['count'] ) * 60 / $elapsed );
+			if ( $elapsed >= MonitoringPolicy::MIN_ELAPSED && $elapsed <= MonitoringPolicy::MAX_ELAPSED ) {
+				$series   = array_slice( $last['series'], 1 - MonitoringPolicy::SERIES_LENGTH );
+				$series[] = (int) round( ( $count - $last['count'] ) * MonitoringPolicy::SAMPLE_SECONDS / $elapsed );
 			}
 		}
 		set_transient(
@@ -168,7 +172,7 @@ final class WebStatus {
 				'count'  => $count,
 				'series' => $series,
 			),
-			900
+			MonitoringPolicy::SAMPLE_TTL
 		);
 		return $series;
 	}
