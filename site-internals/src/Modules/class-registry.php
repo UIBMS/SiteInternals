@@ -158,16 +158,18 @@ final class Registry {
 			'custom_path_toggle' => array( 'plugins', 'security' ),
 		),
 		'header'  => array(
-			'HTTP_X_WPI_DATABASE_ACTION' => array( 'database' ),
+			'HTTP_X_WPI_DATABASE_ACTION'      => array( 'database' ),
 			'HTTP_X_WPI_DATABASE_OBSERVATION' => array( 'database' ),
 			'HTTP_X_WPI_PHP_REPORT'           => array( 'monitoring' ),
 			'HTTP_X_WPI_PHP_SAMPLE'           => array( 'monitoring' ),
 			'HTTP_X_WPI_NAVIGATION'           => array( 'shell' ),
 		),
 		'job'     => array(
-			'uibms_wpi_cron_probe'          => array( 'core' ),
-			'uibms_wpi_automation_dispatch' => array( 'automation' ),
-			'uibms_wpi_automation_digest'   => array( 'automation' ),
+			'uibms_wpi_cron_probe'            => array( 'core' ),
+			'uibms_wpi_automation_dispatch'   => array( 'automation' ),
+			'uibms_wpi_automation_digest'     => array( 'automation' ),
+			'uibms_wpi_sensitive_permissions' => array( 'security' ),
+			'uibms_wpi_upload_ini_verify'     => array( 'security' ),
 		),
 		'profile' => array(
 			'wordpress' => array( 'automation', 'core' ),
@@ -183,6 +185,33 @@ final class Registry {
 			'scheduled_history' => array( 'automation', 'history' ),
 		),
 	);
+
+	/**
+	 * Read the complete resource inventory or the entries for one module.
+	 *
+	 * Includes disabled modules. Shared participants are descriptive and must
+	 * never be treated as permission checks or authority to remove data.
+	 *
+	 * @param string|null $module Registered module ID, or null for all resources.
+	 * @return array|null Grouped metadata, or null for an unknown module.
+	 */
+	public static function resources( ?string $module = null ): ?array {
+		if ( null !== $module && ! isset( self::DEPENDENCIES[ $module ] ) ) {
+			return null;
+		}
+		require_once __DIR__ . '/class-resourceinventory.php';
+		$resources = ResourceInventory::catalog();
+		if ( null !== $module ) {
+			foreach ( $resources as $type => $entries ) {
+				foreach ( $entries as $name => $entry ) {
+					if ( ! in_array( $module, $entry['modules'], true ) ) {
+						unset( $resources[ $type ][ $name ] );
+					}
+				}
+			}
+		}
+		return $resources;
+	}
 
 	/**
 	 * Return all required owners, or none for an unknown operation.
