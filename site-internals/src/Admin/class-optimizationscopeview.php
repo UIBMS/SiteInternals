@@ -56,14 +56,14 @@ final class OptimizationScopeView {
 	public static function render( string $prefix, array $config, bool $core = false ): void {
 		$legacy = ! isset( $config['scope'] ) && $config['page'] > 0;
 		$scope  = $config['scope'] ?? Scope::definition( $legacy ? 'legacy' : ( $core ? 'global' : '' ) );
-		$rows   = OptimizationResources::pages();
+		$rows   = array();
 		foreach ( array_merge( Scope::ids( $scope['include'] ) ?? array(), Scope::ids( $scope['exclude'] ) ?? array() ) as $id ) {
 			if ( ! in_array( (string) $id, array_column( $rows, 'value' ), true ) ) {
 				$post = Settings::page( $id );
 				if ( $post ) {
 					$rows[] = array(
 						'value' => (string) $id,
-						'label' => $post->post_title,
+						'label' => ( $post->post_title ?: '#' . $id ) . ' — ' . get_post_type_object( $post->post_type )->labels->singular_name,
 					);
 				}
 			}
@@ -132,22 +132,16 @@ final class OptimizationScopeView {
 				</select>
 			</div>
 
-			<div class="wpi-o-scope-search-bar">
-				<input type="search" class="wpi-o-input" data-opt-scope-search maxlength="100" placeholder="<?php esc_attr_e( 'Search published content to add…', 'site-internals' ); ?>">
-				<button type="button" class="wpi-o-btn" data-opt-scope-find><?php esc_html_e( 'Search content', 'site-internals' ); ?></button>
-			</div>
-			<p data-opt-scope-status role="status" class="wpi-o-scope-row-status"></p>
-
 			<div class="wpi-o-scope-lists" data-wpi-o-scope-lists data-mode="<?php echo 'selected' === $mode_key ? 'selected' : 'single'; ?>">
 				<?php
 				$panes = array(
-					'included' => array( __( 'Included content', 'site-internals' ), __( 'Only these pages receive frontend rules.', 'site-internals' ), $inc_ids ),
-					'excluded' => array( __( 'Excluded content', 'site-internals' ), __( 'Always skip frontend rules on these pages.', 'site-internals' ), $exc_ids ),
+					'included' => array( __( 'Selected content', 'site-internals' ), __( 'Only these posts and pages receive frontend rules.', 'site-internals' ), $inc_ids ),
+					'excluded' => array( __( 'Excluded content', 'site-internals' ), __( 'Always skip frontend rules on these posts and pages.', 'site-internals' ), $exc_ids ),
 				);
 				foreach ( $panes as $pane_key => $pane ) :
 					$key = 'included' === $pane_key ? 'include' : 'exclude';
 					?>
-					<label class="wpi-o-scope-pane" data-wpi-o-scope-pane="<?php echo esc_attr( $key ); ?>" data-opt-scope-list="<?php echo esc_attr( $key ); ?>" <?php echo ( 'include' === $key && 'selected' !== $mode_key ) ? 'hidden' : ''; ?>>
+					<div class="wpi-o-scope-pane" data-wpi-o-scope-pane="<?php echo esc_attr( $key ); ?>" data-opt-scope-list="<?php echo esc_attr( $key ); ?>" <?php echo ( 'include' === $key && 'selected' !== $mode_key ) ? 'hidden' : ''; ?>>
 						<span class="wpi-o-scope-pane-head">
 							<span>
 								<strong><?php echo esc_html( $pane[0] ); ?></strong>
@@ -155,15 +149,24 @@ final class OptimizationScopeView {
 							</span>
 							<span class="wpi-o-badge" data-tone="muted" data-wpi-o-pane-count><?php echo esc_html( count( $pane[2] ) . ' / 20' ); ?></span>
 						</span>
-						<span class="wpi-o-chips" data-wpi-o-chips data-empty-label="<?php esc_attr_e( 'No items selected yet.', 'site-internals' ); ?>"></span>
-						<span class="wpi-o-scope-checklist" data-wpi-o-checklist></span>
-						<select multiple size="4" class="wpi-o-native-select-hidden" data-opt-scope-select="<?php echo esc_attr( $key ); ?>">
+						<div class="wpi-o-picker" data-remove="<?php esc_attr_e( 'Remove', 'site-internals' ); ?>" data-limit="<?php esc_attr_e( 'Remove an item before adding another.', 'site-internals' ); ?>">
+							<div class="wpi-o-chips" data-wpi-o-chips></div>
+							<div class="wpi-o-query">
+								<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="wpi-choices-<?php echo esc_attr( $key ); ?>" aria-label="<?php echo esc_attr( $pane[0] ); ?>" autocomplete="off" maxlength="100" placeholder="<?php esc_attr_e( 'Search or select posts and pages…', 'site-internals' ); ?>">
+								<span aria-hidden="true">▾</span>
+							</div>
+							<div class="wpi-o-options" id="wpi-choices-<?php echo esc_attr( $key ); ?>" role="listbox" aria-label="<?php echo esc_attr( $pane[0] ); ?>" aria-multiselectable="true" hidden></div>
+							<button type="button" class="wpi-o-btn" data-more hidden><?php esc_html_e( 'Load more', 'site-internals' ); ?></button>
+							<div role="status" class="wpi-o-scope-row-status"></div>
+						</div>
+						<select multiple hidden data-opt-scope-select="<?php echo esc_attr( $key ); ?>">
 							<?php foreach ( $rows as $row ) : ?>
+								<?php if ( ! in_array( (int) $row['value'], $pane[2], true ) ) { continue; } ?>
 								<option value="<?php echo esc_attr( $row['value'] ); ?>" <?php selected( in_array( (int) $row['value'], $pane[2], true ) ); ?>><?php echo esc_html( $row['label'] ); ?></option>
 							<?php endforeach; ?>
 						</select>
 						<input type="hidden" name="<?php echo esc_attr( $prefix . $key ); ?>" value="<?php echo esc_attr( $scope[ $key ] ); ?>">
-					</label>
+					</div>
 				<?php endforeach; ?>
 			</div>
 

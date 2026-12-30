@@ -32,28 +32,34 @@ final class OptimizationResources {
 	 * Pages.
 	 *
 	 * @param string $search Search.
+	 * @param int    $offset Result offset.
+	 * @param bool   $more Whether another batch exists.
 	 * @return array
 	 */
-	public static function pages( string $search = '' ): array {
+	public static function pages( string $search = '', int $offset = 0, bool &$more = false ): array {
 		$posts = get_posts(
 			array(
 				'post_type'              => \UIBMS\WPInternals\Optimization\Scope::types(),
 				'post_status'            => 'publish',
 				'has_password'           => false,
-				'numberposts'            => 50,
+				'numberposts'            => 51,
+				'offset'                 => $offset,
 				's'                      => $search,
-				'orderby'                => 'title',
+				'orderby'                => array( 'title' => 'ASC', 'ID' => 'ASC' ),
 				'order'                  => 'ASC',
 				'no_found_rows'          => true,
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
 			)
 		);
+		$more = count( $posts ) > 50;
+		$posts = array_slice( $posts, 0, 50 );
 		$rows  = array();
 		foreach ( $posts as $post ) {
 			if ( Settings::page( (int) $post->ID ) !== null ) {
 				$rows[] = array(
 					'value' => (string) $post->ID,
+					'group' => get_post_type_object( $post->post_type )->labels->name,
 					'label' => ( $post->post_title ? $post->post_title : sprintf(
 					/* translators: WordPress post ID of a published item without a title. */
 						__( 'Content %d', 'site-internals' ),
@@ -81,7 +87,18 @@ final class OptimizationResources {
 			if ( ! is_string( $search ) || strlen( $search ) > 100 ) {
 				wp_send_json_error( array(), 400 );
 				return;}
-			wp_send_json_success( self::pages( $search ) );
+			$offset = RequestInput::post( 'offset', '' );
+			if ( '' === $offset ) {
+				wp_send_json_success( self::pages( $search ) );
+				return;
+			}
+			if ( ! is_string( $offset ) || ! preg_match( '/\A[0-9]{1,9}\z/D', $offset ) ) {
+				wp_send_json_error( array(), 400 );
+				return;
+			}
+			$more = false;
+			$rows = self::pages( $search, (int) $offset, $more );
+			wp_send_json_success( array( 'rows' => $rows, 'more' => $more ) );
 		} else {
 			wp_send_json_error( array(), 400 );
 		}
