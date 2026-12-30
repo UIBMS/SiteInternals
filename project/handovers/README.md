@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | WSI-14 | [Host acceptance checkpoint](WSI-14-2026-12-30.md) |
 | 2026-12-30 | v0.0.252 | [DBSO acceptance](DBSO-0.0.252.md) |
 | 2026-12-30 | HC-02–06 · v0.0.251 | [Configuration and hosting compatibility](HC-02-06-0.0.251.md) |
 | 2026-12-30 | HC-01 · v0.0.249 | [Personal preference foundation](HC-01-0.0.249.md) |

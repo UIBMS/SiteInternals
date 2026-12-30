@@ -22,7 +22,7 @@ The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC 
 
 **Storage follow-up.** [MySQL and MariaDB upgrade checks](handovers/DBSO-0.0.252.md) passed locally. Full multisite, SQL DELETE restrictions, process interruption, live scheduler dispatch and browser downloads remain open. Back up before upgrading from older formats.
 
-**Recommended next batch · WSI-14 host acceptance.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
+**WSI-14 host acceptance remains open.** Prior v0.0.241 local evidence is retained; authorized installed-host evidence and full standards review remain outstanding. See the [acceptance checkpoint](handovers/WSI-14-2026-12-30.md). Owner requested to proceed with the separate documentation workstream; do not treat documentation progress as host acceptance.
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 
