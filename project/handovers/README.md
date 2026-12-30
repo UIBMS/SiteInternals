@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | v0.0.236 | [Server Compatibility and inline security results](WSI-0.0.236.md) |
 | 2026-12-29 | v0.0.235 | [Native Web Server readings](WSI-0.0.235.md) |
 | 2026-12-29 | v0.0.234 | [Web Server workspace](WSI-0.0.234.md) |
 | 2026-12-29 | v0.0.233 | [SRV-12 compatibility and performance](SRV-0.0.233.md) |
