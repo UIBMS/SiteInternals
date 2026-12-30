@@ -30,7 +30,9 @@ function verify_dbso( $ok, $what ) {
 }
 function invoke_dbso( $class, $method, ...$args ) {
 	$ref = new ReflectionMethod( $class, $method );
-	$ref->setAccessible( true );
+	if ( PHP_VERSION_ID < 80100 ) {
+		$ref->setAccessible( true );
+	}
 	return $ref->invoke( is_string( $class ) ? null : $class, ...$args );
 }
 $src = dirname( __DIR__, 2 ) . '/site-internals/src/';
