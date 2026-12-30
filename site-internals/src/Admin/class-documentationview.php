@@ -25,7 +25,7 @@ final class DocumentationView {
 	 */
 	public static function sections(): array {
 		$sections = array();
-		foreach ( array( 'documentation-01.php' ) as $file ) {
+		foreach ( array( 'documentation-01.php', 'documentation-02.php' ) as $file ) {
 			$sections += require __DIR__ . '/Documentation/' . $file;
 		}
 		return $sections;
