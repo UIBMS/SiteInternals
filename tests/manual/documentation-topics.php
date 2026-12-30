@@ -29,7 +29,7 @@ foreach ( DocumentationView::sections() as $section ) {
 		$ids[ $id ] = true;
 	}
 }
-if ( count( $ids ) < 87 || ! in_array( 'documentation', ScreenRoutes::FRAGMENT_VIEWS, true ) || ScreenRoutes::needs_diagnostics( 'documentation', '' ) || array( 'shell' ) !== Registry::owners( 'view', 'documentation' ) ) {
+if ( count( $ids ) < 96 || ! in_array( 'documentation', ScreenRoutes::FRAGMENT_VIEWS, true ) || ScreenRoutes::needs_diagnostics( 'documentation', '' ) || array( 'shell' ) !== Registry::owners( 'view', 'documentation' ) ) {
 	throw new RuntimeException( 'Documentation coverage or route is incomplete.' );
 }
 echo "Documentation route and topic IDs verified.\n";
