@@ -52,6 +52,20 @@ return array(
 			'email-digest' => array( __( 'Optional email digest', 'site-internals' ), __( 'Explicitly authorize the daily digest to the displayed current account. The last submission attempt does not guarantee delivery. Disable the preference to stop future authorized submissions; no message is sent merely by opening the workspace.', 'site-internals' ) ),
 		),
 	),
+	'settings' => array(
+		__( 'Settings', 'site-internals' ),
+		array(
+			'settings-monitoring' => array( __( 'Monitoring and refresh intervals', 'site-internals' ), __( 'Choose how often the dashboard updates. Longer intervals reduce server requests. Changing the display interval does not start or stop PHP collection. Save your preferences and reopen the page to check the interval.', 'site-internals' ) ),
+			'settings-sampling' => array( __( 'Always monitor PHP', 'site-internals' ), __( 'Turn this on to sample eligible requests even while you are signed out. Choose a percentage and select Save PHP collection. Higher rates can slow requests. A sample can miss unusual activity. If this option is unavailable, check the database connection requirements.', 'site-internals' ) ),
+			'settings-display' => array( __( 'Information display', 'site-internals' ), __( 'Under Unavailable readings, choose Collapsed by default to hide the secondary table until needed, or Show details by default to see it immediately. This only changes how missing readings appear.', 'site-internals' ) ),
+			'settings-privacy' => array( __( 'Data & privacy', 'site-internals' ), __( 'Review the monitoring policy before collecting data. Read-only rows describe how the plugin handles information. They cannot be changed here.', 'site-internals' ) ),
+			'settings-integrations' => array( __( 'Integrations and cache services', 'site-internals' ), __( 'Select an approved connection mode. Test connection checks it once. To include a service in detailed Infrastructure refreshes, select Monitor this service and Save integrations. Disabled mode overrides monitoring. Ask your host if no approved endpoint appears.', 'site-internals' ) ),
+			'settings-inspector' => array( __( 'Plugin Inspector', 'site-internals' ), __( 'Review the inspection resource settings before scanning on shared hosting. Reset all ratings clears saved results, inspection history and temporary findings across plugins. Finish active scans first. Reset does not start a scan.', 'site-internals' ) ),
+			'settings-modules' => array( __( 'Modules and dependencies', 'site-internals' ), __( 'Open Settings → Modules. Choose Disable to see which other features will stop. Read the list before choosing Confirm disable. Saved diagnostics remain available in storage. Enable required modules first when restoring a feature. Dashboard and Settings stay available.', 'site-internals' ) ),
+			'settings-recovery' => array( __( 'Retry cleanup and restore monitoring', 'site-internals' ), __( 'If Pending cleanup appears, select Retry cleanup and check the result before changing more modules. Enabling a module does not restart revoked schedules or paused policies. Review Automation and monitoring options separately.', 'site-internals' ) ),
+			'documentation-links' => array( __( 'Open and share help topics', 'site-internals' ), __( 'Select a heading to open or close its section. With the keyboard, focus a heading and press Enter or Space. Expand all shows every section. Collapse all closes them. Copy a topic title link to bookmark it for another administrator on this site.', 'site-internals' ) ),
+		),
+	),
 	'about' => array(
 		__( 'About', 'site-internals' ),
 		array(
