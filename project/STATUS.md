@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Development build v0.0.236 on main.** [Server Compatibility](handovers/WSI-0.0.236.md) is available under Infrastructure → Web Server. WordPress Security shows recent observations beside the affected controls. See [v0.0.235](handovers/WSI-0.0.235.md) for native data sources. The last owner-tested baseline remains [v0.0.233](handovers/SRV-0.0.233.md).
+**Development build v0.0.237 on main.** [WSI-07–09](handovers/WSI-0.0.237.md) adds on-demand public connection checks under Infrastructure → Web Server. [Server Compatibility](handovers/WSI-0.0.236.md) is available under Infrastructure → Web Server. WordPress Security shows recent observations beside the affected controls. See [v0.0.235](handovers/WSI-0.0.235.md) for native data sources. The last owner-tested baseline remains [v0.0.233](handovers/SRV-0.0.233.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -15,6 +15,8 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 - The [demo branch manifest](https://github.com/UIBMS/SiteInternals/blob/f58fbeb6684ac20e2764c81cc6a78bc3ece11997/ci/demo/preview-release.json) still targets v0.0.200. The owner handles installation. The v0.0.214 review and merge used local fixtures only. Installed site versions require separate verification.
 
 ## Next work
+
+**Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md). WSI-10 server cache intelligence is the next planned feature area.
 
 **Server Compatibility acceptance.** Verify navigation, manual checks, result expiry and settings preservation in WordPress on desktop and mobile. Follow the [v0.0.236 checklist](handovers/WSI-0.0.236.md#live-acceptance-pending).
 

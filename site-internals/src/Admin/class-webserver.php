@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Assemble the seven views once per authorized request. */
+/** Assemble the views once per authorized request. */
 final class WebServer {
 	/** Build the reading catalogue for this family. */
 	private static function catalogue( string $family, array $data ): array {
@@ -272,7 +272,7 @@ final class WebServer {
 		echo esc_html( sprintf( __( 'Unavailable readings (%d)', 'site-internals' ), count( $rows ) ) );
 		echo '</summary>';
 		foreach ( $rows as $row ) {
-			$reason = __( 'Not supplied by server', 'site-internals' );
+			$reason = $notes['connection'] ?? __( 'Not supplied by server', 'site-internals' );
 			if ( in_array( $row[1], array( __( 'Site access log', 'site-internals' ), __( 'Timed site log', 'site-internals' ), __( 'Site cache log', 'site-internals' ), __( 'Site error log', 'site-internals' ) ), true ) ) {
 				$key = __( 'Site error log', 'site-internals' ) === $row[1] ? 'error' : 'access';
 				$reason = $notes[ $key ] ?? __( 'No matching log evidence', 'site-internals' );
@@ -310,6 +310,162 @@ final class WebServer {
 		echo '<div class="chart"><small>' . esc_html( $label ) . ' · ' . esc_html( round( $percent, 1 ) ) . '%</small><div class="track"><meter aria-label="' . esc_attr( $label ) . '" max="100" value="' . esc_attr( $percent ) . '"></meter></div></div>';
 	}
 
+	/** Dispatch an explicitly requested check through authenticated screen navigation. */
+	public static function connection(): void {
+		if ( ! ModuleAccess::allows( 'view', 'web_server' ) || ! ModuleAccess::allows( 'post', 'web_server.connection' )
+			|| ! current_user_can( 'manage_options' ) || ! current_user_can( 'view_site_health_checks' ) || ( is_multisite() && ! is_super_admin() )
+			|| ! \UIBMS\WPInternals\Support\RequestInput::check_post_nonce( 'wpi_ws_connection', 'wpi_ws_nonce' ) ) {
+			wp_send_json_error( array( 'code' => 'restricted' ), 403 );
+			return;
+		}
+		$key = 'uibms_ws_check_' . get_current_user_id();
+		if ( get_transient( $key ) ) {
+			wp_send_json_error( array( 'code' => 'cooldown' ), 429 );
+			return;
+		}
+		set_transient( $key, 1, 30 );
+		require_once dirname( __DIR__ ) . '/Diagnostics/class-webconnection.php';
+		$level = ob_get_level();
+		try {
+			ob_start();
+			$result = \UIBMS\WPInternals\Diagnostics\WebConnection::inspect();
+			self::report( $result );
+			$html = ob_get_clean();
+		} catch ( \Throwable $exception ) {
+			while ( ob_get_level() > $level ) {
+				ob_end_clean();
+			}
+			wp_send_json_error( array( 'code' => 'connection' ), 500 );
+			return;
+		}
+		wp_send_json_success( array( 'html' => $html, 'version' => Menu::VERSION ) );
+	}
+
+	/** Passive browser and PHP observations are distinct from the anonymous GET. */
+	private static function connection_pane( array $data ): void {
+		?>
+		<div class="ws-pane" data-ws-pane="7" hidden>
+			<div class="box ws-bar pane ws-check">
+				<div class="ws-title"><?php self::icon( 5 ); ?><div>
+					<h3><?php esc_html_e( 'Public connection', 'site-internals' ); ?></h3>
+					<small><?php echo esc_html( wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ); ?> · <?php esc_html_e( 'From this server to the public homepage', 'site-internals' ); ?></small>
+				</div></div>
+				<button type="button" class="ws-primary" data-ws-check="<?php echo esc_attr( wp_create_nonce( 'wpi_ws_connection' ) ); ?>"
+					data-loading="<?php esc_attr_e( 'Checking connection…', 'site-internals' ); ?>"
+					data-wait="<?php esc_attr_e( 'Please wait 30 seconds between checks.', 'site-internals' ); ?>"
+					data-error="<?php esc_attr_e( 'Check failed. Refresh the page and try again.', 'site-internals' ); ?>"><?php esc_html_e( 'Check connection', 'site-internals' ); ?></button>
+			</div>
+			<div class="ws-grid">
+				<div class="kpi"><label><?php esc_html_e( 'Browser protocol', 'site-internals' ); ?></label><b data-ws-browser><?php esc_html_e( 'Unavailable', 'site-internals' ); ?></b><small><?php esc_html_e( 'Admin document · negotiated', 'site-internals' ); ?></small></div>
+				<div class="kpi"><label><?php esc_html_e( 'PHP request protocol', 'site-internals' ); ?></label><b><?php echo esc_html( $data['SERVER_PROTOCOL'] ?? __( 'Unavailable', 'site-internals' ) ); ?></b><small><?php esc_html_e( 'As reported to PHP', 'site-internals' ); ?></small></div>
+			</div>
+			<div class="note"><?php esc_html_e( 'Runs one anonymous HTTP/1.1 GET without cookies or redirect following. HTTPS also tests HTTP/2 negotiation separately. A CDN or proxy may answer for the origin.', 'site-internals' ); ?></div>
+			<div role="status" data-ws-feedback hidden></div>
+			<div data-ws-result></div>
+		</div>
+		<?php
+	}
+
+	/** Reuse the Web Server reading cards and accessible accordions. */
+	private static function report( array $data ): void {
+		$groups = array(
+			array(
+				__( 'Connection timing', 'site-internals' ),
+				__( 'Homepage GET', 'site-internals' ),
+				array(
+					'dns'       => __( 'DNS lookup', 'site-internals' ),
+					'tcp'       => __( 'TCP connection', 'site-internals' ),
+					'handshake' => __( 'TLS handshake', 'site-internals' ),
+					'wait'      => __( 'Request to first byte', 'site-internals' ),
+					'ttfb'      => __( 'TTFB including setup', 'site-internals' ),
+					'elapsed'   => __( 'Through response headers', 'site-internals' ),
+				),
+			),
+			array(
+				__( 'HTTP protocols', 'site-internals' ),
+				__( 'Public endpoint', 'site-internals' ),
+				array(
+					'negotiated' => __( 'ALPN · HTTP/2 and 1.1 offered', 'site-internals' ),
+					'http'       => __( 'GET response protocol', 'site-internals' ),
+					'alpn'       => __( 'GET protocol via ALPN', 'site-internals' ),
+					'alt'        => __( 'Alt-Svc', 'site-internals' ),
+					'h3'         => __( 'HTTP/3 over QUIC · Alt-Svc', 'site-internals' ),
+				),
+			),
+			array(
+				__( 'TLS and certificate', 'site-internals' ),
+				__( 'Public HTTPS', 'site-internals' ),
+				array(
+					'trust'     => __( 'Certificate validation', 'site-internals' ),
+					'days'      => __( 'Days remaining', 'site-internals' ),
+					'tls'       => __( 'TLS version', 'site-internals' ),
+					'cipher'    => __( 'Cipher suite', 'site-internals' ),
+					'subject'   => __( 'Subject', 'site-internals' ),
+					'issuer'    => __( 'Issuer', 'site-internals' ),
+					'from'      => __( 'Valid from · UTC', 'site-internals' ),
+					'to'        => __( 'Valid until · UTC', 'site-internals' ),
+					'signature' => __( 'Signature algorithm', 'site-internals' ),
+					'chain'     => __( 'Certificates presented', 'site-internals' ),
+				),
+			),
+			array(
+				__( 'Response headers', 'site-internals' ),
+				__( 'First response', 'site-internals' ),
+				array(
+					'status'   => __( 'HTTP status', 'site-internals' ),
+					'encoding' => __( 'Content encoding', 'site-internals' ),
+					'redirect' => __( 'Redirect', 'site-internals' ),
+					'type'     => __( 'Content type', 'site-internals' ),
+					'length'   => __( 'Content-Length', 'site-internals' ),
+					'size'     => __( 'Header size', 'site-internals' ),
+					'cache'    => __( 'Cache-Control directives', 'site-internals' ),
+					'hsts'     => __( 'Strict-Transport-Security', 'site-internals' ),
+				),
+			),
+		);
+		echo '<div class="ws-report"><div class="note">' . esc_html( $data['time'] ) . '</div>';
+		if ( isset( $data['error'] ) ) {
+			echo '<div class="box pane" role="alert">' . esc_html( $data['error'] ) . '</div>';
+		}
+		$missing = array();
+		foreach ( $groups as $index => list( $title, $source, $labels ) ) {
+			$rows = array();
+			foreach ( $labels as $key => $label ) {
+				$value = $data[ $key ] ?? null;
+				if ( null === $value ) {
+					$missing[] = array( $label, $source, null );
+					continue;
+				}
+				$rows[ $key ] = array( $label, $source, 0 === $index ? round( $value, 2 ) . ' ms' : $value );
+			}
+			if ( ! $rows ) {
+				continue;
+			}
+			echo 0 === $index ? '<details class="entry" open>' : '<details class="entry">';
+			echo '<summary>';
+			self::icon( array( 4, 5, 3, 1 )[ $index ] );
+			echo esc_html( $title ) . '<span class="ws-chips">';
+			foreach ( array_slice( 0 === $index && isset( $rows['ttfb'] ) ? array( $rows['ttfb'] ) : $rows, 0, 2 ) as $row ) {
+				echo '<em>' . esc_html( $row[0] . ' · ' . $row[2] ) . '</em>';
+			}
+			echo '</span></summary>';
+			if ( 0 === $index && ! empty( $data['ttfb'] ) ) {
+				$rows = array_intersect_key( $rows, array_flip( array( 'ttfb', 'elapsed' ) ) );
+				echo '<div class="chart ws-timing">';
+				foreach ( array( 'dns', 'tcp', 'handshake', 'wait' ) as $phase ) {
+					if ( isset( $data[ $phase ] ) ) {
+						echo '<small>' . esc_html( $labels[ $phase ] ) . '</small><meter aria-label="' . esc_attr( $labels[ $phase ] ) . '" min="0" max="' . esc_attr( $data['ttfb'] ) . '" value="' . esc_attr( $data[ $phase ] ) . '"></meter><b>' . esc_html( round( $data[ $phase ], 2 ) . ' ms' ) . '</b>';
+					}
+				}
+				echo '</div>';
+			}
+			self::cards( $rows );
+			echo '</details>';
+		}
+		self::missing( $missing, array( 'connection' => __( 'Not observed in this check', 'site-internals' ) ) );
+		echo '</div>';
+	}
+
 	/** Render the page only if the owning module and administrator allow it. */
 	public static function render(): void {
 		if ( ! ModuleAccess::allows( 'view', 'web_server' ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'view_site_health_checks' ) || ( is_multisite() && ! is_super_admin() ) ) {
@@ -340,6 +496,9 @@ final class WebServer {
 			list( $shown ) = self::partition( $flat );
 			$counts[ $id ] = count( $shown ) . ' / ' . count( $flat );
 		}
+		$views[] = array( __( 'Public connection', 'site-internals' ), __( 'HTTP, TLS and timing', 'site-internals' ), array() );
+		$icons[] = 5;
+		$hints[] = __( 'On demand', 'site-internals' );
 		?>
 		<section id="wpi-web-server">
 			<div class="box ws-bar hero">
@@ -361,7 +520,7 @@ final class WebServer {
 			<div class="ws-snapshot" data-failed="<?php echo esc_attr( $sample && isset( $notes['status'] ) ? '1' : '0' ); ?>">
 			<div class="ws-bar note" role="status"><?php echo esc_html( $sample ? ( $notes['status'] ?? __( 'Server sample received', 'site-internals' ) ) : __( 'On-demand diagnostics', 'site-internals' ) ); ?> · <?php echo esc_html( gmdate( 'H:i:s' ) . ' UTC' ); ?></div>
 			<div class="workspace">
-				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '7 VIEWS', 'site-internals' ); ?></span></div>
+				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '8 VIEWS', 'site-internals' ); ?></span></div>
 					<?php foreach ( $views as $id => $view ) : ?>
 						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php if ( ! $id ) { echo 'aria-current="page"'; } ?>>
 							<?php self::icon( $icons[ $id ] ); ?>
@@ -375,6 +534,10 @@ final class WebServer {
 					<?php endforeach; ?>
 				</select>
 				<?php foreach ( $views as $id => $view ) :
+					if ( 7 === $id ) {
+						self::connection_pane( $data );
+						continue;
+					}
 					$flat = array_merge( ...array_column( $view[2], 1 ) );
 					list( $shown, $unavailable ) = self::partition( $flat );
 					$scope = $id < 3 ? __( 'Current request', 'site-internals' ) : ( $id < 5 ? __( 'Server-wide', 'site-internals' ) : __( 'This site · last 15 min', 'site-internals' ) );
