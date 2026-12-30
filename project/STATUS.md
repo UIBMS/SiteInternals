@@ -2,9 +2,9 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Owner-tested stable baseline [v0.0.251](https://github.com/UIBMS/SiteInternals/tree/v0.0.251) on main.** The owner confirmed both installations. [PR #514](https://github.com/UIBMS/SiteInternals/pull/514) combined HC-02 through HC-06. See the [handover](handovers/HC-02-06-0.0.251.md).
+**Owner-tested stable baseline [v0.0.252](https://github.com/UIBMS/SiteInternals/tree/v0.0.252) on main.** The owner confirmed both installations. [PR #516](https://github.com/UIBMS/SiteInternals/pull/516) records the DBSO acceptance build. See the [validation handover](handovers/DBSO-0.0.252.md).
 
-The [v0.0.248 resource inventory](handovers/MODULES-0.0.248.md) remains read-only. Factory reset is deferred. The v0.0.247 installed database checks remain open.
+The [v0.0.248 resource inventory](handovers/MODULES-0.0.248.md) remains read-only. Factory reset is deferred.
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -20,9 +20,9 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 
-**Storage acceptance.** Follow the [history upgrade checklist](handovers/DBSO-0.0.247.md) and [Core and Inspector checks](handovers/DBSO-0.0.246.md). Take a database backup before upgrading. Earlier builds cannot read new compact evidence.
+**Storage follow-up.** [MySQL and MariaDB upgrade checks](handovers/DBSO-0.0.252.md) passed locally. Full multisite, SQL DELETE restrictions, process interruption, live scheduler dispatch and browser downloads remain open. Back up before upgrading from older formats.
 
-**WSI-14 acceptance remains open.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
+**Recommended next batch · WSI-14 host acceptance.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 
