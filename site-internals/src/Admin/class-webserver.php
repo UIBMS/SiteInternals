@@ -15,9 +15,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Assemble the views once per authorized request. */
 final class WebServer {
-	/** Build the reading catalogue for this family. */
+	/**
+	 * Build the reading catalogue for this family.
+	 *
+	 * @param string $family Detected web server family.
+	 * @param array  $data   Allowlisted readings for the current view.
+	 */
 	private static function catalogue( string $family, array $data ): array {
-		$views = array(
+		$views         = array(
 			array( __( 'Overview', 'site-internals' ), __( 'Server snapshot', 'site-internals' ), array() ),
 			array( __( 'Server information', 'site-internals' ), __( 'Identity and configuration', 'site-internals' ), array() ),
 			array( __( 'Transport & TLS', 'site-internals' ), __( 'Connection and certificate', 'site-internals' ), array() ),
@@ -255,14 +260,22 @@ final class WebServer {
 			),
 		);
 		if ( ! in_array( $family, array( 'apache', 'unknown', 'mixed' ), true ) ) {
-			$views[1][2][0][1] = array_values( array_filter( $views[1][2][0][1], static function ( $row ) {
-				return ! in_array( $row[1], array( 'SERVER_ADMIN', 'SERVER_SIGNATURE' ), true ) || null !== $row[2];
-			} ) );
+			$rows              = array_filter(
+				$views[1][2][0][1],
+				static function ( $row ) {
+					return ! in_array( $row[1], array( 'SERVER_ADMIN', 'SERVER_SIGNATURE' ), true ) || null !== $row[2];
+				}
+			);
+			$views[1][2][0][1] = array_values( $rows );
 		}
 		return $views;
 	}
 
-	/** Print one of the local line icons. */
+	/**
+	 * Print one of the local line icons.
+	 *
+	 * @param int $index Icon index.
+	 */
 	private static function icon( int $index ): void {
 		$paths = array(
 			'M2 12h5l3-8 5 16 3-8h4',
@@ -277,7 +290,11 @@ final class WebServer {
 		echo '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="' . esc_attr( $paths[ $index ] ) . '"/></svg>';
 	}
 
-	/** Keep real zero values. */
+	/**
+	 * Keep real zero values.
+	 *
+	 * @param array $rows Rows of labels, sources and values.
+	 */
 	private static function partition( array $rows ): array {
 		$available = array();
 		$missing   = array();
@@ -291,7 +308,12 @@ final class WebServer {
 		return array( $available, $missing );
 	}
 
-	/** Print missing sources only on demand. */
+	/**
+	 * Print missing sources only on demand.
+	 *
+	 * @param array $rows  Rows of labels, sources and values.
+	 * @param array $notes Availability messages keyed by source.
+	 */
 	private static function missing( array $rows, array $notes ): void {
 		if ( ! $rows ) {
 			return;
@@ -303,7 +325,7 @@ final class WebServer {
 		foreach ( $rows as $row ) {
 			$reason = $notes['connection'] ?? __( 'Not supplied by server', 'site-internals' );
 			if ( in_array( $row[1], array( __( 'Site access log', 'site-internals' ), __( 'Timed site log', 'site-internals' ), __( 'Site cache log', 'site-internals' ), __( 'Site error log', 'site-internals' ) ), true ) ) {
-				$key = __( 'Site error log', 'site-internals' ) === $row[1] ? 'error' : 'access';
+				$key    = __( 'Site error log', 'site-internals' ) === $row[1] ? 'error' : 'access';
 				$reason = $notes[ $key ] ?? __( 'No matching log evidence', 'site-internals' );
 			} elseif ( in_array( $row[1], array( __( 'Server-wide status', 'site-internals' ), __( 'Native status', 'site-internals' ), __( 'stub_status · server-wide', 'site-internals' ), __( 'LiteSpeed reports · server-wide', 'site-internals' ), __( 'mod_status · server-wide', 'site-internals' ), 'mod_status' ), true ) ) {
 				$reason = $notes['status'] ?? __( 'No counter supplied', 'site-internals' );
@@ -316,7 +338,12 @@ final class WebServer {
 		echo '</details>';
 	}
 
-	/** Render a summary strip or a grid of details. */
+	/**
+	 * Render a summary strip or a grid of details.
+	 *
+	 * @param array $rows    Rows of labels, sources and values.
+	 * @param bool  $summary Whether to use summary cards.
+	 */
 	private static function cards( array $rows, bool $summary = false ): void {
 		if ( ! $rows ) {
 			return;
@@ -334,7 +361,12 @@ final class WebServer {
 		echo '</div>';
 	}
 
-	/** Label each meter with its measurement and denominator. */
+	/**
+	 * Label each meter with its measurement and denominator.
+	 *
+	 * @param string $label   Accessible metric label.
+	 * @param float  $percent Percentage of the measurement range.
+	 */
 	private static function meter( string $label, float $percent ): void {
 		echo '<div class="chart"><small>' . esc_html( $label ) . ' · ' . esc_html( round( $percent, 1 ) ) . '%</small><div class="track"><meter aria-label="' . esc_attr( $label ) . '" max="100" value="' . esc_attr( $percent ) . '"></meter></div></div>';
 	}
@@ -367,10 +399,19 @@ final class WebServer {
 			wp_send_json_error( array( 'code' => 'connection' ), 500 );
 			return;
 		}
-		wp_send_json_success( array( 'html' => $html, 'version' => Menu::VERSION ) );
+		wp_send_json_success(
+			array(
+				'html'    => $html,
+				'version' => Menu::VERSION,
+			)
+		);
 	}
 
-	/** Passive browser and PHP observations are distinct from the anonymous GET. */
+	/**
+	 * Passive browser and PHP observations are distinct from the anonymous GET.
+	 *
+	 * @param array $data Allowlisted readings for the current view.
+	 */
 	private static function connection_pane( array $data ): void {
 		?>
 		<div class="ws-pane" data-ws-pane="7" hidden>
@@ -395,7 +436,11 @@ final class WebServer {
 		<?php
 	}
 
-	/** Reuse the Web Server reading cards and accessible accordions. */
+	/**
+	 * Reuse the Web Server reading cards and accessible accordions.
+	 *
+	 * @param array $data Allowlisted readings for the current view.
+	 */
 	private static function report( array $data ): void {
 		$groups = array(
 			array(
@@ -522,22 +567,22 @@ final class WebServer {
 			&& ModuleAccess::allows( 'post', 'web_server.sample' )
 			&& \UIBMS\WPInternals\Support\RequestInput::check_post_nonce( 'wpi_ws_sample', 'wpi_ws_nonce' );
 		list( $family, $data, $modules, $series, $notes ) = Collector::snapshot( $sample );
-		$can_sample = ! in_array( $family, array( 'unknown', 'mixed', 'iis' ), true ) || defined( 'UIBMS_WS_STATUS_FILE' );
+		$can_sample                                       = ! in_array( $family, array( 'unknown', 'mixed', 'iis' ), true ) || defined( 'UIBMS_WS_STATUS_FILE' );
 		if ( $can_sample && ! $sample && ! isset( $data['total'] ) && ! isset( $data['active'] ) && ! isset( $data['busy'] ) ) {
 			$notes['status'] = __( 'Monitoring not started', 'site-internals' );
 		}
-		if ( $sample && isset( $data['total'] ) && count( $series ) < 12 ) {
+		if ( $sample && ! isset( $notes['sampling'] ) && isset( $data['total'] ) && count( $series ) < 12 ) {
 			$notes['sampling'] = __( 'Collecting minute samples', 'site-internals' );
 		}
 		$views = self::catalogue( $family, $data );
 		$icons = array( 2, 1, 3, 4, 5, 0, 6 );
 		$hints = array( null, 'unknown' === $family ? null : \UIBMS\WPInternals\Support\ServerDetection::label(), $data['SSL_PROTOCOL'] ?? null, isset( $data['rate'] ) ? $data['rate'] . ' req/s' : null, $data['busy_share'] ?? null, $data['error_rate'] ?? null, $data['hit_ratio'] ?? null );
 		foreach ( array_slice( $views, 1, null, true ) as $id => $view ) {
-			$flat = array_merge( ...array_column( $view[2], 1 ) );
+			$flat          = array_merge( ...array_column( $view[2], 1 ) );
 			$views[0][2][] = array( $view[0], $flat, $id );
 		}
 		foreach ( $views as $id => $view ) {
-			$flat = array_merge( ...array_column( $view[2], 1 ) );
+			$flat          = array_merge( ...array_column( $view[2], 1 ) );
 			list( $shown ) = self::partition( $flat );
 			$counts[ $id ] = count( $shown ) . ' / ' . count( $flat );
 		}
@@ -571,7 +616,7 @@ final class WebServer {
 			<div class="workspace">
 				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '9 VIEWS', 'site-internals' ); ?></span></div>
 					<?php foreach ( $views as $id => $view ) : ?>
-						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php if ( ! $id ) { echo 'aria-current="page"'; } ?>>
+						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php echo $id ? '' : 'aria-current="page"'; ?>>
 							<?php self::icon( $icons[ $id ] ); ?>
 							<span><b><?php echo esc_html( $view[0] ); ?></b><small><?php echo esc_html( $view[1] ); ?></small></span><em><?php echo esc_html( substr( $hints[ $id ] ?? $counts[ $id ], 0, 16 ) ); ?></em>
 						</button>
@@ -582,7 +627,8 @@ final class WebServer {
 						<option value="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $view[0] ); ?></option>
 					<?php endforeach; ?>
 				</select>
-				<?php foreach ( $views as $id => $view ) :
+				<?php
+				foreach ( $views as $id => $view ) :
 					if ( 8 === $id ) {
 						require_once __DIR__ . '/class-webhistory.php';
 						WebHistory::pane();
@@ -592,15 +638,15 @@ final class WebServer {
 						self::connection_pane( $data );
 						continue;
 					}
-					$flat = array_merge( ...array_column( $view[2], 1 ) );
+					$flat                        = array_merge( ...array_column( $view[2], 1 ) );
 					list( $shown, $unavailable ) = self::partition( $flat );
-					$scope = $id < 3 ? __( 'Current request', 'site-internals' ) : ( $id < 5 ? __( 'Server-wide', 'site-internals' ) : __( 'This site · last 15 min', 'site-internals' ) );
+					$scope                       = $id < 3 ? __( 'Current request', 'site-internals' ) : ( $id < 5 ? __( 'Server-wide', 'site-internals' ) : __( 'This site · last 15 min', 'site-internals' ) );
 					if ( ! $id ) {
-						$scope = __( 'Available sources', 'site-internals' );
+						$scope         = __( 'Available sources', 'site-internals' );
 						list( $shown ) = self::partition( array_merge( array_slice( $flat, 0, 2 ), $views[1][2][1][1], array_slice( $views[1][2][0][1], 2 ), $views[2][2][0][1] ) );
 					}
 					?>
-					<div class="ws-pane" data-ws-pane="<?php echo esc_attr( $id ); ?>" <?php if ( $id ) { echo 'hidden'; } ?>>
+					<div class="ws-pane" data-ws-pane="<?php echo esc_attr( $id ); ?>" <?php echo $id ? 'hidden' : ''; ?>>
 						<div class="box ws-bar pane"><div class="ws-title"><?php self::icon( $icons[ $id ] ); ?><div><h3><?php echo esc_html( $view[0] ); ?></h3><small><?php echo esc_html( $view[1] . ' · ' . $counts[ $id ] . ' ' . __( 'readings available', 'site-internals' ) ); ?></small></div></div><em><?php echo esc_html( $scope ); ?></em></div>
 						<?php
 						if ( 6 === $id ) {
@@ -690,7 +736,10 @@ final class WebServer {
 						}
 						self::missing( $id ? $hidden : $unavailable, $notes );
 						?>
-						<div class="ws-flex note"><?php self::icon( 3 ); ?><?php if ( 3 === $id || 4 === $id ) {
+						<div class="ws-flex note">
+						<?php
+						self::icon( 3 );
+						if ( 3 === $id || 4 === $id ) {
 							esc_html_e( 'Server-wide readings may include other sites. Rates need consecutive minute samples.', 'site-internals' );
 						} elseif ( 6 === $id ) {
 							esc_html_e( 'Site log counts cover the last 15 minutes. Error groups can overlap. A public response may come from a different cache layer.', 'site-internals' );
@@ -698,7 +747,9 @@ final class WebServer {
 							esc_html_e( 'Only site-specific log aggregates are shown. Missing values are not zero.', 'site-internals' );
 						} else {
 							esc_html_e( 'Missing readings indicate limited visibility. They do not imply a fault.', 'site-internals' );
-						} ?></div>
+						}
+						?>
+						</div>
 					</div>
 				<?php endforeach; ?>
 				</div>

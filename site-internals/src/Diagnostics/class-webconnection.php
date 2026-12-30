@@ -11,7 +11,11 @@ defined( 'ABSPATH' ) || exit;
 
 /** No caller-provided destination, cookies, redirect following or body processing. */
 final class WebConnection {
-	/** Constrain the socket to a validated public IPv4 address, including on PHP 7.4. */
+	/**
+	 * Constrain the socket to a validated public IPv4 address, including on PHP 7.4.
+	 *
+	 * @param string $ip Resolved IPv4 address.
+	 */
 	private static function public_address( string $ip ): bool {
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
 			return false;
@@ -25,15 +29,29 @@ final class WebConnection {
 			&& ! ( 203 === $a && 0 === $b && 113 === $c );
 	}
 
-	/** Set the remaining socket budget before each blocking operation. */
+	/**
+	 * Set the remaining socket budget before each blocking operation.
+	 *
+	 * @param resource $stream Open connection stream.
+	 * @param float    $end    Absolute deadline in seconds.
+	 */
 	private static function budget( $stream, float $end ): bool {
 		$left = $end - microtime( true );
 		return $left > 0 && stream_set_timeout( $stream, (int) $left, (int) ( 1000000 * ( $left - (int) $left ) ) );
 	}
 
-	/** Open a pinned connection. Verify trust and DNS name before sending HTTP. */
+	/**
+	 * Open a pinned connection. Verify trust and DNS name before sending HTTP.
+	 *
+	 * @param string $ip       Resolved IPv4 address.
+	 * @param string $host     Validated public hostname.
+	 * @param bool   $https    Whether TLS is required.
+	 * @param float  $end      Absolute deadline in seconds.
+	 * @param array  $out      Collected evidence, updated in place.
+	 * @param bool   $offer_h2 Whether to offer HTTP/2 during negotiation.
+	 */
 	private static function connect( string $ip, string $host, bool $https, float $end, array &$out, bool $offer_h2 = false ) {
-		$ssl = array(
+		$ssl     = array(
 			'peer_name'               => $host,
 			'verify_peer'             => true,
 			'verify_peer_name'        => true,
@@ -49,6 +67,7 @@ final class WebConnection {
 			return false;
 		}
 		// Literal validated IP only. The hostname is used for SNI and verification.
+		// These streams carry verified network traffic. WP_Filesystem cannot operate on TLS sockets.
 		$stream = @stream_socket_client( 'tcp://' . $ip . ( $https ? ':443' : ':80' ), $errno, $error, min( 3, $end - $start ), STREAM_CLIENT_CONNECT, $context );
 		if ( ! $stream ) {
 			return false;
@@ -74,7 +93,12 @@ final class WebConnection {
 		return $stream;
 	}
 
-	/** Keep only display fields from the authenticated leaf. */
+	/**
+	 * Keep only display fields from the authenticated leaf.
+	 *
+	 * @param array $ssl Verified peer certificate context.
+	 * @param array $out Collected evidence, updated in place.
+	 */
 	private static function certificate( array $ssl, array &$out ): void {
 		if ( ! isset( $ssl['peer_certificate'] ) || ! function_exists( 'openssl_x509_parse' ) ) {
 			return;
@@ -100,15 +124,20 @@ final class WebConnection {
 		}
 	}
 
-	/** Convert cache header hints to fixed labels. Never return host IDs, keys or raw detail. */
+	/**
+	 * Convert cache header hints to fixed labels. Never return host IDs, keys or raw detail.
+	 *
+	 * @param array $headers Allowlisted header fields.
+	 * @param array $out     Collected evidence, updated in place.
+	 */
 	private static function cache_evidence( array $headers, array &$out ): void {
 		$signals = array(
-			'x-litespeed-cache'  => 'ls_cache',
-			'x-fastcgi-cache'    => 'fastcgi',
+			'x-litespeed-cache'      => 'ls_cache',
+			'x-fastcgi-cache'        => 'fastcgi',
 			'x-fastcgi-cache-status' => 'fastcgi',
-			'x-proxy-cache'      => 'proxy_cache',
-			'x-cache'            => 'shared_cache',
-			'cf-cache-status'    => 'edge_cache',
+			'x-proxy-cache'          => 'proxy_cache',
+			'x-cache'                => 'shared_cache',
+			'cf-cache-status'        => 'edge_cache',
 		);
 		foreach ( $signals as $name => $key ) {
 			$states = array();
@@ -142,7 +171,12 @@ final class WebConnection {
 		}
 	}
 
-	/** Report allowlisted response metadata only. Never return Location or cookies. */
+	/**
+	 * Report allowlisted response metadata only. Never return Location or cookies.
+	 *
+	 * @param string $block Final HTTP response header block.
+	 * @param array  $out   Collected evidence, updated in place.
+	 */
 	private static function headers( string $block, array &$out ): bool {
 		$lines = explode( "\r\n", $block );
 		if ( ! preg_match( '~^HTTP/(1\.[01]) ([2-5]\d\d)\b~', array_shift( $lines ), $match ) ) {
@@ -154,32 +188,32 @@ final class WebConnection {
 		foreach ( $lines as $line ) {
 			if ( false !== strpos( $line, ':' ) ) {
 				list( $key, $value ) = explode( ':', $line, 2 );
-				$key = strtolower( $key );
+				$key                 = strtolower( $key );
 				if ( in_array( $key, array( 'content-encoding', 'content-length', 'content-type', 'location', 'alt-svc', 'strict-transport-security', 'cache-control', 'x-cache', 'x-litespeed-cache', 'x-fastcgi-cache', 'x-fastcgi-cache-status', 'x-proxy-cache', 'x-cache-detail', 'x-varnish', 'via', 'age', 'cf-cache-status', 'cache-status' ), true ) ) {
 					$headers[ $key ][] = trim( $value );
 				}
 			}
 		}
 		self::cache_evidence( $headers, $out );
-		$redirect = in_array( $out['status'], array( 301, 302, 303, 307, 308 ), true );
+		$redirect        = in_array( $out['status'], array( 301, 302, 303, 307, 308 ), true );
 		$out['redirect'] = $redirect ? ( ! empty( $headers['location'][0] ) ? __( 'Redirect received · stopped', 'site-internals' ) : __( 'Missing Location', 'site-internals' ) ) : __( 'No redirect', 'site-internals' );
-		$encoding = implode( ', ', $headers['content-encoding'] ?? array( 'identity' ) );
+		$encoding        = implode( ', ', $headers['content-encoding'] ?? array( 'identity' ) );
 		if ( preg_match( '/^[a-z0-9, -]{1,60}$/iD', $encoding ) ) {
 			$out['encoding'] = $encoding;
 		}
 		if ( preg_match( '~^[a-z0-9.+-]+/[a-z0-9.+-]+$~iD', trim( explode( ';', $headers['content-type'][0] ?? '' )[0] ), $m ) ) {
 			$out['type'] = $m[0];
 		}
-		if ( preg_match( '/^\d{1,15}$/D', $headers['content-length'][0] ?? '', $m ) ) {
+		if ( 1 === count( $headers['content-length'] ?? array() ) && preg_match( '/^\d{1,15}$/D', $headers['content-length'][0], $m ) ) {
 			$out['length'] = $m[0] . ' B';
 		}
 		$out['hsts'] = isset( $headers['strict-transport-security'] ) ? __( 'Present', 'site-internals' ) : __( 'Absent', 'site-internals' );
 		if ( preg_match_all( '/(?:^|,)\s*(private|public|no-store|no-cache|must-revalidate|max-age=\d+)\s*(?=,|$)/i', implode( ',', $headers['cache-control'] ?? array() ), $m ) ) {
 			$out['cache'] = implode( ', ', array_unique( array_slice( $m[1], 0, 6 ) ) );
 		}
-		$alt = implode( ',', $headers['alt-svc'] ?? array() );
+		$alt        = implode( ',', $headers['alt-svc'] ?? array() );
 		$out['alt'] = '' === $alt ? __( 'Absent', 'site-internals' ) : __( 'Present', 'site-internals' );
-		$out['h3'] = __( 'Not advertised', 'site-internals' );
+		$out['h3']  = __( 'Not advertised', 'site-internals' );
 		if ( preg_match_all( '/(?:^|,)\s*(h3(?:-\d+)?|h2)\s*=\s*"[^"]{1,255}"([^,]*)/i', $alt, $matches, PREG_SET_ORDER ) ) {
 			$protocols = array();
 			foreach ( $matches as $item ) {
@@ -193,7 +227,14 @@ final class WebConnection {
 		return true;
 	}
 
-	/** Read at most 32 KiB through the final header terminator, skipping interim replies. */
+	/**
+	 * Read at most 32 KiB through the final header terminator, skipping interim replies.
+	 *
+	 * @param resource $stream Open connection stream.
+	 * @param float    $end    Absolute deadline in seconds.
+	 * @param float    $start  Request start time in seconds.
+	 * @param array    $out    Collected evidence, updated in place.
+	 */
 	private static function response( $stream, float $end, float $start, array &$out ): bool {
 		$buffer = '';
 		$left   = 32768;
@@ -207,7 +248,11 @@ final class WebConnection {
 			}
 			$left   -= strlen( $chunk );
 			$buffer .= $chunk;
-			while ( false !== ( $pos = strpos( $buffer, "\r\n\r\n" ) ) ) {
+			while ( true ) {
+				$pos = strpos( $buffer, "\r\n\r\n" );
+				if ( false === $pos ) {
+					break;
+				}
 				$block  = substr( $buffer, 0, $pos );
 				$buffer = substr( $buffer, $pos + 4 );
 				if ( ! preg_match( '~^HTTP/1\.[01] 1\d\d\b~', $block ) ) {
@@ -232,17 +277,17 @@ final class WebConnection {
 		}
 		$host  = strtolower( $parts[2] );
 		$https = 'https' === strtolower( $parts[1] );
-		if ( ! filter_var( $host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME ) || ! preg_match( '/\.[a-z]{2,63}$/D', $host ) || ( $parts[3] && (int) $parts[3] !== ( $https ? 443 : 80 ) ) ) {
+		if ( ! function_exists( 'filter_var' ) || ! filter_var( $host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME ) || ! preg_match( '/\.[a-z]{2,63}$/D', $host ) || ( $parts[3] && ( $https ? 443 : 80 ) !== (int) $parts[3] ) ) {
 			return $out + array( 'error' => __( 'Unsupported public hostname or port.', 'site-internals' ) );
 		}
-		foreach ( array( 'gethostbynamel', 'stream_socket_client', 'stream_set_timeout', 'stream_context_create', 'stream_socket_enable_crypto', 'stream_get_meta_data', 'stream_context_get_options' ) as $fn ) {
+		foreach ( array( 'gethostbynamel', 'fwrite', 'fread', 'fclose', 'stream_socket_client', 'stream_set_timeout', 'stream_context_create', 'stream_socket_enable_crypto', 'stream_get_meta_data', 'stream_context_get_options' ) as $fn ) {
 			if ( ! function_exists( $fn ) ) {
 				return $out + array( 'error' => __( 'This host restricts network diagnostics.', 'site-internals' ) );
 			}
 		}
-		$start = microtime( true );
-		$end   = $start + 8;
-		$ips   = @gethostbynamel( $host . '.' );
+		$start      = microtime( true );
+		$end        = $start + 8;
+		$ips        = @gethostbynamel( $host . '.' );
 		$out['dns'] = ( microtime( true ) - $start ) * 1000;
 		if ( ! $ips || count( $ips ) > 64 || array_filter( $ips, array( self::class, 'public_address' ) ) !== $ips ) {
 			return $out + array( 'error' => __( 'A public IPv4 address could not be verified.', 'site-internals' ) );
@@ -253,7 +298,7 @@ final class WebConnection {
 		}
 		try {
 			$request = "GET {$parts[4]} HTTP/1.1\r\nHost: {$host}\r\nUser-Agent: Site-Internals/1\r\nAccept-Encoding: gzip, br, deflate\r\nConnection: close\r\n\r\n";
-			$sent = microtime( true );
+			$sent    = microtime( true );
 			if ( ! self::budget( $stream, $end ) || strlen( $request ) !== @fwrite( $stream, $request ) || ! self::response( $stream, $end, $start, $out ) ) {
 				return $out + array( 'error' => __( 'Response headers were incomplete, oversized or unavailable.', 'site-internals' ) );
 			}
@@ -267,7 +312,10 @@ final class WebConnection {
 			$offer = array();
 			$test  = self::connect( $ips[0], $host, true, $end, $offer, true );
 			if ( $test ) {
-				$protocols = array( 'h2' => 'HTTP/2 (h2)', 'http/1.1' => 'HTTP/1.1' );
+				$protocols         = array(
+					'h2'       => 'HTTP/2 (h2)',
+					'http/1.1' => 'HTTP/1.1',
+				);
 				$out['negotiated'] = $protocols[ $offer['alpn'] ?? '' ] ?? null;
 				fclose( $test );
 			}

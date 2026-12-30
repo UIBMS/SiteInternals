@@ -20,15 +20,15 @@ final class WebHistory {
 	/** Values are always scoped, even when the administrator changes the comparison. */
 	private static function labels(): array {
 		$labels = array(
-			'rate'         => __( 'Requests/s · server', 'site-internals' ),
-			'active'       => __( 'Connections · server', 'site-internals' ),
-			'busy'         => __( 'Busy workers · server', 'site-internals' ),
-			'requests'     => __( 'Requests · site 15 min', 'site-internals' ),
-			'p95_ms'       => __( 'P95 ms · site 15 min', 'site-internals' ),
-			'upstream_ms'  => __( 'Upstream mean ms · site 15 min', 'site-internals' ),
-			'hit_ratio'    => __( 'Cache hits % · site 15 min', 'site-internals' ),
-			'error_rate'   => __( '5xx % · site 15 min', 'site-internals' ),
-			'timeouts'     => __( 'Timeouts · site 15 min', 'site-internals' ),
+			'rate'        => __( 'Requests/s · server', 'site-internals' ),
+			'active'      => __( 'Connections · server', 'site-internals' ),
+			'busy'        => __( 'Busy workers · server', 'site-internals' ),
+			'requests'    => __( 'Requests · site 15 min', 'site-internals' ),
+			'p95_ms'      => __( 'P95 ms · site 15 min', 'site-internals' ),
+			'upstream_ms' => __( 'Upstream mean ms · site 15 min', 'site-internals' ),
+			'hit_ratio'   => __( 'Cache hits % · site 15 min', 'site-internals' ),
+			'error_rate'  => __( '5xx % · site 15 min', 'site-internals' ),
+			'timeouts'    => __( 'Timeouts · site 15 min', 'site-internals' ),
 		);
 		if ( ModuleAccess::allows( 'view', 'runtime' ) ) {
 			$labels['fpm_active'] = __( 'Active PHP-FPM workers · pool', 'site-internals' );
@@ -68,30 +68,31 @@ final class WebHistory {
 		require_once dirname( __DIR__ ) . '/Diagnostics/class-webserver.php';
 		try {
 			list( , $data ) = Collector::snapshot( true );
-			$values += array_intersect_key( $data, $labels );
+			$values        += array_intersect_key( $data, $labels );
 		} catch ( \Throwable $exception ) {
-			// Other layers can still provide observations.
+			// Do not retain partial results from the failed layer.
+			unset( $data );
 		}
 		if ( isset( $labels['fpm_active'] ) ) {
 			try {
 				require_once dirname( __DIR__ ) . '/Diagnostics/class-phpperformance.php';
-				$php = PhpPerformance::collect( false );
+				$php                  = PhpPerformance::collect( false );
 				$values['fpm_active'] = $php['active'] ?? null;
 				$values['fpm_queue']  = $php['queue'] ?? null;
 				$values['op_hits']    = $php['op_hits'] ?? null;
 			} catch ( \Throwable $exception ) {
-				// Optional host counters remain missing.
+				unset( $values['fpm_active'], $values['fpm_queue'], $values['op_hits'] );
 			}
 		}
 		if ( isset( $labels['db_ms'] ) ) {
 			try {
 				global $wpdb;
 				require_once dirname( __DIR__ ) . '/Diagnostics/class-databaseperformance.php';
-				$db = DatabasePerformance::collect( $wpdb );
+				$db                = DatabasePerformance::collect( $wpdb );
 				$values['db_ms']   = $db['latency_ms'] ?? null;
 				$values['threads'] = $db['status']['threads_running'] ?? null;
 			} catch ( \Throwable $exception ) {
-				// No fallback query or error text.
+				unset( $values['db_ms'], $values['threads'] );
 			}
 		}
 		$numbers = array();
@@ -140,7 +141,7 @@ final class WebHistory {
 						<label for="ws-series-<?php echo esc_attr( $position ); ?>"><?php echo esc_html( $label ); ?></label>
 						<select id="ws-series-<?php echo esc_attr( $position ); ?>" data-ws-metric>
 							<?php foreach ( $labels as $key => $name ) : ?>
-								<option value="<?php echo esc_attr( $key ); ?>" <?php if ( ( $position ? 'hit_ratio' : 'p95_ms' ) === $key ) { echo 'selected'; } ?>><?php echo esc_html( $name ); ?></option>
+								<option value="<?php echo esc_attr( $key ); ?>" <?php echo ( $position ? 'hit_ratio' : 'p95_ms' ) === $key ? 'selected' : ''; ?>><?php echo esc_html( $name ); ?></option>
 							<?php endforeach; ?>
 						</select>
 						<b data-ws-latest>—</b><div class="ws-bars" aria-hidden="true" hidden></div>

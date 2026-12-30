@@ -11,9 +11,22 @@ defined( 'ABSPATH' ) || exit;
 
 /** No host, port or filesystem input from HTTP requests. */
 final class WebStatus {
-	/** Fixed loopback paths or a deployment-provided status file. */
+	/**
+	 * Fixed loopback paths or a deployment-provided status file.
+	 *
+	 * @param string $family Detected web server family.
+	 * @param array  $notes  Availability messages keyed by source.
+	 */
 	public static function read( string $family, array &$notes ): string {
 		$notes['status'] = __( 'Status source unavailable', 'site-internals' );
+		if ( defined( 'UIBMS_WS_STATUS_FILE' ) || in_array( $family, array( 'litespeed', 'openlitespeed' ), true ) ) {
+			foreach ( array( 'filemtime', 'file_get_contents', 'is_file', 'realpath' ) as $required ) {
+				if ( ! function_exists( $required ) ) {
+					$notes['status'] = __( 'Local status reads restricted', 'site-internals' );
+					return '';
+				}
+			}
+		}
 		if ( defined( 'UIBMS_WS_STATUS_FILE' ) ) {
 			$file = UIBMS_WS_STATUS_FILE;
 			if ( WebLogs::local( $file ) && @filemtime( $file ) >= time() - 120 ) {
@@ -40,8 +53,8 @@ final class WebStatus {
 		}
 		$url = 'http://127.0.0.1:' . $port . $paths[ $family ];
 		// Literal loopback only. No user URL, proxy, redirects, cookies or credentials.
-		if ( defined( 'WP_PROXY_HOST' ) && WP_PROXY_HOST ) {
-			$notes['status'] = __( 'Local requests disabled with an HTTP proxy', 'site-internals' );
+		if ( ( defined( 'WP_PROXY_HOST' ) && WP_PROXY_HOST ) || ( defined( 'WP_HTTP_BLOCK_EXTERNAL' ) && WP_HTTP_BLOCK_EXTERNAL ) ) {
+			$notes['status'] = __( 'Local requests disabled by proxy or HTTP policy', 'site-internals' );
 			return '';
 		}
 		$response = wp_remote_get(
@@ -68,15 +81,19 @@ final class WebStatus {
 		return strlen( $raw ) <= 65536 && false === strpos( $raw, '<' ) ? $raw : '';
 	}
 
-	/** Read only worker-level counters. Omit tenant and application sections. */
+	/**
+	 * Read only worker-level counters. Omit tenant and application sections.
+	 *
+	 * @param array $notes Availability messages keyed by source.
+	 */
 	private static function reports( array &$notes ): string {
 		$base = '/dev/shm/lsws/status/.rtreport';
 		if ( ! @is_file( $base ) ) {
 			$base = '/tmp/lshttpd/.rtreport';
 		}
 		$notes['status'] = __( 'Worker reports missing, stale or restricted', 'site-internals' );
-		$sums = array();
-		$workers = 0;
+		$sums            = array();
+		$workers         = 0;
 		foreach ( range( 1, 33 ) as $worker ) {
 			$file = $base . ( 1 === $worker ? '' : '.' . $worker );
 			if ( ! @is_file( $file ) ) {
@@ -85,8 +102,8 @@ final class WebStatus {
 			if ( @realpath( $file ) !== $file || $worker > 32 || ! WebLogs::local( $file ) || @filemtime( $file ) < time() - 60 ) {
 				return '';
 			}
-			$raw = (string) @file_get_contents( $file, false, null, 0, 8192 );
-			$raw = preg_split( '/^(?:REQ_RATE \[[^\]]+\]|EXTAPP )/m', $raw, 2 )[0];
+			$raw    = (string) @file_get_contents( $file, false, null, 0, 8192 );
+			$raw    = preg_split( '/^[ \t]*(?:REQ_RATE[ \t]+\[[^\]]+\]|EXTAPP[ \t])/m', $raw, 2 )[0];
 			$record = array();
 			foreach ( array( 'PLAINCONN', 'SSLCONN', 'MAXCONN', 'BPS_IN', 'BPS_OUT', 'REQ_PROCESSING', 'TOT_REQS' ) as $key ) {
 				if ( preg_match( '/\b' . $key . ':[ \t]*(\d+)\b/', $raw, $matches ) ) {
@@ -97,7 +114,7 @@ final class WebStatus {
 				return '';
 			}
 			if ( ! $workers ) {
-				$sums = $record;
+				$sums   = $record;
 				$uptime = preg_match( '/^UPTIME: [^\r\n]{1,60}/m', $raw, $match ) ? $match[0] : '';
 			} else {
 				$sums = array_intersect_key( $sums, $record );
@@ -118,23 +135,39 @@ final class WebStatus {
 		return $text;
 	}
 
-	/** Keep only consecutive, near-minute counter deltas for this administrator. */
+	/**
+	 * Keep only consecutive, near-minute counter deltas for this administrator.
+	 *
+	 * @param string $family Detected web server family.
+	 * @param int    $count  Cumulative server request counter.
+	 */
 	public static function sample( string $family, int $count ): array {
-		$key = 'uibms_ws_' . get_current_user_id() . '_' . $family;
-		$last = get_transient( $key );
-		$now = time();
+		$key    = 'uibms_ws_' . get_current_user_id() . '_' . $family;
+		$last   = get_transient( $key );
+		$now    = time();
 		$series = array();
-		if ( is_array( $last ) && isset( $last['time'], $last['count'], $last['series'] ) && is_array( $last['series'] ) && $count >= $last['count'] ) {
+		if ( is_array( $last ) && isset( $last['time'], $last['count'], $last['series'] )
+			&& is_int( $last['time'] ) && is_int( $last['count'] ) && $last['count'] >= 0
+			&& is_array( $last['series'] ) && count( $last['series'] ) <= 12 && $count >= $last['count'] ) {
 			$elapsed = $now - $last['time'];
 			if ( $elapsed >= 0 && $elapsed < 59 ) {
-				return $last['series'];
+				// A second tab or quick restart has no new full minute to report.
+				return array();
 			}
 			if ( $elapsed >= 59 && $elapsed <= 65 ) {
-				$series = array_slice( $last['series'], -11 );
+				$series   = array_slice( $last['series'], -11 );
 				$series[] = (int) round( ( $count - $last['count'] ) * 60 / $elapsed );
 			}
 		}
-		set_transient( $key, array( 'time' => $now, 'count' => $count, 'series' => $series ), 900 );
+		set_transient(
+			$key,
+			array(
+				'time'   => $now,
+				'count'  => $count,
+				'series' => $series,
+			),
+			900
+		);
 		return $series;
 	}
 }

@@ -13,20 +13,33 @@ defined( 'ABSPATH' ) || exit;
 
 /** Read a bounded tail of known site logs on the Web Server page only. */
 final class WebLogs {
-	/** Only use local regular files. Reject stream wrappers and relative paths. */
+	/**
+	 * Only use local regular files. Reject stream wrappers and relative paths.
+	 *
+	 * @param mixed $path Local file path.
+	 */
 	public static function local( $path ): bool {
-		return is_string( $path ) && '' !== $path && false === strpos( $path, "\0" )
+		return function_exists( 'is_link' ) && function_exists( 'is_file' ) && function_exists( 'is_readable' )
+			&& is_string( $path ) && '' !== $path && false === strpos( $path, "\0" )
 			&& ( '/' === $path[0] || preg_match( '~^[A-Za-z]:[\\\\/]~', $path ) )
 			&& ! preg_match( '~^[/\\\\]{2}~', $path ) && ! @is_link( $path ) && @is_file( $path ) && @is_readable( $path );
 	}
 
 	/** Discover only an exact site name in a protected hosting log directory. */
 	private static function paths(): array {
-		$paths = array( 'access' => array(), 'error' => array() );
+		$paths = array(
+			'access' => array(),
+			'error'  => array(),
+		);
 		foreach ( array( 'access', 'error' ) as $type ) {
 			$key = 'UIBMS_WS_' . strtoupper( $type ) . '_LOG';
 			if ( defined( $key ) ) {
 				$paths[ $type ][] = constant( $key );
+			}
+		}
+		foreach ( array( 'realpath', 'fileowner', 'filegroup', 'fileperms' ) as $required ) {
+			if ( ! function_exists( $required ) ) {
+				return $paths;
 			}
 		}
 		$root = RequestInput::server( 'DOCUMENT_ROOT', '' );
@@ -49,7 +62,8 @@ final class WebLogs {
 			return $paths;
 		}
 		foreach ( array( '/var/log/virtualmin', '/usr/local/apache/domlogs', '/var/www/vhosts/system/' . $host . '/logs' ) as $base ) {
-			if ( @realpath( $base ) !== $base || 0 !== @fileowner( $base ) || ( @fileperms( $base ) & 0022 ) ) {
+			$mode = @fileperms( $base );
+			if ( false === $mode || @realpath( $base ) !== $base || 0 !== @fileowner( $base ) || ( $mode & 0022 ) ) {
 				continue;
 			}
 			$names = array(
@@ -57,7 +71,10 @@ final class WebLogs {
 				'error'  => array( $host . '_error_log' ),
 			);
 			if ( 0 === strpos( $base, '/var/www/vhosts/' ) ) {
-				$names = array( 'access' => array( 'access_ssl_log' ), 'error' => array( 'error_log' ) );
+				$names = array(
+					'access' => array( 'access_ssl_log' ),
+					'error'  => array( 'error_log' ),
+				);
 			}
 			foreach ( $names as $type => $files ) {
 				foreach ( $files as $file ) {
@@ -74,27 +91,48 @@ final class WebLogs {
 		return $paths;
 	}
 
-	/** Read backwards by bounded blocks, preserving complete lines across rename rotation. */
+	/**
+	 * Read backwards by bounded blocks, preserving complete lines across rename rotation.
+	 *
+	 * @param string $path  Local file path.
+	 * @param int    $limit Maximum bytes across both files.
+	 */
 	private static function lines( string $path, int $limit ): array {
 		$text = '';
 		$cut  = false;
 		foreach ( array( $path, $path . '.1' ) as $file ) {
-			if ( ! self::local( $file ) || @filegroup( $file ) !== @filegroup( $path ) ) {
+			if ( ! self::local( $file ) ) {
+				if ( $file === $path || @is_file( $file ) || @is_link( $file ) ) {
+					$cut = true;
+				}
+				break;
+			}
+			if ( $file !== $path && ( ! function_exists( 'filegroup' ) || false === @filegroup( $path ) || @filegroup( $file ) !== @filegroup( $path ) ) ) {
+				$cut = true;
 				break;
 			}
 			$size = @filesize( $file );
+			if ( false === $size || $size < 0 ) {
+				$cut = true;
+				break;
+			}
 			if ( ! $size ) {
 				continue;
 			}
 			$offset = max( 0, $size - $limit );
-			$chunk  = @file_get_contents( $file, false, null, $offset, $limit );
-			if ( false === $chunk ) {
-				break;
+			// Snapshot only the known bytes. Do not mix two files if rotation occurs during a read.
+			$length = $size - $offset;
+			$inode  = function_exists( 'fileinode' ) ? @fileinode( $file ) : false;
+			$chunk  = @file_get_contents( $file, false, null, $offset, $length );
+			clearstatcache( true, $file );
+			if ( false === $chunk || strlen( $chunk ) !== $length || ! self::local( $file )
+				|| ( false !== $inode && @fileinode( $file ) !== $inode ) ) {
+				return array( '', true );
 			}
 			$limit -= strlen( $chunk );
 			if ( $offset ) {
-				$cut = true;
-				$pos = strpos( $chunk, "\n" );
+				$cut   = true;
+				$pos   = strpos( $chunk, "\n" );
 				$chunk = false === $pos ? '' : substr( $chunk, $pos + 1 );
 			}
 			$end = strrpos( $chunk, "\n" );
@@ -109,7 +147,12 @@ final class WebLogs {
 		return array( $text, $cut );
 	}
 
-	/** JSON, common/combined and IIS W3C with an explicit field header. */
+	/**
+	 * JSON, common/combined and IIS W3C with an explicit field header.
+	 *
+	 * @param string $line   Single complete log record.
+	 * @param array  $fields Field order from the W3C header.
+	 */
 	private static function record( string $line, array $fields ): ?array {
 		if ( '{' === $line[0] ) {
 			$v = json_decode( $line, true, 6 );
@@ -120,26 +163,29 @@ final class WebLogs {
 			if ( ! is_string( $date ) || ! preg_match( '~^(?:\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)|\d\d/[A-Za-z]{3}/\d{4}:\d\d:\d\d:\d\d [+-]\d{4})$~D', $date ) ) {
 				return null;
 			}
-			$time = strtotime( $date );
-			$status = $v['status'] ?? null;
-			$bytes = $v['body_bytes_sent'] ?? $v['bytes_sent'] ?? null;
+			$time     = strtotime( $date );
+			$status   = $v['status'] ?? null;
+			$bytes    = $v['body_bytes_sent'] ?? $v['bytes_sent'] ?? null;
 			$duration = $v['request_time'] ?? null;
 			$upstream = $v['upstream_status'] ?? null;
 			$up_time  = $v['upstream_time'] ?? $v['upstream_response_time'] ?? null;
-			$cache = $v['cache_status'] ?? $v['upstream_cache_status'] ?? '';
+			$cache    = $v['cache_status'] ?? $v['upstream_cache_status'] ?? '';
 		} elseif ( preg_match( '~^\S+ \S+ \S+ \[([0-9]{2}/[A-Za-z]{3}/[0-9]{4}:[0-9:]{8} [+-][0-9]{4})\] ".*?" ([1-5][0-9]{2}) (\d+|-)(?: |$)~D', $line, $m ) ) {
-			$time = strtotime( $m[1] );
+			$time   = strtotime( $m[1] );
 			$status = $m[2];
-			$bytes = '-' === $m[3] ? 0 : $m[3];
+			$bytes  = '-' === $m[3] ? 0 : $m[3];
 		} elseif ( $fields ) {
-			$cols = explode( ' ', $line );
+			$cols = preg_split( '/[ \t]+/', $line, 129 );
 			if ( count( $cols ) !== count( $fields ) ) {
 				return null;
 			}
 			$v = array_combine( $fields, $cols );
-			$time = strtotime( ( $v['date'] ?? '' ) . ' ' . ( $v['time'] ?? '' ) . ' UTC' );
-			$status = $v['sc-status'] ?? null;
-			$bytes = $v['sc-bytes'] ?? null;
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $v['date'] ?? '' ) || ! preg_match( '/^\d{2}:\d{2}:\d{2}$/D', $v['time'] ?? '' ) ) {
+				return null;
+			}
+			$time     = strtotime( $v['date'] . ' ' . $v['time'] . ' UTC' );
+			$status   = $v['sc-status'] ?? null;
+			$bytes    = $v['sc-bytes'] ?? null;
 			$duration = is_numeric( $v['time-taken'] ?? null ) ? $v['time-taken'] / 1000 : null;
 		} else {
 			return null;
@@ -150,24 +196,45 @@ final class WebLogs {
 		return array( $time, (int) $status, $bytes, $duration ?? null, $cache ?? '', $upstream ?? null, $up_time ?? null );
 	}
 
-	/** Aggregate only the current 15-minute window. Return no estimates for truncated windows. */
+	/**
+	 * Aggregate only the current 15-minute window. Return no estimates for truncated windows.
+	 *
+	 * @param string $text Bounded log buffer.
+	 * @param int    $now  End of the observation window as a Unix timestamp.
+	 * @param bool   $cut  Whether older bytes were omitted.
+	 */
 	public static function access( string $text, int $now, bool $cut ): array {
-		$stats = array_fill_keys( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes' ), 0 );
-		$times = array();
-		$fields = array();
-		$known = array( 'HIT' => 'hits', 'MISS' => 'misses', 'BYPASS' => 'bypass', 'EXPIRED' => 'expired', 'STALE' => 'stale', 'REVALIDATED' => 'revalidated', 'UPDATING' => 'updating' );
-		$cache = array_fill_keys( array_values( $known ), 0 );
-		$backend = array( 'upstream_requests' => 0, 'upstream_5xx' => 0, 'multiple_attempts' => 0 );
+		$stats    = array_fill_keys( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes' ), 0 );
+		$times    = array();
+		$fields   = array();
+		$known    = array(
+			'HIT'         => 'hits',
+			'MISS'        => 'misses',
+			'BYPASS'      => 'bypass',
+			'EXPIRED'     => 'expired',
+			'STALE'       => 'stale',
+			'REVALIDATED' => 'revalidated',
+			'UPDATING'    => 'updating',
+		);
+		$cache    = array_fill_keys( array_values( $known ), 0 );
+		$backend  = array(
+			'upstream_requests' => 0,
+			'upstream_5xx'      => 0,
+			'multiple_attempts' => 0,
+		);
 		$up_count = 0;
 		$up_total = 0.0;
-		$seen = false;
-		$lines = 0;
+		$seen     = false;
+		$lines    = 0;
 		foreach ( self::records( $text ) as $line ) {
-			if ( ++$lines > 30000 ) {
+			if ( ++$lines > 30000 || strlen( $line ) > 65536 ) {
 				return array();
 			}
 			if ( 0 === strpos( $line, '#Fields: ' ) ) {
-				$fields = explode( ' ', substr( $line, 9 ) );
+				$fields = preg_split( '/[ \t]+/', trim( substr( $line, 9 ) ), 129 );
+				if ( count( $fields ) > 128 || count( $fields ) !== count( array_unique( $fields ) ) ) {
+					return array();
+				}
 				if ( array_diff( array( 'date', 'time', 'sc-status' ), $fields ) ) {
 					return array();
 				}
@@ -228,44 +295,64 @@ final class WebLogs {
 		$n = count( $times );
 		if ( $n && $n === $stats['requests'] ) {
 			sort( $times, SORT_NUMERIC );
-			$stats['mean_ms'] = round( array_sum( $times ) / $n, 2 );
+			$stats['mean_ms']   = round( array_sum( $times ) / $n, 2 );
 			$stats['median_ms'] = round( ( $times[ intdiv( $n - 1, 2 ) ] + $times[ intdiv( $n, 2 ) ] ) / 2, 2 );
-			$stats['p95_ms'] = round( $times[ (int) ceil( $n * .95 ) - 1 ], 2 );
-			$stats['p99_ms'] = round( $times[ (int) ceil( $n * .99 ) - 1 ], 2 );
-			$stats['slow'] = count( array_filter( $times, static function ( $ms ) { return $ms > 1000; } ) );
+			$stats['p95_ms']    = round( $times[ (int) ceil( $n * .95 ) - 1 ], 2 );
+			$stats['p99_ms']    = round( $times[ (int) ceil( $n * .99 ) - 1 ], 2 );
+			$stats['slow']      = 0;
+			foreach ( $times as $ms ) {
+				if ( $ms > 1000 ) {
+					++$stats['slow'];
+				}
+			}
 		}
 		if ( $backend['upstream_requests'] ) {
 			$stats += $backend;
 		}
 		if ( $up_count ) {
 			$stats['upstream_timed'] = $up_count;
-			$stats['upstream_ms'] = round( $up_total / $up_count, 2 );
+			$stats['upstream_ms']    = round( $up_total / $up_count, 2 );
 		}
 		return array_sum( $cache ) ? $stats + $cache : $stats;
 	}
 
-	/** Limit memory even on malformed files with many short records. */
+	/**
+	 * Limit memory even on malformed files with many short records.
+	 *
+	 * @param string $text Bounded log buffer.
+	 */
 	private static function records( string $text ): \Generator {
-		$pos = 0;
-		while ( false !== ( $end = strpos( $text, "\n", $pos ) ) ) {
+		$pos  = 0;
+		$size = strlen( $text );
+		while ( $pos < $size ) {
+			$end = strpos( $text, "\n", $pos );
+			if ( false === $end ) {
+				break;
+			}
 			$line = trim( substr( $text, $pos, $end - $pos ) );
-			$pos = $end + 1;
+			$pos  = $end + 1;
 			if ( '' !== $line ) {
 				yield $line;
 			}
 		}
 	}
 
-	/** Count timestamped error entries without returning messages or identifiers. */
+	/**
+	 * Count timestamped error entries without returning messages or identifiers.
+	 *
+	 * @param string $text Bounded log buffer.
+	 * @param int    $now  End of the observation window as a Unix timestamp.
+	 * @param bool   $cut  Whether older bytes were omitted.
+	 */
 	public static function errors( string $text, int $now, bool $cut ): array {
-		$out = array_fill_keys( array( 'critical', 'errors', 'warnings', 'permission', 'timeouts', 'upstream_errors', 'upstream_timeouts', 'refused', 'resets', 'invalid_headers' ), 0 );
+		$out  = array_fill_keys( array( 'critical', 'errors', 'warnings', 'permission', 'timeouts', 'upstream_errors', 'upstream_timeouts', 'refused', 'resets', 'invalid_headers' ), 0 );
 		$seen = false;
 		$zone = new \DateTimeZone( defined( 'UIBMS_WS_LOG_TIMEZONE' ) ? UIBMS_WS_LOG_TIMEZONE : 'UTC' );
 		foreach ( self::records( $text ) as $line ) {
 			if ( ! preg_match( '~^\[?([0-9]{4}[-/][0-9]{2}[-/][0-9]{2} [0-9:]{8}|[A-Za-z]{3} [A-Za-z]{3} +\d+ [0-9:]{8}(?:\.\d+)? \d{4})(?:\.\d+)?\]? +\[(?:[\w-]+:)?(\w+)\]~', $line, $m ) ) {
 				continue;
 			}
-			$ts = ( new \DateTimeImmutable( $m[1], $zone ) )->getTimestamp();
+			$ts   = ( new \DateTimeImmutable( $m[1], $zone ) )->getTimestamp();
 			$seen = $seen || $ts <= $now;
 			if ( $ts <= $now - 900 ) {
 				$cut = false;
@@ -309,12 +396,21 @@ final class WebLogs {
 		return $seen && ! $cut ? $out : array();
 	}
 
-	/** Pick one source per type. Do not double-count mirrored access logs. */
+	/**
+	 * Pick one source per type. Do not double-count mirrored access logs.
+	 *
+	 * @param array $notes Availability messages keyed by source.
+	 */
 	public static function read( array &$notes ): array {
 		if ( is_multisite() ) {
 			return array();
 		}
 		$site = array();
+		if ( ! function_exists( 'filesize' ) || ! function_exists( 'file_get_contents' ) || ! function_exists( 'clearstatcache' ) ) {
+			$notes['access'] = __( 'Local file reads restricted', 'site-internals' );
+			$notes['error']  = $notes['access'];
+			return $site;
+		}
 		foreach ( self::paths() as $type => $candidates ) {
 			if ( ! $candidates ) {
 				$notes[ $type ] = __( 'No verified readable site log', 'site-internals' );
@@ -326,7 +422,7 @@ final class WebLogs {
 				}
 				try {
 					list( $text, $cut ) = self::lines( $path, 'access' === $type ? 4194304 : 524288 );
-					$result = self::$type( $text, time(), $cut );
+					$result             = self::$type( $text, time(), $cut );
 				} catch ( \Throwable $exception ) {
 					$result = array();
 				}
