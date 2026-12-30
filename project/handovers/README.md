@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-30 | v0.0.244 | [Core Optimization runtime and exclusions](OPT-0.0.244.md) |
 | 2026-12-30 | v0.0.242 | [Core Optimization scope pickers](OPT-0.0.242.md) |
 | 2026-12-30 | v0.0.241 | [WSI-14 runtime validation](WSI-0.0.241.md) |
 | 2026-12-30 | v0.0.240 | [Web Server standards and security input validation](WSI-0.0.240.md) |
