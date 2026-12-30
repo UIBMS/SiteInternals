@@ -169,8 +169,7 @@ public static function render(): void {
 				if ( $new !== $prefs ) {
 					$record = $new;
 					if ( ! $infra ) {
-						$stored = get_user_option( self::KEY );
-						$record = array_replace( is_array( $stored ) ? $stored : array(), $display );
+						$record = array_replace( MonitoringPreferences::stored(), $display );
 					}
 					update_user_option( get_current_user_id(), self::KEY, $record, false );
 				}

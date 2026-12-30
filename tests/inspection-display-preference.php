@@ -10,6 +10,8 @@ function get_current_user_id(){return 42;}
 function get_current_blog_id(){return 1;}
 function get_option($key,$default=false){return $default;}
 function selected($selected,$current=true,$display=true){$out=(string)$selected===(string)$current?" selected='selected'":"";if($display) echo $out;return $out;}
+$wpdb=new class {public $prefix='wp_2_';public function get_blog_prefix(){return $this->prefix;}};
+function get_user_meta($user,$key,$single){check($user===42&&$key==='wp_2_wpi_infrastructure_preferences'&&$single,'Current site only');return $GLOBALS['stored'];}
 function get_user_option($key){check($key==='wpi_infrastructure_preferences','Existing option');return $GLOBALS['stored'];}
 function update_user_option($user,$key,$record,$global){check($user===42&&$key==='wpi_infrastructure_preferences'&&$global===false,'Personal site-scoped write');$GLOBALS['stored']=$record;++$GLOBALS['writes'];return true;}
 function wp_json_encode($v,$flags=0,$depth=512){return json_encode($v,$flags,$depth);}

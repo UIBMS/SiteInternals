@@ -16,6 +16,8 @@ function esc_url($s){return esc_html($s);}
 function wp_nonce_field($action,$name,$referer){expect((($action==='wpi_infra_snapshot'&&$name==='wpi_infra_nonce')||($action==='wpi_infrastructure_settings'&&$name==='wpi_settings_nonce'))&&!$referer,'Scoped nonce field');echo '<input name="'.esc_html($name).'" value="fixture" type="hidden">';}
 function check_admin_referer($action,$name){if(!$GLOBALS['nonceValid'])throw new RuntimeException('Invalid fixture nonce');}
 function get_current_user_id(){return 42;}
+$wpdb=new class {public $prefix='wp_2_';public function get_blog_prefix(){return $this->prefix;}};
+function get_user_meta($user,$key,$single){expect($user===42&&$key==='wp_2_wpi_infrastructure_preferences'&&$single,'Current site only');return $GLOBALS['prefs'];}
 function get_user_option($key){expect($key==='wpi_infrastructure_preferences','Only dedicated user option');return $GLOBALS['prefs'];}
 function update_user_option($user,$key,$value,$global){expect($user===42&&$key==='wpi_infrastructure_preferences'&&$global===false,'Only current site-specific user option');$GLOBALS['prefs']=$value;++$GLOBALS['writes'];return true;}
 class JsonResponse extends RuntimeException { public $data;public $success;public function __construct($success,$data,$code){parent::__construct('JSON',$code);$this->success=$success;$this->data=$data;} }
