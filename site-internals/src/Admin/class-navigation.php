@@ -64,7 +64,7 @@ final class Navigation {
 			return ( $post['wpi_info_action'] ?? null ) === 'refresh';
 		}
 		if ( 'web_server' === $view ) {
-			return in_array( $post['wpi_ws_action'] ?? null, array( 'sample', 'connection' ), true );
+			return in_array( $post['wpi_ws_action'] ?? null, array( 'sample', 'connection', 'observe' ), true );
 		}
 		if ( 'infrastructure' === $view ) {
 			return in_array( $post['wpi_infra_action'] ?? null, array( 'refresh', 'storage' ), true );
@@ -103,6 +103,11 @@ final class Navigation {
 		}
 		require_once __DIR__ . '/class-moduleaccess.php';
 		ModuleAccess::screen();
+		if ( 'web_server' === $view && 'POST' === $method && 'observe' === RequestInput::post( 'wpi_ws_action' ) ) {
+			require_once __DIR__ . '/class-webhistory.php';
+			WebHistory::observe();
+			return;
+		}
 		if ( 'web_server' === $view && 'POST' === $method && 'connection' === RequestInput::post( 'wpi_ws_action' ) ) {
 			require_once __DIR__ . '/class-webserver.php';
 			WebServer::connection();

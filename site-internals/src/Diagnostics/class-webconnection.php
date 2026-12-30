@@ -100,6 +100,48 @@ final class WebConnection {
 		}
 	}
 
+	/** Convert cache header hints to fixed labels. Never return host IDs, keys or raw detail. */
+	private static function cache_evidence( array $headers, array &$out ): void {
+		$signals = array(
+			'x-litespeed-cache'  => 'ls_cache',
+			'x-fastcgi-cache'    => 'fastcgi',
+			'x-fastcgi-cache-status' => 'fastcgi',
+			'x-proxy-cache'      => 'proxy_cache',
+			'x-cache'            => 'shared_cache',
+			'cf-cache-status'    => 'edge_cache',
+		);
+		foreach ( $signals as $name => $key ) {
+			$states = array();
+			foreach ( $headers[ $name ] ?? array() as $value ) {
+				foreach ( explode( ',', $value ) as $item ) {
+					if ( preg_match( '/^\s*(HIT|MISS|BYPASS|EXPIRED|STALE|UPDATING|REVALIDATED|DYNAMIC|PASS|UNCACHEABLE)(?:\s|$)/i', $item, $match ) ) {
+						$states[] = strtoupper( $match[1] );
+					}
+				}
+			}
+			if ( $states ) {
+				$out[ $key ] = implode( ' / ', array_unique( array_slice( $states, 0, 4 ) ) );
+			}
+		}
+		if ( isset( $headers['x-varnish'] ) || preg_match( '/\bvarnish\b/i', implode( ',', $headers['via'] ?? array() ) ) ) {
+			$out['varnish'] = __( 'Varnish header observed', 'site-internals' );
+		}
+		if ( isset( $headers['x-cache-detail'] ) && preg_match( '/\b(?:cache hit|cache miss|cached entity|cacheable|revalidation|mod_cache)\b/i', implode( ',', $headers['x-cache-detail'] ) ) ) {
+			$out['apache_cache'] = __( 'Compatible header observed', 'site-internals' );
+		}
+		if ( preg_match( '/^\d{1,12}$/D', $headers['age'][0] ?? '', $match ) ) {
+			$out['age'] = $match[0] . ' s';
+		}
+		foreach ( $headers['cache-status'] ?? array() as $value ) {
+			if ( preg_match( '/;\s*hit\s*(?=;|,|$)/i', $value ) ) {
+				$out['standard_hit'] = __( 'HIT reported', 'site-internals' );
+			}
+			if ( preg_match( '/;\s*fwd=(miss|uri-miss|vary-miss|bypass|stale|request|method|partial)\s*(?=;|,|$)/i', $value, $match ) ) {
+				$out['forward'] = strtoupper( $match[1] );
+			}
+		}
+	}
+
 	/** Report allowlisted response metadata only. Never return Location or cookies. */
 	private static function headers( string $block, array &$out ): bool {
 		$lines = explode( "\r\n", $block );
@@ -113,11 +155,12 @@ final class WebConnection {
 			if ( false !== strpos( $line, ':' ) ) {
 				list( $key, $value ) = explode( ':', $line, 2 );
 				$key = strtolower( $key );
-				if ( in_array( $key, array( 'content-encoding', 'content-length', 'content-type', 'location', 'alt-svc', 'strict-transport-security', 'cache-control' ), true ) ) {
+				if ( in_array( $key, array( 'content-encoding', 'content-length', 'content-type', 'location', 'alt-svc', 'strict-transport-security', 'cache-control', 'x-cache', 'x-litespeed-cache', 'x-fastcgi-cache', 'x-fastcgi-cache-status', 'x-proxy-cache', 'x-cache-detail', 'x-varnish', 'via', 'age', 'cf-cache-status', 'cache-status' ), true ) ) {
 					$headers[ $key ][] = trim( $value );
 				}
 			}
 		}
+		self::cache_evidence( $headers, $out );
 		$redirect = in_array( $out['status'], array( 301, 302, 303, 307, 308 ), true );
 		$out['redirect'] = $redirect ? ( ! empty( $headers['location'][0] ) ? __( 'Redirect received · stopped', 'site-internals' ) : __( 'Missing Location', 'site-internals' ) ) : __( 'No redirect', 'site-internals' );
 		$encoding = implode( ', ', $headers['content-encoding'] ?? array( 'identity' ) );

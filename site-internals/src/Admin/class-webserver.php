@@ -225,6 +225,35 @@ final class WebServer {
 				array( __( 'Timeout events', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['timeouts'] ?? null ),
 			),
 		);
+		$views[6][2][] = array(
+			__( 'Cache freshness', 'site-internals' ),
+			array(
+				array( __( 'Expired', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['expired'] ?? null ),
+				array( __( 'Served stale', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['stale'] ?? null ),
+				array( __( 'Updating', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['updating'] ?? null ),
+				array( __( 'Revalidated', 'site-internals' ), __( 'Site cache log', 'site-internals' ), $data['revalidated'] ?? null ),
+			),
+		);
+		$views[6][2][] = array(
+			__( 'Upstream responses', 'site-internals' ),
+			array(
+				array( __( 'Requests with upstream status', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['upstream_requests'] ?? null ),
+				array( __( 'Final upstream 5xx', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['upstream_5xx'] ?? null ),
+				array( __( 'Multiple upstream attempts', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['multiple_attempts'] ?? null ),
+				array( __( 'Mean upstream duration', 'site-internals' ), __( 'Site access log', 'site-internals' ), isset( $data['upstream_ms'] ) ? $data['upstream_ms'] . ' ms' : null ),
+				array( __( 'Single durations counted', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['upstream_timed'] ?? null ),
+			),
+		);
+		$views[6][2][] = array(
+			__( 'Failure details', 'site-internals' ),
+			array(
+				array( __( 'Upstream events', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['upstream_errors'] ?? null ),
+				array( __( 'Upstream timeouts', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['upstream_timeouts'] ?? null ),
+				array( __( 'Connections refused', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['refused'] ?? null ),
+				array( __( 'Reset or closed early', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['resets'] ?? null ),
+				array( __( 'Invalid or oversized headers', 'site-internals' ), __( 'Site error log', 'site-internals' ), $data['invalid_headers'] ?? null ),
+			),
+		);
 		if ( ! in_array( $family, array( 'apache', 'unknown', 'mixed' ), true ) ) {
 			$views[1][2][0][1] = array_values( array_filter( $views[1][2][0][1], static function ( $row ) {
 				return ! in_array( $row[1], array( 'SERVER_ADMIN', 'SERVER_SIGNATURE' ), true ) || null !== $row[2];
@@ -409,6 +438,22 @@ final class WebServer {
 				),
 			),
 			array(
+				__( 'Cache evidence', 'site-internals' ),
+				__( 'Public response · header hint', 'site-internals' ),
+				array(
+					'edge_cache'   => __( 'Cloudflare edge', 'site-internals' ),
+					'ls_cache'     => __( 'LiteSpeed Cache', 'site-internals' ),
+					'fastcgi'      => __( 'FastCGI cache header', 'site-internals' ),
+					'apache_cache' => __( 'Apache mod_cache hint', 'site-internals' ),
+					'varnish'      => __( 'Varnish', 'site-internals' ),
+					'proxy_cache'  => __( 'Proxy cache', 'site-internals' ),
+					'shared_cache' => __( 'X-Cache · layer unknown', 'site-internals' ),
+					'standard_hit' => __( 'Cache-Status hit', 'site-internals' ),
+					'forward'      => __( 'Cache-Status forwarding', 'site-internals' ),
+					'age'          => __( 'Response age', 'site-internals' ),
+				),
+			),
+			array(
 				__( 'Response headers', 'site-internals' ),
 				__( 'First response', 'site-internals' ),
 				array(
@@ -443,7 +488,7 @@ final class WebServer {
 			}
 			echo 0 === $index ? '<details class="entry" open>' : '<details class="entry">';
 			echo '<summary>';
-			self::icon( array( 4, 5, 3, 1 )[ $index ] );
+			self::icon( array( 4, 5, 3, 0, 1 )[ $index ] );
 			echo esc_html( $title ) . '<span class="ws-chips">';
 			foreach ( array_slice( 0 === $index && isset( $rows['ttfb'] ) ? array( $rows['ttfb'] ) : $rows, 0, 2 ) as $row ) {
 				echo '<em>' . esc_html( $row[0] . ' · ' . $row[2] ) . '</em>';
@@ -499,6 +544,9 @@ final class WebServer {
 		$views[] = array( __( 'Public connection', 'site-internals' ), __( 'HTTP, TLS and timing', 'site-internals' ), array() );
 		$icons[] = 5;
 		$hints[] = __( 'On demand', 'site-internals' );
+		$views[] = array( __( 'Performance history', 'site-internals' ), __( 'Compare server layers', 'site-internals' ), array() );
+		$icons[] = 4;
+		$hints[] = __( 'Session', 'site-internals' );
 		?>
 		<section id="wpi-web-server">
 			<div class="box ws-bar hero">
@@ -512,6 +560,7 @@ final class WebServer {
 							<button type="submit"><?php esc_html_e( 'Server Compatibility', 'site-internals' ); ?></button>
 						</form>
 					<?php endif; ?>
+					<button type="button" class="ws-primary" data-ws-stop-history hidden><?php esc_html_e( 'Stop comparison', 'site-internals' ); ?></button>
 					<?php if ( $can_sample ) : ?>
 						<button type="button" data-ws-sample="<?php echo esc_attr( wp_create_nonce( 'wpi_ws_sample' ) ); ?>" data-start="<?php esc_attr_e( 'Monitor server', 'site-internals' ); ?>" data-stop="<?php esc_attr_e( 'Stop monitoring', 'site-internals' ); ?>" data-confirm="<?php esc_attr_e( 'Only continue if authorized to see server-wide counters across all sites. Sample local status every minute while this page is visible? Counts expire after 15 minutes.', 'site-internals' ); ?>" data-error="<?php esc_attr_e( 'Refresh failed. Monitoring stopped.', 'site-internals' ); ?>"><?php esc_html_e( 'Monitor server', 'site-internals' ); ?></button>
 					<?php endif; ?>
@@ -520,7 +569,7 @@ final class WebServer {
 			<div class="ws-snapshot" data-failed="<?php echo esc_attr( $sample && isset( $notes['status'] ) ? '1' : '0' ); ?>">
 			<div class="ws-bar note" role="status"><?php echo esc_html( $sample ? ( $notes['status'] ?? __( 'Server sample received', 'site-internals' ) ) : __( 'On-demand diagnostics', 'site-internals' ) ); ?> · <?php echo esc_html( gmdate( 'H:i:s' ) . ' UTC' ); ?></div>
 			<div class="workspace">
-				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '8 VIEWS', 'site-internals' ); ?></span></div>
+				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '9 VIEWS', 'site-internals' ); ?></span></div>
 					<?php foreach ( $views as $id => $view ) : ?>
 						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php if ( ! $id ) { echo 'aria-current="page"'; } ?>>
 							<?php self::icon( $icons[ $id ] ); ?>
@@ -534,6 +583,11 @@ final class WebServer {
 					<?php endforeach; ?>
 				</select>
 				<?php foreach ( $views as $id => $view ) :
+					if ( 8 === $id ) {
+						require_once __DIR__ . '/class-webhistory.php';
+						WebHistory::pane();
+						continue;
+					}
 					if ( 7 === $id ) {
 						self::connection_pane( $data );
 						continue;
@@ -549,6 +603,19 @@ final class WebServer {
 					<div class="ws-pane" data-ws-pane="<?php echo esc_attr( $id ); ?>" <?php if ( $id ) { echo 'hidden'; } ?>>
 						<div class="box ws-bar pane"><div class="ws-title"><?php self::icon( $icons[ $id ] ); ?><div><h3><?php echo esc_html( $view[0] ); ?></h3><small><?php echo esc_html( $view[1] . ' · ' . $counts[ $id ] . ' ' . __( 'readings available', 'site-internals' ) ); ?></small></div></div><em><?php echo esc_html( $scope ); ?></em></div>
 						<?php
+						if ( 6 === $id ) {
+							?>
+							<div class="box ws-bar pane ws-check">
+								<div><b><?php esc_html_e( 'WordPress object cache', 'site-internals' ); ?></b>
+								<em><?php echo esc_html( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ? __( 'External cache in use', 'site-internals' ) : __( 'Default or unreported', 'site-internals' ) ); ?></em>
+								<small><?php esc_html_e( 'Object caching is separate from HTTP page caching.', 'site-internals' ); ?></small>
+								<?php if ( array_intersect( array( 'mod_cache', 'cache_module', 'mod_cache_disk', 'mod_cache_socache' ), $modules ) ) : ?>
+									<em><?php esc_html_e( 'Apache cache module loaded · use unverified', 'site-internals' ); ?></em>
+								<?php endif; ?></div>
+								<button type="button" data-ws-go="7"><?php esc_html_e( 'Check public cache headers →', 'site-internals' ); ?></button>
+							</div>
+							<?php
+						}
 						self::cards( array_slice( $shown, 0, 4 ), true );
 						$panels = array();
 						$hidden = array();
@@ -625,6 +692,8 @@ final class WebServer {
 						?>
 						<div class="ws-flex note"><?php self::icon( 3 ); ?><?php if ( 3 === $id || 4 === $id ) {
 							esc_html_e( 'Server-wide readings may include other sites. Rates need consecutive minute samples.', 'site-internals' );
+						} elseif ( 6 === $id ) {
+							esc_html_e( 'Site log counts cover the last 15 minutes. Error groups can overlap. A public response may come from a different cache layer.', 'site-internals' );
 						} elseif ( $id >= 5 ) {
 							esc_html_e( 'Only site-specific log aggregates are shown. Missing values are not zero.', 'site-internals' );
 						} else {
