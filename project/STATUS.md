@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Development build v0.0.240 on main.** [Web Server standards and security input validation](handovers/WSI-0.0.240.md) resolves the 43 WPCS warnings and five bundled Plugin Check errors from the six Web Server files. [WSI-14 local validation and repairs](handovers/WSI-0.0.239.md) covers restricted hosting, sampling, rotation and navigation. [WSI-10 through WSI-13](handovers/WSI-0.0.238.md) adds cache and upstream evidence, error groups and session comparisons. [WSI-07–09](handovers/WSI-0.0.237.md) adds on-demand public connection checks under Infrastructure → Web Server. [Server Compatibility](handovers/WSI-0.0.236.md) is available under Infrastructure → Web Server. WordPress Security shows recent observations beside the affected controls. See [v0.0.235](handovers/WSI-0.0.235.md) for native data sources. The last owner-tested baseline remains [v0.0.233](handovers/SRV-0.0.233.md).
+**Stable baseline [v0.0.242](https://github.com/UIBMS/SiteInternals/tree/v0.0.242) on main.** The owner confirmed both installations. See the [Core Optimization handover](handovers/OPT-0.0.242.md).
 
 Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-2026-12-28.md) for outstanding findings and earlier validation results.
 
@@ -16,7 +16,7 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**WSI-14 acceptance remains open.** See [v0.0.240 local checks](handovers/WSI-0.0.240.md) and the [v0.0.239 evidence and remaining checks](handovers/WSI-0.0.239.md). PHP 8.2 and 8.4 local checks passed. Live host acceptance, other supported PHP versions and full standards review remain outstanding. No automatic CI or deployment.
+**WSI-14 acceptance remains open.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 
