@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\ReferencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-referencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -24,7 +28,7 @@ final class DatabaseCheck implements Check {
 		'database.transients',
 		'database.revisions',
 	);
-	const SAMPLE_ROWS    = 256;
+	const SAMPLE_ROWS    = ReferencePolicy::DATABASE_SAMPLE_V1;
 	private const TABLES = array(
 		'posts',
 		'comments',

@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Support\ContentLayout;
+
+require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -170,12 +174,12 @@ final class ServerRules {
 			// LiteSpeed can rewrite the per-directory path before this rule runs.
 			// Match the original request as well, without changing Apache syntax.
 			if ( $original_uri ) {
-				$lines[] = 'RewriteCond %{ORG_REQ_URI} ^/wp-content/uploads/[^?]*\.(php[0-9]*|phtml|phar|cgi|pl|aspx?)([./?]|$) [NC]';
+				$lines[] = 'RewriteCond %{ORG_REQ_URI} ^/' . Policy::source( 'uploads' ) . '/[^?]*\.(php[0-9]*|phtml|phar|cgi|pl|aspx?)([./?]|$) [NC]';
 				$lines[] = 'RewriteRule .* - [F,L]';
 			}
 			// Deny common executable extensions, including path-info and
 			// multi-extension names. The verification file contains only CSS.
-			$lines[] = 'RewriteRule ^wp-content/uploads/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$) - [F,L,NC]';
+			$lines[] = 'RewriteRule ^' . Policy::source( 'uploads' ) . '/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$) - [F,L,NC]';
 		}
 		if ( in_array( 'sensitive_files', $ids, true ) ) {
 			$lines[] = 'RewriteRule (?:^|/)(?:\.git|\.svn|\.hg)(?:/|$) - [F,L,NC]';
@@ -191,7 +195,7 @@ final class ServerRules {
 		foreach ( $state['paths'] as $id => $slug ) {
 			if ( in_array( $id, $ids, true ) || in_array( $id, $staged, true ) ) {
 						$active  = in_array( $id, $ids, true );
-						$source  = Policy::ALIASES[ $id ];
+						$source  = Policy::source( $id );
 						$exclude = 'content' === $id ? '(?!(?:plugins|themes|uploads)/)' : '';
 						$segment = '[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
 						$safe    = $exclude . '(?!(?:.*\.)?(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$))(?:(?:' . $segment . ')/)*' . $segment . '\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)';
@@ -228,7 +232,7 @@ final class ServerRules {
 				$lines[] = '# /' . $entry['path'] . '/ - ' . ( $active ? 'Active' : 'Inactive' );
 			}
 			$prefix  = $active ? '' : '# ';
-			$source  = 'wp-content/plugins/' . $folder;
+			$source  = Policy::source( 'plugins' ) . '/' . $folder;
 			$segment = '[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
 			$safe    = '(?!(?:.*\.)?(?:php[0-9]*|phtml|phar|cgi|pl|asp[x]?)(?:[./]|$))(?:(?:' . $segment . ')/)*' . $segment . '\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|svg|pdf|mp4|webm|mp3|ogg|wav)';
 			$lines[] = $prefix . 'RewriteCond %{REQUEST_FILENAME} !-f';
@@ -373,12 +377,13 @@ final class ServerRules {
 				return false;
 			}
 		}
-		$root = realpath( ABSPATH );
-		if ( false === $root ) {
+		$base = rtrim( (string) get_option( 'home' ), '/' );
+		if ( ! ContentLayout::matches( $base ) || ! defined( 'WP_PLUGIN_DIR' ) ) {
 			return false;
 		}
-		$dir = $root . '/wp-content/plugins/' . $folder;
-		return realpath( WP_PLUGIN_DIR ) === $root . '/wp-content/plugins' && realpath( $dir ) === $dir && ! is_link( $dir ) && realpath( $root . '/wp-content/plugins/' . $file ) === $root . '/wp-content/plugins/' . $file;
+		$plugins = realpath( WP_PLUGIN_DIR );
+		$dir     = $plugins . '/' . $folder;
+		return realpath( $dir ) === $dir && ! is_link( $dir ) && realpath( $plugins . '/' . $file ) === $plugins . '/' . $file;
 	}
 	/**
 	 * Standard.
@@ -389,7 +394,7 @@ final class ServerRules {
 	 */
 	public static function standard( string $id, array $state ): bool {
 		$base = rtrim( (string) get_option( 'home' ), '/' );
-		if ( rtrim( WP_CONTENT_URL, '/' ) !== $base . '/wp-content' || rtrim( WP_PLUGIN_URL, '/' ) !== $base . '/wp-content/plugins' || realpath( WP_CONTENT_DIR ) !== realpath( ABSPATH . 'wp-content' ) ) {
+		if ( ! ContentLayout::matches( $base ) ) {
 			return false;
 		}
 		if ( strpos( $id, 'plugin:' ) === 0 ) {
@@ -400,13 +405,16 @@ final class ServerRules {
 		}
 		if ( 'uploads' === $id || 'upload_execution' === $id ) {
 			$u = wp_upload_dir( null, false );
-			if ( ! empty( $u['error'] ) || rtrim( $u['baseurl'], '/' ) !== $base . '/wp-content/uploads' || realpath( $u['basedir'] ) !== realpath( ABSPATH . 'wp-content/uploads' ) ) {
+			$dir = ContentLayout::directory() . '/uploads';
+			if ( ! empty( $u['error'] ) || ! is_string( $u['baseurl'] ?? null ) || ! is_string( $u['basedir'] ?? null )
+				|| rtrim( $u['baseurl'], '/' ) !== $base . '/' . Policy::source( 'uploads' )
+				|| ! is_dir( $dir ) || is_link( $dir ) || realpath( $dir ) !== $dir || realpath( $u['basedir'] ) !== $dir ) {
 				return false;
 			}
 		}
 		if ( isset( self::SLUGS[ $id ] ) ) {
 			$root = realpath( ABSPATH );
-			$r    = $root . '/' . Policy::ALIASES[ $id ];
+			$r    = $root . '/' . Policy::source( $id );
 			if ( ! is_dir( $r ) || realpath( $r ) !== $r || is_link( $r ) ) {
 				return false;
 			}
@@ -733,7 +741,7 @@ final class ServerRules {
 			require_once __DIR__ . '/class-uploadini.php';
 			require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 			if ( in_array( ServerDetection::current(), array( 'nginx', 'litespeed', 'openlitespeed' ), true ) && UploadIni::stage() ) {
-				$dir  = 'wp-content/uploads/wpi-probe-' . bin2hex( random_bytes( 12 ) );
+				$dir  = Policy::source( 'uploads' ) . '/wpi-probe-' . bin2hex( random_bytes( 12 ) );
 				$path = realpath( ABSPATH ) . '/' . $dir;
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- A fresh probe directory must fail on collision. wp_mkdir_p also succeeds for pre-existing directories.
 				if ( @mkdir( $path, 0755 ) ) {
@@ -775,7 +783,7 @@ final class ServerRules {
 				$delay -= $chunk;
 			}
 			$token = bin2hex( random_bytes( 12 ) );
-			$file  = 'wp-content/uploads/wpi-probe-' . $token . '.php';
+			$file  = Policy::source( 'uploads' ) . '/wpi-probe-' . $token . '.php';
 			if ( ! self::write_probe( $file, $plan['body'] ) ) {
 				return 'upload_probe';
 			}
@@ -818,7 +826,7 @@ final class ServerRules {
 				return false;
 			}
 			for ( $i = 0; $i < 2; ++$i ) {
-				$file = 'wp-content/uploads/wpi-probe-' . bin2hex( random_bytes( 12 ) ) . '.php';
+				$file = Policy::source( 'uploads' ) . '/wpi-probe-' . bin2hex( random_bytes( 12 ) ) . '.php';
 				if ( ! self::write_probe( $file, $plan['body'] ) ) {
 					return false;
 				}
@@ -923,7 +931,7 @@ final class ServerRules {
 		if ( ! $entry ) {
 			return null;
 		}
-		$source = 'wp-content/plugins/' . $folder;
+		$source = Policy::source( 'plugins' ) . '/' . $folder;
 		$dir    = realpath( ABSPATH ) . '/' . $source;
 		$token  = bin2hex( random_bytes( 12 ) );
 		$files  = self::plugin_candidates( $dir );
@@ -982,7 +990,7 @@ final class ServerRules {
 		}
 		{
 		if ( isset( self::SLUGS[ $id ] ) ) {
-			$source = Policy::ALIASES[ $id ];
+			$source = Policy::source( $id );
 			if ( 'includes' === $id || 'plugins' === $id ) {
 				// Use real, small, already-public CSS. No write to core or
 				// the plugin directory, no truncated dashicons comparison.
@@ -1026,7 +1034,7 @@ final class ServerRules {
 			$sibling = $dir . '/marker.css';
 		} elseif ( 'upload_execution' === $id ) {
 			// Only create a PHP-shaped file once the deny rule is in place.
-			$sibling = 'wp-content/uploads/wpi-probe-' . $token . '.css';
+			$sibling = Policy::source( 'uploads' ) . '/wpi-probe-' . $token . '.css';
 			if ( ! self::write_probe( $sibling, $body ) || ! self::good( self::request( $sibling ), $body ) ) {
 				return null;
 			}
@@ -1157,7 +1165,7 @@ final class ServerRules {
 		if ( $updated === $raw && ! $enable ) {
 			return 'saved';
 		}
-		if ( $enable && ! self::standard( $id, $next ) ) {
+		if ( ( '' !== $block && ! ContentLayout::matches( rtrim( (string) get_option( 'home' ), '/' ) ) ) || ( $enable && ! self::standard( $id, $next ) ) ) {
 			return 'asset_layout';
 		}
 		register_shutdown_function( array( self::class, 'recover' ) );

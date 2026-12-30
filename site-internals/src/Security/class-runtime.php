@@ -261,6 +261,9 @@ final class Runtime {
 	 * @return mixed
 	 */
 	public static function asset_url( $url ) {
+		if ( '' === Policy::source( 'content' ) ) {
+			return $url;
+		}
 		// Do not change directory bases, executable URLs, URLs with encoded paths,
 		// admin/authentication assets, remote hosts, or arbitrary rendered HTML.
 		if ( ! is_string( $url ) || is_admin() || ( $GLOBALS['pagenow'] ?? '' ) === 'wp-login.php' ) {
@@ -280,7 +283,7 @@ final class Runtime {
 		}
 		if ( Policy::valid( self::$state ) && Policy::root_layout() ) {
 			foreach ( self::$state['plugin_paths'] as $folder => $entry ) {
-				$old = '/wp-content/plugins/' . $folder . '/';
+				$old = '/' . Policy::source( 'plugins' ) . '/' . $folder . '/';
 				if ( strpos( $path, $old ) === 0 ) {
 					return $base . '/' . $entry['path'] . '/' . substr( $url, strlen( $base . $old ) );
 				}
@@ -288,7 +291,7 @@ final class Runtime {
 		}
 		// Longest specific source wins; the parent does not override child maps.
 		foreach ( array( 'plugins', 'themes', 'uploads', 'includes', 'content' ) as $id ) {
-			$old = '/' . Policy::ALIASES[ $id ] . '/';
+			$old = '/' . Policy::source( $id ) . '/';
 			if ( strpos( $path, $old ) !== 0 ) {
 				continue;
 			}

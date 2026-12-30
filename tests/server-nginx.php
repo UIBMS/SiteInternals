@@ -7,6 +7,8 @@ if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
 define( 'ABSPATH', sys_get_temp_dir() . '/si-nginx-' . bin2hex( random_bytes( 8 ) ) . '/' );
+define( 'HC_CONTENT', 'relocated' === ( $argv[1] ?? '' ) ? 'local-assets' : 'wp-content' );
+define( 'WP_CONTENT_DIR', ABSPATH . HC_CONTENT );
 require_once dirname( __DIR__ ) . '/site-internals/src/Security/class-routedintegration.php';
 
 // SRV-10. Exercise the real dispatcher for requests already routed to WordPress.
@@ -52,7 +54,7 @@ $files = array();
 $dirs  = array();
 try {
 	foreach ( Policy::ALIASES as $id => $prefix ) {
-		$source = '/' . $prefix . '/sample.css';
+		$source = '/' . str_replace( 'wp-content', HC_CONTENT, $prefix ) . '/sample.css';
 		$alias  = '/' . $state['paths'][ $id ] . '/sample.css';
 		$dir    = dirname( ABSPATH . ltrim( $source, '/' ) );
 		mkdir( $dir, 0700, true );
@@ -64,13 +66,13 @@ try {
 		$state['managed'][]    = $id;
 		check_target( $state, $alias, $source );
 	}
-	$folder = ABSPATH . 'wp-content/plugins/demo';
+	$folder = ABSPATH . HC_CONTENT . '/plugins/demo';
 	mkdir( $folder );
 	$dirs[]  = $folder;
 	$files[] = $folder . '/main.js';
 	file_put_contents( $folder . '/main.js', '/* sample */' );
 	$state['plugin_paths']['demo'] = array( 'file' => 'demo/demo.php', 'path' => 'custom-local' );
-	check_target( $state, '/custom-local/main.js', '/wp-content/plugins/demo/main.js' );
+	check_target( $state, '/custom-local/main.js', '/' . HC_CONTENT . '/plugins/demo/main.js' );
 	check_target( $state, '/si-resources/plugins/demo/main.js', '' );
 	check_target( $state, '/custom-local/missing.js', '' );
 	check_target( $state, '/custom-local/../demo/main.js', '' );
@@ -86,8 +88,8 @@ try {
 	$_SERVER['DOCUMENT_ROOT']   = ABSPATH;
 	$_SERVER['REQUEST_METHOD']  = 'GET';
 	$guards = array(
-		'directory_listing' => '/wp-content/uploads/',
-		'upload_execution'  => '/wp-content/uploads/sample.php',
+		'directory_listing' => '/' . HC_CONTENT . '/uploads/',
+		'upload_execution'  => '/' . HC_CONTENT . '/uploads/sample.php',
 		'sensitive_files'   => '/wp-config.sample.bak',
 	);
 	for ( $mask = 0; $mask < 8; ++$mask ) {
@@ -103,9 +105,9 @@ try {
 		foreach ( $guards as $key => $uri ) {
 			check_guard( $uri, isset( $policy['rules'][ $key ] ) ? 403 : 0 );
 		}
-		check_guard( '/wp-content/uploads/sample.css', 0 );
-		check_guard( '/wp-content/plugins/demo/main.js', 0 );
-		check_guard( '/wp-content/plugins/demo/', 0 ); // Has an index.html file.
+		check_guard( '/' . HC_CONTENT . '/uploads/sample.css', 0 );
+		check_guard( '/' . HC_CONTENT . '/plugins/demo/main.js', 0 );
+		check_guard( '/' . HC_CONTENT . '/plugins/demo/', 0 ); // Has an index.html file.
 		check_guard( '/ordinary-page/', 0 );
 	}
 	echo "PASS eight Nginx routed protection combinations and normal requests\n";

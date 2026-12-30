@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Support\ContentLayout;
+
+require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -24,6 +28,24 @@ final class Policy {
 		'uploads'  => 'wp-content/uploads',
 		'includes' => 'wp-includes',
 	);
+
+	/**
+	 * Map a known asset family without exposing filesystem paths.
+	 *
+	 * @param string $id Alias identifier from the fixed catalog.
+	 * @return string
+	 */
+	public static function source( string $id ): string {
+		if ( 'includes' === $id ) {
+			return self::ALIASES['includes'];
+		}
+		$name = ContentLayout::name();
+		if ( '' === $name || ! isset( self::ALIASES[ $id ] ) ) {
+			return '';
+		}
+		return $name . substr( self::ALIASES[ $id ], strlen( self::ALIASES['content'] ) );
+	}
+
 	const DEFAULT_PATHS = array(
 		'content'  => 'si-resources',
 		'plugins'  => 'si-modules',

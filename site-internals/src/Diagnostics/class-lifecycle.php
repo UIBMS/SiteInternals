@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\ReferencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-referencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
@@ -15,8 +19,8 @@ final class Lifecycle {
 
 	const REVIEWED              = '2026-12-03';
 	const REVIEWED_NUMBER       = 20261203;
-	const VALID_DAYS            = 180;
-	const WP_RECOMMENDED_PHP_ID = 80300;
+	const VALID_DAYS            = ReferencePolicy::LIFECYCLE_DAYS;
+	const WP_RECOMMENDED_PHP_ID = ReferencePolicy::PHP_BASELINE_V1;
 	// Inclusive UTC support-end dates: active, security. Legacy branch dates are
 	// authoritative PHP EOL dates, not a claim about a distribution's backports.
 	const PHP_DATES   = array(

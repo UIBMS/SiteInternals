@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\ContentLayout;
+
+require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
+
 use UIBMS\WPInternals\Support\MonitoringPolicy;
 
 require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
@@ -1371,7 +1375,7 @@ endforeach;
 						if ( empty( $survey['restricted'] ) ) :
 							echo '<div class="wpi-infra-dir-chips">';
 							foreach ( $root_paths as $rp ) {
-								self::pill( $rp, 'muted', true ); }
+								self::pill( str_replace( 'wp-content/', ( '' !== ContentLayout::name() ? ContentLayout::name() : 'wp-content' ) . '/', $rp ), 'muted', true ); }
 							echo '</div>';
 endif;
 						echo '</div>';

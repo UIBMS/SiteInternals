@@ -17,6 +17,15 @@ require_once __DIR__ . '/class-nativeprobe.php';
 
 /** No host, port or filesystem input from HTTP requests. */
 final class WebStatus {
+
+	/** Fixed loopback destinations. Only an integer deployment port can override the default. */
+	private const LOOPBACK = array(
+		'nginx'    => array( 8085, '/nginx_status' ),
+		'angie'    => array( 80, '/nginx_status' ),
+		'apache'   => array( 80, '/server-status?auto' ),
+		'lighttpd' => array( 80, '/server-status?auto' ),
+	);
+
 	/**
 	 * Fixed loopback paths or a deployment-provided status file.
 	 *
@@ -44,20 +53,15 @@ final class WebStatus {
 		if ( in_array( $family, array( 'litespeed', 'openlitespeed' ), true ) ) {
 			return self::reports( $notes );
 		}
-		$paths = array(
-			'nginx'    => '/nginx_status',
-			'angie'    => '/nginx_status',
-			'apache'   => '/server-status?auto',
-			'lighttpd' => '/server-status?auto',
-		);
-		if ( ! isset( $paths[ $family ] ) ) {
+		if ( ! isset( self::LOOPBACK[ $family ] ) ) {
 			return '';
 		}
-		$port = defined( 'UIBMS_WS_STATUS_PORT' ) ? UIBMS_WS_STATUS_PORT : ( 'nginx' === $family ? 8085 : 80 );
+		list( $default_port, $path ) = self::LOOPBACK[ $family ];
+		$port                        = defined( 'UIBMS_WS_STATUS_PORT' ) ? UIBMS_WS_STATUS_PORT : $default_port;
 		if ( ! is_int( $port ) || $port < 1 || $port > 65535 ) {
 			return '';
 		}
-		$url = 'http://127.0.0.1:' . $port . $paths[ $family ];
+		$url = 'http://127.0.0.1:' . $port . $path;
 		// Literal loopback only. No user URL, proxy, redirects, cookies or credentials.
 		if ( ( defined( 'WP_PROXY_HOST' ) && WP_PROXY_HOST ) || ( defined( 'WP_HTTP_BLOCK_EXTERNAL' ) && WP_HTTP_BLOCK_EXTERNAL ) ) {
 			$notes['status'] = __( 'Local requests disabled by proxy or HTTP policy', 'site-internals' );

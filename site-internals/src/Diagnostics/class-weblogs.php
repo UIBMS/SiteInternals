@@ -80,9 +80,12 @@ final class WebLogs {
 				'access' => array( $host . '_site_internals.log', $host . '_access_log', $host ),
 				'error'  => array( $host . '_error_log' ),
 			);
+			if ( '/usr/local/apache/domlogs' === $base ) {
+				$names['access'][] = $host . '-ssl_log';
+			}
 			if ( 0 === strpos( $base, '/var/www/vhosts/' ) ) {
 				$names = array(
-					'access' => array( 'access_ssl_log' ),
+					'access' => array( 'access_ssl_log', 'access_log' ),
 					'error'  => array( 'error_log' ),
 				);
 			}
@@ -94,6 +97,9 @@ final class WebLogs {
 					}
 					if ( self::local( $path ) && NativeProbe::attempt( static fn() => filegroup( $path ) ) === $gid ) {
 						$paths[ $type ][] = $path;
+						if ( 'access' === $type && in_array( $file, array( $host, 'access_ssl_log' ), true ) ) {
+							break;
+						}
 					}
 				}
 			}
@@ -394,7 +400,15 @@ final class WebLogs {
 	public static function errors( string $text, int $now, bool $cut ): array {
 		$out  = array_fill_keys( array( 'critical', 'errors', 'warnings', 'permission', 'timeouts', 'upstream_errors', 'upstream_timeouts', 'refused', 'resets', 'invalid_headers' ), 0 );
 		$seen = false;
-		$zone = new \DateTimeZone( defined( 'UIBMS_WS_LOG_TIMEZONE' ) ? UIBMS_WS_LOG_TIMEZONE : 'UTC' );
+		$zone = defined( 'UIBMS_WS_LOG_TIMEZONE' ) ? UIBMS_WS_LOG_TIMEZONE : 'UTC';
+		if ( ! is_string( $zone ) || '' === $zone || strlen( $zone ) > 128 || false !== strpos( $zone, "\0" ) ) {
+			return array();
+		}
+		try {
+			$zone = new \DateTimeZone( $zone );
+		} catch ( \Throwable $exception ) {
+			return array();
+		}
 		foreach ( self::records( $text ) as $line ) {
 			if ( ! preg_match( '~^\[?([0-9]{4}[-/][0-9]{2}[-/][0-9]{2} [0-9:]{8}|[A-Za-z]{3} [A-Za-z]{3} +\d+ [0-9:]{8}(?:\.\d+)? \d{4})(?:\.\d+)?\]? +\[(?:[\w-]+:)?(\w+)\]~', $line, $m ) ) {
 				continue;

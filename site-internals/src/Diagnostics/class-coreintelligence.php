@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\ReferencePolicy;
+
+require_once dirname( __DIR__ ) . '/Support/class-referencepolicy.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once __DIR__ . '/engine.php';
@@ -17,7 +21,7 @@ final class CoreIntelligence {
 
 	const MAX_RESPONSE      = 1048576;
 	const MAX_ADVISORIES    = 1200;
-	const FRESH_SECONDS     = 604800;
+	const FRESH_SECONDS     = ReferencePolicy::ADVISORY_SECONDS;
 	const PROVIDERS         = array( 'wpvulnerability', 'nvd' );
 	const NVD_PAGE          = 50;
 	const NVD_MAX_PAGES     = 10;
