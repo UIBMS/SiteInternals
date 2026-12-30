@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.244
+Stable tag: 0.0.245
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,10 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.245 =
+* Reduce Core filesystem survey storage with incremental checkpoints and compact comparison baselines.
+* Release temporary records after committed scans and retain a separate complete report only when needed.
 
 = 0.0.244 =
 * Match the Core Optimization pickers to the scope control and filter exclusion choices by the active scope.
