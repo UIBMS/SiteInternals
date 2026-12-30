@@ -56,6 +56,13 @@ foreach ( glob( $plugin . 'src/Admin/*route*.php' ) as $file ) {
 preg_match_all( "/'admin_post_(wpi_[a-z_]+)'/", $hooks, $actions );
 same_ids( array_keys( $map['action'] ), $actions[1], 'Native action parity' );
 preg_match_all( "/'(uibms_wpi_[a-z_]+)'\s*,\s*static function/", file_get_contents( $plugin . 'site-internals.php' ), $jobs );
+// Security callbacks register their scheduled names through class constants.
+preg_match_all( '/add_action\(\s*Security\\\\([A-Za-z]+)::HOOK\s*,/', file_get_contents( $plugin . 'site-internals.php' ), $security_jobs );
+foreach ( $security_jobs[1] as $class ) {
+	$source = file_get_contents( $plugin . 'src/Security/class-' . strtolower( $class ) . '.php' );
+	verify_registry( 1 === preg_match( "/const\s+HOOK\s*=\s*'(uibms_wpi_[a-z_]+)'/", $source, $job ), 'Security job constant' );
+	$jobs[1][] = $job[1];
+}
 same_ids( array_keys( $map['job'] ), $jobs[1], 'Cron parity' );
 preg_match_all( "/'(HTTP_X_WPI_[A-Z_]+)'/", file_get_contents( $plugin . 'src/Admin/class-menu.php' ), $headers );
 same_ids( array_keys( $map['header'] ), $headers[1], 'Header parity' );

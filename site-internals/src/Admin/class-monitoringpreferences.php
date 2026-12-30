@@ -10,17 +10,16 @@ namespace UIBMS\WPInternals\Admin;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 require_once __DIR__ . '/class-settings.php';
-require_once dirname( __DIR__ ) . '/Support/class-inspectionpagination.php';
-use UIBMS\WPInternals\Support\InspectionPagination;
+require_once __DIR__ . '/class-preferencecatalog.php';
 
 /** POL-02: one personal, site-scoped preference record, independent profiles.
  * Keep the original Infrastructure option and flat keys readable by older builds.
  * Never save readings, enable Automation or initialize preferences on GET. */
 final class MonitoringPreferences {
 
-	const KEY                  = 'wpi_infrastructure_preferences';
-	const MAX_HOURS            = 99;
-	const MAX_INTERVAL         = 359999;
+	const KEY                  = PreferenceCatalog::KEY;
+	const MAX_HOURS            = PreferenceCatalog::MAX_HOURS;
+	const MAX_INTERVAL         = PreferenceCatalog::MAX_INTERVAL;
 	const REPORT_FORMAT_LABELS = array(
 		'pdf'  => 'Print / Save as PDF',
 		'html' => 'HTML',
@@ -38,44 +37,7 @@ final class MonitoringPreferences {
 		'30d'      => 'Last 30 days',
 		'retained' => 'All retained observations',
 	);
-	const DISPLAY_OPTIONS      = array(
-		'inspector_page_size'          => array(
-			'default' => InspectionPagination::DEFAULT_SIZE,
-			'choices' => InspectionPagination::SIZES,
-		),
-		'success_notice_seconds'       => array(
-			'default' => 5,
-			'choices' => array( 5, 10, 15, 30 ),
-		),
-		'plugin_inventory_page_size'   => array(
-			'default' => 50,
-			'choices' => array( 5, 10, 20, 50 ),
-		),
-		'infrastructure_trend_samples' => array(
-			'default' => 12,
-			'choices' => array( 6, 12, 24, 60 ),
-		),
-		'php_report_window'            => array(
-			'default' => 12,
-			'choices' => array( 3, 6, 12 ),
-		),
-		'database_chart_samples'       => array(
-			'default' => 60,
-			'choices' => array( 12, 30, 60 ),
-		),
-		'history_range'                => array(
-			'default' => '7d',
-			'choices' => array( '24h', '7d', '30d', 'retained' ),
-		),
-		'report_format'                => array(
-			'default' => 'pdf',
-			'choices' => array( 'pdf', 'html', 'csv', 'json' ),
-		),
-		'report_detail'                => array(
-			'default' => 'standard',
-			'choices' => array( 'executive', 'standard', 'technical' ),
-		),
-	);
+	const DISPLAY_OPTIONS      = PreferenceCatalog::DISPLAY_OPTIONS;
 
 	/**
 	 * T.
@@ -99,21 +61,7 @@ final class MonitoringPreferences {
 	 * @return array
 	 */
 	public static function defaults(): array {
-		$display = array();
-		foreach ( self::DISPLAY_OPTIONS as $key => $option ) {
-			$display[ $key ] = $option['default'];
-		}
-		return array(
-			'live'         => true,
-			'interval'     => 30,
-			'missing_open' => false,
-		) + $display +
-			array(
-				'php' => array(
-					'live'     => false,
-					'interval' => 30,
-				),
-			);
+		return PreferenceCatalog::resolve();
 	}
 
 	/**
@@ -123,31 +71,7 @@ final class MonitoringPreferences {
 	 * @return bool
 	 */
 	public static function valid_interval( $n ): bool {
-		return is_int( $n ) && $n >= 1 && $n <= self::MAX_INTERVAL; }
-
-	/**
-	 * Profile.
-	 *
-	 * @param mixed $value Value.
-	 * @param array $defaults Defaults.
-	 * @return array
-	 */
-	private static function profile( $value, array $defaults ): array {
-		if ( ! is_array( $value ) ) {
-			return $defaults;
-		}
-		foreach ( $defaults as $key => $v ) {
-			if ( is_bool( $v ) && is_bool( $value[ $key ] ?? null ) ) {
-				$defaults[ $key ] = $value[ $key ];
-			}
-			if ( 'interval' === $key && self::valid_interval( $value[ $key ] ?? null ) ) {
-				$defaults[ $key ] = $value[ $key ];
-			}
-			if ( isset( self::DISPLAY_OPTIONS[ $key ] ) && in_array( $value[ $key ] ?? null, self::DISPLAY_OPTIONS[ $key ]['choices'], true ) ) {
-				$defaults[ $key ] = $value[ $key ];
-			}
-		}
-		return $defaults;
+		return PreferenceCatalog::accepts( 'interval', $n );
 	}
 
 	/**
@@ -157,10 +81,7 @@ final class MonitoringPreferences {
 	 * @return array
 	 */
 	public static function normalize( $saved ): array {
-		$d   = self::defaults();
-		$php = self::profile( is_array( $saved ) ? ( $saved['php'] ?? null ) : null, $d['php'] );
-		unset( $d['php'] );
-		return self::profile( $saved, $d ) + array( 'php' => $php );
+		return PreferenceCatalog::resolve( $saved );
 	}
 
 	/**
@@ -181,6 +102,25 @@ final class MonitoringPreferences {
 	}
 
 	/**
+	 * Read the existing record without inheriting network-wide user options.
+	 * Display-only saves must preserve the site's hidden monitoring fields.
+	 *
+	 * @return array
+	 */
+	public static function stored(): array {
+		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return array();
+		}
+		if ( is_multisite() ) {
+			$record = get_user_meta( get_current_user_id(), $wpdb->get_blog_prefix() . self::KEY, true );
+		} else {
+			$record = get_user_option( self::KEY );
+		}
+		return is_array( $record ) ? $record : array();
+	}
+
+	/**
 	 * Read.
 	 *
 	 * @return array
@@ -189,7 +129,7 @@ final class MonitoringPreferences {
 		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'get_user_option' ) ) {
 			return self::defaults();
 		}
-		$prefs = self::normalize( get_user_option( self::KEY ) );
+		$prefs = self::normalize( self::stored() );
 		return Settings::infrastructure_allowed() ? $prefs : array_replace( self::defaults(), array_intersect_key( $prefs, self::DISPLAY_OPTIONS ) );
 	}
 
@@ -215,7 +155,7 @@ final class MonitoringPreferences {
 			$n[ $key ] = (int) $v;
 		}
 		$interval = $n['hours'] * 3600 + $n['minutes'] * 60 + $n['seconds'];
-		$live     = $post[ $live_key ] ?? '0';
+		$live     = array_key_exists( $live_key, $post ) ? $post[ $live_key ] : '0';
 		if ( ! self::valid_interval( $interval ) || ! in_array( $live, array( '0', '1' ), true ) ) {
 			return null;
 		}
