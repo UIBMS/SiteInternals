@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-nativeprobe.php';
+
 /** No caller-provided destination, cookies, redirect following or body processing. */
 final class WebConnection {
 	/**
@@ -68,16 +70,16 @@ final class WebConnection {
 		}
 		// Literal validated IP only. The hostname is used for SNI and verification.
 		// These streams carry verified network traffic. WP_Filesystem cannot operate on TLS sockets.
-		$stream = @stream_socket_client( 'tcp://' . $ip . ( $https ? ':443' : ':80' ), $errno, $error, min( 3, $end - $start ), STREAM_CLIENT_CONNECT, $context );
+		$stream = NativeProbe::attempt( static fn() => stream_socket_client( 'tcp://' . $ip . ( $https ? ':443' : ':80' ), $errno, $error, min( 3, $end - $start ), STREAM_CLIENT_CONNECT, $context ) );
 		if ( ! $stream ) {
 			return false;
 		}
 		$connected  = microtime( true );
 		$out['tcp'] = ( $connected - $start ) * 1000;
 		if ( $https ) {
-			if ( ! self::budget( $stream, $end ) || true !== @stream_socket_enable_crypto( $stream, true, STREAM_CRYPTO_METHOD_TLS_CLIENT ) ) {
+			if ( ! self::budget( $stream, $end ) || true !== NativeProbe::attempt( static fn() => stream_socket_enable_crypto( $stream, true, STREAM_CRYPTO_METHOD_TLS_CLIENT ) ) ) {
 				$out['trust'] = __( 'TLS or certificate check failed', 'site-internals' );
-				fclose( $stream );
+				unset( $stream );
 				return false;
 			}
 			$out['handshake'] = ( microtime( true ) - $connected ) * 1000;
@@ -103,7 +105,7 @@ final class WebConnection {
 		if ( ! isset( $ssl['peer_certificate'] ) || ! function_exists( 'openssl_x509_parse' ) ) {
 			return;
 		}
-		$cert = @openssl_x509_parse( $ssl['peer_certificate'] );
+		$cert = NativeProbe::attempt( static fn() => openssl_x509_parse( $ssl['peer_certificate'] ) );
 		if ( ! is_array( $cert ) ) {
 			return;
 		}
@@ -239,7 +241,9 @@ final class WebConnection {
 		$buffer = '';
 		$left   = 32768;
 		while ( $left > 0 && self::budget( $stream, $end ) ) {
-			$chunk = @fread( $stream, min( 4096, $left ) );
+			$chunk = NativeProbe::attempt(
+				static fn() => isset( $out['ttfb'] ) ? fgets( $stream, min( 4097, $left + 1 ) ) : fgetc( $stream )
+			);
 			if ( false === $chunk || '' === $chunk ) {
 				return false;
 			}
@@ -280,14 +284,14 @@ final class WebConnection {
 		if ( ! function_exists( 'filter_var' ) || ! filter_var( $host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME ) || ! preg_match( '/\.[a-z]{2,63}$/D', $host ) || ( $parts[3] && ( $https ? 443 : 80 ) !== (int) $parts[3] ) ) {
 			return $out + array( 'error' => __( 'Unsupported public hostname or port.', 'site-internals' ) );
 		}
-		foreach ( array( 'gethostbynamel', 'fwrite', 'fread', 'fclose', 'stream_socket_client', 'stream_set_timeout', 'stream_context_create', 'stream_socket_enable_crypto', 'stream_get_meta_data', 'stream_context_get_options' ) as $fn ) {
+		foreach ( array( 'gethostbynamel', 'fprintf', 'fgetc', 'fgets', 'stream_socket_client', 'stream_set_timeout', 'stream_context_create', 'stream_socket_enable_crypto', 'stream_get_meta_data', 'stream_context_get_options' ) as $fn ) {
 			if ( ! function_exists( $fn ) ) {
 				return $out + array( 'error' => __( 'This host restricts network diagnostics.', 'site-internals' ) );
 			}
 		}
 		$start      = microtime( true );
 		$end        = $start + 8;
-		$ips        = @gethostbynamel( $host . '.' );
+		$ips        = NativeProbe::attempt( static fn() => gethostbynamel( $host . '.' ) );
 		$out['dns'] = ( microtime( true ) - $start ) * 1000;
 		if ( ! $ips || count( $ips ) > 64 || array_filter( $ips, array( self::class, 'public_address' ) ) !== $ips ) {
 			return $out + array( 'error' => __( 'A public IPv4 address could not be verified.', 'site-internals' ) );
@@ -299,11 +303,11 @@ final class WebConnection {
 		try {
 			$request = "GET {$parts[4]} HTTP/1.1\r\nHost: {$host}\r\nUser-Agent: Site-Internals/1\r\nAccept-Encoding: gzip, br, deflate\r\nConnection: close\r\n\r\n";
 			$sent    = microtime( true );
-			if ( ! self::budget( $stream, $end ) || strlen( $request ) !== @fwrite( $stream, $request ) || ! self::response( $stream, $end, $start, $out ) ) {
+			if ( ! self::budget( $stream, $end ) || strlen( $request ) !== NativeProbe::attempt( static fn() => fprintf( $stream, '%s', $request ) ) || ! self::response( $stream, $end, $start, $out ) ) {
 				return $out + array( 'error' => __( 'Response headers were incomplete, oversized or unavailable.', 'site-internals' ) );
 			}
 		} finally {
-			fclose( $stream );
+			unset( $stream );
 		}
 		if ( isset( $out['ttfb'] ) ) {
 			$out['wait'] = max( 0, $out['ttfb'] - 1000 * ( $sent - $start ) );
@@ -317,7 +321,7 @@ final class WebConnection {
 					'http/1.1' => 'HTTP/1.1',
 				);
 				$out['negotiated'] = $protocols[ $offer['alpn'] ?? '' ] ?? null;
-				fclose( $test );
+				unset( $test );
 			}
 		}
 		return $out;

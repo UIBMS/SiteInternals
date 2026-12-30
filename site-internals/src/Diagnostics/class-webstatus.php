@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-nativeprobe.php';
+
 /** No host, port or filesystem input from HTTP requests. */
 final class WebStatus {
 	/**
@@ -29,8 +31,8 @@ final class WebStatus {
 		}
 		if ( defined( 'UIBMS_WS_STATUS_FILE' ) ) {
 			$file = UIBMS_WS_STATUS_FILE;
-			if ( WebLogs::local( $file ) && @filemtime( $file ) >= time() - 120 ) {
-				return (string) @file_get_contents( $file, false, null, 0, 65537 );
+			if ( WebLogs::local( $file ) && NativeProbe::attempt( static fn() => filemtime( $file ) ) >= time() - 120 ) {
+				return (string) WebLogs::read_bytes( $file, 0, 65537 );
 			}
 			$notes['status'] = __( 'Status file stale or unreadable', 'site-internals' );
 			return '';
@@ -88,7 +90,7 @@ final class WebStatus {
 	 */
 	private static function reports( array &$notes ): string {
 		$base = '/dev/shm/lsws/status/.rtreport';
-		if ( ! @is_file( $base ) ) {
+		if ( ! NativeProbe::attempt( static fn() => is_file( $base ) ) ) {
 			$base = '/tmp/lshttpd/.rtreport';
 		}
 		$notes['status'] = __( 'Worker reports missing, stale or restricted', 'site-internals' );
@@ -96,13 +98,13 @@ final class WebStatus {
 		$workers         = 0;
 		foreach ( range( 1, 33 ) as $worker ) {
 			$file = $base . ( 1 === $worker ? '' : '.' . $worker );
-			if ( ! @is_file( $file ) ) {
+			if ( ! NativeProbe::attempt( static fn() => is_file( $file ) ) ) {
 				break;
 			}
-			if ( @realpath( $file ) !== $file || $worker > 32 || ! WebLogs::local( $file ) || @filemtime( $file ) < time() - 60 ) {
+			if ( NativeProbe::attempt( static fn() => realpath( $file ) ) !== $file || $worker > 32 || ! WebLogs::local( $file ) || NativeProbe::attempt( static fn() => filemtime( $file ) ) < time() - 60 ) {
 				return '';
 			}
-			$raw    = (string) @file_get_contents( $file, false, null, 0, 8192 );
+			$raw    = (string) WebLogs::read_bytes( $file, 0, 8192 );
 			$raw    = preg_split( '/^[ \t]*(?:REQ_RATE[ \t]+\[[^\]]+\]|EXTAPP[ \t])/m', $raw, 2 )[0];
 			$record = array();
 			foreach ( array( 'PLAINCONN', 'SSLCONN', 'MAXCONN', 'BPS_IN', 'BPS_OUT', 'REQ_PROCESSING', 'TOT_REQS' ) as $key ) {

@@ -10,6 +10,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
+require_once __DIR__ . '/class-nativeprobe.php';
+
 /** INF-002: independent read-only, bounded single-instance service adapters.
  * Credentials/endpoints come only from trusted PHP configuration, never request data.
  * No object-cache mutation, keys, raw responses, exception strings or addresses retained.
@@ -685,7 +687,6 @@ final class CacheServices {
 	 *
 	 * @param string $id Id.
 	 * @param string $mode Mode.
-	 * @throws \RuntimeException On failure.
 	 * @return array
 	 */
 	public static function probe( string $id, string $mode ): array {
@@ -705,15 +706,21 @@ final class CacheServices {
 			'authentication' => null === $ep['password'] ? 'not_requested' : 'not_verified',
 			'time'           => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
 		);
+		$probe = NativeProbe::attempt( static fn() => self::exchange( $id, $ep, $result ) );
+		return is_array( $probe ) ? $probe : $result;
+	}
+
+	/**
+	 * Exchange cache protocol messages inside the diagnostic warning boundary.
+	 *
+	 * @param string $id     Service identifier.
+	 * @param array  $ep     Trusted endpoint.
+	 * @param array  $result Initial connection state.
+	 * @throws \RuntimeException On protocol failure, caught locally and mapped to a safe status.
+	 */
+	private static function exchange( string $id, array $ep, array $result ): array {
 		$stream   = null;
 		$deadline = microtime( true ) + ( 'redis' === $id ? self::REDIS_SECONDS : self::SECONDS );
-		// Suppress transport warnings containing addresses/credentials; never emit error strings.
-        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Suppress transport warnings that can expose configured endpoint details; the handler is always restored in finally.
-		set_error_handler(
-			static function () {
-				return true;
-			}
-		);
 		try {
 			$opts = array();
 			if ( 'tls' === $ep['scheme'] ) {
@@ -804,7 +811,6 @@ final class CacheServices {
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes a network socket; WP_Filesystem is not a socket API.
 				fclose( $stream );
 			}
-			restore_error_handler();
 		}
 		return $result;
 	}
