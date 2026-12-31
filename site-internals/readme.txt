@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.260
+Stable tag: 0.0.264
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,18 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.264 =
+* Keep missing readings recoverable, reconcile scan and traffic summaries, and add repeatable local audit checks.
+
+= 0.0.263 =
+* Distinguish PHP support phases, preserve HTTP informational responses, and separate missing data from measured zeroes.
+
+= 0.0.262 =
+* Keep live sessions during discovery, reclaim interrupted scans safely and restore missing gauges on fast updates.
+
+= 0.0.261 =
+* Pause optimization and sampling on SQLite, preserve security recovery information and handle empty Infrastructure loads.
 
 = 0.0.260 =
 * Review local hosting evidence in the infrastructure scan. Recognized SQLite routes use limited read-only diagnostics and retain data on uninstall. Native platform acceptance is pending.

@@ -251,12 +251,14 @@ final class DatabaseExplorer {
 	}
 
 	/**
-	 * List all base tables matching $wpdb->prefix in the current schema.
+	 * List up to 250 base tables matching $wpdb->prefix in the current schema.
 	 *
 	 * @param mixed $db wpdb instance.
+	 * @param bool|null $partial Whether the inventory is incomplete or unavailable.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function tables( $db ): array {
+	public static function tables( $db, ?bool &$partial = null ): array {
+		$partial = true;
 		if ( ! self::permitted() || ! is_object( $db ) || ! isset( $db->prefix ) || ! self::valid_ident( (string) $db->prefix ) ) {
 			return array();
 		}
@@ -270,7 +272,7 @@ final class DatabaseExplorer {
 					"SELECT TABLE_NAME, ENGINE, TABLE_COLLATION, TABLE_ROWS, DATA_LENGTH, INDEX_LENGTH, DATA_FREE
 					FROM information_schema.TABLES
 					WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME LIKE %s
-					ORDER BY (COALESCE(DATA_LENGTH,0) + COALESCE(INDEX_LENGTH,0)) DESC LIMIT 250",
+					ORDER BY (COALESCE(DATA_LENGTH,0) + COALESCE(INDEX_LENGTH,0)) DESC LIMIT 251",
 					$like
 				),
 				ARRAY_A
@@ -278,17 +280,23 @@ final class DatabaseExplorer {
 			if ( ! is_array( $rows ) || '' !== $db->last_error ) {
 				return array();
 			}
-			$out = array();
+			$partial = ! $rows || count( $rows ) > 250;
+			$rows    = array_slice( $rows, 0, 250 );
+			$out     = array();
 			foreach ( $rows as $r ) {
 				$name = (string) ( $r['TABLE_NAME'] ?? '' );
 				if ( ! self::valid_ident( $name ) || 0 !== strpos( $name, $prefix ) ) {
+					$partial = true;
 					continue;
 				}
 				$short = substr( $name, strlen( $prefix ) );
 				$attr  = self::attribute_table( $short );
-				$data  = (int) ( $r['DATA_LENGTH'] ?? 0 );
-				$index = (int) ( $r['INDEX_LENGTH'] ?? 0 );
-				$free  = (int) ( $r['DATA_FREE'] ?? 0 );
+				$data  = is_numeric( $r['DATA_LENGTH'] ?? null ) ? max( 0, (int) $r['DATA_LENGTH'] ) : null;
+				$index = is_numeric( $r['INDEX_LENGTH'] ?? null ) ? max( 0, (int) $r['INDEX_LENGTH'] ) : null;
+				$free  = is_numeric( $r['DATA_FREE'] ?? null ) ? max( 0, (int) $r['DATA_FREE'] ) : null;
+				if ( ! isset( $data, $index, $r['ENGINE'], $r['TABLE_COLLATION'] ) ) {
+					$partial = true;
+				}
 				$out[] = array(
 					'name'      => $name,
 					'short'     => $short,
@@ -297,11 +305,11 @@ final class DatabaseExplorer {
 					'owner'     => $attr['owner'],
 					'engine'    => (string) ( $r['ENGINE'] ?? 'Unknown' ),
 					'collation' => (string) ( $r['TABLE_COLLATION'] ?? 'unknown' ),
-					'rows'      => max( 0, (int) ( $r['TABLE_ROWS'] ?? 0 ) ),
-					'data'      => max( 0, $data ),
-					'index'     => max( 0, $index ),
-					'free'      => max( 0, $free ),
-					'total'     => max( 0, $data + $index ),
+					'rows'      => is_numeric( $r['TABLE_ROWS'] ?? null ) ? max( 0, (int) $r['TABLE_ROWS'] ) : null,
+					'data'      => $data,
+					'index'     => $index,
+					'free'      => $free,
+					'total'     => isset( $data, $index ) ? $data + $index : null,
 				);
 			}
 			return $out;
@@ -392,9 +400,9 @@ final class DatabaseExplorer {
 	public static function exact_counts( $db, int $keep = 5 ): array {
 		$keep = max( 1, min( 50, $keep ) );
 		$out  = array(
-			'options_rows'     => 0,
-			'autoload_rows'    => 0,
-			'autoload_bytes'   => 0,
+			'options_rows'     => null,
+			'autoload_rows'    => null,
+			'autoload_bytes'   => null,
 			'autoload_groups'  => array(
 				'core'   => 0,
 				'si'     => 0,
@@ -402,7 +410,7 @@ final class DatabaseExplorer {
 				'other'  => 0,
 			),
 			'cleanup'          => array(),
-			'total_cleanable'  => 0,
+			'total_cleanable'  => null,
 			'post_types'       => self::eligible_post_types(),
 		);
 		foreach ( self::CLEAN_OPS as $op ) {
@@ -436,7 +444,10 @@ final class DatabaseExplorer {
 		try {
 			// 1. Options & autoload totals (bounded to option_name + length, never values).
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Exact autoload summary for Database page.
-			$out['options_rows'] = (int) $db->get_var( 'SELECT COUNT(*) FROM ' . self::q( $t_opt ) );
+			$options = $db->get_var( 'SELECT COUNT(*) FROM ' . self::q( $t_opt ) );
+			if ( is_numeric( $options ) && '' === $db->last_error ) {
+				$out['options_rows'] = (int) $options;
+			}
 			if ( $autoload_values ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic placeholder count from core autoload values.
 				$arows = $db->get_results(
@@ -447,9 +458,14 @@ final class DatabaseExplorer {
 					ARRAY_A
 				);
 				if ( is_array( $arows ) && '' === $db->last_error ) {
-					$out['autoload_rows'] = count( $arows );
+					$out['autoload_rows']  = count( $arows );
+					$out['autoload_bytes'] = 0;
 					foreach ( $arows as $ar ) {
-						$b = max( 0, (int) ( $ar['bytes'] ?? 0 ) );
+						if ( ! is_numeric( $ar['bytes'] ?? null ) ) {
+							$out['autoload_bytes'] = null;
+							break;
+						}
+						$b = max( 0, (int) $ar['bytes'] );
 						$out['autoload_bytes'] += $b;
 						$g = self::attribute_option( (string) ( $ar['option_name'] ?? '' ) )['group'];
 						$out['autoload_groups'][ $g ] += $b;
@@ -457,6 +473,7 @@ final class DatabaseExplorer {
 				}
 			}
 
+			$complete = true;
 			// 2. Expired DB transients (works even when external object cache is active).
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Count expired MySQL transient pairs only.
 			$tr = $db->get_row(
@@ -472,7 +489,9 @@ final class DatabaseExplorer {
 				),
 				ARRAY_A
 			);
-			if ( is_array( $tr ) ) {
+			if ( ! is_array( $tr ) || '' !== $db->last_error || ! is_numeric( $tr['cnt'] ?? null ) ) {
+				$complete = false;
+			} else {
 				$out['cleanup']['transients'] = array(
 					'count' => max( 0, (int) ( $tr['cnt'] ?? 0 ) ),
 					'bytes' => max( 0, (int) ( $tr['bytes'] ?? 0 ) ),
@@ -490,7 +509,9 @@ final class DatabaseExplorer {
 				),
 				ARRAY_A
 			);
-			if ( is_array( $ad ) ) {
+			if ( ! is_array( $ad ) || '' !== $db->last_error || ! is_numeric( $ad['cnt'] ?? null ) ) {
+				$complete = false;
+			} else {
 				$out['cleanup']['auto_drafts'] = array(
 					'count' => max( 0, (int) ( $ad['cnt'] ?? 0 ) ),
 					'bytes' => max( 0, (int) ( $ad['bytes'] ?? 0 ) ),
@@ -506,7 +527,9 @@ final class DatabaseExplorer {
 				),
 				ARRAY_A
 			);
-			if ( is_array( $tp ) ) {
+			if ( ! is_array( $tp ) || '' !== $db->last_error || ! is_numeric( $tp['cnt'] ?? null ) ) {
+				$complete = false;
+			} else {
 				$out['cleanup']['trash_posts'] = array(
 					'count' => max( 0, (int) ( $tp['cnt'] ?? 0 ) ),
 					'bytes' => max( 0, (int) ( $tp['bytes'] ?? 0 ) ),
@@ -527,7 +550,9 @@ final class DatabaseExplorer {
 				),
 				ARRAY_A
 			);
-			if ( is_array( $revs ) && '' === $db->last_error ) {
+			if ( ! is_array( $revs ) || '' !== $db->last_error ) {
+				$complete = false;
+			} else {
 				$seen_rev  = array();
 				$seen_auto = array();
 				$cutoff_as = $now - 30 * 86400;
@@ -560,7 +585,9 @@ final class DatabaseExplorer {
 				FROM ' . self::q( $t_com ) . " WHERE comment_approved IN ('spam','trash') GROUP BY comment_approved",
 				ARRAY_A
 			);
-			if ( is_array( $com_rows ) ) {
+			if ( ! is_array( $com_rows ) || '' !== $db->last_error ) {
+				$complete = false;
+			} else {
 				foreach ( $com_rows as $cr ) {
 					$key = 'spam' === $cr['comment_approved'] ? 'spam' : 'trash_comments';
 					$out['cleanup'][ $key ] = array(
@@ -584,7 +611,9 @@ final class DatabaseExplorer {
 					WHERE m.' . $spec[1] . ' > 0 AND p.' . $spec[3] . ' IS NULL',
 					ARRAY_A
 				);
-				if ( is_array( $or ) ) {
+				if ( ! is_array( $or ) || '' !== $db->last_error || ! is_numeric( $or['cnt'] ?? null ) ) {
+					$complete = false;
+				} else {
 					$out['cleanup'][ $key ] = array(
 						'count' => max( 0, (int) ( $or['cnt'] ?? 0 ) ),
 						'bytes' => max( 0, (int) ( $or['bytes'] ?? 0 ) ),
@@ -596,7 +625,7 @@ final class DatabaseExplorer {
 			if ( $taxes ) {
 				$tax_in = implode( ',', array_fill( 0, count( $taxes ), '%s' ) );
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic placeholder count from registered post taxonomies.
-				$rel_cnt = (int) $db->get_var(
+				$rel_cnt = $db->get_var(
 					$db->prepare(
 						'SELECT COUNT(*) FROM ' . self::q( $t_rel ) . ' r
 						JOIN ' . self::q( $t_tt ) . ' tt ON tt.term_taxonomy_id = r.term_taxonomy_id
@@ -605,12 +634,21 @@ final class DatabaseExplorer {
 						$taxes
 					)
 				);
+				if ( ! is_numeric( $rel_cnt ) || '' !== $db->last_error ) {
+					$complete = false;
+				}
+				$rel_cnt = (int) $rel_cnt;
 				$out['cleanup']['orphan_relationships'] = array(
 					'count' => max( 0, $rel_cnt ),
 					'bytes' => max( 0, $rel_cnt * 16 ),
 				);
 			}
 
+			if ( ! $complete ) {
+				$out['cleanup'] = array();
+				return $out;
+			}
+			$out['total_cleanable'] = 0;
 			foreach ( $out['cleanup'] as $entry ) {
 				$out['total_cleanable'] += (int) $entry['count'];
 			}
@@ -1361,7 +1399,7 @@ final class DatabaseExplorer {
 			}
 
 			$after     = self::exact_counts( $db, $keep );
-			$remaining = (int) ( $after['cleanup'][ $op ]['count'] ?? 0 );
+			$remaining = $after['cleanup'][ $op ]['count'] ?? null;
 			if ( 0 === $remaining && $done > 0 ) {
 				self::append_maint_history(
 					array(

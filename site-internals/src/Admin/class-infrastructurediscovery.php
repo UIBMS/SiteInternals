@@ -108,10 +108,14 @@ final class InfrastructureDiscovery {
 		}
 		$states = array();
 		foreach ( $first as $key => $available ) {
-			if ( $available && $second[ $key ] ) {
+			if ( null === $available && null === $second[ $key ] ) {
+				$states[ $key ] = 'untested';
+			} elseif ( true === $available && true === $second[ $key ] ) {
 				$states[ $key ] = 'available';
 			} elseif ( $available || $second[ $key ] || in_array( $prior[ $key ] ?? '', array( 'available', 'retry' ), true ) ) {
 				$states[ $key ] = 'retry';
+			} elseif ( null === $available || null === $second[ $key ] ) {
+				$states[ $key ] = 'untested';
 			} elseif ( in_array( $key, array( 'db-monitor', 'db-maintenance' ), true ) ) {
 				$states[ $key ] = 'routing';
 			} elseif ( 'account-inodes' === $key ) {
@@ -125,60 +129,119 @@ final class InfrastructureDiscovery {
 		return $states;
 	}
 
-	/** Two short authenticated requests. An abandoned lease expires after one minute. */
+	/**
+	 * Compare the complete prior row in the same statement as the change.
+	 * A stale option cache can cause a retry, never a successful stale write.
+	 * The old PENDING option remains registered solely for uninstall cleanup.
+	 *
+	 * @param array|null $prior Expected stored state or null for a new option.
+	 * @param array      $next  Replacement, including the last completed scan.
+	 */
+	private static function transition( ?array $prior, array $next ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The Options API has no conditional update. Invalidate this site's option cache below.
+		$changed = $wpdb->query(
+			null === $prior
+				? $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $wpdb->options, self::SNAPSHOT, maybe_serialize( $next ) )
+				: $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s', $wpdb->options, maybe_serialize( $next ), self::SNAPSHOT, maybe_serialize( $prior ) )
+		);
+		wp_cache_delete( self::SNAPSHOT, 'options' );
+		if ( null === $prior ) {
+			wp_cache_delete( 'notoptions', 'options' );
+		}
+		if ( false === $changed ) {
+			throw new \RuntimeException( 'Cannot save scan' );
+		}
+		return 1 === $changed;
+	}
+
+	/** Claim each phase before collection. Commit results and release in one operation. */
 	public static function scan( string $phase, string $token ): array {
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) || ! ModuleAccess::allows( 'view', 'web_server' ) ) {
 			throw new \RuntimeException( 'Restricted' );
 		}
-		$lease = get_option( self::PENDING, array() );
-		if ( $lease && ( $lease['until'] ?? 0 ) < time() ) {
-			delete_option( self::PENDING );
-			$lease = array();
+		$prior = get_option( self::SNAPSHOT, null );
+		$base  = $prior ?? array();
+		if ( ! is_array( $base ) ) {
+			throw new \RuntimeException( 'Invalid snapshot' );
 		}
-		$user = get_current_user_id();
+		$lease = $base['pending'] ?? array();
+		unset( $base['pending'] );
+		$user    = get_current_user_id();
+		$context = self::context();
+		$now     = time();
 		if ( 'scan' === $phase ) {
+			if ( ( $lease['until'] ?? 0 ) > $now ) {
+				return array( 'busy' => true );
+			}
 			$lease = array(
 				'token'   => wp_generate_uuid4(),
 				'user'    => $user,
-				'until'   => time() + MINUTE_IN_SECONDS,
-				'context' => self::context(),
+				'until'   => $now + MINUTE_IN_SECONDS,
+				'context' => $context,
 			);
-			if ( ! add_option( self::PENDING, $lease, '', false ) ) {
-				return array( 'busy' => true );
-			}
-			$token = $lease['token'];
-		} elseif ( ! $token || ( $lease['user'] ?? 0 ) !== $user || ( $lease['token'] ?? '' ) !== $token || ( $lease['context'] ?? '' ) !== self::context() || ! isset( $lease['first'] ) ) {
+		} elseif ( 'confirm' !== $phase || ! $token || ( $lease['user'] ?? 0 ) !== $user || ( $lease['token'] ?? '' ) !== $token || ( $lease['context'] ?? '' ) !== $context || ( $lease['until'] ?? 0 ) <= $now || ! isset( $lease['first'] ) ) {
 			throw new \RuntimeException( 'Expired scan' );
+		} elseif ( isset( $lease['worker'] ) ) {
+			return array( 'busy' => true );
 		}
-		$release = true;
+		$lease['worker'] = wp_generate_uuid4();
+		$owned = $base + array( 'pending' => $lease );
+		if ( ! self::transition( $prior, $owned ) ) {
+			return array( 'busy' => true );
+		}
 		try {
 			$sample = self::observe();
-			if ( get_option( self::PENDING ) !== $lease || $lease['until'] < time() || self::context() !== $lease['context'] ) {
+			if ( $lease['until'] <= time() || self::context() !== $context ) {
 				throw new \RuntimeException( 'Stale scan' );
 			}
 			if ( 'scan' === $phase ) {
+				unset( $lease['worker'] );
 				$lease['first'] = $sample;
-				if ( ! update_option( self::PENDING, $lease, false ) ) {
-					throw new \RuntimeException( 'Cannot stage scan' );
-				}
-				$release = false;
-				return array( 'token' => $token );
+				$next = $base + array( 'pending' => $lease );
+				$result = array( 'token' => $lease['token'] );
+			} else {
+				$next = array(
+					'schema'  => self::SCHEMA,
+					'context' => $context,
+					'time'    => time(),
+					'states'  => self::classify( $lease['first'], $sample, self::profile() ),
+				);
+				$result = array( 'complete' => true );
 			}
-			$row = array(
-				'schema'  => self::SCHEMA,
-				'context' => $lease['context'],
-				'time'    => time(),
-				'states'  => self::classify( $lease['first'], $sample, self::profile() ),
-			);
-			if ( ! update_option( self::SNAPSHOT, $row, false ) && get_option( self::SNAPSHOT ) !== $row ) {
-				throw new \RuntimeException( 'Cannot save scan' );
+			if ( ! self::transition( $owned, $next ) ) {
+				throw new \RuntimeException( 'Scan superseded' );
 			}
-			return array( 'complete' => true );
-		} finally {
-			if ( $release && ( get_option( self::PENDING )['token'] ?? '' ) === $token ) {
-				delete_option( self::PENDING );
-			}
+			return $result;
+		} catch ( \Throwable $error ) {
+			self::transition( $owned, $base );
+			throw $error;
 		}
+	}
+
+	/**
+	 * Use identical applicable denominators on all screens.
+	 *
+	 * @param array $states Classified local sources.
+	 */
+	public static function coverage( array $states ): string {
+		$counts = array_count_values( $states );
+		$tested = array_diff( $states, array( 'provider', 'inapplicable', 'untested' ) );
+		$keys   = array_merge( array_keys( PlatformView::labels() ), array( 'fpm', 'database', 'db-monitor', 'db-maintenance', 'php-handler', 'object-cache', 'cgroup' ) );
+		$api    = array_intersect_key( $tested, array_flip( $keys ) );
+		$data   = array_diff_key( $tested, $api );
+		$parts  = array();
+		if ( $data ) {
+			/* translators: 1: available measurement sources, 2: applicable measurement sources. */
+			$parts[] = sprintf( __( '%1$d of %2$d measurement sources available', 'site-internals' ), count( array_keys( $data, 'available', true ) ), count( $data ) );
+		}
+		if ( $api ) {
+			/* translators: 1: observed interfaces, 2: applicable interfaces. */
+			$parts[] = sprintf( __( '%1$d of %2$d interfaces observed', 'site-internals' ), count( array_keys( $api, 'available', true ) ), count( $api ) );
+		}
+		/* translators: 1: provider only, 2: skipped, 3: inapplicable, 4: inconsistent. */
+		$parts[] = sprintf( __( '%1$d provider only · %2$d skipped · %3$d inapplicable · %4$d to recheck', 'site-internals' ), $counts['provider'] ?? 0, $counts['untested'] ?? 0, $counts['inapplicable'] ?? 0, $counts['retry'] ?? 0 );
+		return implode( ' · ', $parts );
 	}
 
 	/**
@@ -202,11 +265,9 @@ final class InfrastructureDiscovery {
 		if ( ! $states ) {
 			return array();
 		}
-		$counts = array_count_values( $states );
 		return array(
-			'time' => get_option( self::SNAPSHOT )['time'],
-			/* translators: 1: available sources, 2: total sources, 3: sources needing a retry. */
-			'text' => sprintf( __( '%1$d of %2$d local sources available · %3$d to recheck', 'site-internals' ), $counts['available'] ?? 0, count( $states ), $counts['retry'] ?? 0 ),
+			'time' => get_option( self::SNAPSHOT )['time'] ?? 0,
+			'text' => self::coverage( $states ),
 		);
 	}
 
@@ -274,6 +335,7 @@ final class InfrastructureDiscovery {
 		);
 		$reasons = array(
 			'unavailable'  => __( 'No reading from this local source in either sample. Check host access and rescan.', 'site-internals' ),
+			'untested'     => __( 'The local scan skipped manual monitoring or a host adapter. Review Web Server to check this source.', 'site-internals' ),
 			'routing'      => __( 'Check database routing with your host. Maintenance also requires 64-bit PHP and a single site.', 'site-internals' ),
 			'provider'     => __( 'Requires an account quota source from your host.', 'site-internals' ),
 			'inapplicable' => __( 'This operating system or PHP handler does not use this interface.', 'site-internals' ),
@@ -299,8 +361,7 @@ final class InfrastructureDiscovery {
 					echo ' · ';
 				}
 				if ( $states ) {
-					/* translators: %1$d: available sources, %2$d: total sources. */
-					echo esc_html( sprintf( __( '%1$d of %2$d sources available', 'site-internals' ), count( $states ) - count( $gaps ), count( $states ) ) );
+					echo esc_html( self::coverage( $states ) );
 				} else {
 					echo esc_html( $at ? __( 'Scan expired or environment changed. Rescan to adapt the display.', 'site-internals' ) : __( 'Scan pending. All measurements remain visible.', 'site-internals' ) );
 				}
@@ -309,7 +370,7 @@ final class InfrastructureDiscovery {
 			<p><?php esc_html_e( 'Checks local resources, runtime interfaces and web server visibility. Only availability and scan metadata are saved for this site. No external tests or settings changes.', 'site-internals' ); ?></p>
 			<?php PlatformView::details( $states ); ?>
 			<?php if ( $gaps ) : ?>
-				<details><summary><?php esc_html_e( 'Unavailable measurements', 'site-internals' ); ?> (<?php echo count( $gaps ); ?>)</summary>
+				<details><summary><?php esc_html_e( 'Other scan results', 'site-internals' ); ?> (<?php echo count( $gaps ); ?>)</summary>
 					<p><?php esc_html_e( 'These are last-scan results. Live readings take priority. Rescan after a hosting or permission change. Display filtering expires after 24 hours.', 'site-internals' ); ?></p>
 					<?php
 					foreach ( $groups as $heading => $keys ) :

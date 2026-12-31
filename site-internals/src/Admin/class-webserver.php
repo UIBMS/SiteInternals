@@ -21,6 +21,10 @@ require_once __DIR__ . '/class-infrastructurediscovery.php';
 
 /** Assemble the views once per authorized request. */
 final class WebServer {
+	private static function can_sample( string $family ): bool {
+		return ! in_array( $family, array( 'unknown', 'mixed', 'iis' ), true ) || defined( 'UIBMS_WS_STATUS_FILE' );
+	}
+
 	/** Group local evidence using the same definitions as the workspace. */
 	public static function availability(): array {
 		require_once dirname( __DIR__ ) . '/Diagnostics/class-webserver.php';
@@ -29,10 +33,33 @@ final class WebServer {
 		foreach ( self::catalogue( $family, $data ) as $id => $view ) {
 			if ( $id ) {
 				list( $shown ) = self::partition( array_merge( ...array_column( $view[2], 1 ) ) );
-				$out[ 'web-' . $id ] = (bool) $shown;
+				$manual = in_array( $id, array( 3, 4 ), true ) && self::can_sample( $family );
+				$skipped = $manual || has_filter( 'uibms_site_internals_web_server_snapshot' );
+				$out[ 'web-' . $id ] = $shown ? true : ( $skipped ? null : false );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Use all classified requests or omit the chart for inconsistent feeds.
+	 *
+	 * @param array $data Local or adapter traffic counters.
+	 */
+	private static function traffic_chart( array $data ): void {
+		if ( ! isset( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'] ) ) {
+			return;
+		}
+		$parts = array( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'], $data['1xx'] ?? 0 );
+		$sum   = array_sum( $parts );
+		if ( $sum <= 0 || (float) $sum !== (float) ( $data['requests'] ?? $sum ) ) {
+			return;
+		}
+		echo '<div class="chart"><div class="track" aria-hidden="true">';
+		foreach ( $parts as $part ) {
+			echo '<i style="width:' . esc_attr( round( 100 * $part / $sum, 3 ) ) . '%"></i>';
+		}
+		echo '</div></div>';
 	}
 
 	/**
@@ -201,6 +228,7 @@ final class WebServer {
 			__( 'HTTP responses', 'site-internals' ),
 			array(
 				array( __( 'Requests', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['requests'] ?? null ),
+				array( __( '1xx informational', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['1xx'] ?? null ),
 				array( __( '2xx successful', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['2xx'] ?? null ),
 				array( __( '3xx redirects', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['3xx'] ?? null ),
 				array( __( '4xx client errors', 'site-internals' ), __( 'Site access log', 'site-internals' ), $data['4xx'] ?? null ),
@@ -588,7 +616,7 @@ final class WebServer {
 			&& ModuleAccess::allows( 'post', 'web_server.sample' )
 			&& \UIBMS\WPInternals\Support\RequestInput::check_post_nonce( 'wpi_ws_sample', 'wpi_ws_nonce' );
 		list( $family, $data, $modules, $series, $notes ) = Collector::snapshot( $sample );
-		$can_sample                                       = ! in_array( $family, array( 'unknown', 'mixed', 'iis' ), true ) || defined( 'UIBMS_WS_STATUS_FILE' );
+		$can_sample                                       = self::can_sample( $family );
 		if ( $can_sample && ! $sample && ! isset( $data['total'] ) && ! isset( $data['active'] ) && ! isset( $data['busy'] ) ) {
 			$notes['status'] = __( 'Monitoring not started', 'site-internals' );
 		}
@@ -598,6 +626,7 @@ final class WebServer {
 		InfrastructureDiscovery::panel();
 		$states  = InfrastructureDiscovery::profile();
 		$omitted = array();
+		$empty   = array();
 		$views = self::catalogue( $family, $data );
 		$icons = array( 2, 1, 3, 4, 5, 0, 6 );
 		$hints = array( null, 'unknown' === $family ? null : \UIBMS\WPInternals\Support\ServerDetection::label(), $data['SSL_PROTOCOL'] ?? null, isset( $data['rate'] ) ? $data['rate'] . ' req/s' : null, $data['busy_share'] ?? null, $data['error_rate'] ?? null, $data['hit_ratio'] ?? null );
@@ -608,7 +637,8 @@ final class WebServer {
 		foreach ( $views as $id => $view ) {
 			$flat          = array_merge( ...array_column( $view[2], 1 ) );
 			list( $shown ) = self::partition( $flat );
-			if ( $id && ! $shown && 'unavailable' === ( $states[ 'web-' . $id ] ?? '' ) ) {
+			$empty[ $id ] = $id && 6 !== $id && ! $shown;
+			if ( $empty[ $id ] && 'unavailable' === ( $states[ 'web-' . $id ] ?? '' ) ) {
 				$omitted[ $id ] = true;
 			}
 			$counts[ $id ] = count( $shown ) . ' / ' . count( $flat );
@@ -641,9 +671,9 @@ final class WebServer {
 			<div class="ws-snapshot" data-failed="<?php echo esc_attr( $sample && isset( $notes['status'] ) ? '1' : '0' ); ?>">
 			<div class="ws-bar note" role="status"><?php echo esc_html( $sample ? ( $notes['status'] ?? __( 'Server sample received', 'site-internals' ) ) : __( 'On-demand diagnostics', 'site-internals' ) ); ?> · <?php echo esc_html( gmdate( 'H:i:s' ) . ' UTC' ); ?></div>
 			<div class="workspace">
-				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php echo esc_html( ( count( $views ) - count( $omitted ) ) . ' ' . __( 'VIEWS', 'site-internals' ) ); ?></span></div>
-					<?php foreach ( array_diff_key( $views, $omitted ) as $id => $view ) : ?>
-						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php echo $id ? '' : 'aria-current="page"'; ?>>
+				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span data-ws-count data-label="<?php esc_attr_e( 'VIEWS', 'site-internals' ); ?>"><?php echo esc_html( ( count( $views ) - count( $omitted ) ) . ' ' . __( 'VIEWS', 'site-internals' ) ); ?></span></div>
+					<?php foreach ( $views as $id => $view ) : ?>
+						<button type="button" class="category" <?php echo isset( $omitted[ $id ] ) ? 'hidden' : ''; ?> <?php echo ! empty( $empty[ $id ] ) ? 'data-ws-empty' : ''; ?> data-ws-go="<?php echo esc_attr( $id ); ?>" <?php echo $id ? '' : 'aria-current="page"'; ?>>
 							<?php self::icon( $icons[ $id ] ); ?>
 							<span><b><?php echo esc_html( $view[0] ); ?></b><small><?php echo esc_html( $view[1] ); ?></small></span><em><?php echo esc_html( substr( $hints[ $id ] ?? $counts[ $id ], 0, 16 ) ); ?></em>
 						</button>
@@ -726,16 +756,8 @@ final class WebServer {
 								}
 								echo '</div></div>';
 							}
-							if ( 5 === $id && $group === $view[2][0] && isset( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'] ) ) {
-								$parts = array( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'] );
-								$sum   = array_sum( $parts );
-								if ( $sum > 0 ) {
-									echo '<div class="chart"><div class="track" aria-hidden="true">';
-									foreach ( $parts as $part ) {
-										echo '<i style="width:' . esc_attr( round( 100 * $part / $sum, 3 ) ) . '%"></i>';
-									}
-									echo '</div></div>';
-								}
+							if ( 5 === $id && $group === $view[2][0] ) {
+								self::traffic_chart( $data );
 							}
 							foreach ( $values as $row ) {
 								if ( $id && is_string( $row[2] ) && preg_match( '/^([0-9.]+)%$/D', $row[2], $matches ) ) {

@@ -241,6 +241,7 @@ final class EvidenceText {
 		'site_health_available'          => 'Site Health access',
 		'fresh_update_metadata'          => 'Recent update information',
 		'metadata_age_seconds'           => 'Age of update information',
+		'configured_urls_https'          => 'Configured home and WordPress URLs use HTTPS',
 		'both_urls_https'                => 'Configured home and WordPress URLs use HTTPS',
 		'runtime_urls_https'             => 'Both runtime URLs use HTTPS',
 		'admin_request_ssl'              => 'Administration request uses HTTPS',
@@ -370,6 +371,7 @@ final class EvidenceText {
 		'fresh_version_response'         => 'Minimal official version-check request; normal updater compatibility metadata is not fully included.',
 		'rest_url_available'             => 'WordPress can construct REST API URLs. This is not a connectivity test.',
 		'site_health_available'          => 'The current account has the WordPress Site Health capability.',
+		'configured_urls_https'          => 'WordPress options include overrides. Runtime addresses may differ.',
 		'both_urls_https'                => 'WordPress options include overrides. Proxies and HTTPS requests can affect runtime URLs. Use Public connection for separate TLS evidence.',
 		'fresh_update_metadata'          => 'Uses recently cached update metadata, not a new update request.',
 		'metadata_age_seconds'           => 'Age when the diagnostic ran, not the current age.',
@@ -459,6 +461,13 @@ final class EvidenceText {
 				continue; }
 			$label = $extension ? $key : TextCatalog::get( self::LABELS[ $key ] );
 			$help  = $extension ? __( 'Loaded in this PHP request. Some extensions are optional or have alternatives.', 'site-internals' ) : TextCatalog::get( self::HELP[ $key ] ?? '' );
+			if ( 'both_urls_https' === $key && 'core.https' === $id ) {
+				$label = __( 'WordPress HTTPS helper result', 'site-internals' );
+				$help  = __( 'Runtime filters can affect this result. Check the address audit for configuration evidence.', 'site-internals' );
+			} elseif ( 'both_urls_https' === $key && ! isset( $e['runtime_urls_https'] ) ) {
+				$label = __( 'Recorded HTTPS result · address source unverified', 'site-internals' );
+				$help  = __( 'Run the address audit again to distinguish configured and runtime addresses.', 'site-internals' );
+			}
 			if ( is_bool( $value ) ) {
 				if ( $extension ) {
 					$display = $value ? __( 'Loaded', 'site-internals' ) : __( 'Not loaded', 'site-internals' ); } elseif ( in_array( $key, array( 'rest_url_available', 'site_health_available' ), true ) ) {

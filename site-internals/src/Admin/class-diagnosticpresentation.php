@@ -71,7 +71,7 @@ final class DiagnosticPresentation {
 		),
 		'core.audit_security'        => array(
 			'Configuration metadata'        => array( 'security_config_observed', 'security_config_other_read', 'security_config_other_write', 'security_policy_complete', 'security_short_constants' ),
-			'Access policies'               => array( 'security_request_https', 'both_urls_https', 'security_debug_display', 'registration_enabled', 'default_role_known', 'default_role_privileged', 'force_ssl_admin', 'file_editor_disabled', 'file_modifications_disabled', 'application_password_support', 'wp_debug', 'debug_display' ),
+			'Access policies'               => array( 'security_request_https', 'configured_urls_https', 'both_urls_https', 'security_debug_display', 'registration_enabled', 'default_role_known', 'default_role_privileged', 'force_ssl_admin', 'file_editor_disabled', 'file_modifications_disabled', 'application_password_support', 'wp_debug', 'debug_display' ),
 			'Authentication and interfaces' => array( 'auth_constants_present', 'auth_placeholder_constants', 'auth_duplicate_constants', 'xmlrpc_filter_present', 'rest_auth_filter_present' ),
 		),
 		'core.audit_vulnerabilities' => array(
@@ -333,7 +333,7 @@ final class DiagnosticPresentation {
 					$row[5] = 'attention';
 				} elseif ( $value && in_array( $key, array_merge( $required, array( 'home_url_valid', 'site_url_valid', 'successful', 'front_page_public', 'posts_page_public' ) ), true ) ) {
 					$row[5] = 'positive';
-				} elseif ( ! $value && $attention && in_array( $key, array_merge( $required, array( 'home_url_valid', 'site_url_valid', 'successful', 'front_page_public', 'posts_page_public', 'both_urls_https' ) ), true ) ) {
+				} elseif ( ! $value && $attention && in_array( $key, array_merge( $required, array( 'home_url_valid', 'site_url_valid', 'successful', 'front_page_public', 'posts_page_public', 'configured_urls_https', 'both_urls_https' ) ), true ) ) {
 					$row[5] = 'attention';
 				}
 			} elseif ( ( is_int( $value ) || is_float( $value ) ) && $value > 0 && $attention && in_array( $key, $warnings, true ) ) {

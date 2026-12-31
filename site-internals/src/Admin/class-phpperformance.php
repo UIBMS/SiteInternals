@@ -328,27 +328,39 @@ final class PhpPerformance {
 	private static function kpi_runtime( array $records ): array {
 		$out = array(
 			'version'       => PHP_VERSION,
-			'badge'         => __( 'Recorded', 'site-internals' ),
+			'badge'         => __( 'Not checked', 'site-internals' ),
 			'tone'          => 'muted',
 			'sub'           => PHP_SAPI,
 			'advisor_badge' => '',
 			'advisor_tone'  => 'muted',
 		);
 		if ( isset( $records['runtime.lifecycle'] ) ) {
-			$lc  = $records['runtime.lifecycle'];
-			$e   = json_decode( $lc['evidence'], true );
-			$end = ! empty( $e['security_end'] ) ? DateDisplay::calendar( (int) $e['security_end'] ) : '';
-			if ( 'warning' === $lc['status'] || 'critical' === $lc['status'] ) {
-				$out['badge']         = __( 'Needs attention', 'site-internals' );
-				$out['tone']          = 'danger';
-				$out['advisor_badge'] = __( 'Review', 'site-internals' );
-				$out['advisor_tone']  = 'danger';
-			} elseif ( 'information' === $lc['status'] ) {
-				$out['badge']         = __( 'Active support', 'site-internals' );
-				$out['tone']          = 'success';
-				$out['advisor_badge'] = __( 'PHP active', 'site-internals' );
-				$out['advisor_tone']  = 'success';
+			$lc   = $records['runtime.lifecycle'];
+			$e    = json_decode( (string) ( $lc['evidence'] ?? '' ), true, 3 );
+			$at   = ! empty( $lc['measured_at'] ) ? strtotime( $lc['measured_at'] . ' UTC' ) : false;
+			$now  = time();
+			$day  = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+			list( $status, $code, $current ) = Lifecycle::php( PHP_VERSION_ID, $day );
+			$labels = array(
+				'runtime_php_active'        => array( __( 'Active support', 'site-internals' ), 'success' ),
+				'runtime_php_security_only' => array( __( 'Security support only', 'site-internals' ), 'info' ),
+				'runtime_php_near_eol'      => array( __( 'Security support ending soon', 'site-internals' ), 'warning' ),
+				'runtime_php_eol'           => array( __( 'Security support ended', 'site-internals' ), 'danger' ),
+			);
+			if ( ! $at || $at > $now || $now - $at > EvidencePolicy::DIAGNOSTIC_DAYS * DAY_IN_SECONDS
+				|| gmdate( 'Y-m-d H:i:s', $at ) !== $lc['measured_at']
+				|| PHP_VERSION_ID !== ( $e['php_version_id'] ?? null )
+				|| Lifecycle::REVIEWED_NUMBER !== ( $e['reference_date'] ?? null )
+				|| $code !== ( $lc['code'] ?? '' ) || $status !== ( $lc['status'] ?? '' )
+				|| ! isset( $labels[ $code ] ) || $current['security_end'] !== ( $e['security_end'] ?? null ) ) {
+				$out['badge']         = __( 'Refresh required', 'site-internals' );
+				$out['advisor_badge'] = $out['badge'];
+				return $out;
 			}
+			list( $out['badge'], $out['tone'] ) = $labels[ $code ];
+			$out['advisor_badge'] = $out['badge'];
+			$out['advisor_tone']  = $out['tone'];
+			$end                  = DateDisplay::calendar( $current['security_end'] );
 			if ( '' !== $end ) {
 				$out['sub'] = sprintf(
 					/* translators: %1$s: security end date; %2$s: PHP SAPI handler. */

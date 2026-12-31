@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.260
+ * Version: 0.0.264
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.260' );
+	define( 'UIBMS_WPI_VERSION', '0.0.264' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -56,7 +56,7 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 	// Only consult the optimizer option if already autoloaded by WordPress.
 	// Default mode has no new option lookup, hooks, module or frontend assets.
 	// Only the retained Core policies can initialize an optimization runtime.
-	if ( ! is_multisite() && isset( $uibms_wpi_php_options['uibms_wpi_optimization_policies'] ) && ! ( defined( 'UIBMS_WPI_OPTIMIZATION_BYPASS' ) && UIBMS_WPI_OPTIMIZATION_BYPASS ) ) {
+	if ( ! $uibms_wpi_limited && ! is_multisite() && isset( $uibms_wpi_php_options['uibms_wpi_optimization_policies'] ) && ! ( defined( 'UIBMS_WPI_OPTIMIZATION_BYPASS' ) && UIBMS_WPI_OPTIMIZATION_BYPASS ) ) {
 		require_once __DIR__ . '/src/Modules/class-state.php';
 		if ( Modules\State::allows( 'runtime', 'optimization' ) ) {
 			$uibms_wpi_policies = get_option( 'uibms_wpi_optimization_policies' );
@@ -89,15 +89,15 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 		if ( Modules\State::allows( 'runtime', 'security' ) ) {
 			require_once __DIR__ . '/src/Security/class-policy.php';
 			$uibms_wpi_security = Security\Policy::read();
-			if ( ( isset( $uibms_wpi_security['upload_ini']['due'] ) || isset( $uibms_wpi_security['sensitive_modes'] ) ) && is_admin() ) {
+			if ( ! $uibms_wpi_limited && ( isset( $uibms_wpi_security['upload_ini']['due'] ) || isset( $uibms_wpi_security['sensitive_modes'] ) ) && is_admin() ) {
 				require_once __DIR__ . '/src/Security/class-servertransaction.php';
 				add_action( 'admin_init', array( Security\ServerTransaction::class, 'catch_up' ) );
 			}
-			if ( isset( $uibms_wpi_security['sensitive_modes'] ) && defined( 'DOING_CRON' ) && DOING_CRON ) {
+			if ( ! $uibms_wpi_limited && isset( $uibms_wpi_security['sensitive_modes'] ) && defined( 'DOING_CRON' ) && DOING_CRON ) {
 				require_once __DIR__ . '/src/Security/class-sensitivepermissions.php';
 				add_action( Security\SensitivePermissions::HOOK, array( Security\SensitivePermissions::class, 'refresh' ) );
 			}
-			if ( isset( $uibms_wpi_security['upload_ini']['due'] ) ) {
+			if ( ! $uibms_wpi_limited && isset( $uibms_wpi_security['upload_ini']['due'] ) ) {
 				add_action( Security\UploadIni::HOOK, array( Security\UploadIni::class, 'confirm' ) );
 			}
 			if ( $uibms_wpi_preview || isset( $uibms_wpi_security['provider'] ) ) {
@@ -134,6 +134,15 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 // Preserve existing runtime policies. Do not initialize MySQL storage or register write routes.
 if ( $uibms_wpi_limited ) {
 	unset( $uibms_wpi_limited );
+	if ( ( is_admin() || ( defined( 'WP_CLI' ) && WP_CLI ) ) && function_exists( 'register_activation_hook' ) && function_exists( 'register_deactivation_hook' ) ) {
+		$uibms_wpi_lifecycle = static function ( $network_wide = false ) {
+			require_once __DIR__ . '/src/Lifecycle/class-lifecycle.php';
+			Lifecycle\Lifecycle::limited( (bool) $network_wide );
+		};
+		register_activation_hook( __FILE__, $uibms_wpi_lifecycle );
+		register_deactivation_hook( __FILE__, $uibms_wpi_lifecycle );
+		unset( $uibms_wpi_lifecycle );
+	}
 	if ( is_admin() && ! wp_doing_ajax() && ! is_network_admin() && ! is_user_admin() ) {
 		add_action(
 			'admin_menu',

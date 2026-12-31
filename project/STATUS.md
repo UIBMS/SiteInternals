@@ -1,5 +1,13 @@
 # Current project status
 
+**v0.0.264 · AUD-FIX-01–04 combined review build** [Verification and pending acceptance](handovers/AUD-FIX-0.0.264.md). All twelve audit findings have implementation changes. Native host acceptance remains open.
+
+**v0.0.263 · AUD-FIX-03** [Implementation and verification](handovers/AUD-FIX-0.0.263.md).
+
+**v0.0.262 · AUD-FIX-02** [Implementation and verification](handovers/AUD-FIX-0.0.262.md).
+
+**v0.0.261 · AUD-FIX-01** [Implementation and verification](handovers/AUD-FIX-0.0.261.md).
+
 **v0.0.260 · Platform compatibility** [Local implementation and pending audit matrix](handovers/INF-0.0.260.md). No native acceptance claimed.
 
 **v0.0.259 · INF-ADAPT** [Cross-module availability and local INF-VALID checks](handovers/INF-0.0.259.md). Native acceptance remains open.

@@ -382,7 +382,7 @@ final class CoreSecurityAudit {
 		$home = self::https( get_option( 'home' ) );
 		$site = self::https( get_option( 'siteurl' ) );
 		if ( null !== $home && null !== $site ) {
-			$e['both_urls_https'] = $home && $site;
+			$e['configured_urls_https'] = $home && $site;
 		}
 		if ( function_exists( 'wp_is_application_passwords_supported' ) ) {
 			$e['application_password_support'] = (bool) wp_is_application_passwords_supported();
@@ -465,7 +465,7 @@ final class CoreSecurityAudit {
 		$rows                       = ( CoreConfig::monotonic_ms() - $started ) < self::MAX_MS ? self::rows( $db ) : null;
 		$result                     = self::evaluate( $roles, $rows, $default, $started );
 		$result['policies']         = $policy;
-		$result['policy_complete']  = $policy['security_config_observed'] && isset( $policy['both_urls_https'], $result['roles']['security_default_role_known'] ) && ( ! empty( $result['roles']['security_default_role_known'] ) ? isset( $result['roles']['security_default_role_elevated'] ) : ! empty( $result['roles']['security_roles_complete'] ) );
+		$result['policy_complete']  = $policy['security_config_observed'] && isset( $policy['configured_urls_https'], $result['roles']['security_default_role_known'] ) && ( ! empty( $result['roles']['security_default_role_known'] ) ? isset( $result['roles']['security_default_role_elevated'] ) : ! empty( $result['roles']['security_roles_complete'] ) );
 		$result['policy_attention'] = ( isset( $result['roles']['security_default_role_known'] ) && ! $result['roles']['security_default_role_known'] ) || ( ( ! empty( $policy['registration_enabled'] ) || ! empty( $policy['network_registration_enabled'] ) ) && ! empty( $result['roles']['security_default_role_elevated'] ) ) || ! empty( $policy['auth_placeholder_constants'] ) || ! empty( $policy['auth_duplicate_constants'] ) || ! empty( $policy['security_short_constants'] ) || ! empty( $policy['security_debug_display'] ) || ! empty( $policy['security_config_other_write'] ) || ! empty( $policy['security_config_other_read'] );
 		$result['complete']         = $result['complete'] && $result['policy_complete'];
 		$result['format']           = self::FORMAT;
@@ -482,7 +482,7 @@ final class CoreSecurityAudit {
 		$p                                    = $r['policies'];
 		$roles                                = $r['roles'];
 		$m                                    = $r['members'];
-		$security                             = array_intersect_key( $p, array_flip( array( 'force_ssl_admin', 'security_request_https', 'both_urls_https', 'file_editor_disabled', 'file_modifications_disabled', 'registration_enabled', 'security_debug_display', 'auth_constants_present', 'auth_placeholder_constants', 'auth_duplicate_constants', 'security_short_constants', 'security_config_observed', 'security_config_other_read', 'security_config_other_write', 'application_password_support' ) ) );
+		$security                             = array_intersect_key( $p, array_flip( array( 'force_ssl_admin', 'security_request_https', 'configured_urls_https', 'file_editor_disabled', 'file_modifications_disabled', 'registration_enabled', 'security_debug_display', 'auth_constants_present', 'auth_placeholder_constants', 'auth_duplicate_constants', 'security_short_constants', 'security_config_observed', 'security_config_other_read', 'security_config_other_write', 'application_password_support' ) ) );
 		$security['security_policy_complete'] = $r['policy_complete'];
 		$access                               = array_merge( $roles, array_intersect_key( $m, array_flip( array( 'security_members_examined', 'security_members_evaluated', 'security_members_unverified', 'security_admin_members', 'security_elevated_members', 'security_nonadmin_elevated', 'security_direct_grants', 'security_direct_denials', 'security_members_complete' ) ) ) );
 		$attention                            = ! empty( $m['security_nonadmin_elevated'] ) || ! empty( $m['security_direct_grants'] ) || ! empty( $roles['security_nonadmin_roles'] );

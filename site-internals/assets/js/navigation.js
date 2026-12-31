@@ -710,13 +710,32 @@
             if(!first.token)throw Error();
             status.textContent='2 of 2 · Confirming availability…';
             const result=await request('confirm',first.token);
+            if(result.busy){status.textContent='Scan in progress. Retry in one minute.';return;}
             if(!result.complete)throw Error();
             if(!root.contains(button))return;
             status.textContent='Scan saved. Refresh this page to see the results.';
-            if(!moving&&!write&&await navigate(location.href,'replace')){
-                const updated=root.querySelector('[data-infra-discovery] [role="status"]');
-                if(updated)updated.focus();
+            // Replace the scan panel only. A navigation would dispose active monitors and history.
+            if(!result.panel||!result.states)return;
+            const doc=new DOMParser().parseFromString(result.panel,'text/html');
+            const next=doc.querySelector('[data-infra-discovery]');
+            if(!next||next.querySelector('script,iframe,object,embed,base,link,style,form'))return;
+            const old=button.closest('[data-infra-discovery]');
+            const panel=document.importNode(next,true);
+            const focused=document.activeElement===button||document.activeElement===document.body;
+            old.replaceWith(panel);
+            for(const bar of root.querySelectorAll('[data-overview-resource]')){
+                const gap=result.states[bar.dataset.overviewResource]==='unavailable';
+                bar.hidden=gap&&(!bar.dataset.tone||bar.dataset.tone==='neutral');
             }
+            const op=root.querySelector('[data-overview-opcache]');
+            if(op)op.parentElement.hidden=result.states.opcache==='unavailable'&&runtimeSnapshot?.hits==null;
+            for(const gauge of root.querySelectorAll('[data-infra-gauge],.wpi-infra-load-card')){
+                const state=result.states[gauge.dataset.infraGauge||'load-average'];
+                const missing=gauge.dataset.infraMissing==='1'||(!gauge.dataset.infraGauge&&gauge.classList.contains('is-empty'));
+                gauge.hidden=missing&&(state==='unavailable'||state==='provider');
+            }
+            root.querySelector('#wpi-web-server')?.dispatchEvent(new CustomEvent('wpi:discovery',{detail:result.states}));
+            if(focused)panel.querySelector('[role="status"]')?.focus();
         }catch(_){
             status.textContent='Scan could not be confirmed. Refresh and retry in one minute.';
         }finally{

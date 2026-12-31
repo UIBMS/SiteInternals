@@ -4,6 +4,10 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-31 | AUD-FIX-04 | [v0.0.264 checkpoint](AUD-FIX-0.0.264.md) |
+| 2026-12-31 | AUD-FIX-03 | [v0.0.263 checkpoint](AUD-FIX-0.0.263.md) |
+| 2026-12-31 | AUD-FIX-02 | [v0.0.262 checkpoint](AUD-FIX-0.0.262.md) |
+| 2026-12-31 | AUD-FIX-01 | [v0.0.261 checkpoint](AUD-FIX-0.0.261.md) |
 | 2026-12-31 | INF-WASM, IIS, BSD, SQLITE and COMPAT | [v0.0.260 package](INF-0.0.260.md) |
 | 2026-12-31 | INF-ADAPT / local INF-VALID | [v0.0.259 package](INF-0.0.259.md) |
 | 2026-12-31 | INF-CAP / INF-SCAN / INF-UI | [v0.0.258 package](INF-0.0.258.md) |
