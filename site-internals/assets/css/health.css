@@ -1,0 +1,365 @@
+
+#wpi-dashboard .wpi-health-view {
+	display: grid;
+	min-width: 0;
+	gap: var(--wpi-space);
+	--sh-pad: 16px;
+	--sh-edge: 1px solid var(--color-border-subtle,#ededed);
+	--sh-shadow: var(--shadow,0 3px 14px #0001);
+	--sh-orange: var(--color-warning,#bd7b12);
+}
+#wpi-dashboard .wpi-health-view > *,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-layout > *,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-technical > *,
+#wpi-dashboard .wpi-health-view .wpi-health-dev *,
+#wpi-dashboard .wpi-health-view .wpi-health-actions > * {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+#wpi-dashboard .wpi-health-view .panel,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-technical > .wpi-evidence-heading {
+	padding: var(--sh-pad);
+	background: var(--wpi-panel);
+	border: var(--sh-edge);
+	box-shadow: var(--sh-shadow);
+	border-radius: var(--wpi-surface-radius);
+}
+#wpi-dashboard .wpi-health-view .wpi-module-hero,
+#wpi-dashboard .wpi-health-view .wpi-health-cache,
+#wpi-dashboard .wpi-health-view .wpi-section-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--wpi-space);
+	flex-wrap: wrap;
+	padding-block: 13px;
+	margin: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-module-icon {
+	background: transparent;
+	padding: 0;
+	width: 24px;
+	height: 24px;
+	border: 0;
+}
+#wpi-dashboard .wpi-health-view h2,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-selected h3,
+#wpi-dashboard .wpi-health-view .wpi-evidence-heading h3 {
+	font-size: 1rem;
+	margin: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-module-hero h2 {
+	font-size: 1.25rem;
+}
+#wpi-dashboard .wpi-health-view p,
+#wpi-dashboard .wpi-health-view .wpi-muted,
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl,
+#wpi-dashboard .wpi-health-view .wpi-health-history {
+	font-size: .8125rem;
+	line-height: 1.5;
+	margin: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-history {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	text-decoration: none;
+	padding: 9px 14px;
+	border: 1px solid var(--wpi-line);
+	font-weight: 600;
+	color: var(--wpi-ink);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-history:hover,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-item:hover {
+	background: var(--wpi-subtle);
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats.panel,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-workspace,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-pane.wpi-result {
+	background: transparent;
+	border: 0;
+	padding: 0;
+	box-shadow: none;
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl,
+#wpi-dashboard .wpi-health-view .wpi-health-actions {
+	display: grid;
+	grid-template-columns: repeat(4,minmax(0,1fr));
+	gap: var(--wpi-space);
+	margin: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div + div {
+	padding-inline-start: var(--sh-pad);
+	border-inline-start: var(--sh-edge);
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div:nth-child(2) {
+	border-top: 2px solid var(--sh-orange);
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dt,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-index-heading h2,
+#wpi-dashboard .wpi-health-view .wpi-health-dev dt,
+#wpi-dashboard .wpi-health-view .wpi-health-json > div {
+	font-size: 11px;
+	letter-spacing: .045em;
+	font-weight: 650;
+	text-transform: uppercase;
+	color: var(--wpi-muted);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache h2 {
+	font-size: .875rem;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl,
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl > div {
+	display: flex;
+	align-items: baseline;
+	gap: 1rem;
+	flex-wrap: wrap;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl > div {
+	gap: 6px;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache dd {
+	order: -1;
+	font-weight: 700;
+	font-size: 15px;
+	margin: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl > div:first-child dd {
+	color: #197347;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl > div:nth-child(2) dd {
+	color: #975400;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-dev dl {
+	display: grid;
+	grid-template-columns: 1.48fr 1.39fr 1.12fr .55fr .63fr;
+	gap: 0;
+	margin: 0 0 12px;
+	border: 1px solid var(--wpi-line);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-dev dl > div {
+	display: block;
+	padding: 7px 10px;
+	border: 0;
+	border-inline-end: 1px solid var(--wpi-line);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-dev dl > div:last-child {
+	border: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-dev dd,
+#wpi-dashboard .wpi-health-view .wpi-health-json pre {
+	margin: 2px 0 0;
+	font: 11.5px/1.55 ui-monospace,Consolas,monospace;
+	text-align: start;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--wpi-ink);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json {
+	border: 1px solid var(--wpi-line);
+	background: #fafafa;
+	margin-bottom: 10px;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json > div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--wpi-line);
+	gap: 8px;
+	background: var(--wpi-subtle);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json button {
+	min-height: 0;
+	min-block-size: 0;
+	padding: 2px 7px;
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.5;
+	background: var(--wpi-panel);
+	border: 1px solid var(--wpi-line);
+	color: var(--wpi-ink);
+	box-shadow: none;
+	border-radius: var(--radius,0);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json button[aria-pressed=true] {
+	background: var(--wpi-ink);
+	color: var(--wpi-panel);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json pre {
+	max-height: 220px;
+	overflow: auto;
+	background: transparent;
+	padding: 10px 12px;
+	border: 0;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json .key {
+	color: #2b4c7e;
+	font-weight: 600;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json .number {
+	color: #9a5200;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json .literal {
+	color: #7137b7;
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health {
+	display: grid;
+	gap: var(--wpi-space);
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health .wpi-health-actions {
+	grid-template-columns: repeat(4,minmax(0,1fr));
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health .wpi-health-actions > .panel {
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	align-content: start;
+	grid-template-columns: minmax(0,1fr);
+	padding: var(--sh-pad);
+	gap: 10px;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-actions h3 {
+	font-size: 15px;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-actions form,
+#wpi-dashboard .wpi-health-view .wpi-health-actions button {
+	width: 100%;
+	margin: 0;
+	justify-content: center;
+	white-space: normal;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-actions button svg {
+	display: none;
+}
+@media(max-width:1150px){
+#wpi-dashboard .wpi-health-view .wpi-health-dev dl,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health .wpi-health-actions,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl {
+	grid-template-columns: repeat(2,minmax(0,1fr));
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-technical > .wpi-evidence-groups {
+	grid-template-columns: minmax(0,1fr);
+}
+}
+@media(max-width:940px){
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-layout {
+	grid-template-columns: minmax(0,1fr);
+}
+}
+@media(max-width:570px){
+#wpi-dashboard .wpi-health-view .wpi-health-dev dl,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health .wpi-health-actions {
+	grid-template-columns: minmax(0,1fr);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-dev dl > div {
+	border: 0;
+	border-bottom: var(--sh-edge);
+}
+#wpi-dashboard .wpi-health-view .wpi-health-json button {
+	min-height: 34px;
+}
+#wpi-dashboard .wpi-health-view .wpi-health-cache dl {
+	display: grid;
+	gap: 6px;
+}
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div,
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div + div {
+	padding: 10px;
+}
+}
+/* V9 compact findings and independent developer evidence. */
+#wpi-dashboard .wpi-health-view [hidden], #wpi-dashboard .wpi-health-view dialog:not([open]) { display:none; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div { padding:9px 16px; gap:1px; align-content:center; position:relative; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div:nth-child(2) { border-top:var(--sh-edge); }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dd:not([class]) { font-size:23px; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dt { padding-inline-end:18px; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats svg { position:absolute; inset-inline-end:12px; top:10px; width:16px; height:16px; }
+#wpi-dashboard .wpi-health-view .wpi-section-head { padding:0; }
+#wpi-dashboard .wpi-health-view .wpi-module-hero, #wpi-dashboard .wpi-health-view .wpi-health-cache { padding-block:10px; }
+#wpi-dashboard .wpi-health-view .sh-list { display:grid; gap:7px; min-width:0; }
+#wpi-dashboard .wpi-health-view .sh-controls { display:flex; gap:6px; }
+#wpi-dashboard .wpi-health-view .sh-controls button { min-block-size:32px; padding:5px 12px; font-size:12px; }
+#wpi-dashboard .wpi-health-view .sh-check.panel { padding:0; margin:0; min-width:0; scroll-margin-top:54px; --tone:#187348; }
+#wpi-dashboard .wpi-health-view .sh-check[data-status="critical"] { --tone:#a52220; }
+#wpi-dashboard .wpi-health-view .sh-check[data-status="warning"], #wpi-dashboard .wpi-health-view .sh-check[data-status="optimization"] { --tone:#905000; }
+#wpi-dashboard .wpi-health-view .sh-check[data-status="information"] { --tone:#296799; }
+#wpi-dashboard .wpi-health-view .sh-check[data-status="not_verified"], #wpi-dashboard .wpi-health-view .sh-check[data-status="restricted"] { --tone:var(--wpi-muted); }
+#wpi-dashboard .wpi-health-view .sh-check > summary { display:grid; grid-template-columns:16px minmax(0,1fr) minmax(0,1.55fr) auto auto 16px; align-items:center; gap:10px; padding:11px 16px; min-height:46px; cursor:pointer; list-style:none; font-size:13.5px; background:var(--wpi-panel); }
+#wpi-dashboard .wpi-health-view .sh-check > summary::before, #wpi-dashboard .wpi-health-view .sh-check > summary::after, #wpi-dashboard .wpi-health-view .sh-check > summary::-webkit-details-marker, #wpi-dashboard .wpi-health-view .sh-check .wpi-status svg { display:none; }
+#wpi-dashboard .wpi-health-view .sh-check[open] > summary, #wpi-dashboard .wpi-health-view .sh-check > summary:hover { background:var(--wpi-subtle); }
+#wpi-dashboard .wpi-health-view .sh-check[open] > summary { box-shadow:inset 3px 0 var(--wpi-accent); border-bottom:var(--sh-edge); }
+#wpi-dashboard .wpi-health-view .sh-dot { width:8px; height:8px; background:var(--tone); border-radius:50%; justify-self:center; }
+#wpi-dashboard .wpi-health-view .sh-short, #wpi-dashboard .wpi-health-view .sh-count, #wpi-dashboard .wpi-health-view .sh-body small { font-size:12px; color:var(--wpi-muted); font-weight:400; line-height:1.45; }
+#wpi-dashboard .wpi-health-view .sh-short { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+#wpi-dashboard .wpi-health-view .sh-check .wpi-status { border:1px solid color-mix(in srgb,var(--tone) 24%,white); background:color-mix(in srgb,var(--tone) 8%,white); padding:2px 8px; color:var(--tone); font-size:11px; min-width:84px; justify-content:center; border-radius:0; }
+#wpi-dashboard .wpi-health-view .sh-chevron { font-size:19px; line-height:1; text-align:center; }
+#wpi-dashboard .wpi-health-view .sh-check[open] .sh-chevron { transform:rotate(90deg); }
+#wpi-dashboard .wpi-health-view .sh-body { padding:14px 16px; }
+#wpi-dashboard .wpi-health-view .sh-description { font-size:14px; margin:0 0 4px; }
+#wpi-dashboard .wpi-health-view .sh-body h3 { font-size:15px; margin:10px 0 8px; }
+#wpi-dashboard .wpi-health-view .sh-measures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#wpi-dashboard .wpi-health-view .sh-measures h4 { background:var(--wpi-subtle); padding:7px 14px; font-size:13px; margin:0; }
+#wpi-dashboard .wpi-health-view .sh-measures dl, #wpi-dashboard .wpi-health-view .sh-dialog dl { display:block; margin:0; padding:0; background:var(--wpi-panel); border:var(--sh-edge); }
+#wpi-dashboard .wpi-health-view .sh-measures dl > div, #wpi-dashboard .wpi-health-view .sh-dialog dl > div { display:flex; align-items:baseline; justify-content:space-between; padding:8px 14px; gap:12px; border-bottom:var(--sh-edge); }
+#wpi-dashboard .wpi-health-view dt small { display:block; margin-top:2px; }
+#wpi-dashboard .wpi-health-view .sh-measures dt, #wpi-dashboard .wpi-health-view .sh-dialog dt { color:var(--wpi-muted); font-size:13px; font-weight:400; }
+#wpi-dashboard .wpi-health-view .sh-measures dd, #wpi-dashboard .wpi-health-view .sh-dialog dd { margin:0; flex-shrink:0; max-width:45%; text-align:end; font-size:13px; font-weight:600; }
+#wpi-dashboard .wpi-health-view .wpi-health-dev.panel { padding-block:5px; margin:0; }
+#wpi-dashboard .wpi-health-view .wpi-health-dev summary { font-size:14px; min-height:36px; }
+#wpi-dashboard .wpi-health-view .wpi-health-dev label { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-block:8px 12px; }
+#wpi-dashboard .wpi-health-view .wpi-health-dev select { max-width:100%; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health .wpi-section-head > div { display:flex; gap:4px 16px; align-items:baseline; flex-wrap:wrap; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-health .wpi-health-actions > .panel { grid-template-columns:20px minmax(0,1fr); grid-template-rows:auto 1fr auto; gap:8px; padding:14px 16px; }
+#wpi-dashboard .wpi-health-view .wpi-health-actions .panel > div { display:contents; }
+#wpi-dashboard .wpi-health-view .wpi-health-actions .panel > svg { width:19px; height:19px; }
+#wpi-dashboard .wpi-health-view .wpi-health-actions p, #wpi-dashboard .wpi-health-view .wpi-health-actions form { grid-column:1/-1; }
+#wpi-dashboard .wpi-health-view .wpi-health-actions form button { min-height:40px; margin-top:4px; }
+#wpi-dashboard .wpi-health-view .wpi-health-actions form button:hover { background:var(--wpi-accent); color:var(--wpi-on-accent); }
+#wpi-dashboard .wpi-health-view .sh-dialog { width:min(590px,94vw); max-width:94vw; position:fixed; inset:0; margin:auto; padding:0; max-height:90vh; overflow:auto; background:var(--wpi-panel); color:var(--wpi-ink); border:var(--sh-edge); box-shadow:0 12px 64px #0003; }
+#wpi-dashboard .wpi-health-view .sh-dialog::backdrop { background:#12161db0; }
+#wpi-dashboard .wpi-health-view .sh-dialog header, #wpi-dashboard .wpi-health-view .sh-dialog footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:14px 20px; }
+#wpi-dashboard .wpi-health-view .sh-dialog header { border-bottom:var(--sh-edge); }
+#wpi-dashboard .wpi-health-view .sh-dialog header small { text-transform:uppercase; font-size:11px; letter-spacing:.06em; }
+#wpi-dashboard .wpi-health-view .sh-dialog footer { border-top:var(--sh-edge); background:var(--wpi-subtle); }
+#wpi-dashboard .wpi-health-view .sh-dialog .sh-message, #wpi-dashboard .wpi-health-view .sh-dialog .sh-error { padding:20px; }
+#wpi-dashboard .wpi-health-view .sh-dialog p { font-size:14px; margin-top:8px; }
+#wpi-dashboard .wpi-health-view .sh-dialog section + section { margin-top:16px; border-top:var(--sh-edge); padding-top:16px; }
+#wpi-dashboard .wpi-health-view .sh-dialog h3 { font-size:16px; margin:6px 0; }
+#wpi-dashboard .wpi-health-view .sh-dialog details { margin-top:14px; }
+#wpi-dashboard .wpi-health-view .sh-progress { height:3px; margin-top:16px; background:linear-gradient(90deg,var(--wpi-subtle),var(--wpi-accent),var(--wpi-subtle)); background-size:200%; animation:sh-pulse 1.2s linear infinite; }
+@keyframes sh-pulse { to { background-position:200% 0; } }
+@media(prefers-reduced-motion:reduce){ #wpi-dashboard .wpi-health-view .sh-progress { animation:none; } }
+@media(max-width:850px){
+#wpi-dashboard .wpi-health-view .sh-check > summary { grid-template-columns:12px minmax(0,1fr) auto 14px; gap:5px 9px; padding:12px; }
+#wpi-dashboard .wpi-health-view .sh-short { grid-column:2/-1; grid-row:2; white-space:normal; }
+#wpi-dashboard .wpi-health-view .sh-count { display:none; }
+#wpi-dashboard .wpi-health-view .sh-measures { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:570px){
+#wpi-dashboard .wpi-health-view .sh-check > summary { grid-template-columns:12px minmax(0,1fr) 14px; }
+#wpi-dashboard .wpi-health-view .sh-check .wpi-status { grid-column:2; grid-row:3; justify-self:start; }
+#wpi-dashboard .wpi-health-view .sh-chevron { grid-area:1/3; }
+#wpi-dashboard .wpi-health-view .sh-body { padding-inline:11px; }
+#wpi-dashboard .wpi-health-view .sh-dialog footer button { width:100%; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats svg { display:none; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dt { padding:0; }
+}
+#wpi-dashboard .wpi-health-view .sh-dialog [hidden] { display:none; }
+#wpi-dashboard .wpi-health-view .sh-controls button, #wpi-dashboard .wpi-health-view .sh-dialog button:not(.primary) {
+	background:var(--wpi-panel);
+	border:1px solid var(--wpi-line);
+	color:var(--wpi-ink);
+	font-size:13px;
+	font-weight:600;
+}
+#wpi-dashboard .wpi-health-view .sh-controls button:hover, #wpi-dashboard .wpi-health-view .sh-dialog button:not(.primary):hover { background:var(--wpi-subtle); }
+#wpi-dashboard .wpi-health-view .sh-dialog header button:not(.primary) { border:0; font-size:20px; min-height:36px; padding:0 10px; }
+#wpi-dashboard .wpi-health-view .sh-dialog footer button { padding:8px 10px; min-height:40px; white-space:normal; }
+#wpi-dashboard .wpi-health-view .sh-list .sh-short { white-space:normal; }
+#wpi-dashboard .wpi-health-view .sh-list .sh-check > summary { line-height:1.45; }
+#wpi-dashboard .wpi-health-view .wpi-diagnostic-stats dl > div:nth-child(2) dd:not([class]) { color:var(--wpi-ink); }
+

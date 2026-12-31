@@ -1281,21 +1281,54 @@ endif;
 					?>
 					<?php
 				elseif ( 'health' === $active ) :
-					$cached = HealthText::cached_summary();
+					$cached     = HealthText::cached_summary();
+					$test_icons = array(
+						'health_local'    => 'clock',
+						'health_rest'     => 'link',
+						'health_loopback' => 'refresh',
+						'health_dotorg'   => 'core',
+					);
+					$priority   = array( 'critical' => 0, 'warning' => 1, 'optimization' => 2 );
+					$checks     = array_values( $groups['health'] );
+					// Keep the recorded order within each priority, including on PHP 7.4.
+					$buckets = array( array(), array(), array(), array() );
+					foreach ( $checks as $check ) {
+						$buckets[ $priority[ $check['status'] ] ?? 3 ][] = $check;
+					}
+					$ordered = array_merge( ...$buckets );
 					?>
-					<section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon( 'health' ); ?></span><div><h2><?php esc_html_e( 'Site Health', 'site-internals' ); ?></h2><p><?php esc_html_e( 'Review selected native WordPress checks without changing your site.', 'site-internals' ); ?></p></div></div><span class="wpi-footnote"><?php self::icon( 'shield' ); ?><?php esc_html_e( 'Explicit tests only', 'site-internals' ); ?></span></section>
-					<?php self::diagnostic_summary( $groups['health'] ); ?>
-					<section class="panel wpi-results" aria-labelledby="wpi-cached-health-heading"><header class="wpi-section-head"><div><h2 id="wpi-cached-health-heading"><?php esc_html_e( 'WordPress health summary', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'Cached native Site Health counts. Collection date is unknown; these are not the results of a new scan.', 'site-internals' ); ?></p></div></header>
+					<div class="wpi-health-view">
+						<section class="panel wpi-module-hero">
+							<div class="wpi-module-intro">
+								<span class="wpi-module-icon"><?php self::icon( 'health' ); ?></span>
+								<div><h2><?php esc_html_e( 'Site Health', 'site-internals' ); ?></h2>
+								<p><?php esc_html_e( 'Review selected WordPress checks. Only the tests you choose will run.', 'site-internals' ); ?></p></div>
+							</div>
+							<a class="wpi-health-history" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area=health' ) ); ?>"><?php self::icon( 'clock' ); ?><?php esc_html_e( 'Review recorded history', 'site-internals' ); ?></a>
+						</section>
+						<?php self::diagnostic_summary( $checks ); ?>
+						<section class="panel wpi-health-cache" aria-labelledby="wpi-cached-health-heading">
+							<div><h2 id="wpi-cached-health-heading"><?php
+							esc_html_e( 'WordPress health summary', 'site-internals' );
+							if ( null !== $cached ) {
+								echo ' · ' . esc_html( sprintf( /* translators: %d is the total number of cached checks. */ __( '%d checks', 'site-internals' ), array_sum( $cached ) ) );
+							}
+							?></h2>
+							<p class="wpi-muted"><?php esc_html_e( 'Separate cached assessment · Collection date unknown', 'site-internals' ); ?></p></div>
+							<?php if ( null !== $cached ) : ?>
+								<dl>
+									<div><dt><?php esc_html_e( 'Good results', 'site-internals' ); ?></dt><dd><?php echo esc_html( $cached['good'] ); ?></dd></div>
+									<div><dt><?php esc_html_e( 'Recommended improvements', 'site-internals' ); ?></dt><dd><?php echo esc_html( $cached['recommended'] ); ?></dd></div>
+									<div><dt><?php esc_html_e( 'Critical issues', 'site-internals' ); ?></dt><dd><?php echo esc_html( $cached['critical'] ); ?></dd></div>
+								</dl>
+							<?php else : ?>
+								<p class="wpi-muted"><?php esc_html_e( 'No readable cached summary is available. You can run individual checks below.', 'site-internals' ); ?></p>
+							<?php endif; ?>
+						</section>
 						<?php
-						if ( null !== $cached ) :
-							?>
-<dl class="wpi-environment-grid"><div><dt><?php esc_html_e( 'Good results', 'site-internals' ); ?></dt><dd><?php echo esc_html( $cached['good'] ); ?></dd></div><div><dt><?php esc_html_e( 'Recommended improvements', 'site-internals' ); ?></dt><dd><?php echo esc_html( $cached['recommended'] ); ?></dd></div><div><dt><?php esc_html_e( 'Critical issues', 'site-internals' ); ?></dt><dd><?php echo esc_html( $cached['critical'] ); ?></dd></div></dl>
-							<?php
-else :
-	?>
-<p class="wpi-muted"><?php esc_html_e( 'No readable cached summary is available. You can run individual checks below.', 'site-internals' ); ?></p><?php endif; ?>
-					</section>
-					<section class="wpi-results wpi-diagnostic-health" aria-labelledby="wpi-health-heading"><header class="wpi-section-head"><div><h2 id="wpi-health-heading"><?php esc_html_e( 'Native tests', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'Run selected native WordPress tests directly here. Network checks use a short timeout and verified HTTPS; results cover only the requested test.', 'site-internals' ); ?></p></div><span class="wpi-module-icon"><?php self::icon( 'health' ); ?></span></header>
+						require __DIR__ . '/health-findings.php';
+						?>
+						<section class="wpi-diagnostic-health" aria-labelledby="wpi-health-heading"><header class="wpi-section-head"><div><h2 id="wpi-health-heading"><?php esc_html_e( 'Native tests', 'site-internals' ); ?></h2><p class="wpi-muted"><?php esc_html_e( 'Network tests use verified HTTPS and a short timeout. Each result covers only the requested test.', 'site-internals' ); ?></p></div></header>
 					<?php if ( current_user_can( 'view_site_health_checks' ) ) : ?>
 						<div class="wpi-health-actions">
 							<?php
@@ -1306,14 +1339,15 @@ else :
 								array( 'health_dotorg', __( 'WordPress.org connection', 'site-internals' ), __( 'Make one request to the official update-service host without sending login credentials.', 'site-internals' ), __( 'Test connection', 'site-internals' ) ),
 							) as $check ) :
 								?>
-							<div class="panel"><div><h3><?php echo esc_html( $check[1] ); ?></h3><p class="wpi-muted"><?php echo esc_html( $check[2] ); ?></p></div><?php self::form( $check[0], $check[3], 'health_local' === $check[0] ); ?></div><?php endforeach; ?>
+							<div class="panel"><?php self::icon( $test_icons[ $check[0] ] ); ?><div><h3><?php echo esc_html( $check[1] ); ?></h3><p class="wpi-muted"><?php echo esc_html( $check[2] ); ?></p></div><?php self::form( $check[0], $check[3], false ); ?></div><?php endforeach; ?>
 						</div>
 						<?php
 					else :
 						?>
 <p><?php esc_html_e( 'The WordPress Site Health capability is required to run these tests.', 'site-internals' ); ?></p><?php endif; ?>
 					<p class="wpi-muted"><?php esc_html_e( 'A native result is not a full-site assessment. No settings are changed by Site Internals and no third-party Site Health tests are run automatically.', 'site-internals' ); ?></p></section>
-					<?php self::diagnostic_workspace( $groups['health'], __( 'Native Site Health findings', 'site-internals' ), __( 'Choose a native check above to start.', 'site-internals' ) ); ?>
+						<?php require __DIR__ . '/health-details.php'; ?>
+					</div>
 					<?php
 				elseif ( 'core' === $active ) :
 					require_once __DIR__ . '/class-coreauditview.php';
@@ -1363,7 +1397,7 @@ else :
 					<?php self::findings( $records, __( 'Recent findings', 'site-internals' ), __( 'Choose a diagnostic area to collect your first findings.', 'site-internals' ) ); ?>
 				<?php endif; ?>
 				<?php
-				if ( in_array( $active, array( 'core', 'database', 'health' ), true ) ) :
+				if ( in_array( $active, array( 'core', 'database' ), true ) ) :
 					?>
 <a class="wpi-text-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history&wpi_area=' . $active ) ); ?>"><?php esc_html_e( 'Review recorded history', 'site-internals' ); ?></a><?php endif; ?>
 				<footer class="wpi-footer" data-wpi-success-notice-seconds="<?php echo esc_attr( (string) MonitoringPreferences::read()['success_notice_seconds'] ); ?>"><span><?php self::icon( 'shield' ); ?><?php esc_html_e( 'Site Internals by UIBMS', 'site-internals' ); ?></span></footer>

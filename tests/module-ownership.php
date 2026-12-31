@@ -71,6 +71,14 @@ foreach(array('overview','core','database','runtime','frontend','infrastructure'
     check(in_array($expected,array_column($assets,1),true),'Screen script: '.$view);
     check(count($local)===4,'Preserved inspector/security/optimization messages');
     $styles=array_values(array_filter($assets,static function($asset){return $asset[0]==='style';}));
+    // Site Health loads its own presentation only on its screen, after About.
+    $healthScripts=array_values(array_filter($assets,static function($asset){return $asset[0]==='script'&&$asset[1]==='wp-internals-health';}));
+    check(count($healthScripts)===($view==='health'?1:0),'Health script scope: '.$view);
+    if ($view==='health') {
+        $healthStyle=array_pop($styles);
+        check($healthStyle[1]==='wp-internals-health'&&$healthStyle[3]===array('wp-internals-admin'),'Health style and dependency');
+        check($healthScripts[0][3]===array('wp-internals-navigation'),'Health script dependency');
+    }
     check(array_column($styles,1)===array('wp-internals-uibms','wp-internals-custom','wp-internals-admin','wp-internals-quality-grade','wp-internals-plugins-redesign','wp-internals-security-redesign','wp-internals-optimization-redesign','wp-internals-core-redesign','wp-internals-frontend-redesign','wp-internals-database-redesign','site-internals-about'),'Exact local style handles');
     check($styles[0][3]===array(),'No dependency for pinned framework');
     check(end($styles)[3]===array('wp-internals-admin'),'About depends only on admin styles');
