@@ -87,8 +87,8 @@
         return doc;
     }
     const manifests=new WeakMap(),assetLoads=new Map();
-    const optionalStyles=['web-server','quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign','database-redesign'];
-    const optionalScripts=['plugins-page','security-page','optimization-page','core-page','plugin-inspector','database-page'];
+    const optionalStyles=['health','web-server','quality-grade','plugins-redesign','security-redesign','optimization-redesign','core-redesign','frontend-redesign','database-redesign'];
+    const optionalScripts=['health','plugins-page','security-page','optimization-page','core-page','plugin-inspector','database-page'];
     function moduleAsset(name,extension){
         const url=new URL((extension==='css'?'../css/':'')+name+'.'+extension,assets);
         url.search=new URL(script.src).search;
@@ -712,6 +712,9 @@
         // The maintenance rows use the existing single explicit POST/GET
         // flow. Local busy text and focus follow only the submitting row.
         const cleanup=data.get('action')==='wpi_database_maintenance'?form.closest('[data-db-cleanup]'):null;
+        const health=form.closest('.wpi-health-actions') && data.get('action')==='wpi_run_diagnostics';
+        const healthEvent=outcome=>root.dispatchEvent(new CustomEvent('wpi:health-run',{detail:{group:data.get('wpi_group'),outcome}}));
+        let healthOutcome='unconfirmed';
         const cleanupId=cleanup?.id;
         const buttons=cleanup?[...cleanup.querySelectorAll('button[type="submit"]')].map(button=>({button,disabled:button.disabled,text:button.textContent})):[];
 
@@ -724,6 +727,7 @@
         // timeout, network failure or an unconfirmed response.
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),180000);
         message('Working…');
+        if(health)healthEvent('start');
         try{
             const response=await fetch(url.href,options('POST',data,controller.signal));
             const result=await envelope(response);
@@ -733,7 +737,12 @@
             else{target=route(result.location);if(!target)throw Error('destination');doc=await read(target,controller.signal);}
             const loaded=await prepareAssets(doc);
             if(queuedPop)return;
+            if(health&&target.searchParams.get('wpi_view')==='health'){
+                healthOutcome=target.searchParams.get('wpi_run');
+                target.searchParams.delete('wpi_run');
+            }
             commit(doc,target,'push');message(loaded?'':'Some interactive controls could not load.',loaded?null:target);
+
             if(data.get('wpi_settings_action')==='module_transition')root.querySelector('[data-wpi-module-result]')?.focus({preventScroll:true});
             if(cleanupId){
                 const row=document.getElementById(cleanupId);
@@ -747,6 +756,7 @@
         }finally{
             if(cleanup){cleanup.removeAttribute('aria-busy');for(const b of buttons){b.button.disabled=b.disabled;b.button.textContent=b.text;}}
             clearTimeout(timeout);write=false;moving=false;busy(false);
+            if(health)healthEvent(queuedPop?'cancel':healthOutcome);
             if(queuedPop){const target=queuedPop;queuedPop=null;navigate(target,'pop');}
         }
     }

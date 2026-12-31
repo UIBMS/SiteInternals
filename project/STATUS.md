@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Owner-tested stable baseline [v0.0.252](https://github.com/UIBMS/SiteInternals/tree/v0.0.252) on main.** The owner confirmed both installations. [PR #516](https://github.com/UIBMS/SiteInternals/pull/516) records the DBSO acceptance build. See the [validation handover](handovers/DBSO-0.0.252.md).
+**Stable baseline [v0.0.255](https://github.com/UIBMS/SiteInternals/tree/v0.0.255).** The owner confirmed the tagged Site Health V9 package on btcy.eu and uibms.com. Continue development from main, which also retains the administrator documentation from #519. [Release handover](handovers/HEALTH-0.0.255.md).
 
 The [v0.0.248 resource inventory](handovers/MODULES-0.0.248.md) remains read-only. Factory reset is deferred.
 
@@ -17,6 +17,8 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 - The [demo branch manifest](https://github.com/UIBMS/SiteInternals/blob/f58fbeb6684ac20e2764c81cc6a78bc3ece11997/ci/demo/preview-release.json) still targets v0.0.200. The owner handles installation. The v0.0.214 review and merge used local fixtures only. Installed site versions require separate verification.
 
 ## Next work
+
+**Recommended v0.0.256 · WSI-14 follow-up.** Review #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before merging that change. Keep host acceptance open until supported by host-specific evidence.
 
 The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 
