@@ -30,6 +30,8 @@ require_once __DIR__ . '/class-infrastructuresettings.php';
 /** Approved Infrastructure mockup: one workspace, seven categories, scoped data. */
 final class Infrastructure {
 
+	private const COMPUTE_SCOPE = 'Linux' === PHP_OS_FAMILY ? 'Visible OS / cgroup' : 'Visible OS';
+
 	/**
 	 * Missing open.
 	 *
@@ -46,7 +48,7 @@ final class Infrastructure {
 		'overview' => array( 'Overview', 'Resource snapshot', 'activity', 'Native resource measurements and available infrastructure.' ),
 		'system'   => array( 'System resources', 'CPU, memory, swap', 'cpu', 'Processor, physical memory and workload information.' ),
 		'storage'  => array( 'Storage & inodes', 'Capacity and file usage', 'disk', 'Separate filesystem capacity, account quotas and WordPress file inventory.' ),
-		'limits'   => array( 'Hosting limits', 'Allocations and faults', 'gauge', 'Local OS and cgroup measurements; provider account limits are not collected.' ),
+		'limits'   => array( 'Hosting limits', 'Allocations and faults', 'gauge', 'Native resource measurements. Hosting account limits require provider evidence.' ),
 		'cache'    => array( 'Caching services', 'Integration and connectivity', 'database', 'Identify existing cache technology, integration and observable metrics.' ),
 		'network'  => array( 'Network & services', 'Observable environment', 'network', 'Read-only information about the visible environment and services.' ),
 		'history'  => array( 'Performance history', 'Optional monitoring', 'history', 'Session-only measurements while this dashboard is open.' ),
@@ -413,6 +415,9 @@ endforeach;
 		$reported = array();
 		$missing  = array();
 		foreach ( $rows as $r ) {
+			if ( 'Linux' !== PHP_OS_FAMILY && 'Current cgroup' === ( $r[3] ?? '' ) && ! self::reported( $r[1] ) ) {
+				continue;
+			}
 			if ( $r[4] ?? self::reported( $r[1] ) ) {
 				$reported[] = $r;
 			} else {
@@ -537,7 +542,7 @@ endforeach;
 		} else {
 			echo '&#8212;';}
 		?>
-</text></svg><span class="wpi-infra-sr"><?php self::e( $label ); ?></span><span class="wpi-infra-metric-value"><?php self::e( self::metric( $s, $m, $kind ) ); ?></span>
+</text></svg><?php if ( $valid ) : ?><span class="wpi-infra-sr"><?php self::e( $label ); ?></span><?php endif; ?><span class="wpi-infra-metric-value"><?php self::e( self::metric( $s, $m, $kind ) ); ?></span>
 		<?php
 		if ( '' !== $context ) :
 			?>
@@ -648,8 +653,8 @@ endforeach;
 			$high = array();
 			foreach ( array(
 				array( 'Filesystem capacity unavailable', $s['disk'] ?? null, 'WordPress filesystem' ),
-				array( 'Memory', self::mem( $s ), 'Visible OS / cgroup' ),
-				array( 'CPU sample', self::cpu( $s ), 'Visible OS / cgroup' ),
+				array( 'Memory', self::mem( $s ), self::COMPUTE_SCOPE ),
+				array( 'CPU sample', self::cpu( $s ), self::COMPUTE_SCOPE ),
 			) as $r ) {
 				$percent = $r[1]['percent'] ?? null;
 				if ( MonitoringPolicy::warning( $percent ) ) {
@@ -1241,7 +1246,7 @@ endforeach;
 		$tx          = isset( $s['network'][1] ) ? self::bytes( $s['network'][1] ) . '/s' : $na;
 		$integration = ! empty( $cache['integration'] ) ? implode( ', ', $cache['integration'] ) : $na;
 		$platform    = $s ? self::text( $s, $s['os'] ?? null ) . ( ! empty( $s['cg_visible'] ) ? ' / ' . __( 'cgroup v2 visible', 'site-internals' ) : '' ) : $na;
-		$gauges      = array( array( 'CPU', $cpu, 'cpu', 'Visible OS / cgroup' ), array( 'Memory', $mem, 'bytes', 'Visible OS / cgroup' ), array( 'Filesystem capacity', $disk, 'bytes', 'WordPress filesystem', 'Used & reserved / total bytes' ), array( 'Account inodes', null, 'count', 'Hosting account', 'Not collected · provider source required' ) );
+		$gauges      = array( array( 'CPU', $cpu, 'cpu', self::COMPUTE_SCOPE ), array( 'Memory', $mem, 'bytes', self::COMPUTE_SCOPE ), array( 'Filesystem capacity', $disk, 'bytes', 'WordPress filesystem', 'Used & reserved / total bytes' ), array( 'Account inodes', null, 'count', 'Hosting account', 'Not collected · provider source required' ) );
 		switch ( $id ) {
 			case 'overview':
 				self::head( $id, 'Hosting account quotas', __( 'Not collected', 'site-internals' ) );
@@ -1278,7 +1283,7 @@ endforeach;
 					'cpu',
 					array( array( 'Allocation', $allocation ), array( 'Load average', $load ) ),
 					array(
-						array( 'CPU utilization', $cpu_txt, 'Two short counter samples; not a load average.', self::scope( $cpu, 'Visible OS / cgroup' ) ),
+						array( 'CPU utilization', $cpu_txt, 'Two short counter samples; not a load average.', self::scope( $cpu, self::COMPUTE_SCOPE ) ),
 						array( 'CPU allocation', $allocation, 'Visible logical CPU count or local cgroup quota, not an account plan.', $allocation_scope ),
 						array( 'Load average', $load, 'System workload averages over 1, 5 and 15 minutes.', 'Visible OS' ),
 						array( 'Uptime', $up, 'Kernel-reported elapsed time, not website uptime.', 'Visible OS' ),
@@ -1291,7 +1296,7 @@ endforeach;
 					'activity',
 					array( array( 'Memory', $mem_txt ), array( 'PHP limit', $php ) ),
 					array(
-						array( 'Memory reading', $mem_txt, 'Visible OS total minus available memory, or current cgroup usage and local limit; not an account memory allowance.', self::scope( $mem, 'Visible OS / cgroup' ) ),
+						array( 'Memory reading', $mem_txt, 'Visible OS total minus available memory, or current cgroup usage and local limit; not an account memory allowance.', self::scope( $mem, self::COMPUTE_SCOPE ) ),
 						array( 'Swap', $swap_txt, 'Zero total means not configured, not an unknown measurement.', 'Visible OS' ),
 						array( 'PHP memory limit', $php, 'Maximum configured memory per request; -1 means no PHP limit.', 'PHP runtime' ),
 						array( 'PHP peak memory', isset( $s['php_peak'] ) ? self::bytes( $s['php_peak'] ) : $na, 'Peak allocator usage observed during this request, not the site total.', 'WordPress request' ),
@@ -1398,6 +1403,20 @@ endif;
 				);
 				break;
 			case 'limits':
+				if ( 'Linux' !== PHP_OS_FAMILY && empty( $s['cg_visible'] ) ) {
+					self::head( $id, 'Account resource limits', __( 'Not collected', 'site-internals' ) );
+					self::list_panel(
+						__( 'Runtime visibility', 'site-internals' ),
+						__( 'Linux cgroup counters are not applicable here. PHP limits do not establish hosting account quotas.', 'site-internals' ),
+						array(
+							array( __( 'PHP handler', 'site-internals' ), PHP_SAPI ),
+							array( __( 'PHP process architecture', 'site-internals' ), sprintf( '%d-bit', PHP_INT_SIZE * 8 ) ),
+							array( __( 'Logical CPUs', 'site-internals' ), isset( $s['cores'] ) ? self::num( $s['cores'] ) : $na ),
+							array( __( 'PHP memory limit', 'site-internals' ), function_exists( 'ini_get' ) ? (string) ini_get( 'memory_limit' ) : $na ),
+						)
+					);
+					break;
+				}
 				self::head( $id, 'Account resource limits', __( 'Not collected', 'site-internals' ) );
 				self::kpi_strip(
 					array(
@@ -1411,7 +1430,7 @@ endif;
 					'limits-cpu',
 					'Native CPU and memory',
 					'cpu',
-					array( array( $allocation_label, $allocation ), array( self::scope( $mem, 'Visible OS / cgroup' ) . ' memory', $mem_txt ) ),
+					array( array( $allocation_label, $allocation ), array( self::scope( $mem, self::COMPUTE_SCOPE ) . ' memory', $mem_txt ) ),
 					array(
 						array( 'Logical CPUs', isset( $s['cores'] ) ? self::num( $s['cores'] ) : $na, 'Logical processors visible to the runtime; not an account quota.', 'Visible OS' ),
 						array( 'Physical memory', self::metric( $s, $s['memory'] ?? null ), 'Used versus total visible RAM.', 'Visible OS' ),
@@ -1804,8 +1823,8 @@ endif;
 		if ( 'fast' === $mode ) {
 			$result['gauges'] = array();
 			foreach ( array(
-				'cpu'    => array( 'CPU', $cpu, 'cpu', 'Visible OS / cgroup' ),
-				'memory' => array( 'Memory', $mem, 'bytes', 'Visible OS / cgroup' ),
+				'cpu'    => array( 'CPU', $cpu, 'cpu', self::COMPUTE_SCOPE ),
+				'memory' => array( 'Memory', $mem, 'bytes', self::COMPUTE_SCOPE ),
 				'swap'   => array( 'Swap', $data['swap'] ?? null, 'bytes', 'Visible OS' ),
 			) as $key => $g ) {
 				ob_start();

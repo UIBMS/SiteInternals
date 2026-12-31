@@ -18,17 +18,19 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
+**v0.0.257 · IIS-04–07** [Package and remaining checks](handovers/IIS-0.0.257.md). Native acceptance pending.
+
 **v0.0.256 · IIS-01–03** [Implementation and package verification](handovers/IIS-0.0.256.md). Native acceptance pending. Last owner-confirmed version remains v0.0.255.
 
-**Partial native IIS review.** [Audit and limits](handovers/IIS-2026-12-31.md) · [Seven proposed batches](IIS-ROADMAP.md). Automatic enforcement, routing and full host acceptance remain open. No release change.
+**Partial native IIS review.** [Audit and limits](handovers/IIS-2026-12-31.md) · [Seven IIS batches](IIS-ROADMAP.md). Automatic enforcement, routing and full host acceptance remain open. No release change.
 
-**WSI-14 follow-up remains separate.** Reassess the HTTP 101 fix from closed PR #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before any replacement change. Keep host acceptance open until supported by host-specific evidence.
+**WSI-14 follow-up.** Verify HTTP 101 classification using the new W3C fixture and authorized host evidence. The closed #520 was not merged.
 
 The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 
 **Storage follow-up.** [MySQL and MariaDB upgrade checks](handovers/DBSO-0.0.252.md) passed locally. Full multisite, SQL DELETE restrictions, process interruption, live scheduler dispatch and browser downloads remain open. Back up before upgrading from older formats.
 
-**WSI-14 host acceptance · partial, still open.** [Local host and standards checkpoint](handovers/WSI-14-2026-12-30.md) records Apache/Nginx native parser and loopback proxy checks. HTTP 101 correction is in [closed PR #520](https://github.com/UIBMS/SiteInternals/pull/520), unmerged and still requiring full checkout/package verification. Installed WordPress, remaining hosts and full standards review remain open.
+**WSI-14 host acceptance · partial, still open.** [Local host and standards checkpoint](handovers/WSI-14-2026-12-30.md) records Apache/Nginx native parser and loopback proxy checks. v0.0.257 initializes the informational response counter. Native log acceptance remains open. Installed WordPress, remaining hosts and full standards review remain open.
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 

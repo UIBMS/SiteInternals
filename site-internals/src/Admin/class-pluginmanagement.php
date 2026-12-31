@@ -353,6 +353,7 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 		$rated_count      = 0;
 		$score_sum        = 0;
 		$vuln_plugins     = 0;
+		$advisory_count   = 0;
 		$update_offers    = 0;
 		$single           = ! is_multisite();
 		$can_update       = $single && current_user_can( 'update_plugins' );
@@ -390,8 +391,11 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 					)
 				);
 				$p_adv  = $advisory_reports['latest'][ $p_akey ] ?? null;
-				if ( null !== $p_slug && is_array( $p_adv ) && ( $p_adv['slug'] ?? null ) === $p_slug && ! empty( $p_adv['total'] ) ) {
-					++$vuln_plugins;
+				if ( null !== $p_slug && is_array( $p_adv ) && ( $p_adv['slug'] ?? null ) === $p_slug && isset( $p_adv['total'] ) ) {
+					++$advisory_count;
+					if ( $p_adv['total'] > 0 ) {
+						++$vuln_plugins;
+					}
 				}
 			}
 		}
@@ -449,7 +453,10 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 		echo '<small' . ( null === $avg_score ? ' hidden' : '' ) . '>/100</small>';
 		echo "</strong></div>\n";
 		?>
-				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Vulnerable', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( (string) $vuln_plugins ); ?></strong></div>
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Flagged plugins', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( $advisory_count ? (string) $vuln_plugins : '—' ); ?></strong><small><?php
+					/* translators: %d is the number of matching plugin reports. */
+					echo esc_html( $advisory_count ? sprintf( __( '%d saved reports', 'site-internals' ), $advisory_count ) : __( 'Not verified', 'site-internals' ) );
+				?></small></div>
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Updates', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $update_offers > 0 ? 'data-tone="warning"' : ''; ?>><?php echo esc_html( (string) $update_offers ); ?></strong></div>
 			</div>
 			<?php if ( ! $single ) : ?>

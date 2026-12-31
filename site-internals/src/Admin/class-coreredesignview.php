@@ -453,7 +453,7 @@ final class CoreRedesignView {
 						<?php self::start_form(); ?>
 							<label class="screen-reader-text" for="wpi-core-mode"><?php esc_html_e( 'Scan mode', 'site-internals' ); ?></label>
 							<select id="wpi-core-mode" class="wpi-c-select" name="wpi_group">
-								<option value="core_audit_quick"><?php esc_html_e( 'Quick check (11 local checks)', 'site-internals' ); ?></option>
+								<option value="core_audit_quick"><?php esc_html_e( 'Quick check (11 local checks, keeps other results)', 'site-internals' ); ?></option>
 								<option value="core_audit_deep"<?php echo ! $network ? ' disabled' : ''; ?>><?php esc_html_e( 'Deep scan (8 stages)', 'site-internals' ); ?></option>
 								<option value="core_audit_custom"><?php esc_html_e( 'Custom check', 'site-internals' ); ?></option>
 								<option value="core_audit_refresh"<?php echo ! $network ? ' disabled' : ''; ?>><?php esc_html_e( 'Check for updates', 'site-internals' ); ?></option>
@@ -477,9 +477,9 @@ final class CoreRedesignView {
 			<!-- 6 Separated Elevated KPI Cards -->
 			<section class="wpi-c-kpi-grid" aria-label="<?php esc_attr_e( 'WordPress Core summary metrics', 'site-internals' ); ?>">
 				<button type="button" class="wpi-c-kpi-card" data-wpi-c-kpi="all" data-active="true">
-					<span class="wpi-c-kpi-label"><?php esc_html_e( 'Checks completed', 'site-internals' ); ?></span>
+					<span class="wpi-c-kpi-label"><?php esc_html_e( 'Latest recorded checks', 'site-internals' ); ?></span>
 					<span class="wpi-c-kpi-value"><?php echo esc_html( (string) $recorded ); ?> <small>/ <?php echo esc_html( (string) $total ); ?></small></span>
-					<span class="wpi-c-kpi-sub"><?php echo esc_html( $pct . '% ' . __( 'coverage', 'site-internals' ) ); ?></span>
+					<span class="wpi-c-kpi-sub"><?php echo esc_html( $pct . '% ' . __( 'coverage across runs', 'site-internals' ) ); ?></span>
 				</button>
 				<button type="button" class="wpi-c-kpi-card" data-wpi-c-kpi="info">
 					<span class="wpi-c-kpi-label"><?php esc_html_e( 'Healthy & Info', 'site-internals' ); ?></span>
@@ -508,7 +508,7 @@ final class CoreRedesignView {
 					if ( $total_stages > 0 ) :
 						?>
 						<small>/ <?php echo esc_html( (string) $total_stages ); ?></small><?php endif; ?></span>
-					<span class="wpi-c-kpi-sub"><?php echo esc_html( $saved_steps > 0 ? sprintf( /* translators: %d: step count. */ __( '%d steps saved', 'site-internals' ), $saved_steps ) : __( 'Not run yet', 'site-internals' ) ); ?></span>
+					<span class="wpi-c-kpi-sub"><?php echo esc_html( $saved_steps > 0 ? sprintf( /* translators: %d: step count. */ __( '%d saved steps across stages', 'site-internals' ), $saved_steps ) : __( 'Not run yet', 'site-internals' ) ); ?></span>
 				</button>
 			</section>
 

@@ -1,0 +1,12 @@
+# Site Internals v0.0.257 · IIS-04–07
+
+Combined implementation from 65b1cab. [Native observations](IIS-2026-12-31.md) and [host acceptance criteria](IIS-ROADMAP.md). No new settings, stored resources, schema changes, automatic requests or IIS rule writes.
+
+- IIS-04. Show FPM cards where the runtime supports them or supplies worker, queue or rate evidence. Keep OPcache and request history independent. Name the high occupancy and waste thresholds and warn that cache scope may be shared. Non-Linux limits show runtime facts when cgroups are absent. PHP architecture does not establish OS or pool architecture.
+- IIS-05. Read the normalized version row shared with diagnostic details. Require a recent timestamp, matching reference revision and valid current branch evidence for the maintenance date. MySQL-compatible identification does not establish a vendor. Check fresh 10.11.20-MariaDB-log, unknown and stale records after a PHP diagnostic refresh.
+- IIS-06. Use the latest recorded database timestamp or one empty state. Distinguish core storage from selected tables, quick checks from retained checks, saved steps from stages and flagged plugins from absent coverage. Reconcile all unavailable readings in one list per web server category.
+- IIS-07. Read-only IIS panel checks local web.config presence without reading contents, module and pool signals without identifiers, and current PHP handler. Explain independent protections, inherited rules, routing evidence and address mismatch. Reuse existing manual probes and leave alias, ownership and cleanup safeguards intact. IIS W3C parsing now initializes 1xx including HTTP 101. No new automatic enforcement.
+
+Local checks passed for changed PHP syntax via a PHP 7.4 parser, JavaScript syntax, 20 threshold and worker visibility combinations, whitespace, archive integrity, Documentation packaging and byte comparison of 824 files. ZIP SHA-256 74cb3edce1b10130bbc1740cd6015a931bb0201b92bc43642a0791aca05f2db8.
+
+Native PHP and IIS were unavailable. The new tests/iis-log-status.php fixture was syntax checked only. No CI, deployment, WPCS run or live setting changes. Pending checks include installation and upgrade, AJAX on desktop and mobile, native PHP and W3C results, direct and proxy behavior, Linux FPM and Wasmer comparisons, and separately authorized disposable-host protection, route and interruption cleanup tests. Keep SRV-10, INF-VALID and WSI-14 open.

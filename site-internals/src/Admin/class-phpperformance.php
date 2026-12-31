@@ -8,6 +8,9 @@
 namespace UIBMS\WPInternals\Admin;
 
 use UIBMS\WPInternals\Support\EvidencePolicy;
+use UIBMS\WPInternals\Diagnostics\Lifecycle;
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-lifecycle.php';
 
 require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
 
@@ -343,7 +346,7 @@ final class PhpPerformance {
 			} elseif ( 'information' === $lc['status'] ) {
 				$out['badge']         = __( 'Active support', 'site-internals' );
 				$out['tone']          = 'success';
-				$out['advisor_badge'] = __( 'Up to date', 'site-internals' );
+				$out['advisor_badge'] = __( 'PHP active', 'site-internals' );
 				$out['advisor_tone']  = 'success';
 			}
 			if ( '' !== $end ) {
@@ -402,10 +405,36 @@ endforeach;
 
 		<div class="diagnostics wpi-php-tab-panel" data-php-tab="advisor" data-php-tab-hidden="1">
 			<?php
-			$db_ev    = isset( $records['runtime.database_advisor'] ) ? json_decode( $records['runtime.database_advisor']['evidence'], true ) : array();
-			$db_ver   = isset( $db_ev['version'] ) ? $db_ev['version'] : __( 'Not recorded', 'site-internals' );
-			$db_label = ! empty( $db_ev['mariadb_reported'] ) ? 'MariaDB ' . $db_ver : $db_ver;
-			$db_tone  = isset( $records['runtime.database_advisor'] ) && in_array( $records['runtime.database_advisor']['status'], array( 'warning', 'critical' ), true ) ? 'danger' : 'success';
+			$db_record = $records['runtime.database_advisor'] ?? array();
+			$db_ev     = json_decode( $db_record['evidence'] ?? '', true, 3 );
+			$db_ver    = '';
+			foreach ( $db_record ? DiagnosticPresentation::rows( $db_record ) : array() as $row ) {
+				if ( 'version' === $row[4] && $row[3] ) {
+					$db_ver = $row[1];
+					break;
+				}
+			}
+			$db_maria = true === ( $db_ev['mariadb_reported'] ?? null );
+			$db_label = '' === $db_ver ? __( 'Not recorded', 'site-internals' ) : ( $db_maria ? 'MariaDB ' : __( 'MySQL-compatible', 'site-internals' ) . ' ' ) . $db_ver;
+			$db_tone  = 'muted';
+			$db_badge = $db_record ? __( 'Not verified', 'site-internals' ) : __( 'Not checked', 'site-internals' );
+			$db_note  = __( 'Run PHP diagnostics for current database evidence.', 'site-internals' );
+			$db_at    = ! empty( $db_record['measured_at'] ) ? strtotime( $db_record['measured_at'] . ' UTC' ) : false;
+			$db_now   = time();
+			if ( '' !== $db_ver && ! empty( $db_record['measured_at'] ) && $db_at && $db_at <= $db_now && $db_now - $db_at <= EvidencePolicy::DIAGNOSTIC_DAYS * DAY_IN_SECONDS ) {
+				$db_note = __( 'Community lifecycle unverified. Confirm vendor coverage with your host.', 'site-internals' );
+				if ( $db_maria && Lifecycle::REVIEWED_NUMBER === ( $db_ev['reference_date'] ?? null ) && isset( $db_ev['community_end'] ) ) {
+					list( $db_status, , $db_current ) = Lifecycle::database( array_diff_key( $db_ev, array( 'community_end' => true ) ), new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) );
+					if ( ( $db_current['community_end'] ?? null ) === $db_ev['community_end'] && in_array( $db_status, array( 'information', 'warning' ), true ) && $db_status === $db_record['status'] ) {
+						$db_tone  = 'warning' === $db_status ? 'danger' : 'success';
+						$db_badge = self::status_text( $db_status );
+						/* translators: %s: MariaDB maintenance end date. */
+						$db_note = sprintf( __( 'Community maintenance end date: %s', 'site-internals' ), DateDisplay::calendar( $db_ev['community_end'] ) );
+					}
+				}
+			} elseif ( '' !== $db_ver ) {
+				$db_badge = __( 'Refresh required', 'site-internals' );
+			}
 			?>
 			<div class="wpi-php-lifecycle-grid">
 				<div class="panel wpi-php-lifecycle-card" data-tone="<?php echo esc_attr( $kpi['tone'] ); ?>">
@@ -413,20 +442,10 @@ endforeach;
 					<strong class="wpi-php-kpi-value" data-mono="1">PHP <?php echo esc_html( PHP_VERSION ); ?></strong>
 					<small class="wpi-php-kpi-sub"><?php echo esc_html( $kpi['sub'] ); ?></small>
 				</div>
-				<div class="panel wpi-php-lifecycle-card" data-tone="<?php echo esc_attr( isset( $records['runtime.database_advisor'] ) ? $db_tone : 'muted' ); ?>">
-					<div class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'Database lifecycle', 'site-internals' ); ?></span><span class="wpi-php-pill" data-tone="<?php echo esc_attr( isset( $records['runtime.database_advisor'] ) ? $db_tone : 'muted' ); ?>"><?php echo esc_html( isset( $records['runtime.database_advisor'] ) ? self::status_text( $records['runtime.database_advisor']['status'] ) : __( 'Not checked', 'site-internals' ) ); ?></span></div>
+				<div class="panel wpi-php-lifecycle-card" data-tone="<?php echo esc_attr( $db_tone ); ?>">
+					<div class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'Database lifecycle', 'site-internals' ); ?></span><span class="wpi-php-pill" data-tone="<?php echo esc_attr( $db_tone ); ?>"><?php echo esc_html( $db_badge ); ?></span></div>
 					<strong class="wpi-php-kpi-value" data-mono="1"><?php echo esc_html( $db_label ); ?></strong>
-		<?php
-		echo "\t\t\t<small class=\"wpi-php-kpi-sub\">";
-		echo esc_html(
-			isset( $db_ev['community_end'] ) ? sprintf(
-						/* translators: %s: community maintenance end date. */
-				__( 'Community maintenance until %s', 'site-internals' ),
-				DateDisplay::calendar( (int) $db_ev['community_end'] )
-			) : __( 'Run PHP diagnostics to check database lifecycle.', 'site-internals' )
-		);
-		echo "</small>\n";
-		?>
+					<small class="wpi-php-kpi-sub"><?php echo esc_html( $db_note ); ?></small>
 				</div>
 			</div>
 			<?php $adv = self::GROUPS['advisor']; ?>

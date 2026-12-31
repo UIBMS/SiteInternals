@@ -89,12 +89,15 @@ $uibms_wpi_readiness    = static function ( $uibms_wpi_key ) use ( $state, $inta
 			return __( 'Verify on activation', 'site-internals' );
 		}
 		if ( isset( Policy::ALIASES[ $uibms_wpi_key ] ) ) {
+			if ( 'iis' === ServerCapabilities::route_host() ) {
+				return __( 'Automatic IIS aliases unsupported. Original URLs remain in use.', 'site-internals' );
+			}
 			return __( 'Requires verified static routing', 'site-internals' );
 		}
 		if ( 'blocked' === ( $uibms_wpi_checks[ $uibms_wpi_key ] ?? '' ) ) {
-			return __( 'Blocked independently of Site Internals', 'site-internals' );
+			return __( 'Sample blocked. Host, inherited rule or proxy ownership unverified.', 'site-internals' );
 		}
-		return __( 'Requires server enforcement', 'site-internals' );
+		return __( 'Server enforcement unverified', 'site-internals' );
 	}
 	if ( 'blocked' === ( $uibms_wpi_checks[ $uibms_wpi_key ] ?? '' ) && in_array( $ownership, array( ServerIntegration::ABSENT, ServerIntegration::MATCHED ), true ) ) {
 		return __( 'No Site Internals rule for this sample. The host or proxy may be blocking it.', 'site-internals' );
@@ -109,6 +112,27 @@ $uibms_wpi_readiness    = static function ( $uibms_wpi_key ) use ( $state, $inta
 	</summary>
 	<?php if ( '' !== $uibms_wpi_check_id && ! $uibms_wpi_checks ) : ?>
 		<p class="wpi-s-notice" role="status"><?php echo esc_html( $uibms_wpi_failures[ $uibms_wpi_check_id ] ?? __( 'The result expired or settings changed. Run the check again.', 'site-internals' ) ); ?></p>
+	<?php endif; ?>
+	<?php if ( 'iis' === $uibms_wpi_route_host ) : ?>
+		<?php
+		// Native indicators only. Never read configuration contents or expose pool names.
+		$uibms_wpi_config  = ABSPATH . 'web.config';
+		$uibms_wpi_visible = ! is_link( $uibms_wpi_config ) && is_file( $uibms_wpi_config );
+		$uibms_wpi_rewrite = '1' === RequestInput::server( 'IIS_UrlRewriteModule', '' );
+		$uibms_wpi_pool    = RequestInput::server( 'APP_POOL_ID', '' );
+		?>
+		<section class="wpi-s-card">
+			<h3><?php esc_html_e( 'IIS · read-only observations', 'site-internals' ); ?></h3>
+			<p><strong><?php esc_html_e( 'WordPress web.config', 'site-internals' ); ?></strong> · <?php echo esc_html( $uibms_wpi_visible ? __( 'File observed. Ownership unverified.', 'site-internals' ) : __( 'No regular file confirmed at the WordPress root.', 'site-internals' ) ); ?></p>
+			<p><strong><?php esc_html_e( 'URL Rewrite', 'site-internals' ); ?></strong> · <?php echo esc_html( $uibms_wpi_rewrite ? __( 'IIS module signal present. Effective rules unverified.', 'site-internals' ) : __( 'Module signal unavailable. Routing remains unverified.', 'site-internals' ) ); ?></p>
+			<p><strong><?php esc_html_e( 'Current PHP handler', 'site-internals' ); ?></strong> · <?php echo esc_html( PHP_SAPI ); ?> · <?php echo esc_html( PHP_INT_SIZE * 8 ); ?>-bit</p>
+			<p><?php echo esc_html( is_string( $uibms_wpi_pool ) && '' !== $uibms_wpi_pool ? __( 'Application pool signal present.', 'site-internals' ) : __( 'Application pool identity unverified.', 'site-internals' ) ); ?>
+			<?php esc_html_e( 'Pool limits, recycling, isolation and upload handler mappings require host evidence. This PHP request cannot verify them.', 'site-internals' ); ?></p>
+			<p><?php esc_html_e( 'Site Internals does not manage web.config. Host-managed and inherited rules can apply even without a local file. A WordPress guard covers only requests routed to WordPress. Test each protection and static route separately.', 'site-internals' ); ?></p>
+			<?php if ( rtrim( (string) get_option( 'home' ), '/' ) !== rtrim( home_url(), '/' ) ) : ?>
+				<p role="status"><?php esc_html_e( 'The configured and runtime home addresses differ. Capability probes require matching HTTPS addresses. Review Site Information before starting a check.', 'site-internals' ); ?></p>
+			<?php endif; ?>
+		</section>
 	<?php endif; ?>
 	<div class="wpi-s-guide-grid">
 		<div>

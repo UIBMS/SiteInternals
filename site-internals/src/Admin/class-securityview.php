@@ -135,7 +135,7 @@ final class SecurityView {
 			return __( 'The proposed URL is already handled or blocked. The path remains inactive.', 'site-internals' );
 		}
 		$messages = array(
-			'host_layout'        => __( 'This host or WordPress layout does not support automatic root server rules.', 'site-internals' ),
+			'host_layout'        => 'iis' === ServerDetection::current() ? __( 'IIS automatic setup is unavailable for this control or layout. Review Server Compatibility for independent observations.', 'site-internals' ) : __( 'This host or WordPress layout does not support automatic root server rules.', 'site-internals' ),
 			'host_file'          => __( 'The existing root .htaccess or its directory is not safely writable.', 'site-internals' ),
 			'asset_layout'       => __( 'The source uses a non-standard or unsupported directory layout.', 'site-internals' ),
 			'path_conflict'      => __( 'Choose a unique, unreserved path that is not already in use.', 'site-internals' ),
