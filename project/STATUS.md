@@ -18,13 +18,13 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
-**Recommended v0.0.256 · WSI-14 follow-up.** Review #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before merging that change. Keep host acceptance open until supported by host-specific evidence.
+**Recommended v0.0.256 · WSI-14 follow-up.** Reassess the HTTP 101 fix from closed PR #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before any replacement change. Keep host acceptance open until supported by host-specific evidence.
 
 The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 
 **Storage follow-up.** [MySQL and MariaDB upgrade checks](handovers/DBSO-0.0.252.md) passed locally. Full multisite, SQL DELETE restrictions, process interruption, live scheduler dispatch and browser downloads remain open. Back up before upgrading from older formats.
 
-**WSI-14 host acceptance · partial, still open.** [Local host and standards checkpoint](handovers/WSI-14-2026-12-30.md) records Apache/Nginx native parser and loopback proxy checks. HTTP 101 correction is in [draft PR #520](https://github.com/UIBMS/SiteInternals/pull/520), unmerged pending full checkout/package verification. Installed WordPress, remaining hosts and full standards review remain open.
+**WSI-14 host acceptance · partial, still open.** [Local host and standards checkpoint](handovers/WSI-14-2026-12-30.md) records Apache/Nginx native parser and loopback proxy checks. HTTP 101 correction is in [closed PR #520](https://github.com/UIBMS/SiteInternals/pull/520), unmerged and still requiring full checkout/package verification. Installed WordPress, remaining hosts and full standards review remain open.
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 
@@ -33,6 +33,8 @@ The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC 
 **Web Server acceptance.** Verify PHP visibility of scoped logs, loopback status and LiteSpeed reports on authorized hosts. Check the first and twelfth minutes, rotation, and restricted hosting.
 
 Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations open. The [WSI roadmap](ROADMAP.md) follows the SRV compatibility work.
+
+**Proposed work for owner review.** [Infrastructure discovery and cross-host testing](handovers/INF-PROPOSALS-2026-12-31.md) leaves release sequencing and open host checks unchanged.
 
 ## Scope and acceptance
 

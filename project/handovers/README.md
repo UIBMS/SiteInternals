@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-31 | Infrastructure proposals | [Discovery and host testing](INF-PROPOSALS-2026-12-31.md) |
 | 2026-12-31 | Site Health V9 | [Stable v0.0.255](HEALTH-0.0.255.md) |
 | 2026-12-30 | WSI-14 | [Local host and standards checkpoint](WSI-14-2026-12-30.md) |
 | 2026-12-30 | v0.0.252 | [DBSO acceptance](DBSO-0.0.252.md) |

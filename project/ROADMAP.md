@@ -148,6 +148,13 @@ Acceptance and constraints:
 - Native on-demand diagnostics are candidate Free functionality; advanced retained monitoring, incident correlation and authenticated third-party service connections are candidate Pro scope. Exact edition boundaries and pricing remain subject to owner approval.
 - This is a roadmap-only addition. No implementation, new live probes, automatic CI, deployment, or public release is authorized by this entry.
 
+## Proposed infrastructure discovery and host validation (2026-12-31)
+
+Owner review pending. These labels group proposed work across existing INF, SRV, MOD and WSI milestones. Mandatory server coverage and DEC-09 remain unchanged.
+
+- [Discovery and adaptive displays](INF-DISCOVERY.md) covers INF-CAP, INF-SCAN, INF-UI and INF-ADAPT.
+- [Platform studies and test matrix](INF-COMPATIBILITY.md) covers INF-WASM, INF-IIS, INF-BSD, INF-SQLITE, INF-COMPAT and INF-VALID.
+
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
 
 This planning section captures a proposed product direction; it is not an approved edition definition, pricing decision, implementation scope, WordPress.org submission, or release authorization. It extends MOD-01–08. MOD-01 inventoried v0.0.198. [MOD-02](handovers/MOD-02-2026-12-28.md) shipped in observation mode on main. [MOD-04A](handovers/MOD-04A-2026-12-28.md) admin enforcement merged in 0.0.200. [MOD-04B](handovers/MOD-04B-2026-12-28.md) runtime enforcement merged in 0.0.201. Lifecycle work remains before MOD-03 switches. Do not remove or restrict functionality in the existing development build based on this proposal.
