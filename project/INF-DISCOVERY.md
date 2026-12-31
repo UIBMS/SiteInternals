@@ -1,5 +1,7 @@
 # Proposed roadmap for infrastructure discovery and adaptive displays
 
+[v0.0.258 implementation](handovers/INF-0.0.258.md) covers local discovery and adaptive presentation. INF-ADAPT and host acceptance remain open.
+
 31 December 2026 · Owner review pending · [Master roadmap](ROADMAP.md) · [Host matrix and acceptance](INF-COMPATIBILITY.md)
 
 A site can expose PHP and MySQL while withholding host CPU and disk quotas. Show what the installation can measure and explain each gap. Two sites with the same server name can expose different evidence.

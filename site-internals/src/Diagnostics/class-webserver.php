@@ -26,7 +26,7 @@ final class WebServer {
 	 *
 	 * @param bool $sample Whether an authorized status sample was requested.
 	 */
-	public static function snapshot( bool $sample = false ): array {
+	public static function snapshot( bool $sample = false, bool $local_only = false ): array {
 		require_once __DIR__ . '/class-weblogs.php';
 		require_once __DIR__ . '/class-webstatus.php';
 		$notes  = array();
@@ -95,7 +95,7 @@ final class WebServer {
 		 * @param string $family Detected server.
 		 */
 		try {
-			$feed = (array) apply_filters( 'uibms_site_internals_web_server_snapshot', array(), $family );
+			$feed = $local_only ? array() : (array) apply_filters( 'uibms_site_internals_web_server_snapshot', array(), $family );
 		} catch ( \Throwable $exception ) {
 			// A failed host adapter must not silently switch to a different source.
 			$reason = __( 'Host adapter unavailable', 'site-internals' );

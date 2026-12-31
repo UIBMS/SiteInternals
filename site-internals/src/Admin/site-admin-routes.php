@@ -46,7 +46,7 @@ add_action(
 	}
 );
 
-/** Authenticated, read-only fragment response. Registered only in site admin. */
+/** Authenticated sampling and site-local discovery. Registered only in site admin. */
 add_action(
 	'admin_post_wpi_infra_sample',
 	static function () {

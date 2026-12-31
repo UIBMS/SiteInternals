@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-31 | INF-CAP / INF-SCAN / INF-UI | [v0.0.258 package](INF-0.0.258.md) |
 | 2026-12-31 | IIS-04–07 | [v0.0.257 package](IIS-0.0.257.md) |
 | 2026-12-31 | IIS-01–03 | [v0.0.256 package](IIS-0.0.256.md) |
 | 2026-12-31 | IIS browser audit | [Native Windows evidence](IIS-2026-12-31.md) |

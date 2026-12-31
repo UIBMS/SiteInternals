@@ -397,7 +397,7 @@ final class Infrastructure {
 	 *
 	 * @return array
 	 */
-	private static function cache(): array {
+	private static function cache( bool $local_only = false ): array {
 		$out = array(
 			'external'           => function_exists( 'wp_using_ext_object_cache' ) ? wp_using_ext_object_cache() : null,
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native filesystem type probe can fail on restricted paths; the boolean result is used without exposing the filesystem layout.
@@ -452,7 +452,7 @@ final class Infrastructure {
 		}
 		// Full samples only; no network activity until an administrator enables a supported service.
 		require_once __DIR__ . '/class-cacheservices.php';
-		$out['services'] = CacheServices::collect();
+		$out['services'] = $local_only ? array() : CacheServices::collect();
 		return $out;
 	}
 
@@ -539,6 +539,11 @@ final class Infrastructure {
 		return self::collect_snapshot( $storage, $fast, '/sys/fs/cgroup', null );
 	}
 
+	/** Local discovery excludes service probes and recursive storage surveys. */
+	public static function discovery(): array {
+		return self::collect_snapshot( false, false, '/sys/fs/cgroup', null, true );
+	}
+
 	/**
 	 * Internal collection seam for deterministic local filesystem fixtures.
 	 * No request parameter or setting can supply the root or membership.
@@ -549,7 +554,7 @@ final class Infrastructure {
 	 * @param string|null $membership Optional synthetic membership.
 	 * @return array
 	 */
-	private static function collect_snapshot( bool $storage, bool $fast, string $cgroup_root, ?string $membership ): array {
+	private static function collect_snapshot( bool $storage, bool $fast, string $cgroup_root, ?string $membership, bool $local_only = false ): array {
 		if ( ! self::permitted() ) {
 			return array(); }
 		$out = array(
@@ -571,7 +576,7 @@ final class Infrastructure {
 			'web'          => self::text( RequestInput::server( 'SERVER_SOFTWARE' ) ),
 			'php_limit'    => function_exists( 'ini_get' ) ? self::text( ini_get( 'memory_limit' ) ) : null,
 			'php_peak'     => memory_get_peak_usage( true ),
-			'cache'        => $fast ? array() : self::cache(),
+			'cache'        => $fast ? array() : self::cache( $local_only ),
 			'survey'       => null,
 			'cg_visible'   => false,
 			'network'      => null,

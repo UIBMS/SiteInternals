@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 require_once __DIR__ . '/class-datedisplay.php';
+require_once __DIR__ . '/class-infrastructurediscovery.php';
 require_once __DIR__ . '/class-moduleaccess.php';
 
 /** Overview reads retained, permission-filtered evidence only. No diagnostic
@@ -545,6 +546,7 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 		<?php endif; ?>
 		<?php
 		if ( ModuleAccess::allows( 'view', 'infrastructure' ) ) :
+			$states = InfrastructureDiscovery::profile();
 			self::card_start( 'infrastructure', 'Infrastructure', $icon, $link, $host_allowed );
 			foreach ( array(
 				'cpu'                 => 'CPU',
@@ -552,6 +554,9 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 				'swap'                => 'Swap',
 				'filesystem-capacity' => 'Filesystem capacity',
 			) as $key => $label ) :
+				if ( $host_allowed && 'unavailable' === ( $states[ $key ] ?? '' ) ) {
+					continue;
+				}
 				?>
 			<div class="wpi-overview-bar" data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
 				<?php

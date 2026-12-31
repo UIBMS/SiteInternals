@@ -88,6 +88,10 @@ foreach ( array(
 $uninstall = new ReflectionClass( Uninstall::class );
 check_names( array_keys( $uninstall->getConstant( 'TABLES' ) ), array_keys( $all['tables'] ), 'site tables' );
 check_names( array_merge( $uninstall->getConstant( 'OPTIONS' ), array( Preferences::OPTION ) ), array_keys( $all['options'] ), 'site options' );
+require_once $src . 'Admin/class-infrastructurediscovery.php';
+foreach ( array( \UIBMS\WPInternals\Admin\InfrastructureDiscovery::SNAPSHOT, \UIBMS\WPInternals\Admin\InfrastructureDiscovery::PENDING ) as $key ) {
+	check_inventory( isset( Registry::resources( 'infrastructure' )['options'][ $key ] ), 'missing discovery option' );
+}
 check_names( array( Grant::NETWORK ), array_keys( $all['network_options'] ), 'network scope' );
 check_names( array( MonitoringPreferences::KEY ), array_keys( $all['user_options'] ), 'user scope' );
 $jobs = array(

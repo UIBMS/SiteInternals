@@ -682,6 +682,46 @@
         committed=new URL(location.href);
     }
     function cancelRead(){if(readController)readController.abort();readController=null;sequence++;}
+    root.addEventListener('click',async event=>{
+        const button=event.target.closest('button[data-discover]');
+        if(!button||button.disabled||write||moving)return;
+        const status=button.closest('[data-infra-discovery]').querySelector('[role="status"]');
+        const url=new URL(button.dataset.discover,location.href);
+        if(url.origin!==location.origin||!url.pathname.endsWith('/admin-post.php'))return;
+        button.disabled=true;
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),45000);
+        const request=async(mode,token='')=>{
+            const body=new URLSearchParams({action:'wpi_infra_sample',wpi_infra_nonce:button.dataset.token,
+                wpi_infra_sample:mode,scan_token:token});
+            const response=await fetch(url,{method:'POST',credentials:'same-origin',redirect:'error',body,signal:controller.signal});
+            if(!response.ok)throw Error();
+            const result=await response.json();
+            if(!result.success||!result.data)throw Error();
+            return result.data;
+        };
+        try{
+            status.textContent='1 of 2 · Checking local sources…';
+            const first=await request('scan');
+            if(!root.contains(button))return;
+            if(first.busy){status.textContent='Scan in progress. Retry in one minute.';return;}
+            if(!first.token)throw Error();
+            status.textContent='2 of 2 · Confirming availability…';
+            const result=await request('confirm',first.token);
+            if(!result.complete)throw Error();
+            if(!root.contains(button))return;
+            status.textContent='Scan saved. Refresh this page to see the results.';
+            if(!moving&&!write&&await navigate(location.href,'replace')){
+                const updated=root.querySelector('[data-infra-discovery] [role="status"]');
+                if(updated)updated.focus();
+            }
+        }catch(_){
+            status.textContent='Scan could not be confirmed. Refresh and retry in one minute.';
+        }finally{
+            clearTimeout(timer);
+            button.disabled=false;
+        }
+    });
     async function navigate(url,mode='push'){
         const u=route(url);if(!u||write)return false;
         cancelRead();

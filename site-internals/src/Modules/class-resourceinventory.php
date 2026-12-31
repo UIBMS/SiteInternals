@@ -61,6 +61,8 @@ final class ResourceInventory {
 		'uibms_wpi_db_maintenance_plan'         => array( 'maintenance' ),
 		'uibms_wpi_db_maintenance_history'      => array( 'maintenance' ),
 		'uibms_wpi_autoload_state'              => array( 'maintenance' ),
+		'uibms_infra_capabilities'                  => array( 'infrastructure' ),
+		'uibms_infra_scan_pending'                  => array( 'infrastructure' ),
 		'wpi_cache_monitoring'                  => array( 'infrastructure' ),
 		'wpi_inspector_resources'               => array( 'inspector' ),
 	);
