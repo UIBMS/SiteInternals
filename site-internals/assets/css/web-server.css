@@ -63,6 +63,7 @@
 #wpi-dashboard #wpi-web-server .track i:nth-child(2) {background:#628ba9}
 #wpi-dashboard #wpi-web-server .track i:nth-child(3) {background:#ce8433}
 #wpi-dashboard #wpi-web-server .track i:nth-child(4) {background:#af4747}
+#wpi-dashboard #wpi-web-server .track i:nth-child(5) {background:var(--wpi-muted, #687787)}
 #wpi-dashboard #wpi-web-server .mobile {display:none}
 #wpi-dashboard #wpi-web-server .two {display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 #wpi-dashboard #wpi-web-server .two summary {flex-wrap:wrap}

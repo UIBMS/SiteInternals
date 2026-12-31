@@ -358,6 +358,19 @@
         root.addEventListener('toggle', sync, true);
         select.addEventListener('change', change);
         go('0', false);
+        function applyDiscovery(event) {
+            for (const button of root.querySelectorAll('.category[data-ws-empty]')) {
+                const id = button.dataset.wsGo;
+                const hide = event.detail['web-' + id] === 'unavailable';
+                button.hidden = hide;
+                const option = Array.from(select.options).find(item => item.value === id);
+                if (option) option.disabled = option.hidden = hide;
+            }
+            const counter = root.querySelector('[data-ws-count]');
+            if (counter) counter.textContent = root.querySelectorAll('.category:not([hidden])').length + ' ' + counter.dataset.label;
+            if (select.selectedOptions[0]?.disabled) go('0', false);
+        }
+        root.addEventListener('wpi:discovery', applyDiscovery);
         function resetSession() {
             stop();
             history.length = 0;
@@ -376,6 +389,7 @@
             window.removeEventListener('pagehide', resetSession);
             resetSession();
             selectors.forEach(el => el.removeEventListener('change', displayHistory));
+            root.removeEventListener('wpi:discovery', applyDiscovery);
             root.removeEventListener('click', click);
             root.removeEventListener('toggle', sync, true);
             select.removeEventListener('change', change);

@@ -73,6 +73,11 @@ final class PlatformView {
 		}
 		echo '<div class="wrap"><h1>' . esc_html__( 'Site Internals · SQLite compatibility', 'site-internals' ) . '</h1>';
 		echo '<p>' . esc_html__( 'A SQLite adapter or configuration was detected. MySQL diagnostics, maintenance, saved scans, automation and history are unavailable. This check is read-only and its results disappear when you leave.', 'site-internals' ) . '</p>';
+		$security = get_option( 'uibms_wpi_security', array() );
+		if ( is_array( $security ) && ( ! empty( $security['rules'] ) || ! empty( $security['plugin_paths'] ) || ! empty( $security['managed'] ) || ! empty( $security['upload_ini'] ) || ! empty( $security['sensitive_modes'] ) ) ) {
+			echo '<p role="status">' . esc_html__( 'Security settings are retained. Existing protections may still apply. Automatic rule changes are paused. Restore the original database connection to review or reverse them in Security. If access is blocked, ask your host to assist with recovery.', 'site-internals' ) . '</p>';
+		}
+		echo '<p>' . esc_html__( 'Optimization and PHP sampling are suspended. Activation and deactivation invalidate automation consent without deleting stored reports.', 'site-internals' ) . '</p>';
 		if ( ! ModuleAccess::allows( 'view', 'infrastructure' ) ) {
 			echo '<p>' . esc_html__( 'The Infrastructure module is unavailable.', 'site-internals' ) . '</p></div>';
 			return;
@@ -83,7 +88,7 @@ final class PlatformView {
 				$sample = Collector::discovery();
 				$states = array_map(
 					static function ( $observed ) {
-						return $observed ? 'available' : 'unavailable';
+						return null === $observed ? 'untested' : ( $observed ? 'available' : 'unavailable' );
 					},
 					PlatformEvidence::probes()
 				);

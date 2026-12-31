@@ -534,8 +534,9 @@ endforeach;
 	 * @param string     $kind Kind.
 	 * @param string     $fallback Fallback.
 	 * @param string     $context Context.
+	 * @param bool       $hidden  Keep a mount point for recovered live measurements.
 	 */
-	private static function gauge( array $s, string $title, ?array $m, string $kind, string $fallback, string $context = '' ): void {
+	private static function gauge( array $s, string $title, ?array $m, string $kind, string $fallback, string $context = '', bool $hidden = false ): void {
 		$p       = $m['percent'] ?? null;
 		$valid   = is_numeric( $p ) && is_finite( (float) $p ) && $p >= 0;
 		$label   = $valid ? self::num( $p ) . '%' : ( $m && 'not_configured' === $m['state'] ? __( 'Not configured', 'site-internals' ) : self::missing( $s ) );
@@ -544,7 +545,7 @@ endforeach;
 		$warn    = MonitoringPolicy::warning( $p );
 		$classes = 'wpi-infra-metric' . ( $warn ? ' is-warning' : '' ) . ( ! $valid ? ' is-empty' : '' );
 		?>
-		<div data-infra-gauge="<?php self::e( strtolower( str_replace( ' ', '-', $title ) ) ); ?>" data-wpi-overview-time="<?php self::e( $s['time'] ?? '' ); ?>" data-wpi-overview-time-label="<?php self::e( DateDisplay::format( $s['time'] ?? null ) ); ?>" data-wpi-overview-percent="<?php self::e( $valid ? $p : '' ); ?>" data-wpi-overview-label="<?php self::e( $label ); ?>" data-wpi-overview-scope="<?php self::e( self::scope( $m, $fallback ) ); ?>" class="<?php echo esc_attr( $classes ); ?>"><strong class="wpi-infra-metric-title"><?php self::e( TextCatalog::get( $title ) ); ?></strong><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/>
+		<div <?php echo $hidden ? 'hidden ' : ''; ?>data-infra-missing="<?php echo null === $m ? '1' : '0'; ?>" data-infra-gauge="<?php self::e( strtolower( str_replace( ' ', '-', $title ) ) ); ?>" data-wpi-overview-time="<?php self::e( $s['time'] ?? '' ); ?>" data-wpi-overview-time-label="<?php self::e( DateDisplay::format( $s['time'] ?? null ) ); ?>" data-wpi-overview-percent="<?php self::e( $valid ? $p : '' ); ?>" data-wpi-overview-label="<?php self::e( $label ); ?>" data-wpi-overview-scope="<?php self::e( self::scope( $m, $fallback ) ); ?>" class="<?php echo esc_attr( $classes ); ?>"><strong class="wpi-infra-metric-title"><?php self::e( TextCatalog::get( $title ) ); ?></strong><svg class="wpi-infra-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="44" class="wpi-infra-ring-track"/>
 		<?php
 		if ( $valid && $arc > 0 ) :
 			?>
@@ -570,13 +571,14 @@ endforeach;
 	 * Load average card for System resources (replaces duplicate Filesystem ring).
 	 *
 	 * @param array $s Snapshot data.
+	 * @param bool  $hidden Hide the placeholder until a rescan.
 	 */
-	private static function load_card( array $s ): void {
+	private static function load_card( array $s, bool $hidden ): void {
 		$load   = isset( $s['load'] ) && is_array( $s['load'] ) && count( $s['load'] ) >= 3 ? $s['load'] : null;
 		$cores  = isset( $s['cores'] ) && is_numeric( $s['cores'] ) && $s['cores'] > 0 ? (float) $s['cores'] : 1.0;
 		$labels = array( __( '1 min', 'site-internals' ), __( '5 min', 'site-internals' ), __( '15 min', 'site-internals' ) );
 		?>
-		<div class="wpi-infra-load-card<?php echo $load ? '' : ' is-empty'; ?>">
+		<div <?php echo $hidden ? 'hidden ' : ''; ?>class="wpi-infra-load-card<?php echo $load ? '' : ' is-empty'; ?>">
 			<strong class="wpi-infra-metric-title"><?php self::e( __( 'Load average', 'site-internals' ) ); ?></strong>
 			<?php if ( $load ) : ?>
 			<div class="wpi-infra-load-bars">
@@ -646,12 +648,17 @@ endforeach;
 	 * @param bool   $attention Attention.
 	 */
 	private static function gauges( array $s, string $title, string $subtitle, array $items, bool $attention = false ): void {
+		$hidden = array();
 		$states = InfrastructureDiscovery::profile();
 		foreach ( $items as $index => $item ) {
 			$key = strtolower( str_replace( ' ', '-', $item[0] ) );
-			$value = '__load__' === $item[2] ? $s['load'] : $item[1];
+			$value = '__load__' === $item[2] ? ( $s['load'] ?? null ) : $item[1];
 			if ( null === $value && in_array( $states[ $key ] ?? '', array( 'provider', 'unavailable' ), true ) ) {
-				unset( $items[ $index ] );
+				if ( in_array( $key, array( 'cpu', 'memory', 'swap', 'load-average' ), true ) ) {
+					$hidden[ $item[0] ] = true;
+				} else {
+					unset( $items[ $index ] );
+				}
 			}
 		}
 		if ( ! $items && ! $attention ) {
@@ -668,9 +675,9 @@ endforeach;
 		<?php
 		foreach ( $items as $item ) {
 			if ( '__load__' === ( $item[2] ?? '' ) ) {
-				self::load_card( $s );
+				self::load_card( $s, isset( $hidden[ $item[0] ] ) );
 			} else {
-				self::gauge( $s, $item[0], $item[1], $item[2], $item[3], $item[4] ?? '' );
+				self::gauge( $s, $item[0], $item[1], $item[2], $item[3], $item[4] ?? '', isset( $hidden[ $item[0] ] ) );
 			}
 		}
 		?>
@@ -1849,6 +1856,7 @@ endif;
 			'memoryScope' => $mem['scope'] ?? '',
 		);
 		if ( 'fast' === $mode ) {
+			$states = InfrastructureDiscovery::profile();
 			$result['gauges'] = array();
 			foreach ( array(
 				'cpu'    => array( 'CPU', $cpu, 'cpu', self::COMPUTE_SCOPE ),
@@ -1856,7 +1864,7 @@ endif;
 				'swap'   => array( 'Swap', $data['swap'] ?? null, 'bytes', 'Visible OS' ),
 			) as $key => $g ) {
 				ob_start();
-				self::gauge( $data, $g[0], $g[1], $g[2], $g[3] );
+				self::gauge( $data, $g[0], $g[1], $g[2], $g[3], '', null === $g[1] && 'unavailable' === ( $states[ $key ] ?? '' ) );
 				$result['gauges'][ $key ] = ob_get_clean();
 			}
 		} else {
@@ -1885,6 +1893,16 @@ endif;
 		if ( in_array( $mode, array( 'scan', 'confirm' ), true ) ) {
 			try {
 				$result = InfrastructureDiscovery::scan( $mode, (string) RequestInput::post( 'scan_token', '' ) );
+				if ( ! empty( $result['complete'] ) ) {
+					ob_start();
+					try {
+						InfrastructureDiscovery::panel();
+						$result['panel'] = ob_get_contents();
+					} finally {
+						ob_end_clean();
+					}
+					$result['states'] = InfrastructureDiscovery::profile();
+				}
 			} catch ( \Throwable $exception ) {
 				wp_send_json_error( array( 'code' => 'discovery_failed' ), 503 );
 				return;

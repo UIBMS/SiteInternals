@@ -9,6 +9,7 @@
 	}
 
 	function fmtBytes(b) {
+		if (b == null) return '—';
 		b = Number(b);
 		if (!Number.isFinite(b) || b < 0) return '—';
 		if (b < 1024) return Math.round(b) + ' B';
@@ -197,6 +198,11 @@
 			var bar = $('[data-d-storage-bar]');
 			var leg = $('[data-d-storage-legend]');
 			if (!bar || !leg) return;
+			if (state.partial || !tables.length) {
+				bar.textContent = '';
+				leg.textContent = tables.length ? 'Partial inventory. Storage totals unavailable.' : 'Table metadata unavailable.';
+				return;
+			}
 			bar.innerHTML = segs.map(function (s) {
 				return '<span title="' + esc(s.label) + ': ' + fmtBytes(s.bytes) + '" style="width:' + (s.bytes / total * 100).toFixed(2) + '%;background:' + s.color + ';"></span>';
 			}).join('');
@@ -456,9 +462,9 @@
 					'<td><button type="button" class="wpi-d-tbl-link" data-tbl-toggle="' + esc(t.name) + '"><span style="color:var(--wpi-d-muted);font-size:11px;">' + (isOpen ? '▾' : '▸') + '</span><code class="wpi-d-mono" style="font-size:12px;">' + esc(t.name) + '</code></button></td>' +
 					'<td><span class="wpi-d-badge" data-tone="' + (t.type === 'core' ? 'info' : 'muted') + '">' + esc(t.owner) + '</span></td>' +
 					'<td class="wpi-d-mono">' + esc(t.engine) + '</td>' +
-					'<td class="wpi-d-mono wpi-d-num">' + Number(t.rows || 0).toLocaleString() + '</td>' +
+					'<td class="wpi-d-mono wpi-d-num">' + (t.rows == null ? '—' : Number(t.rows).toLocaleString()) + '</td>' +
 					'<td class="wpi-d-mono wpi-d-num"><strong>' + fmtBytes(t.total) + '</strong></td>' +
-					'<td class="wpi-d-mono wpi-d-num">' + (t.free ? '<span class="wpi-d-badge" data-tone="' + (t.free > 1048576 ? 'warning' : 'muted') + '">' + fmtBytes(t.free) + '</span>' : '0 B') + '</td>' +
+					'<td class="wpi-d-mono wpi-d-num">' + (t.free == null ? '—' : t.free ? '<span class="wpi-d-badge" data-tone="' + (t.free > 1048576 ? 'warning' : 'muted') + '">' + fmtBytes(t.free) + '</span>' : '0 B') + '</td>' +
 					'<td style="text-align:right;white-space:nowrap;">' +
 						'<button type="button" class="wpi-d-btn wpi-d-btn-sm" data-tbl-toggle="' + esc(t.name) + '">' + (isOpen ? 'Hide' : 'Browse') + '</button> ' +
 						'<button type="button" class="wpi-d-btn wpi-d-btn-sm" data-tbl-op="check" data-tbl="' + esc(t.name) + '">Check</button> ' +
@@ -636,14 +642,27 @@
 			var el = $('[data-d-kpi-cleanable]');
 			var sub = $('[data-d-kpi-clean-sub]');
 			var tc = $('[data-d-tab-clean]');
+			var label = $('[data-d-clean-status]');
+			if (label) label.textContent = counts.total_cleanable == null ? 'Unavailable' : 'Exact';
+			if (counts.total_cleanable == null) {
+				if (el) el.textContent = '—';
+				if (tc) tc.textContent = '—';
+				if (sub) sub.textContent = 'Count unavailable';
+				return;
+			}
 			if (el) el.textContent = total.toLocaleString();
 			if (tc) tc.textContent = total;
-			if (sub) sub.textContent = total ? 'exact across core & CPTs' : 'database is spotless';
+			if (sub) sub.textContent = total ? 'exact across core & CPTs' : 'No cleanup candidates found';
 		}
 
 		function renderCleanup() {
 			var container = $('[data-d-cleanup]');
 			if (!container) return;
+			if (counts.total_cleanable == null) {
+				updateCleanKpis();
+				container.textContent = 'Cleanup counts unavailable. Refresh before continuing.';
+				return;
+			}
 			var cmap = counts.cleanup || {};
 			container.innerHTML = cleanDefs.map(function (g) {
 				var groupSum = g.items.reduce(function (a, i) { return a + Number((cmap[i.id] && cmap[i.id].count) || 0); }, 0);
@@ -680,9 +699,14 @@
 				run.done += Number(res.done || 0);
 				run.remaining = Number(res.remaining || 0);
 				run.batch++;
-				if (res.counts) counts = res.counts;
+				if (res.counts) { counts = res.counts; renderAutoloadBudget(); updateCleanKpis(); }
 				if (Array.isArray(res.history)) { history = res.history; renderHistory(); }
 				renderCleanup();
+				if (res.remaining == null || counts.total_cleanable == null) {
+					delete running[id];
+					toast('Cleanup stopped. Remaining count unavailable.');
+					return;
+				}
 				if (run.remaining > 0 && Number(res.done || 0) > 0 && !run.cancelled) {
 					setTimeout(function () { stepBatch(id); }, 180);
 				} else {
@@ -704,7 +728,7 @@
 				if (e.target.matches('[data-d-keep]')) {
 					keepVal = Math.max(1, Math.min(50, Number(e.target.value) || 5));
 					api('refresh_state', { keep: keepVal }).then(function (res) {
-						if (res.counts) counts = res.counts;
+						if (res.counts) { counts = res.counts; renderAutoloadBudget(); updateCleanKpis(); }
 						renderCleanup();
 					}).catch(function () {});
 				}
@@ -747,12 +771,26 @@
 			var total = Number(counts.autoload_bytes || 0);
 			var pct = Math.min(100, Math.round(total / 819200 * 100));
 			var setText = function (sel, txt) { var el = $(sel); if (el) el.textContent = txt; };
+			var known = counts.autoload_bytes != null;
+			setText('[data-d-auto-status]', known ? 'Exact' : 'Unavailable');
+			setText('[data-d-budget-status]', known ? 'Exact' : 'Unavailable');
+			setText('[data-d-kpi-autoload-sub]', known ? (total >= 819200 ? 'Above 800 KiB target' : 'Healthy (< 800 KiB target)') : '—');
+			if (!known) {
+				['[data-d-kpi-autoload]', '[data-d-tab-autoload]', '[data-d-al-total]', '[data-d-al-pct]'].forEach(function (sel) { setText(sel, '—'); });
+				setText('[data-d-al-bar]', '');
+				var emptyBar = $('[data-d-kpi-autoload-bar]');
+				if (emptyBar) emptyBar.style.width = '0%';
+				return;
+			}
 			setText('[data-d-kpi-autoload]', fmtBytes(total));
 			setText('[data-d-tab-autoload]', fmtBytes(total));
 			setText('[data-d-al-total]', fmtBytes(total));
 			setText('[data-d-al-pct]', pct + '%');
 			var kbar = $('[data-d-kpi-autoload-bar]');
-			if (kbar) kbar.style.width = pct + '%';
+			if (kbar) {
+				kbar.style.width = pct + '%';
+				kbar.style.background = total >= 819200 ? 'var(--wpi-d-warning)' : 'var(--wpi-d-success)';
+			}
 			var bar = $('[data-d-al-bar]');
 			if (bar) bar.innerHTML = [
 				{ v: g.core || 0, c: '#3a6ea5' },
@@ -802,7 +840,7 @@
 
 		function doAutoloadToggle(id, dir) {
 			return api('autoload_toggle', { option_id: id, direction: dir }).then(function (res) {
-				if (res.counts) counts = res.counts;
+				if (res.counts) { counts = res.counts; renderAutoloadBudget(); renderCleanup(); }
 				if (Array.isArray(res.history)) { history = res.history; renderHistory(); }
 				fetchAutoload();
 				toast('Updated ' + res.name + ': ' + res.from + ' → ' + res.to, function () {

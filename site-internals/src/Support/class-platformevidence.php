@@ -49,6 +49,30 @@ final class PlatformEvidence {
 		}
 	}
 
+	/** Observe IIS indicators only. Missing access cannot establish file absence. */
+	public static function iis(): array {
+		$path    = ABSPATH . 'web.config';
+		$visible = null;
+		$rewrite = false;
+		foreach ( array( 'IIS_UrlRewriteModule', 'IIS_URLREWRITEMODULE' ) as $key ) {
+			$signal = strtolower( trim( (string) RequestInput::server( $key, '' ) ) );
+			$rewrite = $rewrite || in_array( $signal, array( 'on', '1' ), true );
+		}
+		try {
+			if ( function_exists( 'is_link' ) && function_exists( 'is_file' ) && false === strpos( $path, '://' ) ) {
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Restricted paths must remain private.
+				$visible = ! @is_link( $path ) && @is_file( $path );
+			}
+		} catch ( \Throwable $exception ) {
+			$visible = null;
+		}
+		return array(
+			'visible'  => $visible,
+			'readable' => null === $visible || ! function_exists( 'is_readable' ) ? null : $visible && self::accessible( $path, false ),
+			'rewrite'  => $rewrite,
+		);
+	}
+
 	/** Capability flags for the explicit scan, independent of host branding. */
 	public static function probes(): array {
 		$flags = array(
@@ -59,9 +83,9 @@ final class PlatformEvidence {
 			'load-api'   => function_exists( 'sys_getloadavg' ),
 		);
 		if ( 'iis' === ServerDetection::current() ) {
-			$flags['iis-config'] = self::accessible( ABSPATH . 'web.config', false );
-			$indicator = RequestInput::server( 'IIS_UrlRewriteModule', RequestInput::server( 'IIS_URLREWRITEMODULE', '' ) );
-			$flags['iis-rewrite'] = in_array( strtolower( (string) $indicator ), array( 'on', '1' ), true );
+			$iis                  = self::iis();
+			$flags['iis-config']  = $iis['readable'];
+			$flags['iis-rewrite'] = $iis['rewrite'];
 		}
 		return $flags;
 	}

@@ -41,7 +41,8 @@ final class DatabaseRedesignView {
 		$monitor     = $allowed && DatabaseRouting::standard( $wpdb );
 		$can_edit    = $allowed && ModuleAccess::allows( 'section', 'database.maintenance' );
 		$maintenance = $can_edit && DatabaseRouting::maintenance( $wpdb );
-		$tables  = $allowed ? DatabaseExplorer::tables( $wpdb ) : array();
+		$partial = true;
+		$tables  = $allowed ? DatabaseExplorer::tables( $wpdb, $partial ) : array();
 		$snap    = $allowed ? DatabaseExplorer::server_snapshot( $wpdb ) : array();
 		$counts  = $allowed ? DatabaseExplorer::exact_counts( $wpdb, 5 ) : array();
 		$auto    = $allowed ? DatabaseExplorer::autoload_options( $wpdb, array( 'limit' => 60, 'sort' => 'size' ) ) : array( 'items' => array() );
@@ -51,8 +52,8 @@ final class DatabaseRedesignView {
 		$plugin_bytes = 0;
 		$core_count   = 0;
 		$plugin_count = 0;
-		$opt_bytes    = 0;
-		$opt_free     = 0;
+		$opt_bytes    = null;
+		$opt_free     = null;
 		$non_innodb   = 0;
 		$non_utf8     = 0;
 		$collations   = array();
@@ -62,8 +63,8 @@ final class DatabaseRedesignView {
 				$core_bytes += (int) $t['total'];
 				++$core_count;
 				if ( 'options' === $t['short'] ) {
-					$opt_bytes = (int) $t['total'];
-					$opt_free  = (int) $t['free'];
+					$opt_bytes = $t['total'];
+					$opt_free  = $t['free'];
 				}
 			} else {
 				$plugin_bytes += (int) $t['total'];
@@ -110,7 +111,10 @@ final class DatabaseRedesignView {
 			$host = 'this site';
 		}
 
+		$partial       = $partial || ! $core_count || null === $opt_bytes;
+		$inventory     = $tables ? __( 'Partial inventory', 'site-internals' ) : __( 'Metadata unavailable', 'site-internals' );
 		$state_payload = array(
+			'partial'       => $partial,
 			'tables'        => $tables,
 			'snapshot'      => $snap,
 			'counts'        => $counts,
@@ -133,10 +137,10 @@ final class DatabaseRedesignView {
 		$endpoint      = admin_url( 'admin.php?page=wp-internals&wpi_view=database' );
 		$obs_nonce     = $monitor && function_exists( 'wp_create_nonce' ) ? wp_create_nonce( DatabaseTaskManager::NONCE ) : '';
 		$act_nonce     = $allowed && function_exists( 'wp_create_nonce' ) ? wp_create_nonce( DatabaseController::NONCE_ACTION ) : '';
-		$opt_pct       = $core_bytes > 0 ? round( ( $opt_bytes / $core_bytes ) * 100 ) : 0;
-		$autoload_b    = (int) ( $counts['autoload_bytes'] ?? 0 );
-		$autoload_pct  = min( 100, (int) round( ( $autoload_b / 819200 ) * 100 ) );
-		$clean_total   = (int) ( $counts['total_cleanable'] ?? 0 );
+		$opt_pct       = ! $partial && $core_bytes > 0 ? round( ( $opt_bytes / $core_bytes ) * 100 ) : 0;
+		$autoload_b    = $counts['autoload_bytes'] ?? null;
+		$autoload_pct  = min( 100, (int) round( ( (int) $autoload_b / 819200 ) * 100 ) );
+		$clean_total   = $counts['total_cleanable'] ?? null;
 		$ping_label    = isset( $snap['ping_ms'] ) && null !== $snap['ping_ms'] ? number_format_i18n( (float) $snap['ping_ms'], 3 ) . ' ms' : '—';
 		$bp_label      = isset( $snap['buffer_pool_bytes'] ) && null !== $snap['buffer_pool_bytes'] ? size_format( (float) $snap['buffer_pool_bytes'], 1 ) : '—';
 		$latest_time   = '';
@@ -193,23 +197,25 @@ final class DatabaseRedesignView {
 				<p class="wpi-d-card wpi-d-pad"><?php esc_html_e( 'Live counters require standard WordPress database routing. Maintenance also requires a single site and 64-bit PHP. Read-only information remains available.', 'site-internals' ); ?></p>
 			<?php endif; ?>
 
-			<!-- 6 Separated Elevated KPI Cards -->
+			<?php if ( $partial ) : ?>
+				<p role="status"><?php echo esc_html( $inventory ); ?> · <?php esc_html_e( 'Only visible tables are listed, up to 250. Database totals and engine summaries require complete metadata.', 'site-internals' ); ?></p>
+			<?php endif; ?>
 			<section class="wpi-d-kpis" aria-label="<?php esc_attr_e( 'Key database metrics', 'site-internals' ); ?>">
 				<div class="wpi-d-kpi">
-					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Core DB Size', 'site-internals' ); ?></span><span class="wpi-d-badge" data-tone="success"><?php esc_html_e( 'Exact', 'site-internals' ); ?></span></div>
-					<div class="wpi-d-kpi-value"><?php echo esc_html( size_format( $core_bytes, 1 ) ); ?></div>
-					<div class="wpi-d-kpi-sub"><?php echo esc_html( sprintf( '%d core · +%s plugin', $core_count, size_format( $plugin_bytes, 1 ) ) ); ?></div>
+					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Core DB Size', 'site-internals' ); ?></span><span class="wpi-d-badge" data-tone="info"><?php echo esc_html( $partial ? $inventory : __( 'Reported', 'site-internals' ) ); ?></span></div>
+					<div class="wpi-d-kpi-value"><?php echo esc_html( $partial ? '—' : ( size_format( $core_bytes, 1 ) ) ); ?></div>
+					<div class="wpi-d-kpi-sub"><?php echo esc_html( $partial ? '—' : ( sprintf( '%d core · +%s plugin', $core_count, size_format( $plugin_bytes, 1 ) ) ) ); ?></div>
 				</div>
 				<div class="wpi-d-kpi">
-					<div class="wpi-d-kpi-label"><span><?php echo esc_html( $wpdb->prefix . 'options' ); ?></span><span class="wpi-d-badge" data-tone="<?php echo $opt_pct >= 50 ? 'warning' : 'info'; ?>"><?php echo esc_html( $core_bytes > 0 ? $opt_pct . '% ' . __( 'of core', 'site-internals' ) : '—' ); ?></span></div>
-					<div class="wpi-d-kpi-value"><?php echo esc_html( size_format( $opt_bytes, 2 ) ); ?></div>
-					<div class="wpi-d-kpi-sub"><?php echo esc_html( sprintf( '%s rows · exact', number_format_i18n( (int) ( $counts['options_rows'] ?? 0 ) ) ) ); ?></div>
+					<div class="wpi-d-kpi-label"><span><?php echo esc_html( $wpdb->prefix . 'options' ); ?></span><span class="wpi-d-badge" data-tone="<?php echo $opt_pct >= 50 ? 'warning' : 'info'; ?>"><?php echo esc_html( ! $partial && $core_bytes > 0 ? $opt_pct . '% ' . __( 'of core', 'site-internals' ) : '—' ); ?></span></div>
+					<div class="wpi-d-kpi-value"><?php echo esc_html( null === $opt_bytes ? '—' : ( size_format( $opt_bytes, 2 ) ) ); ?></div>
+					<div class="wpi-d-kpi-sub"><?php echo esc_html( isset( $counts['options_rows'] ) ? sprintf( '%s rows · exact', number_format_i18n( $counts['options_rows'] ) ) : __( 'Row count unavailable', 'site-internals' ) ); ?></div>
 					<div class="wpi-d-kpi-bar"><i style="width:<?php echo esc_attr( (string) min( 100, $opt_pct ) ); ?>%;background:<?php echo $opt_pct >= 50 ? 'var(--wpi-d-warning)' : 'var(--wpi-d-info)'; ?>;"></i></div>
 				</div>
 				<div class="wpi-d-kpi">
-					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Autoload Size', 'site-internals' ); ?></span><span class="wpi-d-badge" data-tone="<?php echo $autoload_b >= 819200 ? 'warning' : 'success'; ?>"><?php esc_html_e( 'Exact', 'site-internals' ); ?></span></div>
-					<div class="wpi-d-kpi-value" data-d-kpi-autoload><?php echo esc_html( size_format( $autoload_b, 1 ) ); ?></div>
-					<div class="wpi-d-kpi-sub" data-d-kpi-autoload-sub><?php echo esc_html( $autoload_b >= 819200 ? __( 'Above 800 KiB target', 'site-internals' ) : __( 'Healthy (< 800 KiB target)', 'site-internals' ) ); ?></div>
+					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Autoload Size', 'site-internals' ); ?></span><span class="wpi-d-badge" data-d-auto-status data-tone="info"><?php echo esc_html( null === $autoload_b ? __( 'Unavailable', 'site-internals' ) : __( 'Exact', 'site-internals' ) ); ?></span></div>
+					<div class="wpi-d-kpi-value" data-d-kpi-autoload><?php echo esc_html( null === $autoload_b ? '—' : ( size_format( $autoload_b, 1 ) ) ); ?></div>
+					<div class="wpi-d-kpi-sub" data-d-kpi-autoload-sub><?php echo esc_html( null === $autoload_b ? '—' : ( $autoload_b >= 819200 ? __( 'Above 800 KiB target', 'site-internals' ) : __( 'Healthy (< 800 KiB target)', 'site-internals' ) ) ); ?></div>
 					<div class="wpi-d-kpi-bar"><i data-d-kpi-autoload-bar style="width:<?php echo esc_attr( (string) $autoload_pct ); ?>%;background:<?php echo $autoload_b >= 819200 ? 'var(--wpi-d-warning)' : 'var(--wpi-d-success)'; ?>;"></i></div>
 				</div>
 				<div class="wpi-d-kpi">
@@ -218,14 +224,14 @@ final class DatabaseRedesignView {
 					<div class="wpi-d-kpi-sub"><?php esc_html_e( 'SELECT 1 round trip', 'site-internals' ); ?></div>
 				</div>
 				<div class="wpi-d-kpi">
-					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Cleanable', 'site-internals' ); ?></span><span class="wpi-d-badge" data-tone="accent"><?php esc_html_e( 'Exact', 'site-internals' ); ?></span></div>
-					<div class="wpi-d-kpi-value" data-d-kpi-cleanable><?php echo esc_html( number_format_i18n( $clean_total ) ); ?></div>
-					<div class="wpi-d-kpi-sub" data-d-kpi-clean-sub><?php echo esc_html( $clean_total > 0 ? __( 'exact across core & CPTs', 'site-internals' ) : __( 'database is spotless', 'site-internals' ) ); ?></div>
+					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Cleanable', 'site-internals' ); ?></span><span class="wpi-d-badge" data-d-clean-status data-tone="info"><?php echo esc_html( null === $clean_total ? __( 'Unavailable', 'site-internals' ) : __( 'Exact', 'site-internals' ) ); ?></span></div>
+					<div class="wpi-d-kpi-value" data-d-kpi-cleanable><?php echo esc_html( null === $clean_total ? '—' : ( number_format_i18n( $clean_total ) ) ); ?></div>
+					<div class="wpi-d-kpi-sub" data-d-kpi-clean-sub><?php echo esc_html( null === $clean_total ? '—' : ( $clean_total > 0 ? __( 'exact across core & CPTs', 'site-internals' ) : __( 'No cleanup candidates found', 'site-internals' ) ) ); ?></div>
 				</div>
 				<div class="wpi-d-kpi">
-					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Engine', 'site-internals' ); ?></span><span class="wpi-d-badge" data-tone="<?php echo 0 === $non_innodb ? 'success' : 'warning'; ?>"><?php echo esc_html( 0 === $non_innodb ? '100%' : $non_innodb . ' other' ); ?></span></div>
-					<div class="wpi-d-kpi-value"><?php echo esc_html( 0 === $non_innodb ? 'InnoDB' : __( 'Mixed', 'site-internals' ) ); ?></div>
-					<div class="wpi-d-kpi-sub"><?php echo esc_html( sprintf( '%s · %d collation', 0 === $non_utf8 ? 'utf8mb4' : 'mixed charset', count( $collations ) ) ); ?></div>
+					<div class="wpi-d-kpi-label"><span><?php esc_html_e( 'Engine', 'site-internals' ); ?></span><span class="wpi-d-badge" data-tone="info"><?php echo esc_html( $partial ? $inventory : ( 0 === $non_innodb ? '100%' : $non_innodb . ' other' ) ); ?></span></div>
+					<div class="wpi-d-kpi-value"><?php echo esc_html( $partial ? '—' : ( 0 === $non_innodb ? 'InnoDB' : __( 'Mixed', 'site-internals' ) ) ); ?></div>
+					<div class="wpi-d-kpi-sub"><?php echo esc_html( $partial ? '—' : ( sprintf( '%s · %d collation', 0 === $non_utf8 ? 'utf8mb4' : 'mixed charset', count( $collations ) ) ) ); ?></div>
 				</div>
 			</section>
 
@@ -258,7 +264,7 @@ final class DatabaseRedesignView {
 						<div class="wpi-d-kv"><dt><?php esc_html_e( 'InnoDB Buffer Pool', 'site-internals' ); ?></dt><dd><?php echo esc_html( $bp_label ); ?></dd></div>
 						<div class="wpi-d-kv"><dt><?php esc_html_e( 'Max Connections', 'site-internals' ); ?></dt><dd><?php echo esc_html( isset( $snap['max_connections'] ) && null !== $snap['max_connections'] ? (string) $snap['max_connections'] : '—' ); ?></dd></div>
 						<div class="wpi-d-kv"><dt><?php esc_html_e( 'Slow Query Threshold', 'site-internals' ); ?></dt><dd><?php echo esc_html( isset( $snap['long_query_time'] ) && null !== $snap['long_query_time'] ? number_format_i18n( (float) $snap['long_query_time'], 1 ) . ' s' : '—' ); ?></dd></div>
-						<div class="wpi-d-kv"><dt><?php echo esc_html( $wpdb->prefix . 'options DATA_FREE' ); ?></dt><dd><?php echo esc_html( size_format( $opt_free, 1 ) ); ?> <span class="wpi-d-badge" data-tone="muted"><?php esc_html_e( 'reusable', 'site-internals' ); ?></span></dd></div>
+						<div class="wpi-d-kv"><dt><?php echo esc_html( $wpdb->prefix . 'options DATA_FREE' ); ?></dt><dd><?php echo esc_html( null === $opt_free ? '—' : ( size_format( $opt_free, 1 ) ) ); ?> <span class="wpi-d-badge" data-tone="muted"><?php esc_html_e( 'reusable', 'site-internals' ); ?></span></dd></div>
 						<div class="wpi-d-kv"><dt><?php esc_html_e( 'Autoload Values', 'site-internals' ); ?></dt><dd><?php echo esc_html( implode( ', ', (array) ( $snap['autoload_values'] ?? array( 'yes' ) ) ) ); ?></dd></div>
 					</dl>
 				</div>
@@ -268,11 +274,11 @@ final class DatabaseRedesignView {
 			<section class="wpi-d-card" aria-label="<?php esc_attr_e( 'Database workspace', 'site-internals' ); ?>">
 				<div class="wpi-d-tabs" role="tablist">
 					<button type="button" class="wpi-d-tab is-active" data-d-tab="overview" role="tab"><?php esc_html_e( 'Overview & Live', 'site-internals' ); ?> <span class="wpi-d-tab-count"><?php echo esc_html( (string) count( $checks ) ); ?></span></button>
-					<button type="button" class="wpi-d-tab" data-d-tab="tables" role="tab"><?php esc_html_e( 'Tables', 'site-internals' ); ?> <span class="wpi-d-tab-count"><?php echo esc_html( (string) count( $tables ) ); ?></span></button>
+					<button type="button" class="wpi-d-tab" data-d-tab="tables" role="tab"><?php esc_html_e( 'Tables', 'site-internals' ); ?> <span class="wpi-d-tab-count"><?php echo esc_html( $tables ? (string) count( $tables ) : '—' ); ?></span></button>
 					<?php if ( $maintenance ) : ?>
-					<button type="button" class="wpi-d-tab" data-d-tab="cleanup" role="tab"><?php esc_html_e( 'Cleanup', 'site-internals' ); ?> <span class="wpi-d-tab-count" data-d-tab-clean><?php echo esc_html( (string) $clean_total ); ?></span></button>
+					<button type="button" class="wpi-d-tab" data-d-tab="cleanup" role="tab"><?php esc_html_e( 'Cleanup', 'site-internals' ); ?> <span class="wpi-d-tab-count" data-d-tab-clean><?php echo esc_html( null === $clean_total ? '—' : ( (string) $clean_total ) ); ?></span></button>
 					<?php endif; ?>
-					<button type="button" class="wpi-d-tab" data-d-tab="autoload" role="tab"><?php esc_html_e( 'Autoload', 'site-internals' ); ?> <span class="wpi-d-tab-count" data-d-tab-autoload><?php echo esc_html( size_format( $autoload_b, 1 ) ); ?></span></button>
+					<button type="button" class="wpi-d-tab" data-d-tab="autoload" role="tab"><?php esc_html_e( 'Autoload', 'site-internals' ); ?> <span class="wpi-d-tab-count" data-d-tab-autoload><?php echo esc_html( null === $autoload_b ? '—' : ( size_format( $autoload_b, 1 ) ) ); ?></span></button>
 					<button type="button" class="wpi-d-tab" data-d-tab="history" role="tab"><?php esc_html_e( 'History', 'site-internals' ); ?> <span class="wpi-d-tab-count" data-d-tab-history><?php echo esc_html( (string) count( $history ) ); ?></span></button>
 				</div>
 
@@ -422,8 +428,8 @@ final class DatabaseRedesignView {
 				<div class="wpi-d-panel" data-d-panel="autoload" hidden>
 					<div class="wpi-d-budget-box">
 						<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;">
-							<div><strong><?php esc_html_e( 'Global Autoload Budget', 'site-internals' ); ?></strong> <span class="wpi-d-badge" data-tone="success"><?php esc_html_e( 'Exact table-wide scan', 'site-internals' ); ?></span></div>
-							<div class="wpi-d-mono"><strong data-d-al-total><?php echo esc_html( size_format( $autoload_b, 1 ) ); ?></strong> / 800 KiB (<span data-d-al-pct><?php echo esc_html( $autoload_pct . '%' ); ?></span>)</div>
+							<div><strong><?php esc_html_e( 'Global Autoload Budget', 'site-internals' ); ?></strong> <span class="wpi-d-badge" data-d-budget-status data-tone="info"><?php echo esc_html( null === $autoload_b ? __( 'Unavailable', 'site-internals' ) : __( 'Exact', 'site-internals' ) ); ?></span></div>
+							<div class="wpi-d-mono"><strong data-d-al-total><?php echo esc_html( null === $autoload_b ? '—' : ( size_format( $autoload_b, 1 ) ) ); ?></strong> / 800 KiB (<span data-d-al-pct><?php echo esc_html( null === $autoload_b ? '—' : ( $autoload_pct . '%' ) ); ?></span>)</div>
 						</div>
 						<div class="wpi-d-budget-track" data-d-al-bar></div>
 						<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--wpi-d-muted);">

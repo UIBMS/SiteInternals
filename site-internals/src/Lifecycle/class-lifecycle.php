@@ -15,6 +15,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Lifecycle {
 
 	/**
+	 * Use only native option owners on SQLite. Retain protection and ownership
+	 * records for recovery without attempting server changes or MySQL locks.
+	 *
+	 * @param bool $network_wide Rotate network consent when network activated.
+	 */
+	public static function limited( bool $network_wide ): void {
+		require_once dirname( __DIR__ ) . '/Automation/class-grant.php';
+		\UIBMS\WPInternals\Automation\Grant::rotate( $network_wide );
+		require_once dirname( __DIR__ ) . '/Monitoring/class-phpstats.php';
+		\UIBMS\WPInternals\Monitoring\PhpStats::lifecycle();
+		if ( ! is_multisite() ) {
+			require_once dirname( __DIR__ ) . '/Optimization/class-policysettings.php';
+			\UIBMS\WPInternals\Optimization\PolicySettings::lifecycle();
+		}
+	}
+
+	/**
 	 * Reset native lifecycle state on activation or deactivation.
 	 *
 	 * @param bool $network_wide Native network activation/deactivation flag.

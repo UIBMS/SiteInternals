@@ -5076,3 +5076,9 @@
 #wpi-dashboard .wpi-discovery li { border-top: 1px solid var(--wpi-line); padding-block: .5rem; }
 
 #wpi-dashboard [data-scan-gap][hidden] { display: none; }
+
+#wpi-dashboard .wpi-infra-load-card[hidden],
+#wpi-dashboard [data-infra-gauge][hidden],
+#wpi-dashboard .wpi-infra-load-card[hidden],
+#wpi-dashboard #wpi-web-server .category[hidden],
+#wpi-dashboard .wpi-infra-gauges-panel:not(:has(.wpi-infra-attention)):not(:has(.wpi-infra-gauges > :not([hidden]))) { display:none; }

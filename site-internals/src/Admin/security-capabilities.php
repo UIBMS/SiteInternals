@@ -10,6 +10,7 @@ namespace UIBMS\WPInternals\Admin;
 use UIBMS\WPInternals\Security\Policy;
 use UIBMS\WPInternals\Security\ServerCapabilities;
 use UIBMS\WPInternals\Security\ServerIntegration;
+use UIBMS\WPInternals\Support\PlatformEvidence;
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
 
@@ -116,14 +117,15 @@ $uibms_wpi_readiness    = static function ( $uibms_wpi_key ) use ( $state, $inta
 	<?php if ( 'iis' === $uibms_wpi_route_host ) : ?>
 		<?php
 		// Native indicators only. Never read configuration contents or expose pool names.
-		$uibms_wpi_config  = ABSPATH . 'web.config';
-		$uibms_wpi_visible = ! is_link( $uibms_wpi_config ) && is_file( $uibms_wpi_config );
-		$uibms_wpi_rewrite = '1' === RequestInput::server( 'IIS_UrlRewriteModule', '' );
+		require_once __DIR__ . '/../Support/class-platformevidence.php';
+		$uibms_wpi_iis     = PlatformEvidence::iis();
+		$uibms_wpi_visible = $uibms_wpi_iis['visible'];
+		$uibms_wpi_rewrite = $uibms_wpi_iis['rewrite'];
 		$uibms_wpi_pool    = RequestInput::server( 'APP_POOL_ID', '' );
 		?>
 		<section class="wpi-s-card">
 			<h3><?php esc_html_e( 'IIS · read-only observations', 'site-internals' ); ?></h3>
-			<p><strong><?php esc_html_e( 'WordPress web.config', 'site-internals' ); ?></strong> · <?php echo esc_html( $uibms_wpi_visible ? __( 'File observed. Ownership unverified.', 'site-internals' ) : __( 'No regular file confirmed at the WordPress root.', 'site-internals' ) ); ?></p>
+			<p><strong><?php esc_html_e( 'WordPress web.config', 'site-internals' ); ?></strong> · <?php echo esc_html( $uibms_wpi_visible ? ( $uibms_wpi_iis['readable'] ? __( 'File readable. Ownership unverified.', 'site-internals' ) : __( 'File observed. Read access unverified.', 'site-internals' ) ) : __( 'No regular file confirmed at the WordPress root.', 'site-internals' ) ); ?></p>
 			<p><strong><?php esc_html_e( 'URL Rewrite', 'site-internals' ); ?></strong> · <?php echo esc_html( $uibms_wpi_rewrite ? __( 'IIS module signal present. Effective rules unverified.', 'site-internals' ) : __( 'Module signal unavailable. Routing remains unverified.', 'site-internals' ) ); ?></p>
 			<p><strong><?php esc_html_e( 'Current PHP handler', 'site-internals' ); ?></strong> · <?php echo esc_html( PHP_SAPI ); ?> · <?php echo esc_html( PHP_INT_SIZE * 8 ); ?>-bit</p>
 			<p><?php echo esc_html( is_string( $uibms_wpi_pool ) && '' !== $uibms_wpi_pool ? __( 'Application pool signal present.', 'site-internals' ) : __( 'Application pool identity unverified.', 'site-internals' ) ); ?>
