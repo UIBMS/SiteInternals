@@ -24,7 +24,9 @@ Never substitute zero for missing data, infer support from a provider name, clai
 
 ## INF-SCAN — First activation and rescan
 
-1. On first activation mark discovery pending. Start a bounded, read-only survey in authorized admin context. Keep activation fast and allow normal use during partial discovery.
+The [IIS audit](handovers/IIS-2026-12-31.md) adds an acceptance case for INF-CAP, INF-UI and INF-ADAPT. With 8/68 passive readings and four empty categories, retain the useful public connection action, hide only confirmed gaps and explain inapplicable cgroup and FPM panels. Keep saved versus runtime URL evidence and permission warnings visible. See [IIS batches](IIS-ROADMAP.md).
+
+1. On first activation mark discovery pending. Offer an **Initial infrastructure scan** button. Start the bounded read-only survey when an authorized administrator selects it. Keep activation fast and allow normal use during partial discovery.
 2. Cover the full enabled inventory in [the common checklist](INF-COMPATIBILITY.md#common-checklist). Reuse fresh evidence. Skip disabled modules and checks requiring separate consent. No external calls, privileged helpers, server edits, repairs, Inspector scans or recurring tasks as a side effect.
 3. Propose a compact, site-scoped snapshot with schema version and timestamps. Register resources and cleanup under MOD before implementation. Isolate multisite data, check capabilities and nonces, and omit credentials and raw diagnostic payloads.
 4. Provide a manual rescan with progress, cancellation or interruption recovery and a last-checked time. Reassess stale evidence after hosting, runtime, permission or module changes. Keep the last complete result until fresh evidence replaces it. Preserve settings, history and automation consent.
