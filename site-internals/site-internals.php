@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.259
+ * Version: 0.0.260
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.259' );
+	define( 'UIBMS_WPI_VERSION', '0.0.260' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -39,6 +39,13 @@ if ( in_array( 'wp-internals/wp-internals.php', (array) get_option( 'active_plug
 		);
 	}
 	return;
+}
+
+// Standard WordPress requests load no extra files. Resolve custom routes before storage hooks.
+$uibms_wpi_limited = false;
+if ( defined( 'DB_ENGINE' ) || defined( 'DATABASE_TYPE' ) || ( isset( $GLOBALS['wpdb'] ) && is_object( $GLOBALS['wpdb'] ) && 'wpdb' !== get_class( $GLOBALS['wpdb'] ) ) ) {
+	require_once __DIR__ . '/src/Support/class-databaserouting.php';
+	$uibms_wpi_limited = Support\DatabaseRouting::sqlite( $GLOBALS['wpdb'] ?? null );
 }
 
 // Optional passive PHP collection. Core already loaded its autoloaded options
@@ -105,7 +112,7 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 		}
 	}
 	unset( $uibms_wpi_php_options, $uibms_wpi_login_probe_requested, $uibms_wpi_preview );
-	if ( PHP_INT_SIZE >= 8 && in_array( $uibms_wpi_php_rate, array( '1', '5', '10', '100', 1, 5, 10, 100 ), true ) && ! is_multisite() ) {
+	if ( ! $uibms_wpi_limited && PHP_INT_SIZE >= 8 && in_array( $uibms_wpi_php_rate, array( '1', '5', '10', '100', 1, 5, 10, 100 ), true ) && ! is_multisite() ) {
 		// Select before including the collector: unsampled requests do not load it.
 		$uibms_wpi_php_selected = false;
 		try {
@@ -123,6 +130,22 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 	}
 	unset( $uibms_wpi_php_rate );
 }
+
+// Preserve existing runtime policies. Do not initialize MySQL storage or register write routes.
+if ( $uibms_wpi_limited ) {
+	unset( $uibms_wpi_limited );
+	if ( is_admin() && ! wp_doing_ajax() && ! is_network_admin() && ! is_user_admin() ) {
+		add_action(
+			'admin_menu',
+			static function () {
+				require_once __DIR__ . '/src/Admin/class-platformview.php';
+				Admin\PlatformView::menu();
+			}
+		);
+	}
+	return;
+}
+unset( $uibms_wpi_limited );
 
 // A deliberately scheduled, one-shot diagnostic callback is registered only
 // in native Cron or WP-CLI execution contexts. No frontend hook, query, or I/O.

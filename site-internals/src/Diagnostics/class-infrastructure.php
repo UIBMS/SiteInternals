@@ -40,6 +40,9 @@ final class Infrastructure {
 	 * @return string|null
 	 */
 	private static function read( string $path ): ?string {
+		if ( ! function_exists( 'file_get_contents' ) ) {
+			return null;
+		}
 		try {
 			// Callers supply fixed OS paths or a validated current-cgroup path only.
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded local OS pseudo-file read; WP_Filesystem cannot enforce the byte cap and these are not WordPress content paths. Bounded OS-file read with explicit length and false-result handling; host permission failures must not disclose paths.
@@ -401,7 +404,7 @@ final class Infrastructure {
 		$out = array(
 			'external'           => function_exists( 'wp_using_ext_object_cache' ) ? wp_using_ext_object_cache() : null,
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native filesystem type probe can fail on restricted paths; the boolean result is used without exposing the filesystem layout.
-			'dropin'             => defined( 'WP_CONTENT_DIR' ) && @is_file( WP_CONTENT_DIR . '/object-cache.php' ),
+			'dropin'             => defined( 'WP_CONTENT_DIR' ) && function_exists( 'is_file' ) && @is_file( WP_CONTENT_DIR . '/object-cache.php' ),
 			'redis'              => extension_loaded( 'redis' ),
 			'memcached'          => extension_loaded( 'memcached' ),
 			'memcache'           => extension_loaded( 'memcache' ),
@@ -575,14 +578,14 @@ final class Infrastructure {
 			'sapi'         => PHP_SAPI,
 			'web'          => self::text( RequestInput::server( 'SERVER_SOFTWARE' ) ),
 			'php_limit'    => function_exists( 'ini_get' ) ? self::text( ini_get( 'memory_limit' ) ) : null,
-			'php_peak'     => memory_get_peak_usage( true ),
+			'php_peak'     => function_exists( 'memory_get_peak_usage' ) ? memory_get_peak_usage( true ) : null,
 			'cache'        => $fast ? array() : self::cache( $local_only ),
 			'survey'       => null,
 			'cg_visible'   => false,
 			'network'      => null,
 			'io'           => null,
 		);
-		if ( PHP_OS_FAMILY === 'Linux' ) {
+		if ( 'Linux' === PHP_OS_FAMILY && function_exists( 'microtime' ) ) {
 			$group             = self::cgroup( $cgroup_root, $membership ?? self::read( '/proc/self/cgroup' ) );
 			$dir               = $group[1] ?? null;
 			$out['cg_visible'] = null !== $dir;

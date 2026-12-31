@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-31 | INF-WASM, IIS, BSD, SQLITE and COMPAT | [v0.0.260 package](INF-0.0.260.md) |
 | 2026-12-31 | INF-ADAPT / local INF-VALID | [v0.0.259 package](INF-0.0.259.md) |
 | 2026-12-31 | INF-CAP / INF-SCAN / INF-UI | [v0.0.258 package](INF-0.0.258.md) |
 | 2026-12-31 | IIS-04–07 | [v0.0.257 package](IIS-0.0.257.md) |
