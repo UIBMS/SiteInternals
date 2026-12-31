@@ -258,7 +258,10 @@
             ring('workers',ratio(r.active,r.total),values.workers+' busy','Existing FPM pool',worker);
             ring('memory',ratio(s.memory.last,s.limit),mib(s.memory.last)+(s.limit===-1?' / unlimited':s.limit>0?' / '+mib(s.limit):''),'Latest observed request',memoryVisible);
             ring('opcache',opOcc,op?mib(r.op_used+r.op_wasted)+' / '+mib(r.op_total):'—','Occupied cache capacity',op);
-            const opMeter=$('[data-native-meter="opcache"]');if(opMeter)opMeter.dataset.tone=opHigh?'danger':'orange';
+            const opMeter=$('[data-native-meter="opcache"]');
+            const cacheCard=$('[data-php-kpi="opcache"][data-scan-gap]');
+            if(cacheCard&&runtime&&op)cacheCard.hidden=false;
+            if(opMeter)opMeter.dataset.tone=opHigh?'danger':'orange';
             fact('idle',fmt(r.idle),worker);fact('queue',fmt(r.queue),queue);fact('rate',values.connections,rate);fact('hits',pct(r.op_hits),finite(r.op_hits));fact('limit',s.limit===-1?'Unlimited':mib(s.limit),memoryVisible&&s.limit>=-1);
             // Update Top 4 Priority KPI Cards
             setKPI('performance',values.execution,report?fmt(s.n)+(s.n===1?' sample':' samples'):'Awaiting','orange',mib(mean(s,'memory'))+' avg memory · Last '+(v.n*bucketSeconds/60)+' min','orange');

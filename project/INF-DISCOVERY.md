@@ -1,6 +1,6 @@
 # Proposed roadmap for infrastructure discovery and adaptive displays
 
-[v0.0.258 implementation](handovers/INF-0.0.258.md) covers local discovery and adaptive presentation. INF-ADAPT and host acceptance remain open.
+[v0.0.258 implementation](handovers/INF-0.0.258.md) covers local discovery and adaptive presentation. [v0.0.259](handovers/INF-0.0.259.md) adds INF-ADAPT. Host acceptance remains open.
 
 31 December 2026 · Owner review pending · [Master roadmap](ROADMAP.md) · [Host matrix and acceptance](INF-COMPATIBILITY.md)
 

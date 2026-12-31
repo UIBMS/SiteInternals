@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\DatabaseRouting;
+
+require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -43,12 +47,12 @@ final class DatabaseController {
 			return;
 		}
 
+		global $wpdb;
 		$action = (string) RequestInput::post( 'db_action', '' );
-		if ( in_array( $action, array( 'cleanup_batch', 'autoload_toggle', 'table_op' ), true ) && ! ModuleAccess::allows( 'section', 'database.maintenance' ) ) {
+		if ( in_array( $action, array( 'cleanup_batch', 'autoload_toggle', 'table_op' ), true ) && ( ! ModuleAccess::allows( 'section', 'database.maintenance' ) || ! DatabaseRouting::maintenance( $wpdb ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'Database maintenance is unavailable.', 'site-internals' ) ), 403 );
 			return;
 		}
-		global $wpdb;
 
 		require_once dirname( __DIR__ ) . '/Monitoring/class-phpstats.php';
 		\UIBMS\WPInternals\Monitoring\PhpStats::exclude_current();

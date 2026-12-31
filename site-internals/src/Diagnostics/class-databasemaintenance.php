@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\DatabaseRouting;
+
+require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -68,7 +72,7 @@ final class DatabaseMaintenance {
 	 * @throws \RuntimeException On failure.
 	 */
 	public function __construct( $db ) {
-		if ( ! self::permitted() || ! is_object( $db ) || get_class( $db ) !== 'wpdb' || ( defined( 'WP_CONTENT_DIR' ) && is_file( WP_CONTENT_DIR . '/db.php' ) ) ) {
+		if ( ! self::permitted() || ! DatabaseRouting::standard( $db ) ) {
 			throw new \RuntimeException( 'restricted' );
 		}
 		$prefix = $db->prefix ?? null;

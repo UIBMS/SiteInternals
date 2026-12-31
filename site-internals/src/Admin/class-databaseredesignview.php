@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\DatabaseRouting;
+
+require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -34,7 +38,9 @@ final class DatabaseRedesignView {
 	public static function render( array $findings = array() ): void {
 		global $wpdb;
 		$allowed = DatabaseExplorer::permitted();
-		$maintenance = $allowed && ModuleAccess::allows( 'section', 'database.maintenance' );
+		$monitor     = $allowed && DatabaseRouting::standard( $wpdb );
+		$can_edit    = $allowed && ModuleAccess::allows( 'section', 'database.maintenance' );
+		$maintenance = $can_edit && DatabaseRouting::maintenance( $wpdb );
 		$tables  = $allowed ? DatabaseExplorer::tables( $wpdb ) : array();
 		$snap    = $allowed ? DatabaseExplorer::server_snapshot( $wpdb ) : array();
 		$counts  = $allowed ? DatabaseExplorer::exact_counts( $wpdb, 5 ) : array();
@@ -125,7 +131,7 @@ final class DatabaseRedesignView {
 
 		$chart_samples = ( $allowed ? MonitoringPreferences::read() : MonitoringPreferences::defaults() )['database_chart_samples'];
 		$endpoint      = admin_url( 'admin.php?page=wp-internals&wpi_view=database' );
-		$obs_nonce     = $allowed && function_exists( 'wp_create_nonce' ) ? wp_create_nonce( DatabaseTaskManager::NONCE ) : '';
+		$obs_nonce     = $monitor && function_exists( 'wp_create_nonce' ) ? wp_create_nonce( DatabaseTaskManager::NONCE ) : '';
 		$act_nonce     = $allowed && function_exists( 'wp_create_nonce' ) ? wp_create_nonce( DatabaseController::NONCE_ACTION ) : '';
 		$opt_pct       = $core_bytes > 0 ? round( ( $opt_bytes / $core_bytes ) * 100 ) : 0;
 		$autoload_b    = (int) ( $counts['autoload_bytes'] ?? 0 );
@@ -163,7 +169,7 @@ final class DatabaseRedesignView {
 				<div class="wpi-d-actions">
 					<button type="button" class="wpi-d-btn" data-d-export><?php esc_html_e( 'Export JSON', 'site-internals' ); ?></button>
 					<?php if ( $allowed ) : ?>
-						<button type="button" class="wpi-d-btn" data-d-jump-monitor><span class="wpi-d-dot" data-tone="muted" data-d-top-dot></span><?php esc_html_e( 'Live Monitor:', 'site-internals' ); ?> <span data-d-top-text><?php esc_html_e( 'Off', 'site-internals' ); ?></span></button>
+						<button type="button" class="wpi-d-btn" data-d-jump-monitor <?php disabled( ! $monitor ); ?>><span class="wpi-d-dot" data-tone="muted" data-d-top-dot></span><?php esc_html_e( 'Live Monitor:', 'site-internals' ); ?> <span data-d-top-text><?php esc_html_e( 'Off', 'site-internals' ); ?></span></button>
 					<?php endif; ?>
 					<form class="wpi-action" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
 						<input type="hidden" name="action" value="wpi_run_diagnostics">
@@ -182,6 +188,10 @@ final class DatabaseRedesignView {
 				return;
 			endif;
 			?>
+
+			<?php if ( ! $monitor || ( $can_edit && ! $maintenance ) ) : ?>
+				<p class="wpi-d-card wpi-d-pad"><?php esc_html_e( 'Live counters require standard WordPress database routing. Maintenance also requires a single site and 64-bit PHP. Read-only information remains available.', 'site-internals' ); ?></p>
+			<?php endif; ?>
 
 			<!-- 6 Separated Elevated KPI Cards -->
 			<section class="wpi-d-kpis" aria-label="<?php esc_attr_e( 'Key database metrics', 'site-internals' ); ?>">
@@ -285,10 +295,10 @@ final class DatabaseRedesignView {
 									data-unsupported="<?php esc_attr_e( 'Custom database routing is not supported.', 'site-internals' ); ?>"
 									data-unavailable="<?php esc_attr_e( 'Observation unavailable. Monitoring stopped.', 'site-internals' ); ?>"
 									data-paused="<?php esc_attr_e( 'Paused while tab is hidden.', 'site-internals' ); ?>"
-									data-stopped="<?php esc_attr_e( 'Monitoring stopped.', 'site-internals' ); ?>"><?php esc_html_e( 'Idle — up to 3 read-only queries every 10s while visible.', 'site-internals' ); ?></span>
+									data-stopped="<?php esc_attr_e( 'Monitoring stopped.', 'site-internals' ); ?>"><?php echo esc_html( $monitor ? __( 'Idle — up to 3 read-only queries every 10s while visible.', 'site-internals' ) : __( 'Monitoring unavailable for this database route.', 'site-internals' ) ); ?></span>
 							</div>
 							<div class="wpi-db-actions" style="display:flex;gap:6px;align-items:center;">
-								<button type="button" class="wpi-d-btn wpi-d-btn-accent wpi-d-btn-sm" data-db-start><?php esc_html_e( 'Start monitoring', 'site-internals' ); ?></button>
+								<button type="button" class="wpi-d-btn wpi-d-btn-accent wpi-d-btn-sm" data-db-start <?php disabled( ! $monitor ); ?>><?php esc_html_e( 'Start monitoring', 'site-internals' ); ?></button>
 								<button type="button" class="wpi-d-btn wpi-d-btn-sm" data-db-stop disabled><?php esc_html_e( 'Stop', 'site-internals' ); ?></button>
 								<button type="button" class="wpi-d-btn wpi-d-btn-ghost wpi-d-btn-sm" data-db-toggle hidden><?php esc_html_e( 'Collapse', 'site-internals' ); ?></button>
 							</div>

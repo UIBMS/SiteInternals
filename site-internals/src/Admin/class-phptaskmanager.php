@@ -7,6 +7,8 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+require_once __DIR__ . '/class-infrastructurediscovery.php';
+
 use UIBMS\WPInternals\Support\EvidencePolicy;
 
 require_once dirname( __DIR__ ) . '/Support/class-evidencepolicy.php';
@@ -62,6 +64,7 @@ final class PhpTaskManager {
 		if ( ! isset( self::REPORT_WINDOWS[ $report_window ] ) ) {
 			$report_window = EvidencePolicy::PHP_DEFAULT;
 		}
+		$states = $allowed ? InfrastructureDiscovery::profile() : array();
 		$rt_version    = ! empty( $kpi_runtime['version'] ) ? $kpi_runtime['version'] : PHP_VERSION;
 		$rt_badge      = ! empty( $kpi_runtime['badge'] ) ? $kpi_runtime['badge'] : __( 'Recorded', 'site-internals' );
 		$rt_tone       = ! empty( $kpi_runtime['tone'] ) ? $kpi_runtime['tone'] : 'muted';
@@ -96,12 +99,12 @@ final class PhpTaskManager {
 				<strong class="wpi-php-kpi-value" data-kpi-value>—</strong>
 				<small class="wpi-php-kpi-sub" data-kpi-sub><?php esc_html_e( 'Observed average · request memory', 'site-internals' ); ?></small>
 			</button>
-			<button type="button" class="wpi-php-kpi" data-php-kpi="workers" <?php echo 'fpm-fcgi' === PHP_SAPI ? '' : 'hidden'; ?> data-tone="orange">
+			<button type="button" class="wpi-php-kpi" data-php-kpi="workers" <?php echo 'fpm-fcgi' === PHP_SAPI && 'unavailable' !== ( $states['fpm'] ?? '' ) ? '' : 'hidden'; ?> data-tone="orange">
 				<span class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'PHP-FPM Workers', 'site-internals' ); ?></span><span class="wpi-php-pill" data-kpi-badge data-tone="muted"><?php esc_html_e( 'Pool', 'site-internals' ); ?></span></span>
 				<strong class="wpi-php-kpi-value" data-kpi-value>—</strong>
 				<small class="wpi-php-kpi-sub" data-kpi-sub><?php esc_html_e( 'Existing pool · queue & rate', 'site-internals' ); ?></small>
 			</button>
-			<button type="button" class="wpi-php-kpi" data-php-kpi="opcache" data-tone="orange">
+			<button type="button" class="wpi-php-kpi" data-php-kpi="opcache" <?php echo 'unavailable' === ( $states['opcache'] ?? '' ) ? 'data-scan-gap hidden' : ''; ?> data-tone="orange">
 				<span class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'OPcache Occupancy', 'site-internals' ); ?></span><span class="wpi-php-pill" data-kpi-badge data-tone="muted"><?php esc_html_e( 'Cache', 'site-internals' ); ?></span></span>
 				<strong class="wpi-php-kpi-value" data-kpi-value>—</strong>
 				<small class="wpi-php-kpi-sub" data-kpi-sub><?php esc_html_e( 'Occupied / total · hit ratio', 'site-internals' ); ?></small>
