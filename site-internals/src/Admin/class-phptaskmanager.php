@@ -82,6 +82,9 @@ final class PhpTaskManager {
 		</section>
 
 		<?php if ( $allowed ) : ?>
+		<?php if ( 'cgi-fcgi' === PHP_SAPI ) : ?>
+			<p class="wpi-muted"><?php esc_html_e( 'PHP reports CGI/FastCGI. FPM pool counters are unavailable through this handler. Application pool limits, isolation and recycling require host evidence.', 'site-internals' ); ?></p>
+			<?php endif; ?>
 		<section class="wpi-php-kpi-strip" aria-label="<?php esc_attr_e( 'Key PHP runtime indicators', 'site-internals' ); ?>">
 			<button type="button" class="wpi-php-kpi" data-php-kpi="runtime" data-tone="<?php echo esc_attr( $rt_tone ); ?>">
 				<span class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'PHP Runtime', 'site-internals' ); ?></span><span class="wpi-php-pill" data-tone="<?php echo esc_attr( $rt_tone ); ?>"><?php echo esc_html( $rt_badge ); ?></span></span>
@@ -93,7 +96,7 @@ final class PhpTaskManager {
 				<strong class="wpi-php-kpi-value" data-kpi-value>—</strong>
 				<small class="wpi-php-kpi-sub" data-kpi-sub><?php esc_html_e( 'Observed average · request memory', 'site-internals' ); ?></small>
 			</button>
-			<button type="button" class="wpi-php-kpi" data-php-kpi="workers" data-tone="orange">
+			<button type="button" class="wpi-php-kpi" data-php-kpi="workers" <?php echo 'fpm-fcgi' === PHP_SAPI ? '' : 'hidden'; ?> data-tone="orange">
 				<span class="wpi-php-kpi-top"><span class="wpi-php-kpi-label"><?php esc_html_e( 'PHP-FPM Workers', 'site-internals' ); ?></span><span class="wpi-php-pill" data-kpi-badge data-tone="muted"><?php esc_html_e( 'Pool', 'site-internals' ); ?></span></span>
 				<strong class="wpi-php-kpi-value" data-kpi-value>—</strong>
 				<small class="wpi-php-kpi-sub" data-kpi-sub><?php esc_html_e( 'Existing pool · queue & rate', 'site-internals' ); ?></small>

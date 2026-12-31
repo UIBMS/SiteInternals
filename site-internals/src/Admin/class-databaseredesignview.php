@@ -133,7 +133,13 @@ final class DatabaseRedesignView {
 		$clean_total   = (int) ( $counts['total_cleanable'] ?? 0 );
 		$ping_label    = isset( $snap['ping_ms'] ) && null !== $snap['ping_ms'] ? number_format_i18n( (float) $snap['ping_ms'], 3 ) . ' ms' : '—';
 		$bp_label      = isset( $snap['buffer_pool_bytes'] ) && null !== $snap['buffer_pool_bytes'] ? size_format( (float) $snap['buffer_pool_bytes'], 1 ) : '—';
-		$latest_time   = ! empty( $checks[0]['time'] ) ? $checks[0]['time'] : __( 'Not checked yet', 'site-internals' );
+		$latest_time   = '';
+		foreach ( $findings as $finding ) {
+			$stamp = $finding['measured_at'] ?? '';
+			if ( is_string( $stamp ) && preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $stamp ) && $stamp > $latest_time ) {
+				$latest_time = $stamp;
+			}
+		}
 		?>
 		<div id="wpi-database-redesign"
 			data-endpoint="<?php echo esc_url( $endpoint ); ?>"
@@ -151,7 +157,7 @@ final class DatabaseRedesignView {
 						<?php if ( ! empty( $snap['ext_object_cache'] ) ) : ?>
 							<span class="wpi-d-badge" data-tone="info"><span class="wpi-d-dot" data-tone="info"></span><?php esc_html_e( 'Object Cache active', 'site-internals' ); ?></span>
 						<?php endif; ?>
-						<span><?php echo esc_html( __( 'Checked', 'site-internals' ) . ' ' . $latest_time ); ?></span>
+						<span><?php echo esc_html( '' === $latest_time ? __( 'Not checked yet', 'site-internals' ) : __( 'Last recorded check', 'site-internals' ) . ' · ' . DateDisplay::format( $latest_time ) ); ?></span>
 					</p>
 				</div>
 				<div class="wpi-d-actions">
@@ -185,7 +191,7 @@ final class DatabaseRedesignView {
 					<div class="wpi-d-kpi-sub"><?php echo esc_html( sprintf( '%d core · +%s plugin', $core_count, size_format( $plugin_bytes, 1 ) ) ); ?></div>
 				</div>
 				<div class="wpi-d-kpi">
-					<div class="wpi-d-kpi-label"><span><?php echo esc_html( $wpdb->prefix . 'options' ); ?></span><span class="wpi-d-badge" data-tone="<?php echo $opt_pct >= 50 ? 'warning' : 'info'; ?>"><?php echo esc_html( $opt_pct . '%' ); ?></span></div>
+					<div class="wpi-d-kpi-label"><span><?php echo esc_html( $wpdb->prefix . 'options' ); ?></span><span class="wpi-d-badge" data-tone="<?php echo $opt_pct >= 50 ? 'warning' : 'info'; ?>"><?php echo esc_html( $core_bytes > 0 ? $opt_pct . '% ' . __( 'of core', 'site-internals' ) : '—' ); ?></span></div>
 					<div class="wpi-d-kpi-value"><?php echo esc_html( size_format( $opt_bytes, 2 ) ); ?></div>
 					<div class="wpi-d-kpi-sub"><?php echo esc_html( sprintf( '%s rows · exact', number_format_i18n( (int) ( $counts['options_rows'] ?? 0 ) ) ) ); ?></div>
 					<div class="wpi-d-kpi-bar"><i style="width:<?php echo esc_attr( (string) min( 100, $opt_pct ) ); ?>%;background:<?php echo $opt_pct >= 50 ? 'var(--wpi-d-warning)' : 'var(--wpi-d-info)'; ?>;"></i></div>
@@ -218,7 +224,7 @@ final class DatabaseRedesignView {
 				<div class="wpi-d-card wpi-d-pad">
 					<div class="wpi-d-card-head">
 						<div>
-							<h2 class="wpi-d-card-title"><?php esc_html_e( 'Storage Breakdown', 'site-internals' ); ?></h2>
+							<h2 class="wpi-d-card-title"><?php esc_html_e( 'Storage Breakdown · share of selected tables', 'site-internals' ); ?></h2>
 							<p class="wpi-d-card-sub"><?php esc_html_e( 'Real information_schema sizes — fixes the old 256-row underestimate.', 'site-internals' ); ?></p>
 						</div>
 						<label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--wpi-d-muted);cursor:pointer;">

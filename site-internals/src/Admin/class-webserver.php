@@ -669,17 +669,14 @@ final class WebServer {
 						}
 						self::cards( array_slice( $shown, 0, 4 ), true );
 						$panels = array();
-						$hidden = array();
 						foreach ( $view[2] as $group ) {
-							list( $values, $missing ) = self::partition( $group[1] );
+							list( $values ) = self::partition( $group[1] );
 							if ( $values ) {
-								$panels[] = array( $group, $values, $missing );
-							} else {
-								$hidden = array_merge( $hidden, $missing );
+								$panels[] = array( $group, $values );
 							}
 						}
 						$pair = ( 1 === $id || 2 === $id ) && count( $panels ) >= 2;
-						foreach ( $panels as $index => list( $group, $values, $missing ) ) {
+						foreach ( $panels as $index => list( $group, $values ) ) {
 							if ( $pair && 0 === $index ) {
 								echo '<div class="two">';
 							}
@@ -731,15 +728,12 @@ final class WebServer {
 								}
 								echo '</div>';
 							}
-							if ( $id ) {
-								self::missing( $missing, $notes );
-							}
 							echo '</details>';
 							if ( $pair && 1 === $index ) {
 								echo '</div>';
 							}
 						}
-						self::missing( $id ? $hidden : $unavailable, $notes );
+						self::missing( $unavailable, $notes );
 						?>
 						<div class="ws-flex note">
 						<?php

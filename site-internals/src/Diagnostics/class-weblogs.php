@@ -257,7 +257,7 @@ final class WebLogs {
 	 * @param bool   $cut  Whether older bytes were omitted.
 	 */
 	public static function access( string $text, int $now, bool $cut ): array {
-		$stats    = array_fill_keys( array( 'requests', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes' ), 0 );
+		$stats    = array_fill_keys( array( 'requests', '1xx', '2xx', '3xx', '4xx', '5xx', '404', '403', '429', '500', '502', '503', '504', 'bytes' ), 0 );
 		$times    = array();
 		$fields   = array();
 		$known    = array(

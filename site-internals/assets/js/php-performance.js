@@ -227,7 +227,7 @@
             const titles={execution:'Request execution time',memory:'Request memory consumption',volume:'Recorded request volume',workers:'Worker activity',connections:'Connection throughput',queue:'Request queue',opcache:'OPcache memory distribution'};
             set('#wpi-php-chart-title',titles[selected]);set('#wpi-php-chart-value',values[selected]);
             const native=['workers','connections','queue','opcache'].includes(selected);
-            set('#wpi-php-chart-scope',native?(selected==='opcache'?'Current cache instance · native snapshot':'FPM pool · current display session, not workload filtered'):'Actual observed workload · five-minute slots');
+            set('#wpi-php-chart-scope',native?(selected==='opcache'?'Current cache instance · may include other sites':'FPM pool · current display session, not workload filtered'):'Actual observed workload · five-minute slots');
             if(selected==='execution'||selected==='memory'||selected==='volume'){
                 const scale=selected==='execution'?1000:1048576;
                 const labels=selected==='execution'?['Average (ms)','Maximum (ms)']:selected==='memory'?['Average (MiB)','Peak (MiB)']:['Recorded samples'];
@@ -249,7 +249,12 @@
             }
             const memoryVisible=s.n>0;
             const opOcc=op?ratio(r.op_used+r.op_wasted,r.op_total):null,opWastedPct=op?ratio(r.op_wasted,r.op_total):null;
-            const opHigh=op&&((finite(opOcc)&&opOcc>=80)||(finite(opWastedPct)&&opWastedPct>=10));
+            const reasons=[];
+            if(op&&finite(opOcc)&&opOcc>=80)reasons.push('occupancy ≥80%');
+            if(op&&finite(opWastedPct)&&opWastedPct>=10)reasons.push('waste ≥10%');
+            const opHigh=reasons.length>0;
+            const workerCard=$('[data-php-kpi="workers"]');
+            if(workerCard&&runtime)workerCard.hidden=!(worker||r.fpm_supported||queue||rate);
             ring('workers',ratio(r.active,r.total),values.workers+' busy','Existing FPM pool',worker);
             ring('memory',ratio(s.memory.last,s.limit),mib(s.memory.last)+(s.limit===-1?' / unlimited':s.limit>0?' / '+mib(s.limit):''),'Latest observed request',memoryVisible);
             ring('opcache',opOcc,op?mib(r.op_used+r.op_wasted)+' / '+mib(r.op_total):'—','Occupied cache capacity',op);
@@ -258,7 +263,7 @@
             // Update Top 4 Priority KPI Cards
             setKPI('performance',values.execution,report?fmt(s.n)+(s.n===1?' sample':' samples'):'Awaiting','orange',mib(mean(s,'memory'))+' avg memory · Last '+(v.n*bucketSeconds/60)+' min','orange');
             setKPI('workers',worker?fmt(r.active)+' / '+fmt(r.total)+' busy':'—',worker?pct(ratio(r.active,r.total))+' pool':'Unavailable',worker&&ratio(r.active,r.total)>=100?'orange':'muted',worker?fmt(r.idle)+' idle · '+(queue?fmt(r.queue)+' queued · ':'')+(r.rate===null?'—':fmt(r.rate,1)+' req/s'):'FPM status unavailable',worker?'orange':'muted');
-            setKPI('opcache',op?pct(opOcc):'—',op?(opHigh?'High · '+mib(r.op_wasted)+' wasted':mib(r.op_wasted)+' wasted'):'Unavailable',opHigh?'danger':(op?'orange':'muted'),op?mib(r.op_used+r.op_wasted)+' / '+mib(r.op_total)+(finite(r.op_hits)?' · '+pct(r.op_hits)+' hits':''):'OPcache status unavailable',opHigh?'danger':(op?'orange':'muted'));
+            setKPI('opcache',op?pct(opOcc):'—',op?(opHigh?'High':pct(opWastedPct)+' wasted'):'Unavailable',opHigh?'danger':(op?'orange':'muted'),op?(opHigh?reasons.join(' + ')+' · ':'')+mib(r.op_used+r.op_wasted)+' / '+mib(r.op_total)+' · '+mib(r.op_wasted)+' wasted'+(finite(r.op_hits)?' · '+pct(r.op_hits)+' hits':'')+' · Possibly shared':'OPcache status unavailable',opHigh?'danger':(op?'orange':'muted'));
             const runtimePanel=$('#wpi-php-native-runtime');runtimePanel.hidden=!(worker||op||queue||rate||finite(r.op_hits)||memoryVisible);
             set('#wpi-php-runtime-at',runtime?runtime.timeLabel+(stale?' · stale':''):'—');
             const records=(report?.records||[]).filter(x=>v.filter==='all'||x.lane===v.filter);
@@ -271,7 +276,7 @@
             if(report)coverage.push(report.state==='ready'?'Sampling '+report.rate+'% of eligible executions':report.state==='disabled'?'Passive collection disabled in Settings':report.state==='unsupported'?'Passive collection unsupported in this environment':'Statistical storage unavailable');
             if(runtime){
                 coverage.push(worker?'FPM workers available':r.fpm_supported?'FPM worker data unavailable':'PHP-FPM status unsupported');
-                if(!queue)coverage.push('Queue unavailable');if(!rate)coverage.push('Comparable FPM counters unavailable');
+                if(worker||r.fpm_supported){if(!queue)coverage.push('Queue unavailable');if(!rate)coverage.push('Comparable FPM counters unavailable');}
                 coverage.push(op?'OPcache available':r.opcache_supported?'OPcache status unavailable':'OPcache status unsupported');
             }
             set('#wpi-php-support',coverage.join('. ')+(coverage.length?'.':'Awaiting capability observations.'));
