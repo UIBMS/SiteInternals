@@ -2,7 +2,7 @@
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
-**Owner-tested stable baseline [v0.0.252](https://github.com/UIBMS/SiteInternals/tree/v0.0.252) on main.** The owner confirmed both installations. [PR #516](https://github.com/UIBMS/SiteInternals/pull/516) records the DBSO acceptance build. See the [validation handover](handovers/DBSO-0.0.252.md).
+**Stable baseline [v0.0.255](https://github.com/UIBMS/SiteInternals/tree/v0.0.255).** The owner confirmed the tagged Site Health V9 package on btcy.eu and uibms.com. Continue development from main, which also retains the administrator documentation from #519. [Release handover](handovers/HEALTH-0.0.255.md).
 
 The [v0.0.248 resource inventory](handovers/MODULES-0.0.248.md) remains read-only. Factory reset is deferred.
 
@@ -18,11 +18,13 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
+**Recommended v0.0.256 · WSI-14 follow-up.** Review #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before merging that change. Keep host acceptance open until supported by host-specific evidence.
+
 The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 
 **Storage follow-up.** [MySQL and MariaDB upgrade checks](handovers/DBSO-0.0.252.md) passed locally. Full multisite, SQL DELETE restrictions, process interruption, live scheduler dispatch and browser downloads remain open. Back up before upgrading from older formats.
 
-**Recommended next batch · WSI-14 host acceptance.** Continue with host-specific acceptance and the standards review. See [v0.0.241 runtime checks](handovers/WSI-0.0.241.md) and [remaining scenarios](handovers/WSI-0.0.239.md).
+**WSI-14 host acceptance · partial, still open.** [Local host and standards checkpoint](handovers/WSI-14-2026-12-30.md) records Apache/Nginx native parser and loopback proxy checks. HTTP 101 correction is in [draft PR #520](https://github.com/UIBMS/SiteInternals/pull/520), unmerged pending full checkout/package verification. Installed WordPress, remaining hosts and full standards review remain open.
 
 **Public connection acceptance.** Compare browser and PHP protocol evidence, the anonymous public endpoint, TLS verification, redirect and timing behavior on authorized direct and proxied installations. Verify restricted hosts and mobile AJAX with the [v0.0.237 checklist](handovers/WSI-0.0.237.md).
 

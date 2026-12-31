@@ -101,6 +101,7 @@ Maintenance controls require explicit approval. Optional scheduled diagnostics a
 * Site Health now uses separate panels for recorded checks, measurements and native tests. Developer details start collapsed and include formatted JSON and copy controls.
 
 = 0.0.253 =
+* Added searchable-by-browser administrator help under Settings with expandable sections and direct topic links.
 * WSI-14 Web Server compatibility validation build. Existing controls and defaults are unchanged.
 
 = 0.0.252 =
