@@ -1,6 +1,6 @@
 # Proposed roadmap for cross-host compatibility
 
-31 December 2026 · Owner review pending · [Master roadmap](ROADMAP.md) · [Capability model](INF-DISCOVERY.md)
+31 December 2026 · [v0.0.260 local implementation](handovers/INF-0.0.260.md) · Live verification deferred · [Master roadmap](ROADMAP.md) · [Capability model](INF-DISCOVERY.md)
 
 Select installations for distinct evidence. Record the observed stack for each run. A provider listing, simulated log, local parser test or successful installation alone cannot establish compatibility.
 
@@ -74,6 +74,7 @@ Use one row per capability and environment. Attach sanitized evidence to the app
 
 | Build / date / host ID | Stack and scope | Check and expected result | Observed value, source and time | UI and fallback | Outcome and follow-up |
 |---|---|---|---|---|---|
+| [v0.0.260](handovers/INF-0.0.260.md) · 2026-12-31 | WASM, Windows, FreeBSD, SQLite, shared hosting | Validate against local evidence and controls | No live observations for this build | Limited SQLite route, compatibility panel | Untested on native hosts |
 | [v0.0.259](handovers/INF-0.0.259.md) · 2026-12-31 · local | Node, simulated UI | Missing, zero and restored readings | 12 visibility assertions, 6 navigation cases, 20 runtime combinations | Local fallback checks only | Pass locally. Native hosts untested |
 
 Use pass, fail, blocked, untested or inapplicable with a reason. A correct fallback can pass while native collection remains unverified. Repeat after access changes. Link defects and retests. Compare each mandatory server independently against SRV-10 and [WSI-14](handovers/WSI-14-2026-12-30.md), then report coverage, overhead, regressions and outstanding gaps for owner review before support claims. No live checks, automated CI, deployment or release are authorized here.

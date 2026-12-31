@@ -8,6 +8,7 @@
 namespace UIBMS\WPInternals\Admin;
 
 use UIBMS\WPInternals\Support\DatabaseRouting;
+use UIBMS\WPInternals\Support\PlatformEvidence;
 
 require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
 
@@ -18,6 +19,7 @@ use UIBMS\WPInternals\Modules\State;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-moduleaccess.php';
+require_once __DIR__ . '/class-platformview.php';
 require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 require_once dirname( __DIR__ ) . '/Diagnostics/class-infrastructure.php';
 
@@ -36,6 +38,9 @@ final class InfrastructureDiscovery {
 			PHP_VERSION,
 			PHP_SAPI,
 			ServerDetection::current(),
+			PlatformEvidence::current(),
+			PHP_INT_SIZE,
+			DatabaseRouting::standard( $GLOBALS['wpdb'] ?? null ) ? 'standard' : 'custom',
 			get_option( 'home' ),
 			ABSPATH,
 			defined( 'UIBMS_WPI_VERSION' ) ? UIBMS_WPI_VERSION : '',
@@ -93,7 +98,7 @@ final class InfrastructureDiscovery {
 				$observed['db-maintenance'] = DatabaseRouting::maintenance( $wpdb );
 			}
 		}
-		return $observed + WebServer::availability();
+		return $observed + PlatformEvidence::probes() + WebServer::availability();
 	}
 
 	/** Keep lost readings visible until recovery. */
@@ -274,7 +279,9 @@ final class InfrastructureDiscovery {
 			'inapplicable' => __( 'This operating system or PHP handler does not use this interface.', 'site-internals' ),
 			'retry'        => __( 'Previously available or inconsistent. Check access and retry. The reading stays visible.', 'site-internals' ),
 		);
+		$labels += PlatformView::labels();
 		$groups = array(
+			__( 'Hosting environment and interfaces', 'site-internals' ) => array_keys( PlatformView::labels() ),
 			__( 'Visible operating system and container', 'site-internals' ) => array( 'cpu', 'memory', 'swap', 'load-average', 'cores', 'uptime', 'network', 'io', 'cgroup', 'processes' ),
 			__( 'WordPress filesystem and hosting account', 'site-internals' ) => array( 'filesystem-capacity', 'account-inodes' ),
 			__( 'PHP process, cache and database interfaces', 'site-internals' ) => array( 'opcache', 'apcu', 'object-cache', 'php-memory', 'php-handler', 'fpm', 'database', 'db-monitor', 'db-maintenance' ),
@@ -300,6 +307,7 @@ final class InfrastructureDiscovery {
 				?></span>
 			</div>
 			<p><?php esc_html_e( 'Checks local resources, runtime interfaces and web server visibility. Only availability and scan metadata are saved for this site. No external tests or settings changes.', 'site-internals' ); ?></p>
+			<?php PlatformView::details( $states ); ?>
 			<?php if ( $gaps ) : ?>
 				<details><summary><?php esc_html_e( 'Unavailable measurements', 'site-internals' ); ?> (<?php echo count( $gaps ); ?>)</summary>
 					<p><?php esc_html_e( 'These are last-scan results. Live readings take priority. Rescan after a hosting or permission change. Display filtering expires after 24 hours.', 'site-internals' ); ?></p>

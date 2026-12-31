@@ -1,0 +1,73 @@
+<?php
+/**
+ * Local route and runtime boundary checks. Run independently with PHP CLI.
+ *
+ * @package SiteInternals
+ */
+
+use UIBMS\WPInternals\Support\DatabaseRouting;
+use UIBMS\WPInternals\Support\PlatformEvidence;
+
+if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
+	exit( 1 );
+}
+define( 'ABSPATH', __DIR__ . '/' );
+$plugin = dirname( __DIR__, 2 ) . '/site-internals';
+require_once $plugin . '/src/Support/class-platformevidence.php';
+
+class wpdb {}
+class WP_SQLite_DB extends wpdb {}
+class RoutedDatabase extends wpdb {}
+
+foreach ( array(
+	array( 'FreeBSD', 'cgi-fcgi', false, 'freebsd' ),
+	array( 'WINNT', 'cgi-fcgi', false, 'windows' ),
+	array( 'Linux', 'fpm-fcgi', false, 'other' ),
+	array( 'Linux', 'cli', true, 'playground' ),
+	array( 'WASI', 'cli', false, 'wasm' ),
+	array( 'Emscripten', 'cli', false, 'wasm' ),
+	array( 'Linux', 'wasm', false, 'wasm' ),
+) as list( $os, $sapi, $marker, $expected ) ) {
+	if ( $expected !== PlatformEvidence::target( $os, $sapi, $marker ) ) {
+		throw new RuntimeException( 'Platform mismatch' );
+	}
+}
+$wpdb = new WP_SQLite_DB();
+if ( ! DatabaseRouting::sqlite( $wpdb ) || DatabaseRouting::standard( $wpdb ) || DatabaseRouting::sqlite( new RoutedDatabase() ) || ! DatabaseRouting::standard( new wpdb() ) ) {
+	throw new RuntimeException( 'Database mismatch' );
+}
+function get_option( $key, $fallback = false ) {
+	return $fallback;
+}
+function is_multisite() {
+	return false;
+}
+function is_admin() {
+	return true;
+}
+function wp_doing_ajax() {
+	return false;
+}
+function is_network_admin() {
+	return false;
+}
+function is_user_admin() {
+	return false;
+}
+function add_action( $hook, $callback ) {
+	$GLOBALS['hooks'][] = $hook;
+}
+$hooks = array();
+require $plugin . '/site-internals.php';
+if ( array( 'admin_menu' ) !== $hooks ) {
+	throw new RuntimeException( 'Unexpected limited-mode hooks' );
+}
+define( 'WP_UNINSTALL_PLUGIN', true );
+require $plugin . '/uninstall.php';
+if ( class_exists( 'UIBMS\WPInternals\Privacy\Uninstall', false ) ) {
+	throw new RuntimeException( 'Loaded MySQL cleanup' );
+}
+define( 'DB_ENGINE', 'SQLite' );
+if ( DatabaseRouting::standard( new wpdb() ) ) {
+	throw new RuntimeException( 'SQLite configuration ignored' );
+}
