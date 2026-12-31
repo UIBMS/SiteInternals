@@ -5065,3 +5065,9 @@
 @media (max-width:560px) {
     #wpi-dashboard .wpi-module-settings-row { grid-template-columns:minmax(0,1fr); gap:.4rem; }
 }
+
+#wpi-dashboard .wpi-discovery { margin-block: 1rem; padding: 1rem; overflow-wrap: anywhere; }
+#wpi-dashboard .wpi-discovery .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+#wpi-dashboard .wpi-discovery summary { cursor: pointer; font-weight: 600; }
+#wpi-dashboard .wpi-discovery p { color: var(--wpi-muted); }
+#wpi-dashboard .wpi-discovery li { border-top: 1px solid var(--wpi-line); padding-block: .5rem; }

@@ -24,6 +24,7 @@
             toggle.textContent = expanded ? toggle.dataset.collapse : toggle.dataset.expand;
         }
         function go(value, scroll = true) {
+            if (Array.from(select.options).some(option => option.value === value && option.disabled)) value = '0';
             select.value = value;
             panes.forEach(pane => { pane.hidden = pane.dataset.wsPane !== value; });
             root.querySelectorAll('.category').forEach(button => {

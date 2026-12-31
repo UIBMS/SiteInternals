@@ -17,6 +17,7 @@ require_once dirname( __DIR__ ) . '/Support/class-monitoringpolicy.php';
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+require_once __DIR__ . '/class-infrastructurediscovery.php';
 require_once __DIR__ . '/class-datedisplay.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
@@ -424,6 +425,21 @@ endforeach;
 				$missing[] = $r;
 			}
 		}
+		$sources = array(
+			'processor' => array( 'cpu', 'cores', 'load-average', 'uptime' ),
+			'network'   => array( 'network' ),
+			'inode'     => array( 'account-inodes' ),
+			'limits-io' => array( 'io' ),
+		);
+		if ( ! $reported && isset( $sources[ $id ] ) ) {
+			$states = InfrastructureDiscovery::profile();
+			$missing = array_filter( $states, static function ( $state ) {
+				return in_array( $state, array( 'provider', 'unavailable' ), true );
+			} );
+			if ( ! array_diff( $sources[ $id ], array_keys( $missing ) ) ) {
+				return;
+			}
+		}
 		// Keep useful headline facts, but never let repeated unavailable labels
 		// dominate collapsed cards. Every omitted fact remains in the cards.
 		$facts = array_values(
@@ -630,6 +646,17 @@ endforeach;
 	 * @param bool   $attention Attention.
 	 */
 	private static function gauges( array $s, string $title, string $subtitle, array $items, bool $attention = false ): void {
+		$states = InfrastructureDiscovery::profile();
+		foreach ( $items as $index => $item ) {
+			$key = strtolower( str_replace( ' ', '-', $item[0] ) );
+			$value = '__load__' === $item[2] ? $s['load'] : $item[1];
+			if ( null === $value && in_array( $states[ $key ] ?? '', array( 'provider', 'unavailable' ), true ) ) {
+				unset( $items[ $index ] );
+			}
+		}
+		if ( ! $items && ! $attention ) {
+			return;
+		}
 		?>
 		<section class="panel wpi-infra-gauges-panel"><div class="wpi-infra-section-head"><h3><?php self::e( TextCatalog::get( $title ) ); ?></h3><p><?php self::e( TextCatalog::get( $subtitle ) ); ?></p></div><div class="wpi-infra-gauges
 		<?php
@@ -1724,6 +1751,7 @@ endif;
 			return;
 endif;
 		?>
+		<?php InfrastructureDiscovery::panel(); ?>
 		<fieldset class="wpi-infra-workspace"><legend class="wpi-infra-sr"><?php self::e( __( 'Select an infrastructure category', 'site-internals' ) ); ?></legend>
 		<?php
 		foreach ( self::SECTIONS as $id => $d ) :
@@ -1854,6 +1882,16 @@ endif;
 			return;
 		}
 		$mode = RequestInput::post( 'wpi_infra_sample', '' );
+		if ( in_array( $mode, array( 'scan', 'confirm' ), true ) ) {
+			try {
+				$result = InfrastructureDiscovery::scan( $mode, (string) RequestInput::post( 'scan_token', '' ) );
+			} catch ( \Throwable $exception ) {
+				wp_send_json_error( array( 'code' => 'discovery_failed' ), 503 );
+				return;
+			}
+			wp_send_json_success( $result );
+			return;
+		}
 		if ( ! in_array( $mode, array( 'fast', 'full', 'storage' ), true ) ) {
 			wp_send_json_error( array( 'code' => 'mode' ), 400 );
 			return; }

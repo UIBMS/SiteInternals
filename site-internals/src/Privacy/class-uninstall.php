@@ -56,6 +56,8 @@ final class Uninstall {
 		'uibms_wpi_db_maintenance_plan',
 		'uibms_wpi_db_maintenance_history',
 		'uibms_wpi_autoload_state',
+		'uibms_infra_capabilities',
+		'uibms_infra_scan_pending',
 		'wpi_cache_monitoring',
 		'wpi_inspector_resources',
 		'uibms_wpi_module_state',

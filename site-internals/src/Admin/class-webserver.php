@@ -17,8 +17,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-infrastructurediscovery.php';
+
 /** Assemble the views once per authorized request. */
 final class WebServer {
+	/** Group local evidence using the same definitions as the workspace. */
+	public static function availability(): array {
+		require_once dirname( __DIR__ ) . '/Diagnostics/class-webserver.php';
+		list( $family, $data ) = Collector::snapshot( false, true );
+		$out = array();
+		foreach ( self::catalogue( $family, $data ) as $id => $view ) {
+			if ( $id ) {
+				list( $shown ) = self::partition( array_merge( ...array_column( $view[2], 1 ) ) );
+				$out[ 'web-' . $id ] = (bool) $shown;
+			}
+		}
+		return $out;
+	}
+
 	/**
 	 * Build the reading catalogue for this family.
 	 *
@@ -579,6 +595,9 @@ final class WebServer {
 		if ( $sample && ! isset( $notes['sampling'] ) && isset( $data['total'] ) && count( $series ) < MonitoringPolicy::SERIES_LENGTH ) {
 			$notes['sampling'] = __( 'Collecting minute samples', 'site-internals' );
 		}
+		InfrastructureDiscovery::panel();
+		$states  = InfrastructureDiscovery::profile();
+		$omitted = array();
 		$views = self::catalogue( $family, $data );
 		$icons = array( 2, 1, 3, 4, 5, 0, 6 );
 		$hints = array( null, 'unknown' === $family ? null : \UIBMS\WPInternals\Support\ServerDetection::label(), $data['SSL_PROTOCOL'] ?? null, isset( $data['rate'] ) ? $data['rate'] . ' req/s' : null, $data['busy_share'] ?? null, $data['error_rate'] ?? null, $data['hit_ratio'] ?? null );
@@ -589,6 +608,9 @@ final class WebServer {
 		foreach ( $views as $id => $view ) {
 			$flat          = array_merge( ...array_column( $view[2], 1 ) );
 			list( $shown ) = self::partition( $flat );
+			if ( $id && ! $shown && 'unavailable' === ( $states[ 'web-' . $id ] ?? '' ) ) {
+				$omitted[ $id ] = true;
+			}
 			$counts[ $id ] = count( $shown ) . ' / ' . count( $flat );
 		}
 		$views[] = array( __( 'Public connection', 'site-internals' ), __( 'HTTP, TLS and timing', 'site-internals' ), array() );
@@ -619,8 +641,8 @@ final class WebServer {
 			<div class="ws-snapshot" data-failed="<?php echo esc_attr( $sample && isset( $notes['status'] ) ? '1' : '0' ); ?>">
 			<div class="ws-bar note" role="status"><?php echo esc_html( $sample ? ( $notes['status'] ?? __( 'Server sample received', 'site-internals' ) ) : __( 'On-demand diagnostics', 'site-internals' ) ); ?> · <?php echo esc_html( gmdate( 'H:i:s' ) . ' UTC' ); ?></div>
 			<div class="workspace">
-				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php esc_html_e( '9 VIEWS', 'site-internals' ); ?></span></div>
-					<?php foreach ( $views as $id => $view ) : ?>
+				<aside><div class="ws-bar sidehead"><?php esc_html_e( 'CATEGORIES', 'site-internals' ); ?><span><?php echo esc_html( ( count( $views ) - count( $omitted ) ) . ' ' . __( 'VIEWS', 'site-internals' ) ); ?></span></div>
+					<?php foreach ( array_diff_key( $views, $omitted ) as $id => $view ) : ?>
 						<button type="button" class="category" data-ws-go="<?php echo esc_attr( $id ); ?>" <?php echo $id ? '' : 'aria-current="page"'; ?>>
 							<?php self::icon( $icons[ $id ] ); ?>
 							<span><b><?php echo esc_html( $view[0] ); ?></b><small><?php echo esc_html( $view[1] ); ?></small></span><em><?php echo esc_html( substr( $hints[ $id ] ?? $counts[ $id ], 0, 16 ) ); ?></em>
@@ -629,7 +651,7 @@ final class WebServer {
 				</aside>
 				<div><select class="mobile" aria-label="<?php esc_attr_e( 'Category', 'site-internals' ); ?>">
 					<?php foreach ( $views as $id => $view ) : ?>
-						<option value="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $view[0] ); ?></option>
+						<option value="<?php echo esc_attr( $id ); ?>"<?php echo isset( $omitted[ $id ] ) ? ' hidden disabled' : ''; ?>><?php echo esc_html( $view[0] ); ?></option>
 					<?php endforeach; ?>
 				</select>
 				<?php

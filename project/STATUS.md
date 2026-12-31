@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.258 · INF-CAP, INF-SCAN and INF-UI** [Package, scope and pending host verification](handovers/INF-0.0.258.md).
+
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686
 
 **Stable baseline [v0.0.255](https://github.com/UIBMS/SiteInternals/tree/v0.0.255).** The owner confirmed the tagged Site Health V9 package on btcy.eu and uibms.com. Continue development from main, which also retains the administrator documentation from #519. [Release handover](handovers/HEALTH-0.0.255.md).
