@@ -2,7 +2,7 @@
 
 [Live evidence and scope](handovers/IIS-2026-12-31.md) · [Discovery](INF-DISCOVERY.md) · [Compatibility](INF-COMPATIBILITY.md)
 
-Owner review pending. These priorities describe the proposed sequence within INF-IIS. They leave the stable release and existing SRV and WSI commitments unchanged. Reproduce shared defects on Linux before attributing them to IIS.
+IIS-01–03 implemented in [v0.0.256](handovers/IIS-0.0.256.md), pending live acceptance. IIS-04–07 remain proposals. These priorities describe the proposed sequence within INF-IIS. They leave the stable release and existing SRV and WSI commitments unchanged. Reproduce shared defects on Linux before attributing them to IIS.
 
 ## P0 · IIS-01 — Windows permissions
 

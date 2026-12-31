@@ -154,7 +154,7 @@ Owner review pending. These labels group proposed work across existing INF, SRV,
 
 - [Discovery and adaptive displays](INF-DISCOVERY.md) covers INF-CAP, INF-SCAN, INF-UI and INF-ADAPT.
 - [Platform studies and test matrix](INF-COMPATIBILITY.md) covers INF-WASM, INF-IIS, INF-BSD, INF-SQLITE, INF-COMPAT and INF-VALID.
-- [IIS-01–07 proposed batches](IIS-ROADMAP.md) track [partial native IIS evidence](handovers/IIS-2026-12-31.md) and cross-host follow-up.
+- [IIS-01–03 implemented, IIS-04–07 proposed](IIS-ROADMAP.md) track [partial native IIS evidence](handovers/IIS-2026-12-31.md) and cross-host follow-up.
 
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)
 

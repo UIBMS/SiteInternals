@@ -164,6 +164,9 @@ final class InformationReference {
 			'dotorg_communication'   => 'Native information about communication with WordPress.org; this snapshot does not initiate a network test.',
 		),
 		'wp-site-links'      => array(
+			'configured_home' => 'WordPress home option, including overrides. HTTPS requests and proxy handling can change runtime URLs.',
+			'configured_site' => 'WordPress installation option, including overrides. Compare it with the runtime address.',
+			'admin_transport' => 'Protocol detected by WordPress for this request. Use Web Server → Public connection to check the public TLS certificate separately.',
 			'home_url'     => 'Public address visitors use to open the website.',
 			'site_url'     => 'Address where WordPress application files are served. It can differ from the public home address.',
 			'admin_url'    => 'Address of the WordPress administration interface.',

@@ -87,7 +87,7 @@ final class DiagnosticPresentation {
 			'Maintenance state' => array( 'maintenance_present', 'maintenance_age_seconds', 'upgrade_directory_present', 'core_update_lock_present', 'core_update_lock_age_seconds', 'auto_update_lock_present', 'auto_update_lock_age_seconds' ),
 		),
 		'core.audit_urls'            => array(
-			'Address configuration' => array( 'home_url_valid', 'site_url_valid', 'both_urls_https', 'admin_request_ssl', 'same_url_host', 'same_url_scheme' ),
+			'Address configuration' => array( 'home_url_valid', 'site_url_valid', 'both_urls_https', 'runtime_urls_https', 'admin_request_ssl', 'same_url_host', 'same_url_scheme' ),
 			'Routing and pages'     => array( 'permalinks_enabled', 'rewrite_rule_count', 'search_indexing_enabled', 'front_page_static', 'front_page_assigned', 'front_page_valid', 'front_page_public', 'posts_page_assigned', 'posts_page_valid', 'posts_page_public' ),
 		),
 		'core.audit_functionality'   => array(

@@ -388,7 +388,7 @@ final class CoreAudit implements Check {
 					'file_modifications_allowed' => wp_is_file_mod_allowed( 'site_internals_diagnostic' ),
 				);
 				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native owner observation for permission diagnostics; false is handled as unknown without exposing host paths.
-				$root_owner = @fileowner( ABSPATH );
+				$root_owner = 'Windows' === PHP_OS_FAMILY ? false : @fileowner( ABSPATH );
 				foreach ( $paths as $path ) {
 					if ( ! is_string( $path ) || ( ! file_exists( $path ) && ! is_link( $path ) ) ) {
 						++$e['paths_missing'];
@@ -403,7 +403,11 @@ final class CoreAudit implements Check {
 					if ( wp_is_writable( $path ) ) {
 						++$e['paths_writable'];
 					}
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native file-mode observation for permission diagnostics; false is handled as unknown without exposing host paths.
+					if ( 'Windows' === PHP_OS_FAMILY ) {
+						++$e['permission_unknown'];
+						continue;
+					}
+					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Missing mode metadata is counted separately.
 					$mode = @fileperms( $path );
 					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native owner observation for permission diagnostics; false is handled as unknown without exposing host paths.
 					$owner = @fileowner( $path );
@@ -419,6 +423,10 @@ final class CoreAudit implements Check {
 					if ( false !== $root_owner && false !== $owner && $root_owner !== $owner ) {
 						++$e['owner_differences'];
 					}
+				}
+				if ( 'Windows' === PHP_OS_FAMILY ) {
+					unset( $e['world_writable_paths'], $e['group_writable_paths'], $e['owner_differences'] );
+					return $this->result( $e, 'core_audit_permission_windows', 'not_verified' );
 				}
 				if ( null !== $config && ! is_link( $config ) ) {
 					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native file-mode observation for permission diagnostics; false is handled as unknown without exposing host paths.
@@ -518,8 +526,13 @@ final class CoreAudit implements Check {
 					'search_indexing_enabled' => (bool) get_option( 'blog_public' ),
 					'front_page_static'       => get_option( 'show_on_front' ) === 'page',
 				);
+				$configured_home = self::address( get_option( 'home', home_url( '/' ) ) );
+				$configured_site = self::address( get_option( 'siteurl', site_url( '/' ) ) );
+				if ( null !== $configured_home && null !== $configured_site ) {
+					$e['both_urls_https'] = 'https' === strtolower( $configured_home['scheme'] ) && 'https' === strtolower( $configured_site['scheme'] );
+				}
 				if ( null !== $home && null !== $site ) {
-					$e['both_urls_https'] = function_exists( 'wp_is_using_https' ) ? wp_is_using_https() : ( strtolower( $home['scheme'] ) === 'https' && strtolower( $site['scheme'] ) === 'https' );
+					$e['runtime_urls_https'] = 'https' === strtolower( $home['scheme'] ) && 'https' === strtolower( $site['scheme'] );
 					$e['same_url_host']   = strcasecmp( $home['host'], $site['host'] ) === 0;
 					$e['same_url_scheme'] = strcasecmp( $home['scheme'], $site['scheme'] ) === 0; }
 				$rules = get_option( 'rewrite_rules', null );
@@ -543,8 +556,12 @@ final class CoreAudit implements Check {
 				// Active assignments only. A published, unprotected page is a
 				// configuration observation, not proof of public reachability.
 				$page_attention  = $e['front_page_static'] && ( empty( $e['front_page_public'] ) || ( ! empty( $e['posts_page_assigned'] ) && empty( $e['posts_page_public'] ) ) );
+				// Preserve the 16-field limit when both static pages have full evidence.
+				if ( count( $e ) > 16 ) {
+					unset( $e['rewrite_rule_count'] );
+				}
 				$https_attention = wp_get_environment_type() === 'production' && isset( $e['both_urls_https'] ) && ! $e['both_urls_https'];
-				$attention       = ! $e['home_url_valid'] || ! $e['site_url_valid'] || ( isset( $e['same_url_scheme'] ) && ! $e['same_url_scheme'] ) || $page_attention || $https_attention;
+				$attention       = ! isset( $e['both_urls_https'] ) || ! $e['home_url_valid'] || ! $e['site_url_valid'] || ( isset( $e['same_url_scheme'] ) && ! $e['same_url_scheme'] ) || $page_attention || $https_attention;
 				return $this->result( $e, $attention ? 'core_audit_url_attention' : 'core_audit_url_observed', $attention ? 'warning' : 'information' );
 			case 'core.audit_functionality':
 				$upload = wp_get_upload_dir();

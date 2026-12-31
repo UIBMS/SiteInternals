@@ -485,10 +485,17 @@ final class SiteInformation {
 	private static function supplemental( array $out ): array {
 		$host = self::host_access();
 		$rows = array();
-		// Explicit current-site URLs, not a bypass of native private flags.
+		// WordPress options include site-specific overrides. Apply the same URL privacy checks.
+		if ( function_exists( 'get_option' ) ) {
+			self::field( $rows, 'configured_home', __( 'Configured home URL', 'site-internals' ), get_option( 'home' ), 'url' );
+			self::field( $rows, 'configured_site', __( 'Configured WordPress URL', 'site-internals' ), get_option( 'siteurl' ), 'url' );
+		}
+		if ( function_exists( 'is_ssl' ) ) {
+			self::field( $rows, 'admin_transport', __( 'Admin request protocol', 'site-internals' ), is_ssl() ? 'HTTPS' : 'HTTP' );
+		}
 		foreach ( array(
-			'home_url'     => array( 'Home URL', 'home_url' ),
-			'site_url'     => array( 'WordPress URL', 'site_url' ),
+			'home_url'     => array( __( 'Runtime home URL', 'site-internals' ), 'home_url' ),
+			'site_url'     => array( __( 'Runtime WordPress URL', 'site-internals' ), 'site_url' ),
 			'admin_url'    => array( 'Administration URL', 'admin_url' ),
 			'rest_url'     => array( 'REST API URL', 'rest_url' ),
 			'wp_login_url' => array( 'Login URL', 'wp_login_url' ),

@@ -18,9 +18,11 @@ Read the [v0.0.214 security controls and code audit](handovers/AUDIT-0.0.214-202
 
 ## Next work
 
+**v0.0.256 · IIS-01–03** [Implementation and package verification](handovers/IIS-0.0.256.md). Native acceptance pending. Last owner-confirmed version remains v0.0.255.
+
 **Partial native IIS review.** [Audit and limits](handovers/IIS-2026-12-31.md) · [Seven proposed batches](IIS-ROADMAP.md). Automatic enforcement, routing and full host acceptance remain open. No release change.
 
-**Recommended v0.0.256 · WSI-14 follow-up.** Reassess the HTTP 101 fix from closed PR #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before any replacement change. Keep host acceptance open until supported by host-specific evidence.
+**WSI-14 follow-up remains separate.** Reassess the HTTP 101 fix from closed PR #520 against the integrated baseline and verify HTTP 101 log classification, package compatibility and diagnostics before any replacement change. Keep host acceptance open until supported by host-specific evidence.
 
 The [six HC batches](handovers/HC-2026-12-30.md) are implemented. No further HC batch is scheduled. The separate acceptance checks below remain open.
 

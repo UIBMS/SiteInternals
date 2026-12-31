@@ -244,7 +244,7 @@ final class CoreIntegrityScan {
 		if ( ! $before || ( $before['mode'] & 0170000 ) !== 0100000 || $before['size'] > self::MAX_FILE_BYTES ) {
 			return array( 'unverified', 0, false );
 		}
-		$writable = (bool) ( $before['mode'] & 0002 );
+		$writable = 'Windows' !== PHP_OS_FAMILY && (bool) ( $before['mode'] & 0002 );
 		if ( $before['size'] > $remaining ) {
 			return array( 'defer', 0, $writable );
 		}
@@ -497,7 +497,10 @@ final class CoreIntegrityScan {
 			'inventory_complete'   => $report['inventory_complete'],
 			'scanned_bytes'        => $report['bytes'],
 		);
-		$warning  = $c['modified'] > 0 || $c['missing'] > 0 || $e['world_writable_paths'] > 0;
+		if ( 'Windows' === PHP_OS_FAMILY ) {
+			unset( $e['world_writable_paths'] );
+		}
+		$warning  = $c['modified'] > 0 || $c['missing'] > 0 || ( $e['world_writable_paths'] ?? 0 ) > 0;
 		$complete = self::complete( $report );
 		return new Finding( 'core.audit_integrity', $warning ? 'warning' : ( $complete ? 'information' : 'not_verified' ), $warning ? 'core_audit_integrity_attention' : ( $complete ? 'core_audit_integrity_complete' : 'core_audit_integrity_partial' ), 'wordpress_checksums', 'site', 'limited', $e );
 	}
