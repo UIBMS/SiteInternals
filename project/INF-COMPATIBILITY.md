@@ -12,7 +12,9 @@ Repeat with an identified build. Check sandboxed PHP, virtual paths, permitted w
 
 ## INF-IIS — Native Windows acceptance under SRV-08 and WSI-06
 
-Prioritize a real Windows Server installation serving WordPress through Microsoft IIS, PHP FastCGI and MySQL or MariaDB. Verify custom plugin upload, writable site storage and database access first. ASP.NET branding, Linux App Service or SQL Server alone cannot prove this combination. Use a local Windows VM with IIS if free hosting cannot supply it.
+[First native review](handovers/IIS-2026-12-31.md) confirmed IIS 10 with PHP FastCGI and MariaDB on one installation. [IIS-01–07](IIS-ROADMAP.md) cover remaining issues. Repeat the comparison on Linux and Wasmer under INF-VALID.
+
+For replication use a real Windows Server installation serving WordPress through Microsoft IIS, PHP FastCGI and MySQL or MariaDB. Verify custom plugin upload, writable site storage and database access first. ASP.NET branding, Linux App Service or SQL Server alone cannot prove this combination. Use a local Windows VM with IIS if free hosting cannot supply it.
 
 - Confirm Windows and IIS versions, PHP SAPI, 32/64-bit runtime, Windows extensions, application pool identity boundaries, recycling and visible resource limits. Separate FastCGI processes from PHP-FPM assumptions.
 - Check drive letters, backslashes, path case, temporary paths, NTFS access, disk space and quotas. Verify CPU, RAM and process counters only where exposed.
@@ -47,7 +49,7 @@ The following are leads from the discussion, grouped by the question to test. Ve
 
 For MonsterASP.NET, recheck the discussed Windows Server 2025, IIS 10, PHP 8.x and MariaDB 10.10 combination. Verify the advertised 256 MB memory, 5 GB storage, 1 GB database, dedicated pool, monitoring, architecture switch, Germany location, WordPress installer, FTP/SFTP, free subdomain, SSL request, advertising and card requirements before selection. These are screening questions only.
 
-Suggested sequence for broad coverage is Serv00, GoogieHost, HelioHost, InfinityFree, alwaysdata, x10Hosting, Playground, Oracle Cloud and SupportHost, with Wasmer as a repeat comparison. Prioritize MonsterASP.NET for the Windows gap. Reuse existing shared and Ubuntu/Nginx installations where authorized.
+Suggested sequence for broad coverage is Serv00, GoogieHost, HelioHost, InfinityFree, alwaysdata, x10Hosting, Playground, Oracle Cloud and SupportHost, with Wasmer as a repeat comparison. Use the existing IIS installation for follow-up where authorized. Reuse existing shared and Ubuntu/Nginx installations where authorized.
 
 | Coverage axis | Variants to record |
 |---|---|
