@@ -379,8 +379,8 @@ final class CoreSecurityAudit {
 			'security_app_user_filter'       => has_filter( 'wp_is_application_passwords_available_for_user' ) !== false,
 			'security_multisite'             => (bool) is_multisite(),
 		);
-		$home = self::https( home_url( '/' ) );
-		$site = self::https( site_url( '/' ) );
+		$home = self::https( get_option( 'home' ) );
+		$site = self::https( get_option( 'siteurl' ) );
 		if ( null !== $home && null !== $site ) {
 			$e['both_urls_https'] = $home && $site;
 		}
@@ -426,6 +426,10 @@ final class CoreSecurityAudit {
 				$e['security_config_symlink'] = true;
 				break;}
 			if ( 0100000 !== $type ) {
+				break;
+			}
+			if ( 'Windows' === PHP_OS_FAMILY ) {
+				// Stat mode cannot establish effective access under a Windows ACL.
 				break;
 			}
 			$e['security_config_observed']    = true;

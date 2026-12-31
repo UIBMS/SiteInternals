@@ -89,6 +89,15 @@ foreach(array_merge(CoreAudit::QUICK_A,CoreAudit::QUICK_B) as $id){
 aexpect(count($calls)===0,'Quick categories make no explicit network requests');
 $urlCheck=new CoreAudit('core.audit_urls');
 aexpect($urlCheck->run()->data()['status']==='information','HTTPS subdirectory with published pages is valid configuration');
+$opts['home'] = 'http://fixture.invalid/';
+$opts['siteurl'] = 'http://fixture.invalid/wp/';
+$configured = $urlCheck->run()->data();
+$schemes = json_decode( $configured['evidence'], true );
+aexpect( 'warning' === $configured['status'] && ! $schemes['both_urls_https'] && $schemes['runtime_urls_https'], 'HTTPS request must not mask HTTP configuration' );
+aexpect( false === strpos( $configured['evidence'], 'fixture.invalid' ) && count( $schemes ) <= 16, 'No URL disclosure or evidence overflow' );
+$opts['home'] = 'https://fixture.invalid/';
+aexpect( 'warning' === $urlCheck->run()->data()['status'], 'Mixed configured schemes require review' );
+unset( $opts['home'], $opts['siteurl'] );
 $fixture_home='http://fixture.invalid/';$fixture_site='http://fixture.invalid/wp/';
 aexpect($urlCheck->run()->data()['status']==='warning','Production HTTP-only URL settings need review');
 $fixture_env='local';aexpect($urlCheck->run()->data()['status']==='information','Local HTTP-only setup is not automatically a fault');
@@ -101,7 +110,12 @@ $opts['show_on_front']='posts';$fixture_pages[2]=(object)array('post_type'=>'pag
 aexpect($urlCheck->run()->data()['status']==='information','Unused static assignments do not warn');
 $opts['show_on_front']='page';unset($fixture_pages);
 chmod(ABSPATH.'wp-config.php',0644);clearstatcache(true,ABSPATH.'wp-config.php');$permission=(new CoreAudit('core.audit_permissions'))->run()->data();
-aexpect($permission['status']==='warning'&&json_decode($permission['evidence'],true)['config_world_readable'],'Config other-read observation warrants review, not external exposure claim');
+if ( 'Windows' === PHP_OS_FAMILY ) {
+    $observed = json_decode( $permission['evidence'], true );
+    aexpect( 'not_verified' === $permission['status'] && isset( $observed['paths_writable'] ) && ! isset( $observed['world_writable_paths'] ) && ! isset( $observed['config_world_readable'] ), 'Windows access requires ACL evidence' );
+} else {
+    aexpect($permission['status']==='warning'&&json_decode($permission['evidence'],true)['config_world_readable'],'Config other-read observation warrants review, not external exposure claim');
+}
 chmod(ABSPATH.'wp-config.php',0600);clearstatcache(true,ABSPATH.'wp-config.php');
 aexpect(count($calls)===0,'Additional local checks never perform explicit HTTP');
 $sec=(new CoreAudit('core.audit_security'))->run()->data();
@@ -131,7 +145,7 @@ for($i=0;$i<30&&in_array($work['phase'],array('hash','inventory'),true);++$i)$wo
 aexpect($work['phase']==='complete','Complete scoped scan');
 $report=CoreIntegrityScan::report($work);
 aexpect($report['counts']['modified']===1&&$report['counts']['missing']===1&&$report['counts']['unverified']===1,'Distinct file outcomes');
-aexpect(isset($report['unexpected']['wp-includes/extra.php'])&&in_array('wp-includes/writable.php',$report['world_writable'],true),'Unexpected and permission observations');
+aexpect(isset($report['unexpected']['wp-includes/extra.php'])&&( ( 'Windows' !== PHP_OS_FAMILY ) === in_array('wp-includes/writable.php',$report['world_writable'],true) ),'Unexpected and permission observations');
 aexpect(strpos(json_encode($report),'PRIVATE_UPLOAD')===false&&strpos(json_encode($report),'PRIVATE_CONFIG_CONTENT')===false,'No content in report');
 aexpect(CoreIntegrityScan::finding($report)->data()['status']==='warning','Integrity warning, not malware assertion');
 aexpect(!CoreIntegrityScan::complete($report),'Warning does not erase unverified checksum coverage');

@@ -21,6 +21,18 @@ final class TextCatalog {
 	 */
 	public static function get( string $text ): string {
 		switch ( $text ) {
+			case 'WordPress home option, including overrides. HTTPS requests and proxy handling can change runtime URLs.':
+				return __( 'WordPress home option, including overrides. HTTPS requests and proxy handling can change runtime URLs.', 'site-internals' );
+			case 'WordPress installation option, including overrides. Compare it with the runtime address.':
+				return __( 'WordPress installation option, including overrides. Compare it with the runtime address.', 'site-internals' );
+			case 'Protocol detected by WordPress for this request. Use Web Server → Public connection to check the public TLS certificate separately.':
+				return __( 'Protocol detected by WordPress for this request. Use Web Server → Public connection to check the public TLS certificate separately.', 'site-internals' );
+			case 'Configured home and WordPress URLs use HTTPS':
+				return __( 'Configured home and WordPress URLs use HTTPS', 'site-internals' );
+			case 'Both runtime URLs use HTTPS':
+				return __( 'Both runtime URLs use HTTPS', 'site-internals' );
+			case 'WordPress options include overrides. Proxies and HTTPS requests can affect runtime URLs. Use Public connection for separate TLS evidence.':
+				return __( 'WordPress options include overrides. Proxies and HTTPS requests can affect runtime URLs. Use Public connection for separate TLS evidence.', 'site-internals' );
 			case ' /s':
 				return __( ' /s', 'site-internals' );
 			case ' KB/s':

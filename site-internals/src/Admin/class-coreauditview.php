@@ -902,7 +902,7 @@ endif;
 		self::table_start( array( __( 'Relative core path', 'site-internals' ), __( 'Observation', 'site-internals' ), __( 'World writable', 'site-internals' ) ) );
 		$world = is_array( $report['world_writable'] ?? null ) ? array_fill_keys( $report['world_writable'], true ) : array();
 		foreach ( $page as $path => $result ) {
-			self::row( array( $path, $result, 'unexpected' === $filter ? __( 'Not assessed', 'site-internals' ) : ( isset( $world[ $path ] ) ? __( 'Yes', 'site-internals' ) : __( 'Not flagged', 'site-internals' ) ) ) );
+			self::row( array( $path, $result, ( 'Windows' === PHP_OS_FAMILY || 'unexpected' === $filter ) ? __( 'Not assessed', 'site-internals' ) : ( isset( $world[ $path ] ) ? __( 'Yes', 'site-internals' ) : __( 'Not flagged', 'site-internals' ) ) ) );
 		}
 		self::table_end();
 		if ( ! $rows ) {

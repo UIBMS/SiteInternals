@@ -580,10 +580,10 @@ final class CoreFilesystemSurvey {
 			}
 			$reasons = array();
 			if ( 'file' === $kind || 'directory' === $kind ) {
-				if ( $mode & 0002 ) {
+				if ( 'Windows' !== PHP_OS_FAMILY && ( $mode & 0002 ) ) {
 					++$counts['world_writable_paths'];
 					$reasons[] = 'world_write';}
-				if ( $mode & 0020 ) {
+				if ( 'Windows' !== PHP_OS_FAMILY && ( $mode & 0020 ) ) {
 					++$counts['group_writable_paths'];
 					$reasons[] = 'group_write';}
 				if ( $flags & self::FLAG_OWNER_DIFF ) {
@@ -745,7 +745,13 @@ final class CoreFilesystemSurvey {
 		if ( in_array( $r['comparison'], array( 'complete', 'partial' ), true ) ) {
 			$e['survey_changes'] = $r['change_total'];
 		}
-		$warning = $e['world_writable_paths'] > 0 || $e['paths_unreadable'] > 0 || ( $e['survey_changes'] ?? 0 ) > 0;
+		if ( 'Windows' === PHP_OS_FAMILY ) {
+			unset( $e['world_writable_paths'], $e['group_writable_paths'] );
+			if ( ! $e['paths_unreadable'] && empty( $e['survey_changes'] ) ) {
+				return new Finding( 'core.audit_permissions', 'not_verified', 'core_audit_permission_windows', 'core_filesystem_survey', 'site', 'limited', $e );
+			}
+		}
+		$warning = ( $e['world_writable_paths'] ?? 0 ) > 0 || $e['paths_unreadable'] > 0 || ( $e['survey_changes'] ?? 0 ) > 0;
 		return new Finding( 'core.audit_permissions', $warning ? 'warning' : ( $r['complete'] ? 'information' : 'not_verified' ), $warning ? 'core_audit_survey_attention' : ( $r['complete'] ? 'core_audit_survey_observed' : 'core_audit_survey_partial' ), 'core_filesystem_survey', 'site', 'limited', $e );
 	}
 }

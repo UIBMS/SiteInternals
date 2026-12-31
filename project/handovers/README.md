@@ -4,6 +4,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2026-12-31 | IIS-01–03 | [v0.0.256 package](IIS-0.0.256.md) |
 | 2026-12-31 | IIS browser audit | [Native Windows evidence](IIS-2026-12-31.md) |
 | 2026-12-31 | Infrastructure proposals | [Discovery and host testing](INF-PROPOSALS-2026-12-31.md) |
 | 2026-12-31 | Site Health V9 | [Stable v0.0.255](HEALTH-0.0.255.md) |
