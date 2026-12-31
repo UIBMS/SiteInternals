@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Support\DatabaseRouting;
+
+require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
+
 use UIBMS\WPInternals\Diagnostics\Infrastructure as Collector;
 use UIBMS\WPInternals\Support\ServerDetection;
 use UIBMS\WPInternals\Modules\State;
@@ -84,6 +88,10 @@ final class InfrastructureDiscovery {
 		if ( ModuleAccess::allows( 'view', 'database' ) ) {
 			global $wpdb;
 			$observed['database'] = is_object( $wpdb ) && is_callable( array( $wpdb, 'db_version' ) );
+			$observed['db-monitor'] = DatabaseRouting::standard( $wpdb );
+			if ( ModuleAccess::allows( 'section', 'database.maintenance' ) ) {
+				$observed['db-maintenance'] = DatabaseRouting::maintenance( $wpdb );
+			}
 		}
 		return $observed + WebServer::availability();
 	}
@@ -99,6 +107,8 @@ final class InfrastructureDiscovery {
 				$states[ $key ] = 'available';
 			} elseif ( $available || $second[ $key ] || in_array( $prior[ $key ] ?? '', array( 'available', 'retry' ), true ) ) {
 				$states[ $key ] = 'retry';
+			} elseif ( in_array( $key, array( 'db-monitor', 'db-maintenance' ), true ) ) {
+				$states[ $key ] = 'routing';
 			} elseif ( 'account-inodes' === $key ) {
 				$states[ $key ] = 'provider';
 			} elseif ( ( in_array( $key, array( 'cgroup', 'processes' ), true ) && 'Linux' !== PHP_OS_FAMILY ) || ( 'fpm' === $key && 'fpm-fcgi' !== PHP_SAPI ) ) {
@@ -166,6 +176,61 @@ final class InfrastructureDiscovery {
 		}
 	}
 
+	/**
+	 * Summarize current availability separately from recorded diagnostic evidence.
+	 *
+	 * @param string $view Destination screen.
+	 */
+	public static function summary( string $view ): array {
+		$states = self::profile();
+		if ( ! $states ) {
+			return array();
+		}
+		$keys = array(
+			'runtime'  => array( 'opcache', 'apcu', 'php-memory', 'php-handler', 'fpm' ),
+			'database' => array( 'database', 'db-monitor', 'db-maintenance' ),
+			'security' => array( 'web-1', 'web-2', 'php-handler' ),
+		);
+		if ( isset( $keys[ $view ] ) ) {
+			$states = array_intersect_key( $states, array_flip( $keys[ $view ] ) );
+		}
+		if ( ! $states ) {
+			return array();
+		}
+		$counts = array_count_values( $states );
+		return array(
+			'time' => get_option( self::SNAPSHOT )['time'],
+			/* translators: 1: available sources, 2: total sources, 3: sources needing a retry. */
+			'text' => sprintf( __( '%1$d of %2$d local sources available · %3$d to recheck', 'site-internals' ), $counts['available'] ?? 0, count( $states ), $counts['retry'] ?? 0 ),
+		);
+	}
+
+	/** Display context without reclassifying findings or triggering another scan. */
+	public static function context_note( string $view ): void {
+		$notes = array(
+			'runtime'  => __( 'Live PHP readings take priority. Missing counters do not indicate zero activity.', 'site-internals' ),
+			'database' => __( 'Database operations recheck the current connection and permissions.', 'site-internals' ),
+			'security' => __( 'Server and PHP visibility cannot confirm protection. Review the individual security checks below.', 'site-internals' ),
+			'health'   => __( 'Local visibility is separate from the results of WordPress Site Health tests.', 'site-internals' ),
+			'findings' => __( 'Current visibility does not change previous results or indicate a trend.', 'site-internals' ),
+			'report'   => __( 'Select the server section to include this dated summary separately from recorded findings.', 'site-internals' ),
+		);
+		if ( ! isset( $notes[ $view ] ) || ! ModuleAccess::allows( 'view', $view ) ) {
+			return;
+		}
+		$summary = self::summary( $view );
+		if ( ! $summary ) {
+			return;
+		}
+		?>
+		<details class="panel wpi-discovery">
+			<summary><?php echo esc_html( $summary['text'] . ' · ' . wp_date( 'M j, Y H:i T', $summary['time'] ) ); ?></summary>
+			<p><?php echo esc_html( $notes[ $view ] ); ?></p>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>"><?php esc_html_e( 'Review unavailable measurements or rescan', 'site-internals' ); ?></a>
+		</details>
+		<?php
+	}
+
 	/** Localized explanations shared by the three entry points. */
 	public static function panel(): void {
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) || ! ModuleAccess::allows( 'view', 'web_server' ) ) {
@@ -192,6 +257,8 @@ final class InfrastructureDiscovery {
 			'php-memory'          => __( 'PHP memory limit', 'site-internals' ),
 			'php-handler'         => __( 'PHP handler', 'site-internals' ),
 			'fpm'                 => __( 'PHP-FPM status interface', 'site-internals' ),
+			'db-monitor'          => __( 'Database monitor routing', 'site-internals' ),
+			'db-maintenance'      => __( 'Maintenance platform prerequisites', 'site-internals' ),
 			'database'            => __( 'Database version interface', 'site-internals' ),
 			'web-1'               => __( 'Server information', 'site-internals' ),
 			'web-2'               => __( 'Transport and TLS', 'site-internals' ),
@@ -202,6 +269,7 @@ final class InfrastructureDiscovery {
 		);
 		$reasons = array(
 			'unavailable'  => __( 'No reading from this local source in either sample. Check host access and rescan.', 'site-internals' ),
+			'routing'      => __( 'Check database routing with your host. Maintenance also requires 64-bit PHP and a single site.', 'site-internals' ),
 			'provider'     => __( 'Requires an account quota source from your host.', 'site-internals' ),
 			'inapplicable' => __( 'This operating system or PHP handler does not use this interface.', 'site-internals' ),
 			'retry'        => __( 'Previously available or inconsistent. Check access and retry. The reading stays visible.', 'site-internals' ),
@@ -209,7 +277,7 @@ final class InfrastructureDiscovery {
 		$groups = array(
 			__( 'Visible operating system and container', 'site-internals' ) => array( 'cpu', 'memory', 'swap', 'load-average', 'cores', 'uptime', 'network', 'io', 'cgroup', 'processes' ),
 			__( 'WordPress filesystem and hosting account', 'site-internals' ) => array( 'filesystem-capacity', 'account-inodes' ),
-			__( 'PHP process, cache and database interfaces', 'site-internals' ) => array( 'opcache', 'apcu', 'object-cache', 'php-memory', 'php-handler', 'fpm', 'database' ),
+			__( 'PHP process, cache and database interfaces', 'site-internals' ) => array( 'opcache', 'apcu', 'object-cache', 'php-memory', 'php-handler', 'fpm', 'database', 'db-monitor', 'db-maintenance' ),
 			__( 'Web Server · local request and site logs', 'site-internals' ) => array( 'web-1', 'web-2', 'web-3', 'web-4', 'web-5', 'web-6' ),
 		);
 		$gaps = array_diff( $states, array( 'available' ) );

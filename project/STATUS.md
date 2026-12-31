@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.259 · INF-ADAPT** [Cross-module availability and local INF-VALID checks](handovers/INF-0.0.259.md). Native acceptance remains open.
+
 **v0.0.258 · INF-CAP, INF-SCAN and INF-UI** [Package, scope and pending host verification](handovers/INF-0.0.258.md).
 
 Stable baseline · [UIBMS/SiteInternals](https://github.com/UIBMS/SiteInternals) · repository ID 1481107686

@@ -615,6 +615,7 @@
             for(const bar of infra.querySelectorAll('[data-overview-resource]')){
                 const value=infrastructureSnapshot[bar.dataset.overviewResource];
                 if(!value)continue;
+                if(value.percent!==null)bar.hidden=false;
                 bar.querySelector('[data-overview-value]').textContent=value.label;
                 bar.querySelector('[data-overview-scope]').textContent=value.scope+' · '+value.timeLabel;
                 bar.querySelector('.wpi-overview-track i').style.inlineSize=(value.percent===null?0:Math.min(100,value.percent))+'%';
@@ -624,6 +625,7 @@
         const php=root.querySelector('[data-overview-card="runtime"]');
         if(!php?.hasAttribute('data-overview-native'))runtimeSnapshot=null;
         if(php&&runtimeSnapshot){
+            if(runtimeSnapshot.hits!==null)php.querySelector('[data-overview-opcache]').parentElement.hidden=false;
             if(runtimeSnapshot.hits!==null)php.querySelector('[data-overview-opcache]').textContent=new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(runtimeSnapshot.hits)+'%';
             else php.querySelector('[data-overview-opcache]').textContent=php.dataset.overviewUnavailable||'Not available';
             php.querySelector('[data-overview-opcache-scope]').textContent=(php.dataset.overviewCacheScope||'Shared cache instance')+' · '+runtimeSnapshot.timeLabel;

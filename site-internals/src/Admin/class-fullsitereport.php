@@ -328,7 +328,7 @@ final class FullSiteReport {
 	private static function notice( string $id ): string {
 		$messages = array(
 			'frontend'   => __( 'Frontend analyses are temporary and not retained. No page was requested for this report.', 'site-internals' ),
-			'server'     => __( 'Live infrastructure samples are not retained. Only current environment metadata is available.', 'site-internals' ),
+			'server'     => __( 'Live infrastructure samples are not retained. The report includes current environment metadata and the last scan summary when fresh.', 'site-internals' ),
 			'cache'      => __( 'Cache connection tests and live statistics are not retained. The object-cache flag alone does not establish cache health.', 'site-internals' ),
 			'comparison' => __( 'At most one recent check per diagnostic area (five total) is compared against retained manual web evidence within a short read budget. Incomparable or absent evidence is not a verified change.', 'site-internals' ),
 		);
@@ -531,6 +531,13 @@ final class FullSiteReport {
 			if ( ( 'server' === $id || 'cache' === $id ) && ( ! is_multisite() || is_super_admin() ) ) {
 				$facts   = 'server' === $id ? array( self::fact( __( 'WordPress version', 'site-internals' ), preg_replace( '/[^0-9.a-zA-Z-]/', '', get_bloginfo( 'version' ) ) ), self::fact( __( 'PHP version', 'site-internals' ), PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '.' . PHP_RELEASE_VERSION ), self::fact( __( 'PHP interface', 'site-internals' ), PHP_SAPI ) ) : array( self::fact( __( 'External object cache', 'site-internals' ), wp_using_ext_object_cache() ? __( 'Reported in use', 'site-internals' ) : __( 'Not reported in use', 'site-internals' ) ) );
 				$items[] = self::item( $title, __( 'Current metadata', 'site-internals' ), DateDisplay::format( time() ), self::notice( $id ), $facts );
+				if ( 'server' === $id ) {
+					require_once __DIR__ . '/class-infrastructurediscovery.php';
+					$summary = InfrastructureDiscovery::summary( 'report' );
+					if ( $summary ) {
+						$items[] = self::item( __( 'Infrastructure availability', 'site-internals' ), __( 'Last scan', 'site-internals' ), DateDisplay::format( $summary['time'] ), $summary['text'] );
+					}
+				}
 			}
 			$sections[] = array(
 				'section' => $title,

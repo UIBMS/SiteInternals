@@ -7,6 +7,10 @@
 
 namespace UIBMS\WPInternals\Diagnostics;
 
+use UIBMS\WPInternals\Support\DatabaseRouting;
+
+require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -176,7 +180,7 @@ final class DatabasePerformance {
 		}
 		// A custom routing DB drop-in may expose different servers on successive
 		// statements. Do not query such an adapter or pretend its counters agree.
-		if ( ! is_object( $db ) || get_class( $db ) !== 'wpdb' || ( defined( 'WP_CONTENT_DIR' ) && is_file( WP_CONTENT_DIR . '/db.php' ) ) ) {
+		if ( ! DatabaseRouting::standard( $db ) ) {
 			return array(
 				'state'  => 'unsupported',
 				'time'   => microtime( true ),

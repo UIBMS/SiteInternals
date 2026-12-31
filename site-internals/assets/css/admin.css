@@ -4387,8 +4387,11 @@
     display: none;
 }
 @media (min-width: 1200px) {
-    #wpi-dashboard[data-wpi-view="runtime"] .wpi-php-kpi-strip:has([data-php-kpi="workers"][hidden]) {
+    #wpi-dashboard[data-wpi-view="runtime"] .wpi-php-kpi-strip:has([data-php-kpi][hidden]) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #wpi-dashboard[data-wpi-view="runtime"] .wpi-php-kpi-strip:has([data-php-kpi="workers"][hidden]):has([data-php-kpi="opcache"][hidden]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 #wpi-dashboard[data-wpi-view="runtime"] .wpi-php-kpi {
@@ -5071,3 +5074,5 @@
 #wpi-dashboard .wpi-discovery summary { cursor: pointer; font-weight: 600; }
 #wpi-dashboard .wpi-discovery p { color: var(--wpi-muted); }
 #wpi-dashboard .wpi-discovery li { border-top: 1px solid var(--wpi-line); padding-block: .5rem; }
+
+#wpi-dashboard [data-scan-gap][hidden] { display: none; }

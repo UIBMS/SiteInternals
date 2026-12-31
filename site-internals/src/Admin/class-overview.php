@@ -532,7 +532,7 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 			$limit = self::evidence( $latest, 'runtime.memory' )['php_memory_bytes'] ?? null;
 			self::fact( 'Recorded PHP memory limit', -1 === $limit ? __( 'Unlimited', 'site-internals' ) : self::bytes( self::number( $limit ) ) );
 			?>
-		<div><dt><?php self::e( __( 'OPcache hit ratio', 'site-internals' ) ); ?></dt><dd data-overview-opcache><?php self::e( __( 'Not measured', 'site-internals' ) ); ?></dd><small data-overview-opcache-scope><?php self::e( __( 'Shared cache · requires an observed PHP snapshot', 'site-internals' ) ); ?></small></div></dl>
+		<div <?php echo 'unavailable' === ( InfrastructureDiscovery::profile()['opcache'] ?? '' ) ? 'data-scan-gap hidden' : ''; ?>><dt><?php self::e( __( 'OPcache hit ratio', 'site-internals' ) ); ?></dt><dd data-overview-opcache><?php self::e( __( 'Not measured', 'site-internals' ) ); ?></dd><small data-overview-opcache-scope><?php self::e( __( 'Shared cache · requires an observed PHP snapshot', 'site-internals' ) ); ?></small></div></dl>
 			<?php
 			self::meta(
 				$s['count'] ? sprintf(
@@ -554,11 +554,9 @@ data-overview-unavailable="<?php echo esc_attr( __( 'Not available', 'site-inter
 				'swap'                => 'Swap',
 				'filesystem-capacity' => 'Filesystem capacity',
 			) as $key => $label ) :
-				if ( $host_allowed && 'unavailable' === ( $states[ $key ] ?? '' ) ) {
-					continue;
-				}
+				$gap = $host_allowed && 'unavailable' === ( $states[ $key ] ?? '' );
 				?>
-			<div class="wpi-overview-bar" data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
+			<div class="wpi-overview-bar" <?php echo $gap ? 'data-scan-gap hidden' : ''; ?> data-overview-resource="<?php self::e( $key ); ?>"><div class="wpi-overview-bar-label"><span><?php self::e( TextCatalog::get( $label ) ); ?></span><strong data-overview-value><?php self::e( $host_allowed ? __( 'Not measured', 'site-internals' ) : __( 'Restricted', 'site-internals' ) ); ?></strong></div><div class="wpi-overview-track" aria-hidden="true"><i style="inline-size:0%"></i></div><small data-overview-scope></small></div>
 				<?php
 		endforeach;
 			self::meta( __( 'Last observation in this admin session only. Open Infrastructure to measure; no sampling starts here.', 'site-internals' ) );
