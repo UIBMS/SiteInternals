@@ -110,12 +110,12 @@ final class RequestInput {
 	/**
 	 * Compare the raw merged token before WordPress consumes it.
 	 *
-	 * @param array  $request Merged WordPress request.
+	 * @param mixed  $request Merged WordPress request.
 	 * @param string $field   Nonce field name.
 	 * @param string $nonce   Exact POST token.
 	 */
-	private static function matches_nonce( array $request, string $field, string $nonce ): bool {
-		return ( $request[ $field ] ?? null ) === $nonce;
+	private static function matches_nonce( $request, string $field, string $nonce ): bool {
+		return is_array( $request ) && ( $request[ $field ] ?? null ) === $nonce;
 	}
 
 	/**
@@ -131,10 +131,10 @@ final class RequestInput {
 		// Native verification consumes the original merged token. Compare the
 		// bytes it will see, not two potentially equivalent unslashed strings.
 		$body  = self::body();
-		$nonce = self::scalar( $body, $field );
+		$nonce = $body[ $field ] ?? null;
 		if ( 'POST' !== self::server( 'REQUEST_METHOD', '' ) || ! is_string( $nonce ) || '' === $nonce ||
-			$body[ $field ] !== $nonce ||
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Compare the native input before check_admin_referer.
+			strlen( $nonce ) > self::MAX_TEXT || self::text( $nonce ) !== $nonce ||
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reject a merged token that differs from the original POST bytes before check_admin_referer verifies the action.
 			! self::matches_nonce( $_REQUEST, $field, $nonce ) ) {
 			wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.', 'site-internals' ), '', array( 'response' => 403 ) );
 			return false;

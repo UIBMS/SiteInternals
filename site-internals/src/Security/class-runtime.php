@@ -73,9 +73,10 @@ final class Runtime {
 		if ( isset( $rules['registration'] ) ) {
 			add_filter( 'option_users_can_register', '__return_zero', PHP_INT_MAX );
 		}
-		if ( isset( $rules['debug'] ) && function_exists( 'ini_set' ) ) {
-            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.IniDirectiveDisplay_errors, Squiz.PHP.DiscouragedFunctions.Discouraged, WordPress.PHP.IniSet.display_errors_Disallowed -- Explicit opt-in hardening only disables public error display after bootstrap; never enables reporting or changes logging. Explicit opt-in hardening only disables public PHP error display after bootstrap; WP_DEBUG_DISPLAY is immutable at this stage and logging is unchanged.
-			ini_set( 'display_errors', '0' );
+		if ( isset( $rules['debug'] ) && function_exists( 'ini_set' ) &&
+			( ! function_exists( 'ini_get' ) || ! in_array( ini_get( 'display_errors' ), array( '', '0' ), true ) ) ) {
+			// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.IniDirectiveDisplay_errors, Squiz.PHP.DiscouragedFunctions.Discouraged, WordPress.PHP.IniSet.display_errors_Disallowed -- Only disable display when opted in and not already off. WordPress has already applied WP_DEBUG_DISPLAY. Logging stays unchanged.
+			\ini_set( 'display_errors', '0' );
 		}
 		if ( isset( $rules['admin_https'] ) && strpos( (string) get_option( 'siteurl' ), 'https://' ) === 0 ) {
 			force_ssl_admin( true );

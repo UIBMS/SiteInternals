@@ -109,11 +109,28 @@ final class PluginInspection {
 		exit;
 	}
 
-	/** Bind the precise finding location to this user, site, plugin and inspection. */
+	/**
+	 * Bind the precise finding location to this user, site, plugin and inspection.
+	 *
+	 * @param string $file    Installed plugin entry file.
+	 * @param string $version Inspected plugin version.
+	 * @param string $token   Inspection identifier.
+	 * @param string $path    Relative source path.
+	 * @param int    $line    One-based finding line.
+	 * @return string Nonce action for this excerpt.
+	 */
 	private static function source_action( string $file, string $version, string $token, string $path, int $line ): string {
 		return self::nonce( 'source', $file, $version, 'native', $token ) . ':' . get_current_blog_id() . ':' . $path . ':' . $line;
 	}
 
+	/**
+	 * Send a bounded read-only excerpt after checking permission and the finding nonce.
+	 *
+	 * @param string $file    Installed plugin entry file.
+	 * @param string $version Inspected plugin version.
+	 * @param string $token   Inspection identifier.
+	 * @param string $nonce   Nonce bound to this file and line.
+	 */
 	private static function source( string $file, string $version, string $token, string $nonce ): void {
 		$path = RequestInput::post( 'wpi_source_path', '' );
 		$line = RequestInput::post( 'wpi_source_line', '' );

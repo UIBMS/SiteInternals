@@ -42,7 +42,8 @@ final class PhpStatsWriter extends \wpdb {
 			if ( $ipv6 && extension_loaded( 'mysqlnd' ) ) {
 				$host = '[' . $host . ']';
 			}
-			$handle = mysqli_init(); // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_init -- Isolated writer lifecycle; never touch the application transaction.
+			// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_init -- Set timeouts before connecting and isolate autocommit from the active WordPress transaction.
+			$handle = NativeProbe::attempt( static fn() => mysqli_init() );
 			if ( ! $handle ) {
 				return false;
 			}
@@ -69,7 +70,7 @@ final class PhpStatsWriter extends \wpdb {
 		} catch ( \Throwable $e ) {
 			return false;
 		} finally {
-			if ( null !== $handle ) {
+			if ( $handle ) {
 				try {
 					NativeProbe::attempt( static fn() => $handle->close() );
 				} catch ( \Throwable $e ) {

@@ -218,9 +218,9 @@ final class InspectionJsonlReport {
 	 * @param array $item Finding or evidence entry.
 	 */
 	private static function preserve_message( array $item ): array {
-		if ( is_string( $item['message'] ?? null ) && 1 !== preg_match( '//u', $item['message'] ) ) {
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Lossless representation of non-UTF-8 report evidence.
-			$item['original_message_base64'] = base64_encode( $item['message'] );
+		if ( \is_string( $item['message'] ?? null ) && 1 !== \preg_match( '//u', $item['message'] ) ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Only invalid UTF-8 needs this field. JSON substitution would otherwise discard the original scanner bytes.
+			$item['original_message_base64'] = \base64_encode( $item['message'] );
 		}
 		return $item;
 	}
