@@ -25,7 +25,7 @@ final class InspectorSettings {
 	 * Render.
 	 */
 	public static function render(): void {
-		Settings::header( false );
+		Settings::header( Settings::infrastructure_allowed(), 'inspector' );
 		?>
 		<div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
 			<nav class="wpi-infra-categories" aria-label="<?php esc_attr_e( 'Settings categories', 'site-internals' ); ?>">

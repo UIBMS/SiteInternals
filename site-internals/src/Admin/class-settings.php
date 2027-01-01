@@ -121,16 +121,207 @@ final class Settings {
 	}
 
 	/**
+	 * Read-only summary counts for the Settings KPI strip and left-rail pills.
+	 *
+	 * @return array
+	 */
+	public static function summary_metrics(): array {
+		static $cache = null;
+		if ( null !== $cache ) {
+			return $cache;
+		}
+		$out = array(
+			'discovery_val'  => '—',
+			'discovery_sub'  => __( 'scan pending', 'site-internals' ),
+			'discovery_pill' => '—',
+			'php_val'        => 'Off',
+			'php_sub'        => __( 'sampling disabled', 'site-internals' ),
+			'cache_val'      => 'Off',
+			'cache_sub'      => __( 'not configured', 'site-internals' ),
+			'cache_pill'     => '0 on',
+			'auto_val'       => '0 / 3',
+			'auto_sub'       => __( 'all paused', 'site-internals' ),
+			'auto_pill'      => '0/3',
+			'mods_val'       => '—',
+			'mods_sub'       => __( 'enabled on site', 'site-internals' ),
+			'mods_pill'      => '—',
+			'privacy_val'    => __( 'Retain', 'site-internals' ),
+			'privacy_sub'    => __( 'local initials only', 'site-internals' ),
+			'privacy_pill'   => __( 'Safe', 'site-internals' ),
+		);
+		try {
+			if ( self::infrastructure_allowed() && ModuleAccess::allows( 'view', 'infrastructure' ) ) {
+				require_once __DIR__ . '/class-infrastructurediscovery.php';
+				$states = InfrastructureDiscovery::profile();
+				if ( is_array( $states ) && ! empty( $states ) ) {
+					$tested                = array_diff( $states, array( 'provider', 'inapplicable', 'untested' ) );
+					$available             = count( array_keys( $tested, 'available', true ) );
+					$total                 = count( $tested );
+					$out['discovery_val']  = $available . ' / ' . $total;
+					$out['discovery_pill'] = $available . '/' . $total;
+					$out['discovery_sub']  = __( 'sources observed', 'site-internals' );
+				}
+			}
+		} catch ( \Throwable $e ) {
+			// Pure display summary; keep safe defaults on restricted state.
+		}
+		try {
+			if ( ModuleAccess::allows( 'section', 'runtime.monitoring' ) ) {
+				$php_file = dirname( __DIR__ ) . '/Monitoring/class-phpstats.php';
+				if ( is_readable( $php_file ) ) {
+					require_once $php_file;
+					$rate = \UIBMS\WPInternals\Monitoring\PhpStats::configured();
+					if ( $rate > 0 ) {
+						$out['php_val'] = $rate . '%';
+						$out['php_sub'] = __( 'site-wide active', 'site-internals' );
+					}
+				}
+			}
+		} catch ( \Throwable $e ) {
+			// Pure display summary.
+		}
+		try {
+			if ( self::infrastructure_allowed() ) {
+				require_once dirname( __DIR__ ) . '/Diagnostics/class-infrastructure.php';
+				require_once dirname( __DIR__ ) . '/Diagnostics/class-cacheservices.php';
+				$cp  = \UIBMS\WPInternals\Diagnostics\CacheServices::preferences();
+				$on  = 0;
+				$lbl = 'Off';
+				foreach ( array( 'redis', 'memcached' ) as $svc ) {
+					if ( ! empty( $cp[ $svc ]['monitor'] ) && 'disabled' !== ( $cp[ $svc ]['mode'] ?? 'disabled' ) ) {
+						++$on;
+						if ( 'Off' === $lbl ) {
+							$lbl = ucfirst( $cp[ $svc ]['mode'] ?? 'auto' );
+						}
+					}
+				}
+				$out['cache_val']  = $on > 0 ? $lbl : __( 'Off', 'site-internals' );
+				$out['cache_sub']  = $on > 0 ? __( 'monitoring enabled', 'site-internals' ) : __( 'monitoring paused', 'site-internals' );
+				$out['cache_pill'] = $on . ' on';
+			}
+		} catch ( \Throwable $e ) {
+			// Pure display summary.
+		}
+		try {
+			if ( ModuleAccess::allows( 'view', 'automation' ) ) {
+				$sched_file = dirname( __DIR__ ) . '/Automation/class-scheduler.php';
+				if ( is_readable( $sched_file ) ) {
+					require_once $sched_file;
+					$auto = \UIBMS\WPInternals\Automation\Scheduler::read();
+					if ( isset( $auto['state']['profiles'] ) && is_array( $auto['state']['profiles'] ) ) {
+						$tot    = count( $auto['state']['profiles'] );
+						$active = 0;
+						foreach ( $auto['state']['profiles'] as $p ) {
+							if ( ! empty( $p['enabled'] ) ) {
+								++$active;
+							}
+						}
+						$out['auto_val']  = $active . ' / ' . $tot;
+						$out['auto_pill'] = $active . '/' . $tot;
+						$out['auto_sub']  = $active > 0 ? __( 'schedules active', 'site-internals' ) : __( 'all currently paused', 'site-internals' );
+					}
+				}
+			}
+		} catch ( \Throwable $e ) {
+			// Pure display summary.
+		}
+		try {
+			require_once dirname( __DIR__ ) . '/Modules/class-state.php';
+			require_once dirname( __DIR__ ) . '/Modules/class-registry.php';
+			$rec = \UIBMS\WPInternals\Modules\State::record();
+			if ( is_array( $rec ) ) {
+				$snap             = \UIBMS\WPInternals\Modules\Registry::snapshot( $rec['disabled'] ?? null, is_multisite() );
+				$tot              = count( $snap );
+				$enabled          = count( array_keys( $snap, 'available', true ) );
+				$out['mods_val']  = $enabled . ' / ' . $tot;
+				$out['mods_pill'] = $enabled . '/' . $tot;
+				$out['mods_sub']  = __( '1 always available', 'site-internals' );
+			}
+		} catch ( \Throwable $e ) {
+			// Pure display summary.
+		}
+		try {
+			$priv_file = dirname( __DIR__ ) . '/Privacy/class-preferences.php';
+			if ( is_readable( $priv_file ) ) {
+				require_once $priv_file;
+				$priv                = \UIBMS\WPInternals\Privacy\Preferences::read();
+				$out['privacy_val']  = ( '1' === ( $priv['uninstall_data'] ?? '0' ) ) ? __( 'Remove', 'site-internals' ) : __( 'Retain', 'site-internals' );
+				$out['privacy_sub']  = ( '1' === ( $priv['remote_icons'] ?? '0' ) ) ? __( 'directory artwork on', 'site-internals' ) : __( 'local initials only', 'site-internals' );
+				$out['privacy_pill'] = ( '1' === ( $priv['uninstall_data'] ?? '0' ) ) ? __( 'Clean', 'site-internals' ) : __( 'Safe', 'site-internals' );
+			}
+		} catch ( \Throwable $e ) {
+			// Pure display summary.
+		}
+		$cache = $out;
+		return $out;
+	}
+
+	/**
+	 * Compact pill value for a category in the left rail.
+	 *
+	 * @param string $section Category ID.
+	 */
+	public static function category_pill( string $section ): void {
+		$m    = self::summary_metrics();
+		$map  = array(
+			'monitoring'   => $m['discovery_pill'],
+			'display'      => '9',
+			'privacy'      => $m['privacy_pill'],
+			'integrations' => $m['cache_pill'],
+			'inspector'    => __( 'Auto', 'site-internals' ),
+			'automation'   => $m['auto_pill'],
+			'modules'      => $m['mods_pill'],
+		);
+		$text = $map[ $section ] ?? '';
+		if ( '' !== $text ) {
+			echo '<span class="wpi-st-pill">' . esc_html( $text ) . '</span>';
+		}
+	}
+
+	/**
 	 * Header.
 	 *
-	 * @param bool $back Back.
+	 * @param bool   $back Back.
+	 * @param string $active Active category ID.
 	 */
-	public static function header( bool $back = false ): void {
-		?><section class="panel wpi-infra-header" aria-labelledby="wpi-settings-heading"><div class="wpi-infra-head-copy"><?php self::icon( 'settings' ); ?><div><h2 id="wpi-settings-heading"><?php self::e( __( 'Settings', 'site-internals' ) ); ?></h2><p class="wpi-muted"><?php self::e( __( 'Manage monitoring, display, integrations and automation.', 'site-internals' ) ); ?></p></div></div>
-		<?php
-		if ( $back ) :
-			?>
-<a class="wpi-infra-back" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>"><?php self::e( __( 'Back to Infrastructure', 'site-internals' ) ); ?> &rarr;</a><?php endif; ?></section>
+	public static function header( bool $back = false, string $active = 'monitoring' ): void {
+		$m     = self::summary_metrics();
+		$infra = self::infrastructure_allowed();
+		$kpis  = array(
+			array( 'monitoring', __( 'Discovery', 'site-internals' ), $m['discovery_val'], $m['discovery_sub'] ),
+			array( 'monitoring', __( 'PHP Sampling', 'site-internals' ), $m['php_val'], $m['php_sub'] ),
+			array( 'integrations', __( 'Cache Monitor', 'site-internals' ), $m['cache_val'], $m['cache_sub'] ),
+			array( 'automation', __( 'Schedules', 'site-internals' ), $m['auto_val'], $m['auto_sub'] ),
+			array( 'modules', __( 'Modules', 'site-internals' ), $m['mods_val'], $m['mods_sub'] ),
+			array( 'privacy', __( 'Privacy', 'site-internals' ), $m['privacy_val'], $m['privacy_sub'] ),
+		);
+		?>
+		<div class="wpi-st-top">
+			<header class="wpi-st-header" aria-labelledby="wpi-settings-heading">
+				<div>
+					<p class="wpi-st-eyebrow"><?php self::e( __( 'Site Internals · Configuration', 'site-internals' ) ); ?></p>
+					<h2 id="wpi-settings-heading" class="wpi-st-title"><?php self::e( __( 'Settings', 'site-internals' ) ); ?></h2>
+					<p class="wpi-st-sub">
+						<span><?php self::e( __( 'Manage monitoring, display, privacy, cache integrations, automation, and modules.', 'site-internals' ) ); ?></span>
+						<span class="wpi-st-badge"><?php self::e( 'v' . Menu::VERSION ); ?></span>
+					</p>
+				</div>
+				<?php if ( $back || $infra ) : ?>
+					<div class="wpi-st-head-actions">
+						<a class="wpi-st-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>"><?php self::e( __( 'Back to Infrastructure', 'site-internals' ) ); ?> &rarr;</a>
+					</div>
+				<?php endif; ?>
+			</header>
+			<section class="wpi-st-kpis" aria-label="<?php esc_attr_e( 'Settings overview', 'site-internals' ); ?>">
+				<?php foreach ( $kpis as $kpi ) : ?>
+					<a class="wpi-st-kpi<?php echo $kpi[0] === $active ? ' is-active' : ''; ?>" href="<?php echo esc_url( self::url( $kpi[0] ) ); ?>" data-wpi-st-kpi="<?php echo esc_attr( $kpi[0] ); ?>">
+						<span class="wpi-st-kpi-label"><?php self::e( $kpi[1] ); ?></span>
+						<span class="wpi-st-kpi-value"><?php self::e( $kpi[2] ); ?></span>
+						<span class="wpi-st-kpi-sub"><?php self::e( $kpi[3] ); ?></span>
+					</a>
+				<?php endforeach; ?>
+			</section>
+		</div>
 		<?php
 	}
 	/**
@@ -153,13 +344,13 @@ final class Settings {
 			return;
 		}
 		?>
-		<a class="wpi-infra-category wpi-settings-category-link" href="<?php echo esc_url( self::url( $section ) ); ?>"
+		<a class="wpi-infra-category wpi-settings-category-link" data-wpi-st-cat="<?php echo esc_attr( $section ); ?>" href="<?php echo esc_url( self::url( $section ) ); ?>"
 		<?php
 		if ( $active ) {
 			echo ' aria-current="page"';
 		}
 		?>
-		><?php self::icon( $section ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></a>
+		><?php self::icon( $section ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><?php self::category_pill( $section ); ?></a>
 		<?php
 	}
 	/**
@@ -170,7 +361,7 @@ final class Settings {
 	 * @param string   $active Active settings category.
 	 */
 	public static function category_workspace( callable $render, bool $infrastructure_allowed, string $active = 'automation' ): void {
-		self::header( false );
+		self::header( $infrastructure_allowed, $active );
 		?>
 		<div class="wpi-infra-settings-workspace"><div class="wpi-infra-layout">
 			<nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">

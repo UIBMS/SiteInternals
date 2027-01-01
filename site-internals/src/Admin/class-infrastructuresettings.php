@@ -245,7 +245,7 @@ public static function workspace( array $prefs, string $section = 'monitoring', 
 		)
 	);
 	$section  = isset( $sections[ $section ] ) ? $section : 'display';
-	Settings::header( $infra );
+	Settings::header( $infra, $section );
 	if ( ! $allowed ) :
 		?>
 		<div class="wpi-infra-layout"><nav class="wpi-infra-categories" aria-label="<?php self::e( __( 'Settings categories', 'site-internals' ) ); ?>">
@@ -284,7 +284,7 @@ endif;
 		<?php
 		foreach ( $sections as $id => $row ) :
 			?>
-<label class="wpi-infra-category" for="wpi-settings-select-<?php self::e( $id ); ?>"><?php Settings::icon( $id ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><span class="wpi-infra-chevron" aria-hidden="true"></span></label>
+<label class="wpi-infra-category" data-wpi-st-cat="<?php self::e( $id ); ?>" for="wpi-settings-select-<?php self::e( $id ); ?>"><?php Settings::icon( $id ); ?><span><strong><?php self::e( TextCatalog::get( $row[0] ) ); ?></strong><small><?php self::e( TextCatalog::get( $row[1] ) ); ?></small></span><?php Settings::category_pill( $id ); ?></label>
 			<?php
 endforeach;
 		Settings::category_link( 'inspector' );
@@ -496,7 +496,7 @@ endforeach;
 		</section>
 		<?php endif; ?>
 		</div></div></fieldset>
-		<section class="panel wpi-infra-settings-save"><p class="wpi-muted"><?php self::e( __( 'Defaults: Infrastructure on · PHP display 30 seconds · site collection changed separately', 'site-internals' ) ); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e( __( 'Restore defaults', 'site-internals' ) ); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e( __( 'Save preferences', 'site-internals' ) ); ?></button></div></section>
+		<section class="panel wpi-infra-settings-save" data-wpi-st-shared-save<?php echo in_array( $section, array( 'privacy', 'integrations' ), true ) ? ' hidden' : ''; ?>><p class="wpi-muted" data-wpi-st-save-note data-monitoring-text="<?php esc_attr_e( 'Saves Infrastructure & PHP display preferences (site-wide PHP sampling saves above).', 'site-internals' ); ?>" data-display-text="<?php esc_attr_e( 'Saves personal Information display preferences.', 'site-internals' ); ?>"><?php self::e( 'display' === $section ? __( 'Saves personal Information display preferences.', 'site-internals' ) : __( 'Saves Infrastructure & PHP display preferences (site-wide PHP sampling saves above).', 'site-internals' ) ); ?></p><div class="wpi-infra-actions"><button type="submit" name="wpi_settings_action" value="restore" formnovalidate><?php self::e( __( 'Restore defaults', 'site-internals' ) ); ?></button><button type="submit" name="wpi_settings_action" value="save" class="primary"><?php self::e( __( 'Save preferences', 'site-internals' ) ); ?></button></div></section>
 		</form>
 		<?php
 }
