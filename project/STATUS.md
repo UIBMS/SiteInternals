@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.277 stable baseline** · [Inspector source viewer](handovers/VIEWER-0.0.277.md). Owner confirmed both websites work.
+
 **v0.0.276 stable baseline** · [Plugin Check follow-up](handovers/PC-0.0.276.md). Owner confirmed both websites work.
 
 **v0.0.275 ACR-01 and partial ACR-04** · [Decoding and runtime isolation](handovers/ACR-0.0.275.md). Inspector reports 23 review items and two verified exceptions from 41 raw observations. Live acceptance pending.

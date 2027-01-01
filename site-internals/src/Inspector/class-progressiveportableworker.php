@@ -404,6 +404,42 @@ final class ProgressivePortableWorker {
 		self::need( self::canonical( $p ) && null !== $s && self::meta( $s ) === $e['meta'], 'stale' );
 		return $data;
 	}
+	/** Return only a small window of the installed file, never executable markup. */
+	public static function excerpt( array $target, string $relative, int $line ): array {
+		if ( $line < 1 || ! FS::relative( $relative ) || '.php' !== strtolower( substr( $relative, -4 ) ) ) {
+			return array();
+		}
+		$path = self::path( $target, $relative );
+		if ( ! $target['single'] && FS::location( $target['scope'], $relative ) !== $path ) {
+			return array();
+		}
+		$stat = FS::stat( $path );
+		if ( ! $stat || 'file' !== FS::kind( $stat ) || 1 !== $stat['nlink'] || $stat['size'] > 2097152 || $line > $stat['size'] ) {
+			return array();
+		}
+		$text = self::read( $target, self::entry( $relative, 'file', $stat ), true );
+		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+		$start = max( 1, $line - 6 );
+		$offset = 0;
+		$lines = array();
+		for ( $i = 1; $i <= $line + 9 && $offset < strlen( $text ); ++$i ) {
+			$end = strpos( $text, "\n", $offset );
+			$end = false === $end ? strlen( $text ) : $end;
+			if ( $i >= $start ) {
+				if ( $end - $offset > 4096 ) {
+					return array();
+				}
+				$value = substr( $text, $offset, $end - $offset );
+				if ( ! preg_match( '//u', $value ) || false !== strpos( $value, "\0" ) ) {
+					return array();
+				}
+				$lines[] = $value;
+			}
+			$offset = $end + 1;
+		}
+		return isset( $lines[ $line - $start ] ) ? compact( 'start', 'lines' ) : array();
+	}
+
 	/**
 	 * Verify the exact opened source descriptor with bounded memory. Unlike
 	 * parsing, hashing does not require the full file or token array in memory.
