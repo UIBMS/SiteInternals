@@ -108,6 +108,59 @@
     }
     const validFinding=f=>f&&['error','warning'].includes(f.type)&&typeof f.message==='string'&&typeof f.file==='string'&&typeof f.code==='string'&&
         (!f.status||(Object.prototype.hasOwnProperty.call(t.statuses||{},f.status)&&Object.prototype.hasOwnProperty.call(t.levels||{},f.level)&&Object.prototype.hasOwnProperty.call(t.categories||{},f.category)&&Array.isArray(f.evidence)));
+    // Source is untrusted text. Build the excerpt using text nodes only.
+    function sourceViewer(panel,s,f,key,evidence,where,code){
+        const el=(tag,cls,text='')=>{
+            const node=document.createElement(tag);node.className=cls;node.textContent=text;return node;
+        };
+        const viewer=el('details','wpi-source'),title=el('summary','',t.source_view);
+        title.append(el('span','',t.source_line+' '+f.line+(f.column?' · '+t.source_column+' '+f.column:'')));
+        const content=el('div','wpi-source-body');
+        viewer.append(title,content);evidence.append(viewer);
+        const jump=el('button','wpi-source-link');jump.type='button';jump.append(code);
+        jump.title=t.source_view+' · '+code.title;
+        jump.onclick=()=>{evidence.open=true;viewer.open=true;title.focus();};
+        where.append(jump);
+        let pending=false,loaded=false;
+        viewer.addEventListener('toggle',async()=>{
+            if(!viewer.open||pending||loaded)return;
+            pending=true;content.textContent=t.source_load;
+            try{
+                const data=await request(panel,'source',s.token,key,{wpi_source_path:f.file,wpi_source_line:String(f.line)});
+                if(!viewer.isConnected||state.get(panel)!==s)return;
+                const {start,lines}=data;
+                if(!Number.isInteger(start)||start<1||start>f.line||!Array.isArray(lines)||lines.length>16||
+                    !lines.every(x=>typeof x==='string'&&x.length<=4096)||f.line-start>=lines.length)throw Error();
+                const bar=el('div','wpi-source-bar'),wrap=el('button','',t.source_wrap),copy=el('button','',t.source_copy);
+                wrap.type=copy.type='button';wrap.setAttribute('aria-pressed','true');
+                const box=el('div','wpi-source-lines');box.tabIndex=0;
+                wrap.onclick=()=>wrap.setAttribute('aria-pressed',String(!box.classList.toggle('nowrap')));
+                copy.onclick=async()=>{
+                    try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent=t.source_done;}
+                    catch(_){copy.textContent=t.source_fail;}
+                    setTimeout(()=>{copy.textContent=t.source_copy;},1700);
+                };
+                bar.append(el('span','',t.source_current),wrap,copy);
+                lines.forEach((text,i)=>{
+                    const hit=start+i===f.line,row=el('div',hit?'is-target':''),line=el('span','wpi-source-text');
+                    const number=el('span','wpi-source-number',String(start+i));number.setAttribute('aria-hidden','true');
+                    let col=1;
+                    const chunks=text.match(/\/\/.*|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\$?\w+|\s+|./gu)||[];
+                    for(const word of chunks){
+                        const begin=col;
+                        for(const char of word)col+=char==='\t'?4:1;
+                        const kind=word.startsWith('//')?'comment':/^['"]/.test(word)?'string':word.startsWith('$')?'variable':
+                            /^(function|public|private|static|return|array|null|true|false|if|fn|self|\d+)$/.test(word)?'keyword':'';
+                        const focus=hit&&begin<=f.column&&f.column<col;
+                        line.append(el(focus?'mark':'span',kind,word));
+                    }
+                    row.append(number,line);box.append(row);
+                });
+                content.replaceChildren(bar,box);loaded=true;
+            }catch(_){content.textContent=t.source_error;}
+            finally{pending=false;}
+        });
+    }
     function renderPage(panel){
         const s=state.get(panel);if(!s)return;
         const paged=s.report.paged===true;
@@ -171,7 +224,10 @@
             const where=document.createElement('td'),code=document.createElement('code');
             where.setAttribute('role','cell');code.textContent=finding.file.split(/[\\/]/).pop()+(finding.line?':'+finding.line:'')+(finding.column?':'+finding.column:'');
             code.title=location;
-            where.append(code);row.append(where);fragment.append(row);
+            const key=s.sourceKeys?.[finding.file+':'+finding.line];
+            if(key&&finding.status)sourceViewer(panel,s,finding,key,q(desc,'details'),where,code);
+            else where.append(code);
+            row.append(where);fragment.append(row);
         }
         if(!visible.length){const row=document.createElement('tr'),empty=document.createElement('td');row.setAttribute('role','row');empty.setAttribute('role','cell');empty.colSpan=3;empty.textContent=t.empty;row.append(empty);fragment.append(row);}
         rows.append(fragment);
@@ -223,7 +279,7 @@
         for(const f of r.findings)if(!validFinding(f))throw Error('failed');
         const size=Number(q(panel,'[data-wpi-inspect-size]').value);
         if(!r.paged&&!sizes.has(size))throw Error('failed');
-        const current={report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false,cursors:new Map()};
+        const current={sourceKeys:data.source_keys||{},report:r,filter:'all',page:1,size:r.paged?r.size:size,token:j.token,generation:j.generation,nonces,loading:false,cursors:new Map()};
         rememberCursor(current,r);state.set(panel,current);
         const saved=q(panel,'[data-wpi-inspect-saved]');if(saved)saved.hidden=r.retained!==true;
         const quality=q(panel,'[data-wpi-quality]'),a=r.assessment,d=r.display;
@@ -328,7 +384,7 @@
                 !Number.isSafeInteger(r.page)||r.page<1||!Number.isSafeInteger(r.total)||r.total!==filterTotal(r,filter)||JSON.stringify(r.filter_counts||{})!==JSON.stringify(s.report.filter_counts||{})||
                 !Array.isArray(r.findings)||r.findings.length!==Math.min(size,Math.max(0,r.total-(r.page-1)*size)))throw Error('failed');
             for(const f of r.findings)if(!validFinding(f))throw Error('failed');
-            s.report=r;s.filter=filter;s.page=r.page;s.size=size;rememberCursor(s,r);
+            s.sourceKeys=data.source_keys||{};s.report=r;s.filter=filter;s.page=r.page;s.size=size;rememberCursor(s,r);
             q(panel,'[data-wpi-inspect-size]').value=String(size);renderPage(panel);
         }catch(_){if(panel.isConnected&&state.get(panel)===s){q(panel,'[data-wpi-inspect-size]').value=String(s.size);renderPage(panel);set(panel,'[data-wpi-inspect-status]',t.page_failed||t.failed);}}
         finally{s.loading=false;}

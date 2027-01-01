@@ -109,6 +109,32 @@ final class PluginInspection {
 		exit;
 	}
 
+	/** Bind the precise finding location to this user, site, plugin and inspection. */
+	private static function source_action( string $file, string $version, string $token, string $path, int $line ): string {
+		return self::nonce( 'source', $file, $version, 'native', $token ) . ':' . get_current_blog_id() . ':' . $path . ':' . $line;
+	}
+
+	private static function source( string $file, string $version, string $token, string $nonce ): void {
+		$path = RequestInput::post( 'wpi_source_path', '' );
+		$line = RequestInput::post( 'wpi_source_line', '' );
+		if ( ! current_user_can( 'edit_plugins' ) || ! is_string( $path ) || ! is_string( $line ) ||
+			! preg_match( '/^[1-9][0-9]{0,7}$/D', $line ) || ! wp_verify_nonce( $nonce, self::source_action( $file, $version, $token, $path, (int) $line ) ) ) {
+			wp_send_json_error( array( 'code' => 'restricted' ), 403 );
+			return;
+		}
+		try {
+			$target = InspectionTarget::resolve( $file, $version );
+			$data = $target ? ProgressivePortableWorker::excerpt( $target, $path, (int) $line ) : array();
+		} catch ( \Throwable $error ) {
+			$data = array();
+		}
+		if ( ! $data ) {
+			wp_send_json_error( array( 'code' => 'unavailable' ), 404 );
+			return;
+		}
+		wp_send_json_success( $data );
+	}
+
 	/**
 	 * Handle.
 	 */
@@ -132,6 +158,10 @@ final class PluginInspection {
 			if ( ! is_string( $value ) ) {
 				wp_send_json_error( array( 'code' => 'invalid' ), 400 );
 				return;}
+		}
+		if ( 'source' === $op && 'native' === $profile && InspectionController::valid_request( 'page', $file, $version, $profile, $token ) ) {
+			self::source( $file, $version, $token, $nonce );
+			return;
 		}
 		if ( 'native' !== $profile || ! InspectionController::valid_request( $op, $file, $version, $profile, $token ) ) {
 			wp_send_json_error( array( 'code' => 'invalid' ), 400 );
@@ -173,6 +203,16 @@ final class PluginInspection {
 			$code = $result['code'];
 			if ( isset( $result['report']['assessment'] ) ) {
 				$result['report']['display'] = PluginQuality::fields( $result['report']['assessment'], $version );
+			}
+			// Keep access tokens outside saved findings and all report exports.
+			if ( ! empty( $result['report']['findings'] ) && isset( $result['job']['token'] ) && current_user_can( 'edit_plugins' ) ) {
+				foreach ( $result['report']['findings'] as $finding ) {
+					$path = $finding['file'] ?? '';
+					$line = (int) ( $finding['line'] ?? 0 );
+					if ( $line > 0 && is_string( $path ) && '.php' === strtolower( substr( $path, -4 ) ) ) {
+						$result['source_keys'][ $path . ':' . $line ] = wp_create_nonce( self::source_action( $file, $version, $result['job']['token'], $path, $line ) );
+					}
+				}
 			}
 			// The random lease token is server-created, so subsequent nonces must be issued here.
 			if ( ( 'ready' === $code || 'incomplete' === $code ) && is_string( $result['job']['token'] ?? null ) ) {
