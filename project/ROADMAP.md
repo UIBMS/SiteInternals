@@ -252,3 +252,7 @@ Execute sequentially with focused local validation. Routine automated CI remains
 | COM-07 | WordPress.org disclosures, opt-in data lifecycle, licensing and package integrity — merged v0.0.194 ([handover](handovers/COM-07-2026-12-28.md)); actual uninstall, distribution and host acceptance in COM-08 |
 | COM-08 | Final compliance, compatibility and distribution validation — merged v0.0.195; local evidence complete, public distribution and live/shared-host acceptance held ([handover](handovers/COM-08-2026-12-28.md)) |
 | ABOUT-01 | Read-only product About page and third-party licensing disclosures — merged v0.0.196 ([handover](handovers/ABOUT-01-2026-12-28.md)); distribution gates unchanged |
+
+## Wasmer audit and adaptive availability proposals · 31 December 2026
+
+The [Wasmer audit](handovers/WASMER-2026-12-31.md) informs three dedicated roadmaps. Begin [corrections and validation](WASMER-QA.md) alongside [runtime detection](RTC.md). Evaluate [per-operation availability](CAP.md) in observation mode before considering enforcement. Preserve explicit module preferences. These proposals leave MOD, SRV, WSI-14 and public alpha acceptance unchanged.
