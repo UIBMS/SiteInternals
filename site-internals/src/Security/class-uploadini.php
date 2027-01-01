@@ -7,6 +7,9 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 use UIBMS\WPInternals\Support\ContentLayout;
 
 require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
@@ -14,6 +17,8 @@ require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 
 /** Manage the uploads guard and its delayed verification. */
 final class UploadIni {
@@ -81,11 +86,11 @@ final class UploadIni {
 			return false;
 		}
 		clearstatcache( true, $path );
-		$stat = @lstat( $path );
+		$stat = NativeProbe::attempt( static fn() => lstat( $path ) );
 		$want = self::contents( $record );
 		return $stat && 0100000 === ( $stat['mode'] & 0170000 ) && 1 === $stat['nlink']
 			&& strlen( $want ) === $stat['size'] && realpath( $path ) === $path
-			&& @file_get_contents( $path, false, null, 0, strlen( $want ) + 1 ) === $want;
+			&& LocalStreams::contents( $path, strlen( $want ) + 1 ) === $want;
 	}
 
 	/**
@@ -98,23 +103,19 @@ final class UploadIni {
 		if ( ! $path || is_link( $path ) || file_exists( $path ) ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation must fail if a host or another plugin already owns the INI.
-		$handle = @fopen( $path, 'xb' );
+		$handle = LocalStreams::open( $path, 'xb' );
 		if ( ! $handle ) {
 			return false;
 		}
 		$data = self::contents( $record );
 		$stat = fstat( $handle );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Set private permissions before writing through the exclusive handle. Never reopen or overwrite an existing INI.
-		$ok = @chmod( $path, 0600 ) && @fwrite( $handle, $data ) === strlen( $data ) && fflush( $handle );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive INI handle before checking the saved bytes.
-		fclose( $handle );
+		$ok   = LocalStreams::permissions( $path, 0600 ) && LocalStreams::write( $handle, $data ) === strlen( $data ) && NativeProbe::attempt( static fn() => fflush( $handle ) );
+		LocalStreams::close( $handle );
 		if ( ! $ok ) {
 			clearstatcache( true, $path );
-			$now = @lstat( $path );
+			$now = NativeProbe::attempt( static fn() => lstat( $path ) );
 			if ( $stat && $now && $stat['ino'] === $now['ino'] && $stat['dev'] === $now['dev'] ) {
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove only our incomplete file after matching its device and inode. A filtered deletion path could target another file.
-				@unlink( $path );
+				LocalStreams::remove( $path );
 			}
 			return false;
 		}
@@ -135,8 +136,7 @@ final class UploadIni {
 		if ( ! file_exists( $path ) && ! is_link( $path ) ) {
 			return is_readable( dirname( $path ) );
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Only remove the exact owned INI after checking the marker, contents and file identity. Do not allow deletion filters to redirect it.
-		return self::matches( $record ) && @unlink( $path );
+		return self::matches( $record ) && LocalStreams::remove( $path );
 	}
 
 	/** Detect before writing. A compatible SAPI is only a candidate, never proof. */
@@ -154,8 +154,17 @@ final class UploadIni {
 		// Parent settings can differ from wp-admin. Do not mask an inherited firewall.
 		foreach ( array( realpath( ABSPATH ), dirname( __DIR__, 4 ) ) as $dir ) {
 			$file = $dir . '/' . $name;
-			if ( is_link( $file ) || ( file_exists( $file ) && ( ! is_file( $file ) || filesize( $file ) > 65536
-				|| false === ( $data = @file_get_contents( $file, false, null, 0, 65537 ) ) || false !== stripos( $data, 'auto_prepend_file' ) ) ) ) {
+			if ( is_link( $file ) ) {
+				return false;
+			}
+			if ( ! file_exists( $file ) ) {
+				continue;
+			}
+			if ( ! is_file( $file ) || filesize( $file ) > 65536 ) {
+				return false;
+			}
+			$data = LocalStreams::contents( $file, 65537 );
+			if ( false === $data || strlen( $data ) > 65536 || false !== stripos( $data, 'auto_prepend_file' ) ) {
 				return false;
 			}
 		}

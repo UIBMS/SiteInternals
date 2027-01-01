@@ -7,6 +7,9 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 use UIBMS\WPInternals\Support\ContentLayout;
 
 require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
@@ -14,6 +17,8 @@ require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 require_once __DIR__ . '/class-policy.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
@@ -98,37 +103,29 @@ final class ServerRules {
 		clearstatcache( true, $path );
 		// A missing, restricted, replaced or nonregular path is not a valid
 		// configuration snapshot. Keep absolute paths out of PHP warnings.
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
-		$before = @lstat( $path );
+		$before = NativeProbe::attempt( static fn() => lstat( $path ) );
 		if ( ! is_array( $before ) || 0100000 !== ( $before['mode'] & 0170000 ) ||
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-			$before['size'] < 0 || $before['size'] > self::MAX || @realpath( $path ) !== $path ) {
+			$before['size'] < 0 || $before['size'] > self::MAX || NativeProbe::attempt( static fn() => realpath( $path ) ) !== $path ) {
 			return null;
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded descriptor read verifies file identity; WP_Filesystem cannot provide this contract. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$handle = @fopen( $path, 'rb' );
+		$handle = LocalStreams::open( $path, 'rb' );
 		if ( false === $handle ) {
 			return null;
 		}
 		try {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
-			if ( ! self::same_snapshot( $before, @fstat( $handle ) ) ) {
+			if ( ! self::same_snapshot( $before, NativeProbe::attempt( static fn() => fstat( $handle ) ) ) ) {
 				return null;
 			}
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native descriptor read with length/shape verification; read errors do not expose host paths.
-			$raw = @stream_get_contents( $handle, self::MAX + 1 );
+			$raw = NativeProbe::attempt( static fn() => stream_get_contents( $handle, self::MAX + 1 ) );
 			clearstatcache( true, $path );
 			if ( ! is_string( $raw ) || strlen( $raw ) !== $before['size'] || strpos( $raw, "\0" ) !== false ||
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
-				! self::same_snapshot( $before, @fstat( $handle ) ) ||
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths. Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-				! self::same_snapshot( $before, @lstat( $path ) ) || @realpath( $path ) !== $path ) {
+				! self::same_snapshot( $before, NativeProbe::attempt( static fn() => fstat( $handle ) ) ) ||
+				! self::same_snapshot( $before, NativeProbe::attempt( static fn() => lstat( $path ) ) ) || NativeProbe::attempt( static fn() => realpath( $path ) ) !== $path ) {
 				return null;
 			}
 			return $raw;
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close only the verified configuration descriptor. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-			@fclose( $handle );
+			LocalStreams::close( $handle );
 		}
 	}
 	/**
@@ -562,40 +559,34 @@ final class ServerRules {
 			return false;
 		}
 		$temp = dirname( $path ) . '/.htaccess.wpi-' . bin2hex( random_bytes( 16 ) );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive creation of a random same-directory temporary file; WP_Filesystem::put_contents opens for truncation and cannot reserve a new path exclusively. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$fp = @fopen( $temp, 'xb' );
+		$fp   = LocalStreams::open( $temp, 'xb' );
 		if ( false === $fp ) {
 			return false;
 		}
 		self::$temps[] = $temp;
 		$ok            = false;
 		try {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- Make the exclusively opened temporary file private before writing any host configuration; do not chmod the host file. Set the required permissions on the verified temporary rule file; failure aborts the guarded operation without exposing paths.
-			if ( ! @chmod( $temp, 0600 ) || fileowner( $temp ) !== $owner || filegroup( $temp ) !== $group ) {
+			if ( ! LocalStreams::permissions( $temp, 0600 ) || fileowner( $temp ) !== $owner || filegroup( $temp ) !== $group ) {
 				return false;
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write only to the same exclusively opened descriptor and require complete byte count and flush before replacement.
-			if ( fwrite( $fp, $after ) !== strlen( $after ) || ! fflush( $fp ) ) {
+			if ( LocalStreams::write( $fp, $after ) !== strlen( $after ) || ! NativeProbe::attempt( static fn() => fflush( $fp ) ) ) {
 				return false;
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive, flushed local stream before atomic replacement.
-			fclose( $fp );
+			if ( ! LocalStreams::close( $fp ) ) {
+				return false;
+			}
 			$fp = null;
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- Restore the exact existing host file mode on the new temporary file only, immediately before atomic replacement. Set the required permissions on the verified temporary rule file; failure aborts the guarded operation without exposing paths.
-			if ( self::read( $path ) !== $before || ! @chmod( $temp, $mode & 0777 ) ) {
+			if ( self::read( $path ) !== $before || ! LocalStreams::permissions( $temp, $mode & 0777 ) ) {
 				return false;
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- Same-directory atomic replacement is required; WP_Filesystem_Direct::move(overwrite=true) deletes the original first and can fall back to copy. Atomic replacement of the verified server-rule file; boolean failure is checked and recovery remains in effect without exposing paths.
-			$ok = @rename( $temp, $path );
+			$ok = LocalStreams::replace( $temp, $path );
 			return $ok && self::read( $path ) === $after;
 		} finally {
 			if ( is_resource( $fp ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive stream even on failure.
-				fclose( $fp );
+				LocalStreams::close( $fp );
 			}
 			if ( ! $ok && is_file( $temp ) && ! is_link( $temp ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Clean only our exact temporary file; wp_delete_file applies a filter that can redirect the deletion to another path. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
-				@unlink( $temp );
+				LocalStreams::remove( $temp );
 			}
 		}
 	}
@@ -647,16 +638,13 @@ final class ServerRules {
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || file_exists( $file ) || is_link( $file ) ) {
 			return false;
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Disposable site-route probe must exclusively create a previously nonexistent file, never overwrite a site asset. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$fp = @fopen( $file, 'xb' );
+		$fp = LocalStreams::open( $file, 'xb' );
 		if ( false === $fp ) {
 			return false;
 		}
 		self::$temps[] = $file;
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- Explicit, bounded, inert disposable probe at the exact public server route being verified; never user data, core files or persistent storage.
-		$ok = fwrite( $fp, $body ) === strlen( $body );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same exclusive probe stream before HTTP verification.
-		fclose( $fp );
+		$ok            = LocalStreams::write( $fp, $body ) === strlen( $body );
+		LocalStreams::close( $fp );
 		return $ok;
 	}
 	/**
@@ -668,11 +656,9 @@ final class ServerRules {
 				continue;
 			}
 			if ( is_file( $p ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Delete only the exact disposable file created by this request, without a path-changing deletion filter. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
-				@unlink( $p );
+				LocalStreams::remove( $p );
 			} elseif ( is_dir( $p ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only our empty probe directory; never recursive deletion. Remove only the verified owned empty directory; failure follows the existing cleanup/recovery policy without exposing host paths.
-				@rmdir( $p );
+				LocalStreams::remove_directory( $p );
 			}
 		}
 		self::$temps = array();
@@ -743,8 +729,7 @@ final class ServerRules {
 			if ( in_array( ServerDetection::current(), array( 'nginx', 'litespeed', 'openlitespeed' ), true ) && UploadIni::stage() ) {
 				$dir  = Policy::source( 'uploads' ) . '/wpi-probe-' . bin2hex( random_bytes( 12 ) );
 				$path = realpath( ABSPATH ) . '/' . $dir;
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- A fresh probe directory must fail on collision. wp_mkdir_p also succeeds for pre-existing directories.
-				if ( @mkdir( $path, 0755 ) ) {
+				if ( LocalStreams::create_directory( $path, 0755 ) ) {
 					self::$temps[] = $path;
 					$child         = $dir . '/' . bin2hex( random_bytes( 12 ) ) . '.php';
 					if ( self::write_probe( $child, $plan['body'] ) ) {
@@ -1026,8 +1011,7 @@ final class ServerRules {
 		} elseif ( 'directory_listing' === $id ) {
 			$dir  = 'wpi-probe-' . $token;
 			$path = realpath( ABSPATH ) . '/' . $dir;
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive unique probe directory: wp_mkdir_p returns success for an existing directory, which must not be claimed for cleanup. Create the guarded private/owned directory; failure is checked against the required directory state without exposing paths.
-			if ( ! @mkdir( $path, 0755 ) ) {
+			if ( ! LocalStreams::create_directory( $path, 0755 ) ) {
 				return null;
 			}
 			self::$temps[] = $path;
@@ -1106,22 +1090,20 @@ final class ServerRules {
 				// disposable backup must be public, denied, then public again.
 				self::$preview = '';
 				$file          = realpath( ABSPATH ) . '/' . explode( '?', $plan['test'] )[0];
-				$stat          = @lstat( $file );
+				$stat          = NativeProbe::attempt( static fn() => lstat( $file ) );
 				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
 					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
 					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Test local owner-only access on the verified disposable sample, independent of the WordPress filesystem transport.
-					|| ! @chmod( $file, 0600 ) ) {
+					|| ! LocalStreams::permissions( $file, 0600 ) ) {
 					return 'nginx_backup_served';
 				}
 				$denied = self::request( $plan['test'] . '&phase=private' );
 				clearstatcache( true, $file );
-				$now = @lstat( $file );
+				$now = NativeProbe::attempt( static fn() => lstat( $file ) );
 				if ( ! $now || $now['ino'] !== $stat['ino'] || $now['dev'] !== $stat['dev']
 					|| 1 !== $now['nlink'] || 0100600 !== $now['mode'] || ! self::verified_denial( $denied, $plan )
 					|| ! self::good( self::request( $plan['control'] . '&phase=private' ), $plan['body'] )
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore the verified local probe mode for the final public control request.
-					|| self::read( $file ) !== $plan['body'] || ! @chmod( $file, $stat['mode'] & 0777 )
+					|| self::read( $file ) !== $plan['body'] || ! LocalStreams::permissions( $file, $stat['mode'] & 0777 )
 					|| ! self::good( self::request( $plan['test'] . '&phase=restored' ), $plan['body'] ) ) {
 					return 'nginx_backup_served';
 				}

@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+
+require_once __DIR__ . '/class-localstreams.php';
 require_once __DIR__ . '/class-coreintegrityscan.php';
 require_once __DIR__ . '/class-localfilesystem.php';
 
@@ -236,8 +238,7 @@ final class CoreFilesystemSurvey {
 		if ( realpath( $path ) !== $path || ! is_readable( $path ) || self::location( $root, $relative ) !== $path || ! self::same( $before, self::stat( $path ) ) ) {
 			return array( null, 0 );
 		}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$h = @fopen( $path, 'rb' );
+		$h = LocalStreams::open( $path, 'rb' );
 		if ( ! $h ) {
 			return array( null, 0 );
 		}
@@ -256,8 +257,7 @@ final class CoreFilesystemSurvey {
 			}
 			return array( $hash, $bytes );
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
-			fclose( $h );
+			LocalStreams::close( $h );
 		}
 	}
 	/**
@@ -303,8 +303,7 @@ final class CoreFilesystemSurvey {
 		if ( realpath( $path ) !== $path || ! is_readable( $path ) || self::location( $root, $relative ) !== $path || ! self::same( $before, self::stat( $path ) ) ) {
 			$w['large'] = null;
 			return null;}
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded descriptor reads are needed to verify the same file before and after each hash slice; whole-file reads could exceed the scan's memory budget. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$h = @fopen( $path, 'rb' );
+		$h = LocalStreams::open( $path, 'rb' );
 		if ( ! $h ) {
 			$w['large'] = null;
 			return null;}
@@ -330,8 +329,7 @@ final class CoreFilesystemSurvey {
 			$w['large'] = null;
 			return 'seg1:' . hash( 'sha256', 'WPDI02:SEG1:' . $size . ':' . implode( '', $pending['hashes'] ) );
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
-			fclose( $h );
+			LocalStreams::close( $h );
 		}
 	}
 	/**

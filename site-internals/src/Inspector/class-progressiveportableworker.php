@@ -7,9 +7,14 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 require_once __DIR__ . '/interface-inspectionworker.php';
 require_once __DIR__ . '/class-nativestandards.php';
 require_once __DIR__ . '/class-qualityscore.php';
@@ -178,9 +183,8 @@ final class ProgressivePortableWorker {
 	 * @return bool
 	 */
 	private function directory( array $target, array &$e, array &$job, ProgressiveWorkStore $store ): bool {
-		$p = self::path( $target, $e['path'] );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native directory iteration uses the returned handle only on success; restricted directory warnings must not expose paths.
-		$dir = @opendir( $p );
+		$p   = self::path( $target, $e['path'] );
+		$dir = NativeProbe::attempt( static fn() => opendir( $p ) );
 		self::need( is_resource( $dir ), 'unsupported' );
 		$entries = array();
 		$old     = $e['offset'];
@@ -379,8 +383,7 @@ final class ProgressivePortableWorker {
 		$p  = self::path( $target, $e['path'] );
 		$st = FS::stat( $p );
 		self::need( null !== $st && FS::kind( $st ) === 'file' && 1 === $st['nlink'] && self::meta( $st ) === $e['meta'], 'stale' );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- A native local stream is required to verify the opened inode and enforce exclusive creation or a bounded read. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$handle = @fopen( $p, 'rb' );
+		$handle = LocalStreams::open( $p, 'rb' );
 		self::need( is_resource( $handle ), 'unsupported' );
 		try {
 			$start = fstat( $handle );
@@ -389,16 +392,14 @@ final class ProgressivePortableWorker {
 			$data     = '';
 			$data_len = 0;
 			while ( $data_len < $size ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads.
-				$x = fread( $handle, min( self::READ_CHUNK_BYTES, $size - $data_len ) );
+				$x = LocalStreams::read( $handle, min( self::READ_CHUNK_BYTES, $size - $data_len ) );
 				self::need( is_string( $x ) && '' !== $x, 'stale' );
 				$data    .= $x;
 				$data_len = strlen( $data );}
 			$end = fstat( $handle );
 			self::need( is_array( $end ) && self::meta( $end ) === $e['meta'], 'stale' );
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor; WP_Filesystem does not expose stream handles.
-			fclose( $handle );}
+			LocalStreams::close( $handle );}
 		$s = FS::stat( $p );
 		self::need( self::canonical( $p ) && null !== $s && self::meta( $s ) === $e['meta'], 'stale' );
 		return $data;
@@ -415,8 +416,7 @@ final class ProgressivePortableWorker {
 		$path = self::path( $target, $entry['path'] );
 		$stat = FS::stat( $path );
 		self::need( null !== $stat && 'file' === FS::kind( $stat ) && 1 === $stat['nlink'] && self::meta( $stat ) === $entry['meta'], 'stale' );
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Native descriptor identity and bounded reads are required. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-		$handle = @fopen( $path, 'rb' );
+		$handle = LocalStreams::open( $path, 'rb' );
 		self::need( is_resource( $handle ), 'unsupported' );
 		try {
 			$start = fstat( $handle );
@@ -424,8 +424,7 @@ final class ProgressivePortableWorker {
 			$context   = hash_init( 'sha256' );
 			$remaining = $entry['meta']['size'];
 			while ( $remaining > 0 ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Hash verified source chunks without loading the complete source.
-				$part = fread( $handle, min( self::READ_CHUNK_BYTES, $remaining ) );
+				$part = LocalStreams::read( $handle, min( self::READ_CHUNK_BYTES, $remaining ) );
 				self::need( is_string( $part ) && '' !== $part, 'stale' );
 				hash_update( $context, $part );
 				$remaining -= strlen( $part );
@@ -434,8 +433,7 @@ final class ProgressivePortableWorker {
 			self::need( is_array( $end ) && self::meta( $end ) === $entry['meta'], 'stale' );
 			$digest = hash_final( $context );
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native descriptor.
-			fclose( $handle );
+			LocalStreams::close( $handle );
 		}
 		$stat = FS::stat( $path );
 		self::need( self::canonical( $path ) && null !== $stat && self::meta( $stat ) === $entry['meta'], 'stale' );
@@ -660,8 +658,7 @@ final class ProgressivePortableWorker {
 		}
 		// Re-enumerate directory names in bounded slices as well as checking metadata;
 		// catches same-second additions/removals that coarse stat timestamps may miss.
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native directory iteration uses the returned handle only on success; restricted directory warnings must not expose paths.
-		$dir = @opendir( $p );
+		$dir = NativeProbe::attempt( static fn() => opendir( $p ) );
 		self::need( is_resource( $dir ), 'unsupported' );
 		$done   = false;
 		$digest = $e['verify_digest'] ?? hash( 'sha256', 'directory' );

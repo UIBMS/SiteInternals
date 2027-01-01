@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+
+require_once __DIR__ . '/class-nativeprobe.php';
 require_once __DIR__ . '/engine.php';
 
 /** Fixed synthetic native operations; no arbitrary invocation or rendering. */
@@ -255,8 +257,7 @@ final class CoreFunctionCheck implements Check {
 			return $this->result( 'not_verified', 'function_test_fixture_unverified', array(), $start );
 		}
 		// Keep a failed stat distinct from a genuinely small fixture.
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded file-size probe; false is treated as unavailable, and a denied path must not enter PHP output.
-		$bytes = @filesize( $file );
+		$bytes = NativeProbe::attempt( static fn() => filesize( $file ) );
 		if ( ! is_int( $bytes ) || $bytes < 1 || $bytes > 4096 ) {
 			return $this->result( 'not_verified', 'function_test_fixture_unverified', array(), $start );
 		}

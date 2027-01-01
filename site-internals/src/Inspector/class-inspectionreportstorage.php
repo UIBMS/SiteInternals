@@ -7,9 +7,13 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-nativeprobe.php';
 require_once __DIR__ . '/class-inspectionfindingfiles.php';
 
 /** Fixed server-derived candidates; never accept a browser-supplied path. */
@@ -30,8 +34,7 @@ final class InspectionReportStorage {
 			if ( '' === $path ) {
 				continue;
 			}
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-			$real = @realpath( $path );
+			$real = NativeProbe::attempt( static fn() => realpath( $path ) );
 			if ( ! is_string( $real ) || ! is_dir( $real ) ) {
 				throw new InspectionReportFailure( 'storage_report_path' );
 			}
@@ -54,8 +57,7 @@ final class InspectionReportStorage {
 		if ( '' === $path ) {
 			return null;
 		}
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-		$real = @realpath( $path );
+		$real = NativeProbe::attempt( static fn() => realpath( $path ) );
 		if ( ! is_string( $real ) || ! is_dir( $real ) ) {
 			return null;
 		}

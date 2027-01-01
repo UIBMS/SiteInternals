@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+
+require_once __DIR__ . '/class-nativeprobe.php';
 require_once __DIR__ . '/engine.php';
 require_once __DIR__ . '/class-coreaudit.php';
 
@@ -194,12 +196,14 @@ final class CoreSecurityAudit {
 			return null;
 		}
 		try {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets. Exact WordPress capability option representation requires native decoding with allowed_classes false, max_depth 4 and strict primitive-map/canonical verification.
-			$value = @unserialize(
-				$raw,
-				array(
-					'allowed_classes' => false,
-					'max_depth'       => 4,
+			$value = NativeProbe::attempt(
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets. Exact WordPress capability option representation requires native decoding with allowed_classes false, max_depth 4 and strict primitive-map/canonical verification.
+				static fn() => unserialize(
+					$raw,
+					array(
+						'allowed_classes' => false,
+						'max_depth'       => 4,
+					)
 				)
 			);} catch ( \Throwable $e ) {
 			return null;}
@@ -416,8 +420,7 @@ final class CoreSecurityAudit {
 		$e['security_config_symlink']  = false;
 		foreach ( CoreConfig::config_candidates() as $path ) {
 			clearstatcache( true, $path );
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
-			$st = @lstat( $path );
+			$st = NativeProbe::attempt( static fn() => lstat( $path ) );
 			if ( ! is_array( $st ) ) {
 				continue;
 			}

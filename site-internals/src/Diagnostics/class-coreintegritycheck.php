@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-localstreams.php';
+
 /** Explicit opt-in sample against the official, version/locale-specific manifest. */
 final class CoreIntegrityCheck implements Check {
 
@@ -122,8 +124,7 @@ final class CoreIntegrityCheck implements Check {
 				++$unavailable;
 				continue;
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- The integrity check needs a bounded stream and metadata from the opened descriptor; WP_Filesystem::get_contents() would buffer the whole file. Open the verified native path/descriptor; failure is handled by the existing restricted/unavailable path, not emitted as a host-path warning.
-			$handle = @fopen( $resolved, 'rb' );
+			$handle = LocalStreams::open( $resolved, 'rb' );
 			if ( ! $handle ) {
 				++$unavailable;
 				continue;
@@ -149,8 +150,7 @@ final class CoreIntegrityCheck implements Check {
 					++$mismatch;
 				}
 			} finally {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the same bounded read stream deterministically.
-				fclose( $handle );
+				LocalStreams::close( $handle );
 			}
 		}
 		$evidence = array(

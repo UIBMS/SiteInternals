@@ -10,6 +10,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
+require_once __DIR__ . '/class-localstreams.php';
+
 require_once __DIR__ . '/class-nativeprobe.php';
 
 /** INF-002: independent read-only, bounded single-instance service adapters.
@@ -499,8 +501,7 @@ final class CacheServices {
 	private static function write( $stream, string $wire, float $deadline ): void {
 		for ( $offset = 0, $size = strlen( $wire );$offset < $size; ) {
 			self::remaining( $stream, $deadline );
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes a bounded protocol frame to a network socket; WP_Filesystem is not a socket API.
-			$n = fwrite( $stream, substr( $wire, $offset ) );
+			$n = LocalStreams::write( $stream, substr( $wire, $offset ) );
 			if ( ! is_int( $n ) || $n <= 0 ) {
 				throw new \RuntimeException( 'write' );
 			}
@@ -539,8 +540,7 @@ final class CacheServices {
 		$buf_len = 0;
 		while ( $buf_len < $size ) {
 			self::remaining( $stream, $deadline );
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads at most 4 KiB from a network socket; WP_Filesystem is not a socket API.
-			$part = fread( $stream, min( 4096, $size - $buf_len ) );
+			$part = LocalStreams::read( $stream, min( 4096, $size - $buf_len ) );
 			if ( ! is_string( $part ) || '' === $part ) {
 				$meta = stream_get_meta_data( $stream );
 				throw new \RuntimeException( ! empty( $meta['timed_out'] ) ? 'timeout' : 'reply' );
@@ -808,8 +808,7 @@ final class CacheServices {
 			$result['reason'] = in_array( $code, array( 'denied', 'unsupported', 'rejected', 'timeout', 'oversized' ), true ) ? $code : 'reply';
 		} finally {
 			if ( is_resource( $stream ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes a network socket; WP_Filesystem is not a socket API.
-				fclose( $stream );
+				LocalStreams::close( $stream );
 			}
 		}
 		return $result;

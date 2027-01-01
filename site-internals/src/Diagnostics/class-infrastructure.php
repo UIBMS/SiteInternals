@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+
+require_once __DIR__ . '/class-localstreams.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -40,13 +42,12 @@ final class Infrastructure {
 	 * @return string|null
 	 */
 	private static function read( string $path ): ?string {
-		if ( ! function_exists( 'file_get_contents' ) ) {
+		if ( ! function_exists( 'fopen' ) || ! function_exists( 'stream_get_contents' ) ) {
 			return null;
 		}
 		try {
 			// Callers supply fixed OS paths or a validated current-cgroup path only.
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded local OS pseudo-file read; WP_Filesystem cannot enforce the byte cap and these are not WordPress content paths. Bounded OS-file read with explicit length and false-result handling; host permission failures must not disclose paths.
-			$s = @file_get_contents( $path, false, null, 0, self::MAX_READ + 1 );
+			$s = LocalStreams::contents( $path, self::MAX_READ + 1 );
 			return is_string( $s ) && strlen( $s ) <= self::MAX_READ ? $s : null;
 		} catch ( \Throwable $e ) {
 			return null; }
@@ -176,13 +177,11 @@ final class Infrastructure {
 				return null;
 			}
 		}
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-		$root = @realpath( $root_path );
+		$root = NativeProbe::attempt( static fn() => realpath( $root_path ) );
 		if ( false === $root ) {
 			return null;
 		}
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-		$dir = @realpath( $root . $m[1] );
+		$dir = NativeProbe::attempt( static fn() => realpath( $root . $m[1] ) );
 		// Reject symlink aliases as well as paths outside the mount. The
 		// validated membership length also bounds the ancestor traversal.
 		if ( false === $dir || ( $dir !== $root && strpos( $dir, $root . '/' ) !== 0 ) ||
@@ -202,8 +201,7 @@ final class Infrastructure {
 	private static function cgroup_read( string $dir, string $file ): ?string {
 		$path = $dir . '/' . $file;
 		try {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths. Native filesystem type probe can fail on restricted paths; the boolean result is used without exposing the filesystem layout.
-			return @realpath( $path ) === $path && @is_file( $path ) ? self::read( $path ) : null;
+			return NativeProbe::attempt( static fn() => realpath( $path ) ) === $path && NativeProbe::attempt( static fn() => is_file( $path ) ) ? self::read( $path ) : null;
 		} catch ( \Throwable $e ) {
 			return null;
 		}
@@ -383,8 +381,7 @@ final class Infrastructure {
 		$out['opcache'] = self::enabled( function_exists( 'ini_get' ) ? ini_get( 'opcache.enable' ) : false );
 		if ( function_exists( 'opcache_get_status' ) ) {
 			try {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Optional native OPcache status can be restricted or disabled; false is handled without exposing server internals.
-				$status = @opcache_get_status( false ); // Never request cached-script paths.
+				$status = NativeProbe::attempt( static fn() => opcache_get_status( false ) ); // Never request cached-script paths.
 				if ( is_array( $status ) && isset( $status['opcache_enabled'] ) ) {
 					$out['opcache'] = (bool) $status['opcache_enabled'];
 					$out            = array_replace( $out, self::opcache_measurements( $status ) );
@@ -404,8 +401,7 @@ final class Infrastructure {
 	private static function cache( bool $local_only = false ): array {
 		$out = array(
 			'external'           => function_exists( 'wp_using_ext_object_cache' ) ? wp_using_ext_object_cache() : null,
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native filesystem type probe can fail on restricted paths; the boolean result is used without exposing the filesystem layout.
-			'dropin'             => defined( 'WP_CONTENT_DIR' ) && function_exists( 'is_file' ) && @is_file( WP_CONTENT_DIR . '/object-cache.php' ),
+			'dropin'             => defined( 'WP_CONTENT_DIR' ) && function_exists( 'is_file' ) && NativeProbe::attempt( static fn() => is_file( WP_CONTENT_DIR . '/object-cache.php' ) ),
 			'redis'              => extension_loaded( 'redis' ),
 			'memcached'          => extension_loaded( 'memcached' ),
 			'memcache'           => extension_loaded( 'memcache' ),
@@ -425,10 +421,8 @@ final class Infrastructure {
 		// Limited metadata only: no cache keys or values.
 		if ( function_exists( 'apcu_sma_info' ) && function_exists( 'apcu_cache_info' ) ) {
 			try {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Optional APCu memory metrics may be unavailable on this SAPI; non-array results are handled without emitting host diagnostics.
-				$m = @apcu_sma_info( true );
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Optional APCu cache metrics may be unavailable on this SAPI; non-array results are handled without emitting host diagnostics.
-				$c = @apcu_cache_info( true );
+				$m = NativeProbe::attempt( static fn() => apcu_sma_info( true ) );
+				$c = NativeProbe::attempt( static fn() => apcu_cache_info( true ) );
 				if ( is_array( $m ) ) {
 					$n    = self::number( $m['num_seg'] ?? null );
 					$size = self::number( $m['seg_size'] ?? null );
@@ -668,8 +662,7 @@ final class Infrastructure {
 			return $out; }
 		if ( function_exists( 'sys_getloadavg' ) ) {
 			try {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Optional operating-system load probe; unavailable metrics remain unknown, not PHP warning output.
-				$load = @sys_getloadavg();
+				$load = NativeProbe::attempt( static fn() => sys_getloadavg() );
 				if ( is_array( $load ) && count( $load ) === 3 && ! in_array( null, array_map( array( self::class, 'number' ), $load ), true ) ) {
 					$out['load'] = $load;
 				}
@@ -678,10 +671,8 @@ final class Infrastructure {
 		}
 		if ( function_exists( 'disk_total_space' ) && function_exists( 'disk_free_space' ) ) {
 			try {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native filesystem capacity observation can fail under host restrictions; numeric validation retains unknown rather than exposing paths.
-				$total = self::number( @disk_total_space( ABSPATH ) );
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native filesystem capacity observation can fail under host restrictions; numeric validation retains unknown rather than exposing paths.
-				$free = self::number( @disk_free_space( ABSPATH ) );
+				$total = self::number( NativeProbe::attempt( static fn() => disk_total_space( ABSPATH ) ) );
+				$free  = self::number( NativeProbe::attempt( static fn() => disk_free_space( ABSPATH ) ) );
 				if ( null !== $total && null !== $free && $total > 0 && $free <= $total ) {
 					// This is capacity minus bytes reported available, NOT account usage or allocated blocks.
 					$out['disk'] = self::metric( 'WordPress filesystem', 'PHP disk_total_space / disk_free_space', $total - $free, $total, self::percent( $total - $free, $total ) );
@@ -716,30 +707,26 @@ final class Infrastructure {
 	 * @return array
 	 */
 	public static function survey_roots( array $roots, string $base, int $max_entries = self::MAX_ENTRIES, float $seconds = self::SURVEY_SECONDS ): array {
-		$result = array(
+		$result   = array(
 			'entries'    => 0,
 			'files'      => 0,
 			'categories' => array(),
 			'partial'    => false,
 		);
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-		$base     = @realpath( $base );
+		$base     = NativeProbe::attempt( static fn() => realpath( $base ) );
 		$deadline = microtime( true ) + $seconds;
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native device identity verification; unavailable metadata is handled without exposing the underlying path.
-		$device = false !== $base ? @stat( $base ) : false;
-		$seen   = array();
+		$device   = false !== $base ? NativeProbe::attempt( static fn() => stat( $base ) ) : false;
+		$seen     = array();
 		foreach ( $roots as $key => $path ) {
 			$row = array(
 				'bytes' => 0,
 				'files' => 0,
 				'state' => 'not_measured',
 			);
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native symlink probe is required for path safety; rejected or unavailable paths must not emit host warnings.
-			if ( false === $base || ! is_string( $path ) || '' === $path || @is_link( $path ) ) {
+			if ( false === $base || ! is_string( $path ) || '' === $path || NativeProbe::attempt( static fn() => is_link( $path ) ) ) {
 				$result['categories'][ $key ] = $row;
 				continue; }
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-			$root = @realpath( $path );
+			$root = NativeProbe::attempt( static fn() => realpath( $path ) );
 			if ( false === $root || rtrim( $path, DIRECTORY_SEPARATOR ) !== $root || strpos( $root, $base . DIRECTORY_SEPARATOR ) !== 0 || ! $device ) {
 				$result['categories'][ $key ] = $row;
 				continue; }
@@ -767,8 +754,7 @@ final class Infrastructure {
 					break; }
 				$current = array_pop( $stack );
 				++$result['entries'];
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
-				$st = @lstat( $current );
+				$st = NativeProbe::attempt( static fn() => lstat( $current ) );
 				if ( ! $st ) {
 					$row['state'] = 'partial';
 					continue; }
@@ -785,12 +771,10 @@ final class Infrastructure {
 					$row['state'] = 'partial';
 					continue; }
 				// Lazy, bounded directory enumeration: don't materialize arbitrary directory listings.
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Canonical path and symlink verification relies on native resolution; false/restricted resolution is handled without exposing host paths.
-				if ( @realpath( $current ) !== $current ) {
+				if ( NativeProbe::attempt( static fn() => realpath( $current ) ) !== $current ) {
 					$row['state'] = 'partial';
 					continue; }
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded native directory iteration uses the returned handle only on success; restricted directory warnings must not expose paths.
-				$h = @opendir( $current );
+				$h = NativeProbe::attempt( static fn() => opendir( $current ) );
 				if ( ! $h ) {
 					$row['state'] = 'partial';
 					continue; }

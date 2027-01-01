@@ -10,6 +10,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/class-nativeprobe.php';
 require_once __DIR__ . '/class-localfilesystem.php';
 
 use UIBMS\WPInternals\Diagnostics\LocalFilesystem as FS;
@@ -250,8 +252,7 @@ final class ComponentInventory {
 		$matches = 0;
 		foreach ( self::roots( 'plugin' ) as $root ) {
 			// Missing roots are not matches; a present but unsafe candidate is not verified.
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
-			if ( @lstat( $root . '/' . $id ) === false ) {
+			if ( NativeProbe::attempt( static fn() => lstat( $root . '/' . $id ) ) === false ) {
 				continue;
 			}
 			$fresh = $this->header( $root, $id, 'plugin' );
