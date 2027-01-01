@@ -568,6 +568,7 @@
             }
         }
         if(root.dataset.wpiView==='database')window.wpiInitDatabasePage?.();
+        if(root.dataset.wpiView==='findings')window.wpiInitFindingsPage?.();
         if(root.dataset.wpiView==='plugins'){
             for(const image of root.querySelectorAll('.wpi-plugin-logo img'))if(image.complete&&!image.naturalWidth)image.hidden=true;
         }

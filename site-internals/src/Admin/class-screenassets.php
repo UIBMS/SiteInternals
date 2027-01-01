@@ -79,8 +79,10 @@ final class ScreenAssets {
 		wp_enqueue_style( 'site-internals-documentation', plugins_url( 'assets/css/documentation.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
 		// About can be entered through AJAX from any Site Internals screen.
 		wp_enqueue_style( 'site-internals-about', plugins_url( 'assets/css/about.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
+		wp_enqueue_style( 'wp-internals-findings-redesign', plugins_url( 'assets/css/findings-redesign.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
 		wp_enqueue_script( 'site-internals-about', plugins_url( 'assets/js/about.js', $plugin_file ), array(), Menu::VERSION, true );
 		wp_enqueue_script( 'wp-internals-navigation', plugins_url( 'assets/js/navigation.js', $plugin_file ), array(), Menu::VERSION, true );
+		wp_enqueue_script( 'wp-internals-findings-page', plugins_url( 'assets/js/findings-page.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );
 		if ( 'health' === RequestInput::get( 'wpi_view' ) && 'available' === $available['health'] ) {
 			wp_enqueue_style( 'wp-internals-health', plugins_url( 'assets/css/health.css', $plugin_file ), array( 'wp-internals-admin' ), Menu::VERSION );
 			wp_enqueue_script( 'wp-internals-health', plugins_url( 'assets/js/health.js', $plugin_file ), array( 'wp-internals-navigation' ), Menu::VERSION, true );

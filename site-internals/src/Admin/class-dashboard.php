@@ -1405,13 +1405,14 @@ endif;
 
 					<?php
 				elseif ( 'findings' === $active && ( RequestInput::get( 'wpi_tab', '' ) ) === 'history' ) :
-					require_once __DIR__ . '/class-history.php';
-					History::render();
+					require_once __DIR__ . '/class-findingsredesignview.php';
+					FindingsRedesignView::render( $records, 'history' );
 					?>
 				<?php else : ?>
-					<div class="cluster" role="group" aria-label="<?php esc_html_e( 'Findings sections', 'site-internals' ); ?>"><span aria-current="page"><?php esc_html_e( 'Latest findings', 'site-internals' ); ?></span><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history' ) ); ?>"><?php esc_html_e( 'History & changes', 'site-internals' ); ?></a></div>
-					<section class="panel wpi-module-hero"><div class="wpi-module-intro"><span class="wpi-module-icon"><?php self::icon( 'findings' ); ?></span><div><h2><?php esc_html_e( 'Recorded findings', 'site-internals' ); ?></h2><p><?php esc_html_e( 'Review evidence from recent diagnostics, with technical details when you need them.', 'site-internals' ); ?></p></div></div><a class="wpi-text-action" href="<?php echo esc_url( self::link( 'overview' ) ); ?>"><?php esc_html_e( 'Explore diagnostics', 'site-internals' ); ?><?php self::icon( 'arrow' ); ?></a></section>
-					<?php self::findings( $records, __( 'Recent findings', 'site-internals' ), __( 'Choose a diagnostic area to collect your first findings.', 'site-internals' ) ); ?>
+					<?php
+					require_once __DIR__ . '/class-findingsredesignview.php';
+					FindingsRedesignView::render( $records, 'latest' );
+					?>
 				<?php endif; ?>
 				<?php
 				if ( in_array( $active, array( 'core', 'database' ), true ) ) :
