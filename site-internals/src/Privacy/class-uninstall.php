@@ -86,7 +86,6 @@ final class Uninstall {
 		$present = array();
 		foreach ( self::TABLES as $suffix => $fields ) {
 			$table = $db->prefix . $suffix;
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh exact schema presence check is necessary before native uninstall; do not cache DDL state.
 			$found = $db->get_var( $db->prepare( 'SHOW TABLES LIKE %s', $db->esc_like( $table ) ) );
 			if ( '' !== $db->last_error || ( null !== $found && $table !== $found ) ) {
 				return null;
@@ -94,7 +93,6 @@ final class Uninstall {
 			if ( null === $found ) {
 				continue;
 			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify the actual schema before removing only known plugin-owned tables.
 			$columns = $db->get_results( $db->prepare( 'SHOW COLUMNS FROM %i', $table ), ARRAY_A );
 			if ( '' !== $db->last_error || ! is_array( $columns ) || array_column( $columns, 'Field' ) !== $fields ) {
 				return null;
@@ -177,18 +175,7 @@ final class Uninstall {
 					return false;
 				}
 			}
-			foreach ( $tables as $suffix ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching -- Explicit native uninstall of this exact owned schema; WordPress offers no table-drop API. No user-derived identifiers or cacheable data query.
-				if ( false === $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $suffix ) ) || '' !== $wpdb->last_error ) {
-					return false;
-				}
-			}
-			// Native API removes this exact site-specific preference key for all users,
-			// without enumerating users or touching any other metadata.
-			delete_metadata( 'user', 0, $wpdb->prefix . 'wpi_infrastructure_preferences', '', true );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh exact key verification distinguishes no matching preferences from an unsuccessful native deletion.
-			$remaining = $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE meta_key = %s LIMIT 1', $wpdb->usermeta, $wpdb->prefix . 'wpi_infrastructure_preferences' ) );
-			if ( '' !== $wpdb->last_error || null !== $remaining ) {
+			if ( ! self::remove_storage( $wpdb, $tables ) ) {
 				return false;
 			}
 			delete_transient( 'uibms_wpi_login_counter_upgrade_pause' );
@@ -207,5 +194,27 @@ final class Uninstall {
 		} finally {
 			$wpdb->suppress_errors( $previous );
 		}
+	}
+
+	/**
+	 * Remove only the reverified site tables and confirm preference cleanup before deleting consent.
+	 *
+	 * @param object $db     Current WordPress database connection.
+	 * @param array  $tables Validated table suffixes.
+	 */
+	private static function remove_storage( $db, array $tables ): bool {
+		foreach ( $tables as $suffix ) {
+			if ( ! isset( self::TABLES[ $suffix ] ) || false === $db->query( $db->prepare( 'DROP TABLE IF EXISTS %i', $db->prefix . $suffix ) ) || '' !== $db->last_error ) {
+				return false;
+			}
+		}
+		// Native API removes this exact site-specific preference key for all users,
+		// without enumerating users or touching any other metadata.
+		delete_metadata( 'user', 0, $db->prefix . 'wpi_infrastructure_preferences', '', true );
+		$remaining = $db->get_var( $db->prepare( 'SELECT 1 FROM %i WHERE meta_key = %s LIMIT 1', $db->usermeta, $db->prefix . 'wpi_infrastructure_preferences' ) );
+		if ( '' !== $db->last_error || null !== $remaining ) {
+			return false;
+		}
+		return true;
 	}
 }

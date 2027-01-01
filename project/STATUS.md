@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.271 CMP-04 review build** · [Database changes and verification](handovers/CMP-0.0.271.md). Two writer reports remain. Live acceptance pending.
+
 **v0.0.270 CMP-01–03 review build** · [Changes, counts and remaining checks](handovers/CMP-0.0.270.md). Formatting and documentation categories clear. Seven request and login findings remain across four locations. Keep v0.0.268 as the accepted baseline.
 
 **v0.0.269 HAR storage review build** · [Implementation, local checks and open gates](handovers/HAR-0.0.269.md). Compare provisional quota readings with the hosting panel and resolve outstanding compliance findings before promotion.

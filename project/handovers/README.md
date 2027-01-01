@@ -6,6 +6,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-01 | CMP-04 | [v0.0.271 database review](CMP-0.0.271.md) |
 | 2027-01-01 | CMP-01–03 | [v0.0.270 local compliance review](CMP-0.0.270.md) |
 | 2027-01-01 | HAR-01, 02, 05, 09, 10 | [v0.0.269 storage review](HAR-0.0.269.md) |
 | 2027-01-01 | DBE-01 and DBE-02 | [v0.0.268 stable baseline](DBE-0.0.268.md) |

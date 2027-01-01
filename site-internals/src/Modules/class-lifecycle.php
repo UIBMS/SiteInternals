@@ -110,16 +110,14 @@ final class Lifecycle {
 		$site     = get_current_blog_id();
 		$name     = 'wpi-mod:' . substr( hash( 'sha256', DB_NAME . '|' . $wpdb->prefix ), 0, 56 );
 		$previous = $wpdb->suppress_errors( true );
-		$held     = false;
+		require_once dirname( __DIR__ ) . '/Support/class-connectionlock.php';
+		$lock = new \UIBMS\WPInternals\Support\ConnectionLock( $wpdb, $name );
 		try {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Site-scoped connection lock for explicit lifecycle operations.
-			$held = '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s,0)', $name ) );
-			if ( ! $held ) {
+			if ( ! $lock->acquire() ) {
 				return '' === $wpdb->last_error ? 'busy' : 'unavailable';
 			}
-			$owned = static function () use ( $wpdb, $name, $site ): bool {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Detect a reconnected database or switched site before writing lifecycle state.
-				return get_current_blog_id() === $site && '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT IS_USED_LOCK(%s)=CONNECTION_ID()', $name ) );
+			$owned = static function () use ( $lock, $site ): bool {
+				return get_current_blog_id() === $site && $lock->owned();
 			};
 			State::refresh();
 			return $work( $owned );
@@ -127,10 +125,7 @@ final class Lifecycle {
 			return 'unavailable';
 		} finally {
 			try {
-				if ( $held ) {
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the same connection lock.
-					$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
-				}
+				$lock->release();
 			} catch ( \Throwable $error ) {
 				// Connection teardown releases the lock if the database is unavailable.
 				unset( $error );

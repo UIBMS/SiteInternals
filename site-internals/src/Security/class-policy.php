@@ -519,22 +519,18 @@ final class Policy {
 		}
 		$name     = 'wpi_security_' . substr( hash( 'sha256', DB_NAME . '|' . $wpdb->prefix . '|' . $kind ), 0, 40 );
 		$previous = $wpdb->suppress_errors( true );
-		$held     = false;
+		require_once dirname( __DIR__ ) . '/Support/class-connectionlock.php';
+		$lock = new \UIBMS\WPInternals\Support\ConnectionLock( $wpdb, $name );
 		try {
 			// Fixed SQL, prepared lock name scoped to this site.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped nonblocking advisory lock; cached results would not acquire the lock.
-			$held = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s,0)', $name ) ) === '1';
-			if ( ! $held ) {
+			if ( ! $lock->acquire() ) {
 				return null;
 			}
 			return $work();
 		} catch ( \Throwable $error ) {
 			return null;} finally {
 			try {
-				if ( $held ) {
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the advisory lock on this same connection, never from cache.
-					$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
-				}
+				$lock->release();
 			} finally {
 				$wpdb->suppress_errors( $previous );
 			}
@@ -549,39 +545,7 @@ final class Policy {
 	 */
 	public static function fresh( string $key ) {
 		global $wpdb;
-		if ( ! in_array( $key, array( self::OPTION, self::ATTEMPTS ), true ) ) {
-			return null;
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh exact single-row read of one of two allowlisted plugin-owned options under the advisory lock; cached values caused stale autosave confirmation.
-		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s LIMIT 1", $key ) );
-		if ( '' !== $wpdb->last_error ) {
-			return null;
-		}
-		if ( null === $raw ) {
-			return array();
-		}
-		// Both allowlisted options are arrays owned by this plugin. Do not
-		// instantiate classes while confirming the raw database value.
-		if ( ! is_string( $raw ) || 0 !== strpos( $raw, 'a:' ) ) {
-			return null;
-		}
-		try {
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
-			$value = @unserialize(
-				$raw,
-				array(
-					'allowed_classes' => false,
-					'max_depth'       => 16,
-				)
-			);
-			if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {
-				return null;
-			}
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the exact canonical WordPress array representation; reject trailing or duplicate entries.
-			return serialize( $value ) === $raw ? $value : null;
-		} catch ( \Throwable $error ) {
-			return null;
-		}
+		return self::read_policy_row( $wpdb, $key );
 	}
 
 	/**
@@ -1006,5 +970,46 @@ final class Policy {
 			update_option( self::OPTION, self::blank(), true );
 		}
 		delete_option( self::ATTEMPTS );
+	}
+
+	/**
+	 * Read and decode only owned policy rows without using stale autoload data.
+	 *
+	 * @param object $db  Current WordPress database connection.
+	 * @param string $key Requested policy key.
+	 */
+	private static function read_policy_row( $db, string $key ) {
+		if ( ! in_array( $key, array( self::OPTION, self::ATTEMPTS ), true ) ) {
+			return null;
+		}
+		$raw = $db->get_var( $db->prepare( "SELECT option_value FROM {$db->options} WHERE option_name=%s LIMIT 1", $key ) );
+		if ( '' !== $db->last_error ) {
+			return null;
+		}
+		if ( null === $raw ) {
+			return array();
+		}
+		// Both allowlisted options are arrays owned by this plugin. Do not
+		// instantiate classes while confirming the raw database value.
+		if ( ! is_string( $raw ) || 0 !== strpos( $raw, 'a:' ) ) {
+			return null;
+		}
+		try {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
+			$value = @unserialize(
+				$raw,
+				array(
+					'allowed_classes' => false,
+					'max_depth'       => 16,
+				)
+			);
+			if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {
+				return null;
+			}
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the exact canonical WordPress array representation; reject trailing or duplicate entries.
+			return serialize( $value ) === $raw ? $value : null;
+		} catch ( \Throwable $error ) {
+			return null;
+		}
 	}
 }

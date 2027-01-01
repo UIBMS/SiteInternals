@@ -294,51 +294,7 @@ final class PhpStats {
 		$old = $wpdb->suppress_errors( true );
 		try {
 			if ( (string) get_option( self::SCHEMA, '' ) !== '1' ) {
-				// Explicit opt-in schema initialization only. Never migrate or alter an existing table.
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned bounded schema initialization on explicit opt-in; DDL cannot be cached.
-				if ( $wpdb->query(
-					$wpdb->prepare(
-                        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- Plugin-owned bounded schema initialization on explicit opt-in; never migrates or alters existing tables.
-						'CREATE TABLE IF NOT EXISTS %i (
-                    lane TINYINT UNSIGNED NOT NULL, slot TINYINT UNSIGNED NOT NULL,
-                    bucket BIGINT UNSIGNED NOT NULL, n INT UNSIGNED NOT NULL,
-                    last_at BIGINT UNSIGNED NOT NULL, limit_last BIGINT NOT NULL,
-                    duration_sum BIGINT UNSIGNED NOT NULL, duration_min BIGINT UNSIGNED NOT NULL,
-                    duration_max BIGINT UNSIGNED NOT NULL, duration_last BIGINT UNSIGNED NOT NULL,
-                    memory_sum BIGINT UNSIGNED NOT NULL, memory_min BIGINT UNSIGNED NOT NULL,
-                    memory_max BIGINT UNSIGNED NOT NULL, memory_last BIGINT UNSIGNED NOT NULL,
-                    peak_sum BIGINT UNSIGNED NOT NULL, peak_min BIGINT UNSIGNED NOT NULL,
-                    peak_max BIGINT UNSIGNED NOT NULL, peak_last BIGINT UNSIGNED NOT NULL,
-                    PRIMARY KEY (lane,slot)) ENGINE=InnoDB',
-						$table
-					)
-				) === false ) {
-					return false;
-				}
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
-				$columns = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ), ARRAY_A );
-				if ( '' !== $wpdb->last_error || ! is_array( $columns ) || array_column( $columns, 'Field' ) !== self::fields() ) {
-					return false;
-				}
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
-				$meta = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ), ARRAY_A );
-				if ( '' !== $wpdb->last_error || ! is_array( $meta ) || ( $meta['Name'] ?? null ) !== $table || strtolower( (string) ( $meta['Engine'] ?? '' ) ) !== 'innodb' ) {
-					return false;
-				}
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual schema immediately after opt-in; stale metadata is unsafe.
-				$indexes = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
-				if ( '' !== $wpdb->last_error || ! is_array( $indexes ) ) {
-					return false;
-				}
-				$primary = array_values(
-					array_filter(
-						$indexes ? $indexes : array(),
-						static function ( $r ) {
-							return ( $r['Key_name'] ?? null ) === 'PRIMARY';
-						}
-					)
-				);
-				if ( array_column( $primary, 'Column_name' ) !== array( 'lane', 'slot' ) ) {
+				if ( ! self::verify_schema( $wpdb, $table ) ) {
 					return false;
 				}
 				update_option( self::SCHEMA, '1', false );
@@ -559,19 +515,7 @@ final class PhpStats {
 			return $result;}
 		$old = $wpdb->suppress_errors( true );
 		try {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh snapshot of bounded plugin-owned counters written by independent connections.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT lane,slot,bucket,n,last_at,limit_last,
-                duration_sum,duration_min,duration_max,duration_last,memory_sum,memory_min,memory_max,memory_last,
-                peak_sum,peak_min,peak_max,peak_last FROM %i ORDER BY lane,slot LIMIT 92',
-					$table
-				),
-				ARRAY_A
-			);
-			if ( '' !== $wpdb->last_error || ! is_array( $rows ) || count( $rows ) > 91 ) {
-				throw new \RuntimeException( 'Unavailable' );
-			}
+			$rows = self::snapshot_rows( $wpdb, $table );
 			// Establish the report boundary after reading the snapshot.
 			$now           = time();
 			$result['now'] = $now;
@@ -651,5 +595,81 @@ final class PhpStats {
 			);
 		} finally {
 			$wpdb->suppress_errors( $old );}
+	}
+
+	/**
+	 * Initialize the opted-in table and verify its columns, engine and primary key.
+	 *
+	 * @param object $db    Current WordPress database connection.
+	 * @param string $table Verified site table.
+	 */
+	private static function verify_schema( $db, string $table ): bool {
+		// Explicit opt-in schema initialization only. Never migrate or alter an existing table.
+		if ( $db->query(
+			$db->prepare(
+				'CREATE TABLE IF NOT EXISTS %i (
+                    lane TINYINT UNSIGNED NOT NULL, slot TINYINT UNSIGNED NOT NULL,
+                    bucket BIGINT UNSIGNED NOT NULL, n INT UNSIGNED NOT NULL,
+                    last_at BIGINT UNSIGNED NOT NULL, limit_last BIGINT NOT NULL,
+                    duration_sum BIGINT UNSIGNED NOT NULL, duration_min BIGINT UNSIGNED NOT NULL,
+                    duration_max BIGINT UNSIGNED NOT NULL, duration_last BIGINT UNSIGNED NOT NULL,
+                    memory_sum BIGINT UNSIGNED NOT NULL, memory_min BIGINT UNSIGNED NOT NULL,
+                    memory_max BIGINT UNSIGNED NOT NULL, memory_last BIGINT UNSIGNED NOT NULL,
+                    peak_sum BIGINT UNSIGNED NOT NULL, peak_min BIGINT UNSIGNED NOT NULL,
+                    peak_max BIGINT UNSIGNED NOT NULL, peak_last BIGINT UNSIGNED NOT NULL,
+                    PRIMARY KEY (lane,slot)) ENGINE=InnoDB',
+				$table
+			)
+		) === false ) {
+			return false;
+		}
+		$columns = $db->get_results( $db->prepare( 'SHOW COLUMNS FROM %i', $table ), ARRAY_A );
+		if ( '' !== $db->last_error || ! is_array( $columns ) || array_column( $columns, 'Field' ) !== self::fields() ) {
+			return false;
+		}
+		$meta = $db->get_row( $db->prepare( 'SHOW TABLE STATUS LIKE %s', $db->esc_like( $table ) ), ARRAY_A );
+		if ( '' !== $db->last_error || ! is_array( $meta ) || ( $meta['Name'] ?? null ) !== $table || strtolower( (string) ( $meta['Engine'] ?? '' ) ) !== 'innodb' ) {
+			return false;
+		}
+		$indexes = $db->get_results( $db->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
+		if ( '' !== $db->last_error || ! is_array( $indexes ) ) {
+			return false;
+		}
+		$primary = array_values(
+			array_filter(
+				$indexes ? $indexes : array(),
+				static function ( $r ) {
+					return ( $r['Key_name'] ?? null ) === 'PRIMARY';
+				}
+			)
+		);
+		if ( array_column( $primary, 'Column_name' ) !== array( 'lane', 'slot' ) ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Read the current ring with one overflow sentinel row.
+	 *
+	 * @throws \RuntimeException On failure or an oversized result.
+	 *
+	 * @param object $db    Current WordPress database connection.
+	 * @param string $table Verified site table.
+	 */
+	private static function snapshot_rows( $db, string $table ): array {
+		$rows = $db->get_results(
+			$db->prepare(
+				'SELECT lane,slot,bucket,n,last_at,limit_last,
+               duration_sum,duration_min,duration_max,duration_last,memory_sum,memory_min,memory_max,memory_last,
+               peak_sum,peak_min,peak_max,peak_last FROM %i ORDER BY lane,slot LIMIT 92',
+				$table
+			),
+			ARRAY_A
+		);
+		if ( '' !== $db->last_error || ! is_array( $rows ) || count( $rows ) > 91 ) {
+			throw new \RuntimeException( 'Unavailable' );
+		}
+		return $rows;
 	}
 }
