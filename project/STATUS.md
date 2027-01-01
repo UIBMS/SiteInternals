@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.266 stable baseline** [Infrastructure handover](handovers/INFRA-0.0.266.md). Accepted on btcy.eu and uibms.com.
+
 **v0.0.264 · AUD-FIX-01–04 combined review build** [Verification and pending acceptance](handovers/AUD-FIX-0.0.264.md). All twelve audit findings have implementation changes. Native host acceptance remains open.
 
 **v0.0.263 · AUD-FIX-03** [Implementation and verification](handovers/AUD-FIX-0.0.263.md).

@@ -1758,7 +1758,6 @@ endif;
 			return;
 endif;
 		?>
-		<?php InfrastructureDiscovery::panel(); ?>
 		<fieldset class="wpi-infra-workspace"><legend class="wpi-infra-sr"><?php self::e( __( 'Select an infrastructure category', 'site-internals' ) ); ?></legend>
 		<?php
 		foreach ( self::SECTIONS as $id => $d ) :

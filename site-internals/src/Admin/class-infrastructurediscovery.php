@@ -292,12 +292,12 @@ final class InfrastructureDiscovery {
 		<details class="panel wpi-discovery">
 			<summary><?php echo esc_html( $summary['text'] . ' · ' . wp_date( 'M j, Y H:i T', $summary['time'] ) ); ?></summary>
 			<p><?php echo esc_html( $notes[ $view ] ); ?></p>
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=infrastructure' ) ); ?>"><?php esc_html_e( 'Review unavailable measurements or rescan', 'site-internals' ); ?></a>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=monitoring' ) ); ?>"><?php esc_html_e( 'Review unavailable measurements or rescan', 'site-internals' ); ?></a>
 		</details>
 		<?php
 	}
 
-	/** Localized explanations shared by the three entry points. */
+	/** Settings panel and manual scan response. */
 	public static function panel(): void {
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) || ! ModuleAccess::allows( 'view', 'web_server' ) ) {
 			return;
@@ -352,6 +352,7 @@ final class InfrastructureDiscovery {
 		$gaps = array_diff( $states, array( 'available' ) );
 		?>
 		<section class="panel wpi-discovery" data-infra-discovery>
+			<h3><?php esc_html_e( 'Infrastructure discovery', 'site-internals' ); ?></h3>
 			<div class="cluster">
 				<button type="button" class="primary" data-discover="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-token="<?php echo esc_attr( wp_create_nonce( 'wpi_infra_snapshot' ) ); ?>"><?php echo esc_html( $at ? __( 'Rescan infrastructure', 'site-internals' ) : __( 'Initial infrastructure scan', 'site-internals' ) ); ?></button>
 				<span role="status" tabindex="-1"><?php

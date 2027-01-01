@@ -3653,9 +3653,41 @@
 }
 
 /* Brighter equal-size gauge cards with full parent shadow & UIBMS Orange accents */
+/* Only visible gauges participate. A partial last row shares the available width. */
 #wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges {
-    gap: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wpi-space);
     align-items: stretch;
+    min-inline-size: 0;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges > :is(.wpi-infra-metric, .wpi-infra-load-card) {
+    flex: 1 1 9.5rem;
+    height: auto;
+    max-inline-size: 100%;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges-panel {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges-panel > .wpi-infra-gauges {
+    flex: 1 0 auto;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges > .wpi-infra-metric {
+    container-type: inline-size;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges .wpi-infra-metric .wpi-infra-ring {
+    inline-size: min(100%, clamp(108px, 52cqi, 144px));
+    block-size: auto;
+    aspect-ratio: 1;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] #wpi-infra-pane-storage .wpi-infra-gauges .wpi-infra-ring {
+    inline-size: min(100%, clamp(108px, 58cqi, 224px));
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-gauges .wpi-infra-metric > * {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
 }
 #wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-metric,
 #wpi-dashboard[data-wpi-view="infrastructure"] .wpi-cache-ring,
@@ -5082,3 +5114,69 @@
 #wpi-dashboard .wpi-infra-load-card[hidden],
 #wpi-dashboard #wpi-web-server .category[hidden],
 #wpi-dashboard .wpi-infra-gauges-panel:not(:has(.wpi-infra-attention)):not(:has(.wpi-infra-gauges > :not([hidden]))) { display:none; }
+
+/* Discovery is rendered inside Settings, including after a manual scan. */
+#wpi-dashboard #wpi-settings-pane-monitoring [data-infra-discovery] h3 { margin: 0 0 10px; }
+#wpi-dashboard #wpi-settings-pane-monitoring .wpi-platform dl {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0;
+}
+#wpi-dashboard #wpi-settings-pane-monitoring .wpi-platform dl > * {
+    min-inline-size: 0;
+    padding: 8px 12px;
+    margin: 0;
+    border-bottom: 1px solid var(--wpi-line);
+    overflow-wrap: anywhere;
+}
+#wpi-dashboard #wpi-settings-pane-monitoring .wpi-platform dd { text-align: end; }
+@media (max-width: 520px) {
+    #wpi-dashboard #wpi-settings-pane-monitoring .wpi-platform dl { grid-template-columns: minmax(0, 1fr); }
+    #wpi-dashboard #wpi-settings-pane-monitoring .wpi-platform dt { border: 0; padding-bottom: 0; }
+    #wpi-dashboard #wpi-settings-pane-monitoring .wpi-platform dd { text-align: start; padding-top: 2px; }
+}
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery].panel {
+    margin-block: 0;
+    padding: var(--wpi-space);
+    font-size: 13px;
+    line-height: 1.5;
+}
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] .cluster {
+    gap: 8px 12px;
+}
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] button[data-discover] {
+    min-block-size: 32px;
+    block-size: auto;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: normal;
+}
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] [role="status"] {
+    flex: 1 1 28rem;
+    min-inline-size: 0;
+}
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] [role="status"],
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] p,
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] summary {
+    font-size: 12px;
+    line-height: 1.5;
+}
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] > p { margin: 6px 0; }
+#wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] summary { min-block-size: 32px; padding-block: 6px; }
+@media (pointer: coarse) {
+    #wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] button[data-discover],
+    #wpi-dashboard[data-wpi-view="settings"] [data-infra-discovery] summary { min-block-size: 40px; }
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] .wpi-infra-pane .wpi-infra-pill {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] #wpi-infra-pane-overview .wpi-infra-metric {
+    justify-content: flex-start;
+}
+#wpi-dashboard[data-wpi-view="infrastructure"] #wpi-infra-pane-overview .wpi-infra-metric-scope {
+    margin-block-start: auto;
+}

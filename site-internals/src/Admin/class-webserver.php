@@ -623,7 +623,11 @@ final class WebServer {
 		if ( $sample && ! isset( $notes['sampling'] ) && isset( $data['total'] ) && count( $series ) < MonitoringPolicy::SERIES_LENGTH ) {
 			$notes['sampling'] = __( 'Collecting minute samples', 'site-internals' );
 		}
-		InfrastructureDiscovery::panel();
+		if ( ModuleAccess::allows( 'view', 'infrastructure' ) && ModuleAccess::allows( 'section', 'settings.monitoring' ) ) {
+			?>
+			<a class="wpi-text-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=monitoring' ) ); ?>"><?php esc_html_e( 'Infrastructure discovery settings', 'site-internals' ); ?></a>
+			<?php
+		}
 		$states  = InfrastructureDiscovery::profile();
 		$omitted = array();
 		$empty   = array();
