@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.269 HAR storage review build** · [Implementation, local checks and open gates](handovers/HAR-0.0.269.md). Compare provisional quota readings with the hosting panel and resolve outstanding compliance findings before promotion.
+
 **v0.0.268 stable baseline** [DBE-01 and DBE-02 handover](handovers/DBE-0.0.268.md). Owner accepted on both sites. Infrastructure scan headings belong only in Settings > Infrastructure.
 
 **v0.0.266 stable baseline** [Infrastructure handover](handovers/INFRA-0.0.266.md). Accepted on btcy.eu and uibms.com.

@@ -432,10 +432,13 @@ endforeach;
 			'limits-io' => array( 'io' ),
 		);
 		if ( ! $reported && isset( $sources[ $id ] ) ) {
-			$states = InfrastructureDiscovery::profile();
-			$missing = array_filter( $states, static function ( $state ) {
-				return in_array( $state, array( 'provider', 'unavailable' ), true );
-			} );
+			$states  = InfrastructureDiscovery::profile();
+			$missing = array_filter(
+				$states,
+				static function ( $state ) {
+					return in_array( $state, array( 'provider', 'unavailable' ), true );
+				}
+			);
 			if ( ! array_diff( $sources[ $id ], array_keys( $missing ) ) ) {
 				return;
 			}
@@ -559,7 +562,11 @@ endforeach;
 		} else {
 			echo '&#8212;';}
 		?>
-</text></svg><?php if ( $valid ) : ?><span class="wpi-infra-sr"><?php self::e( $label ); ?></span><?php endif; ?><span class="wpi-infra-metric-value"><?php self::e( self::metric( $s, $m, $kind ) ); ?></span>
+		</text></svg>
+		<?php if ( $valid ) : ?>
+			<span class="wpi-infra-sr"><?php self::e( $label ); ?></span>
+		<?php endif; ?>
+		<span class="wpi-infra-metric-value"><?php self::e( self::metric( $s, $m, $kind ) ); ?></span>
 		<?php
 		if ( '' !== $context ) :
 			?>
@@ -651,7 +658,7 @@ endforeach;
 		$hidden = array();
 		$states = InfrastructureDiscovery::profile();
 		foreach ( $items as $index => $item ) {
-			$key = strtolower( str_replace( ' ', '-', $item[0] ) );
+			$key   = strtolower( str_replace( ' ', '-', $item[0] ) );
 			$value = '__load__' === $item[2] ? ( $s['load'] ?? null ) : $item[1];
 			if ( null === $value && in_array( $states[ $key ] ?? '', array( 'provider', 'unavailable' ), true ) ) {
 				if ( in_array( $key, array( 'cpu', 'memory', 'swap', 'load-average' ), true ) ) {
@@ -712,7 +719,7 @@ endforeach;
 			/* translators: %d is the resource warning percentage. */
 			self::e( $high ? implode( ', ', $high ) . ' — ' . sprintf( __( 'At or above %d%% in the detailed snapshot. These are not verified hosting-account quotas; a short sample does not establish sustained pressure.', 'site-internals' ), MonitoringPolicy::WARNING_PERCENT ) : TextCatalog::get( $s ? 'Each reading shows its own scope. Visible OS, local cgroup and filesystem readings are not verified hosting-account quotas.' : 'Refresh information to collect a bounded, read-only snapshot.' ) );
 			echo '</p><p>';
-			self::e( __( 'Account disk quota, inodes and resource allowances are not collected in this version. They require a separate authoritative source.', 'site-internals' ) );
+			self::e( __( 'Account storage comes from the last Settings > Infrastructure scan. Confirm provisional readings with your hosting provider.', 'site-internals' ) );
 			echo "</p></div></div>\n";
 			?>
 		<?php endif; ?></section>
@@ -1280,10 +1287,24 @@ endforeach;
 		$tx          = isset( $s['network'][1] ) ? self::bytes( $s['network'][1] ) . '/s' : $na;
 		$integration = ! empty( $cache['integration'] ) ? implode( ', ', $cache['integration'] ) : $na;
 		$platform    = $s ? self::text( $s, $s['os'] ?? null ) . ( ! empty( $s['cg_visible'] ) ? ' / ' . __( 'cgroup v2 visible', 'site-internals' ) : '' ) : $na;
-		$gauges      = array( array( 'CPU', $cpu, 'cpu', self::COMPUTE_SCOPE ), array( 'Memory', $mem, 'bytes', self::COMPUTE_SCOPE ), array( 'Filesystem capacity', $disk, 'bytes', 'WordPress filesystem', 'Used & reserved / total bytes' ), array( 'Account inodes', null, 'count', 'Hosting account', 'Not collected · provider source required' ) );
+		$account     = in_array( $id, array( 'overview', 'storage' ), true ) ? InfrastructureDiscovery::quotas() : array();
+		$space       = $account['disk'] ?? null;
+		$inodes      = $account['inodes'] ?? null;
+		$source      = __( 'Not collected', 'site-internals' );
+		if ( $space && $inodes ) {
+			$source  = 'cpanel' === $account['source'] ? __( 'cPanel cache · provisional', 'site-internals' ) : __( 'Linux · host reported', 'site-internals' );
+			$source .= ' · ' . gmdate( 'Y-m-d H:i:s', $account['time'] ) . ' UTC';
+		} elseif ( 'conflict' === ( $account['reason'] ?? '' ) ) {
+			$source = __( 'Conflicting limits · rescan', 'site-internals' );
+		} elseif ( 'stale' === ( $account['reason'] ?? '' ) ) {
+			$source = __( 'Expired source · check host', 'site-internals' );
+		} elseif ( $account ) {
+			$source = __( 'No consistent account source', 'site-internals' );
+		}
+		$gauges = array( array( 'CPU', $cpu, 'cpu', self::COMPUTE_SCOPE ), array( 'Memory', $mem, 'bytes', self::COMPUTE_SCOPE ), array( 'Filesystem capacity', $disk, 'bytes', 'WordPress filesystem', 'Used & reserved / total bytes' ), array( 'Account inodes', $inodes, 'count', 'Hosting account', $source ) );
 		switch ( $id ) {
 			case 'overview':
-				self::head( $id, 'Hosting account quotas', __( 'Not collected', 'site-internals' ) );
+				self::head( $id, 'Hosting account quotas', $source );
 				self::gauges( $s, 'Resource utilization', 'Live compute gauges · other values from detailed snapshot', $gauges, true );
 				?>
 			<div class="wpi-infra-split" id="wpi-infra-overview-context">
@@ -1338,11 +1359,35 @@ endforeach;
 				);
 				break;
 			case 'storage':
-				self::head( $id, 'Account storage quotas', __( 'Not collected', 'site-internals' ) );
+				self::head( $id, 'Account storage quotas', $source );
 				?>
 			<div class="wpi-infra-split">
 				<?php
-				self::gauges( $s, 'Storage capacity', 'Separate filesystem and account scopes', array( $gauges[2], $gauges[3] ) );
+				$notes = array();
+				foreach ( array( 'disk', 'inodes' ) as $key ) {
+					$reading       = $account[ $key ] ?? null;
+					$notes[ $key ] = $source;
+					if ( ! $reading ) {
+						continue;
+					}
+					$format        = 'disk' === $key ? 'bytes' : 'num';
+					$notes[ $key ] = self::$format( $reading['free'] ) . ' ' . __( 'remaining to reported limit', 'site-internals' );
+					if ( ! empty( $reading['soft'] ) ) {
+						$notes[ $key ] .= ' · ' . __( 'Soft limit', 'site-internals' ) . ' ' . self::$format( $reading['soft'] );
+						if ( $reading['used'] >= $reading['soft'] ) {
+							$notes[ $key ] .= ' · ' . __( 'Check grace period with host', 'site-internals' );
+							if ( $reading['grace_until'] ) {
+								$notes[ $key ] .= ' · ' . gmdate( 'Y-m-d H:i', $reading['grace_until'] ) . ' UTC';
+							}
+						}
+					}
+				}
+				$storage = array( $gauges[2] );
+				if ( $space && $inodes ) {
+					$storage[] = array( 'Account disk', $space, 'bytes', 'Hosting account', $source );
+					$storage[] = $gauges[3];
+				}
+				self::gauges( $s, 'Storage capacity', 'Separate filesystem and account scopes', $storage );
 				self::list_panel(
 					'Capacity sources',
 					'Native filesystem readings',
@@ -1350,8 +1395,8 @@ endforeach;
 						array( 'Filesystem capacity', isset( $disk['limit'] ) ? self::bytes( $disk['limit'] ) : $na, 'Mounted filesystem', 'mono' ),
 						array( 'Available bytes', isset( $disk['limit'], $disk['used'] ) ? self::bytes( $disk['limit'] - $disk['used'] ) : $na, 'Reported available to PHP', 'mono' ),
 						array( 'Unavailable capacity', isset( $disk['used'] ) ? self::bytes( $disk['used'] ) : $na, 'Capacity minus available bytes; may include reservations', 'mono' ),
-						array( 'Account disk quota', $na, 'Hosting account · not collected', 'muted_pill' ),
-						array( 'Account inode quota', $na, 'Hosting account · not collected', 'muted_pill' ),
+						array( 'Account disk quota', self::metric( $s, $space, 'bytes' ), $notes['disk'], 'mono' ),
+						array( 'Account inode quota', self::metric( $s, $inodes, 'count' ), $notes['inodes'], 'mono' ),
 						array( 'Filesystem inode count', $na, 'Mounted filesystem · not collected', 'muted_pill' ),
 					),
 					'Filesystem capacity is not the storage allowance in your hosting plan.'
@@ -1427,10 +1472,10 @@ endif;
 					'inode',
 					'Inode usage and limits',
 					'disk',
-					array( array( 'Used / limit', $na ), array( 'Source', __( 'Not collected', 'site-internals' ) ) ),
+					array( array( 'Used / limit', self::metric( $s, $inodes, 'count' ) ), array( 'Source', $source ) ),
 					array(
-						array( 'Account inode utilization', $na, 'Not collected; requires an authoritative account-level inode source.', 'Hosting account' ),
-						array( 'Account inode limit', $na, 'Not collected; a full account inode allowance can prevent updates even with free bytes.', 'Hosting account' ),
+						array( 'Account inode utilization', $inodes ? self::num( $inodes['percent'], 2 ) . '%' : $na, $source, 'Hosting account' ),
+						array( 'Account inode limit', $inodes ? self::num( $inodes['limit'] ) : $na, $source, 'Hosting account' ),
 						array( 'Filesystem inode utilization', $na, 'Not collected; filesystem inode counters would be separate from account inode limits.', 'Mounted filesystem' ),
 						array( 'WordPress file inventory', $survey && empty( $survey['restricted'] ) ? self::num( $survey['files'] ) . ' ' . __( 'files observed', 'site-internals' ) : $na, 'Last manual survey; a bounded file count is not an authoritative inode quota.', 'WordPress installation' ),
 					)
@@ -1855,7 +1900,7 @@ endif;
 			'memoryScope' => $mem['scope'] ?? '',
 		);
 		if ( 'fast' === $mode ) {
-			$states = InfrastructureDiscovery::profile();
+			$states           = InfrastructureDiscovery::profile();
 			$result['gauges'] = array();
 			foreach ( array(
 				'cpu'    => array( 'CPU', $cpu, 'cpu', self::COMPUTE_SCOPE ),
