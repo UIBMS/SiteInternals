@@ -13,6 +13,7 @@ function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITU
 function number_format_i18n($v,$n=0){return number_format($v,$n);}
 function admin_url($p){return 'https://example.invalid/wp-admin/'.$p;}
 function esc_url($s){return esc_html($s);}
+function wp_create_nonce($action){return 'fixture-nonce';}
 function wp_nonce_field($action,$name,$referer){expect((($action==='wpi_infra_snapshot'&&$name==='wpi_infra_nonce')||($action==='wpi_infrastructure_settings'&&$name==='wpi_settings_nonce'))&&!$referer,'Scoped nonce field');echo '<input name="'.esc_html($name).'" value="fixture" type="hidden">';}
 function check_admin_referer($action,$name){if(!$GLOBALS['nonceValid'])throw new RuntimeException('Invalid fixture nonce');}
 function get_current_user_id(){return 42;}

@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.264
+Stable tag: 0.0.266
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,12 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.266 =
+* Run infrastructure discovery in Settings > Infrastructure. Dashboard readings and live refresh remain independent.
+
+= 0.0.265 =
+* Compact Infrastructure scan controls and size visible resource and storage gauges to fill their rows.
 
 = 0.0.264 =
 * Keep missing readings recoverable, reconcile scan and traffic summaries, and add repeatable local audit checks.

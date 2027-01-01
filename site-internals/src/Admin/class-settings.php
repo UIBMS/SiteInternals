@@ -17,7 +17,7 @@ use UIBMS\WPInternals\Support\RequestInput;
 final class Settings {
 
 	const INFRA_SECTIONS = array(
-		'monitoring'   => array( 'Monitoring', 'Refresh and session defaults' ),
+		'monitoring'   => array( 'Infrastructure', 'Discovery and monitoring' ),
 		'display'      => array( 'Information display', 'Layout and availability' ),
 		'privacy'      => array( 'Data & privacy', 'Read-only monitoring policy' ),
 		'integrations' => array( 'Integrations', 'Cache service connectivity' ),

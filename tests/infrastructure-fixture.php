@@ -11,6 +11,9 @@ function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITU
 function esc_url($s){return esc_html($s);}
 function number_format_i18n($v,$n=0){return number_format($v,$n);}
 function admin_url($p){return 'https://example.invalid/wp-admin/'.$p;}
+function selected($current,$value=true,$echo=true){$attr=(string)$current===(string)$value?' selected="selected"':'';if($echo)echo $attr;return $attr;}
+function wp_create_nonce($action){return 'fixture-nonce';}
+function esc_html_e($s,$domain){echo esc_html($s);}
 function wp_nonce_field($a,$n,$r){echo '<input type="hidden" name="'.esc_html($n).'" value="fixture-nonce">';}
 function wp_unslash($s){return stripslashes($s);}
 function sanitize_text_field($s){return trim(strip_tags($s));}

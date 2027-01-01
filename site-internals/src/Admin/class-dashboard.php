@@ -1211,7 +1211,6 @@ endif;
 					</section>
 					<?php
 					require_once __DIR__ . '/class-infrastructurediscovery.php';
-					InfrastructureDiscovery::panel();
 					require_once __DIR__ . '/class-overview.php';
 					Overview::render(
 						$latest,

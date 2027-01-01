@@ -296,6 +296,8 @@ endforeach;
 		<?php if ( $infra ) : ?>
 		<section class="wpi-infra-settings-pane" id="wpi-settings-pane-monitoring">
 			<?php
+			require_once __DIR__ . '/class-infrastructurediscovery.php';
+			InfrastructureDiscovery::panel();
 			self::monitoring_card(
 				'Infrastructure',
 				$prefs,

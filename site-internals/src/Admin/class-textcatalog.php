@@ -3327,6 +3327,8 @@ final class TextCatalog {
 			case 'Referenced sources: %s':
 				/* translators: %s is formatted text. */
 				return __( 'Referenced sources: %s', 'site-internals' );
+			case 'Discovery and monitoring':
+				return __( 'Discovery and monitoring', 'site-internals' );
 			case 'Refresh and session defaults':
 				return __( 'Refresh and session defaults', 'site-internals' );
 			case 'Refresh information':
