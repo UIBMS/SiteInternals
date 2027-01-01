@@ -6,6 +6,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-01 | UI-REDESIGN | [v0.0.282–v0.0.287 Findings, Site Information & Settings](UI-REDESIGN-0.0.287.md) |
 | 2027-01-01 | ACR-07 | [v0.0.281 stable baseline](ACR-0.0.281.md) |
 | 2027-01-01 | ACR-05 and ACR-06 | [v0.0.280](ACR-0.0.280.md) |
 | 2027-01-01 | ACR-04 | [v0.0.279 stable baseline](ACR-0.0.279.md) |

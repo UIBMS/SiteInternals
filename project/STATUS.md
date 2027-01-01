@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.287 UI redesign baseline** · [Findings, Site Information & Settings redesign](handovers/UI-REDESIGN-0.0.287.md) (`v0.0.282`–`v0.0.287` merged into `main`). Live-verified through `v0.0.286` on `btcy.eu`; `ACR-08` request/nonce audit remains next.
+
 **v0.0.281 stable baseline** · [ACR-07 verified exceptions](handovers/ACR-0.0.281.md) includes [ACR-05 and ACR-06](handovers/ACR-0.0.280.md). Next is ACR-08 v0.0.282, request handling and nonce verification.
 
 **v0.0.279 stable baseline** · [ACR-04 Inspector runtime isolation](handovers/ACR-0.0.279.md). Owner accepted on both websites.
