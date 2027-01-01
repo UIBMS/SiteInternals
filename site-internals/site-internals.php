@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.266
+ * Version: 0.0.268
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.266' );
+	define( 'UIBMS_WPI_VERSION', '0.0.268' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -43,9 +43,9 @@ if ( in_array( 'wp-internals/wp-internals.php', (array) get_option( 'active_plug
 
 // Standard WordPress requests load no extra files. Resolve custom routes before storage hooks.
 $uibms_wpi_limited = false;
-if ( defined( 'DB_ENGINE' ) || defined( 'DATABASE_TYPE' ) || ( isset( $GLOBALS['wpdb'] ) && is_object( $GLOBALS['wpdb'] ) && 'wpdb' !== get_class( $GLOBALS['wpdb'] ) ) ) {
+if ( defined( 'PG4WP_DRIVER' ) || defined( 'DB_DRIVER' ) || defined( 'DB_ENGINE' ) || defined( 'DATABASE_TYPE' ) || ( isset( $GLOBALS['wpdb'] ) && is_object( $GLOBALS['wpdb'] ) && 'wpdb' !== get_class( $GLOBALS['wpdb'] ) ) ) {
 	require_once __DIR__ . '/src/Support/class-databaserouting.php';
-	$uibms_wpi_limited = Support\DatabaseRouting::sqlite( $GLOBALS['wpdb'] ?? null );
+	$uibms_wpi_limited = Support\DatabaseRouting::limited( $GLOBALS['wpdb'] ?? null );
 }
 
 // Optional passive PHP collection. Core already loaded its autoloaded options

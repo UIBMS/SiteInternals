@@ -21,9 +21,30 @@ final class DatabaseRouting {
 		return is_object( $db ) && ( is_a( $db, 'WP_SQLite_DB' ) || is_a( $db, 'WP_SQLite_WPDB' ) || is_a( $db, 'SQLiteDB' ) );
 	}
 
+	/** Resolve non-MySQL adapters before loading any plugin storage code. */
+	public static function limited( $db ): bool {
+		return self::sqlite( $db ) || self::alternate( $db ) !== '';
+	}
+
+	public static function alternate( $db ): string {
+		if ( is_object( $db ) && ( is_a( $db, 'pg4wp' ) || is_a( $db, 'wpdb_pgsql' ) || is_a( $db, 'PG4WP\WPDB' ) ) ) {
+			return 'PostgreSQL';
+		}
+		$types = array( 'pgsql' => 'PostgreSQL', 'postgres' => 'PostgreSQL', 'postgresql' => 'PostgreSQL', 'sqlsrv' => 'SQL Server', 'mssql' => 'SQL Server', 'oracle' => 'Oracle', 'oci8' => 'Oracle' );
+		foreach ( array( 'DB_ENGINE', 'DATABASE_TYPE', 'PG4WP_DRIVER', 'DB_DRIVER' ) as $key ) {
+			if ( defined( $key ) && is_string( constant( $key ) ) ) {
+				$type = strtolower( trim( constant( $key ) ) );
+				if ( isset( $types[ $type ] ) ) {
+					return $types[ $type ];
+				}
+			}
+		}
+		return '';
+	}
+
 	/** Native counters require a single standard connection. */
 	public static function standard( $db ): bool {
-		return ! self::sqlite( $db ) && is_object( $db ) && 'wpdb' === get_class( $db )
+		return ! self::limited( $db ) && is_object( $db ) && 'wpdb' === get_class( $db )
 			&& ( ! defined( 'WP_CONTENT_DIR' ) || ( function_exists( 'is_file' ) && ! is_file( WP_CONTENT_DIR . '/db.php' ) ) );
 	}
 

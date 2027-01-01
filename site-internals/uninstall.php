@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) || ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 require_once __DIR__ . '/src/Support/class-databaserouting.php';
 // Retain data on unsupported routes. Never issue MySQL cleanup against SQLite.
-if ( \UIBMS\WPInternals\Support\DatabaseRouting::sqlite( $GLOBALS['wpdb'] ?? null ) ) {
+if ( \UIBMS\WPInternals\Support\DatabaseRouting::limited( $GLOBALS['wpdb'] ?? null ) ) {
 	return;
 }
 
