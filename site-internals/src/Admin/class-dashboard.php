@@ -1259,8 +1259,8 @@ endif;
 					?>
 					<?php
 				elseif ( 'site_info' === $active ) :
-					require_once __DIR__ . '/class-siteinformation.php';
-					SiteInformation::render();
+					require_once __DIR__ . '/class-siteinforedesignview.php';
+					SiteInfoRedesignView::render();
 					?>
 					<?php
 				elseif ( 'web_server' === $active ) :
