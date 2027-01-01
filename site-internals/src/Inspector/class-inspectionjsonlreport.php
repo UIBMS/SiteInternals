@@ -609,9 +609,7 @@ final class InspectionJsonlReport {
 				if ( ! file_exists( $path ) && ! is_link( $path ) ) {
 					continue;
 				}
-				$h = InspectionScratch::open( $path, false, false );
-				LocalStreams::close( $h );
-				if ( ! LocalStreams::remove( $path ) && file_exists( $path ) ) {
+				if ( ! InspectionScratch::discard( $path ) && file_exists( $path ) ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
 			} catch ( \Throwable $e ) {

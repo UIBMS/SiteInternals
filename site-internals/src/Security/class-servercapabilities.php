@@ -7,8 +7,7 @@
 
 namespace UIBMS\WPInternals\Security;
 
-use UIBMS\WPInternals\Diagnostics\LocalStreams;
-use UIBMS\WPInternals\Diagnostics\NativeProbe;
+use UIBMS\WPInternals\Diagnostics\OwnedEntry;
 
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
@@ -17,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
+require_once dirname( __DIR__ ) . '/Diagnostics/class-ownedentry.php';
 
 require_once __DIR__ . '/class-serverrules.php';
 require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
@@ -186,50 +185,36 @@ final class ServerCapabilities {
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || is_link( $file ) ) {
 			return 'unknown';
 		}
-		$handle = LocalStreams::open( $file, 'xb' );
-		if ( ! $handle ) {
+		$entry = OwnedEntry::create( $file, $body );
+		if ( ! $entry ) {
 			return 'unknown';
 		}
-		$identity = fstat( $handle );
-		$result   = 'unknown';
+		$result = 'unknown';
 		try {
-			$ok = LocalStreams::write( $handle, $body ) === strlen( $body ) && NativeProbe::attempt( static fn() => fflush( $handle ) );
-			LocalStreams::close( $handle );
-			if ( $ok ) {
-				list( $code, $content, $reached ) = self::request( $path );
-				if ( $listing && ( 200 !== $code || $body !== $content ) ) {
-					$reached = false;
+			list( $code, $content, $reached ) = self::request( $path );
+			if ( $listing && ( 200 !== $code || $body !== $content ) ) {
+				$reached = false;
+			}
+			if ( $listing && 200 === $code && $body === $content ) {
+				list( $code, $content, $reached ) = self::request( dirname( $path ) . '/' );
+				if ( 200 === $code && false !== strpos( $content, basename( $path ) ) ) {
+					$result = 'listed';
+				} elseif ( in_array( $code, array( 403, 404 ), true ) && false === strpos( $content, basename( $path ) ) ) {
+					$result = 'blocked';
 				}
-				if ( $listing && 200 === $code && $body === $content ) {
-					list( $code, $content, $reached ) = self::request( dirname( $path ) . '/' );
-					if ( 200 === $code && false !== strpos( $content, basename( $path ) ) ) {
-						$result = 'listed';
-					} elseif ( in_array( $code, array( 403, 404 ), true ) && false === strpos( $content, basename( $path ) ) ) {
-						$result = 'blocked';
-					}
-				} elseif ( ! $listing ) {
-					if ( 200 === $code && $body === $content ) {
-						$result = 'served';
-					} elseif ( in_array( $code, array( 403, 404 ), true ) && false === strpos( $content, $body ) ) {
-						$result = 'blocked';
-					}
+			} elseif ( ! $listing ) {
+				if ( 200 === $code && $body === $content ) {
+					$result = 'served';
+				} elseif ( in_array( $code, array( 403, 404 ), true ) && false === strpos( $content, $body ) ) {
+					$result = 'blocked';
 				}
 			}
 		} finally {
-			if ( is_resource( $handle ) ) {
-				LocalStreams::close( $handle );
-			}
-			clearstatcache( true, $file );
-			$now = NativeProbe::attempt( static fn() => lstat( $file ) );
-			if ( ! $now || ! $identity || $now['dev'] !== $identity['dev'] || $now['ino'] !== $identity['ino'] || realpath( $file ) !== $file || is_link( $file ) ) {
-				$result = 'unknown';
-			} else {
-				if ( strlen( $body ) !== $now['size'] ) {
-					$result = 'unknown';
-				}
-				if ( ! LocalStreams::remove( $file ) ) {
-					$result = 'cleanup';
-				}
+			if ( ! $entry->matches() ) {
+				$result  = 'unknown';
+				$reached = false;
+			} elseif ( ! $entry->remove() ) {
+				$result = 'cleanup';
 			}
 		}
 		return $result;
@@ -253,11 +238,12 @@ final class ServerCapabilities {
 		if ( 'served' === $out['root'] ) {
 			$out['sensitive_files'] = self::sample( 'wp-config.wpi-' . $token . '.bak', $body, false, $seen['sensitive_files'] );
 			$dir                    = realpath( ABSPATH ) . DIRECTORY_SEPARATOR . $name;
-			if ( LocalStreams::create_directory( $dir, 0755 ) ) {
+			$directory = OwnedEntry::directory( $dir );
+			if ( $directory ) {
 				try {
 					$out['directory_listing'] = self::sample( $name . '/marker-' . $token . '.css', $body, true, $seen['directory_listing'] );
 				} finally {
-					if ( ! LocalStreams::remove_directory( $dir ) ) {
+					if ( ! $directory->remove() ) {
 						$out['directory_listing'] = 'cleanup';
 					}
 				}

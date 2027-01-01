@@ -7,6 +7,7 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
+use UIBMS\WPInternals\Diagnostics\LocalFilesystem;
 use UIBMS\WPInternals\Diagnostics\LocalStreams;
 use UIBMS\WPInternals\Diagnostics\NativeProbe;
 
@@ -15,6 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localfilesystem.php';
 
 /** Trusted private local files, outside WordPress and the document root. */
 final class InspectionScratch {
@@ -120,6 +122,39 @@ final class InspectionScratch {
 	}
 
 	/**
+	 * Use the effective PHP account where available, never the script owner's UID.
+	 *
+	 * @param array $stat File or directory metadata.
+	 */
+	private static function private_owner( array $stat ): bool {
+		return ! function_exists( 'posix_geteuid' ) || posix_geteuid() === $stat['uid'];
+	}
+
+	/**
+	 * Remove only the unchanged file opened in the verified private directory.
+	 * Close before unlink for Windows. Pruning must skip newly refreshed slots.
+	 *
+	 * @param string   $path   Verified private filename.
+	 * @param int|null $cutoff Latest modification time eligible for deletion.
+	 */
+	public static function discard( string $path, ?int $cutoff = null ): bool {
+		$handle = self::open( $path, false, false );
+		try {
+			$before = NativeProbe::attempt( static fn() => fstat( $handle ) );
+		} finally {
+			$closed = LocalStreams::close( $handle );
+		}
+		if ( ! $closed || ! $before || ( null !== $cutoff && $before['mtime'] > $cutoff ) ) {
+			return false;
+		}
+		$current = LocalFilesystem::stat( $path );
+		$real    = NativeProbe::attempt( static fn() => realpath( $path ) );
+		return is_string( $real ) && self::canonical( $real ) === self::canonical( $path )
+			&& LocalFilesystem::same( $before, $current ) && 1 === $current['nlink']
+			&& LocalStreams::remove( $path );
+	}
+
+	/**
 	 * Directory.
 	 *
 	 * @param string $path Path.
@@ -136,7 +171,7 @@ final class InspectionScratch {
 		}
 		$stat = NativeProbe::attempt( static fn() => lstat( $path ) );
 		$real = realpath( $path );
-		if ( ! $stat || ( $stat['mode'] & 0170000 ) !== 0040000 || is_link( $path ) || ! is_string( $real ) || self::canonical( $real ) !== self::canonical( $path ) ||
+		if ( ! $stat || ! self::private_owner( $stat ) || ( $stat['mode'] & 0170000 ) !== 0040000 || is_link( $path ) || ! is_string( $real ) || self::canonical( $real ) !== self::canonical( $path ) ||
 			( DIRECTORY_SEPARATOR !== '\\' && ( $stat['mode'] & 0077 ) !== 0 ) ) {
 			throw new \RuntimeException( 'Unsafe private directory' );
 		}
@@ -151,6 +186,7 @@ final class InspectionScratch {
 	 * @param bool   $write Write.
 	 * @param bool   $exclusive Exclusive.
 	 * @throws \RuntimeException On failure.
+	 * @throws \Throwable When securing a new private file fails.
 	 * @return mixed
 	 */
 	public static function open( string $path, bool $create, bool $write = true, bool $exclusive = false ) {
@@ -170,7 +206,7 @@ final class InspectionScratch {
 			if ( $exclusive ) {
 				throw new \RuntimeException( 'Private file already exists' );
 			}
-			if ( ( $stat['mode'] & 0170000 ) !== 0100000 || 1 !== $stat['nlink'] || is_link( $path ) ||
+			if ( ! self::private_owner( $stat ) || ( $stat['mode'] & 0170000 ) !== 0100000 || 1 !== $stat['nlink'] || is_link( $path ) ||
 				( DIRECTORY_SEPARATOR !== '\\' && ( $stat['mode'] & 0077 ) !== 0 ) ) {
 				throw new \RuntimeException( 'Unsafe private file' );
 			}
@@ -182,9 +218,26 @@ final class InspectionScratch {
 		$actual = NativeProbe::attempt( static fn() => fstat( $handle ) );
 		clearstatcache( true, $path );
 		$current = NativeProbe::attempt( static fn() => lstat( $path ) );
+		// Some runtimes ignore umask. Only tighten a verified, exclusively
+		// created empty file in a private directory, before writing any data.
+		if ( false === $stat && '\\' !== DIRECTORY_SEPARATOR && $actual && $current && ( $current['mode'] & 0077 ) ) {
+			try {
+				self::directory( dirname( $path ), false );
+				if ( 0 !== $actual['size'] || 1 !== $actual['nlink'] || 1 !== $current['nlink'] ||
+					'file' !== LocalFilesystem::kind( $actual ) || ! self::private_owner( $actual ) ||
+					! LocalFilesystem::same( $actual, $current ) || ! LocalStreams::permissions( $path, 0600 ) ) {
+					throw new \RuntimeException( 'Cannot secure private file' );
+				}
+				$current = LocalFilesystem::stat( $path );
+				$actual  = NativeProbe::attempt( static fn() => fstat( $handle ) );
+			} catch ( \Throwable $error ) {
+				LocalStreams::close( $handle );
+				throw $error;
+			}
+		}
 		// A replacement between the first path check and open can otherwise
 		// match both the descriptor and the final path check.
-		if ( ! $actual || ! $current ||
+		if ( ! $actual || ! $current || ! self::private_owner( $actual ) || ! self::private_owner( $current ) ||
 			( false !== $stat && ( $stat['dev'] !== $actual['dev'] || $stat['ino'] !== $actual['ino'] ) ) ||
 			( $current['mode'] & 0170000 ) !== 0100000 || 1 !== $current['nlink'] || ( DIRECTORY_SEPARATOR !== '\\' && ( $current['mode'] & 0077 ) !== 0 ) ||
 			$actual['dev'] !== $current['dev'] || $actual['ino'] !== $current['ino'] || is_link( $path ) ) {

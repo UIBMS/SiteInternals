@@ -49,7 +49,7 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function scalar( array $source, string $key, $fallback = null ) {
-		if ( ! isset( $source[ $key ] ) ) {
+		if ( ! array_key_exists( $key, $source ) ) {
 			return $fallback;
 		}
 		return self::text( $source[ $key ] );
@@ -62,10 +62,13 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	private static function text( $raw ) {
-		if ( ! is_string( $raw ) || strlen( $raw ) > self::MAX_TEXT ) {
+		if ( ! is_string( $raw ) || strlen( $raw ) > self::MAX_TEXT || false !== strpos( $raw, "\0" ) ) {
 			return false;
 		}
 		$value = wp_unslash( $raw );
+		if ( ! is_string( $value ) || false !== strpos( $value, "\0" ) ) {
+			return false;
+		}
 		$clean = sanitize_text_field( $value );
 		return is_string( $clean ) && $clean === $value ? $clean : false;
 	}
@@ -105,6 +108,17 @@ final class RequestInput {
 	}
 
 	/**
+	 * Compare the raw merged token before WordPress consumes it.
+	 *
+	 * @param array  $request Merged WordPress request.
+	 * @param string $field   Nonce field name.
+	 * @param string $nonce   Exact POST token.
+	 */
+	private static function matches_nonce( array $request, string $field, string $nonce ): bool {
+		return ( $request[ $field ] ?? null ) === $nonce;
+	}
+
+	/**
 	 * Require the nonce in the POST body, not a query-string fallback.
 	 * Keep native check_admin_referer and its failure/hook behavior. The caller
 	 * must separately check capability, method, and the exact operation.
@@ -114,14 +128,30 @@ final class RequestInput {
 	 * @return bool
 	 */
 	public static function check_post_nonce( string $action, string $field ): bool {
-		$nonce = self::post( $field );
-		if ( self::server( 'REQUEST_METHOD', '' ) !== 'POST' || ! is_string( $nonce ) || '' === $nonce ||
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Require the same exact nonce in the body and WordPress request before the native check.
-			self::scalar( $_REQUEST, $field ) !== $nonce ) {
+		// Native verification consumes the original merged token. Compare the
+		// bytes it will see, not two potentially equivalent unslashed strings.
+		$body  = self::body();
+		$nonce = self::scalar( $body, $field );
+		if ( 'POST' !== self::server( 'REQUEST_METHOD', '' ) || ! is_string( $nonce ) || '' === $nonce ||
+			$body[ $field ] !== $nonce ||
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Compare the native input before check_admin_referer.
+			! self::matches_nonce( $_REQUEST, $field, $nonce ) ) {
 			wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.', 'site-internals' ), '', array( 'response' => 403 ) );
 			return false;
 		}
 		return check_admin_referer( $action, $field ) !== false;
+	}
+
+	/**
+	 * Only the two dashboard routing keys are allowed on header-authenticated samplers.
+	 *
+	 * @param string $view Expected dashboard section.
+	 */
+	public static function sample_route( string $view ): bool {
+		$query = self::query();
+		return 2 === count( $query ) && ! self::body()
+			&& 'wp-internals' === self::scalar( $query, 'page' )
+			&& self::scalar( $query, 'wpi_view' ) === $view;
 	}
 
 	/**
@@ -197,7 +227,7 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	private static function list_field( array $source, string $key, int $max ) {
-		if ( ! isset( $source[ $key ] ) ) {
+		if ( ! array_key_exists( $key, $source ) ) {
 			return array();
 		}
 		$raw = $source[ $key ];

@@ -200,9 +200,7 @@ final class InspectionAnalysisCache {
 				continue;
 			}
 			$path = $this->dir . '/' . $name;
-			$h    = InspectionScratch::open( $path, false );
-			LocalStreams::close( $h );
-			if ( ! LocalStreams::remove( $path ) ) {
+			if ( ! InspectionScratch::discard( $path ) ) {
 				throw new \RuntimeException( 'Analysis cache reset failed' );
 			}
 		}
@@ -231,9 +229,7 @@ final class InspectionAnalysisCache {
 				continue;
 			}
 			try {
-				$h = InspectionScratch::open( $path, false );
-				LocalStreams::close( $h );
-				if ( LocalStreams::remove( $path ) && ++$removed >= 512 ) {
+				if ( InspectionScratch::discard( $path, time() - self::TTL ) && ++$removed >= 512 ) {
 					return false;
 				}
 			} catch ( \Throwable $e ) {

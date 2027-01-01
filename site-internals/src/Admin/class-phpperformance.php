@@ -63,7 +63,7 @@ final class PhpPerformance {
 		if ( ! is_string( $nonce ) || ! wp_verify_nonce( $nonce, self::NONCE ) ) {
 			wp_send_json_error( array( 'code' => 'nonce' ), 403 );
 			return; }
-		if ( count( $_GET ) !== 2 || ( RequestInput::get( 'page' ) ) !== 'wp-internals' || ( RequestInput::get( 'wpi_view' ) ) !== 'runtime' || ! empty( $_POST ) ) {
+		if ( ! RequestInput::sample_route( 'runtime' ) ) {
 			wp_send_json_error( array( 'code' => 'route' ), 400 );
 			return;
 		}
@@ -97,7 +97,7 @@ final class PhpPerformance {
 		if ( ! is_string( $nonce ) || ! wp_verify_nonce( $nonce, self::NONCE ) ) {
 			wp_send_json_error( array( 'code' => 'nonce' ), 403 );
 			return;}
-		if ( count( $_GET ) !== 2 || ( RequestInput::get( 'page' ) ) !== 'wp-internals' || ( RequestInput::get( 'wpi_view' ) ) !== 'runtime' || ! empty( $_POST ) ) {
+		if ( ! RequestInput::sample_route( 'runtime' ) ) {
 			wp_send_json_error( array( 'code' => 'route' ), 400 );
 			return;
 		}
