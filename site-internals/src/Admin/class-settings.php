@@ -155,11 +155,20 @@ final class Settings {
 				$states = InfrastructureDiscovery::profile();
 				if ( is_array( $states ) && ! empty( $states ) ) {
 					$tested                = array_diff( $states, array( 'provider', 'inapplicable', 'untested' ) );
-					$available             = count( array_keys( $tested, 'available', true ) );
-					$total                 = count( $tested );
+					$api_keys              = array_merge( array_keys( PlatformView::labels() ), array( 'fpm', 'database', 'db-monitor', 'db-maintenance', 'php-handler', 'object-cache', 'cgroup' ) );
+					$api                   = array_intersect_key( $tested, array_flip( $api_keys ) );
+					$data                  = array_diff_key( $tested, $api );
+					$primary               = $data ? $data : $tested;
+					$available             = count( array_keys( $primary, 'available', true ) );
+					$total                 = count( $primary );
 					$out['discovery_val']  = $available . ' / ' . $total;
 					$out['discovery_pill'] = $available . '/' . $total;
-					$out['discovery_sub']  = __( 'sources observed', 'site-internals' );
+					if ( $data && $api ) {
+						$api_ok               = count( array_keys( $api, 'available', true ) );
+						$out['discovery_sub'] = sprintf( /* translators: 1: observed interfaces, 2: total interfaces. */ __( '%1$d/%2$d interfaces observed', 'site-internals' ), $api_ok, count( $api ) );
+					} else {
+						$out['discovery_sub'] = __( 'sources available', 'site-internals' );
+					}
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -245,9 +254,10 @@ final class Settings {
 			if ( is_readable( $priv_file ) ) {
 				require_once $priv_file;
 				$priv                = \UIBMS\WPInternals\Privacy\Preferences::read();
-				$out['privacy_val']  = ( '1' === ( $priv['uninstall_data'] ?? '0' ) ) ? __( 'Remove', 'site-internals' ) : __( 'Retain', 'site-internals' );
-				$out['privacy_sub']  = ( '1' === ( $priv['remote_icons'] ?? '0' ) ) ? __( 'directory artwork on', 'site-internals' ) : __( 'local initials only', 'site-internals' );
-				$out['privacy_pill'] = ( '1' === ( $priv['uninstall_data'] ?? '0' ) ) ? __( 'Clean', 'site-internals' ) : __( 'Safe', 'site-internals' );
+				$remove              = '1' === ( $priv['uninstall_data'] ?? '0' );
+				$out['privacy_val']  = $remove ? __( 'Remove', 'site-internals' ) : __( 'Retain', 'site-internals' );
+				$out['privacy_sub']  = $remove ? __( 'on plugin uninstall', 'site-internals' ) : __( 'keep data on uninstall', 'site-internals' );
+				$out['privacy_pill'] = $remove ? __( 'Remove', 'site-internals' ) : __( 'Retain', 'site-internals' );
 			}
 		} catch ( \Throwable $e ) {
 			// Pure display summary.
@@ -288,12 +298,12 @@ final class Settings {
 		$m     = self::summary_metrics();
 		$infra = self::infrastructure_allowed();
 		$kpis  = array(
-			array( 'monitoring', __( 'Discovery', 'site-internals' ), $m['discovery_val'], $m['discovery_sub'] ),
-			array( 'monitoring', __( 'PHP Sampling', 'site-internals' ), $m['php_val'], $m['php_sub'] ),
-			array( 'integrations', __( 'Cache Monitor', 'site-internals' ), $m['cache_val'], $m['cache_sub'] ),
-			array( 'automation', __( 'Schedules', 'site-internals' ), $m['auto_val'], $m['auto_sub'] ),
-			array( 'modules', __( 'Modules', 'site-internals' ), $m['mods_val'], $m['mods_sub'] ),
-			array( 'privacy', __( 'Privacy', 'site-internals' ), $m['privacy_val'], $m['privacy_sub'] ),
+			array( 'monitoring', __( 'Discovery', 'site-internals' ), $m['discovery_val'], $m['discovery_sub'], true ),
+			array( 'monitoring', __( 'PHP Sampling', 'site-internals' ), $m['php_val'], $m['php_sub'], false, '#wpi-monitoring-php' ),
+			array( 'integrations', __( 'Cache Monitor', 'site-internals' ), $m['cache_val'], $m['cache_sub'], true ),
+			array( 'automation', __( 'Schedules', 'site-internals' ), $m['auto_val'], $m['auto_sub'], true ),
+			array( 'modules', __( 'Modules', 'site-internals' ), $m['mods_val'], $m['mods_sub'], true ),
+			array( 'privacy', __( 'Privacy', 'site-internals' ), $m['privacy_val'], $m['privacy_sub'], true ),
 		);
 		?>
 		<div class="wpi-st-top">
@@ -314,7 +324,7 @@ final class Settings {
 			</header>
 			<section class="wpi-st-kpis" aria-label="<?php esc_attr_e( 'Settings overview', 'site-internals' ); ?>">
 				<?php foreach ( $kpis as $kpi ) : ?>
-					<a class="wpi-st-kpi<?php echo $kpi[0] === $active ? ' is-active' : ''; ?>" href="<?php echo esc_url( self::url( $kpi[0] ) ); ?>" data-wpi-st-kpi="<?php echo esc_attr( $kpi[0] ); ?>">
+					<a class="wpi-st-kpi<?php echo ( $kpi[4] && $kpi[0] === $active ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( self::url( $kpi[0] ) . ( $kpi[5] ?? '' ) ); ?>" data-wpi-st-kpi="<?php echo esc_attr( $kpi[0] ); ?>"<?php echo $kpi[4] ? ' data-wpi-st-kpi-primary="1"' : ''; ?><?php echo isset( $kpi[5] ) ? ' data-wpi-st-kpi-target="' . esc_attr( $kpi[5] ) . '"' : ''; ?>>
 						<span class="wpi-st-kpi-label"><?php self::e( $kpi[1] ); ?></span>
 						<span class="wpi-st-kpi-value"><?php self::e( $kpi[2] ); ?></span>
 						<span class="wpi-st-kpi-sub"><?php self::e( $kpi[3] ); ?></span>

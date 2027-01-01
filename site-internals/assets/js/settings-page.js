@@ -24,7 +24,8 @@
 
 	function syncKpis(root, cat) {
 		root.querySelectorAll('[data-wpi-st-kpi]').forEach(function (kpi) {
-			kpi.classList.toggle('is-active', kpi.dataset.wpiStKpi === cat);
+			var isPrimary = kpi.dataset.wpiStKpiPrimary === '1';
+			kpi.classList.toggle('is-active', isPrimary && kpi.dataset.wpiStKpi === cat);
 		});
 	}
 
@@ -92,7 +93,8 @@
 				e.preventDefault();
 				radio.checked = true;
 				radio.dispatchEvent(new Event('change', { bubbles: true }));
-				var pane = root.querySelector('#wpi-settings-pane-' + cat);
+				var targetSel = kpi.dataset.wpiStKpiTarget || ('#wpi-settings-pane-' + cat);
+				var pane = root.querySelector(targetSel);
 				if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 				return;
 			}

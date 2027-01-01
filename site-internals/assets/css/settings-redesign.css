@@ -194,7 +194,7 @@
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-settings-workspace .wpi-infra-layout {
 	display: grid;
-	grid-template-columns: 236px minmax(0, 1fr);
+	grid-template-columns: 272px minmax(0, 1fr);
 	gap: 16px;
 	align-items: start;
 	min-inline-size: 0;
@@ -270,10 +270,10 @@
 	margin: 0;
 	font-size: 11px;
 	font-weight: 400;
+	line-height: 1.3;
 	color: var(--wpi-st-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: normal;
+	overflow: visible;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-category > .wpi-infra-chevron {
@@ -296,9 +296,26 @@
 #wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-display:checked ~ .wpi-infra-layout label[for="wpi-settings-select-display"],
 #wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-privacy:checked ~ .wpi-infra-layout label[for="wpi-settings-select-privacy"],
 #wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-integrations:checked ~ .wpi-infra-layout label[for="wpi-settings-select-integrations"] {
-	background: var(--wpi-st-header);
-	border-left-color: var(--wpi-st-accent);
-	box-shadow: none;
+	background: var(--wpi-st-header) !important;
+	border-left: 3px solid var(--wpi-st-accent) !important;
+	box-shadow: none !important;
+	outline: none !important;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] .wpi-infra-category:focus-visible,
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-monitoring:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-monitoring"],
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-display:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-display"],
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-privacy:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-privacy"],
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-integrations:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-integrations"] {
+	outline: 2px solid var(--wpi-st-focus) !important;
+	outline-offset: -2px !important;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-monitoring:focus:not(:focus-visible) ~ .wpi-infra-layout label[for="wpi-settings-select-monitoring"],
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-display:focus:not(:focus-visible) ~ .wpi-infra-layout label[for="wpi-settings-select-display"],
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-privacy:focus:not(:focus-visible) ~ .wpi-infra-layout label[for="wpi-settings-select-privacy"],
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-integrations:focus:not(:focus-visible) ~ .wpi-infra-layout label[for="wpi-settings-select-integrations"] {
+	outline: none !important;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-category[aria-current="page"] .wpi-icon,
@@ -316,15 +333,6 @@
 #wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-integrations:checked ~ .wpi-infra-layout label[for="wpi-settings-select-integrations"] .wpi-st-pill {
 	background: var(--wpi-st-surface);
 	color: var(--wpi-st-ink);
-}
-
-#wpi-dashboard[data-wpi-view="settings"] .wpi-infra-category:focus-visible,
-#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-monitoring:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-monitoring"],
-#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-display:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-display"],
-#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-privacy:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-privacy"],
-#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-select-integrations:focus-visible ~ .wpi-infra-layout label[for="wpi-settings-select-integrations"] {
-	outline: 2px solid var(--wpi-st-focus);
-	outline-offset: -2px;
 }
 
 /* Right Content Stack */
@@ -550,9 +558,13 @@
 }
 
 #wpi-dashboard[data-wpi-view="settings"] #wpi-settings-pane-privacy > .wpi-infra-settings-card > button[value="save_privacy"] {
-	display: inline-flex;
-	margin: 12px 16px;
+	display: flex;
+	margin: 12px 16px 12px auto;
 	float: none;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-settings-pane-privacy > .wpi-infra-settings-card {
+	padding-bottom: 1px;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] #wpi-settings-pane-integrations .wpi-cache-actions {
@@ -672,6 +684,16 @@
 	box-shadow: var(--wpi-st-shadow-sm);
 }
 
+.wp-core-ui #wpi-dashboard[data-wpi-view="settings"] select::picker-icon,
+#wpi-dashboard[data-wpi-view="settings"] select::picker-icon {
+	display: none !important;
+	content: none !important;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] select::-ms-expand {
+	display: none !important;
+}
+
 .wp-core-ui #wpi-dashboard[data-wpi-view="settings"] select:focus,
 .wp-core-ui #wpi-dashboard[data-wpi-view="settings"] input:focus,
 #wpi-dashboard[data-wpi-view="settings"] select:focus,
@@ -788,8 +810,8 @@
 }
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-duration-unit input {
-	inline-size: 46px;
-	width: 46px;
+	inline-size: 50px;
+	width: 50px;
 	height: 30px;
 	padding: 0 4px;
 	text-align: center;
@@ -797,6 +819,15 @@
 	font-size: 12px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+	-moz-appearance: textfield;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] .wpi-infra-duration-unit input::-webkit-outer-spin-button,
+#wpi-dashboard[data-wpi-view="settings"] .wpi-infra-duration-unit input::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	appearance: none;
+	margin: 0;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-duration-unit small {
@@ -922,6 +953,40 @@
 	color: var(--wpi-st-muted);
 }
 
+/* Custom monochrome radio circles (eliminates native browser blue radios!) */
+#wpi-dashboard[data-wpi-view="settings"] input[type="radio"]:not(.wpi-infra-choice) {
+	appearance: none;
+	-webkit-appearance: none;
+	position: relative;
+	inline-size: 15px;
+	block-size: 15px;
+	width: 15px;
+	height: 15px;
+	margin: 1px 0 0;
+	padding: 0;
+	flex: none;
+	border: 1.5px solid #8a94a0;
+	border-radius: 999px;
+	background: var(--wpi-st-surface);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] input[type="radio"]:not(.wpi-infra-choice):checked {
+	border-color: var(--wpi-st-ink);
+}
+
+#wpi-dashboard[data-wpi-view="settings"] input[type="radio"]:not(.wpi-infra-choice):checked::before {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	width: auto;
+	height: auto;
+	margin: 0;
+	border-radius: 999px;
+	background: var(--wpi-st-ink);
+}
+
 /* Shared Contextual Save Bar aligned strictly inside the right column! */
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-settings-form > .panel.wpi-infra-settings-save {
 	display: flex;
@@ -931,7 +996,7 @@
 	flex-wrap: wrap;
 	padding: 11px 16px;
 	background: var(--wpi-st-subtle);
-	margin-inline-start: 252px;
+	margin-inline-start: 288px;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-infra-settings-form > .panel.wpi-infra-settings-save p,
@@ -1083,7 +1148,38 @@
 #wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form {
 	padding: 12px 16px;
 	display: grid;
-	gap: 10px;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 10px 16px;
+	align-items: center;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form > p.wpi-muted,
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form > fieldset,
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form > label:has(input[type="checkbox"]) {
+	grid-column: 1 / -1;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form > label:has(input[type="checkbox"]) {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 8px 12px;
+	background: var(--wpi-st-subtle);
+	border: 1px solid var(--wpi-st-hairline);
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form > button[type="submit"] {
+	grid-column: 1 / -1;
+	justify-self: end;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-profile > form:has(input[value="disable_profile"]) {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0 16px 12px;
+	border-top: 0;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form label {
@@ -1115,10 +1211,28 @@
 	cursor: pointer;
 }
 
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form fieldset label.is-checked,
 #wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-form fieldset label:has(input:checked) {
-	background: var(--wpi-st-surface);
-	border-color: var(--wpi-st-ink);
-	box-shadow: inset 3px 0 0 var(--wpi-st-accent);
+	background: var(--wpi-st-surface) !important;
+	border-color: var(--wpi-st-ink) !important;
+	box-shadow: inset 3px 0 0 var(--wpi-st-accent) !important;
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation > article.panel > p:first-of-type:not(.wpi-muted) {
+	display: inline-flex;
+	align-items: center;
+	margin: 12px 16px 0;
+	padding: 3px 9px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--wpi-st-muted);
+	background: color-mix(in srgb, var(--wpi-st-ink) 6%, transparent);
+}
+
+#wpi-dashboard[data-wpi-view="settings"] #wpi-automation > article.panel > form:has(input[value="disable_mail"]) {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0 16px 12px;
 }
 
 #wpi-dashboard[data-wpi-view="settings"] #wpi-automation .wpi-automation-facts {
@@ -1277,11 +1391,14 @@
 }
 
 #wpi-dashboard[data-wpi-view="settings"] .wpi-module-confirm[open] {
-	padding: 10px 12px;
-	background: var(--wpi-st-surface);
-	border: 1px solid var(--wpi-st-border);
+	display: grid;
+	gap: 8px;
+	padding: 11px 13px;
+	margin-top: 4px;
+	background: color-mix(in srgb, var(--wpi-st-danger) 4%, var(--wpi-st-surface));
+	border: 1px solid color-mix(in srgb, var(--wpi-st-danger) 35%, var(--wpi-st-border));
 	border-left: 3px solid var(--wpi-st-danger);
-	box-shadow: var(--wpi-st-shadow);
+	box-shadow: var(--wpi-st-shadow-sm);
 	max-inline-size: 320px;
 	text-align: start;
 }
