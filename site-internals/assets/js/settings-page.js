@@ -81,6 +81,16 @@
 			}
 		});
 
+		root.addEventListener('toggle', function (e) {
+			if (root.dataset.wpiView !== 'settings') return;
+			var det = e.target;
+			if (!det || !det.matches('details.wpi-module-confirm')) return;
+			var sum = det.querySelector('summary[data-wpi-open-label]');
+			if (sum) {
+				sum.textContent = det.open ? sum.dataset.wpiOpenLabel : sum.dataset.wpiClosedLabel;
+			}
+		}, true);
+
 		root.addEventListener('click', function (e) {
 			if (root.dataset.wpiView !== 'settings') return;
 			var kpi = e.target.closest('[data-wpi-st-kpi]');

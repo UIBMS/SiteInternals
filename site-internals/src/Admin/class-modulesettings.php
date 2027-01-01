@@ -159,16 +159,20 @@ final class ModuleSettings {
 						</div>
 						<?php if ( $allowed && ! $cleanup && 'shell' !== $id && 'available' === $state ) : ?>
 							<details class="wpi-module-confirm">
-								<summary><?php esc_html_e( 'Disable', 'site-internals' ); ?></summary>
-								<?php
-								$also = array_diff( Registry::deactivation_set( $id, $record['disabled'], is_multisite() ), array( $id ) );
-								if ( $also ) {
-									/* translators: %s: additional module names. */
-									echo '<p>' . esc_html( sprintf( __( 'This also disables: %s.', 'site-internals' ), implode( ', ', array_intersect_key( $labels, array_flip( $also ) ) ) ) ) . '</p>';
-								}
-								?>
-								<p><?php esc_html_e( 'Affected schedules and live collection may stop. Saved diagnostics are retained.', 'site-internals' ); ?></p>
-								<?php self::form( 'deactivate', $id, $revision, __( 'Confirm disable', 'site-internals' ) ); ?>
+								<summary data-wpi-open-label="<?php esc_attr_e( 'Cancel', 'site-internals' ); ?>" data-wpi-closed-label="<?php esc_attr_e( 'Disable', 'site-internals' ); ?>"><?php esc_html_e( 'Disable', 'site-internals' ); ?></summary>
+								<div class="wpi-module-confirm-body">
+									<div class="wpi-module-confirm-copy">
+										<?php
+										$also = array_diff( Registry::deactivation_set( $id, $record['disabled'], is_multisite() ), array( $id ) );
+										if ( $also ) {
+											/* translators: %s: additional module names. */
+											echo '<p class="wpi-module-dep-warn">' . esc_html( sprintf( __( 'This also disables: %s.', 'site-internals' ), implode( ', ', array_intersect_key( $labels, array_flip( $also ) ) ) ) ) . '</p>';
+										}
+										?>
+										<p><?php esc_html_e( 'Affected schedules and live collection may stop. Saved diagnostics are retained.', 'site-internals' ); ?></p>
+									</div>
+									<?php self::form( 'deactivate', $id, $revision, __( 'Confirm disable', 'site-internals' ) ); ?>
+								</div>
 							</details>
 						<?php elseif ( $allowed && ! $cleanup && 'disabled' === $state && ! $missing ) : ?>
 							<?php self::form( 'activate', $id, $revision, __( 'Enable', 'site-internals' ) ); ?>
