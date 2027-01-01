@@ -3,6 +3,7 @@
 **Current work is in [STATUS.md](../STATUS.md).** This index is a directory of records, not a status register. Older checkpoints may report work pending that was later completed. Read the latest relevant record and its corrections, not every file. Canonical index on main; see [DOC-001](DOC-001-2026-12-05.md).
 
 | Date (UTC) | Batch | Record |
+| 2027-01-01 | DBE-01–08 proposal | [Database compatibility scope](DBE-2027-01-01.md) |
 |---|---|---|
 | 2026-12-31 | AUD-FIX-04 | [v0.0.264 checkpoint](AUD-FIX-0.0.264.md) |
 | 2026-12-31 | AUD-FIX-03 | [v0.0.263 checkpoint](AUD-FIX-0.0.263.md) |
