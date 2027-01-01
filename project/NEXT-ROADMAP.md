@@ -1,5 +1,7 @@
 # Next roadmap for Site Internals
 
+[v0.0.269 storage implementation and outstanding acceptance](handovers/HAR-0.0.269.md)
+
 1 January 2027 · Proposed work after [v0.0.266](handovers/INFRA-0.0.266.md) · [Master roadmap](ROADMAP.md) · [Status](STATUS.md)
 
 The goal is to explain what actually limits a WordPress site, how reliable each measurement is and what an administrator can safely do. Keep the default experience lightweight. These 56 planning units may be combined when dependencies and review permit. They do not assign versions, approve software changes or commit every feature to public alpha.

@@ -6,6 +6,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-01 | HAR-01, 02, 05, 09, 10 | [v0.0.269 storage review](HAR-0.0.269.md) |
 | 2027-01-01 | DBE-01 and DBE-02 | [v0.0.268 stable baseline](DBE-0.0.268.md) |
 | 2027-01-01 | Infrastructure | [v0.0.266 stable baseline](INFRA-0.0.266.md) |
 | 2027-01-01 | DBE-01–08 proposal | [Database compatibility scope](DBE-2027-01-01.md) |

@@ -28,7 +28,7 @@ function add_menu_page(...$args){return 'toplevel_page_wp-internals';}
 function add_action($name,$callback){$GLOBALS['actions'][$name][]=$callback;}
 function plugins_url($path,$file){return 'https://example.invalid/wp-content/plugins/site-internals/'.$path;}
 function wp_localize_script(...$args){}
-function get_option($key,$default=false){return array('date_format'=>'Y-m-d','time_format'=>'H:i:s')[$key]??$default;}
+function get_option($key,$default=false){if('uibms_infra_capabilities'===$key)return $GLOBALS['har_option']??$default;return array('date_format'=>'Y-m-d','time_format'=>'H:i:s')[$key]??$default;}
 function wp_enqueue_style($id,...$args){$GLOBALS['styles'][]=$id;}
 function wp_enqueue_script($id,$path,$deps,$version,$footer){$GLOBALS['scripts'][]=array($id,$path,$deps,$version,$footer);}
 function expect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg."\n");exit(1);}}
