@@ -195,7 +195,7 @@ final class CoreSecurityAudit {
 		if ( ! is_string( $raw ) || strlen( $raw ) > self::MAX_CAP_BYTES || strpos( $raw, 'a:' ) !== 0 ) {
 			return null;
 		}
-		$value      = NativeProbe::decode_array( $raw, 4 );
+		$value      = NativeProbe::decode_capabilities( $raw );
 		$normalized = self::map( $value );
 		// Reject duplicate entries, trailing bytes and noncanonical input.
 		if ( null === $normalized || maybe_serialize( $value ) !== $raw ) {

@@ -17,23 +17,45 @@ final class NativeProbe {
 	}
 
 	/**
-	 * Decode raw array options without instantiating stored objects.
+	 * Decode capabilities arrays without instantiating stored objects.
 	 * Callers validate the shape and verify canonical bytes before use.
 	 *
-	 * @param string $raw   Serialized array bytes.
-	 * @param int    $depth Maximum nesting for this option type.
+	 * @param string $raw Serialized array bytes.
 	 */
-	public static function decode_array( string $raw, int $depth ): ?array {
-		if ( 0 !== strpos( $raw, 'a:' ) || $depth < 1 || $depth > 16 ) {
+	public static function decode_capabilities( string $raw ): ?array {
+		if ( 0 !== strpos( $raw, 'a:' ) ) {
 			return null;
 		}
 		$value = self::attempt(
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress does not expose allowed_classes or max_depth through maybe_unserialize().
-			static fn() => unserialize(
+			static fn() => \unserialize(
 				$raw,
 				array(
 					'allowed_classes' => false,
-					'max_depth'       => $depth,
+					'max_depth'       => 4,
+				)
+			)
+		);
+		return is_array( $value ) ? $value : null;
+	}
+
+	/**
+	 * Decode policy arrays without instantiating stored objects.
+	 * Callers validate the shape and verify canonical bytes before use.
+	 *
+	 * @param string $raw Serialized array bytes.
+	 */
+	public static function decode_policy( string $raw ): ?array {
+		if ( 0 !== strpos( $raw, 'a:' ) ) {
+			return null;
+		}
+		$value = self::attempt(
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress does not expose allowed_classes or max_depth through maybe_unserialize().
+			static fn() => \unserialize(
+				$raw,
+				array(
+					'allowed_classes' => false,
+					'max_depth'       => 16,
 				)
 			)
 		);

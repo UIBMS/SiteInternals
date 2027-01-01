@@ -999,7 +999,7 @@ final class Policy {
 			return null;
 		}
 		try {
-			$value = NativeProbe::decode_array( $raw, 16 );
+			$value = NativeProbe::decode_policy( $raw );
 			if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {
 				return null;
 			}

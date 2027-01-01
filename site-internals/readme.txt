@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.274
+Stable tag: 0.0.275
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.275 =
+* Fix decoding limits for capability and policy data and strengthen Inspector cleanup after failures.
 
 = 0.0.274 =
 * Use a five-minute safety expiry for the isolated cache test, retain immediate cleanup and simplify frontend document analysis.

@@ -289,23 +289,41 @@ final class NativeStandards {
 	 * Restore the host environment on success and on a tokenizer failure.
 	 *
 	 * @param callable $operation Internal setup or inspection.
+	 * @throws \RuntimeException If output cannot be isolated.
 	 * @return mixed
 	 */
 	private static function isolated( callable $operation ) {
 		$level = ob_get_level();
-		ob_start();
 		// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Snapshot host reporting before the bundled tokenizer temporarily changes it.
 		$errors = error_reporting();
-		$libxml = libxml_use_internal_errors( true );
+		$libxml = libxml_use_internal_errors();
+		// Preserve a caller's queued diagnostics when the engine is already loaded.
+		$pending = $libxml && ( ! function_exists( 'libxml_get_last_error' ) || false !== libxml_get_last_error() );
+		if ( ! ob_start(
+			static function () {
+				return '';
+			}
+		) ) {
+			throw new \RuntimeException( 'Cannot isolate standards output' );
+		}
 		try {
+			libxml_use_internal_errors( true );
 			return $operation();
 		} finally {
 			// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
 			error_reporting( $errors );
-			libxml_clear_errors();
+			if ( ! $pending ) {
+				libxml_clear_errors();
+			}
 			libxml_use_internal_errors( $libxml );
 			while ( ob_get_level() > $level ) {
-				ob_end_clean();
+				// Never loop on a buffer that PHP refuses to remove.
+				if ( function_exists( 'ob_get_status' ) && ! ( ob_get_status()['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+					throw new \RuntimeException( 'Cannot remove standards output buffer' );
+				}
+				if ( ! ob_end_clean() ) {
+					throw new \RuntimeException( 'Cannot restore standards output buffer' );
+				}
 			}
 		}
 	}
