@@ -24,7 +24,8 @@ final class WebServer {
 	/**
 	 * Collect allowlisted values for the authorized page only.
 	 *
-	 * @param bool $sample Whether an authorized status sample was requested.
+	 * @param bool $sample     Whether an authorized status sample was requested.
+	 * @param bool $local_only Skip connection and remote service checks.
 	 */
 	public static function snapshot( bool $sample = false, bool $local_only = false ): array {
 		require_once __DIR__ . '/class-weblogs.php';

@@ -19,6 +19,12 @@ use UIBMS\WPInternals\Diagnostics\Finding;
 
 /** One local, fixed, versioned registry. Unknown measurements stay observations. */
 final class Contract {
+	/** Stable machine identifier. */
+	private const RUNTIME_CHECK_ID = 'runtime.wordpress';
+
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	const REVISION = 1;
 	const LANES    = array( 'manual_web', 'manual_cli', 'scheduled_cron', 'scheduled_cli', 'legacy' );
@@ -190,8 +196,8 @@ final class Contract {
 	 * @return string|null
 	 */
 	public static function scheduled_method( string $profile, string $id ): ?string {
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
-		return isset( self::PROFILES[ $profile ] ) && in_array( $id, self::PROFILES[ $profile ], true ) ? self::method( 'wordpress' === $profile ? 'core_local' : $profile, $id ) : null;}
+
+		return isset( self::PROFILES[ $profile ] ) && in_array( $id, self::PROFILES[ $profile ], true ) ? self::method( self::CORE_SLUG === $profile ? 'core_local' : $profile, $id ) : null;}
 	/**
 	 * Profile.
 	 *
@@ -287,8 +293,8 @@ final class Contract {
 					'php_version_id' => 'v',
 					'support_state'  => 'c',
 				);
-			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
-			case 'runtime.wordpress':
+
+			case self::RUNTIME_CHECK_ID:
 				return array(
 					'wp_version'     => 'w',
 					'php_version_id' => 'v',
@@ -526,8 +532,8 @@ final class Contract {
 		if ( 'database.transients' === $id && ( $e['expired_markers'] ?? 0 ) > 0 ) {
 			$expected_status = 'optimization';
 		}
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
-		if ( 'runtime.wordpress' === $id && 'runtime_wordpress_php_baseline' === $row['code'] ) {
+
+		if ( self::RUNTIME_CHECK_ID === $id && 'runtime_wordpress_php_baseline' === $row['code'] ) {
 			$expected_status = 'optimization';
 		}
 		if ( $row['status'] !== $expected_status ) {
@@ -601,8 +607,8 @@ final class Contract {
 		if ( in_array( $id, array( 'runtime.php_version', 'runtime.lifecycle', 'runtime.wordpress' ), true ) && self::metric( $row, 'php_version_id' ) === null ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable history profile/diagnostic ID; changing case would break recorded evidence matching.
-		if ( 'runtime.wordpress' === $id && ( self::metric( $row, 'wp_version' ) === null || ( $e['php_version_id'] < ReferencePolicy::PHP_BASELINE_V1 ) !== ( 'runtime_wordpress_php_baseline' === $row['code'] ) ) ) {
+
+		if ( self::RUNTIME_CHECK_ID === $id && ( self::metric( $row, 'wp_version' ) === null || ( $e['php_version_id'] < ReferencePolicy::PHP_BASELINE_V1 ) !== ( 'runtime_wordpress_php_baseline' === $row['code'] ) ) ) {
 			return false;
 		}
 		if ( 'runtime.memory' === $id && self::metric( $row, 'php_memory_bytes' ) === null ) {

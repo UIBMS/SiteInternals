@@ -15,18 +15,43 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** Manage the uploads guard and its delayed verification. */
 final class UploadIni {
 	const HOOK = 'uibms_wpi_upload_ini_verify';
+	/**
+	 * Pending ownership record.
+	 *
+	 * @var array|null
+	 */
 	private static $pending;
+	/**
+	 * Whether the directive is being removed.
+	 *
+	 * @var bool
+	 */
 	private static $removing = false;
+	/**
+	 * Whether the owned directive was already absent.
+	 *
+	 * @var bool
+	 */
 	private static $missing = false;
 
-	/** The basename is supplied by the PHP handler, never by a request. */
+	/**
+	 * The basename is supplied by the PHP handler, never by a request.
+	 *
+	 * @param mixed $name Configured INI basename.
+	 */
 	public static function valid_name( $name ): bool {
 		return in_array( $name, array( 'php.ini', '.php.ini' ), true ) || ( is_string( $name ) && 1 === preg_match( '/\A\.?[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,119}\z/', $name )
 			&& ! preg_match( '/(?:^|\.)(?:htaccess|htpasswd|php\d*|phar|phtml|cgi|html?|js|css|env|config|log|bak|sql|txt)(?:\.|$)|\.\.|\.$/i', $name ) );
 	}
 
+	/**
+	 * Resolve the configured INI basename within uploads.
+	 *
+	 * @param string $name Configured INI basename.
+	 */
 	private static function path( string $name ): ?string {
 		$base = ContentLayout::directory();
 		$dir  = $base . '/uploads';
@@ -36,11 +61,20 @@ final class UploadIni {
 		return $dir . '/' . $name;
 	}
 
+	/**
+	 * Build the owned per-directory directive.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	private static function contents( array $record ): string {
 		return '; Site Internals uploads ' . $record['token'] . "\n" . 'auto_prepend_file = "' . __DIR__ . '/upload-guard.php"' . "\n";
 	}
 
-	/** Refuse symlinks, external changes, hard links and oversized files. */
+	/**
+	 * Refuse symlinks, external changes, hard links and oversized files.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	public static function matches( array $record ): bool {
 		$path = self::path( $record['name'] );
 		if ( ! $path ) {
@@ -54,6 +88,11 @@ final class UploadIni {
 			&& @file_get_contents( $path, false, null, 0, strlen( $want ) + 1 ) === $want;
 	}
 
+	/**
+	 * Create the guard directive without replacing existing files.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	private static function create( array $record ): bool {
 		$path = self::path( $record['name'] );
 		if ( ! $path || is_link( $path ) || file_exists( $path ) ) {
@@ -67,7 +106,7 @@ final class UploadIni {
 		$data = self::contents( $record );
 		$stat = fstat( $handle );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Set private permissions before writing through the exclusive handle. Never reopen or overwrite an existing INI.
-		$ok   = @chmod( $path, 0600 ) && @fwrite( $handle, $data ) === strlen( $data ) && fflush( $handle );
+		$ok = @chmod( $path, 0600 ) && @fwrite( $handle, $data ) === strlen( $data ) && fflush( $handle );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the exclusive INI handle before checking the saved bytes.
 		fclose( $handle );
 		if ( ! $ok ) {
@@ -82,7 +121,11 @@ final class UploadIni {
 		return self::matches( $record );
 	}
 
-	/** A missing owned file is already disabled. Never remove a replacement. */
+	/**
+	 * A missing owned file is already disabled. Never remove a replacement.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	public static function remove( array $record ): bool {
 		$path = self::path( $record['name'] );
 		if ( ! $path ) {
@@ -120,7 +163,10 @@ final class UploadIni {
 		if ( ! is_string( $ttl ) || ! preg_match( '/\A[0-9]{1,5}\z/', $ttl ) || (int) $ttl > 86400 ) {
 			return false;
 		}
-		$record = array( 'name' => $name, 'token' => bin2hex( random_bytes( 16 ) ) );
+		$record = array(
+			'name'  => $name,
+			'token' => bin2hex( random_bytes( 16 ) ),
+		);
 		if ( ! self::create( $record ) ) {
 			return false;
 		}
@@ -129,7 +175,12 @@ final class UploadIni {
 		return true;
 	}
 
-	/** Pair the exact filename and ownership marker with the existing security option. */
+	/**
+	 * Pair the exact filename and ownership marker with the existing security option.
+	 *
+	 * @param array $old  Previously committed policy.
+	 * @param array $next Proposed policy with staged ownership data.
+	 */
 	public static function prepare( array $old, array &$next ): bool {
 		if ( isset( $old['upload_ini'] ) && ! isset( $next['rules']['upload_execution'] ) ) {
 			$record = $old['upload_ini'];
@@ -138,7 +189,7 @@ final class UploadIni {
 			if ( ! self::remove( $record ) ) {
 				return false;
 			}
-			self::$missing = $missing;
+			self::$missing  = $missing;
 			self::$pending  = $record;
 			self::$removing = true;
 			register_shutdown_function( array( self::class, 'rollback' ) );
@@ -155,6 +206,9 @@ final class UploadIni {
 		return self::verified();
 	}
 
+	/**
+	 * Check whether the staged directive matches the requested change.
+	 */
 	public static function verified(): bool {
 		if ( null === self::$pending ) {
 			return true;
@@ -167,13 +221,22 @@ final class UploadIni {
 		return $path && ! file_exists( $path ) && ! is_link( $path );
 	}
 
+	/**
+	 * Cancel a pending verification for the given ownership record.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	public static function cancel( array $record ): void {
 		if ( isset( $record['due'] ) ) {
 			wp_clear_scheduled_hook( self::HOOK, array( $record['token'] ) );
 		}
 	}
 
-	/** One-shot confirmation after cached per-directory settings have expired. */
+	/**
+	 * One-shot confirmation after cached per-directory settings have expired.
+	 *
+	 * @param mixed $token Scheduled verification token.
+	 */
 	public static function confirm( $token ): void {
 		if ( ! is_string( $token ) || Policy::bypass() || is_multisite() ) {
 			return;
@@ -209,6 +272,9 @@ final class UploadIni {
 		}
 	}
 
+	/**
+	 * Finalize the staged changes after the settings write succeeds.
+	 */
 	public static function commit(): void {
 		if ( self::$removing ) {
 			self::cancel( self::$pending );
@@ -218,6 +284,9 @@ final class UploadIni {
 		self::$missing  = false;
 	}
 
+	/**
+	 * Revert staged changes that still match the recorded identity.
+	 */
 	public static function rollback(): bool {
 		if ( null === self::$pending ) {
 			return true;

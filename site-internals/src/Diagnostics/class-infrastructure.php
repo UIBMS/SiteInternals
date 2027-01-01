@@ -398,6 +398,7 @@ final class Infrastructure {
 	/**
 	 * Cache.
 	 *
+	 * @param bool $local_only Skip connection and remote service checks.
 	 * @return array
 	 */
 	private static function cache( bool $local_only = false ): array {
@@ -551,10 +552,11 @@ final class Infrastructure {
 	 * Internal collection seam for deterministic local filesystem fixtures.
 	 * No request parameter or setting can supply the root or membership.
 	 *
-	 * @param bool        $storage Survey storage.
-	 * @param bool        $fast Compute-only sample.
+	 * @param bool        $storage     Survey storage.
+	 * @param bool        $fast        Compute-only sample.
 	 * @param string      $cgroup_root Visible mount.
-	 * @param string|null $membership Optional synthetic membership.
+	 * @param string|null $membership  Optional synthetic membership.
+	 * @param bool        $local_only  Skip connection and remote service checks.
 	 * @return array
 	 */
 	private static function collect_snapshot( bool $storage, bool $fast, string $cgroup_root, ?string $membership, bool $local_only = false ): array {

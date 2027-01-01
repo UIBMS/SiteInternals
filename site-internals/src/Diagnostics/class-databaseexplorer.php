@@ -99,7 +99,7 @@ final class DatabaseExplorer {
 				'owner' => 'WordPress Core',
 			);
 		}
-		$map = array(
+		$map   = array(
 			'actionscheduler_' => 'Action Scheduler',
 			'woocommerce_'     => 'WooCommerce',
 			'wc_'              => 'WooCommerce',
@@ -155,18 +155,72 @@ final class DatabaseExplorer {
 			);
 		}
 		$core_exact = array(
-			'siteurl', 'home', 'blogname', 'blogdescription', 'users_can_register', 'admin_email',
-			'start_of_week', 'use_balanceTags', 'use_smilies', 'require_name_email', 'comments_notify',
-			'posts_per_rss', 'rss_use_excerpt', 'mailserver_url', 'mailserver_login', 'mailserver_pass',
-			'mailserver_port', 'default_category', 'default_comment_status', 'default_ping_status',
-			'default_pingback_flag', 'posts_per_page', 'date_format', 'time_format', 'links_updated_date_format',
-			'comment_moderation', 'moderation_notify', 'permalink_structure', 'rewrite_rules', 'hack_file',
-			'blog_charset', 'moderation_keys', 'active_plugins', 'category_base', 'ping_sites', 'comment_max_links',
-			'gmt_offset', 'default_email_category', 'recently_edited', 'template', 'stylesheet', 'comment_registration',
-			'html_type', 'use_trackback', 'default_role', 'db_version', 'uploads_use_yearmonth_folders', 'upload_path',
-			'blog_public', 'default_link_category', 'show_on_front', 'tag_base', 'show_avatars', 'avatar_rating',
-			'upload_url_path', 'thumbnail_size_w', 'thumbnail_size_h', 'thumbnail_crop', 'medium_size_w', 'medium_size_h',
-			'large_size_w', 'large_size_h', 'page_for_posts', 'page_on_front', 'timezone_string', 'cron',
+			'siteurl',
+			'home',
+			'blogname',
+			'blogdescription',
+			'users_can_register',
+			'admin_email',
+			'start_of_week',
+			'use_balanceTags',
+			'use_smilies',
+			'require_name_email',
+			'comments_notify',
+			'posts_per_rss',
+			'rss_use_excerpt',
+			'mailserver_url',
+			'mailserver_login',
+			'mailserver_pass',
+			'mailserver_port',
+			'default_category',
+			'default_comment_status',
+			'default_ping_status',
+			'default_pingback_flag',
+			'posts_per_page',
+			'date_format',
+			'time_format',
+			'links_updated_date_format',
+			'comment_moderation',
+			'moderation_notify',
+			'permalink_structure',
+			'rewrite_rules',
+			'hack_file',
+			'blog_charset',
+			'moderation_keys',
+			'active_plugins',
+			'category_base',
+			'ping_sites',
+			'comment_max_links',
+			'gmt_offset',
+			'default_email_category',
+			'recently_edited',
+			'template',
+			'stylesheet',
+			'comment_registration',
+			'html_type',
+			'use_trackback',
+			'default_role',
+			'db_version',
+			'uploads_use_yearmonth_folders',
+			'upload_path',
+			'blog_public',
+			'default_link_category',
+			'show_on_front',
+			'tag_base',
+			'show_avatars',
+			'avatar_rating',
+			'upload_url_path',
+			'thumbnail_size_w',
+			'thumbnail_size_h',
+			'thumbnail_crop',
+			'medium_size_w',
+			'medium_size_h',
+			'large_size_w',
+			'large_size_h',
+			'page_for_posts',
+			'page_on_front',
+			'timezone_string',
+			'cron',
 		);
 		if ( in_array( $lower, $core_exact, true ) || 0 === strpos( $lower, 'wp_user_roles' ) || 0 === strpos( $lower, '_site_' ) || 0 === strpos( $lower, 'wp_' ) ) {
 			return array(
@@ -175,18 +229,18 @@ final class DatabaseExplorer {
 			);
 		}
 		$plugins = array(
-			'woocommerce_' => 'WooCommerce',
-			'wc_'          => 'WooCommerce',
-			'elementor_'   => 'Elementor',
-			'frmt_'        => 'Forminator',
-			'forminator_'  => 'Forminator',
-			'wphogkit_'    => 'WP HogKit',
-			'litespeed_'   => 'LiteSpeed',
-			'wpseo'        => 'Yoast SEO',
-			'rank_math'    => 'Rank Math',
-			'wordfence'    => 'Wordfence',
+			'woocommerce_'     => 'WooCommerce',
+			'wc_'              => 'WooCommerce',
+			'elementor_'       => 'Elementor',
+			'frmt_'            => 'Forminator',
+			'forminator_'      => 'Forminator',
+			'wphogkit_'        => 'WP HogKit',
+			'litespeed_'       => 'LiteSpeed',
+			'wpseo'            => 'Yoast SEO',
+			'rank_math'        => 'Rank Math',
+			'wordfence'        => 'Wordfence',
 			'action_scheduler' => 'Action Scheduler',
-			'_transient_'  => 'Transient',
+			'_transient_'      => 'Transient',
 		);
 		foreach ( $plugins as $prefix => $owner ) {
 			if ( 0 === strpos( $lower, $prefix ) ) {
@@ -253,7 +307,7 @@ final class DatabaseExplorer {
 	/**
 	 * List up to 250 base tables matching $wpdb->prefix in the current schema.
 	 *
-	 * @param mixed $db wpdb instance.
+	 * @param mixed     $db wpdb instance.
 	 * @param bool|null $partial Whether the inventory is incomplete or unavailable.
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -328,7 +382,7 @@ final class DatabaseExplorer {
 		$autoload_values = function_exists( 'wp_autoload_values_to_autoload' )
 			? array_values( array_unique( array_map( 'strval', (array) wp_autoload_values_to_autoload() ) ) )
 			: array( 'yes' );
-		$out = array(
+		$out             = array(
 			'version'           => 'Unknown',
 			'mariadb'           => false,
 			'buffer_pool_bytes' => null,
@@ -400,18 +454,18 @@ final class DatabaseExplorer {
 	public static function exact_counts( $db, int $keep = 5 ): array {
 		$keep = max( 1, min( 50, $keep ) );
 		$out  = array(
-			'options_rows'     => null,
-			'autoload_rows'    => null,
-			'autoload_bytes'   => null,
-			'autoload_groups'  => array(
+			'options_rows'    => null,
+			'autoload_rows'   => null,
+			'autoload_bytes'  => null,
+			'autoload_groups' => array(
 				'core'   => 0,
 				'si'     => 0,
 				'plugin' => 0,
 				'other'  => 0,
 			),
-			'cleanup'          => array(),
-			'total_cleanable'  => null,
-			'post_types'       => self::eligible_post_types(),
+			'cleanup'         => array(),
+			'total_cleanable' => null,
+			'post_types'      => self::eligible_post_types(),
 		);
 		foreach ( self::CLEAN_OPS as $op ) {
 			$out['cleanup'][ $op ] = array(
@@ -465,9 +519,9 @@ final class DatabaseExplorer {
 							$out['autoload_bytes'] = null;
 							break;
 						}
-						$b = max( 0, (int) $ar['bytes'] );
-						$out['autoload_bytes'] += $b;
-						$g = self::attribute_option( (string) ( $ar['option_name'] ?? '' ) )['group'];
+						$b                             = max( 0, (int) $ar['bytes'] );
+						$out['autoload_bytes']        += $b;
+						$g                             = self::attribute_option( (string) ( $ar['option_name'] ?? '' ) )['group'];
 						$out['autoload_groups'][ $g ] += $b;
 					}
 				}
@@ -557,13 +611,13 @@ final class DatabaseExplorer {
 				$seen_auto = array();
 				$cutoff_as = $now - 30 * 86400;
 				foreach ( $revs as $rv ) {
-					$pid    = (int) $rv['post_parent'];
-					$bytes  = max( 0, (int) $rv['bytes'] );
-					$is_as  = false !== strpos( (string) $rv['post_name'], $pid . '-autosave' );
+					$pid   = (int) $rv['post_parent'];
+					$bytes = max( 0, (int) $rv['bytes'] );
+					$is_as = false !== strpos( (string) $rv['post_name'], $pid . '-autosave' );
 					if ( $is_as ) {
-						$key = $pid . ':' . (int) $rv['post_author'];
+						$key               = $pid . ':' . (int) $rv['post_author'];
 						$seen_auto[ $key ] = ( $seen_auto[ $key ] ?? 0 ) + 1;
-						$ts = strtotime( (string) $rv['post_modified_gmt'] . ' UTC' );
+						$ts                = strtotime( (string) $rv['post_modified_gmt'] . ' UTC' );
 						if ( $seen_auto[ $key ] > 1 && $ts > 0 && $ts < $cutoff_as ) {
 							$out['cleanup']['autosaves']['count']++;
 							$out['cleanup']['autosaves']['bytes'] += $bytes;
@@ -589,7 +643,7 @@ final class DatabaseExplorer {
 				$complete = false;
 			} else {
 				foreach ( $com_rows as $cr ) {
-					$key = 'spam' === $cr['comment_approved'] ? 'spam' : 'trash_comments';
+					$key                    = 'spam' === $cr['comment_approved'] ? 'spam' : 'trash_comments';
 					$out['cleanup'][ $key ] = array(
 						'count' => max( 0, (int) $cr['cnt'] ),
 						'bytes' => max( 0, (int) $cr['bytes'] ),
@@ -637,7 +691,7 @@ final class DatabaseExplorer {
 				if ( ! is_numeric( $rel_cnt ) || '' !== $db->last_error ) {
 					$complete = false;
 				}
-				$rel_cnt = (int) $rel_cnt;
+				$rel_cnt                                = (int) $rel_cnt;
 				$out['cleanup']['orphan_relationships'] = array(
 					'count' => max( 0, $rel_cnt ),
 					'bytes' => max( 0, $rel_cnt * 16 ),
@@ -679,9 +733,18 @@ final class DatabaseExplorer {
 			return true;
 		}
 		$exact = array(
-			'siteurl', 'home', 'active_plugins', 'rewrite_rules', 'wp_user_roles',
-			'template', 'stylesheet', 'cron', 'db_version', 'uibms_wpi_autoload_state',
-			'uibms_wpi_db_maintenance_history', 'uibms_wpi_db_maintenance_plan',
+			'siteurl',
+			'home',
+			'active_plugins',
+			'rewrite_rules',
+			'wp_user_roles',
+			'template',
+			'stylesheet',
+			'cron',
+			'db_version',
+			'uibms_wpi_autoload_state',
+			'uibms_wpi_db_maintenance_history',
+			'uibms_wpi_db_maintenance_plan',
 		);
 		if ( in_array( strtolower( $name ), $exact, true ) ) {
 			return true;
@@ -743,7 +806,7 @@ final class DatabaseExplorer {
 			$order = 'option_name ASC';
 		}
 
-		$sql = 'SELECT option_id, option_name, autoload, OCTET_LENGTH(option_value) AS bytes FROM ' . self::q( $t_opt )
+		$sql      = 'SELECT option_id, option_name, autoload, OCTET_LENGTH(option_value) AS bytes FROM ' . self::q( $t_opt )
 			. ' WHERE ' . implode( ' AND ', $where ) . ' ORDER BY ' . $order . ' LIMIT %d';
 		$params[] = $limit;
 
@@ -752,7 +815,10 @@ final class DatabaseExplorer {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Prepared query with allowlisted ORDER BY and WHERE fragments.
 			$rows = $db->get_results( $db->prepare( $sql, $params ), ARRAY_A );
 			if ( ! is_array( $rows ) || '' !== $db->last_error ) {
-				return array( 'items' => array(), 'total' => 0 );
+				return array(
+					'items' => array(),
+					'total' => 0,
+				);
 			}
 			$items = array();
 			foreach ( $rows as $r ) {
@@ -931,14 +997,14 @@ final class DatabaseExplorer {
 		if ( ! $struct || empty( $struct['columns'] ) ) {
 			return null;
 		}
-		$all_cols = array_map(
+		$all_cols     = array_map(
 			static function ( $c ) {
 				return $c['name'];
 			},
 			$struct['columns']
 		);
 		$display_cols = array_slice( $all_cols, 0, 12 );
-		$pk = $all_cols[0];
+		$pk           = $all_cols[0];
 		foreach ( $struct['columns'] as $c ) {
 			if ( 'PRI' === $c['key'] ) {
 				$pk = $c['name'];
@@ -950,12 +1016,12 @@ final class DatabaseExplorer {
 		if ( ! in_array( $limit, self::ALLOWED_PAGE_SIZES, true ) ) {
 			$limit = 10;
 		}
-		$page    = max( 1, min( 500, (int) ( $args['page'] ?? 1 ) ) );
-		$offset  = ( $page - 1 ) * $limit;
-		$search  = trim( sanitize_text_field( (string) ( $args['search'] ?? '' ) ) );
-		$col     = (string) ( $args['col'] ?? 'all' );
-		$sort    = (string) ( $args['sort'] ?? $pk );
-		$dir     = strtolower( (string) ( $args['dir'] ?? 'asc' ) ) === 'desc' ? 'DESC' : 'ASC';
+		$page   = max( 1, min( 500, (int) ( $args['page'] ?? 1 ) ) );
+		$offset = ( $page - 1 ) * $limit;
+		$search = trim( sanitize_text_field( (string) ( $args['search'] ?? '' ) ) );
+		$col    = (string) ( $args['col'] ?? 'all' );
+		$sort   = (string) ( $args['sort'] ?? $pk );
+		$dir    = strtolower( (string) ( $args['dir'] ?? 'asc' ) ) === 'desc' ? 'DESC' : 'ASC';
 
 		if ( ! in_array( $sort, $all_cols, true ) ) {
 			$sort = $pk;
@@ -1021,8 +1087,8 @@ final class DatabaseExplorer {
 				}
 				$cells = array();
 				foreach ( $display_cols as $c ) {
-					$val = $rr[ $c ] ?? null;
-					$len = isset( $rr[ '__len_' . $c ] ) ? (int) $rr[ '__len_' . $c ] : ( null === $val ? 0 : strlen( (string) $val ) );
+					$val  = $rr[ $c ] ?? null;
+					$len  = isset( $rr[ '__len_' . $c ] ) ? (int) $rr[ '__len_' . $c ] : ( null === $val ? 0 : strlen( (string) $val ) );
 					$mask = self::is_secret_name( $c )
 						|| ( $row_secret && in_array( $c, array( 'option_value', 'meta_value' ), true ) );
 					if ( $mask ) {
@@ -1038,8 +1104,8 @@ final class DatabaseExplorer {
 							'format' => 'null',
 						);
 					} else {
-						$str    = (string) $val;
-						$format = self::detect_format( $str );
+						$str         = (string) $val;
+						$format      = self::detect_format( $str );
 						$cells[ $c ] = array(
 							'masked'    => false,
 							'null'      => false,
@@ -1058,18 +1124,18 @@ final class DatabaseExplorer {
 			}
 
 			return array(
-				'table'      => $meta['name'],
-				'pk'         => $pk,
-				'columns'    => $display_cols,
-				'rows'       => $rows,
-				'total'      => max( 0, $total_rows ),
-				'est_rows'   => $meta['rows'],
-				'page'       => $page,
-				'limit'      => $limit,
-				'pages'      => max( 1, (int) ceil( max( 0, $total_rows ) / $limit ) ),
-				'sort'       => $sort,
-				'dir'        => strtolower( $dir ),
-				'structure'  => $struct,
+				'table'     => $meta['name'],
+				'pk'        => $pk,
+				'columns'   => $display_cols,
+				'rows'      => $rows,
+				'total'     => max( 0, $total_rows ),
+				'est_rows'  => $meta['rows'],
+				'page'      => $page,
+				'limit'     => $limit,
+				'pages'     => max( 1, (int) ceil( max( 0, $total_rows ) / $limit ) ),
+				'sort'      => $sort,
+				'dir'       => strtolower( $dir ),
+				'structure' => $struct,
 			);
 		} finally {
 			$db->suppress_errors( $previous );
@@ -1116,24 +1182,42 @@ final class DatabaseExplorer {
 	 */
 	public static function table_operation( $db, string $table, string $op, bool $confirmed = false ): array {
 		if ( ! self::permitted() || ! is_object( $db ) ) {
-			return array( 'ok' => false, 'message' => __( 'Restricted.', 'site-internals' ) );
+			return array(
+				'ok'      => false,
+				'message' => __( 'Restricted.', 'site-internals' ),
+			);
 		}
 		if ( ! in_array( $op, array( 'check', 'analyze', 'optimize' ), true ) ) {
-			return array( 'ok' => false, 'message' => __( 'Invalid operation.', 'site-internals' ) );
+			return array(
+				'ok'      => false,
+				'message' => __( 'Invalid operation.', 'site-internals' ),
+			);
 		}
 		$meta = self::resolve_table( $db, $table );
 		if ( ! $meta ) {
-			return array( 'ok' => false, 'message' => __( 'Table not found in current database.', 'site-internals' ) );
+			return array(
+				'ok'      => false,
+				'message' => __( 'Table not found in current database.', 'site-internals' ),
+			);
 		}
 		if ( 'optimize' === $op ) {
 			if ( ! $meta['core_ok'] ) {
-				return array( 'ok' => false, 'message' => __( 'Plugin tables are read-only in v1.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'Plugin tables are read-only in v1.', 'site-internals' ),
+				);
 			}
 			if ( ! $confirmed ) {
-				return array( 'ok' => false, 'message' => __( 'Backup confirmation is required before OPTIMIZE TABLE.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'Backup confirmation is required before OPTIMIZE TABLE.', 'site-internals' ),
+				);
 			}
 			if ( $meta['total'] > self::MAX_OPT_BYTES ) {
-				return array( 'ok' => false, 'message' => __( 'Table exceeds the 256 MiB online optimize guard.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'Table exceeds the 256 MiB online optimize guard.', 'site-internals' ),
+				);
 			}
 		}
 
@@ -1152,7 +1236,10 @@ final class DatabaseExplorer {
 				$db->query( $db->prepare( 'SET SESSION lock_wait_timeout = %d', (int) $old_wait ) );
 			}
 			if ( ! is_array( $rows ) || '' !== $db->last_error ) {
-				return array( 'ok' => false, 'message' => __( 'Table operation could not complete.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'Table operation could not complete.', 'site-internals' ),
+				);
 			}
 			$ok      = false;
 			$corrupt = false;
@@ -1211,7 +1298,10 @@ final class DatabaseExplorer {
 	 */
 	public static function cleanup_batch( $db, string $op, int $keep = 5, int $limit = 50 ): array {
 		if ( ! self::permitted() || ! is_object( $db ) || ! in_array( $op, self::CLEAN_OPS, true ) ) {
-			return array( 'ok' => false, 'message' => __( 'Invalid cleanup operation.', 'site-internals' ) );
+			return array(
+				'ok'      => false,
+				'message' => __( 'Invalid cleanup operation.', 'site-internals' ),
+			);
 		}
 		$keep  = max( 1, min( 50, $keep ) );
 		$limit = max( 10, min( 100, $limit ) );
@@ -1287,7 +1377,7 @@ final class DatabaseExplorer {
 				}
 			} elseif ( 'revisions' === $op || 'autosaves' === $op ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Revision pruning across public CPTs.
-				$revs = $db->get_results(
+				$revs      = $db->get_results(
 					$db->prepare(
 						'SELECT r.ID, r.post_parent, r.post_author, r.post_name, r.post_modified_gmt
 						FROM ' . self::q( $db->posts ) . ' r
@@ -1309,9 +1399,9 @@ final class DatabaseExplorer {
 					$pid   = (int) $rv['post_parent'];
 					$is_as = false !== strpos( (string) $rv['post_name'], $pid . '-autosave' );
 					if ( 'autosaves' === $op && $is_as ) {
-						$key = $pid . ':' . (int) $rv['post_author'];
+						$key               = $pid . ':' . (int) $rv['post_author'];
 						$seen_auto[ $key ] = ( $seen_auto[ $key ] ?? 0 ) + 1;
-						$ts = strtotime( (string) $rv['post_modified_gmt'] . ' UTC' );
+						$ts                = strtotime( (string) $rv['post_modified_gmt'] . ' UTC' );
 						if ( $seen_auto[ $key ] > 1 && $ts > 0 && $ts < $cutoff_as ) {
 							if ( wp_delete_post_revision( (int) $rv['ID'] ) ) {
 								++$done;
@@ -1338,7 +1428,7 @@ final class DatabaseExplorer {
 					}
 				}
 			} elseif ( in_array( $op, array( 'orphan_postmeta', 'orphan_commentmeta', 'orphan_termmeta' ), true ) ) {
-				$map = array(
+				$map                                        = array(
 					'orphan_postmeta'    => array( $db->postmeta, 'meta_id', 'post_id', $db->posts, 'ID', 'post_meta' ),
 					'orphan_commentmeta' => array( $db->commentmeta, 'meta_id', 'comment_id', $db->comments, 'comment_ID', 'comment_meta' ),
 					'orphan_termmeta'    => array( $db->termmeta, 'meta_id', 'term_id', $db->terms, 'term_id', 'term_meta' ),
@@ -1367,7 +1457,7 @@ final class DatabaseExplorer {
 				if ( $taxes ) {
 					$tax_in = implode( ',', array_fill( 0, count( $taxes ), '%s' ) );
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic placeholder count from registered post taxonomies.
-					$rows = $db->get_results(
+					$rows    = $db->get_results(
 						$db->prepare(
 							'SELECT r.object_id, r.term_taxonomy_id, tt.taxonomy FROM ' . self::q( $db->term_relationships ) . ' r
 							JOIN ' . self::q( $db->term_taxonomy ) . ' tt ON tt.term_taxonomy_id = r.term_taxonomy_id
@@ -1434,7 +1524,10 @@ final class DatabaseExplorer {
 	 */
 	public static function toggle_autoload( $db, int $option_id, string $direction ): array {
 		if ( ! self::permitted() || ! is_object( $db ) || $option_id < 1 || ! in_array( $direction, array( 'enable', 'disable' ), true ) ) {
-			return array( 'ok' => false, 'message' => __( 'Invalid autoload toggle.', 'site-internals' ) );
+			return array(
+				'ok'      => false,
+				'message' => __( 'Invalid autoload toggle.', 'site-internals' ),
+			);
 		}
 		$previous = $db->suppress_errors( true );
 		try {
@@ -1447,18 +1540,30 @@ final class DatabaseExplorer {
 				ARRAY_A
 			);
 			if ( ! is_array( $row ) ) {
-				return array( 'ok' => false, 'message' => __( 'Option not found.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'Option not found.', 'site-internals' ),
+				);
 			}
 			$name = (string) $row['option_name'];
 			if ( self::is_protected_option( $name ) ) {
-				return array( 'ok' => false, 'message' => __( 'This option is protected.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'This option is protected.', 'site-internals' ),
+				);
 			}
 			$from = (string) $row['autoload'];
 			$to   = function_exists( 'wp_autoload_values_to_autoload' )
 				? ( 'enable' === $direction ? 'on' : 'off' )
 				: ( 'enable' === $direction ? 'yes' : 'no' );
 			if ( $from === $to ) {
-				return array( 'ok' => true, 'option_id' => $option_id, 'flag' => $to, 'from' => $from, 'name' => $name );
+				return array(
+					'ok'        => true,
+					'option_id' => $option_id,
+					'flag'      => $to,
+					'from'      => $from,
+					'name'      => $name,
+				);
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- SHA-256 compare-and-swap on autoload column only.
 			$n = $db->query(
@@ -1472,7 +1577,10 @@ final class DatabaseExplorer {
 				)
 			);
 			if ( 1 !== $n || '' !== $db->last_error ) {
-				return array( 'ok' => false, 'message' => __( 'Option changed concurrently; reload and try again.', 'site-internals' ) );
+				return array(
+					'ok'      => false,
+					'message' => __( 'Option changed concurrently; reload and try again.', 'site-internals' ),
+				);
 			}
 			wp_cache_delete( $name, 'options' );
 			wp_cache_delete( 'alloptions', 'options' );
@@ -1482,9 +1590,12 @@ final class DatabaseExplorer {
 			$raw   = get_option( self::AUTOLOAD_HISTORY_OPT, false );
 			$state = is_string( $raw ) ? json_decode( $raw, true ) : null;
 			if ( ! is_array( $state ) || ! isset( $state['history'] ) || ! is_array( $state['history'] ) ) {
-				$state = array( 'plan' => null, 'history' => array() );
+				$state = array(
+					'plan'    => null,
+					'history' => array(),
+				);
 			}
-			$entry = array(
+			$entry              = array(
 				'token'  => bin2hex( random_bytes( 24 ) ),
 				'user'   => get_current_user_id(),
 				'at'     => time(),
@@ -1527,8 +1638,8 @@ final class DatabaseExplorer {
 				if ( ! is_array( $r ) || empty( $r['operation'] ) ) {
 					continue;
 				}
-				$op    = (string) $r['operation'];
-				$is_tb = in_array( $op, array( 'check', 'analyze', 'optimize', 'repair' ), true );
+				$op      = (string) $r['operation'];
+				$is_tb   = in_array( $op, array( 'check', 'analyze', 'optimize', 'repair' ), true );
 				$items[] = array(
 					'at'        => (int) ( $r['at'] ?? 0 ),
 					'cat'       => $is_tb ? 'table' : 'cleanup',
@@ -1550,9 +1661,9 @@ final class DatabaseExplorer {
 				if ( ! is_array( $r ) || empty( $r['name'] ) ) {
 					continue;
 				}
-				$from = (string) ( $r['from'] ?? '' );
-				$to   = (string) ( $r['to'] ?? '' );
-				$dir  = in_array( $from, array( 'yes', 'on', 'auto', 'auto-on' ), true ) ? 'enable' : 'disable';
+				$from    = (string) ( $r['from'] ?? '' );
+				$to      = (string) ( $r['to'] ?? '' );
+				$dir     = in_array( $from, array( 'yes', 'on', 'auto', 'auto-on' ), true ) ? 'enable' : 'disable';
 				$items[] = array(
 					'at'        => (int) ( $r['at'] ?? 0 ),
 					'cat'       => 'autoload',

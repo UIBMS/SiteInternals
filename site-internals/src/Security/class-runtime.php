@@ -134,7 +134,7 @@ final class Runtime {
 		if ( ! Policy::root_layout() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
 			return;
 		}
-		$path = RequestInput::request_path();
+		$path  = RequestInput::request_path();
 		$slug  = self::$state['slug'];
 		$alias = '/' . $slug . '/';
 		$probe = RequestInput::get( 'wpi_login_probe', '' );

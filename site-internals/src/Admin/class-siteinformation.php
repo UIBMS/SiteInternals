@@ -16,6 +16,9 @@ require_once __DIR__ . '/class-informationreference.php';
 
 /** An on-demand, read-only view of reviewed fields, not a phpinfo/debug dump. */
 final class SiteInformation {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	const SECTIONS    = array(
 		'wp-core'             => array( 'Site settings', array( 'version', 'site_language', 'user_language', 'timezone', 'permalink', 'https_status', 'multisite', 'user_registration', 'blog_public', 'default_comment_status', 'environment_type', 'site_status', 'user_count', 'site_count', 'network_count', 'dotorg_communication' ) ),
@@ -973,8 +976,8 @@ final class SiteInformation {
 	private static function icon( string $id ): void {
 		echo '<svg class="wpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 		switch ( is_string( $id ) ? $id : '' ) {
-			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category used for dispatch.
-			case 'wordpress':
+
+			case self::CORE_SLUG:
 				echo '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>';
 				break;
 			case 'themes':

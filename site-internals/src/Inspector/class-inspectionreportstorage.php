@@ -24,8 +24,7 @@ final class InspectionReportStorage {
 	 * @return array
 	 */
 	private static function web_roots(): array {
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server-provided path, resolved and verified as a local directory, never used as a URL.
-		$document = isset( $_SERVER['DOCUMENT_ROOT'] ) && is_string( $_SERVER['DOCUMENT_ROOT'] ) ? wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) : '';
+		$document = InspectionScratch::document_root( $_SERVER );
 		$roots    = array();
 		foreach ( array( ABSPATH, $document ) as $path ) {
 			if ( '' === $path ) {

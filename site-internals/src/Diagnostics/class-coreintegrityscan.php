@@ -480,9 +480,9 @@ final class CoreIntegrityScan {
 	 * @return Finding
 	 */
 	public static function finding( array $report ): Finding {
-		$c        = $report['counts'];
-		$done     = array_sum( $c );
-		$e        = array(
+		$c    = $report['counts'];
+		$done = array_sum( $c );
+		$e    = array(
 			'expected_files'       => $report['expected_count'],
 			'verified_files'       => $done,
 			'matched'              => $c['matching'],

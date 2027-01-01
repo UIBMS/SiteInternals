@@ -19,6 +19,9 @@ use UIBMS\WPInternals\Support\RequestInput;
 
 /** UI-001 review: presentation only, using the existing bounded findings. */
 final class Dashboard {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	/**
 	 * Icon.
@@ -565,8 +568,8 @@ final class Dashboard {
 		if ( isset( $labels[ $source ] ) ) {
 			return TextCatalog::get( $labels[ $source ] );
 		}
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic source identifier used for dispatch.
-		if ( 'wordpress' === $source ) {
+
+		if ( self::CORE_SLUG === $source ) {
 			return strpos( $finding['code'] ?? '', 'core_audit_update_' ) === 0 ? __( 'WordPress.org update-service attempt', 'site-internals' ) : __( 'Local configuration snapshot', 'site-internals' );
 		}
 		return '';
@@ -1296,7 +1299,11 @@ endif;
 						'health_loopback' => 'refresh',
 						'health_dotorg'   => 'core',
 					);
-					$priority   = array( 'critical' => 0, 'warning' => 1, 'optimization' => 2 );
+					$priority   = array(
+						'critical'     => 0,
+						'warning'      => 1,
+						'optimization' => 2,
+					);
 					$checks     = array_values( $groups['health'] );
 					// Keep the recorded order within each priority, including on PHP 7.4.
 					$buckets = array( array(), array(), array(), array() );
@@ -1316,12 +1323,14 @@ endif;
 						</section>
 						<?php self::diagnostic_summary( $checks ); ?>
 						<section class="panel wpi-health-cache" aria-labelledby="wpi-cached-health-heading">
-							<div><h2 id="wpi-cached-health-heading"><?php
+							<div><h2 id="wpi-cached-health-heading">
+							<?php
 							esc_html_e( 'WordPress health summary', 'site-internals' );
 							if ( null !== $cached ) {
 								echo ' · ' . esc_html( sprintf( /* translators: %d is the total number of cached checks. */ __( '%d checks', 'site-internals' ), array_sum( $cached ) ) );
 							}
-							?></h2>
+							?>
+							</h2>
 							<p class="wpi-muted"><?php esc_html_e( 'Separate cached assessment · Collection date unknown', 'site-internals' ); ?></p></div>
 							<?php if ( null !== $cached ) : ?>
 								<dl>

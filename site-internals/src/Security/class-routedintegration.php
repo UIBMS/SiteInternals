@@ -20,7 +20,17 @@ require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
 
 /** No global server edits. The verified site policy owns the complete mapping. */
 final class RoutedIntegration implements ServerIntegration {
+	/**
+	 * Verified owner ID.
+	 *
+	 * @var int|null
+	 */
 	private $owner;
+	/**
+	 * Staged permission changes.
+	 *
+	 * @var SensitivePermissions|null
+	 */
 	private $permissions;
 
 	/** Require an explicit server identity and the canonical single-site layout. */
@@ -80,7 +90,12 @@ final class RoutedIntegration implements ServerIntegration {
 		return ! Policy::has_server_block( $state ) || ( self::supported() && self::MATCHED === $this->ownership( $state ) );
 	}
 
-	/** Stage only verified local changes under the existing settings lock. */
+	/**
+	 * Stage only verified local changes under the existing settings lock.
+	 *
+	 * @param array $old  Previously committed policy.
+	 * @param array $next Proposed policy with staged ownership data.
+	 */
 	public function prepare( array $old, array &$next ): bool {
 		if ( null !== $this->owner ) {
 			require_once __DIR__ . '/class-sensitivepermissions.php';
@@ -96,12 +111,18 @@ final class RoutedIntegration implements ServerIntegration {
 		return true;
 	}
 
+	/**
+	 * Finalize the staged changes after the settings write succeeds.
+	 */
 	public function commit(): void {
 		if ( $this->permissions ) {
 			$this->permissions->commit();
 		}
 	}
 
+	/**
+	 * Revert staged changes that still match the recorded identity.
+	 */
 	public function rollback(): bool {
 		return ! $this->permissions || $this->permissions->rollback();
 	}

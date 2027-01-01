@@ -26,6 +26,9 @@ use UIBMS\WPInternals\Diagnostics\Infrastructure as InfrastructureCollector;
 
 /** POL-01: an explicitly started, visible-page-only runtime observation. */
 final class PhpPerformance {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	const NONCE  = 'wpi_php_sample';
 	const GROUPS = array(
@@ -335,13 +338,13 @@ final class PhpPerformance {
 			'advisor_tone'  => 'muted',
 		);
 		if ( isset( $records['runtime.lifecycle'] ) ) {
-			$lc   = $records['runtime.lifecycle'];
-			$e    = json_decode( (string) ( $lc['evidence'] ?? '' ), true, 3 );
-			$at   = ! empty( $lc['measured_at'] ) ? strtotime( $lc['measured_at'] . ' UTC' ) : false;
-			$now  = time();
-			$day  = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+			$lc                              = $records['runtime.lifecycle'];
+			$e                               = json_decode( (string) ( $lc['evidence'] ?? '' ), true, 3 );
+			$at                              = ! empty( $lc['measured_at'] ) ? strtotime( $lc['measured_at'] . ' UTC' ) : false;
+			$now                             = time();
+			$day                             = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 			list( $status, $code, $current ) = Lifecycle::php( PHP_VERSION_ID, $day );
-			$labels = array(
+			$labels                          = array(
 				'runtime_php_active'        => array( __( 'Active support', 'site-internals' ), 'success' ),
 				'runtime_php_security_only' => array( __( 'Security support only', 'site-internals' ), 'info' ),
 				'runtime_php_near_eol'      => array( __( 'Security support ending soon', 'site-internals' ), 'warning' ),
@@ -358,9 +361,9 @@ final class PhpPerformance {
 				return $out;
 			}
 			list( $out['badge'], $out['tone'] ) = $labels[ $code ];
-			$out['advisor_badge'] = $out['badge'];
-			$out['advisor_tone']  = $out['tone'];
-			$end                  = DateDisplay::calendar( $current['security_end'] );
+			$out['advisor_badge']               = $out['badge'];
+			$out['advisor_tone']                = $out['tone'];
+			$end                                = DateDisplay::calendar( $current['security_end'] );
 			if ( '' !== $end ) {
 				$out['sub'] = sprintf(
 					/* translators: %1$s: security end date; %2$s: PHP SAPI handler. */
@@ -522,8 +525,8 @@ endforeach;
 			case 'extensions':
 				echo '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>';
 				break;
-			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category used for dispatch.
-			case 'wordpress':
+
+			case self::CORE_SLUG:
 				echo '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
 				break;
 			case 'advisor':

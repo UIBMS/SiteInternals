@@ -19,7 +19,12 @@ require_once __DIR__ . '/class-moduleaccess.php';
 
 /** No settings, plugin storage or custom database queries. */
 final class PlatformView {
-	/** Explain local evidence without implying a platform passed its audit. */
+	/**
+	 * Explain local evidence without implying a platform passed its audit.
+	 *
+	 * @param array  $states   Observed capabilities.
+	 * @param string $database Database identity label.
+	 */
 	public static function details( array $states, string $database = '' ): void {
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) ) {
 			return;
@@ -90,8 +95,8 @@ final class PlatformView {
 		$states = array();
 		if ( 'POST' === RequestInput::server( 'REQUEST_METHOD' ) && RequestInput::check_post_nonce( 'wpi_local_compatibility', 'wpi_local_nonce' ) ) {
 			try {
-				$sample = Collector::discovery();
-				$states = array_map(
+				$sample   = Collector::discovery();
+				$states   = array_map(
 					static function ( $observed ) {
 						return null === $observed ? 'untested' : ( $observed ? 'available' : 'unavailable' );
 					},

@@ -14,7 +14,13 @@ require_once __DIR__ . '/class-databaserouting.php';
 
 /** Allowlisted runtime facts only. */
 final class PlatformEvidence {
-	/** Distinguish the execution target from the visible HTTP server. */
+	/**
+	 * Distinguish the execution target from the visible HTTP server.
+	 *
+	 * @param string $os         Operating system identifier.
+	 * @param string $sapi       PHP runtime interface.
+	 * @param bool   $playground Whether Playground was detected.
+	 */
 	public static function target( string $os, string $sapi, bool $playground ): string {
 		if ( $playground ) {
 			return 'playground';
@@ -36,7 +42,12 @@ final class PlatformEvidence {
 		return self::target( PHP_OS, PHP_SAPI, defined( 'WP_PLAYGROUND' ) && WP_PLAYGROUND );
 	}
 
-	/** Probe only fixed local locations. No contents, writes, directory scans or paths. */
+	/**
+	 * Probe only fixed local locations. No contents, writes, directory scans or paths.
+	 *
+	 * @param string $path      Local filesystem path.
+	 * @param bool   $directory Whether the target must be a directory.
+	 */
 	private static function accessible( string $path, bool $directory ): bool {
 		try {
 			if ( '' === $path || false !== strpos( $path, '://' ) || ! function_exists( 'is_readable' ) ) {
@@ -55,7 +66,7 @@ final class PlatformEvidence {
 		$visible = null;
 		$rewrite = false;
 		foreach ( array( 'IIS_UrlRewriteModule', 'IIS_URLREWRITEMODULE' ) as $key ) {
-			$signal = strtolower( trim( (string) RequestInput::server( $key, '' ) ) );
+			$signal  = strtolower( trim( (string) RequestInput::server( $key, '' ) ) );
 			$rewrite = $rewrite || in_array( $signal, array( 'on', '1' ), true );
 		}
 		try {
@@ -76,11 +87,11 @@ final class PlatformEvidence {
 	/** Capability flags for the explicit scan, independent of host branding. */
 	public static function probes(): array {
 		$flags = array(
-			'site-root'  => self::accessible( ABSPATH, true ),
-			'temp-root'  => function_exists( 'sys_get_temp_dir' ) && self::accessible( sys_get_temp_dir(), true ),
-			'cron-api'   => function_exists( 'wp_next_scheduled' ),
-			'http-api'   => function_exists( 'wp_remote_request' ),
-			'load-api'   => function_exists( 'sys_getloadavg' ),
+			'site-root' => self::accessible( ABSPATH, true ),
+			'temp-root' => function_exists( 'sys_get_temp_dir' ) && self::accessible( sys_get_temp_dir(), true ),
+			'cron-api'  => function_exists( 'wp_next_scheduled' ),
+			'http-api'  => function_exists( 'wp_remote_request' ),
+			'load-api'  => function_exists( 'sys_getloadavg' ),
 		);
 		if ( 'iis' === ServerDetection::current() ) {
 			$iis                  = self::iis();
@@ -90,7 +101,11 @@ final class PlatformEvidence {
 		return $flags;
 	}
 
-	/** Current facts for authorized administrators, never saved as raw host data. */
+	/**
+	 * Current facts for authorized administrators, never saved as raw host data.
+	 *
+	 * @param string $database Database identity label.
+	 */
 	public static function facts( string $database = '' ): array {
 		global $wpdb, $wp_version;
 		$target = self::current();
@@ -100,7 +115,7 @@ final class PlatformEvidence {
 			'freebsd'    => __( 'FreeBSD · jail and account boundaries unknown', 'site-internals' ),
 			'windows'    => __( 'Windows · application pool boundaries unknown', 'site-internals' ),
 		);
-		$route = DatabaseRouting::sqlite( $wpdb ) ? __( 'SQLite indicator · limited read-only mode', 'site-internals' ) :
+		$route  = DatabaseRouting::sqlite( $wpdb ) ? __( 'SQLite indicator · limited read-only mode', 'site-internals' ) :
 			( DatabaseRouting::standard( $wpdb ) ? __( 'Standard WordPress route · engine unverified', 'site-internals' ) : __( 'Custom or unknown route', 'site-internals' ) );
 		if ( DatabaseRouting::alternate( $wpdb ) ) {
 			$route = DatabaseRouting::sqlite( $wpdb ) ? __( 'Conflicting database indicators', 'site-internals' ) : DatabaseRouting::alternate( $wpdb ) . ' · ' . __( 'Limited read-only mode', 'site-internals' );
@@ -109,11 +124,11 @@ final class PlatformEvidence {
 		}
 		$facts = array(
 			__( 'Site Internals / WordPress', 'site-internals' ) => UIBMS_WPI_VERSION . ' / ' . ( $wp_version ?? '—' ),
-			__( 'PHP / interface', 'site-internals' ) => PHP_VERSION . ' / ' . PHP_SAPI . ' / ' . ( PHP_INT_SIZE * 8 ) . '-bit',
-			__( 'Runtime', 'site-internals' ) => $labels[ $target ] ?? PHP_OS_FAMILY,
+			__( 'PHP / interface', 'site-internals' )      => PHP_VERSION . ' / ' . PHP_SAPI . ' / ' . ( PHP_INT_SIZE * 8 ) . '-bit',
+			__( 'Runtime', 'site-internals' )              => $labels[ $target ] ?? PHP_OS_FAMILY,
 			__( 'Web server visible to PHP', 'site-internals' ) => ServerDetection::label(),
 			__( 'Database integration', 'site-internals' ) => $route,
-			__( 'WordPress topology', 'site-internals' ) => is_multisite() ? __( 'Multisite', 'site-internals' ) : __( 'Single site', 'site-internals' ),
+			__( 'WordPress topology', 'site-internals' )   => is_multisite() ? __( 'Multisite', 'site-internals' ) : __( 'Single site', 'site-internals' ),
 			__( 'Request-driven WP-Cron', 'site-internals' ) => defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ? __( 'Disabled · external scheduler unknown', 'site-internals' ) : __( 'Execution unverified', 'site-internals' ),
 		);
 		if ( 'windows' === $target && function_exists( 'extension_loaded' ) ) {
@@ -122,7 +137,7 @@ final class PlatformEvidence {
 		}
 		if ( 'iis' === ServerDetection::current() ) {
 			$facts[ __( 'Windows and IIS with PHP FastCGI', 'site-internals' ) ] = 'windows' === $target && 'cgi-fcgi' === PHP_SAPI ? __( 'Runtime combination observed', 'site-internals' ) : __( 'Combination unverified', 'site-internals' );
-			$facts[ __( 'Site path syntax', 'site-internals' ) ] = preg_match( '~^[A-Za-z]:/~', str_replace( '\\', '/', ABSPATH ) ) ? __( 'Drive-letter path', 'site-internals' ) : __( 'Other path format', 'site-internals' );
+			$facts[ __( 'Site path syntax', 'site-internals' ) ]                 = preg_match( '~^[A-Za-z]:/~', str_replace( '\\', '/', ABSPATH ) ) ? __( 'Drive-letter path', 'site-internals' ) : __( 'Other path format', 'site-internals' );
 		}
 		return $facts;
 	}

@@ -15,14 +15,34 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** Stage and reverse owner-only file permission changes. */
 final class SensitivePermissions {
 	const HOOK = 'uibms_wpi_sensitive_permissions';
 
+	/**
+	 * Original modes and identities in change order.
+	 *
+	 * @var array
+	 */
 	private $undo = array();
+	/**
+	 * Whether verification has been scheduled.
+	 *
+	 * @var bool
+	 */
 	private $scheduled = false;
+	/**
+	 * Whether to cancel monitoring on commit.
+	 *
+	 * @var bool
+	 */
 	private $stop = false;
 
-	/** Only inspect the two WordPress configuration roots, never traverse links. */
+	/**
+	 * Only inspect the two WordPress configuration roots, never traverse links.
+	 *
+	 * @param bool $restoring Whether to inspect files for restoration.
+	 */
 	private static function inventory( bool $restoring = false ): ?array {
 		$base = realpath( ABSPATH );
 		if ( ! $base || '/' !== DIRECTORY_SEPARATOR || null === ContentLayout::directory() ) {
@@ -69,7 +89,11 @@ final class SensitivePermissions {
 		return $out;
 	}
 
-	/** Metadata only. File contents are never fetched, copied or stored. */
+	/**
+	 * Metadata only. File contents are never fetched, copied or stored.
+	 *
+	 * @param string $path Local filesystem path.
+	 */
 	private static function snapshot( string $path ): ?array {
 		clearstatcache( true, $path );
 		$s = @lstat( $path );
@@ -90,9 +114,15 @@ final class SensitivePermissions {
 		);
 	}
 
-	/** Accept only the exact prior identity and expected current mode. */
+	/**
+	 * Accept only the exact prior identity and expected current mode.
+	 *
+	 * @param string $path   Local filesystem path.
+	 * @param array  $before Expected file identity and mode.
+	 * @param int    $mode   Requested permission bits.
+	 */
 	private function change( string $path, array $before, int $mode ): bool {
-		$after = $before;
+		$after         = $before;
 		$after['mode'] = $mode;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- The permission probe requires a local mode change on the exact verified inode. Remote filesystem transports cannot establish local access.
 		if ( self::snapshot( $path ) !== $before || ! @chmod( $path, $mode ) ) {
@@ -102,11 +132,20 @@ final class SensitivePermissions {
 		return self::snapshot( $path ) === $after && is_readable( $path );
 	}
 
-	/** Bind original modes to a path digest and filesystem identity, never to a user path. */
+	/**
+	 * Bind original modes to a path digest and filesystem identity, never to a user path.
+	 *
+	 * @param string $path Local filesystem path.
+	 */
 	private static function key( string $path ): string {
 		return hash( 'sha256', $path );
 	}
 
+	/**
+	 * Check that the protected files retain the expected permissions.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	public static function intact( array $record ): bool {
 		$list = self::inventory();
 		if ( null === $list ) {
@@ -120,23 +159,28 @@ final class SensitivePermissions {
 		return true;
 	}
 
-	/** Build the complete plan before changing the first file. */
+	/**
+	 * Build the complete plan before changing the first file.
+	 *
+	 * @param int   $owner Expected file owner ID.
+	 * @param array $state Current security policy.
+	 */
 	public function protect( int $owner, array &$state ): bool {
 		$list = self::inventory();
 		if ( null === $list || ! function_exists( 'chmod' ) ) {
 			return false;
 		}
 		$previous = $state['sensitive_modes']['files'] ?? array();
-		$files = array();
-		$changes = array();
+		$files    = array();
+		$changes  = array();
 		foreach ( $list as $path => $info ) {
-			$key = self::key( $path );
+			$key      = self::key( $path );
 			$required = $info['dir'] ? 0500 : 0400;
 			if ( $owner !== $info['uid'] || ( $info['mode'] & $required ) !== $required || ! is_readable( $path ) ) {
 				return false;
 			}
 			if ( isset( $previous[ $key ] ) ) {
-				$expected = $previous[ $key ];
+				$expected          = $previous[ $key ];
 				$expected['mode'] &= 0700;
 				if ( $info !== $expected ) {
 					// Never take over an external edit to a managed inode.
@@ -155,7 +199,7 @@ final class SensitivePermissions {
 			if ( '.htpasswd' === strtolower( basename( $path ) ) || ( $info['mode'] & 0002 ) ) {
 				return false;
 			}
-			$files[ $key ] = $info;
+			$files[ $key ]    = $info;
 			$changes[ $path ] = $info;
 		}
 		foreach ( $changes as $path => $info ) {
@@ -163,11 +207,18 @@ final class SensitivePermissions {
 				return false;
 			}
 		}
-		$state['sensitive_modes'] = array( 'owner' => $owner, 'files' => $files );
+		$state['sensitive_modes'] = array(
+			'owner' => $owner,
+			'files' => $files,
+		);
 		return self::intact( $state['sensitive_modes'] );
 	}
 
-	/** Changes made by other tools, replacements and missing files are left alone. */
+	/**
+	 * Changes made by other tools, replacements and missing files are left alone.
+	 *
+	 * @param array $record Recorded ownership and verification metadata.
+	 */
 	public function restore( array $record ): bool {
 		$list = self::inventory( true );
 		if ( null === $list ) {
@@ -179,7 +230,7 @@ final class SensitivePermissions {
 				$old['mode'] > 0777 || ( $old['mode'] & 0002 ) || $current['uid'] !== $record['owner'] ) {
 				continue;
 			}
-			$expected = $old;
+			$expected          = $old;
 			$expected['mode'] &= 0700;
 			if ( $current === $expected && ! $this->change( $path, $current, $old['mode'] ) ) {
 				return false;
@@ -189,10 +240,16 @@ final class SensitivePermissions {
 		return true;
 	}
 
+	/**
+	 * Initialize the reversible permissions transaction.
+	 */
 	public function __construct() {
 		register_shutdown_function( array( $this, 'rollback' ) );
 	}
 
+	/**
+	 * Schedule the deferred permissions verification.
+	 */
 	public function schedule(): bool {
 		if ( wp_next_scheduled( self::HOOK ) ) {
 			return true;
@@ -201,14 +258,20 @@ final class SensitivePermissions {
 		return $this->scheduled;
 	}
 
+	/**
+	 * Finalize the staged changes after the settings write succeeds.
+	 */
 	public function commit(): void {
 		if ( $this->stop ) {
 			wp_clear_scheduled_hook( self::HOOK );
 		}
 		$this->scheduled = false;
-		$this->undo = array();
+		$this->undo      = array();
 	}
 
+	/**
+	 * Revert staged changes that still match the recorded identity.
+	 */
 	public function rollback(): bool {
 		$ok = true;
 		foreach ( array_reverse( $this->undo ) as list( $path, $after, $before ) ) {
@@ -265,7 +328,7 @@ final class SensitivePermissions {
 					return;
 				}
 				$next = $old;
-				$job = new self();
+				$job  = new self();
 				try {
 					if ( $job->protect( $old['sensitive_modes']['owner'], $next )
 						&& ( $old === $next || Policy::write( Policy::OPTION, $next, true ) ) ) {

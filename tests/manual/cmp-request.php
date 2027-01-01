@@ -1,0 +1,70 @@
+<?php
+/**
+ * Local request boundary fixtures for CMP-01.
+ *
+ * @package SiteInternals
+ */
+
+use UIBMS\WPInternals\Inspector\InspectionScratch;
+use UIBMS\WPInternals\Support\RequestInput;
+
+if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
+	exit( 1 );
+}
+define( 'ABSPATH', __DIR__ . '/' );
+require dirname( __DIR__, 2 ) . '/site-internals/src/Support/class-requestinput.php';
+require dirname( __DIR__, 2 ) . '/site-internals/src/Inspector/class-inspectionscratch.php';
+
+function wp_unslash( $input ) {
+	return stripslashes( $input );
+}
+function sanitize_text_field( $input ) {
+	return trim( strip_tags( $input ) );
+}
+function esc_html__( $text, $domain ) {
+	return $text;
+}
+function wp_die( $message ) {
+	throw new RuntimeException( 'denied' );
+}
+function check_admin_referer( $action, $field ) {
+	return 'save' === $action && 'nonce' === $field && 'ok' === $_REQUEST[ $field ];
+}
+function cmp_expect( $condition ) {
+	if ( ! $condition ) {
+		throw new LogicException( 'Request contract failed' );
+	}
+}
+
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_POST                     = array( 'nonce' => 'ok' );
+$_REQUEST                  = $_POST;
+cmp_expect( RequestInput::check_post_nonce( 'save', 'nonce' ) );
+cmp_expect( ! RequestInput::check_post_nonce( 'delete', 'nonce' ) );
+foreach ( array( null, array( 'ok' ), 'other', '<b>ok</b>', str_repeat( 'x', 4097 ) ) as $bad ) {
+	$_POST['nonce'] = $bad;
+	$_GET['probe']  = $bad;
+	try {
+		RequestInput::check_post_nonce( 'save', 'nonce' );
+		throw new LogicException( 'Accepted invalid or conflicting nonce' );
+	} catch ( RuntimeException $error ) {
+		cmp_expect( 'denied' === $error->getMessage() );
+	}
+}
+cmp_expect( ! RequestInput::has_query_flag( 'probe' ) );
+$_GET['probe'] = 'ok';
+cmp_expect( RequestInput::has_query_flag( 'probe' ) );
+$_GET['probe'] = array( 'ok' );
+cmp_expect( ! RequestInput::has_query_flag( 'probe' ) );
+foreach ( array( '/var/www/a b', 'C:\\www\\site' ) as $path ) {
+	cmp_expect( $path === InspectionScratch::document_root( array( 'DOCUMENT_ROOT' => addslashes( $path ) ) ) );
+}
+foreach ( array( array(), "path\0name", 'php://memory' ) as $bad ) {
+	try {
+		InspectionScratch::document_root( array( 'DOCUMENT_ROOT' => $bad ) );
+		throw new LogicException( 'Invalid storage exclusion' );
+	} catch ( RuntimeException $error ) {
+		cmp_expect( 'Invalid document root' === $error->getMessage() );
+	}
+}
+echo "CMP request fixtures passed\n";

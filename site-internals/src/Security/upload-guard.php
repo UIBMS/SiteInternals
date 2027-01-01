@@ -8,10 +8,13 @@
 // This file is also the PHP auto-prepend entry point, before WordPress loads.
 // Allow only unrelated scripts or a stale directive after a verified disable.
 if ( ! defined( 'ABSPATH' ) ) {
-	if ( ( static function (): bool {
+	if ( ( static function ( array $server ): bool {
 		$root = dirname( __DIR__, 4 ) . '/uploads/';
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- PHP supplies the unslashed script path before WordPress exists. Compare the exact filesystem path without rewriting it.
-		$file = isset( $_SERVER['SCRIPT_FILENAME'] ) && is_string( $_SERVER['SCRIPT_FILENAME'] ) ? $_SERVER['SCRIPT_FILENAME'] : '';
+		// PHP supplies an unslashed path before WordPress loads. Reject invalid bytes.
+		$file = $server['SCRIPT_FILENAME'] ?? '';
+		if ( ! is_string( $file ) || preg_match( '/[\x00-\x1F\x7F]/', $file ) || false !== strpos( $file, '://' ) ) {
+			return false;
+		}
 		if ( '' === $file || $file === __FILE__ || realpath( $file ) === __FILE__ ) {
 			return false;
 		}
@@ -25,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		header( 'Cache-Control: no-store' );
 		header( 'X-Site-Internals-Guard: ' . hash( 'sha256', basename( $file ) ) );
 		return false;
-	} )() ) {
+	} )( $_SERVER ) ) {
 		return;
 	}
 	http_response_code( 403 );

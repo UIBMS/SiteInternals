@@ -55,7 +55,7 @@ final class InspectorSettings {
 						'reports'  => __( 'At least one private report location could not be safely cleared.', 'site-internals' ),
 						'finalize' => __( 'The final cleanup transaction could not be confirmed.', 'site-internals' ),
 					);
-					$blocker = is_string( $blocker ) && isset( $details[ $blocker ] ) ? $blocker : '';
+					$blocker  = is_string( $blocker ) && isset( $details[ $blocker ] ) ? $blocker : '';
 					$messages = array(
 						'reset'               => __( 'All plugin ratings, inspection history, temporary findings and Inspector analysis cache were cleared. No scan was started.', 'site-internals' ),
 						'busy'                => __( 'At least one inspection is active or has an unexpired claim. Finish it or wait for inactivity expiry before resetting.', 'site-internals' ),

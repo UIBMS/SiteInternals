@@ -23,6 +23,9 @@ use UIBMS\WPInternals\Diagnostics\RuntimeDiagnostics;
  * Collector class.
  */
 final class Collector {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	/**
 	 * Use the manual writer locks in compatible order without touching existing storage.
@@ -95,8 +98,8 @@ final class Collector {
 			throw new \RuntimeException( 'Scheduled collection restricted' );
 		}
 		$registry = new Registry();
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic profile identifier used for dispatch.
-		if ( 'wordpress' === $profile ) {
+
+		if ( self::CORE_SLUG === $profile ) {
 			require_once dirname( __DIR__ ) . '/Diagnostics/class-coreaudit.php';
 		}
 		if ( 'database' === $profile ) {
@@ -106,8 +109,8 @@ final class Collector {
 			require_once dirname( __DIR__ ) . '/Diagnostics/class-runtimediagnostics.php';
 		}
 		foreach ( State::PROFILES[ $profile ] as $id ) {
-			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic profile identifier used for dispatch.
-			if ( 'wordpress' === $profile ) {
+
+			if ( self::CORE_SLUG === $profile ) {
 				$check = new ScheduledCoreCheck( $id, $grant );
 			} elseif ( 'database' === $profile ) {
 				$check = new DatabaseCheck( $db, $id );

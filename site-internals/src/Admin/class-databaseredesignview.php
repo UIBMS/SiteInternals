@@ -37,16 +37,22 @@ final class DatabaseRedesignView {
 	 */
 	public static function render( array $findings = array() ): void {
 		global $wpdb;
-		$allowed = DatabaseExplorer::permitted();
+		$allowed     = DatabaseExplorer::permitted();
 		$monitor     = $allowed && DatabaseRouting::standard( $wpdb );
 		$can_edit    = $allowed && ModuleAccess::allows( 'section', 'database.maintenance' );
 		$maintenance = $can_edit && DatabaseRouting::maintenance( $wpdb );
-		$partial = true;
-		$tables  = $allowed ? DatabaseExplorer::tables( $wpdb, $partial ) : array();
-		$snap    = $allowed ? DatabaseExplorer::server_snapshot( $wpdb ) : array();
-		$counts  = $allowed ? DatabaseExplorer::exact_counts( $wpdb, 5 ) : array();
-		$auto    = $allowed ? DatabaseExplorer::autoload_options( $wpdb, array( 'limit' => 60, 'sort' => 'size' ) ) : array( 'items' => array() );
-		$history = $allowed ? DatabaseExplorer::combined_history() : array();
+		$partial     = true;
+		$tables      = $allowed ? DatabaseExplorer::tables( $wpdb, $partial ) : array();
+		$snap        = $allowed ? DatabaseExplorer::server_snapshot( $wpdb ) : array();
+		$counts      = $allowed ? DatabaseExplorer::exact_counts( $wpdb, 5 ) : array();
+		$auto        = $allowed ? DatabaseExplorer::autoload_options(
+			$wpdb,
+			array(
+				'limit' => 60,
+				'sort'  => 'size',
+			)
+		) : array( 'items' => array() );
+		$history     = $allowed ? DatabaseExplorer::combined_history() : array();
 
 		$core_bytes   = 0;
 		$plugin_bytes = 0;
@@ -114,23 +120,23 @@ final class DatabaseRedesignView {
 		$partial       = $partial || ! $core_count || null === $opt_bytes;
 		$inventory     = $tables ? __( 'Partial inventory', 'site-internals' ) : __( 'Metadata unavailable', 'site-internals' );
 		$state_payload = array(
-			'partial'       => $partial,
-			'tables'        => $tables,
-			'snapshot'      => $snap,
-			'counts'        => $counts,
-			'autoload'      => $auto['items'] ?? array(),
-			'history'       => $history,
-			'checks'        => $checks,
-			'host'          => $host,
-			'coreBytes'     => $core_bytes,
-			'pluginBytes'   => $plugin_bytes,
-			'coreCount'     => $core_count,
-			'pluginCount'   => $plugin_count,
-			'optionsBytes'  => $opt_bytes,
-			'optionsFree'   => $opt_free,
-			'nonInnodb'     => $non_innodb,
-			'nonUtf8'       => $non_utf8,
-			'collationCnt'  => count( $collations ),
+			'partial'      => $partial,
+			'tables'       => $tables,
+			'snapshot'     => $snap,
+			'counts'       => $counts,
+			'autoload'     => $auto['items'] ?? array(),
+			'history'      => $history,
+			'checks'       => $checks,
+			'host'         => $host,
+			'coreBytes'    => $core_bytes,
+			'pluginBytes'  => $plugin_bytes,
+			'coreCount'    => $core_count,
+			'pluginCount'  => $plugin_count,
+			'optionsBytes' => $opt_bytes,
+			'optionsFree'  => $opt_free,
+			'nonInnodb'    => $non_innodb,
+			'nonUtf8'      => $non_utf8,
+			'collationCnt' => count( $collations ),
 		);
 
 		$chart_samples = ( $allowed ? MonitoringPreferences::read() : MonitoringPreferences::defaults() )['database_chart_samples'];
@@ -373,15 +379,24 @@ final class DatabaseRedesignView {
 					</div>
 					<div class="wpi-d-toolbar">
 						<div class="wpi-d-pills" data-d-tbl-filters>
-							<button type="button" class="wpi-d-pill is-active" data-filter="all"><?php
+							<button type="button" class="wpi-d-pill is-active" data-filter="all">
+							<?php
 								/* translators: %d: total number of database tables. */
-								echo esc_html( sprintf( __( 'All (%d)', 'site-internals' ), count( $tables ) ) ); ?></button>
-							<button type="button" class="wpi-d-pill" data-filter="core"><?php
+								echo esc_html( sprintf( __( 'All (%d)', 'site-internals' ), count( $tables ) ) );
+							?>
+								</button>
+							<button type="button" class="wpi-d-pill" data-filter="core">
+							<?php
 								/* translators: %d: number of WordPress core tables. */
-								echo esc_html( sprintf( __( 'Core (%d)', 'site-internals' ), $core_count ) ); ?></button>
-							<button type="button" class="wpi-d-pill" data-filter="plugin"><?php
+								echo esc_html( sprintf( __( 'Core (%d)', 'site-internals' ), $core_count ) );
+							?>
+								</button>
+							<button type="button" class="wpi-d-pill" data-filter="plugin">
+							<?php
 								/* translators: %d: number of plugin tables. */
-								echo esc_html( sprintf( __( 'Plugin (%d)', 'site-internals' ), $plugin_count ) ); ?></button>
+								echo esc_html( sprintf( __( 'Plugin (%d)', 'site-internals' ), $plugin_count ) );
+							?>
+								</button>
 							<button type="button" class="wpi-d-pill" data-filter="overhead"><?php esc_html_e( 'Overhead > 1 MiB', 'site-internals' ); ?></button>
 						</div>
 						<div class="wpi-d-toolbar-group">

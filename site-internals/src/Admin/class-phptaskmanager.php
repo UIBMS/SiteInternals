@@ -64,7 +64,7 @@ final class PhpTaskManager {
 		if ( ! isset( self::REPORT_WINDOWS[ $report_window ] ) ) {
 			$report_window = EvidencePolicy::PHP_DEFAULT;
 		}
-		$states = $allowed ? InfrastructureDiscovery::profile() : array();
+		$states        = $allowed ? InfrastructureDiscovery::profile() : array();
 		$rt_version    = ! empty( $kpi_runtime['version'] ) ? $kpi_runtime['version'] : PHP_VERSION;
 		$rt_badge      = ! empty( $kpi_runtime['badge'] ) ? $kpi_runtime['badge'] : __( 'Recorded', 'site-internals' );
 		$rt_tone       = ! empty( $kpi_runtime['tone'] ) ? $kpi_runtime['tone'] : 'muted';
@@ -85,7 +85,7 @@ final class PhpTaskManager {
 		</section>
 
 		<?php if ( $allowed ) : ?>
-		<?php if ( 'cgi-fcgi' === PHP_SAPI ) : ?>
+			<?php if ( 'cgi-fcgi' === PHP_SAPI ) : ?>
 			<p class="wpi-muted"><?php esc_html_e( 'PHP reports CGI/FastCGI. FPM pool counters are unavailable through this handler. Application pool limits, isolation and recycling require host evidence.', 'site-internals' ); ?></p>
 			<?php endif; ?>
 		<section class="wpi-php-kpi-strip" aria-label="<?php esc_attr_e( 'Key PHP runtime indicators', 'site-internals' ); ?>">

@@ -146,7 +146,7 @@ final class ServerTransaction {
 				}
 			}
 		);
-		$exception     = 'restricted';
+		$exception = 'restricted';
 		try {
 			$ownership = $integration->ownership( $old );
 			if ( ServerIntegration::AMBIGUOUS === $ownership ) {
@@ -171,8 +171,8 @@ final class ServerTransaction {
 				} else {
 					// Even a throwing hook can run after the option has changed.
 					$interrupted = array( $integration, $next );
-					$attempted = true;
-					$failure   = 'unconfirmed';
+					$attempted   = true;
+					$failure     = 'unconfirmed';
 					if ( true === $persist( $next ) ) {
 						$failure = 'rule_write';
 						if ( UploadIni::verified() && $integration->verify( $next ) ) {
@@ -188,7 +188,7 @@ final class ServerTransaction {
 				unset( $error );
 			}
 			$interrupted = null;
-			$restored = false;
+			$restored    = false;
 			try {
 				$restored = $integration->rollback();
 			} catch ( \Throwable $error ) {
@@ -203,7 +203,7 @@ final class ServerTransaction {
 		} catch ( \Throwable $error ) {
 			return $exception;
 		} finally {
-			$interrupted = null;
+			$interrupted   = null;
 			self::$running = false;
 		}
 	}

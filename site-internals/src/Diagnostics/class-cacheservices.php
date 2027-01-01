@@ -700,13 +700,13 @@ final class CacheServices {
 		if ( ! $ep ) {
 			return array( 'status' => 'not_configured' );
 		}
-		$result   = array(
+		$result = array(
 			'status'         => 'unreachable',
 			'connection'     => 'not_verified',
 			'authentication' => null === $ep['password'] ? 'not_requested' : 'not_verified',
 			'time'           => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
 		);
-		$probe = NativeProbe::attempt( static fn() => self::exchange( $id, $ep, $result ) );
+		$probe  = NativeProbe::attempt( static fn() => self::exchange( $id, $ep, $result ) );
 		return is_array( $probe ) ? $probe : $result;
 	}
 
