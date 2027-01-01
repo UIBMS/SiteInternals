@@ -767,6 +767,15 @@ final class I18nSniff extends AbstractFunctionParameterSniff {
 		// Strip surrounding quotes.
 		$content_without_quotes = trim( TextStrings::stripQuotes( $param_info['clean'] ) );
 
+		// Site Internals: only an entire element can match readOuterXml() below.
+		// Keep ordinary translations out of the caller's libxml error queue.
+		if ( ! preg_match( '~\A<([^\s<>/!?]+)~', $content_without_quotes, $root )
+			|| ( '/>' !== substr( $content_without_quotes, -2 )
+				&& '</' . $root[1] . '>' !== substr( $content_without_quotes, -strlen( $root[1] ) - 3 ) )
+		) {
+			return;
+		}
+
 		$reader = new XMLReader();
 		$reader->XML( $content_without_quotes, 'UTF-8', \LIBXML_NOERROR | \LIBXML_ERR_NONE | \LIBXML_NOWARNING );
 
