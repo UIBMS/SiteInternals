@@ -7,9 +7,13 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-nativeprobe.php';
 require_once __DIR__ . '/class-nativeprogressivestore.php';
 require_once __DIR__ . '/class-assessmentstorage.php';
 require_once __DIR__ . '/class-inspectionjsonlreport.php';
@@ -1136,8 +1140,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 			try {
 				$root = InspectionScratch::root( $this->site_scope, false );
 				if ( null !== $root ) {
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
-					$entries = @scandir( $root );
+					$entries = NativeProbe::attempt( static fn() => scandir( $root ) );
 					if ( ! is_array( $entries ) ) {
 						throw new \RuntimeException( 'Private reset unavailable' );
 					}
@@ -1180,8 +1183,7 @@ final class ParallelInspectionStore implements ProgressiveWorkStore {
 						continue;
 					}
 					$seen[ $report_root ] = true;
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
-					$entries = @scandir( $report_root );
+					$entries              = NativeProbe::attempt( static fn() => scandir( $report_root ) );
 					if ( ! is_array( $entries ) ) {
 						throw new \RuntimeException( 'Private reset unavailable' );
 					}

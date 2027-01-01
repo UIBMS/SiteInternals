@@ -7,9 +7,13 @@
 
 namespace UIBMS\WPInternals\Support;
 
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 use UIBMS\WPInternals\Diagnostics\Lifecycle;
 
 defined( 'ABSPATH' ) || exit;
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-nativeprobe.php';
 require_once __DIR__ . '/class-databaserouting.php';
 
 /** Collect capability evidence without authorizing database operations. */
@@ -54,7 +58,7 @@ final class DatabaseDiscovery {
 	 */
 	public static function fingerprint( $db ): string {
 		$file  = defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/db.php' : '';
-		$stamp = $file && function_exists( 'is_file' ) && is_file( $file ) && function_exists( 'filemtime' ) ? @filemtime( $file ) : 0;
+		$stamp = $file && function_exists( 'is_file' ) && is_file( $file ) && function_exists( 'filemtime' ) ? NativeProbe::attempt( static fn() => filemtime( $file ) ) : 0;
 		return hash(
 			'sha256',
 			implode(

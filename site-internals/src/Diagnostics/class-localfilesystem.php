@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-nativeprobe.php';
+
 /** Shared metadata primitives. No portable atomic openat walk is available in PHP. */
 final class LocalFilesystem {
 
@@ -22,8 +24,7 @@ final class LocalFilesystem {
 	 */
 	public static function stat( string $path ): ?array {
 		clearstatcache( true, $path );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
-		$s = @lstat( $path );
+		$s = NativeProbe::attempt( static fn() => lstat( $path ) );
 		return is_array( $s ) ? $s : null;}
 	/**
 	 * Same.

@@ -10,6 +10,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/class-nativeprobe.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
 
@@ -80,11 +82,9 @@ final class PhpPerformance {
 		$out['fpm_supported'] = PHP_SAPI === 'fpm-fcgi' && function_exists( 'fpm_get_status' );
 		if ( $out['fpm_supported'] ) {
 			try {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Optional PHP-FPM metrics are restricted on some hosts; unavailable status is handled without exposing host diagnostics.
-				$raw = @fpm_get_status();
+				$raw = NativeProbe::attempt( static fn() => fpm_get_status() );
 				if ( is_array( $raw ) ) {
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Optional native host identity observation; false becomes unavailable rather than emitting host diagnostics.
-					$host = function_exists( 'gethostname' ) ? @gethostname() : false;
+					$host = function_exists( 'gethostname' ) ? NativeProbe::attempt( static fn() => gethostname() ) : false;
 					// Read configured constants only. wp_salt() can initialize
 					// missing database options, which a read-only sample must not do.
 					$key    = defined( 'NONCE_KEY' ) ? NONCE_KEY : null;

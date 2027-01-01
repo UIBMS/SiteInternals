@@ -9,6 +9,8 @@ namespace UIBMS\WPInternals\Diagnostics;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
+
+require_once __DIR__ . '/class-nativeprobe.php';
 require_once __DIR__ . '/engine.php';
 require_once __DIR__ . '/class-corecheck.php';
 require_once __DIR__ . '/class-corecronobservation.php';
@@ -378,7 +380,7 @@ final class CoreAudit implements Check {
 				$config            = self::config_file();
 				if ( null !== $config ) {
 					$paths['config'] = $config; }
-				$e = array(
+				$e          = array(
 					'paths_examined'             => 0,
 					'paths_missing'              => 0,
 					'paths_unreadable'           => 0,
@@ -390,8 +392,7 @@ final class CoreAudit implements Check {
 					'permission_unknown'         => 0,
 					'file_modifications_allowed' => wp_is_file_mod_allowed( 'site_internals_diagnostic' ),
 				);
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native owner observation for permission diagnostics; false is handled as unknown without exposing host paths.
-				$root_owner = 'Windows' === PHP_OS_FAMILY ? false : @fileowner( ABSPATH );
+				$root_owner = 'Windows' === PHP_OS_FAMILY ? false : NativeProbe::attempt( static fn() => fileowner( ABSPATH ) );
 				foreach ( $paths as $path ) {
 					if ( ! is_string( $path ) || ( ! file_exists( $path ) && ! is_link( $path ) ) ) {
 						++$e['paths_missing'];
@@ -410,10 +411,8 @@ final class CoreAudit implements Check {
 						++$e['permission_unknown'];
 						continue;
 					}
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Missing mode metadata is counted separately.
-					$mode = @fileperms( $path );
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native owner observation for permission diagnostics; false is handled as unknown without exposing host paths.
-					$owner = @fileowner( $path );
+					$mode  = NativeProbe::attempt( static fn() => fileperms( $path ) );
+					$owner = NativeProbe::attempt( static fn() => fileowner( $path ) );
 					if ( false === $mode ) {
 						++$e['permission_unknown'];
 					} else {
@@ -432,8 +431,7 @@ final class CoreAudit implements Check {
 					return $this->result( $e, 'core_audit_permission_windows', 'not_verified' );
 				}
 				if ( null !== $config && ! is_link( $config ) ) {
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native file-mode observation for permission diagnostics; false is handled as unknown without exposing host paths.
-					$mode = @fileperms( $config );
+					$mode = NativeProbe::attempt( static fn() => fileperms( $config ) );
 					if ( false !== $mode ) {
 						$e['config_world_readable'] = (bool) ( $mode & 0004 ); }
 				}
@@ -500,8 +498,7 @@ final class CoreAudit implements Check {
 				$policy                  = defined( 'WP_AUTO_UPDATE_CORE' ) ? WP_AUTO_UPDATE_CORE : null;
 				$e['core_update_policy'] = false === $policy ? 1 : ( true === $policy ? 2 : ( 'minor' === $policy ? 3 : ( is_string( $policy ) && in_array( $policy, array( 'beta', 'rc', 'development', 'branch-development' ), true ) ? 4 : 0 ) ) );
 				if ( $e['maintenance_present'] && ! is_link( ABSPATH . '.maintenance' ) ) {
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native timestamp observation can race with removal; false is handled as unavailable and no path warning is exposed.
-					$mtime = @filemtime( ABSPATH . '.maintenance' );
+					$mtime = NativeProbe::attempt( static fn() => filemtime( ABSPATH . '.maintenance' ) );
 					if ( false !== $mtime && $mtime <= time() ) {
 						$e['maintenance_age_seconds'] = time() - $mtime;
 					}

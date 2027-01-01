@@ -7,9 +7,13 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 require_once dirname( __DIR__ ) . '/Modules/class-state.php';
 
 require_once __DIR__ . '/class-datedisplay.php';
@@ -632,8 +636,7 @@ final class FullSiteReport {
 					}
 				}
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the CSV HTTP output stream; WP_Filesystem cannot stream HTTP responses.
-			fclose( $out );
+			LocalStreams::close( $out );
 			exit;
 		}
 		header( 'Content-Type: text/html; charset=utf-8' );

@@ -7,9 +7,13 @@
 
 namespace UIBMS\WPInternals\Admin;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 require_once __DIR__ . '/class-pluginquality.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 require_once dirname( __DIR__ ) . '/Diagnostics/class-componentaccess.php';
@@ -70,8 +74,7 @@ final class PluginInspection {
 				return;}
 		} catch ( \Throwable $e ) {
 			if ( is_resource( $stream['handle'] ?? null ) ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified native stream.
-				fclose( $stream['handle'] );
+				LocalStreams::close( $stream['handle'] );
 			}
 			wp_send_json_error( array( 'code' => $e instanceof InspectionStorageFailure ? $e->reason() : 'inspection_internal' ), 503 );
 			return;
@@ -87,8 +90,7 @@ final class PluginInspection {
 			// Stream only committed NDJSON bytes. Never apply HTML escaping to an attachment.
 			$output = new \SplFileObject( 'php://output', 'wb' );
 			while ( $left > 0 && ! connection_aborted() ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded reads of the verified private descriptor.
-				$chunk = @fread( $handle, min( $left, 65536 ) );
+				$chunk = LocalStreams::read( $handle, min( $left, 65536 ) );
 				if ( ! is_string( $chunk ) || '' === $chunk ) {
 					break;
 				}
@@ -102,8 +104,7 @@ final class PluginInspection {
 				}
 			}
 		} finally {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified stream.
-			fclose( $handle );
+			LocalStreams::close( $handle );
 		}
 		exit;
 	}

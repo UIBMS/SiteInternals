@@ -7,9 +7,14 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 require_once __DIR__ . '/class-inspectionfindingfiles.php';
 require_once __DIR__ . '/class-inspectionreportstorage.php';
 require_once __DIR__ . '/class-inspectorresources.php';
@@ -121,8 +126,7 @@ final class InspectionJsonlReport {
 			$this->handle = InspectionScratch::open( $this->path, $create, $write, $create );} catch ( \Throwable $e ) {
 			throw new InspectionReportFailure( 'storage_report_path' );}
 			$this->write = $write;
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
-			$stat = @fstat( $this->handle );
+			$stat        = NativeProbe::attempt( fn() => fstat( $this->handle ) );
 			if ( ! $stat ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -130,12 +134,10 @@ final class InspectionJsonlReport {
 				throw new InspectionReportFailure( 'storage_report_lost' );
 			}
 			if ( $write ) {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reset or roll back the verified native descriptor to the exact expected extent; false is handled explicitly without exposing paths.
-				if ( $stat['size'] !== $this->bytes && ! @ftruncate( $this->handle, $this->bytes ) ) {
+				if ( $stat['size'] !== $this->bytes && ! NativeProbe::attempt( fn() => ftruncate( $this->handle, $this->bytes ) ) ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-				if ( @fseek( $this->handle, $this->bytes ) !== 0 ) {
+				if ( NativeProbe::attempt( fn() => fseek( $this->handle, $this->bytes ) ) !== 0 ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
 			}
@@ -148,8 +150,7 @@ final class InspectionJsonlReport {
 	 */
 	private function write_bytes( string $data ): void {
 		for ( $offset = 0, $length = strlen( $data );$offset < $length; ) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.PHP.NoSilencedErrors.Discouraged -- Write to verified local descriptor; offsets must match committed bytes. Write bounded bytes to the verified native descriptor; committed data is checked or authenticated before reuse, and I/O warnings must not expose paths.
-			$n = @fwrite( $this->handle, substr( $data, $offset, self::STREAM_CHUNK_BYTES ) );
+			$n = LocalStreams::write( $this->handle, substr( $data, $offset, self::STREAM_CHUNK_BYTES ) );
 			if ( ! is_int( $n ) || $n <= 0 ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -169,14 +170,15 @@ final class InspectionJsonlReport {
 			$this->open( true, true );
 			$probe = "{\"probe\":true}\n";
 			$this->write_bytes( $probe );
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Flush the owned native descriptor; report commits check failure and optional cache records must authenticate before reuse; do not expose paths. Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths. Read one bounded native record/line; false or invalid content is handled without exposing local paths.
-			if ( ! @fflush( $this->handle ) || @fseek( $this->handle, 0 ) !== 0 || @fgets( $this->handle, 32 ) !== $probe ||
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reset or roll back the verified native descriptor to the exact expected extent; false is handled explicitly without exposing paths. Flush the owned native descriptor; report commits check failure and optional cache records must authenticate before reuse; do not expose paths. Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-				! @ftruncate( $this->handle, 0 ) || ! @fflush( $this->handle ) || @fseek( $this->handle, 0 ) !== 0 ) {
+			if ( ! NativeProbe::attempt( fn() => fflush( $this->handle ) )
+				|| 0 !== NativeProbe::attempt( fn() => fseek( $this->handle, 0 ) )
+				|| NativeProbe::attempt( fn() => fgets( $this->handle, 32 ) ) !== $probe
+				|| ! NativeProbe::attempt( fn() => ftruncate( $this->handle, 0 ) )
+				|| ! NativeProbe::attempt( fn() => fflush( $this->handle ) )
+				|| 0 !== NativeProbe::attempt( fn() => fseek( $this->handle, 0 ) ) ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
-			$stat = @fstat( $this->handle );
+			$stat = NativeProbe::attempt( fn() => fstat( $this->handle ) );
 			if ( ! $stat || 0 !== $stat['size'] ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -342,8 +344,7 @@ final class InspectionJsonlReport {
 		try {
 			if ( $this->bytes > 0 ) {
 				$this->check_committed();
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-				if ( 0 !== @fseek( $this->handle, 0 ) ) {
+				if ( 0 !== NativeProbe::attempt( fn() => fseek( $this->handle, 0 ) ) ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
 			}
@@ -352,8 +353,7 @@ final class InspectionJsonlReport {
 			clearstatcache( true, $new->path );
 			$new->open( true, ! file_exists( $new->path ) && ! is_link( $new->path ) );
 			while ( $new->bytes < $this->bytes ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.PHP.NoSilencedErrors.Discouraged -- Read only the verified checkpoint extent. Read bounded bytes from the verified native descriptor; short/failed reads are handled explicitly without exposing local paths.
-				$part = @fread( $this->handle, min( self::STREAM_CHUNK_BYTES, $this->bytes - $new->bytes ) );
+				$part = LocalStreams::read( $this->handle, min( self::STREAM_CHUNK_BYTES, $this->bytes - $new->bytes ) );
 				if ( ! is_string( $part ) || '' === $part ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
@@ -363,8 +363,7 @@ final class InspectionJsonlReport {
 			$new->counts = $this->counts;
 			$new->flush();
 			$new->check_committed();
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-			if ( 0 !== @fseek( $new->handle, $new->bytes ) ) {
+			if ( 0 !== NativeProbe::attempt( static fn() => fseek( $new->handle, $new->bytes ) ) ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
 			return $new;
@@ -386,8 +385,7 @@ final class InspectionJsonlReport {
 	private function read_line( int &$byte ): string {
 		$line = '';
 		while ( $byte < $this->bytes ) {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Read one bounded native record/line; false or invalid content is handled without exposing local paths.
-			$part = @fgets( $this->handle, min( self::STREAM_CHUNK_BYTES, $this->bytes - $byte ) + 1 );
+			$part = NativeProbe::attempt( fn() => fgets( $this->handle, min( self::STREAM_CHUNK_BYTES, $this->bytes - $byte ) + 1 ) );
 			if ( ! is_string( $part ) || '' === $part ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -427,14 +425,12 @@ final class InspectionJsonlReport {
 	 */
 	private function flush(): void {
 		if ( is_resource( $this->handle ) && $this->write ) {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Flush the owned native descriptor; report commits check failure and optional cache records must authenticate before reuse; do not expose paths.
-			if ( ! @fflush( $this->handle ) ) {
+			if ( ! NativeProbe::attempt( fn() => fflush( $this->handle ) ) ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
 			// Flush succeeded; clear cached path metadata before checking the descriptor.
 			clearstatcache( true, $this->path );
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
-			$stat = @fstat( $this->handle );
+			$stat = NativeProbe::attempt( fn() => fstat( $this->handle ) );
 			if ( ! $stat || $stat['size'] !== $this->bytes ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -453,8 +449,7 @@ final class InspectionJsonlReport {
 		if ( 0 === $this->bytes ) {
 			return;
 		}
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths. Verify the committed report boundary on the native descriptor; mismatches are rejected without exposing paths.
-		if ( @fseek( $this->handle, $this->bytes - 1 ) !== 0 || @fgetc( $this->handle ) !== "\n" ) {
+		if ( NativeProbe::attempt( fn() => fseek( $this->handle, $this->bytes - 1 ) ) !== 0 || NativeProbe::attempt( fn() => fgetc( $this->handle ) ) !== "\n" ) {
 			throw new InspectionReportFailure( 'storage_report_io' );
 		}
 	}
@@ -466,8 +461,7 @@ final class InspectionJsonlReport {
 	 */
 	public function download(): array {
 		$this->check_committed();
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-		if ( @fseek( $this->handle, 0 ) !== 0 ) {
+		if ( NativeProbe::attempt( fn() => fseek( $this->handle, 0 ) ) !== 0 ) {
 			throw new InspectionReportFailure( 'storage_report_io' );
 		}
 		$handle       = $this->handle;
@@ -539,8 +533,7 @@ final class InspectionJsonlReport {
 				'next_cursor' => '',
 			);
 		}[$matched, $byte] = $this->resume( $cursor, $filter, $offset );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-		if ( @fseek( $this->handle, $byte ) !== 0 ) {
+		if ( NativeProbe::attempt( fn() => fseek( $this->handle, $byte ) ) !== 0 ) {
 			throw new InspectionReportFailure( 'storage_report_io' );
 		}
 		$row_count = 0;
@@ -570,8 +563,7 @@ final class InspectionJsonlReport {
 	 */
 	public function close(): void {
 		if ( is_resource( $this->handle ) ) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close verified descriptor. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-			@fclose( $this->handle );
+			LocalStreams::close( $this->handle );
 		}
 		$this->handle = null;
 	}
@@ -590,8 +582,7 @@ final class InspectionJsonlReport {
 	 * @throws InspectionReportFailure On failure.
 	 */
 	public static function cleanup( string $root, array $keep, bool $strict = false ): void {
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
-		$entries = @scandir( $root );
+		$entries = NativeProbe::attempt( static fn() => scandir( $root ) );
 		if ( ! is_array( $entries ) ) {
 			throw new InspectionReportFailure( 'storage_report_path' );
 		}
@@ -606,10 +597,8 @@ final class InspectionJsonlReport {
 					continue;
 				}
 				$h = InspectionScratch::open( $path, false, false );
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close verified descriptor before removing on Windows. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-				@fclose( $h );
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only this verified plugin report file; no filtered path or recursive removal. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
-				if ( ! @unlink( $path ) && file_exists( $path ) ) {
+				LocalStreams::close( $h );
+				if ( ! LocalStreams::remove( $path ) && file_exists( $path ) ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
 			} catch ( \Throwable $e ) {

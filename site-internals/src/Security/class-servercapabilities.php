@@ -7,12 +7,17 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 use UIBMS\WPInternals\Support\RequestInput;
 use UIBMS\WPInternals\Support\ServerDetection;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 
 require_once __DIR__ . '/class-serverrules.php';
 require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
@@ -181,18 +186,15 @@ final class ServerCapabilities {
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || is_link( $file ) ) {
 			return 'unknown';
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive creation prevents overwriting any existing file. Restricted hosts yield unknown.
-		$handle = @fopen( $file, 'xb' );
+		$handle = LocalStreams::open( $file, 'xb' );
 		if ( ! $handle ) {
 			return 'unknown';
 		}
 		$identity = fstat( $handle );
 		$result   = 'unknown';
 		try {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- Fixed random test path, exclusively created, inert CSS only.
-			$ok = fwrite( $handle, $body ) === strlen( $body ) && fflush( $handle );
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close exclusive descriptor before anonymous read.
-			fclose( $handle );
+			$ok = LocalStreams::write( $handle, $body ) === strlen( $body ) && NativeProbe::attempt( static fn() => fflush( $handle ) );
+			LocalStreams::close( $handle );
 			if ( $ok ) {
 				list( $code, $content, $reached ) = self::request( $path );
 				if ( $listing && ( 200 !== $code || $body !== $content ) ) {
@@ -215,20 +217,17 @@ final class ServerCapabilities {
 			}
 		} finally {
 			if ( is_resource( $handle ) ) {
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Release on exception.
-				fclose( $handle );
+				LocalStreams::close( $handle );
 			}
 			clearstatcache( true, $file );
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A host may quarantine a temporary file. Do not expose server paths.
-			$now = @lstat( $file );
+			$now = NativeProbe::attempt( static fn() => lstat( $file ) );
 			if ( ! $now || ! $identity || $now['dev'] !== $identity['dev'] || $now['ino'] !== $identity['ino'] || realpath( $file ) !== $file || is_link( $file ) ) {
 				$result = 'unknown';
 			} else {
 				if ( strlen( $body ) !== $now['size'] ) {
 					$result = 'unknown';
 				}
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only the owned temporary file without path-changing filters.
-				if ( ! @unlink( $file ) ) {
+				if ( ! LocalStreams::remove( $file ) ) {
 					$result = 'cleanup';
 				}
 			}
@@ -254,13 +253,11 @@ final class ServerCapabilities {
 		if ( 'served' === $out['root'] ) {
 			$out['sensitive_files'] = self::sample( 'wp-config.wpi-' . $token . '.bak', $body, false, $seen['sensitive_files'] );
 			$dir                    = realpath( ABSPATH ) . DIRECTORY_SEPARATOR . $name;
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive, random, disposable directory. Never use a pre-existing directory.
-			if ( @mkdir( $dir, 0755 ) ) {
+			if ( LocalStreams::create_directory( $dir, 0755 ) ) {
 				try {
 					$out['directory_listing'] = self::sample( $name . '/marker-' . $token . '.css', $body, true, $seen['directory_listing'] );
 				} finally {
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Only remove this exact empty test directory.
-					if ( ! @rmdir( $dir ) ) {
+					if ( ! LocalStreams::remove_directory( $dir ) ) {
 						$out['directory_listing'] = 'cleanup';
 					}
 				}

@@ -7,7 +7,11 @@
 
 namespace UIBMS\WPInternals\Support;
 
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 defined( 'ABSPATH' ) || exit;
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-nativeprobe.php';
 
 require_once __DIR__ . '/class-serverdetection.php';
 require_once __DIR__ . '/class-databaserouting.php';
@@ -53,8 +57,9 @@ final class PlatformEvidence {
 			if ( '' === $path || false !== strpos( $path, '://' ) || ! function_exists( 'is_readable' ) ) {
 				return false;
 			}
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A restricted local path must not appear in a warning.
-			return @is_readable( $path ) && ( $directory ? @is_dir( $path ) : ( ! @is_link( $path ) && @is_file( $path ) ) );
+			return NativeProbe::attempt(
+				static fn() => is_readable( $path ) && ( $directory ? is_dir( $path ) : ( ! is_link( $path ) && is_file( $path ) ) )
+			);
 		} catch ( \Throwable $exception ) {
 			return false;
 		}
@@ -70,9 +75,8 @@ final class PlatformEvidence {
 			$rewrite = $rewrite || in_array( $signal, array( 'on', '1' ), true );
 		}
 		try {
-			if ( function_exists( 'is_link' ) && function_exists( 'is_file' ) && false === strpos( $path, '://' ) ) {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Restricted paths must remain private.
-				$visible = ! @is_link( $path ) && @is_file( $path );
+			if ( NativeProbe::available() && function_exists( 'is_link' ) && function_exists( 'is_file' ) && false === strpos( $path, '://' ) ) {
+				$visible = NativeProbe::attempt( static fn() => ! is_link( $path ) && is_file( $path ) );
 			}
 		} catch ( \Throwable $exception ) {
 			$visible = null;

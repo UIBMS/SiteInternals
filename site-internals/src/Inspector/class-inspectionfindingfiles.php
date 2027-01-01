@@ -7,9 +7,14 @@
 
 namespace UIBMS\WPInternals\Inspector;
 
+use UIBMS\WPInternals\Diagnostics\LocalStreams;
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
 require_once __DIR__ . '/class-inspectionscratch.php';
 require_once __DIR__ . '/class-findingassessment.php';
 require_once __DIR__ . '/class-inspectionreportfailure.php';
@@ -107,15 +112,13 @@ final class InspectionFindingFiles {
 	 */
 	private static function absent( string $dir, string $name ): bool {
 		clearstatcache( true, $dir . '/' . $name );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native no-follow metadata inspection; missing/denied entries are expected and checked without disclosing local paths.
-		if ( @lstat( $dir . '/' . $name ) !== false || is_link( $dir . '/' . $name ) ) {
+		if ( NativeProbe::attempt( static fn() => lstat( $dir . '/' . $name ) ) !== false || is_link( $dir . '/' . $name ) ) {
 			return false;
 		}
 		try {
 			InspectionScratch::directory( $dir, false );} catch ( \Throwable $e ) {
 			throw new InspectionReportFailure( 'storage_report_path' );}
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
-			$entries = @scandir( $dir );
+			$entries = NativeProbe::attempt( static fn() => scandir( $dir ) );
 			return is_array( $entries ) && ! in_array( $name, $entries, true );
 	}
 
@@ -152,8 +155,7 @@ final class InspectionFindingFiles {
 			$h = InspectionScratch::open( $this->folder . '/' . $name, $write && 0 === $extent );} catch ( \Throwable $e ) {
 			throw new InspectionReportFailure( 'storage_report_path' );}
 			try {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Validate the already-open native file descriptor/extent; failure remains an explicit validation failure, without exposing local paths.
-				$stat = @fstat( $h );
+				$stat = NativeProbe::attempt( static fn() => fstat( $h ) );
 				if ( ! $stat ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
@@ -161,19 +163,16 @@ final class InspectionFindingFiles {
 					throw new InspectionReportFailure( 'storage_report_lost' );
 				}
 				if ( $write ) {
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reset or roll back the verified native descriptor to the exact expected extent; false is handled explicitly without exposing paths.
-					if ( $stat['size'] !== $extent && ! @ftruncate( $h, $extent ) ) {
+					if ( $stat['size'] !== $extent && ! NativeProbe::attempt( static fn() => ftruncate( $h, $extent ) ) ) {
 						throw new InspectionReportFailure( 'storage_report_io' );
 					}
-					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-					if ( @fseek( $h, $extent ) !== 0 ) {
+					if ( NativeProbe::attempt( static fn() => fseek( $h, $extent ) ) !== 0 ) {
 						throw new InspectionReportFailure( 'storage_report_io' );
 					}
 				}
 				return $h;
 			} catch ( \Throwable $e ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close only the verified native descriptor. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-				@fclose( $h );
+				LocalStreams::close( $h );
 				throw $e;
 			}
 	}
@@ -191,8 +190,7 @@ final class InspectionFindingFiles {
 				continue;
 			}
 			$h = $this->verified_handle( $name, false );
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close only the verified native descriptor. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-			@fclose( $h );
+			LocalStreams::close( $h );
 		}
 	}
 
@@ -236,8 +234,7 @@ final class InspectionFindingFiles {
 		$length = strlen( $data );
 		$offset = 0;
 		while ( $offset < $length ) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.PHP.NoSilencedErrors.Discouraged -- Write to the verified native descriptor with the committed byte cursor; WP_Filesystem cannot append to a validated handle. Write bounded bytes to the verified native descriptor; committed data is checked or authenticated before reuse, and I/O warnings must not expose paths.
-			$n = @fwrite( $h, substr( $data, $offset ) );
+			$n = LocalStreams::write( $h, substr( $data, $offset ) );
 			if ( ! is_int( $n ) || $n <= 0 ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -312,8 +309,7 @@ final class InspectionFindingFiles {
 			}
 		}
 		foreach ( $this->handles as $h ) {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Flush the owned native descriptor; report commits check failure and optional cache records must authenticate before reuse; do not expose paths.
-			if ( ! @fflush( $h ) ) {
+			if ( ! NativeProbe::attempt( static fn() => fflush( $h ) ) ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
 		}
@@ -340,27 +336,22 @@ final class InspectionFindingFiles {
 		$this->open( false, $filter );
 		$index = $this->handles[ $filter ];
 		$data  = $this->handles['rows'];
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-		if ( @fseek( $index, $offset * 8 ) !== 0 ) {
+		if ( NativeProbe::attempt( static fn() => fseek( $index, $offset * 8 ) ) !== 0 ) {
 			throw new InspectionReportFailure( 'storage_report_io' );
 		}
 		$rows = array();
 		for ( $i = 0;$i < $count;++$i ) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.PHP.NoSilencedErrors.Discouraged -- Read a bounded slice from the verified native file descriptor; WP_Filesystem does not expose stream reads. Read bounded bytes from the verified native descriptor; short/failed reads are handled explicitly without exposing local paths.
-			$raw = @fread( $index, 8 );
+			$raw = LocalStreams::read( $index, 8 );
 			if ( ! is_string( $raw ) || strlen( $raw ) !== 8 ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
 			$at = unpack( 'Joffset', $raw )['offset'];
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Move the verified native descriptor to an exact checked offset; failure is handled explicitly without exposing paths.
-			if ( ! is_int( $at ) || $at < 0 || $at >= $this->cursor['rows'] || @fseek( $data, $at ) !== 0 ) {
+			if ( ! is_int( $at ) || $at < 0 || $at >= $this->cursor['rows'] || NativeProbe::attempt( static fn() => fseek( $data, $at ) ) !== 0 ) {
 				throw new InspectionReportFailure( 'storage_report_data' );
 			}
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Read one bounded native record/line; false or invalid content is handled without exposing local paths.
-			$line = @fgets( $data, 32770 );
+			$line = NativeProbe::attempt( static fn() => fgets( $data, 32770 ) );
 			// A failed position read must not be interpreted as offset zero.
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Verify the exact native committed byte position; failed position checks prevent report reuse without disclosing paths.
-			$position = @ftell( $data );
+			$position = NativeProbe::attempt( static fn() => ftell( $data ) );
 			if ( ! is_string( $line ) || substr( $line, -1 ) !== "\n" || ! is_int( $position ) || $position !== $at + strlen( $line ) || $position > $this->cursor['rows'] ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
@@ -378,8 +369,7 @@ final class InspectionFindingFiles {
 	 */
 	public function close(): void {
 		foreach ( $this->handles as $h ) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-			@fclose( $h );
+			LocalStreams::close( $h );
 		}
 		$this->handles = array();
 	}
@@ -398,8 +388,7 @@ final class InspectionFindingFiles {
 	 * @return bool
 	 */
 	public static function cleanup( string $root, string $keep ): bool {
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Enumerate the verified private directory; failed enumeration follows the existing restricted/cleanup path without printing host paths.
-		$entries = @scandir( $root );
+		$entries = NativeProbe::attempt( static fn() => scandir( $root ) );
 		if ( ! is_array( $entries ) ) {
 			throw new InspectionReportFailure( 'storage_report_path' );
 		}
@@ -420,15 +409,12 @@ final class InspectionFindingFiles {
 					continue;
 				}
 				$h = InspectionScratch::open( $path, false );
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Close the verified native descriptor; WP_Filesystem does not expose stream handles. Release an owned native descriptor in cleanup; persisted data is independently verified or the operation is best-effort, and close warnings must not disclose paths.
-				@fclose( $h );
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only the verified private file; wp_delete_file() permits filters to redirect the deletion. Remove only the verified disposable/owned file; failure is checked where required for correctness, or cleanup is best-effort, without exposing paths.
-				if ( ! @unlink( $path ) && ! self::absent( $dir, $file ) ) {
+				LocalStreams::close( $h );
+				if ( ! LocalStreams::remove( $path ) && ! self::absent( $dir, $file ) ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
 			}
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPress.PHP.NoSilencedErrors.Discouraged -- Remove only this verified empty private directory; recursive filesystem deletion is not permitted. Remove only the verified owned empty directory; failure follows the existing cleanup/recovery policy without exposing host paths.
-			if ( ! @rmdir( $dir ) && ! self::absent( $root, $name ) ) {
+			if ( ! LocalStreams::remove_directory( $dir ) && ! self::absent( $root, $name ) ) {
 				throw new InspectionReportFailure( 'storage_report_io' );
 			}
 			return false;

@@ -7,6 +7,8 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Diagnostics\NativeProbe;
+
 use UIBMS\WPInternals\Support\ContentLayout;
 
 require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
@@ -14,6 +16,8 @@ require_once dirname( __DIR__ ) . '/Support/class-contentlayout.php';
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/Diagnostics/class-nativeprobe.php';
 
 /** Local, explicitly opted-in rules. No default-mode option query. */
 final class Policy {
@@ -995,12 +999,14 @@ final class Policy {
 			return null;
 		}
 		try {
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
-			$value = @unserialize(
-				$raw,
-				array(
-					'allowed_classes' => false,
-					'max_depth'       => 16,
+			$value = NativeProbe::attempt(
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
+				static fn() => unserialize(
+					$raw,
+					array(
+						'allowed_classes' => false,
+						'max_depth'       => 16,
+					)
 				)
 			);
 			if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {

@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-localstreams.php';
+
 /** One explicitly requested anonymous public document; never load on public requests. */
 final class Frontend {
 
@@ -367,13 +369,11 @@ final class Frontend {
 			$bytes      = null;
 			$gzip_bytes = null;
 			if ( false !== $file && strpos( $file, $dir . DIRECTORY_SEPARATOR ) === 0 && is_file( $file ) && is_readable( $file ) ) {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native bounded file-size probe; false is treated as unavailable, and a denied path must not enter PHP output.
-				$n = @filesize( $file );
+				$n = NativeProbe::attempt( static fn() => filesize( $file ) );
 				if ( is_int( $n ) && $n >= 0 ) {
 					$bytes = $n;
 					if ( $n <= self::GZIP_LIMIT && function_exists( 'gzencode' ) ) {
-						// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded local read inside a verified WP root; a file may disappear or become unreadable after the checks above. False means unavailable, never expose the host path in output.
-						$contents = @file_get_contents( $file, false, null, 0, self::GZIP_LIMIT + 1 );
+						$contents = LocalStreams::contents( $file, self::GZIP_LIMIT + 1 );
 						if ( is_string( $contents ) && strlen( $contents ) <= self::GZIP_LIMIT ) {
 							$gzip_bytes = self::gzip_size( $contents );
 						}
