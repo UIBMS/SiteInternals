@@ -1,6 +1,6 @@
 # v0.0.280 ACR-05 and ACR-06 review build
 
-Parent v0.0.279. Pending website acceptance. No interface changes.
+Parent v0.0.279. Owner subsequently accepted this build. No interface changes.
 
 ACR-05 resolves nine documentation findings and two repeated length checks. The eight standalone ReturnTypeWillChange attributes in the report pass the PHP 8.4 compatibility check. Eight alternative attributes remain flagged. Analysis revision 3 separates cached results. Finish active scans before upgrading. Existing completed reports remain historical.
 

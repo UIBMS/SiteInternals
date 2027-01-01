@@ -76,7 +76,7 @@ final class Runtime {
 		if ( isset( $rules['debug'] ) && function_exists( 'ini_set' ) &&
 			( ! function_exists( 'ini_get' ) || ! in_array( ini_get( 'display_errors' ), array( '', '0' ), true ) ) ) {
 			// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.IniDirectiveDisplay_errors, Squiz.PHP.DiscouragedFunctions.Discouraged, WordPress.PHP.IniSet.display_errors_Disallowed -- Only disable display when opted in and not already off. WordPress has already applied WP_DEBUG_DISPLAY. Logging stays unchanged.
-			ini_set( 'display_errors', '0' );
+			\ini_set( 'display_errors', '0' );
 		}
 		if ( isset( $rules['admin_https'] ) && strpos( (string) get_option( 'siteurl' ), 'https://' ) === 0 ) {
 			force_ssl_admin( true );

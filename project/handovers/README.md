@@ -6,6 +6,8 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-01 | ACR-07 | [v0.0.281 stable baseline](ACR-0.0.281.md) |
+| 2027-01-01 | ACR-05 and ACR-06 | [v0.0.280](ACR-0.0.280.md) |
 | 2027-01-01 | ACR-04 | [v0.0.279 stable baseline](ACR-0.0.279.md) |
 | 2027-01-01 | ACR-02 and ACR-03 | [v0.0.278 stable baseline](ACR-0.0.278.md) |
 | 2027-01-01 | Inspector | [v0.0.277 stable baseline](VIEWER-0.0.277.md) |

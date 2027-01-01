@@ -18,6 +18,14 @@ require_once __DIR__ . '/class-database-proof.php';
  * Unrecognized constructs never establish a safety proof.
  */
 final class Source_Context {
+	private const RUNTIME_CALLS = array(
+		'WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting' => 'error_reporting',
+		'WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting' => 'error_reporting',
+		'WordPress.PHP.IniSet.display_errors_Disallowed' => 'ini_set',
+		'Squiz.PHP.DiscouragedFunctions.Discouraged' => 'ini_set',
+		'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode' => 'base64_encode',
+	);
+
 	/**
 	 * Significant source token text.
 	 *
@@ -308,7 +316,7 @@ final class Source_Context {
 		$index = $this->positions[ $line ][ $column ] ?? null;
 		// PHP 7 reports the global namespace separator as a separate token.
 		// Normalize only the exact known operation, never an adjacent arbitrary call.
-		$known_calls = array(
+		$known_calls = self::RUNTIME_CALLS + array(
 			'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' => 'base64_decode',
 			'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize' => 'unserialize',
 		);
@@ -1261,6 +1269,58 @@ final class Source_Context {
 	}
 
 	/**
+	 * Require a direct global call at the reported position and an exact statement.
+	 * Comments, file names and developer notes never participate in these proofs.
+	 *
+	 * @param int    $index Function token.
+	 * @param string $name Expected native operation.
+	 */
+	private function runtime_proof( int $index, string $name ): ?string {
+		$call = $this->call_at( $index );
+		if ( ! $call || '\\' . $name !== $call['name'] ) {
+			return null;
+		}
+		$start = $call['start'];
+		$end   = $this->matching( $index + 1 );
+		if ( ';' !== ( $this->parts[ $end + 1 ] ?? '' ) ) {
+			return null;
+		}
+		if ( 'error_reporting' === $name ) {
+			return $end === $index + 2 && '=' === ( $this->parts[ $start - 1 ] ?? '' ) && T_VARIABLE === $this->id( $start - 2 )
+				&& in_array( $this->parts[ $start - 3 ] ?? '', array( ';', '{', '}' ), true ) ? 'error_mask_snapshot' : null;
+		}
+		if ( 'ini_set' === $name ) {
+			return in_array( $this->parts[ $start - 1 ] ?? '', array( ';', '{', '}' ), true )
+				&& array_slice( $this->parts, $index + 2, 4 ) === array( "'display_errors'", ',', "'0'", ')' ) ? 'disable_error_display' : null;
+		}
+		if ( 'base64_encode' !== $name || $start < 6 || '{' !== $this->parts[ $start - 6 ] ) {
+			return null;
+		}
+		$variable = $this->parts[ $start - 5 ];
+		if ( T_VARIABLE !== $this->id( $start - 5 ) ||
+			array_slice( $this->parts, $start - 4, 4 ) !== array( '[', "'original_message_base64'", ']', '=' ) ||
+			array_slice( $this->parts, $index + 2, 7 ) !== array( $variable, '[', "'message'", ']', ')', ';', '}' ) ) {
+			return null;
+		}
+		// Match the entire condition, including both reads from the same array.
+		$open = $this->matching( $start - 7 );
+		if ( $open < 1 || T_IF !== $this->id( $open - 1 ) || $start - $open > 40 ) {
+			return null;
+		}
+		$guard = array_slice( $this->parts, $open + 1, $start - $open - 8 );
+		// PHP 7 splits the global namespace separator from the function name.
+		$string = PHP_VERSION_ID < 80000 ? array( '\\', 'is_string' ) : array( '\\is_string' );
+		$match  = PHP_VERSION_ID < 80000 ? array( '\\', 'preg_match' ) : array( '\\preg_match' );
+		$expected = array_merge(
+			$string,
+			array( '(', $variable, '[', "'message'", ']', '??', 'null', ')', '&&', '1', '!==' ),
+			$match,
+			array( '(', "'//u'", ',', $variable, '[', "'message'", ']', ')' )
+		);
+		return $guard === $expected ? 'invalid_utf8_evidence' : null;
+	}
+
+	/**
 	 * Original finding.
 	 *
 	 * @param array $row Original finding.
@@ -1270,6 +1330,9 @@ final class Source_Context {
 		$index = $this->position( $row );
 		if ( null === $index || $this->uncertain_at( $index ) ) {
 			return null;
+		}
+		if ( isset( self::RUNTIME_CALLS[ $row['code'] ] ) ) {
+			return $this->runtime_proof( $index, self::RUNTIME_CALLS[ $row['code'] ] );
 		}
 		switch ( $row['code'] ) {
 			case 'WordPress.Security.EscapeOutput.OutputNotEscaped':

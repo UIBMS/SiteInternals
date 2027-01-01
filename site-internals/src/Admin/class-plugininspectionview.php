@@ -243,6 +243,10 @@ final class PluginInspectionView {
 			'levels'                       => self::severity_labels(),
 			'explanations'                 => FindingExplanation::bundle(),
 			'basis'                        => array(
+				'error_mask_snapshot'         => __( 'The native call reads the current error mask into a variable without changing it.', 'site-internals' ),
+				'disable_error_display'       => __( 'This call only requests that PHP stop displaying errors. Host enforcement is separate.', 'site-internals' ),
+				'invalid_utf8_evidence'       => __( 'The original message bytes are encoded in a separate field only when UTF-8 validation fails.', 'site-internals' ),
+				'unserialize_no_classes'      => __( 'The native decoder explicitly disables class loading for this value. This does not validate the data itself.', 'site-internals' ),
 				'hash_only_serialization'     => __( 'Serialized data is used directly as digest input. No deserialization at this location.', 'site-internals' ),
 				'strict_binary_unpack'        => __( 'Strict base64 decoding directly into an unsigned byte array.', 'site-internals' ),
 				'strict_binary_unpack_cast'   => __( 'Strict base64 decoding with an explicit string cast directly into unsigned-byte unpacking.', 'site-internals' ),

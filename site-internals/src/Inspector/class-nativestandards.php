@@ -307,7 +307,7 @@ final class NativeStandards {
 	private static function isolated( callable $operation ) {
 		$level = ob_get_level();
 		// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Snapshot host reporting before the bundled tokenizer temporarily changes it.
-		$errors = error_reporting();
+		$errors = \error_reporting();
 		$libxml = libxml_use_internal_errors();
 		$pending = ! function_exists( 'libxml_get_last_error' ) || false !== libxml_get_last_error();
 		$closed  = false;
@@ -337,7 +337,7 @@ final class NativeStandards {
 					libxml_use_internal_errors( $libxml );
 				} finally {
 					// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
-					error_reporting( $errors );
+					\error_reporting( $errors );
 				}
 			}
 		}
