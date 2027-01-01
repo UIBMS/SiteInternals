@@ -7,10 +7,11 @@
 
 namespace UIBMS\WPInternals\Admin;
 
-use UIBMS\WPInternals\Support\DatabaseRouting;
+use UIBMS\WPInternals\Support\DatabaseDiscovery;
+
 use UIBMS\WPInternals\Support\PlatformEvidence;
 
-require_once dirname( __DIR__ ) . '/Support/class-databaserouting.php';
+require_once dirname( __DIR__ ) . '/Support/class-databasediscovery.php';
 
 use UIBMS\WPInternals\Diagnostics\Infrastructure as Collector;
 use UIBMS\WPInternals\Support\ServerDetection;
@@ -27,7 +28,7 @@ require_once dirname( __DIR__ ) . '/Diagnostics/class-infrastructure.php';
 final class InfrastructureDiscovery {
 	const SNAPSHOT = 'uibms_infra_capabilities';
 	const PENDING  = 'uibms_infra_scan_pending';
-	const SCHEMA   = 1;
+	const SCHEMA   = 2;
 
 	/** Invalidate across host, PHP, module or site changes without saving addresses. */
 	private static function context(): string {
@@ -40,7 +41,7 @@ final class InfrastructureDiscovery {
 			ServerDetection::current(),
 			PlatformEvidence::current(),
 			PHP_INT_SIZE,
-			DatabaseRouting::standard( $GLOBALS['wpdb'] ?? null ) ? 'standard' : 'custom',
+			DatabaseDiscovery::fingerprint( $GLOBALS['wpdb'] ?? null ),
 			get_option( 'home' ),
 			ABSPATH,
 			defined( 'UIBMS_WPI_VERSION' ) ? UIBMS_WPI_VERSION : '',
@@ -64,8 +65,20 @@ final class InfrastructureDiscovery {
 		return $row['states'];
 	}
 
+	/** Explicitly distinguish stale evidence from a scan with no database module. */
+	public static function database_evidence(): array {
+		if ( ! ModuleAccess::allows( 'view', 'database' ) || ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) ) {
+			return array();
+		}
+		$row = get_option( self::SNAPSHOT, array() );
+		if ( empty( $row['database'] ) || ! is_array( $row['database'] ) ) {
+			return array();
+		}
+		return self::profile() ? $row['database'] : array( 'state' => 'stale' );
+	}
+
 	/** A false or zero measurement is still a measurement. */
-	private static function observe(): array {
+	private static function observe( array &$database ): array {
 		require_once __DIR__ . '/class-webserver.php';
 		$s = Collector::discovery();
 		$observed = array(
@@ -92,10 +105,11 @@ final class InfrastructureDiscovery {
 		}
 		if ( ModuleAccess::allows( 'view', 'database' ) ) {
 			global $wpdb;
-			$observed['database'] = is_object( $wpdb ) && is_callable( array( $wpdb, 'db_version' ) );
-			$observed['db-monitor'] = DatabaseRouting::standard( $wpdb );
+			$database = DatabaseDiscovery::sample( $wpdb );
+			$observed['database'] = DatabaseDiscovery::available( $database['read'] );
+			$observed['db-monitor'] = DatabaseDiscovery::available( $database['monitor'] );
 			if ( ModuleAccess::allows( 'section', 'database.maintenance' ) ) {
-				$observed['db-maintenance'] = DatabaseRouting::maintenance( $wpdb );
+				$observed['db-maintenance'] = 'unsupported' !== $database['maintenance']['state'];
 			}
 		}
 		return $observed + PlatformEvidence::probes() + WebServer::availability();
@@ -191,13 +205,15 @@ final class InfrastructureDiscovery {
 			return array( 'busy' => true );
 		}
 		try {
-			$sample = self::observe();
+			$database = array();
+			$sample = self::observe( $database );
 			if ( $lease['until'] <= time() || self::context() !== $context ) {
 				throw new \RuntimeException( 'Stale scan' );
 			}
 			if ( 'scan' === $phase ) {
 				unset( $lease['worker'] );
 				$lease['first'] = $sample;
+				$lease['database'] = $database;
 				$next = $base + array( 'pending' => $lease );
 				$result = array( 'token' => $lease['token'] );
 			} else {
@@ -205,6 +221,7 @@ final class InfrastructureDiscovery {
 					'schema'  => self::SCHEMA,
 					'context' => $context,
 					'time'    => time(),
+					'database' => DatabaseDiscovery::combine( $lease['database'] ?? array(), $database ),
 					'states'  => self::classify( $lease['first'], $sample, self::profile() ),
 				);
 				$result = array( 'complete' => true );
@@ -271,32 +288,6 @@ final class InfrastructureDiscovery {
 		);
 	}
 
-	/** Display context without reclassifying findings or triggering another scan. */
-	public static function context_note( string $view ): void {
-		$notes = array(
-			'runtime'  => __( 'Live PHP readings take priority. Missing counters do not indicate zero activity.', 'site-internals' ),
-			'database' => __( 'Database operations recheck the current connection and permissions.', 'site-internals' ),
-			'security' => __( 'Server and PHP visibility cannot confirm protection. Review the individual security checks below.', 'site-internals' ),
-			'health'   => __( 'Local visibility is separate from the results of WordPress Site Health tests.', 'site-internals' ),
-			'findings' => __( 'Current visibility does not change previous results or indicate a trend.', 'site-internals' ),
-			'report'   => __( 'Select the server section to include this dated summary separately from recorded findings.', 'site-internals' ),
-		);
-		if ( ! isset( $notes[ $view ] ) || ! ModuleAccess::allows( 'view', $view ) ) {
-			return;
-		}
-		$summary = self::summary( $view );
-		if ( ! $summary ) {
-			return;
-		}
-		?>
-		<details class="panel wpi-discovery">
-			<summary><?php echo esc_html( $summary['text'] . ' · ' . wp_date( 'M j, Y H:i T', $summary['time'] ) ); ?></summary>
-			<p><?php echo esc_html( $notes[ $view ] ); ?></p>
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-internals&wpi_view=settings&wpi_settings_category=monitoring' ) ); ?>"><?php esc_html_e( 'Review unavailable measurements or rescan', 'site-internals' ); ?></a>
-		</details>
-		<?php
-	}
-
 	/** Settings panel and manual scan response. */
 	public static function panel(): void {
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) || ! ModuleAccess::allows( 'view', 'web_server' ) ) {
@@ -323,7 +314,7 @@ final class InfrastructureDiscovery {
 			'php-memory'          => __( 'PHP memory limit', 'site-internals' ),
 			'php-handler'         => __( 'PHP handler', 'site-internals' ),
 			'fpm'                 => __( 'PHP-FPM status interface', 'site-internals' ),
-			'db-monitor'          => __( 'Database monitor routing', 'site-internals' ),
+			'db-monitor'          => __( 'Database monitoring metrics', 'site-internals' ),
 			'db-maintenance'      => __( 'Maintenance platform prerequisites', 'site-internals' ),
 			'database'            => __( 'Database version interface', 'site-internals' ),
 			'web-1'               => __( 'Server information', 'site-internals' ),
@@ -335,7 +326,7 @@ final class InfrastructureDiscovery {
 		);
 		$reasons = array(
 			'unavailable'  => __( 'No reading from this local source in either sample. Check host access and rescan.', 'site-internals' ),
-			'untested'     => __( 'The local scan skipped manual monitoring or a host adapter. Review Web Server to check this source.', 'site-internals' ),
+			'untested'     => __( 'The scan could not verify this source. Check the relevant module for live readings.', 'site-internals' ),
 			'routing'      => __( 'Check database routing with your host. Maintenance also requires 64-bit PHP and a single site.', 'site-internals' ),
 			'provider'     => __( 'Requires an account quota source from your host.', 'site-internals' ),
 			'inapplicable' => __( 'This operating system or PHP handler does not use this interface.', 'site-internals' ),
@@ -369,7 +360,7 @@ final class InfrastructureDiscovery {
 				?></span>
 			</div>
 			<p><?php esc_html_e( 'Checks local resources, runtime interfaces and web server visibility. Only availability and scan metadata are saved for this site. No external tests or settings changes.', 'site-internals' ); ?></p>
-			<?php PlatformView::details( $states ); ?>
+			<?php PlatformView::details( $states, DatabaseDiscovery::label( self::database_evidence()['identity'] ?? array() ) ); ?>
 			<?php if ( $gaps ) : ?>
 				<details><summary><?php esc_html_e( 'Other scan results', 'site-internals' ); ?> (<?php echo count( $gaps ); ?>)</summary>
 					<p><?php esc_html_e( 'These are last-scan results. Live readings take priority. Rescan after a hosting or permission change. Display filtering expires after 24 hours.', 'site-internals' ); ?></p>

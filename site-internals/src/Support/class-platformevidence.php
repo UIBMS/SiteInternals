@@ -91,7 +91,7 @@ final class PlatformEvidence {
 	}
 
 	/** Current facts for authorized administrators, never saved as raw host data. */
-	public static function facts(): array {
+	public static function facts( string $database = '' ): array {
 		global $wpdb, $wp_version;
 		$target = self::current();
 		$labels = array(
@@ -102,6 +102,11 @@ final class PlatformEvidence {
 		);
 		$route = DatabaseRouting::sqlite( $wpdb ) ? __( 'SQLite indicator · limited read-only mode', 'site-internals' ) :
 			( DatabaseRouting::standard( $wpdb ) ? __( 'Standard WordPress route · engine unverified', 'site-internals' ) : __( 'Custom or unknown route', 'site-internals' ) );
+		if ( DatabaseRouting::alternate( $wpdb ) ) {
+			$route = DatabaseRouting::sqlite( $wpdb ) ? __( 'Conflicting database indicators', 'site-internals' ) : DatabaseRouting::alternate( $wpdb ) . ' · ' . __( 'Limited read-only mode', 'site-internals' );
+		} elseif ( '' !== $database ) {
+			$route = $database;
+		}
 		$facts = array(
 			__( 'Site Internals / WordPress', 'site-internals' ) => UIBMS_WPI_VERSION . ' / ' . ( $wp_version ?? '—' ),
 			__( 'PHP / interface', 'site-internals' ) => PHP_VERSION . ' / ' . PHP_SAPI . ' / ' . ( PHP_INT_SIZE * 8 ) . '-bit',

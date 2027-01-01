@@ -20,7 +20,7 @@ require_once __DIR__ . '/class-moduleaccess.php';
 /** No settings, plugin storage or custom database queries. */
 final class PlatformView {
 	/** Explain local evidence without implying a platform passed its audit. */
-	public static function details( array $states ): void {
+	public static function details( array $states, string $database = '' ): void {
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) ) {
 			return;
 		}
@@ -29,7 +29,7 @@ final class PlatformView {
 		<details class="wpi-platform">
 			<summary><?php esc_html_e( 'Hosting environment and compatibility', 'site-internals' ); ?></summary>
 			<dl>
-				<?php foreach ( PlatformEvidence::facts() as $name => $value ) : ?>
+				<?php foreach ( PlatformEvidence::facts( $database ) as $name => $value ) : ?>
 					<dt><strong><?php echo esc_html( $name ); ?></strong></dt><dd><?php echo esc_html( $value ); ?></dd>
 				<?php endforeach; ?>
 			</dl>
@@ -71,8 +71,13 @@ final class PlatformView {
 		if ( ! Collector::permitted() ) {
 			return;
 		}
-		echo '<div class="wrap"><h1>' . esc_html__( 'Site Internals · SQLite compatibility', 'site-internals' ) . '</h1>';
-		echo '<p>' . esc_html__( 'A SQLite adapter or configuration was detected. MySQL diagnostics, maintenance, saved scans, automation and history are unavailable. This check is read-only and its results disappear when you leave.', 'site-internals' ) . '</p>';
+		if ( \UIBMS\WPInternals\Support\DatabaseRouting::alternate( $GLOBALS['wpdb'] ?? null ) ) {
+			echo '<div class="wrap"><h1>' . esc_html__( 'Site Internals · Database compatibility', 'site-internals' ) . '</h1>';
+			echo '<p>' . esc_html__( 'This database adapter is unverified. Only local read-only checks are available.', 'site-internals' ) . '</p>';
+		} else {
+			echo '<div class="wrap"><h1>' . esc_html__( 'Site Internals · SQLite compatibility', 'site-internals' ) . '</h1>';
+			echo '<p>' . esc_html__( 'A SQLite adapter or configuration was detected. MySQL diagnostics, maintenance, saved scans, automation and history are unavailable. This check is read-only and its results disappear when you leave.', 'site-internals' ) . '</p>';
+		}
 		$security = get_option( 'uibms_wpi_security', array() );
 		if ( is_array( $security ) && ( ! empty( $security['rules'] ) || ! empty( $security['plugin_paths'] ) || ! empty( $security['managed'] ) || ! empty( $security['upload_ini'] ) || ! empty( $security['sensitive_modes'] ) ) ) {
 			echo '<p role="status">' . esc_html__( 'Security settings are retained. Existing protections may still apply. Automatic rule changes are paused. Restore the original database connection to review or reverse them in Security. If access is blocked, ask your host to assist with recovery.', 'site-internals' ) . '</p>';

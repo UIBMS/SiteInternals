@@ -1186,12 +1186,6 @@ endif;
 					echo esc_html( is_string( $reason ) && isset( $reasons[ $reason ] ) ? $reasons[ $reason ] : __( 'Results could not be saved. Check storage availability or permissions.', 'site-internals' ) );
 					?>
 					</p></div><?php endif; ?>
-				<?php
-				if ( in_array( $active, array( 'runtime', 'database', 'security', 'health', 'findings', 'report' ), true ) ) {
-					require_once __DIR__ . '/class-infrastructurediscovery.php';
-					InfrastructureDiscovery::context_note( $active );
-				}
-				?>
 				<?php if ( 'overview' === $active ) : ?>
 					<section class="panel wpi-hero" aria-labelledby="wpi-overview-heading">
 						<div class="wpi-hero-copy"><span class="wpi-eyebrow"><?php esc_html_e( 'YOUR WEBSITE AT A GLANCE', 'site-internals' ); ?></span><h2 id="wpi-overview-heading"><?php esc_html_e( 'Know your website better.', 'site-internals' ); ?></h2>
