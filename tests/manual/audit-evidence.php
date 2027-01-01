@@ -150,10 +150,10 @@ class AuditDatabase {
 $wpdb = new AuditDatabase();
 $a    = array( 'worker' => 'A' );
 $b    = array( 'worker' => 'B' );
-audit_check( audit_call( Discovery::class, 'transition', null, $a ), 'First owner' );
-audit_check( ! audit_call( Discovery::class, 'transition', null, $b ), 'Concurrent insert' );
-audit_check( audit_call( Discovery::class, 'transition', $a, $b ), 'Takeover' );
-audit_check( ! audit_call( Discovery::class, 'transition', $a, array() ), 'Stale release' );
+audit_check( audit_call( Discovery::class, 'transition', $wpdb, null, $a ), 'First owner' );
+audit_check( ! audit_call( Discovery::class, 'transition', $wpdb, null, $b ), 'Concurrent insert' );
+audit_check( audit_call( Discovery::class, 'transition', $wpdb, $a, $b ), 'Takeover' );
+audit_check( ! audit_call( Discovery::class, 'transition', $wpdb, $a, array() ), 'Stale release' );
 foreach ( array( false, true ) as $failed ) {
 	$wpdb->fail = $failed;
 	$counts     = DatabaseExplorer::exact_counts( $wpdb );

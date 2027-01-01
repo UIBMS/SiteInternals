@@ -183,17 +183,15 @@ final class InfrastructureDiscovery {
 	 * The old PENDING option remains registered solely for uninstall cleanup.
 	 *
 	 * @throws \RuntimeException When the conditional write fails.
+	 * @param object     $db    Connection holding the scan option.
 	 * @param array|null $prior Expected stored state or null for a new option.
 	 * @param array      $next  Replacement, including the last completed scan.
 	 */
-	private static function transition( ?array $prior, array $next ): bool {
-		global $wpdb;
+	private static function transition( $db, ?array $prior, array $next ): bool {
 		if ( null === $prior ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The Options API has no conditional update. Invalidate this site's option cache below.
-			$changed = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $wpdb->options, self::SNAPSHOT, maybe_serialize( $next ) ) );
+			$changed = $db->query( $db->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $db->options, self::SNAPSHOT, maybe_serialize( $next ) ) );
 		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The Options API has no conditional update. Invalidate this site's option cache below.
-			$changed = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s', $wpdb->options, maybe_serialize( $next ), self::SNAPSHOT, maybe_serialize( $prior ) ) );
+			$changed = $db->query( $db->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s', $db->options, maybe_serialize( $next ), self::SNAPSHOT, maybe_serialize( $prior ) ) );
 		}
 		wp_cache_delete( self::SNAPSHOT, 'options' );
 		if ( null === $prior ) {
@@ -214,6 +212,7 @@ final class InfrastructureDiscovery {
 	 * @throws \Throwable Re-throws collection failures after releasing the lease.
 	 */
 	public static function scan( string $phase, string $token ): array {
+		global $wpdb;
 		if ( ! Collector::permitted() || ! ModuleAccess::allows( 'view', 'infrastructure' ) || ! ModuleAccess::allows( 'view', 'web_server' ) ) {
 			throw new \RuntimeException( 'Restricted' );
 		}
@@ -244,7 +243,7 @@ final class InfrastructureDiscovery {
 		}
 		$lease['worker'] = wp_generate_uuid4();
 		$owned           = $base + array( 'pending' => $lease );
-		if ( ! self::transition( $prior, $owned ) ) {
+		if ( ! self::transition( $wpdb, $prior, $owned ) ) {
 			return array( 'busy' => true );
 		}
 		try {
@@ -277,12 +276,12 @@ final class InfrastructureDiscovery {
 				);
 				$result = array( 'complete' => true );
 			}
-			if ( ! self::transition( $owned, $next ) ) {
+			if ( ! self::transition( $wpdb, $owned, $next ) ) {
 				throw new \RuntimeException( 'Scan superseded' );
 			}
 			return $result;
 		} catch ( \Throwable $error ) {
-			self::transition( $owned, $base );
+			self::transition( $wpdb, $owned, $base );
 			throw $error;
 		}
 	}

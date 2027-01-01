@@ -76,9 +76,7 @@ final class LoginCounter {
 		}
 		$previous = $wpdb->suppress_errors( true );
 		try {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify that the owned table and its runtime columns are still readable.
-			$wpdb->get_row( $wpdb->prepare( 'SELECT peer_key, short_count, long_count, short_until, long_until, revision FROM %i LIMIT 1', $table ), ARRAY_A );
-			$verified[ $table ] = '' === $wpdb->last_error;
+			$verified[ $table ] = self::readable( $wpdb, $table );
 		} catch ( \Throwable $error ) {
 			$verified[ $table ] = false;
 		} finally {
@@ -105,29 +103,7 @@ final class LoginCounter {
 		$table    = self::table();
 		$previous = $wpdb->suppress_errors( true );
 		try {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Provision a fixed plugin-owned table only in authorized administration.
-			$result = $wpdb->query(
-				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- Fixed schema for the explicit login-control opt-in or authorized upgrade.
-					'CREATE TABLE IF NOT EXISTS %i (
-				peer_key char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-				short_count smallint unsigned NOT NULL,
-				long_count smallint unsigned NOT NULL,
-				short_until bigint unsigned NOT NULL,
-				long_until bigint unsigned NOT NULL,
-				revision bigint unsigned NOT NULL,
-				PRIMARY KEY (peer_key),
-				KEY expires (long_until)
-			) ENGINE=InnoDB',
-					$table
-				)
-			);
-			if ( false === $result ) {
-				return false;
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify the runtime column contract before recording readiness.
-			$wpdb->get_row( $wpdb->prepare( 'SELECT peer_key, short_count, long_count, short_until, long_until, revision FROM %i LIMIT 1', $table ), ARRAY_A );
-			if ( '' !== $wpdb->last_error ) {
+			if ( ! self::initialize( $wpdb, $table ) ) {
 				return false;
 			}
 			update_option( self::SCHEMA_OPTION, self::SCHEMA_VERSION, false );
@@ -182,67 +158,7 @@ final class LoginCounter {
 		$table    = self::table();
 		$previous = $wpdb->suppress_errors( true );
 		try {
-			for ( $attempt = 0; $attempt < self::RETRY_LIMIT; ++$attempt ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- An authentication decision needs a fresh read of one indexed counter.
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT short_count, long_count, short_until, long_until, revision FROM %i WHERE peer_key = %s', $table, $key ), ARRAY_A );
-				if ( '' !== $wpdb->last_error ) {
-					return self::database_failure( (string) $wpdb->last_error );
-				}
-				if ( null === $row ) {
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Initialize a plugin-owned counter without overwriting a concurrent reservation.
-					$inserted = $wpdb->query(
-						$wpdb->prepare(
-							'INSERT INTO %i (peer_key, short_count, long_count, short_until, long_until, revision) VALUES (%s, 0, 0, 0, %d, 0) ON DUPLICATE KEY UPDATE peer_key = peer_key',
-							$table,
-							$key,
-							$now + self::LONG_WINDOW
-						)
-					);
-					if ( false === $inserted ) {
-						return self::database_failure( (string) $wpdb->last_error );
-					}
-					// A zero revision is only reserved if the row is still untouched.
-					$row = array(
-						'short_count' => 0,
-						'long_count'  => 0,
-						'short_until' => 0,
-						'long_until'  => $now + self::LONG_WINDOW,
-						'revision'    => 0,
-					);
-				}
-
-				$next = LoginPolicy::next_attempt( $row, $rules, $now );
-				if ( null === $next ) {
-					return array( 'status' => 'limited' );
-				}
-
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare and update atomically so concurrent requests cannot consume the same slot.
-				$changed = $wpdb->query(
-					$wpdb->prepare(
-						'UPDATE %i SET short_count = %d, long_count = %d, short_until = %d, long_until = %d, revision = revision + 1 WHERE peer_key = %s AND revision = %s AND long_until = %d',
-						$table,
-						$next['short_count'],
-						$next['long_count'],
-						$next['short_until'],
-						$next['long_until'],
-						$key,
-						(string) $row['revision'],
-						(int) $row['long_until']
-					)
-				);
-				if ( false === $changed ) {
-					return self::database_failure( (string) $wpdb->last_error );
-				}
-				if ( 1 === $changed ) {
-					self::prune( $table, $now );
-					return array(
-						'status'      => 'reserved',
-						'short_until' => $next['short_until'],
-						'long_until'  => $next['long_until'],
-					);
-				}
-			}
-			return array( 'status' => 'busy' );
+			return self::claim( $wpdb, $table, $key, $rules, $now );
 		} catch ( \mysqli_sql_exception $error ) {
 			return self::database_failure( $error->getMessage(), (int) $error->getCode() );
 		} catch ( \Throwable $error ) {
@@ -263,27 +179,7 @@ final class LoginCounter {
 		global $wpdb;
 		$previous = $wpdb->suppress_errors( true );
 		try {
-			$table = self::table();
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read only this reserved client row before the conditional release.
-			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT revision FROM %i WHERE peer_key = %s', $table, $key ), ARRAY_A );
-			if ( null === $row || '' !== $wpdb->last_error ) {
-				return;
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release one reservation in its original windows; a reconnect replay cannot release it twice.
-			$wpdb->query(
-				$wpdb->prepare(
-					'UPDATE %i SET short_count = CASE WHEN short_until = %d AND short_count > 0 THEN short_count - 1 ELSE short_count END,
-				 long_count = CASE WHEN long_until = %d AND long_count > 0 THEN long_count - 1 ELSE long_count END, revision = revision + 1
-				 WHERE peer_key = %s AND revision = %s AND (short_until = %d OR long_until = %d)',
-					$table,
-					$short_until,
-					$long_until,
-					$key,
-					(string) $row['revision'],
-					$short_until,
-					$long_until
-				)
-			);
+			self::release_claim( $wpdb, self::table(), $key, $short_until, $long_until );
 		} catch ( \Throwable $error ) {
 			// An uncertain release remains counted until its window expires.
 			unset( $error );
@@ -295,17 +191,155 @@ final class LoginCounter {
 	/**
 	 * Remove a bounded number of expired records using the expiry index.
 	 *
+	 * @param object $db    Connection used for the successful claim.
 	 * @param string $table Validated site-owned table.
 	 * @param int    $now   Unix time.
 	 */
-	private static function prune( string $table, int $now ): void {
-		global $wpdb;
+	private static function prune( $db, string $table, int $now ): void {
 		try {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded expiry cleanup for private, short-lived counter rows.
-			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE long_until <= %d ORDER BY long_until LIMIT %d', $table, $now - self::SHORT_WINDOW, self::PRUNE_LIMIT ) );
+			$db->query( $db->prepare( 'DELETE FROM %i WHERE long_until <= %d ORDER BY long_until LIMIT %d', $table, $now - self::SHORT_WINDOW, self::PRUNE_LIMIT ) );
 		} catch ( \Throwable $error ) {
 			// Cleanup is independent from the confirmed reservation.
 			unset( $error );
 		}
+	}
+
+	/**
+	 * Validate the same projection at provision time and during readiness checks.
+	 *
+	 * @param object $db    Current database connection.
+	 * @param string $table Owned counter table.
+	 */
+	private static function readable( $db, string $table ): bool {
+		$db->get_row( $db->prepare( 'SELECT peer_key, short_count, long_count, short_until, long_until, revision FROM %i LIMIT 1', $table ), ARRAY_A );
+		return '' === $db->last_error;
+	}
+
+	/**
+	 * Only mark the owned table ready after a successful creation and projection check.
+	 *
+	 * @param object $db    Current WordPress database connection.
+	 * @param string $table Owned counter table.
+	 */
+	private static function initialize( $db, string $table ): bool {
+		$result = $db->query(
+			$db->prepare(
+				'CREATE TABLE IF NOT EXISTS %i (
+			peer_key char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+			short_count smallint unsigned NOT NULL,
+			long_count smallint unsigned NOT NULL,
+			short_until bigint unsigned NOT NULL,
+			long_until bigint unsigned NOT NULL,
+			revision bigint unsigned NOT NULL,
+			PRIMARY KEY (peer_key),
+			KEY expires (long_until)
+		) ENGINE=InnoDB',
+				$table
+			)
+		);
+		if ( false === $result ) {
+			return false;
+		}
+		return self::readable( $db, $table );
+	}
+
+	/**
+	 * Retry the versioned reservation on one connection without caching security decisions.
+	 *
+	 * @param object $db    Current WordPress database connection.
+	 * @param string $table Owned counter table.
+	 * @param string $key   Pseudonymous peer key.
+	 * @param array  $rules Validated login policy.
+	 * @param int    $now   Window timestamp.
+	 */
+	private static function claim( $db, string $table, string $key, array $rules, int $now ): array {
+		for ( $attempt = 0; $attempt < self::RETRY_LIMIT; ++$attempt ) {
+			$row = $db->get_row( $db->prepare( 'SELECT short_count, long_count, short_until, long_until, revision FROM %i WHERE peer_key = %s', $table, $key ), ARRAY_A );
+			if ( '' !== $db->last_error ) {
+				return self::database_failure( (string) $db->last_error );
+			}
+			if ( null === $row ) {
+				$inserted = $db->query(
+					$db->prepare(
+						'INSERT INTO %i (peer_key, short_count, long_count, short_until, long_until, revision) VALUES (%s, 0, 0, 0, %d, 0) ON DUPLICATE KEY UPDATE peer_key = peer_key',
+						$table,
+						$key,
+						$now + self::LONG_WINDOW
+					)
+				);
+				if ( false === $inserted ) {
+					return self::database_failure( (string) $db->last_error );
+				}
+				// A zero revision is only reserved if the row is still untouched.
+				$row = array(
+					'short_count' => 0,
+					'long_count'  => 0,
+					'short_until' => 0,
+					'long_until'  => $now + self::LONG_WINDOW,
+					'revision'    => 0,
+				);
+			}
+
+			$next = LoginPolicy::next_attempt( $row, $rules, $now );
+			if ( null === $next ) {
+				return array( 'status' => 'limited' );
+			}
+
+			$changed = $db->query(
+				$db->prepare(
+					'UPDATE %i SET short_count = %d, long_count = %d, short_until = %d, long_until = %d, revision = revision + 1 WHERE peer_key = %s AND revision = %s AND long_until = %d',
+					$table,
+					$next['short_count'],
+					$next['long_count'],
+					$next['short_until'],
+					$next['long_until'],
+					$key,
+					(string) $row['revision'],
+					(int) $row['long_until']
+				)
+			);
+			if ( false === $changed ) {
+				return self::database_failure( (string) $db->last_error );
+			}
+			if ( 1 === $changed ) {
+				self::prune( $db, $table, $now );
+				return array(
+					'status'      => 'reserved',
+					'short_until' => $next['short_until'],
+					'long_until'  => $next['long_until'],
+				);
+			}
+		}
+		return array( 'status' => 'busy' );
+	}
+
+	/**
+	 * Apply a conditional decrement only to the original windows and revision.
+	 *
+	 * @param object $db          Current WordPress database connection.
+	 * @param string $table       Owned counter table.
+	 * @param string $key         Pseudonymous peer key.
+	 * @param int    $short_until Short window expiry.
+	 * @param int    $long_until  Long window expiry.
+	 */
+	private static function release_claim( $db, string $table, string $key, int $short_until, int $long_until ): void {
+		$row = $db->get_row( $db->prepare( 'SELECT revision FROM %i WHERE peer_key = %s', $table, $key ), ARRAY_A );
+		if ( null === $row || '' !== $db->last_error ) {
+			return;
+		}
+		$db->query(
+			$db->prepare(
+				'UPDATE %i SET short_count = CASE WHEN short_until = %d AND short_count > 0 THEN short_count - 1 ELSE short_count END,
+			 long_count = CASE WHEN long_until = %d AND long_count > 0 THEN long_count - 1 ELSE long_count END, revision = revision + 1
+			 WHERE peer_key = %s AND revision = %s AND (short_until = %d OR long_until = %d)',
+				$table,
+				$short_until,
+				$long_until,
+				$key,
+				(string) $row['revision'],
+				$short_until,
+				$long_until
+			)
+		);
 	}
 }

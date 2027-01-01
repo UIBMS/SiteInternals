@@ -227,102 +227,53 @@ final class SiteInformation {
 		global $wpdb;
 		if ( ! self::host_access() || ! is_object( $wpdb ) || ! is_callable( array( $wpdb, 'get_results' ) ) || ! is_callable( array( $wpdb, 'suppress_errors' ) ) ) {
 			return array(); }
-		$defs  = InformationReference::DATABASE;
-		$names = array_keys( $defs );
-		if ( count( $names ) !== 29 || ! is_callable( array( $wpdb, 'prepare' ) ) ) {
-			return array();
+		$defs    = InformationReference::DATABASE;
+		$results = self::server_variables( $wpdb );
+
+		$values = array();
+		foreach ( array_slice( $results, 0, count( $defs ) * 2 ) as $result ) {
+			if ( ! is_array( $result ) || ! is_string( $result['Variable_name'] ?? null ) || ! is_scalar( $result['Value'] ?? null ) ) {
+				continue; }
+			$key = strtolower( $result['Variable_name'] );
+			if ( ! isset( $defs[ $key ] ) || isset( $values[ $key ] ) ) {
+				continue; }
+			$v    = (string) $result['Value'];
+			$type = $defs[ $key ][1];
+			if ( 'bool' === $type ) {
+				if ( in_array( strtoupper( $v ), array( 'ON', '1' ), true ) ) {
+					$v = __( 'Enabled', 'site-internals' ); } elseif ( in_array( strtoupper( $v ), array( 'OFF', '0' ), true ) ) {
+									$v = __( 'Disabled', 'site-internals' ); } else {
+						continue; }
+			} elseif ( in_array( $type, array( 'number', 'bytes', 'seconds' ), true ) ) {
+				if ( ! preg_match( '/\A[0-9]{1,20}\z/D', $v ) ) {
+					continue; }
+				if ( 'bytes' === $type ) {
+					$formatted = function_exists( 'size_format' ) ? size_format( (float) $v, 1 ) : false;
+					$v         = $formatted && ( (float) $v > 0 ) ? $formatted : $v . ' ' . __( 'bytes', 'site-internals' );
+				} elseif ( 'seconds' === $type ) {
+					$v .= ' ' . __( 'seconds', 'site-internals' ); }
+			} elseif ( 'seconds_decimal' === $type ) {
+				if ( ! preg_match( '/\A[0-9]{1,12}(?:\.[0-9]{1,9})?\z/D', $v ) ) {
+					continue; }
+				$v .= ' ' . __( 'seconds', 'site-internals' );
+			} elseif ( 'identifier' === $type ) {
+				if ( ! preg_match( '/\A[A-Za-z0-9_-]{1,64}\z/D', $v ) ) {
+					continue; }
+			} elseif ( 'sql_mode' === $type ) {
+				if ( ! preg_match( '/\A[A-Z0-9_,]{0,1024}\z/D', $v ) ) {
+					continue; }
+				if ( '' === $v ) {
+					$v = __( 'No SQL modes set', 'site-internals' ); }
+			} else {
+				continue; }
+			$values[ $key ] = $v;
 		}
-		$old = $wpdb->suppress_errors( true );
-		try {
-			// Fixed allowlist, prepared values; this explicitly refreshed server snapshot must not be cached.
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No native API exposes these fresh server variables.
-			$results = $wpdb->get_results(
-				$wpdb->prepare(
-					'SHOW GLOBAL VARIABLES WHERE Variable_name IN (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
-					$names[0],
-					$names[1],
-					$names[2],
-					$names[3],
-					$names[4],
-					$names[5],
-					$names[6],
-					$names[7],
-					$names[8],
-					$names[9],
-					$names[10],
-					$names[11],
-					$names[12],
-					$names[13],
-					$names[14],
-					$names[15],
-					$names[16],
-					$names[17],
-					$names[18],
-					$names[19],
-					$names[20],
-					$names[21],
-					$names[22],
-					$names[23],
-					$names[24],
-					$names[25],
-					$names[26],
-					$names[27],
-					$names[28]
-				),
-				'ARRAY_A'
-			);
-			if ( '' !== $wpdb->last_error ) {
-				return array();
-			}
-		} catch ( \Throwable $error ) {
-			return array(); } finally {
-			$wpdb->suppress_errors( $old ); }
-			if ( ! is_array( $results ) ) {
-				return array(); }
-			$values = array();
-			foreach ( array_slice( $results, 0, count( $defs ) * 2 ) as $result ) {
-				if ( ! is_array( $result ) || ! is_string( $result['Variable_name'] ?? null ) || ! is_scalar( $result['Value'] ?? null ) ) {
-					continue; }
-				$key = strtolower( $result['Variable_name'] );
-				if ( ! isset( $defs[ $key ] ) || isset( $values[ $key ] ) ) {
-					continue; }
-				$v    = (string) $result['Value'];
-				$type = $defs[ $key ][1];
-				if ( 'bool' === $type ) {
-					if ( in_array( strtoupper( $v ), array( 'ON', '1' ), true ) ) {
-						$v = __( 'Enabled', 'site-internals' ); } elseif ( in_array( strtoupper( $v ), array( 'OFF', '0' ), true ) ) {
-										$v = __( 'Disabled', 'site-internals' ); } else {
-							continue; }
-				} elseif ( in_array( $type, array( 'number', 'bytes', 'seconds' ), true ) ) {
-					if ( ! preg_match( '/\A[0-9]{1,20}\z/D', $v ) ) {
-						continue; }
-					if ( 'bytes' === $type ) {
-						$formatted = function_exists( 'size_format' ) ? size_format( (float) $v, 1 ) : false;
-						$v         = $formatted && ( (float) $v > 0 ) ? $formatted : $v . ' ' . __( 'bytes', 'site-internals' );
-					} elseif ( 'seconds' === $type ) {
-						$v .= ' ' . __( 'seconds', 'site-internals' ); }
-				} elseif ( 'seconds_decimal' === $type ) {
-					if ( ! preg_match( '/\A[0-9]{1,12}(?:\.[0-9]{1,9})?\z/D', $v ) ) {
-						continue; }
-					$v .= ' ' . __( 'seconds', 'site-internals' );
-				} elseif ( 'identifier' === $type ) {
-					if ( ! preg_match( '/\A[A-Za-z0-9_-]{1,64}\z/D', $v ) ) {
-						continue; }
-				} elseif ( 'sql_mode' === $type ) {
-					if ( ! preg_match( '/\A[A-Z0-9_,]{0,1024}\z/D', $v ) ) {
-						continue; }
-					if ( '' === $v ) {
-						$v = __( 'No SQL modes set', 'site-internals' ); }
-				} else {
-					continue; }
-				$values[ $key ] = $v;
-			}
-			$rows = array();
-			foreach ( $defs as $key => $def ) {
-				if ( isset( $values[ $key ] ) ) {
-					self::field( $rows, $key, $def[0], $values[ $key ] ); }
-			}
-			return $rows;
+		$rows = array();
+		foreach ( $defs as $key => $def ) {
+			if ( isset( $values[ $key ] ) ) {
+				self::field( $rows, $key, $def[0], $values[ $key ] ); }
+		}
+		return $rows;
 	}
 	/**
 	 * Only ordinary HTTP(S) product URLs; no credentials, tokens or local paths.
@@ -1168,5 +1119,65 @@ endif;
 			?>
 <footer class="wpi-info-footer"><span><?php esc_html_e( 'On-demand snapshot · WordPress and PHP runtime · Not stored', 'site-internals' ); ?></span><details class="wpi-info-about"><summary><?php esc_html_e( 'About this snapshot', 'site-internals' ); ?></summary><p><?php esc_html_e( 'Only reviewed fields are displayed. Site URLs and permitted installation paths are visible to authorized administrators; passwords, salts, tokens, database identities and arbitrary environment or INI values are excluded. Shared host paths require super-admin access on multisite. The native collector can invoke installed-extension callbacks. Database defaults are read-only and may be restricted by your host. Component descriptions and links use local metadata and cached directory information, not live verification. Site Internals does not persist or export this snapshot or request directory-size scans.', 'site-internals' ); ?></p></details></footer><?php endif; ?>
 		<?php
+	}
+
+	/**
+	 * Read the fixed diagnostic allowlist and restore the connection error policy.
+	 *
+	 * @param object $db Current WordPress database connection.
+	 */
+	private static function server_variables( $db ): array {
+		$defs  = InformationReference::DATABASE;
+		$names = array_keys( $defs );
+		if ( count( $names ) !== 29 || ! is_callable( array( $db, 'prepare' ) ) ) {
+			return array();
+		}
+		$old = $db->suppress_errors( true );
+		try {
+			// Fixed allowlist, prepared values; this explicitly refreshed server snapshot must not be cached.
+			$results = $db->get_results(
+				$db->prepare(
+					'SHOW GLOBAL VARIABLES WHERE Variable_name IN (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+					$names[0],
+					$names[1],
+					$names[2],
+					$names[3],
+					$names[4],
+					$names[5],
+					$names[6],
+					$names[7],
+					$names[8],
+					$names[9],
+					$names[10],
+					$names[11],
+					$names[12],
+					$names[13],
+					$names[14],
+					$names[15],
+					$names[16],
+					$names[17],
+					$names[18],
+					$names[19],
+					$names[20],
+					$names[21],
+					$names[22],
+					$names[23],
+					$names[24],
+					$names[25],
+					$names[26],
+					$names[27],
+					$names[28]
+				),
+				'ARRAY_A'
+			);
+			if ( '' !== $db->last_error ) {
+				return array();
+			}
+		} catch ( \Throwable $error ) {
+			return array();
+		} finally {
+			$db->suppress_errors( $old );
+		}
+		return is_array( $results ) ? $results : array();
 	}
 }
