@@ -2,6 +2,8 @@
 
 [Live evidence and scope](handovers/IIS-2026-12-31.md) · [Discovery](INF-DISCOVERY.md) · [Compatibility](INF-COMPATIBILITY.md)
 
+**Proposed database checks.** Follow the [DBE-01–08 proposed database roadmap](DBE-ROADMAP.md) for INF-IIS. Record IIS, FastCGI and the actual WordPress database route independently. Keep MySQL and MariaDB controls. Windows or ASP.NET hosting alone provides no evidence of SQL Server. Treat historical SQL Server adapters as research only. Record denied metadata and working independent views under DBE-08 without changing IIS acceptance status.
+
 IIS-01–03 implemented in [v0.0.256](handovers/IIS-0.0.256.md), pending live acceptance. IIS-04–07 implemented in [v0.0.257](handovers/IIS-0.0.257.md), pending live acceptance. These priorities describe the proposed sequence within INF-IIS. They leave the stable release and existing SRV and WSI commitments unchanged. Reproduce shared defects on Linux before attributing them to IIS.
 
 ## P0 · IIS-01 — Windows permissions

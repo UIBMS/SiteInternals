@@ -29,6 +29,8 @@ Try Serv00 first for an independent OS comparison. Verify OS hints, filesystem p
 
 Compare Playground with MySQL and MariaDB controls. Record the active WordPress database integration and actual engine. Review settings, reads, schema creation and upgrades, dialect-specific metadata and maintenance SQL, transactions, locks, history and cleanup on disposable data. Verify graceful behavior before any incompatible query runs, including activation. Document unsupported features and preserve working diagnostics. DEC-09 still governs plugin storage. A new SQLite storage engine, object cache, conversion or migration needs a separate decision.
 
+The [DBE-01–08 proposed database roadmap](DBE-ROADMAP.md) extends this study. DBE-03 supplies MySQL, MariaDB and Percona controls. DBE-04 targets SQLite parity where safe. DBE-05 evaluates PostgreSQL adapters and DBE-06 covers managed and distributed routes. Record each engine, adapter and host combination separately under DBE-08 and INF-VALID. Limited SQLite mode remains the baseline until verified.
+
 ## INF-COMPAT — Candidate environments
 
 The following are leads from the discussion, grouped by the question to test. Verify current eligibility, region, account inactivity, duration, payment requirements, traffic, PHP functions, plugin upload limits, storage, database and egress before use. Prefer free access. Do not incur charges or create accounts from this plan. Record actual versions and panel evidence. Deduplicate identical backends.

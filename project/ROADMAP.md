@@ -154,6 +154,7 @@ Owner review pending. These labels group proposed work across existing INF, SRV,
 
 - [Discovery and adaptive displays](INF-DISCOVERY.md) ships INF-CAP, INF-SCAN and INF-UI in [v0.0.258](handovers/INF-0.0.258.md). [INF-ADAPT](handovers/INF-0.0.259.md) extends the profile across admin views in v0.0.259. Host validation remains open.
 - [Platform studies and test matrix](INF-COMPATIBILITY.md) tracks [v0.0.260 compatibility work](handovers/INF-0.0.260.md) for INF-WASM, INF-IIS, INF-BSD, INF-SQLITE and INF-COMPAT. Live audits and INF-VALID remain open.
+- [DBE-01–08 proposed database roadmap](DBE-ROADMAP.md) connects engine and adapter detection, capability discovery, vendor studies, adaptive safeguards and cross-engine validation to INF-CAP through INF-VALID. No implementation approval or release assignment.
 - [IIS-01–07 implemented, host acceptance pending](IIS-ROADMAP.md) track [partial native IIS evidence](handovers/IIS-2026-12-31.md) and cross-host follow-up.
 
 ## Commercial editions and product expansion (proposal, owner review pending — 2026-12-28)

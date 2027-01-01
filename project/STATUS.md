@@ -56,6 +56,8 @@ Keep native LiteSpeed Enterprise and the outstanding SRV-10 host combinations op
 
 **Proposed work for owner review.** [Infrastructure discovery and cross-host testing](handovers/INF-PROPOSALS-2026-12-31.md) leaves release sequencing and open host checks unchanged.
 
+**Proposed 2027-01-01.** [DBE-01–08 proposed database roadmap](DBE-ROADMAP.md) · [Scope and handover](handovers/DBE-2027-01-01.md). Documentation only. Existing release and host acceptance gates remain unchanged.
+
 ## Scope and acceptance
 
 - The [ten approved decisions](PRINCIPLES.md) and [roadmap](ROADMAP.md) remain the scope references. DIA-00 through DIA-07 are complete. DIA-08 runtime acceptance, DIA-09 safe remediation, DIA-10 export acceptance and DIA-11 release validation remain open. Commercial packaging and pricing are proposals.

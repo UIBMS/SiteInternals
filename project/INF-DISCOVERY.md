@@ -2,6 +2,8 @@
 
 [v0.0.258 implementation](handovers/INF-0.0.258.md) covers local discovery and adaptive presentation. [v0.0.259](handovers/INF-0.0.259.md) adds INF-ADAPT. Host acceptance remains open.
 
+The [DBE-01–08 proposed database roadmap](DBE-ROADMAP.md) extends INF-CAP with separate engine, adapter, permissions and per-operation evidence. INF-SCAN uses bounded read-only observations. INF-UI and INF-ADAPT consume DBE-07 decisions without changing module preferences. A missing database metric must not disable independent features. Recheck each write at execution and submit cross-engine results to INF-VALID through DBE-08.
+
 31 December 2026 · Owner review pending · [Master roadmap](ROADMAP.md) · [Host matrix and acceptance](INF-COMPATIBILITY.md)
 
 A site can expose PHP and MySQL while withholding host CPU and disk quotas. Show what the installation can measure and explain each gap. Two sites with the same server name can expose different evidence.
