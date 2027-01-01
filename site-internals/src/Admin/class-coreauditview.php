@@ -1332,7 +1332,7 @@ endif;
 			'function_test_mismatch'            => 'Controlled result differed from the expected fixture. Review native filters, overrides and runtime support.',
 			'function_test_metadata_observed'   => 'Selected native metadata APIs returned valid shapes; feature settings may legitimately vary.',
 			'function_test_metadata_unverified' => 'Selected metadata was unavailable or unexpected. Review site configuration.',
-			'function_test_cache_unverified'    => 'Cache add or read was not confirmed. If add was uncertain, cleanup cannot be confirmed; a 60-second expiry was requested. No existing application key was overwritten or deleted.',
+			'function_test_cache_unverified'    => 'The cache could not confirm the write or read. If the write was uncertain, the test left the key to expire. Existing application keys were preserved.',
 			'function_test_cleanup_unverified'  => 'Deletion of the exact owned cache key was not confirmed. Review the cache backend; no flush was attempted.',
 			'function_test_fixture_unverified'  => 'Bundled fixture could not be verified. Check plugin installation.',
 			'function_test_editor_unavailable'  => 'Native PNG editor support unavailable; optional support is not assumed.',
@@ -1346,7 +1346,7 @@ endif;
 		foreach ( array(
 			'function_latest' => array( 'Local functional tests', 'core_audit_function_tests', 'Run local function tests', 'Seven bounded local operations; no active cache or media probe.' ),
 			'function_usable' => array( 'Last usable local result', '', '', 'Retained when a newer local suite is incomplete.' ),
-			'function_cache'  => array( 'Isolated object cache test', 'core_audit_cache_test', 'Test object cache', 'Adds one synthetic key with a requested 60-second expiry, reads and removes only that key. Same-request evidence does not establish cross-request persistence.' ),
+			'function_cache'  => array( 'Isolated object cache test', 'core_audit_cache_test', 'Test object cache', 'Requests a five-minute expiry for one test key, then reads and immediately deletes that key. This checks only the current request.' ),
 			'function_media'  => array( 'Isolated media processing test', 'core_audit_media_test', 'Test media processing', 'Decodes and resizes one bundled 16 × 16 PNG in memory. No upload, attachment, output file or user media access.' ),
 		) as $slot => $group ) {
 			$r = $reports[ $slot ] ?? null;

@@ -263,9 +263,9 @@ final class NativeStandards {
 				)
 			);
 			$rules = new \PHP_CodeSniffer\Ruleset( $config );
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream Ruleset property.
-			$codes = $rules->sniffCodes;
-			if ( ! $codes || array_intersect( $config->exclude, array_keys( $codes ) ) ) {
+			// Verify the classes actually registered to listen for tokens.
+			$codes = array_map( array( \PHP_CodeSniffer\Util\Common::class, 'getSniffCode' ), array_keys( $rules->sniffs ) );
+			if ( ! $codes || array_intersect( $config->exclude, $codes ) ) {
 				throw new \RuntimeException( 'Ruleset safety policy not applied' );
 			}
 			$profiles[ $name ] = array( $config, $rules );

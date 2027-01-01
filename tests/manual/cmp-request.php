@@ -41,6 +41,26 @@ $_POST                     = array( 'nonce' => 'ok' );
 $_REQUEST                  = $_POST;
 cmp_expect( RequestInput::check_post_nonce( 'save', 'nonce' ) );
 cmp_expect( ! RequestInput::check_post_nonce( 'delete', 'nonce' ) );
+// A valid token from another request source cannot authorize a different
+// POST body. Reject malformed merged fields before WordPress processes them.
+foreach ( array( 'other', null, array( 'ok' ), str_repeat( 'x', 4097 ) ) as $merged ) {
+	$_REQUEST['nonce'] = $merged;
+	try {
+		RequestInput::check_post_nonce( 'save', 'nonce' );
+		throw new LogicException( 'Accepted mismatched request token' );
+	} catch ( RuntimeException $error ) {
+		cmp_expect( 'denied' === $error->getMessage() );
+	}
+}
+$_REQUEST                  = $_POST;
+$_SERVER['REQUEST_METHOD'] = 'GET';
+try {
+	RequestInput::check_post_nonce( 'save', 'nonce' );
+	throw new LogicException( 'Accepted GET with a copied POST token' );
+} catch ( RuntimeException $error ) {
+	cmp_expect( 'denied' === $error->getMessage() );
+}
+$_SERVER['REQUEST_METHOD'] = 'POST';
 foreach ( array( null, array( 'ok' ), 'other', '<b>ok</b>', str_repeat( 'x', 4097 ) ) as $bad ) {
 	$_POST['nonce'] = $bad;
 	$_GET['probe']  = $bad;
