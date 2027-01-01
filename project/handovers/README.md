@@ -6,6 +6,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-01 | Plugin Check | [v0.0.276 stable baseline](PC-0.0.276.md) |
 | 2027-01-01 | ACR-01 and partial ACR-04 | [v0.0.275 decoding and runtime isolation](ACR-0.0.275.md) |
 | 2027-01-01 | CMP-09 | [v0.0.274 cache expiry and compliance review](CMP-0.0.274.md) |
 | 2027-01-01 | CMP-07 and CMP-08 | [v0.0.273 runtime and PHP quality](CMP-0.0.273.md) |

@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.276 stable baseline** · [Plugin Check follow-up](handovers/PC-0.0.276.md). Owner confirmed both websites work.
+
 **v0.0.275 ACR-01 and partial ACR-04** · [Decoding and runtime isolation](handovers/ACR-0.0.275.md). Inspector reports 23 review items and two verified exceptions from 41 raw observations. Live acceptance pending.
 
 **v0.0.274 CMP-09 review build** · [All 45 reports reviewed](handovers/CMP-0.0.274.md). Five resolved. Inspector retains 40 profile reports across 24 review items. WPCS is clear with one new documented exception. Live acceptance pending.

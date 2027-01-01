@@ -180,7 +180,10 @@ final class AccountQuotas {
 			 * @param array $record uid, time and bytes/inodes with used, hard, soft and grace_until.
 			 * @param int   $uid    Effective non-root account.
 			 */
-			$row   = apply_filters( 'site_internals_linux_user_quota', array(), $uid );
+			$row = apply_filters( 'uibms_site_internals_linux_user_quota', array(), $uid );
+			if ( ! has_filter( 'uibms_site_internals_linux_user_quota' ) && has_filter( 'site_internals_linux_user_quota' ) ) {
+				$row = apply_filters_deprecated( 'site_internals_linux_user_quota', array( array(), $uid ), '0.0.276', 'uibms_site_internals_linux_user_quota' );
+			}
 			$linux = is_array( $row ) ? self::linux( $row, $uid ) : array();
 			if ( ! isset( $linux['disk'] ) ) {
 				return $cache ? $cache : $linux;
