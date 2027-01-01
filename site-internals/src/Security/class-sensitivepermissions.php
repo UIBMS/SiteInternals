@@ -65,7 +65,11 @@ final class SensitivePermissions {
 			}
 			try {
 				$count = 0;
-				while ( false !== ( $name = readdir( $handle ) ) ) {
+				while ( true ) {
+					$name = readdir( $handle );
+					if ( false === $name ) {
+						break;
+					}
 					if ( ++$count > 2048 ) {
 						return null;
 					}
@@ -156,7 +160,7 @@ final class SensitivePermissions {
 			return false;
 		}
 		foreach ( $list as $path => $info ) {
-			if ( $info['uid'] !== ( $record['owner'] ?? null ) || ( $info['mode'] & 0077 ) || ! is_readable( $path ) ) {
+			if ( ( $record['owner'] ?? null ) !== $info['uid'] || ( $info['mode'] & 0077 ) || ! is_readable( $path ) ) {
 				return false;
 			}
 		}

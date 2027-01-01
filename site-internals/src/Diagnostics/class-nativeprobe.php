@@ -17,6 +17,30 @@ final class NativeProbe {
 	}
 
 	/**
+	 * Decode raw array options without instantiating stored objects.
+	 * Callers validate the shape and verify canonical bytes before use.
+	 *
+	 * @param string $raw   Serialized array bytes.
+	 * @param int    $depth Maximum nesting for this option type.
+	 */
+	public static function decode_array( string $raw, int $depth ): ?array {
+		if ( 0 !== strpos( $raw, 'a:' ) || $depth < 1 || $depth > 16 ) {
+			return null;
+		}
+		$value = self::attempt(
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress does not expose allowed_classes or max_depth through maybe_unserialize().
+			static fn() => unserialize(
+				$raw,
+				array(
+					'allowed_classes' => false,
+					'max_depth'       => $depth,
+				)
+			)
+		);
+		return is_array( $value ) ? $value : null;
+	}
+
+	/**
 	 * Run one synchronous native operation. Always restore the caller's handler.
 	 *
 	 * @param callable $operation Native operation with no user callbacks.

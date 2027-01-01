@@ -517,16 +517,14 @@ final class Frontend {
 	 * Label inline blocks without returning their executable content or data values.
 	 * Recognize only bounded, fixed signatures; document IDs are evidence, not proof of ownership.
 	 *
-	 * @param \DOMElement $node Node.
-	 * @param string      $kind Kind.
-	 * @param string      $id Id.
+	 * @param string $code Inline source.
+	 * @param string $type Normalized type attribute.
+	 * @param string $kind Kind.
+	 * @param string $id   Id.
 	 * @return array
 	 */
-	private static function inline_identity( \DOMElement $node, string $kind, string $id ): array {
-		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
-		$code      = $node->textContent;
+	private static function inline_identity( string $code, string $type, string $kind, string $id ): array {
 		$sample    = substr( $code, 0, 4096 );
-		$type      = strtolower( trim( $node->getAttribute( 'type' ) ) );
 		$label     = 'stylesheet' === $kind ? __( 'Inline CSS', 'site-internals' ) : __( 'Inline JavaScript', 'site-internals' );
 		$signature = '';
 		if ( 'stylesheet' === $kind ) {
@@ -573,23 +571,42 @@ final class Frontend {
 	}
 
 	/**
+	 * Normalize HTML node names for asset and ancestry checks.
+	 *
+	 * @param \DOMNode $node Current node.
+	 */
+	private static function node_name( \DOMNode $node ): string {
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHP DOM API property.
+		return strtolower( $node->nodeName );
+	}
+
+	/**
+	 * Walk only as far as the placement or depth calculation needs.
+	 *
+	 * @param \DOMNode $node Starting node.
+	 */
+	private static function ancestors( \DOMNode $node ): \Generator {
+		while ( true ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHP DOM API property.
+			$node = $node->parentNode;
+			if ( ! $node instanceof \DOMNode ) {
+				return;
+			}
+			yield self::node_name( $node );
+		}
+	}
+
+	/**
 	 * Determine whether a DOM node resides inside <head>.
 	 *
 	 * @param \DOMNode $node Node.
 	 * @return string
 	 */
 	private static function placement( \DOMNode $node ): string {
-		$cur = $node->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-		while ( $cur instanceof \DOMNode ) {
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-			$name = strtolower( $cur->nodeName );
-			if ( 'head' === $name ) {
-				return 'head';
+		foreach ( self::ancestors( $node ) as $name ) {
+			if ( 'head' === $name || 'body' === $name ) {
+				return $name;
 			}
-			if ( 'body' === $name ) {
-				return 'body';
-			}
-			$cur = $cur->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		}
 		return 'body';
 	}
@@ -663,10 +680,14 @@ final class Frontend {
 		for ( $i = 0; $i < $count; $i += $step ) {
 			$el  = $elements->item( $i );
 			$dep = 0;
-			$cur = $el ? $el->parentNode : null; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-			while ( $cur instanceof \DOMNode && 'html' !== strtolower( $cur->nodeName ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			if ( ! $el ) {
+				continue;
+			}
+			foreach ( self::ancestors( $el ) as $name ) {
+				if ( 'html' === $name ) {
+					break;
+				}
 				++$dep;
-				$cur = $cur->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 				if ( $dep > 200 ) {
 					break;
 				}
@@ -680,7 +701,7 @@ final class Frontend {
 		$comment_bytes = 0;
 		if ( false !== $comments ) {
 			foreach ( $comments as $c ) {
-				$comment_bytes += strlen( (string) $c->nodeValue ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				$comment_bytes += strlen( $c->data );
 			}
 		}
 		$gen_nodes = $xpath->query( '//meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="generator"]' );
@@ -850,8 +871,7 @@ final class Frontend {
 			if ( ! $node instanceof \DOMElement || count( $rows ) >= self::ROW_LIMIT ) {
 				break;
 			}
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
-			$tag       = strtolower( $node->nodeName );
+			$tag       = self::node_name( $node );
 			$type_attr = strtolower( trim( $node->getAttribute( 'type' ) ) );
 			$eff       = self::effective_url( $node, $tag );
 			$raw       = $eff['url'];
@@ -946,8 +966,7 @@ final class Frontend {
 			unset( $asset['key'], $asset['host'], $asset['missing'] );
 
 			if ( 'inline' === $asset['source'] && 'script' === $kind ) {
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-				if ( preg_match( '/\bjQuery\s*\(/', $node->textContent ) && ( ! $jquery_seen || $jquery_delayed ) ) {
+				if ( preg_match( '/\bjQuery\s*\(/', $text ) && ( ! $jquery_seen || $jquery_delayed ) ) {
 					$jquery_risk = true;
 				}
 			}
@@ -983,11 +1002,10 @@ final class Frontend {
 			}
 
 			if ( 'inline' === $asset['source'] ) {
-				$asset['identity']          = self::inline_identity( $node, 'stylesheet' === $kind ? 'stylesheet' : 'script', $handle );
-				$raw_text                   = (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-				$preview_str                = function_exists( 'mb_strcut' ) ? mb_strcut( $raw_text, 0, self::PREVIEW_LIMIT, 'UTF-8' ) : substr( $raw_text, 0, self::PREVIEW_LIMIT );
+				$asset['identity']          = self::inline_identity( $text, $type_attr, 'stylesheet' === $kind ? 'stylesheet' : 'script', $handle );
+				$preview_str                = function_exists( 'mb_strcut' ) ? mb_strcut( $text, 0, self::PREVIEW_LIMIT, 'UTF-8' ) : substr( $text, 0, self::PREVIEW_LIMIT );
 				$asset['preview']           = trim( $preview_str );
-				$asset['preview_truncated'] = strlen( $raw_text ) > self::PREVIEW_LIMIT;
+				$asset['preview_truncated'] = strlen( $text ) > self::PREVIEW_LIMIT;
 				$asset['preview_lang']      = 'stylesheet' === $kind ? 'css' : ( 'data' === $kind ? 'json' : 'js' );
 			}
 			$rows[] = array_merge(

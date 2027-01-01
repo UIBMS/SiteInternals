@@ -156,15 +156,14 @@ final class InspectionAnalysisCache {
 		}
 		$h = null;
 		try {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Reject invalid UTF-8 rather than cache sanitized evidence that bypasses original-byte report preservation.
-			$payload = json_encode(
+			$payload = wp_json_encode(
 				array(
 					'key'     => $key,
 					'expires' => time() + $cache_minutes * 60,
 					'facts'   => $facts,
 					'rows'    => $rows,
 				),
-				JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+				JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
 			);
 			if ( ! is_string( $payload ) || strlen( $payload ) + 65 > self::MAX_ENTRY ) {
 				return;

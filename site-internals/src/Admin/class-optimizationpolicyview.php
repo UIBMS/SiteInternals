@@ -197,7 +197,9 @@ final class OptimizationPolicyView {
 	 *
 	 * @param callable $icon Icon.
 	 */
-	public static function render( callable $icon ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Retain the existing public render callback signature for backwards compatibility.
+	public static function render( callable $icon ): void {
+		// Keep the dashboard callback signature for existing callers. This view renders no icons.
+		unset( $icon );
 		$section        = 'core';
 		$all            = Policy::read();
 		$config         = $all[ $section ];

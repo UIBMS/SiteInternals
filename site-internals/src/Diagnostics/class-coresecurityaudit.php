@@ -195,26 +195,13 @@ final class CoreSecurityAudit {
 		if ( ! is_string( $raw ) || strlen( $raw ) > self::MAX_CAP_BYTES || strpos( $raw, 'a:' ) !== 0 ) {
 			return null;
 		}
-		try {
-			$value = NativeProbe::attempt(
-				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets. Exact WordPress capability option representation requires native decoding with allowed_classes false, max_depth 4 and strict primitive-map/canonical verification.
-				static fn() => unserialize(
-					$raw,
-					array(
-						'allowed_classes' => false,
-						'max_depth'       => 4,
-					)
-				)
-			);} catch ( \Throwable $e ) {
-			return null;}
-				// Reject noncanonical, trailing or duplicate serialized entries. A valid
-				// WordPress capability map contains only primitive booleans or 0/1.
-				$normalized = self::map( $value );
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Exact canonical native WordPress serialized capability representation rejects trailing/duplicate input; the decoded map is restricted to primitive values.
-			if ( null === $normalized || serialize( $value ) !== $raw ) {
-				return null;
-			}
-				return $normalized;
+		$value      = NativeProbe::decode_array( $raw, 4 );
+		$normalized = self::map( $value );
+		// Reject duplicate entries, trailing bytes and noncanonical input.
+		if ( null === $normalized || maybe_serialize( $value ) !== $raw ) {
+			return null;
+		}
+		return $normalized;
 	}
 	/**
 	 * Public pure evaluator for deterministic tests; input IDs/role names

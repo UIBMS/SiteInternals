@@ -57,7 +57,7 @@ final class WebServer {
 		}
 		$parts = array( $data['2xx'], $data['3xx'], $data['4xx'], $data['5xx'], $data['1xx'] ?? 0 );
 		$sum   = array_sum( $parts );
-		if ( $sum <= 0 || (float) $sum !== (float) ( $data['requests'] ?? $sum ) ) {
+		if ( $sum <= 0 || (float) ( $data['requests'] ?? $sum ) !== (float) $sum ) {
 			return;
 		}
 		echo '<div class="chart"><div class="track" aria-hidden="true">';

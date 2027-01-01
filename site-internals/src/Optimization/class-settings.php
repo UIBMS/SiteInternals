@@ -32,8 +32,8 @@ final class Settings {
 	public static function context(): string {
 		$plugins = (array) get_option( 'active_plugins', array() );
 		sort( $plugins, SORT_STRING );
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing persisted configuration fingerprint byte format; only hashes are stored, not unserialized executable objects.
-		return hash( 'sha256', serialize( array( get_bloginfo( 'version' ), get_option( 'stylesheet' ), get_option( 'template' ), $plugins, home_url( '/' ) ) ) );
+
+		return hash( 'sha256', maybe_serialize( array( get_bloginfo( 'version' ), get_option( 'stylesheet' ), get_option( 'template' ), $plugins, home_url( '/' ) ) ) );
 	}
 
 	/**

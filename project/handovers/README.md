@@ -6,6 +6,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-01 | CMP-07 and CMP-08 | [v0.0.273 runtime and PHP quality](CMP-0.0.273.md) |
 | 2027-01-01 | CMP-05 and CMP-06 | [v0.0.272 local streams and warning handling](CMP-0.0.272.md) |
 | 2027-01-01 | CMP-04 | [v0.0.271 database review](CMP-0.0.271.md) |
 | 2027-01-01 | CMP-01–03 | [v0.0.270 local compliance review](CMP-0.0.270.md) |

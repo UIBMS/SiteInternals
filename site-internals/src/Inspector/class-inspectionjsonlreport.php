@@ -213,6 +213,19 @@ final class InspectionJsonlReport {
 		}
 	}
 	/**
+	 * Keep invalid message bytes alongside the readable JSON representation.
+	 *
+	 * @param array $item Finding or evidence entry.
+	 */
+	private static function preserve_message( array $item ): array {
+		if ( is_string( $item['message'] ?? null ) && 1 !== preg_match( '//u', $item['message'] ) ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Lossless representation of non-UTF-8 report evidence.
+			$item['original_message_base64'] = base64_encode( $item['message'] );
+		}
+		return $item;
+	}
+
+	/**
 	 * Encode one finding. Preserve invalid UTF-8 message bytes as base64 alongside
 	 * the displayable text rather than discarding an entire plugin report.
 	 *
@@ -225,17 +238,17 @@ final class InspectionJsonlReport {
 			throw new InspectionReportFailure( 'storage_report_data' );
 		}
 		$flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- WordPress retries with sanitized data; strict native encoding detects damaged UTF-8 before original evidence bytes are lost.
-		$encoded = json_encode( $row, $flags );
-		if ( false === $encoded && JSON_ERROR_UTF8 === json_last_error() ) {
-			if ( is_string( $row['message'] ?? null ) && 1 !== preg_match( '//u', $row['message'] ) ) {
-                // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Preserve the exact non-UTF-8 diagnostic bytes as inert report evidence.
-				$row['original_message_base64'] = base64_encode( $row['message'] );
+		try {
+			// Throw before WordPress can silently repair original evidence bytes.
+			$encoded = wp_json_encode( $row, $flags | JSON_THROW_ON_ERROR );
+		} catch ( \JsonException $error ) {
+			if ( JSON_ERROR_UTF8 !== $error->getCode() ) {
+				throw new InspectionReportFailure( 'storage_report_data' );
 			}
+			$row = self::preserve_message( $row );
 			foreach ( $row['evidence'] ?? array() as $key => $evidence ) {
-				if ( is_string( $evidence['message'] ?? null ) && 1 !== preg_match( '//u', $evidence['message'] ) ) {
-                    // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Preserve the exact non-UTF-8 diagnostic bytes as inert report evidence.
-					$row['evidence'][ $key ]['original_message_base64'] = base64_encode( $evidence['message'] );
+				if ( is_array( $evidence ) ) {
+					$row['evidence'][ $key ] = self::preserve_message( $evidence );
 				}
 			}
 			$row['encoding_repaired'] = true;
