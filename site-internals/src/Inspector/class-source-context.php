@@ -24,6 +24,13 @@ final class Source_Context {
 	 * @var array
 	 */
 	private $parts = array();
+
+	/**
+	 * Standalone return type markers parsed as whole-line comments by PHP 7.
+	 *
+	 * @var array
+	 */
+	private $return_type_markers = array();
 	/**
 	 * Token IDs.
 	 *
@@ -181,6 +188,10 @@ final class Source_Context {
 		// PHPCS expands indentation tabs to four-column tab stops in WPCS.
 		// Do not guess its character positions on mixed or non-ASCII lines.
 		foreach ( explode( "\n", $source ) as $offset => $text ) {
+			if ( false !== strpos( $text, 'ReturnTypeWillChange' ) &&
+				in_array( trim( $text, " \t\r" ), array( '#[ReturnTypeWillChange]', '#[\ReturnTypeWillChange]' ), true ) ) {
+				$this->return_type_markers[ $offset + 1 ] = true;
+			}
 			$indent = substr( $text, 0, strspn( $text, " \t" ) );
 			if ( preg_match( '/[^\x00-\x7f]/', $text ) || false !== strpos( substr( $text, strlen( $indent ) ), "\t" ) ) {
 				$this->ambiguous_lines[ $offset + 1 ] = true;
@@ -196,6 +207,15 @@ final class Source_Context {
 		$this->index_scopes();
 		$this->index_functions();
 		$this->index_callbacks();
+	}
+
+	/**
+	 * Check the complete source line so inline declarations cannot disappear on PHP 7.
+	 *
+	 * @param int $index Attribute token position.
+	 */
+	public function standalone_return_type_marker( int $index ): bool {
+		return isset( $this->return_type_markers[ $this->locations[ $index ][0] ] );
 	}
 
 	/**

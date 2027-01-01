@@ -406,7 +406,7 @@ final class PHP_Compatibility {
 				self::syntax_row( $rows, $context, $file, $minimum, $i, 80200, __( 'Readonly classes', 'site-internals' ) );
 			} elseif ( 'readonly' === $lower && $context->type_member( $i ) && T_VARIABLE !== $context->id( $i + 1 ) && ! in_array( $previous, array( '::', '=' ), true ) && preg_match( '/\A[?a-zA-Z_\\\\]/D', $next ) ) {
 				self::syntax_row( $rows, $context, $file, $minimum, $i, 80100, __( 'Readonly properties', 'site-internals' ) );
-			} elseif ( defined( 'T_ATTRIBUTE' ) && constant( 'T_ATTRIBUTE' ) === $id ) {
+			} elseif ( defined( 'T_ATTRIBUTE' ) && constant( 'T_ATTRIBUTE' ) === $id && ! $context->standalone_return_type_marker( $i ) ) {
 				self::syntax_row( $rows, $context, $file, $minimum, $i, 80000, __( 'Attributes', 'site-internals' ) );
 			} elseif ( T_CONST === $id && $context->type_member( $i ) ) {
 				$end = $i + 1;

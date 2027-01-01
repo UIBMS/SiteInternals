@@ -63,6 +63,15 @@ final class LocalStreams {
 	}
 
 	/**
+	 * Reject closed handles and non-stream resources before invoking stream functions.
+	 *
+	 * @param mixed $handle Candidate descriptor.
+	 */
+	private static function is_stream( $handle ): bool {
+		return is_resource( $handle ) && 'stream' === get_resource_type( $handle );
+	}
+
+	/**
 	 * Read one chunk without waiting for a full buffer on a socket.
 	 *
 	 * @param resource $handle Open stream.
@@ -70,10 +79,10 @@ final class LocalStreams {
 	 * @return string|false
 	 */
 	public static function read( $handle, int $length ) {
-		if ( $length < 1 || ! is_resource( $handle ) ) {
+		if ( $length < 1 || ! self::is_stream( $handle ) ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Preserve the current stream position and socket framing.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Read from the open stream at its current offset. Reopening by path cannot preserve a socket or partial read.
 		return NativeProbe::attempt( static fn() => fread( $handle, $length ) );
 	}
 
@@ -85,8 +94,8 @@ final class LocalStreams {
 	 * @return int|false
 	 */
 	public static function write( $handle, string $data ) {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Must write through the verified descriptor at its committed offset.
-		return is_resource( $handle ) ? NativeProbe::attempt( static fn() => fwrite( $handle, $data ) ) : false;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Write through the open descriptor and report short writes. Reopening the path could replace existing report bytes.
+		return self::is_stream( $handle ) ? NativeProbe::attempt( static fn() => fwrite( $handle, $data ) ) : false;
 	}
 
 	/**
@@ -96,7 +105,7 @@ final class LocalStreams {
 	 */
 	public static function close( $handle ): bool {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Release the existing descriptor, including socket and export streams.
-		return is_resource( $handle ) && NativeProbe::attempt( static fn() => fclose( $handle ) );
+		return self::is_stream( $handle ) && NativeProbe::attempt( static fn() => fclose( $handle ) );
 	}
 
 	/**

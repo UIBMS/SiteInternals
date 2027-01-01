@@ -404,7 +404,14 @@ final class ProgressivePortableWorker {
 		self::need( self::canonical( $p ) && null !== $s && self::meta( $s ) === $e['meta'], 'stale' );
 		return $data;
 	}
-	/** Return only a small window of the installed file, never executable markup. */
+	/**
+	 * Return only a small window of the installed file, never executable markup.
+	 *
+	 * @param array  $target   Resolved plugin location.
+	 * @param string $relative Source path within the plugin.
+	 * @param int    $line     One-based finding line.
+	 * @return array First line number and source lines, or an empty array when unavailable.
+	 */
 	public static function excerpt( array $target, string $relative, int $line ): array {
 		if ( $line < 1 || ! FS::relative( $relative ) || '.php' !== strtolower( substr( $relative, -4 ) ) ) {
 			return array();
@@ -419,12 +426,13 @@ final class ProgressivePortableWorker {
 		}
 		$text = self::read( $target, self::entry( $relative, 'file', $stat ), true );
 		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+		$length = strlen( $text );
 		$start = max( 1, $line - 6 );
 		$offset = 0;
 		$lines = array();
-		for ( $i = 1; $i <= $line + 9 && $offset < strlen( $text ); ++$i ) {
+		for ( $i = 1; $i <= $line + 9 && $offset < $length; ++$i ) {
 			$end = strpos( $text, "\n", $offset );
-			$end = false === $end ? strlen( $text ) : $end;
+			$end = false === $end ? $length : $end;
 			if ( $i >= $start ) {
 				if ( $end - $offset > 4096 ) {
 					return array();

@@ -4,7 +4,7 @@ Tags: diagnostics, site health, database, performance, security
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.0.279
+Stable tag: 0.0.280
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ No. Site Internals provides diagnostics and controlled maintenance, including in
 Maintenance controls require explicit approval. Optional scheduled diagnostics and email notifications are independently configured and opt-in.
 
 == Changelog ==
+
+= 0.0.280 =
+* Refine compatibility checks for standalone ReturnTypeWillChange markers, improve source excerpts and tighten request, stream and monitoring checks.
 
 = 0.0.279 =
 * Plugin Inspector preserves pending XML diagnostics during startup, scopes its autoloader to scans and protects caller output and error settings during cleanup. Existing grades and reports are retained.

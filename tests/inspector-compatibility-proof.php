@@ -21,6 +21,15 @@ function compatibility_rows( $fixture, $minimum, $wp = null ) {
 	return FindingAssessment::classify( $source, PHP_Compatibility::inspect( $context, 'fixture.php', $minimum, $wp ), $context );
 }
 
+if ( defined( 'T_ATTRIBUTE' ) ) {
+	foreach ( array( '#[ReturnTypeWillChange]', '#[\ReturnTypeWillChange]' ) as $marker ) {
+		insist( ! compatibility_rows( "class A {\r\n\t$marker\r\n public function count() {} }", 70400 ), 'Standalone marker' );
+	}
+	foreach ( array( '#[Other]', '#[ReturnTypeWillChange()]', "#[ReturnTypeWillChange\n]", '#[ReturnTypeWillChange] public' ) as $marker ) {
+		$observed = compatibility_rows( "class A {\n$marker\n function count() {} }", 70400 );
+		insist( in_array( 'UIBMS.PHPCompatibility.NewSyntax', array_column( $observed, 'code' ), true ), 'Lost attribute warning' );
+	}
+}
 $features = array(
 	array( 'class A {public function __construct(public string $name) {}}', 80000, 'Constructor property promotion' ),
 	array( 'function a(int|string $v): int|string {return $v;}', 80000, 'Union types' ),

@@ -119,4 +119,12 @@ foreach ( array( 'database', 'runtime' ) as $view ) {
 	$_GET['wpi_view'] = array( $view );
 	cmp_expect( ! RequestInput::sample_route( $view ) );
 }
+$_POST = array( 'nonce' => 'ok' );
+$_REQUEST = 'malformed';
+try {
+	RequestInput::check_post_nonce( 'save', 'nonce' );
+	throw new LogicException( 'Malformed request accepted' );
+} catch ( RuntimeException $error ) {
+	cmp_expect( 'denied' === $error->getMessage() );
+}
 echo "CMP request fixtures passed\n";
