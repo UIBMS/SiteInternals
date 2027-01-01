@@ -19,7 +19,18 @@ require_once __DIR__ . '/class-inspectionscratch.php';
  */
 final class NativeStandards {
 
-	public const ARCHIVE_SHA256 = 'f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29';
+	public const ARCHIVE_SHA256 = 'd518e1c8dede6260764570a74f16251143ddbf92feb3360e24c0abb33eef05a2';
+	// The prior engine used identical assessment rules. New analysis cache entries still use the current digest only.
+	public const ASSESSMENT_BUNDLES = array( self::ARCHIVE_SHA256, 'f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29' );
+	private const LOADER = array( \PHP_CodeSniffer\Autoload::class, 'load' );
+
+	/**
+	 * Whether this request loaded the pinned autoloader.
+	 *
+	 * @var bool
+	 */
+	private static $owns_loader = false;
+
 	// These official sniffs execute shell commands or evaluate source-derived expressions.
 	// They must not be registered inside a WordPress request.
 	public const EXCLUDED = array(
@@ -99,7 +110,7 @@ final class NativeStandards {
 	);
 	/** Number of files in the exact pinned hardened upstream tree (not a scan limit). */
 	private const TREE_FILE_COUNT = 592;
-	private const TREE_SHA256     = 'f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29';
+	private const TREE_SHA256     = 'd518e1c8dede6260764570a74f16251143ddbf92feb3360e24c0abb33eef05a2';
 	/**
 	 * Root.
 	 *
@@ -214,6 +225,7 @@ final class NativeStandards {
 		define( 'PHP_CODESNIFFER_VERBOSITY', 0 );
 		define( 'PHP_CODESNIFFER_CBF', false );
 		require_once $vendor . 'squizlabs/php_codesniffer/autoload.php';
+		self::$owns_loader = true;
 		// Initialize PHPCS custom token constants before constructing any ruleset.
 		new \PHP_CodeSniffer\Util\Tokens();
 		// All autoload paths below refer exclusively to the pinned package.
@@ -297,34 +309,88 @@ final class NativeStandards {
 		// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Snapshot host reporting before the bundled tokenizer temporarily changes it.
 		$errors = error_reporting();
 		$libxml = libxml_use_internal_errors();
-		// Preserve a caller's queued diagnostics when the engine is already loaded.
-		$pending = $libxml && ( ! function_exists( 'libxml_get_last_error' ) || false !== libxml_get_last_error() );
-		if ( ! ob_start(
-			static function () {
+		$pending = ! function_exists( 'libxml_get_last_error' ) || false !== libxml_get_last_error();
+		$closed  = false;
+		$started = ob_start(
+			static function ( $bytes, $phase ) use ( &$closed ) {
+				if ( $phase & PHP_OUTPUT_HANDLER_FINAL ) {
+					$closed = true;
+				}
 				return '';
 			}
-		) ) {
+		);
+		if ( ! $started ) {
 			throw new \RuntimeException( 'Cannot isolate standards output' );
 		}
 		try {
 			libxml_use_internal_errors( true );
+			return self::with_loader( $operation );
+		} finally {
+			try {
+				self::restore_output( $level, $closed );
+			} finally {
+				// Buffer handlers can change the reporting mask or throw during cleanup.
+				try {
+					if ( ! $pending ) {
+						libxml_clear_errors();
+					}
+					libxml_use_internal_errors( $libxml );
+				} finally {
+					// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
+					error_reporting( $errors );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Scope the pinned autoloader to initial setup and lazy loading during a scan.
+	 *
+	 * @param callable $operation Internal setup or inspection.
+	 * @return mixed
+	 */
+	private static function with_loader( callable $operation ) {
+		$registered = in_array( self::LOADER, (array) spl_autoload_functions(), true );
+		try {
+			if ( ! $registered && null !== self::$profiles ) {
+				spl_autoload_register( self::LOADER, true, true );
+			}
 			return $operation();
 		} finally {
-			// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
-			error_reporting( $errors );
-			if ( ! $pending ) {
-				libxml_clear_errors();
+			if ( ! $registered && self::$owns_loader && in_array( self::LOADER, (array) spl_autoload_functions(), true ) ) {
+				spl_autoload_unregister( self::LOADER );
 			}
-			libxml_use_internal_errors( $libxml );
-			while ( ob_get_level() > $level ) {
-				// Never loop on a buffer that PHP refuses to remove.
-				if ( function_exists( 'ob_get_status' ) && ! ( ob_get_status()['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
-					throw new \RuntimeException( 'Cannot remove standards output buffer' );
-				}
+		}
+	}
+
+	/**
+	 * Stop at our own buffer even if it was replaced at the same depth.
+	 *
+	 * @param int  $level  Original host buffer depth.
+	 * @param bool $closed Updated by the final output handler.
+	 * @throws \RuntimeException When output isolation is lost.
+	 */
+	private static function restore_output( int $level, bool &$closed ): void {
+		$failed = $closed;
+		while ( ! $closed && ob_get_level() > $level ) {
+			$depth = ob_get_level();
+			if ( function_exists( 'ob_get_status' ) && ! ( ob_get_status()['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+				throw new \RuntimeException( 'Cannot remove standards output buffer' );
+			}
+			try {
 				if ( ! ob_end_clean() ) {
-					throw new \RuntimeException( 'Cannot restore standards output buffer' );
+					$failed = true;
 				}
+			} catch ( \Throwable $error ) {
+				// PHP can remove a throwing handler. Finish draining our remaining buffers.
+				$failed = true;
 			}
+			if ( ob_get_level() >= $depth ) {
+				throw new \RuntimeException( 'Cannot release standards output buffer' );
+			}
+		}
+		if ( $failed || ! $closed || ob_get_level() !== $level ) {
+			throw new \RuntimeException( 'Cannot restore standards output buffer' );
 		}
 	}
 
@@ -386,52 +452,55 @@ final class NativeStandards {
 			}
 			list($config, $rules) = $profile;
 			$file                 = new \PHP_CodeSniffer\Files\File( self::$root . '/source/' . $relative, $rules, $config );
-			$file->setContent( $code );
-			$file->process();
-			if ( $file->ignored ) {
-				throw new \RuntimeException( 'Source tokenizer did not finish' );
-			}
-			// Preserve the coordinate system of each profile for every occurrence.
-			$tab_width = (int) $config->getSettings()['tabWidth'];
-			foreach ( array(
-				'error'   => $file->getErrors(),
-				'warning' => $file->getWarnings(),
-			) as $type => $lines ) {
-				foreach ( $lines as $line => $columns ) {
-					foreach ( $columns as $column => $findings ) {
-						foreach ( $findings as $finding ) {
-							$id      = $finding['source'] ?? '';
-							$message = $finding['message'] ?? '';
-							if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9_.-]{1,160}\z/D', $id ) || ! is_string( $message ) ) {
-								throw new \RuntimeException( 'Invalid upstream finding' );
+			try {
+				$file->setContent( $code );
+				$file->process();
+				if ( $file->ignored ) {
+					throw new \RuntimeException( 'Source tokenizer did not finish' );
+				}
+				// Preserve the coordinate system of each profile for every occurrence.
+				$tab_width = (int) $config->getSettings()['tabWidth'];
+				foreach ( array(
+					'error'   => $file->getErrors(),
+					'warning' => $file->getWarnings(),
+				) as $type => $lines ) {
+					foreach ( $lines as $line => $columns ) {
+						foreach ( $columns as $column => $findings ) {
+							foreach ( $findings as $finding ) {
+								$id      = $finding['source'] ?? '';
+								$message = $finding['message'] ?? '';
+								if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9_.-]{1,160}\z/D', $id ) || ! is_string( $message ) ) {
+									throw new \RuntimeException( 'Invalid upstream finding' );
+								}
+								if ( $is_vendor && ! self::is_universal_php_security_rule( $id ) ) {
+									continue;
+								}
+								// Match the existing storage and export contract. Never include a path from PHPCS.
+								$message = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', ' ', $message );
+								// The report writer preserves non-UTF-8 diagnostic bytes and streams long findings.
+								// A lengthy message must not invalidate every observation in the source file.
+								if ( ! is_string( $message ) || '' === $message ) {
+									throw new \RuntimeException( 'Invalid upstream finding' );
+								}
+								// Keep every upstream occurrence; only the assessment may reconcile distinct profiles.
+								$results[] = array(
+									'file'      => $relative,
+									'line'      => (int) $line,
+									'column'    => (int) $column,
+									'code'      => $id,
+									'type'      => $type,
+									'severity'  => (int) $finding['severity'],
+									'message'   => $message,
+									'profiles'  => array( $name ),
+									'tab_width' => $tab_width,
+								);
 							}
-							if ( $is_vendor && ! self::is_universal_php_security_rule( $id ) ) {
-								continue;
-							}
-							// Match the existing storage and export contract. Never include a path from PHPCS.
-							$message = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', ' ', $message );
-							// The report writer preserves non-UTF-8 diagnostic bytes and streams long findings.
-							// A lengthy message must not invalidate every observation in the source file.
-							if ( ! is_string( $message ) || '' === $message ) {
-								throw new \RuntimeException( 'Invalid upstream finding' );
-							}
-							// Keep every upstream occurrence; only the assessment may reconcile distinct profiles.
-							$results[] = array(
-								'file'      => $relative,
-								'line'      => (int) $line,
-								'column'    => (int) $column,
-								'code'      => $id,
-								'type'      => $type,
-								'severity'  => (int) $finding['severity'],
-								'message'   => $message,
-								'profiles'  => array( $name ),
-								'tab_width' => $tab_width,
-							);
 						}
 					}
 				}
+			} finally {
+				$file->cleanUp();
 			}
-			$file->cleanUp();
 		}
 		return array_values( $results );
 	}

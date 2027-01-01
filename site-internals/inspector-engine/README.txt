@@ -9,7 +9,7 @@ The optional historical isolated worker is not the native inspector.
 
 The installed upstream/ directory contains 592 ordinary runtime PHP, XML and
 JSON files, verified against this SHA-256 digest of sorted path/hash records:
-f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29
+d518e1c8dede6260764570a74f16251143ddbf92feb3360e24c0abb33eef05a2
 The runtime dependency identity uses this same tree digest. The historical
 development archive was 01f957603bb212e329f11ecd8dbb06a94533bd5739fc5e56d5f74e4e76c165f5.
 No compressed archives are distributed inside the plugin. Original upstream
@@ -62,3 +62,9 @@ required. WP_Filesystem does not offer these stream or inode guarantees.
 Narrow code annotations document these intentional native operations. PHP
 cannot provide atomic descriptor-relative no-follow opens; the inspector is
 not an OS sandbox and does not analyze actively mutating or hostile filesystems.
+
+Site Internals 0.0.279 runtime changes
+- PHP_CodeSniffer src/Ruleset.php leaves the shared XML error queue and
+  reporting mode to the Inspector. Parser errors from other plugins stay private.
+- WPCS WordPress/Sniffs/WP/I18nSniff.php avoids XML parsing for translations
+  that cannot match the existing whole-element comparison.

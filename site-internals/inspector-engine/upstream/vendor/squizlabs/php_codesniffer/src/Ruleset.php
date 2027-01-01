@@ -530,20 +530,11 @@ class Ruleset
             echo 'Processing ruleset '.Common::stripBasepath($rulesetPath, $this->config->basepath).PHP_EOL;
         }
 
-        libxml_use_internal_errors(true);
+        // Site Internals owns the libxml mode. Never read or clear host diagnostics.
         $ruleset = simplexml_load_string(file_get_contents($rulesetPath));
         if ($ruleset === false) {
-            $errorMsg = "ERROR: Ruleset $rulesetPath is not valid".PHP_EOL;
-            $errors   = libxml_get_errors();
-            foreach ($errors as $error) {
-                $errorMsg .= '- On line '.$error->line.', column '.$error->column.': '.$error->message;
-            }
-
-            libxml_clear_errors();
-            throw new RuntimeException($errorMsg);
+            throw new RuntimeException('Invalid bundled ruleset');
         }
-
-        libxml_use_internal_errors(false);
 
         $ownSniffs      = [];
         $includedSniffs = [];

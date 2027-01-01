@@ -86,7 +86,7 @@ final class PluginQuality {
 	 */
 	public static function stale( array $r, string $version ): bool {
 		if ( $r['version'] !== $version || ( $r['model'] ?? '' ) !== QualityScore::MODEL ||
-			( $r['bundle'] ?? '' ) !== NativeStandards::ARCHIVE_SHA256 || ( $r['php_runtime'] ?? '' ) !== PHP_VERSION ) {
+			! in_array( $r['bundle'] ?? '', NativeStandards::ASSESSMENT_BUNDLES, true ) || ( $r['php_runtime'] ?? '' ) !== PHP_VERSION ) {
 			return true;
 		}
 		// No background inventory walk: detect main-file or root replacement on admin reads.
