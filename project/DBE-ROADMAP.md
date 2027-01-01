@@ -1,5 +1,7 @@
 # Database engine detection and compatibility
 
+[DBI-01–16](NEXT-ROADMAP.md) consumes DBE engine and permission evidence for account limits, workload analysis and safe guidance. DBE retains ownership of adapter compatibility.
+
 **Proposed · 1 January 2027 · DBE-01 through DBE-08**
 [Master roadmap](ROADMAP.md) · [Discovery](INF-DISCOVERY.md) · [Host matrix](INF-COMPATIBILITY.md) · [IIS](IIS-ROADMAP.md)
 

@@ -1,5 +1,7 @@
 # Historical handover index
 
+[HAR-01](HAR-01.md) · Account quota cache observation, runtime measurements and verification checklist.
+
 **Current work is in [STATUS.md](../STATUS.md).** This index is a directory of records, not a status register. Older checkpoints may report work pending that was later completed. Read the latest relevant record and its corrections, not every file. Canonical index on main; see [DOC-001](DOC-001-2026-12-05.md).
 
 | Date (UTC) | Batch | Record |

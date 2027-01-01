@@ -1,5 +1,7 @@
 # Site Internals — project knowledge
 
+[Next roadmap](NEXT-ROADMAP.md) · [HAR-01 research](handovers/HAR-01.md)
+
 **Canonical documentation: `UIBMS/SiteInternals`, branch `main`.** Start here for every session. Historical files are evidence, not current instructions. Demo source and deployment manifests live on `demo/btcy-eu`.
 
 ## Read in this order

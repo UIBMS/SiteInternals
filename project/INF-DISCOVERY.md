@@ -1,5 +1,7 @@
 # Proposed roadmap for infrastructure discovery and adaptive displays
 
+[HAR, DBI and SIR](NEXT-ROADMAP.md) extend existing capabilities with scope, units, freshness and confidence. Keep manual discovery in Settings > Infrastructure. [Quota evidence](handovers/HAR-01.md) remains provisional.
+
 [v0.0.258 implementation](handovers/INF-0.0.258.md) covers local discovery and adaptive presentation. [v0.0.259](handovers/INF-0.0.259.md) adds INF-ADAPT. Host acceptance remains open.
 
 The [DBE-01–08 proposed database roadmap](DBE-ROADMAP.md) extends INF-CAP with separate engine, adapter, permissions and per-operation evidence. INF-SCAN uses bounded read-only observations. INF-UI and INF-ADAPT consume DBE-07 decisions without changing module preferences. A missing database metric must not disable independent features. Recheck each write at execution and submit cross-engine results to INF-VALID through DBE-08.

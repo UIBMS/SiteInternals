@@ -1,5 +1,11 @@
 # Development roadmap — WP Internals
 
+## Next proposed programme
+
+[Next roadmap and acceptance criteria](NEXT-ROADMAP.md) · [HAR-01 research](handovers/HAR-01.md)
+
+Start with quota validation and filesystem correctness. HAR-01–14 covers account resources, DBI-01–16 extends DBE with workload diagnostics, SIR-01–08 reviews measurement value and overhead, and QA-01–18 defines release readiness. These 56 planning units preserve existing milestones and require separate implementation decisions.
+
 First public alpha target: 0.1.0; development begins at 0.0.1. Original DIA-00–11 sequence follows the ten approved decisions. Dependencies are implementation sequencing, not release dates. This file records scope/milestone state, never deployment history. For the current release and evidence, see [STATUS.md](STATUS.md).
 
 | Batch | Deliverable | Acceptance focus | Milestone state |

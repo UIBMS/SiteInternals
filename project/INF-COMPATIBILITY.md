@@ -1,5 +1,7 @@
 # Proposed roadmap for cross-host compatibility
 
+[Next host validation](NEXT-ROADMAP.md) adds HAR-14 and QA-07. Compare provider readings with independent account evidence, including restricted hosts. Track the [Windows filesystem failure](handovers/INFRA-0.0.266.md) separately from host acceptance.
+
 31 December 2026 · [v0.0.260 local implementation](handovers/INF-0.0.260.md) · Live verification deferred · [Master roadmap](ROADMAP.md) · [Capability model](INF-DISCOVERY.md)
 
 Select installations for distinct evidence. Record the observed stack for each run. A provider listing, simulated log, local parser test or successful installation alone cannot establish compatibility.
