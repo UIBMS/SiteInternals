@@ -60,7 +60,8 @@ final class ScreenRoutes {
 	 * @return bool
 	 */
 	public static function needs_diagnostics( $requested, $tab ): bool {
+		unset( $tab );
 		$active = self::active( $requested );
-		return ! in_array( $active, self::INDEPENDENT_VIEWS, true ) && ! ( 'findings' === $active && 'history' === $tab );
+		return ! in_array( $active, self::INDEPENDENT_VIEWS, true );
 	}
 }
