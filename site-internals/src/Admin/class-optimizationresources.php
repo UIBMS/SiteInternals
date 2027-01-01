@@ -90,12 +90,7 @@ final class OptimizationResources {
 			);
 		}
 		if ( 0 === strpos( $mode, 'type:' ) ) {
-			$type = substr( $mode, 5 );
-			$args = array( 'post_type' => $type );
-			if ( 'page' === $type ) {
-				$args['post__not_in'] = array_values( array_filter( self::listings() ) );
-			}
-			return $args;
+			return array( 'post_type' => substr( $mode, 5 ) );
 		}
 		return array();
 	}
@@ -110,12 +105,15 @@ final class OptimizationResources {
 	 * @return array
 	 */
 	public static function pages( string $search = '', int $offset = 0, bool &$more = false, string $mode = 'global' ): array {
+		// The picker advances by 50 raw results. Look past at most two listing
+		// pages to decide whether another eligible page exists without a NOT IN.
+		$listings = 'type:page' === $mode ? array_values( array_unique( array_filter( self::listings() ) ) ) : array();
 		$posts = get_posts(
 			self::constraints( $mode ) + array(
 				'post_type'              => Scope::types(),
 				'post_status'            => 'publish',
 				'has_password'           => false,
-				'numberposts'            => 51,
+				'numberposts'            => 51 + count( $listings ),
 				'offset'                 => $offset,
 				's'                      => $search,
 				'orderby'                => array(
@@ -128,7 +126,13 @@ final class OptimizationResources {
 				'update_post_term_cache' => true,
 			)
 		);
-		$more  = count( $posts ) > 50;
+		$more = false;
+		foreach ( array_slice( $posts, 50 ) as $candidate ) {
+			if ( ! in_array( (int) $candidate->ID, $listings, true ) ) {
+				$more = true;
+				break;
+			}
+		}
 		$posts = array_slice( $posts, 0, 50 );
 		// The product archive is addressable by its Shop page, not a product ID.
 		if ( 'type:product' === $mode && 0 === $offset ) {
@@ -139,7 +143,7 @@ final class OptimizationResources {
 		}
 		$rows = array();
 		foreach ( $posts as $post ) {
-			if ( Settings::page( (int) $post->ID ) !== null ) {
+			if ( ! in_array( (int) $post->ID, $listings, true ) && Settings::page( (int) $post->ID ) !== null ) {
 				$rows[] = array(
 					'value' => (string) $post->ID,
 					'modes' => self::modes( $post ),

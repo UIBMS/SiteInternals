@@ -16,13 +16,13 @@ if ( $ordered ) :
 		<summary><?php esc_html_e( 'Developer details', 'site-internals' ); ?></summary>
 		<label hidden><?php esc_html_e( 'Finding', 'site-internals' ); ?>
 			<select>
-				<?php foreach ( $ordered as $finding ) : ?>
-					<option value="<?php echo esc_attr( $finding['check_id'] ); ?>"><?php echo esc_html( self::title( $finding ) ); ?></option>
+				<?php foreach ( $ordered as $uibms_wpi_finding ) : ?>
+					<option value="<?php echo esc_attr( $uibms_wpi_finding['check_id'] ); ?>"><?php echo esc_html( self::title( $uibms_wpi_finding ) ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</label>
-		<?php foreach ( $ordered as $finding ) : ?>
-			<div data-source-check="<?php echo esc_attr( $finding['check_id'] ); ?>">
+		<?php foreach ( $ordered as $uibms_wpi_finding ) : ?>
+			<div data-source-check="<?php echo esc_attr( $uibms_wpi_finding['check_id'] ); ?>">
 				<dl>
 					<?php
 					foreach ( array(
@@ -31,9 +31,9 @@ if ( $ordered ) :
 						'source'     => __( 'Source', 'site-internals' ),
 						'scope'      => __( 'Scope', 'site-internals' ),
 						'confidence' => __( 'Confidence', 'site-internals' ),
-					) as $key => $label ) :
+					) as $uibms_wpi_key => $uibms_wpi_label ) :
 						?>
-						<div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $finding[ $key ] ); ?></dd></div>
+						<div><dt><?php echo esc_html( $uibms_wpi_label ); ?></dt><dd><?php echo esc_html( $uibms_wpi_finding[ $uibms_wpi_key ] ); ?></dd></div>
 					<?php endforeach; ?>
 				</dl>
 				<div class="wpi-health-json">
@@ -44,7 +44,7 @@ if ( $ordered ) :
 							<button type="button" data-format="copy" aria-live="polite" data-done="<?php esc_attr_e( 'Copied', 'site-internals' ); ?>" data-selected="<?php esc_attr_e( 'Text selected', 'site-internals' ); ?>"><?php esc_html_e( 'Copy', 'site-internals' ); ?></button>
 						</span>
 					</div>
-					<pre><?php echo esc_html( $finding['evidence'] ); ?></pre>
+					<pre><?php echo esc_html( $uibms_wpi_finding['evidence'] ); ?></pre>
 				</div>
 			</div>
 		<?php endforeach; ?>
