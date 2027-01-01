@@ -2,6 +2,8 @@
 
 **v0.0.266 stable baseline** [Infrastructure handover](handovers/INFRA-0.0.266.md). Accepted on btcy.eu and uibms.com.
 
+**Next planning checkpoint** · [56 proposed batches](NEXT-ROADMAP.md) · [HAR-01 evidence and checklist](handovers/HAR-01.md). Compare cPanel cache fields against the same account’s dashboard. Resolve the Windows duplicate-counting and symlink test failure recorded in the stable handover. No software version change or release approval.
+
 **v0.0.264 · AUD-FIX-01–04 combined review build** [Verification and pending acceptance](handovers/AUD-FIX-0.0.264.md). All twelve audit findings have implementation changes. Native host acceptance remains open.
 
 **v0.0.263 · AUD-FIX-03** [Implementation and verification](handovers/AUD-FIX-0.0.263.md).
