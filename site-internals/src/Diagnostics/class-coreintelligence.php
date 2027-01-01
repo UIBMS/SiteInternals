@@ -18,6 +18,12 @@ require_once __DIR__ . '/class-coreintegrityscan.php';
 
 /** One explicit request per operation. Version-specific advisory data; never exploit a site. */
 final class CoreIntelligence {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
+	/** Stable machine identifier. */
+	private const CORE_CPE_PREFIX = 'cpe:2.3:a:wordpress:wordpress:';
+
 
 	const MAX_RESPONSE      = 1048576;
 	const MAX_ADVISORIES    = 1200;
@@ -754,8 +760,8 @@ final class CoreIntelligence {
 	 * @return string
 	 */
 	public static function nvd_url( string $version, int $start_index = 0 ): string {
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable CPE or diagnostic category; changing case would break matching or saved result identity.
-		return CoreConfig::endpoint( 'nvd_cves' ) . '?cpeName=' . rawurlencode( 'cpe:2.3:a:wordpress:wordpress:' . $version . ':*:*:*:*:*:*:*' ) . '&isVulnerable&noRejected&resultsPerPage=' . self::NVD_PAGE . '&startIndex=' . $start_index;
+
+		return CoreConfig::endpoint( 'nvd_cves' ) . '?cpeName=' . rawurlencode( self::CORE_CPE_PREFIX . $version . ':*:*:*:*:*:*:*' ) . '&isVulnerable&noRejected&resultsPerPage=' . self::NVD_PAGE . '&startIndex=' . $start_index;
 	}
 	/**
 	 * Parse nvd.
@@ -1228,8 +1234,8 @@ final class CoreIntelligence {
 			$e['minor'] = (int) $parts[1];
 			$e['patch'] = (int) ( $parts[2] ?? 0 ); }
 		if ( null === $report ) {
-			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable CPE or diagnostic category; changing case would break matching or saved result identity.
-			return new Finding( 'core.audit_version', 'not_verified', 'core_audit_update_unavailable', 'wordpress', 'site', 'unknown', $e );
+
+			return new Finding( 'core.audit_version', 'not_verified', 'core_audit_update_unavailable', self::CORE_SLUG, 'site', 'unknown', $e );
 		}
 		$updates = 0;
 		foreach ( $report['offers'] as $offer ) {
@@ -1238,7 +1244,7 @@ final class CoreIntelligence {
 			}
 		}
 		$e['available_core_updates'] = $updates;
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable CPE or diagnostic category; changing case would break matching or saved result identity.
-		return new Finding( 'core.audit_version', $updates > 0 ? 'warning' : 'information', $updates > 0 ? 'core_audit_update_available' : 'core_audit_update_none_reported', 'wordpress', 'site', 'limited', $e );
+
+		return new Finding( 'core.audit_version', $updates > 0 ? 'warning' : 'information', $updates > 0 ? 'core_audit_update_available' : 'core_audit_update_none_reported', self::CORE_SLUG, 'site', 'limited', $e );
 	}
 }

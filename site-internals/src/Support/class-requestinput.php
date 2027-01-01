@@ -17,6 +17,28 @@ final class RequestInput {
 
 	const MAX_TEXT = 4096;
 
+	/** Read-only input for selection and routing. No request field confers authority. */
+	private static function query(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request normalization. Action handlers verify their own nonces.
+		return $_GET;
+	}
+
+	/** Form data includes dispatch keys needed before an operation can be identified. */
+	private static function body(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Parsing only. Mutations require the handler's action-specific check.
+		return $_POST;
+	}
+
+	/**
+	 * Test a bootstrap hint before WordPress applies request slashing.
+	 *
+	 * @param string $key Query key.
+	 */
+	public static function has_query_flag( string $key ): bool {
+		$query = self::query();
+		return isset( $query[ $key ] ) && is_string( $query[ $key ] ) && strlen( $query[ $key ] ) <= self::MAX_TEXT;
+	}
+
 	/**
 	 * Missing fields retain the caller's default; malformed present fields
 	 * return false, never the default. Do not repair a malformed command.
@@ -56,8 +78,7 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function get( string $key, $fallback = null ) {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request normalization; action handlers own capability and nonce checks.
-		return self::scalar( $_GET, $key, $fallback );
+		return self::scalar( self::query(), $key, $fallback );
 	}
 
 	/**
@@ -68,7 +89,7 @@ final class RequestInput {
 	 * @return string
 	 */
 	public static function search( string $key ): string {
-		$value = self::bounded_string( $_GET, $key, self::MAX_TEXT );
+		$value = self::bounded_string( self::query(), $key, self::MAX_TEXT );
 		return null === $value ? '' : sanitize_text_field( $value );
 	}
 
@@ -80,8 +101,7 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function post( string $key, $fallback = null ) {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; exact operation nonce and capability are enforced by the caller before side effects.
-		return self::scalar( $_POST, $key, $fallback );
+		return self::scalar( self::body(), $key, $fallback );
 	}
 
 	/**
@@ -96,7 +116,7 @@ final class RequestInput {
 	public static function check_post_nonce( string $action, string $field ): bool {
 		$nonce = self::post( $field );
 		if ( self::server( 'REQUEST_METHOD', '' ) !== 'POST' || ! is_string( $nonce ) || '' === $nonce ||
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Compare POST nonce with REQUEST before native check_admin_referer below.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Require the same exact nonce in the body and WordPress request before the native check.
 			self::scalar( $_REQUEST, $field ) !== $nonce ) {
 			wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.', 'site-internals' ), '', array( 'response' => 403 ) );
 			return false;
@@ -202,8 +222,7 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function get_list( string $key, int $max ) {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize only; read-only GET selection, caller validates allowed values.
-		return self::list_field( $_GET, $key, $max );
+		return self::list_field( self::query(), $key, $max );
 	}
 	/**
 	 * Post list.
@@ -213,8 +232,7 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function post_list( string $key, int $max ) {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize only; mutating caller enforces its exact operation nonce and capability.
-		return self::list_field( $_POST, $key, $max );
+		return self::list_field( self::body(), $key, $max );
 	}
 
 	/**
@@ -237,8 +255,7 @@ final class RequestInput {
 	 * @return array
 	 */
 	public static function get_fields(): array {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Normalize read-only dispatch fields; no side effects.
-		return self::fields( $_GET );
+		return self::fields( self::query() );
 	}
 	/**
 	 * Post fields.
@@ -246,7 +263,6 @@ final class RequestInput {
 	 * @return array
 	 */
 	public static function post_fields(): array {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Normalize dispatch fields only; action-specific guards precede side effects.
-		return self::fields( $_POST );
+		return self::fields( self::body() );
 	}
 }

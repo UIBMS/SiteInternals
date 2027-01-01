@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Site Internals by UIBMS
  * Description: WordPress diagnostics, optimization, hardening and repair. On-demand and optional scheduled diagnostics.
- * Version: 0.0.269
+ * Version: 0.0.270
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: UIBMS
@@ -23,7 +23,7 @@ if ( ! defined( 'UIBMS_WPI_FILE' ) ) {
 	define( 'UIBMS_WPI_FILE', __FILE__ );
 }
 if ( ! defined( 'UIBMS_WPI_VERSION' ) ) {
-	define( 'UIBMS_WPI_VERSION', '0.0.269' );
+	define( 'UIBMS_WPI_VERSION', '0.0.270' );
 }
 
 // Do not run two copies with the same persistent identity. WordPress has already
@@ -68,20 +68,24 @@ if ( function_exists( 'wp_load_alloptions' ) ) {
 			unset( $uibms_wpi_policies, $uibms_wpi_policy );
 		}
 	}
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence only. The callback validates a signed, read-only sample after pluggable functions load.
-	if ( isset( $_GET['wpi_srv_route'] ) && ! is_multisite() && ! ( defined( 'UIBMS_WPI_SECURITY_BYPASS' ) && UIBMS_WPI_SECURITY_BYPASS ) ) {
-		require_once __DIR__ . '/src/Modules/class-state.php';
-		if ( Modules\State::allows( 'runtime', 'security' ) ) {
-			require_once __DIR__ . '/src/Security/class-servercapabilities.php';
-			add_action( 'plugins_loaded', array( Security\ServerCapabilities::class, 'mark_route' ) );
+
+	$uibms_wpi_login_probe_requested = false;
+	$uibms_wpi_preview               = false;
+	if ( 'cli' === PHP_SAPI || ! function_exists( 'filter_has_var' ) || filter_has_var( INPUT_GET, 'wpi_srv_route' )
+		|| filter_has_var( INPUT_GET, 'wpi_login_probe' ) || filter_has_var( INPUT_GET, 'wpi_preview' ) ) {
+		require_once __DIR__ . '/src/Support/class-requestinput.php';
+		if ( Support\RequestInput::has_query_flag( 'wpi_srv_route' ) && ! is_multisite() && ! ( defined( 'UIBMS_WPI_SECURITY_BYPASS' ) && UIBMS_WPI_SECURITY_BYPASS ) ) {
+			require_once __DIR__ . '/src/Modules/class-state.php';
+			if ( Modules\State::allows( 'runtime', 'security' ) ) {
+				require_once __DIR__ . '/src/Security/class-servercapabilities.php';
+				add_action( 'plugins_loaded', array( Security\ServerCapabilities::class, 'mark_route' ) );
+			}
 		}
+		// Security is opt-in. A route proof is an explicit authenticated request;
+		// the query flag only gates loading, never authorizes the proof.
+		$uibms_wpi_login_probe_requested = Support\RequestInput::has_query_flag( 'wpi_login_probe' );
+		$uibms_wpi_preview               = Support\RequestInput::has_query_flag( 'wpi_preview' ) && Support\RequestInput::has_query_flag( 'wpi_proof' );
 	}
-	// Security is opt-in. A route proof is an explicit authenticated request;
-	// the query flag only gates loading, never authorizes the proof.
-    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence-only bootstrap hint; Runtime::loginRoute validates capability, method and nonce before any proof write.
-	$uibms_wpi_login_probe_requested = isset( $_GET['wpi_login_probe'] );
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bootstrap hint only. The handler requires proof for this exact path and control.
-	$uibms_wpi_preview = isset( $_GET['wpi_preview'], $_GET['wpi_proof'] );
 	if ( ! is_multisite() && ! ( defined( 'UIBMS_WPI_SECURITY_BYPASS' ) && UIBMS_WPI_SECURITY_BYPASS )
 		&& ( isset( $uibms_wpi_php_options['uibms_wpi_security'] )
 			|| $uibms_wpi_login_probe_requested || $uibms_wpi_preview ) ) {

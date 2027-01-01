@@ -107,13 +107,17 @@ final class AboutView {
 					<button type="button" data-cat="Features"><?php esc_html_e( 'Features', 'site-internals' ); ?></button>
 					<button type="button" data-cat="Licensing"><?php esc_html_e( 'Licensing', 'site-internals' ); ?></button>
 					<button type="button" data-cat="Privacy"><?php esc_html_e( 'Privacy', 'site-internals' ); ?></button>
-				</div><output aria-live="polite" data-pattern="<?php
+				</div><output aria-live="polite" data-pattern="
+				<?php
 				/* translators: 1: Matching section count, 2: Total section count. */
 				esc_attr_e( '%1$d of %2$d sections', 'site-internals' );
-				?>"><?php
+				?>
+				">
+				<?php
 				/* translators: 1: Matching section count, 2: Total section count. */
 				printf( esc_html__( '%1$d of %2$d sections', 'site-internals' ), 4, 4 );
-				?></output>
+				?>
+				</output>
 			</div>
 			<div class="legend"><span><?php esc_html_e( 'Section / Details', 'site-internals' ); ?></span><?php esc_html_e( 'Contents', 'site-internals' ); ?>
 			</div>

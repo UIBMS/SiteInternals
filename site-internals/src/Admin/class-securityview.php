@@ -349,23 +349,23 @@ final class SecurityView {
 		$item_result               = RequestInput::get( 'wpi_security_item', '' );
 		$item_kind                 = RequestInput::get( 'wpi_security_kind', '' );
 		$messages                  = array(
-			'saved'               => __( 'Settings saved.', 'site-internals' ),
-			'stale'               => __( 'Settings changed in another request. Review before retrying.', 'site-internals' ),
-			'review'              => __( 'Nothing was applied. Complete the required configuration or recovery review first.', 'site-internals' ),
-			'busy'                => __( 'Another operation is in progress or the database lock is unavailable. No settings were changed.', 'site-internals' ),
-			'invalid'             => __( 'Nothing was applied. Review the selected settings.', 'site-internals' ),
-			'unconfirmed'         => __( 'The saved configuration could not be confirmed. Reload before retrying.', 'site-internals' ),
-			'restricted'          => __( 'The host does not permit the required operation or the preliminary check failed. The rule was not enabled.', 'site-internals' ),
-			'drift'               => __( 'Site Internals could not identify a single complete rule section. Check its BEGIN and END markers; other server rules were left untouched.', 'site-internals' ),
-			'verification_failed' => __( 'Verification failed. The previous configuration was retained or restored.', 'site-internals' ),
-			'upload_network'      => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
-			'upload_probe'        => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
-			'nginx_upload_served' => __( 'Nginx returned the uploads sample. Site Internals could not block this request through WordPress. Uploads protection remains off.', 'site-internals' ),
-			'nginx_backup_served' => __( 'The server did not confirm that private permissions block the backup sample. Sensitive file protection remains off.', 'site-internals' ),
+			'saved'                 => __( 'Settings saved.', 'site-internals' ),
+			'stale'                 => __( 'Settings changed in another request. Review before retrying.', 'site-internals' ),
+			'review'                => __( 'Nothing was applied. Complete the required configuration or recovery review first.', 'site-internals' ),
+			'busy'                  => __( 'Another operation is in progress or the database lock is unavailable. No settings were changed.', 'site-internals' ),
+			'invalid'               => __( 'Nothing was applied. Review the selected settings.', 'site-internals' ),
+			'unconfirmed'           => __( 'The saved configuration could not be confirmed. Reload before retrying.', 'site-internals' ),
+			'restricted'            => __( 'The host does not permit the required operation or the preliminary check failed. The rule was not enabled.', 'site-internals' ),
+			'drift'                 => __( 'Site Internals could not identify a single complete rule section. Check its BEGIN and END markers; other server rules were left untouched.', 'site-internals' ),
+			'verification_failed'   => __( 'Verification failed. The previous configuration was retained or restored.', 'site-internals' ),
+			'upload_network'        => __( 'The uploads check received no usable HTTP response. Check whether this server can reach its own HTTPS address. Protection remains off.', 'site-internals' ),
+			'upload_probe'          => __( 'The temporary uploads test file could not be created or did not remain intact. Check upload permissions and host file restrictions. Protection remains off.', 'site-internals' ),
+			'nginx_upload_served'   => __( 'Nginx returned the uploads sample. Site Internals could not block this request through WordPress. Uploads protection remains off.', 'site-internals' ),
+			'nginx_backup_served'   => __( 'The server did not confirm that private permissions block the backup sample. Sensitive file protection remains off.', 'site-internals' ),
 			'sensitive_permissions' => __( 'The filesystem did not allow a safe permission change. The previous settings were retained.', 'site-internals' ),
-			'upload_served'       => __( 'The server returned the harmless uploads sample. Protection remains off.', 'site-internals' ),
-			'upload_check_error'  => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
-			'recovery'            => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
+			'upload_served'         => __( 'The server returned the harmless uploads sample. Protection remains off.', 'site-internals' ),
+			'upload_check_error'    => __( 'The uploads check stopped unexpectedly. The previous configuration was retained or restored. Protection remains off.', 'site-internals' ),
+			'recovery'              => __( 'Automatic recovery could not be confirmed. Review the managed server-rule block before retrying.', 'site-internals' ),
 		);
 		$messages['login_storage'] = __( 'The database could not prepare login-limit storage. The setting was not enabled.', 'site-internals' );
 		if ( 'upload_execution' === $item_result && is_string( $result ) && preg_match( '/\Aupload_http_([1-5][0-9]{2})\z/', $result, $status ) ) {
@@ -528,7 +528,7 @@ final class SecurityView {
 						$row_message                        = $item_result === $id && is_string( $result ) && isset( $messages[ $result ] ) ? $messages[ $result ] : '';
 						$server_status                      = $server_statuses[ $id ] ?? '';
 						list($enforce_label, $enforce_tone) = self::enforcement_badge( $id, $state, $on, $active, $server );
-						$sample = $uibms_wpi_checks && in_array( $id, Policy::HOST, true ) ? ( $uibms_wpi_checks[ $id ] ?? 'unknown' ) : '';
+						$sample                             = $uibms_wpi_checks && in_array( $id, Policy::HOST, true ) ? ( $uibms_wpi_checks[ $id ] ?? 'unknown' ) : '';
 						if ( 'sensitive_files' === $id && isset( $state['sensitive_modes'] ) ) {
 							$enforce_label = $active ? __( 'File permissions', 'site-internals' ) : __( 'Review', 'site-internals' );
 							$enforce_tone  = $active ? 'live' : 'warning';

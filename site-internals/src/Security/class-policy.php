@@ -18,10 +18,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Local, explicitly opted-in rules. No default-mode option query. */
 final class Policy {
 
-	const OPTION        = 'uibms_wpi_security';
-	const ATTEMPTS      = 'uibms_wpi_security_attempts';
-	const IDS           = array( 'file_editor', 'xmlrpc', 'registration', 'debug', 'admin_https', 'login_url', 'rate', 'lockout', 'login_errors', 'content', 'plugins', 'themes', 'uploads', 'includes', 'generator', 'rest_users', 'author', 'discovery', 'hsts', 'frame', 'nosniff', 'referrer', 'directory_listing', 'upload_execution', 'sensitive_files' );
-	const ALIASES       = array(
+	const OPTION   = 'uibms_wpi_security';
+	const ATTEMPTS = 'uibms_wpi_security_attempts';
+	const IDS      = array( 'file_editor', 'xmlrpc', 'registration', 'debug', 'admin_https', 'login_url', 'rate', 'lockout', 'login_errors', 'content', 'plugins', 'themes', 'uploads', 'includes', 'generator', 'rest_users', 'author', 'discovery', 'hsts', 'frame', 'nosniff', 'referrer', 'directory_listing', 'upload_execution', 'sensitive_files' );
+	const ALIASES  = array(
 		'content'  => 'wp-content',
 		'plugins'  => 'wp-content/plugins',
 		'themes'   => 'wp-content/themes',
@@ -238,7 +238,10 @@ final class Policy {
 			&& is_string( $raw['upload_ini']['token'] ) && preg_match( '/\A[a-f0-9]{32}\z/', $raw['upload_ini']['token'] ) ) {
 			require_once __DIR__ . '/class-uploadini.php';
 			if ( UploadIni::valid_name( $raw['upload_ini']['name'] ) ) {
-				$normalized['upload_ini'] = array( 'name' => $raw['upload_ini']['name'], 'token' => $raw['upload_ini']['token'] );
+				$normalized['upload_ini'] = array(
+					'name'  => $raw['upload_ini']['name'],
+					'token' => $raw['upload_ini']['token'],
+				);
 				if ( isset( $raw['upload_ini']['due'] ) && is_int( $raw['upload_ini']['due'] ) ) {
 					$normalized['upload_ini']['due'] = $raw['upload_ini']['due'];
 				}
@@ -287,7 +290,7 @@ final class Policy {
 	 * @return string
 	 */
 	public static function revision( array $state ): string {
-        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing exact revision digest used by the autosave concurrency contract.
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing exact revision digest used by the autosave concurrency contract.
 		return hash( 'sha256', serialize( $state ) );}
 	/**
 	 * Valid.
@@ -519,7 +522,7 @@ final class Policy {
 		$held     = false;
 		try {
 			// Fixed SQL, prepared lock name scoped to this site.
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped nonblocking advisory lock; cached results would not acquire the lock.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped nonblocking advisory lock; cached results would not acquire the lock.
 			$held = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s,0)', $name ) ) === '1';
 			if ( ! $held ) {
 				return null;
@@ -529,7 +532,7 @@ final class Policy {
 			return null;} finally {
 			try {
 				if ( $held ) {
-                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the advisory lock on this same connection, never from cache.
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the advisory lock on this same connection, never from cache.
 					$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
 				}
 			} finally {
@@ -549,7 +552,7 @@ final class Policy {
 		if ( ! in_array( $key, array( self::OPTION, self::ATTEMPTS ), true ) ) {
 			return null;
 		}
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh exact single-row read of one of two allowlisted plugin-owned options under the advisory lock; cached values caused stale autosave confirmation.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh exact single-row read of one of two allowlisted plugin-owned options under the advisory lock; cached values caused stale autosave confirmation.
 		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s LIMIT 1", $key ) );
 		if ( '' !== $wpdb->last_error ) {
 			return null;
@@ -563,7 +566,7 @@ final class Policy {
 			return null;
 		}
 		try {
-            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
 			$value = @unserialize(
 				$raw,
 				array(
@@ -574,7 +577,7 @@ final class Policy {
 			if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {
 				return null;
 			}
-            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the exact canonical WordPress array representation; reject trailing or duplicate entries.
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the exact canonical WordPress array representation; reject trailing or duplicate entries.
 			return serialize( $value ) === $raw ? $value : null;
 		} catch ( \Throwable $error ) {
 			return null;

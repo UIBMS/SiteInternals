@@ -20,6 +20,9 @@ require_once __DIR__ . '/class-coreaccess.php';
  * Core audit class.
  */
 final class CoreAudit implements Check {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	const CATEGORIES = array(
 		'core.audit_version',
@@ -136,8 +139,8 @@ final class CoreAudit implements Check {
 	 * @return Finding
 	 */
 	private function result( array $e, string $code = 'core_audit_observed', string $status = 'information', string $confidence = 'limited' ): Finding {
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category, not user-facing prose.
-		return new Finding( $this->id, $status, $code, 'wordpress', 'site', $confidence, $e ); }
+
+		return new Finding( $this->id, $status, $code, self::CORE_SLUG, 'site', $confidence, $e ); }
 	/**
 	 * Blocked.
 	 *
@@ -516,9 +519,9 @@ final class CoreAudit implements Check {
 				$attention = isset( $e['maintenance_age_seconds'] ) && $e['maintenance_age_seconds'] > 600;
 				return $this->result( $e, $attention ? 'core_audit_maintenance_attention' : 'core_audit_maintenance_observed', $attention ? 'warning' : 'information' );
 			case 'core.audit_urls':
-				$home = self::address( home_url( '/' ) );
-				$site = self::address( site_url( '/' ) );
-				$e    = array(
+				$home            = self::address( home_url( '/' ) );
+				$site            = self::address( site_url( '/' ) );
+				$e               = array(
 					'home_url_valid'          => null !== $home,
 					'site_url_valid'          => null !== $site,
 					'admin_request_ssl'       => is_ssl(),
@@ -533,8 +536,8 @@ final class CoreAudit implements Check {
 				}
 				if ( null !== $home && null !== $site ) {
 					$e['runtime_urls_https'] = 'https' === strtolower( $home['scheme'] ) && 'https' === strtolower( $site['scheme'] );
-					$e['same_url_host']   = strcasecmp( $home['host'], $site['host'] ) === 0;
-					$e['same_url_scheme'] = strcasecmp( $home['scheme'], $site['scheme'] ) === 0; }
+					$e['same_url_host']      = strcasecmp( $home['host'], $site['host'] ) === 0;
+					$e['same_url_scheme']    = strcasecmp( $home['scheme'], $site['scheme'] ) === 0; }
 				$rules = get_option( 'rewrite_rules', null );
 				if ( is_array( $rules ) ) {
 					$e['rewrite_rule_count'] = count( $rules );
@@ -555,7 +558,7 @@ final class CoreAudit implements Check {
 				}
 				// Active assignments only. A published, unprotected page is a
 				// configuration observation, not proof of public reachability.
-				$page_attention  = $e['front_page_static'] && ( empty( $e['front_page_public'] ) || ( ! empty( $e['posts_page_assigned'] ) && empty( $e['posts_page_public'] ) ) );
+				$page_attention = $e['front_page_static'] && ( empty( $e['front_page_public'] ) || ( ! empty( $e['posts_page_assigned'] ) && empty( $e['posts_page_public'] ) ) );
 				// Preserve the 16-field limit when both static pages have full evidence.
 				if ( count( $e ) > 16 ) {
 					unset( $e['rewrite_rule_count'] );

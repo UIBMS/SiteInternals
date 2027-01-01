@@ -28,6 +28,9 @@ require_once dirname( __DIR__ ) . '/Security/class-serverrules.php';
 /** Live installed-plugin metadata and explicit native maintenance only.
  * Plugin Inspector is an explicit isolated static inspection, never a maintenance action. */
 final class PluginManagement {
+	/** Stable machine identifier. */
+	private const DIRECTORY_ID_PATTERN = '~\A(?:https?://)?(?:wordpress\.org|w\.org)/plugins/([a-z0-9-]+)/?\z~D';
+
 
 	/**
 	 * Url.
@@ -177,8 +180,8 @@ final class PluginManagement {
 	private static function directory( array $data, array $record ): string {
 		// Do not infer a directory identity simply from a local folder name.
 		$id = $record['id'] ?? '';
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Literal official wordpress.org URL pattern; this is protocol matching, not prose.
-		if ( is_string( $id ) && preg_match( '~\A(?:https?://)?(?:wordpress\.org|w\.org)/plugins/([a-z0-9-]+)/?\z~D', $id, $match ) ) {
+
+		if ( is_string( $id ) && preg_match( self::DIRECTORY_ID_PATTERN, $id, $match ) ) {
 			return $match[1];
 		}
 		$header = $data['PluginURI'] ?? '';
@@ -274,7 +277,7 @@ final class PluginManagement {
 		}
 		$success = 'saved' === $result || 'requested' === $result || 'cached' === $result;
 		?>
-		<small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-' . $row ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo esc_attr( 'saved' === $result ? 'success' : ( $success ? 'neutral' : 'warning' ) ); ?>" 
+		<small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-' . $row ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo esc_attr( 'saved' === $result ? 'success' : ( $success ? 'neutral' : 'warning' ) ); ?>"
 		<?php
 		if ( $success ) :
 			?>
@@ -318,7 +321,7 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ); ?><
 			'unconfirmed'               => __( 'The save could not be confirmed. Reload before retrying.', 'site-internals' ),
 		);
 		?>
-		<small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-custom_path' ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo 'saved' === $result ? 'success' : 'warning'; ?>" 
+		<small id="wpi-plugin-feedback-<?php echo esc_attr( $key . '-custom_path' ); ?>" class="wpi-plugin-feedback" role="status" data-tone="<?php echo 'saved' === $result ? 'success' : 'warning'; ?>"
 		<?php
 		if ( 'saved' === $result ) :
 			?>
@@ -453,10 +456,12 @@ data-wpi-success<?php endif; ?>><?php echo esc_html( $messages[ $result ] ?? __(
 		echo '<small' . ( null === $avg_score ? ' hidden' : '' ) . '>/100</small>';
 		echo "</strong></div>\n";
 		?>
-				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Flagged plugins', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( $advisory_count ? (string) $vuln_plugins : '—' ); ?></strong><small><?php
+				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Flagged plugins', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $vuln_plugins > 0 ? 'data-tone="danger"' : ''; ?>><?php echo esc_html( $advisory_count ? (string) $vuln_plugins : '—' ); ?></strong><small>
+				<?php
 					/* translators: %d is the number of matching plugin reports. */
 					echo esc_html( $advisory_count ? sprintf( __( '%d saved reports', 'site-internals' ), $advisory_count ) : __( 'Not verified', 'site-internals' ) );
-				?></small></div>
+				?>
+				</small></div>
 				<div class="wpi-p-kpi"><p class="wpi-p-kpi-label"><?php esc_html_e( 'Updates', 'site-internals' ); ?></p><strong class="wpi-p-kpi-value" <?php echo $update_offers > 0 ? 'data-tone="warning"' : ''; ?>><?php echo esc_html( (string) $update_offers ); ?></strong></div>
 			</div>
 			<?php if ( ! $single ) : ?>

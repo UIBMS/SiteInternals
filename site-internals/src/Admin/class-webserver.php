@@ -21,6 +21,11 @@ require_once __DIR__ . '/class-infrastructurediscovery.php';
 
 /** Assemble the views once per authorized request. */
 final class WebServer {
+	/**
+	 * Check whether this server family supports a local status sample.
+	 *
+	 * @param string $family Detected server family.
+	 */
 	private static function can_sample( string $family ): bool {
 		return ! in_array( $family, array( 'unknown', 'mixed', 'iis' ), true ) || defined( 'UIBMS_WS_STATUS_FILE' );
 	}
@@ -29,12 +34,12 @@ final class WebServer {
 	public static function availability(): array {
 		require_once dirname( __DIR__ ) . '/Diagnostics/class-webserver.php';
 		list( $family, $data ) = Collector::snapshot( false, true );
-		$out = array();
+		$out                   = array();
 		foreach ( self::catalogue( $family, $data ) as $id => $view ) {
 			if ( $id ) {
-				list( $shown ) = self::partition( array_merge( ...array_column( $view[2], 1 ) ) );
-				$manual = in_array( $id, array( 3, 4 ), true ) && self::can_sample( $family );
-				$skipped = $manual || has_filter( 'uibms_site_internals_web_server_snapshot' );
+				list( $shown )       = self::partition( array_merge( ...array_column( $view[2], 1 ) ) );
+				$manual              = in_array( $id, array( 3, 4 ), true ) && self::can_sample( $family );
+				$skipped             = $manual || has_filter( 'uibms_site_internals_web_server_snapshot' );
 				$out[ 'web-' . $id ] = $shown ? true : ( $skipped ? null : false );
 			}
 		}
@@ -631,9 +636,9 @@ final class WebServer {
 		$states  = InfrastructureDiscovery::profile();
 		$omitted = array();
 		$empty   = array();
-		$views = self::catalogue( $family, $data );
-		$icons = array( 2, 1, 3, 4, 5, 0, 6 );
-		$hints = array( null, 'unknown' === $family ? null : \UIBMS\WPInternals\Support\ServerDetection::label(), $data['SSL_PROTOCOL'] ?? null, isset( $data['rate'] ) ? $data['rate'] . ' req/s' : null, $data['busy_share'] ?? null, $data['error_rate'] ?? null, $data['hit_ratio'] ?? null );
+		$views   = self::catalogue( $family, $data );
+		$icons   = array( 2, 1, 3, 4, 5, 0, 6 );
+		$hints   = array( null, 'unknown' === $family ? null : \UIBMS\WPInternals\Support\ServerDetection::label(), $data['SSL_PROTOCOL'] ?? null, isset( $data['rate'] ) ? $data['rate'] . ' req/s' : null, $data['busy_share'] ?? null, $data['error_rate'] ?? null, $data['hit_ratio'] ?? null );
 		foreach ( array_slice( $views, 1, null, true ) as $id => $view ) {
 			$flat          = array_merge( ...array_column( $view[2], 1 ) );
 			$views[0][2][] = array( $view[0], $flat, $id );
@@ -641,7 +646,7 @@ final class WebServer {
 		foreach ( $views as $id => $view ) {
 			$flat          = array_merge( ...array_column( $view[2], 1 ) );
 			list( $shown ) = self::partition( $flat );
-			$empty[ $id ] = $id && 6 !== $id && ! $shown;
+			$empty[ $id ]  = $id && 6 !== $id && ! $shown;
 			if ( $empty[ $id ] && 'unavailable' === ( $states[ 'web-' . $id ] ?? '' ) ) {
 				$omitted[ $id ] = true;
 			}

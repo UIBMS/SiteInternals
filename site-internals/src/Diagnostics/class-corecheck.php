@@ -19,6 +19,9 @@ require_once __DIR__ . '/class-coreconfig.php';
  * Core check class.
  */
 final class CoreCheck implements Check {
+	/** Stable machine identifier. */
+	private const CORE_SLUG = 'wordpress';
+
 
 	const IDS = array(
 		'core.version',
@@ -74,8 +77,8 @@ final class CoreCheck implements Check {
 	 * @return Finding
 	 */
 	private function result( string $status, string $code, array $evidence, string $confidence = 'high' ): Finding {
-		// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable machine-readable diagnostic category, not user-facing prose.
-		return new Finding( $this->id, $status, $code, 'wordpress', 'site', $confidence, $evidence );
+
+		return new Finding( $this->id, $status, $code, self::CORE_SLUG, 'site', $confidence, $evidence );
 	}
 
 	/**

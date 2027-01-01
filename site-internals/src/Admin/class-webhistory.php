@@ -35,7 +35,7 @@ final class WebHistory {
 				$labels['fpm_active'] = __( 'Active PHP-FPM workers · pool', 'site-internals' );
 				$labels['fpm_queue']  = __( 'PHP-FPM queue · pool', 'site-internals' );
 			}
-			$labels['op_hits']    = __( 'OPcache hits % · PHP instance', 'site-internals' );
+			$labels['op_hits'] = __( 'OPcache hits % · PHP instance', 'site-internals' );
 		}
 		if ( ModuleAccess::allows( 'view', 'database' ) ) {
 			$labels['db_ms']   = __( 'Database ping ms · connection', 'site-internals' );
@@ -78,12 +78,12 @@ final class WebHistory {
 		if ( isset( $labels['op_hits'] ) ) {
 			try {
 				require_once dirname( __DIR__ ) . '/Diagnostics/class-phpperformance.php';
-				$php                  = PhpPerformance::collect( false );
+				$php = PhpPerformance::collect( false );
 				if ( isset( $labels['fpm_active'] ) ) {
 					$values['fpm_active'] = $php['active'] ?? null;
 					$values['fpm_queue']  = $php['queue'] ?? null;
 				}
-				$values['op_hits']    = $php['op_hits'] ?? null;
+				$values['op_hits'] = $php['op_hits'] ?? null;
 			} catch ( \Throwable $exception ) {
 				unset( $values['fpm_active'], $values['fpm_queue'], $values['op_hits'] );
 			}

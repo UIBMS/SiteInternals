@@ -17,7 +17,7 @@ $takeaways = array(
 	'health.loopback_requests'    => __( 'Your site can reach itself', 'site-internals' ),
 	'health.dotorg_communication' => __( 'The request completed without a connection error', 'site-internals' ),
 );
-$issues = array(
+$issues    = array(
 	'health.scheduled_events'     => __( 'A scheduled event is late or was missed', 'site-internals' ),
 	'health.ssl_support'          => __( 'HTTPS support could not be confirmed', 'site-internals' ),
 	'health.rest_availability'    => __( 'WordPress reported a REST API problem', 'site-internals' ),
@@ -40,26 +40,29 @@ $issues = array(
 	<?php endif; ?>
 	<?php
 	foreach ( $ordered as $finding ) :
-		$id        = $finding['check_id'];
+		$check_id  = $finding['check_id'];
 		$rows      = DiagnosticPresentation::rows( $finding );
-		$available = array_filter( $rows, static function ( $row ) {
-			return $row[3];
-		} );
+		$available = array_filter(
+			$rows,
+			static function ( $row ) {
+				return $row[3];
+			}
+		);
 		$missing   = count( $rows ) - count( $available );
 		$summary   = self::explanation( $finding );
-		$short     = 'health_native_good' === $finding['code'] && isset( $takeaways[ $id ] ) ? $takeaways[ $id ] : $summary;
+		$short     = 'health_native_good' === $finding['code'] && isset( $takeaways[ $check_id ] ) ? $takeaways[ $check_id ] : $summary;
 		if ( in_array( $finding['code'], array( 'health_native_recommended', 'health_native_critical' ), true ) ) {
-			$short = $issues[ $id ] ?? $summary;
+			$short = $issues[ $check_id ] ?? $summary;
 		} elseif ( 'health_same_origin_required' === $finding['code'] ) {
 			$short = __( 'Requires HTTPS on the same origin', 'site-internals' );
 		} elseif ( 'health_native_unknown' === $finding['code'] ) {
 			$short = __( 'The result could not be verified', 'site-internals' );
 		}
-		if ( 'health.dotorg_communication' === $id && 'health_native_good' === $finding['code'] ) {
+		if ( 'health.dotorg_communication' === $check_id && 'health_native_good' === $finding['code'] ) {
 			$summary = __( 'WordPress.org responded without a connection error. WordPress rates this request as Good. Site Internals shows Information because this check cannot confirm that every update service works.', 'site-internals' );
 		}
 		?>
-		<details class="panel sh-check" id="sh-<?php echo esc_attr( str_replace( '.', '-', $id ) ); ?>" data-check="<?php echo esc_attr( $id ); ?>" data-status="<?php echo esc_attr( $finding['status'] ); ?>">
+		<details class="panel sh-check" id="sh-<?php echo esc_attr( str_replace( '.', '-', $check_id ) ); ?>" data-check="<?php echo esc_attr( $check_id ); ?>" data-status="<?php echo esc_attr( $finding['status'] ); ?>">
 			<summary>
 				<span class="sh-dot" aria-hidden="true"></span>
 				<strong><?php echo esc_html( self::title( $finding ) ); ?></strong>
@@ -80,7 +83,7 @@ $issues = array(
 					<p><?php esc_html_e( 'No measurements available for this result.', 'site-internals' ); ?></p>
 				<?php endif; ?>
 				<div class="sh-measures">
-					<?php foreach ( DiagnosticPresentation::groups( $id, $rows ) as $group_data ) : ?>
+					<?php foreach ( DiagnosticPresentation::groups( $check_id, $rows ) as $group_data ) : ?>
 						<section>
 							<h4><?php echo esc_html( $group_data['title'] ); ?></h4>
 							<dl>

@@ -404,7 +404,7 @@ final class ServerRules {
 			return $entry && self::plugin_source( $entry['file'], get_plugins() ) && Policy::plugin_path_eligible( $folder, $entry['path'], $state );
 		}
 		if ( 'uploads' === $id || 'upload_execution' === $id ) {
-			$u = wp_upload_dir( null, false );
+			$u   = wp_upload_dir( null, false );
 			$dir = ContentLayout::directory() . '/uploads';
 			if ( ! empty( $u['error'] ) || ! is_string( $u['baseurl'] ?? null ) || ! is_string( $u['basedir'] ?? null )
 				|| rtrim( $u['baseurl'], '/' ) !== $base . '/' . Policy::source( 'uploads' )
@@ -630,8 +630,8 @@ final class ServerRules {
 		return array(
 			'guard' => wp_remote_retrieve_header( $r, 'x-site-internals-guard' ),
 			'code'  => (int) wp_remote_retrieve_response_code( $r ),
-			'body' => wp_remote_retrieve_body( $r ),
-			'type' => strtolower( (string) wp_remote_retrieve_header( $r, 'content-type' ) ),
+			'body'  => wp_remote_retrieve_body( $r ),
+			'type'  => strtolower( (string) wp_remote_retrieve_header( $r, 'content-type' ) ),
 		);
 	}
 	/**
@@ -761,7 +761,7 @@ final class ServerRules {
 		$failure  = 'upload_network';
 		$deadline = microtime( true ) + 12;
 		$root     = realpath( ABSPATH ) . '/';
-		$waits = array( 0, 700000, 1400000, 2400000 );
+		$waits    = array( 0, 700000, 1400000, 2400000 );
 		// A fresh child proves the handler. Recheck the root only after every
 		// worker has had a full cache lifetime, without sleeping in an admin POST.
 		if ( $ini && (int) ini_get( 'user_ini.cache_ttl' ) > 0 ) {
@@ -814,7 +814,11 @@ final class ServerRules {
 		return $failure;
 	}
 
-	/** Confirm both the PHP guard and normal static delivery without a signed preview. */
+	/**
+	 * Confirm both the PHP guard and normal static delivery without a signed preview.
+	 *
+	 * @param array $state Current security policy.
+	 */
 	public static function confirm_upload_ini( array $state ): bool {
 		if ( ! self::standard( 'upload_execution', $state ) || ! Policy::root_layout() || ! Policy::https() ) {
 			return false;
@@ -1064,8 +1068,8 @@ final class ServerRules {
 	/**
 	 * Verify the same resources as the file writer before publishing a route.
 	 *
-	 * @param string $id   Rule or plugin.
-	 * @param array  $next Candidate state.
+	 * @param string   $id   Rule or plugin.
+	 * @param array    $next Candidate state.
 	 * @param int|null $owner Filesystem owner if independent permission checks pass.
 	 * @return string
 	 */
@@ -1101,8 +1105,8 @@ final class ServerRules {
 				// Prove access changes with no signed WordPress preview. The exact
 				// disposable backup must be public, denied, then public again.
 				self::$preview = '';
-				$file = realpath( ABSPATH ) . '/' . explode( '?', $plan['test'] )[0];
-				$stat = @lstat( $file );
+				$file          = realpath( ABSPATH ) . '/' . explode( '?', $plan['test'] )[0];
+				$stat          = @lstat( $file );
 				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
 					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
 					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )
@@ -1354,6 +1358,9 @@ final class ServerRules {
 		return true;
 	}
 
+	/**
+	 * Remove the temporary verification marker.
+	 */
 	private static function remove_marker(): bool {
 		// Lifecycle can be CLI/non-HTTPS. Remove only the uniquely marked
 		// section, leaving WordPress and other writers' bytes untouched.

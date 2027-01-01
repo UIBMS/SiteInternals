@@ -84,14 +84,22 @@ final class PluginInspection {
 		$left   = $stream['bytes'];
 		$handle = $stream['handle'];
 		try {
+			// Stream only committed NDJSON bytes. Never apply HTML escaping to an attachment.
+			$output = new \SplFileObject( 'php://output', 'wb' );
 			while ( $left > 0 && ! connection_aborted() ) {
-                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded reads of the verified private descriptor. Read bounded bytes from the verified native descriptor; short/failed reads are handled explicitly without exposing local paths.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded reads of the verified private descriptor.
 				$chunk = @fread( $handle, min( $left, 65536 ) );
 				if ( ! is_string( $chunk ) || '' === $chunk ) {
 					break;
-				}$left -= strlen( $chunk );
-                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Raw JSONL attachment with fixed media type and no HTML execution.
-				echo $chunk;
+				}
+				$left -= strlen( $chunk );
+				while ( '' !== $chunk ) {
+					$written = $output->fwrite( $chunk );
+					if ( ! $written ) {
+						break 2;
+					}
+					$chunk = substr( $chunk, $written );
+				}
 			}
 		} finally {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the verified stream.

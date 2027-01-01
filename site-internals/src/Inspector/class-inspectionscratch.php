@@ -15,6 +15,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class InspectionScratch {
 
 	/**
+	 * Preserve the server path exactly after WordPress request slashing.
+	 * An invalid root must never silently remove the storage exclusion.
+	 *
+	 * @param array $server Server environment.
+	 * @throws \RuntimeException For malformed path metadata.
+	 */
+	public static function document_root( array $server ): string {
+		if ( ! isset( $server['DOCUMENT_ROOT'] ) || '' === $server['DOCUMENT_ROOT'] ) {
+			return '';
+		}
+		$raw = $server['DOCUMENT_ROOT'];
+		if ( ! is_string( $raw ) || strlen( $raw ) > 16384 ) {
+			throw new \RuntimeException( 'Invalid document root' );
+		}
+		$path = wp_unslash( $raw );
+		if ( ! is_string( $path ) || '' === $path || preg_match( '/[\x00-\x1F\x7F]/', $path ) || false !== strpos( $path, '://' ) ) {
+			throw new \RuntimeException( 'Invalid document root' );
+		}
+		return $path;
+	}
+
+	/**
 	 * Canonical.
 	 *
 	 * @param string $path Path.
@@ -41,8 +63,7 @@ final class InspectionScratch {
 		}
 		$temp = rtrim( self::canonical( $temp ), '/' );
 		// The server path must retain its exact bytes. Resolve and validate it, rather than altering a filesystem path with text sanitization.
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server-provided path, unslashed and validated by realpath below.
-		$document_root = isset( $_SERVER['DOCUMENT_ROOT'] ) && is_string( $_SERVER['DOCUMENT_ROOT'] ) ? wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) : '';
+		$document_root = self::document_root( $_SERVER );
 		foreach ( array( ABSPATH, $document_root ) as $web ) {
 			if ( '' === $web ) {
 				continue;
