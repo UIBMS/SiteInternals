@@ -208,42 +208,45 @@ final class CoreFunctionCheck implements Check {
 		$error    = false;
 		$external = (bool) wp_using_ext_object_cache();
 		try {
-			$added = wp_cache_add( $key, $value, $group, 60 ) === true;
+			// Request a five-minute fallback in case the backend or request fails before cleanup.
+			$added = true === wp_cache_add( $key, $value, $group, 5 * MINUTE_IN_SECONDS );
 			if ( $added ) {
 				$found   = false;
 				$got     = wp_cache_get( $key, $group, false, $found );
 				$read    = true;
 				$matched = true === $found && $got === $value;
 			}
-		} catch ( \Throwable $e ) {
-			$error = true;} finally {
+		} catch ( \Throwable $exception ) {
+			$error = true;
+		} finally {
 			// Never delete a key unless this request confirmed ownership by add().
 			if ( $added ) {
 				try {
-					$deleted = wp_cache_delete( $key, $group ) === true;
+					$deleted = true === wp_cache_delete( $key, $group );
 					$found   = false;
 					wp_cache_get( $key, $group, false, $found );
 					$clean = $deleted && false === $found;
-				} catch ( \Throwable $e ) {
-					$clean = false;}
+				} catch ( \Throwable $exception ) {
+					$clean = false;
+				}
 			}
-			}
-			$e = array(
-				'external_cache' => $external,
-				'add_confirmed'  => $added,
-				'read_observed'  => $read,
-				'matched'        => $matched,
-			);
-			if ( $added ) {
-				$e['cleanup_verified'] = $clean;
-			}
-			if ( $added && ! $clean ) {
-				return $this->result( 'warning', 'function_test_cleanup_unverified', $e, $start );
-			}
-			if ( ! $added || $error || ! $read ) {
-				return $this->result( 'not_verified', 'function_test_cache_unverified', $e, $start );
-			}
-			return $this->result( $matched ? 'healthy' : 'warning', $matched ? 'function_test_observed' : 'function_test_mismatch', $e, $start );
+		}
+		$evidence = array(
+			'external_cache' => $external,
+			'add_confirmed'  => $added,
+			'read_observed'  => $read,
+			'matched'        => $matched,
+		);
+		if ( $added ) {
+			$evidence['cleanup_verified'] = $clean;
+		}
+		if ( $added && ! $clean ) {
+			return $this->result( 'warning', 'function_test_cleanup_unverified', $evidence, $start );
+		}
+		if ( ! $added || $error || ! $read ) {
+			return $this->result( 'not_verified', 'function_test_cache_unverified', $evidence, $start );
+		}
+		return $this->result( $matched ? 'healthy' : 'warning', $matched ? 'function_test_observed' : 'function_test_mismatch', $evidence, $start );
 	}
 	/**
 	 * Media.

@@ -160,9 +160,12 @@ final class InspectionScratch {
 			if ( ! $create || ! $write || is_link( $path ) ) {
 				throw new \RuntimeException( 'Missing private file' );
 			}
-			$old = umask( 0077 );try {
-				$handle = LocalStreams::open( $path, 'x+b' );} finally {
-				umask( $old );}
+			$old = umask( 0077 );
+			try {
+				$handle = LocalStreams::open( $path, 'x+b' );
+			} finally {
+				umask( $old );
+			}
 		} else {
 			if ( $exclusive ) {
 				throw new \RuntimeException( 'Private file already exists' );
@@ -176,10 +179,14 @@ final class InspectionScratch {
 		if ( ! is_resource( $handle ) ) {
 			throw new \RuntimeException( 'Private file unavailable' );
 		}
-		$actual = fstat( $handle );
+		$actual = NativeProbe::attempt( static fn() => fstat( $handle ) );
 		clearstatcache( true, $path );
 		$current = NativeProbe::attempt( static fn() => lstat( $path ) );
-		if ( ! $actual || ! $current || ( $current['mode'] & 0170000 ) !== 0100000 || 1 !== $current['nlink'] || ( DIRECTORY_SEPARATOR !== '\\' && ( $current['mode'] & 0077 ) !== 0 ) ||
+		// A replacement between the first path check and open can otherwise
+		// match both the descriptor and the final path check.
+		if ( ! $actual || ! $current ||
+			( false !== $stat && ( $stat['dev'] !== $actual['dev'] || $stat['ino'] !== $actual['ino'] ) ) ||
+			( $current['mode'] & 0170000 ) !== 0100000 || 1 !== $current['nlink'] || ( DIRECTORY_SEPARATOR !== '\\' && ( $current['mode'] & 0077 ) !== 0 ) ||
 			$actual['dev'] !== $current['dev'] || $actual['ino'] !== $current['ino'] || is_link( $path ) ) {
 			LocalStreams::close( $handle );
 			throw new \RuntimeException( 'Private file changed' );

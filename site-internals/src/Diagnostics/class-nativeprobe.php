@@ -50,12 +50,16 @@ final class NativeProbe {
 		if ( ! self::available() ) {
 			return false;
 		}
-		set_error_handler(
-			static function () {
+		// Native streams and older PHP decoders can report failures as notices.
+		// Do not retain the operation, exception, host paths or connection details.
+		static $handler = null;
+		if ( null === $handler ) {
+			$handler = static function () {
 				return true;
-			},
-			E_WARNING | E_NOTICE
-		);
+			};
+		}
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Prevent credential and path disclosure for one synchronous native operation. No logging or debug output. Restore the caller's handler in finally.
+		set_error_handler( $handler, E_WARNING | E_NOTICE );
 		try {
 			return $operation();
 		} catch ( \Throwable $exception ) {

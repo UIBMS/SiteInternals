@@ -571,47 +571,6 @@ final class Frontend {
 	}
 
 	/**
-	 * Normalize HTML node names for asset and ancestry checks.
-	 *
-	 * @param \DOMNode $node Current node.
-	 */
-	private static function node_name( \DOMNode $node ): string {
-		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHP DOM API property.
-		return strtolower( $node->nodeName );
-	}
-
-	/**
-	 * Walk only as far as the placement or depth calculation needs.
-	 *
-	 * @param \DOMNode $node Starting node.
-	 */
-	private static function ancestors( \DOMNode $node ): \Generator {
-		while ( true ) {
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHP DOM API property.
-			$node = $node->parentNode;
-			if ( ! $node instanceof \DOMNode ) {
-				return;
-			}
-			yield self::node_name( $node );
-		}
-	}
-
-	/**
-	 * Determine whether a DOM node resides inside <head>.
-	 *
-	 * @param \DOMNode $node Node.
-	 * @return string
-	 */
-	private static function placement( \DOMNode $node ): string {
-		foreach ( self::ancestors( $node ) as $name ) {
-			if ( 'head' === $name || 'body' === $name ) {
-				return $name;
-			}
-		}
-		return 'body';
-	}
-
-	/**
 	 * Read the effective asset URL (including cache-plugin delayed data-* attributes).
 	 *
 	 * @param \DOMElement $node DOM element.
@@ -678,20 +637,14 @@ final class Frontend {
 		// Sample bounded depth calculation safely on large pages.
 		$step = $count > 2000 ? (int) ceil( $count / 2000 ) : 1;
 		for ( $i = 0; $i < $count; $i += $step ) {
-			$el  = $elements->item( $i );
-			$dep = 0;
+			$el = $elements->item( $i );
 			if ( ! $el ) {
 				continue;
 			}
-			foreach ( self::ancestors( $el ) as $name ) {
-				if ( 'html' === $name ) {
-					break;
-				}
-				++$dep;
-				if ( $dep > 200 ) {
-					break;
-				}
-			}
+			// Keep the original depth scale. The root counts its document parent,
+			// descendants exclude the HTML root, and samples stop at depth 201.
+			$parents = (int) $xpath->evaluate( 'count(ancestor::*)', $el );
+			$dep     = 0 === $parents ? 1 : min( 201, $parents - 1 );
 			if ( $dep > $max_dep ) {
 				$max_dep = $dep;
 			}
@@ -871,12 +824,13 @@ final class Frontend {
 			if ( ! $node instanceof \DOMElement || count( $rows ) >= self::ROW_LIMIT ) {
 				break;
 			}
-			$tag       = self::node_name( $node );
+			$tag       = strtolower( $xpath->evaluate( 'name()', $node ) );
 			$type_attr = strtolower( trim( $node->getAttribute( 'type' ) ) );
 			$eff       = self::effective_url( $node, $tag );
 			$raw       = $eff['url'];
 			$delayed   = $eff['delayed'];
-			$placement = self::placement( $node );
+			$container = $xpath->evaluate( 'name(ancestor::*[self::head or self::body][1])', $node );
+			$placement = 'head' === $container ? 'head' : 'body';
 			$mode      = array();
 
 			foreach ( array( 'async', 'defer', 'nomodule' ) as $flag ) {
@@ -907,8 +861,7 @@ final class Frontend {
 			$handle = preg_match( '/\A[A-Za-z0-9_.-]{1,100}\z/D', $id ) ? $id : '';
 
 			if ( ( 'script' === $tag && '' === $raw ) || 'style' === $tag ) {
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property is defined by the PHP DOM API, not by Site Internals.
-				$text         = $node->textContent;
+				$text         = $xpath->evaluate( 'string(.)', $node );
 				$size         = strlen( $text );
 				$gz           = self::gzip_size( $text );
 				$inline      += $size;

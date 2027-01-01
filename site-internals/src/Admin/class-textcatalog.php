@@ -277,8 +277,8 @@ final class TextCatalog {
 				return __( 'Adds asynchronous networking and concurrency facilities for PHP applications.', 'site-internals' );
 			case 'Adds interactive command-line editing and history support for compatible CLI applications.':
 				return __( 'Adds interactive command-line editing and history support for compatible CLI applications.', 'site-internals' );
-			case 'Adds one synthetic key with a requested 60-second expiry, reads and removes only that key. Same-request evidence does not establish cross-request persistence.':
-				return __( 'Adds one synthetic key with a requested 60-second expiry, reads and removes only that key. Same-request evidence does not establish cross-request persistence.', 'site-internals' );
+			case 'Requests a five-minute expiry for one test key, then reads and immediately deletes that key. This checks only the current request.':
+				return __( 'Requests a five-minute expiry for one test key, then reads and immediately deletes that key. This checks only the current request.', 'site-internals' );
 			case 'Administration':
 				return __( 'Administration', 'site-internals' );
 			case 'Administration directory present':
@@ -574,8 +574,8 @@ final class TextCatalog {
 				return __( 'CPU, memory, swap', 'site-internals' );
 			case 'Cache':
 				return __( 'Cache', 'site-internals' );
-			case 'Cache add or read was not confirmed. If add was uncertain, cleanup cannot be confirmed; a 60-second expiry was requested. No existing application key was overwritten or deleted.':
-				return __( 'Cache add or read was not confirmed. If add was uncertain, cleanup cannot be confirmed; a 60-second expiry was requested. No existing application key was overwritten or deleted.', 'site-internals' );
+			case 'The cache could not confirm the write or read. If the write was uncertain, the test left the key to expire. Existing application keys were preserved.':
+				return __( 'The cache could not confirm the write or read. If the write was uncertain, the test left the key to expire. Existing application keys were preserved.', 'site-internals' );
 			case 'Cache efficiency':
 				return __( 'Cache efficiency', 'site-internals' );
 			case 'Cache full':
