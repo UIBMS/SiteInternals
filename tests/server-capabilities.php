@@ -4,7 +4,7 @@
  * Run with php tests/server-capabilities.php in a fresh CLI process.
  */
 
-namespace UIBMS\WPInternals\Security {
+namespace UIBMS\WPInternals\Diagnostics {
 	function unlink( $path ) {
 		if ( 'cleanup' === $GLOBALS['scenario'] && '.php' === substr( $path, -4 ) ) {
 			return false;
@@ -44,6 +44,7 @@ namespace {
 	};
 	$user = 1;
 	$cache = array();
+	function maybe_serialize( $value ) { return is_array( $value ) ? serialize( $value ) : $value; }
 	function get_current_user_id() { return $GLOBALS['user']; }
 	function current_user_can( $cap ) { return get_current_user_id() > 0; }
 	function wp_cache_delete( $key, $group ) { return true; }

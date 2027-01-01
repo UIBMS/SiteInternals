@@ -403,16 +403,27 @@ final class InspectionFindingFiles {
 			if ( null === $dir ) {
 				continue; // A regular file is not a legacy report directory.
 			}
+			$identity = NativeProbe::attempt( static fn() => lstat( $dir ) );
+			if ( ! $identity ) {
+				throw new InspectionReportFailure( 'storage_report_path' );
+			}
 			foreach ( array_merge( array( 'rows' ), FindingAssessment::filters() ) as $file ) {
 				$path = $dir . '/' . $file;
 				if ( ! file_exists( $path ) && ! is_link( $path ) ) {
 					continue;
 				}
-				$h = InspectionScratch::open( $path, false );
-				LocalStreams::close( $h );
-				if ( ! LocalStreams::remove( $path ) && ! self::absent( $dir, $file ) ) {
+				if ( ! InspectionScratch::discard( $path ) && ! self::absent( $dir, $file ) ) {
 					throw new InspectionReportFailure( 'storage_report_io' );
 				}
+			}
+			clearstatcache( true, $dir );
+			$current = NativeProbe::attempt( static fn() => lstat( $dir ) );
+			if ( ! $current && self::absent( $root, $name ) ) {
+				return false;
+			}
+			if ( ! $current || $current['dev'] !== $identity['dev'] || $current['ino'] !== $identity['ino']
+				|| $current['uid'] !== $identity['uid'] || InspectionScratch::directory( $dir, false ) !== $dir ) {
+				throw new InspectionReportFailure( 'storage_report_path' );
 			}
 			if ( ! LocalStreams::remove_directory( $dir ) && ! self::absent( $root, $name ) ) {
 				throw new InspectionReportFailure( 'storage_report_io' );

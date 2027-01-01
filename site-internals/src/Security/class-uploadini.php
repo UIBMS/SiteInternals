@@ -7,6 +7,7 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Diagnostics\OwnedEntry;
 use UIBMS\WPInternals\Diagnostics\LocalStreams;
 use UIBMS\WPInternals\Diagnostics\NativeProbe;
 
@@ -18,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
+require_once dirname( __DIR__ ) . '/Diagnostics/class-ownedentry.php';
 
 /** Manage the uploads guard and its delayed verification. */
 final class UploadIni {
@@ -103,20 +104,8 @@ final class UploadIni {
 		if ( ! $path || is_link( $path ) || file_exists( $path ) ) {
 			return false;
 		}
-		$handle = LocalStreams::open( $path, 'xb' );
-		if ( ! $handle ) {
-			return false;
-		}
-		$data = self::contents( $record );
-		$stat = fstat( $handle );
-		$ok   = LocalStreams::permissions( $path, 0600 ) && LocalStreams::write( $handle, $data ) === strlen( $data ) && NativeProbe::attempt( static fn() => fflush( $handle ) );
-		LocalStreams::close( $handle );
-		if ( ! $ok ) {
-			clearstatcache( true, $path );
-			$now = NativeProbe::attempt( static fn() => lstat( $path ) );
-			if ( $stat && $now && $stat['ino'] === $now['ino'] && $stat['dev'] === $now['dev'] ) {
-				LocalStreams::remove( $path );
-			}
+		$entry = OwnedEntry::create( $path, self::contents( $record ), true );
+		if ( ! $entry ) {
 			return false;
 		}
 		return self::matches( $record );

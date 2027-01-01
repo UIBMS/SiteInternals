@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.278 stable baseline** · [ACR-02 and ACR-03](handovers/ACR-0.0.278.md). Owner confirmed both websites work. Proposed next batch is the remaining ACR-04 runtime isolation work.
+
 **v0.0.277 stable baseline** · [Inspector source viewer](handovers/VIEWER-0.0.277.md). Owner confirmed both websites work.
 
 **v0.0.276 stable baseline** · [Plugin Check follow-up](handovers/PC-0.0.276.md). Owner confirmed both websites work.

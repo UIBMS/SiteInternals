@@ -7,6 +7,7 @@
 
 namespace UIBMS\WPInternals\Security;
 
+use UIBMS\WPInternals\Diagnostics\OwnedEntry;
 use UIBMS\WPInternals\Diagnostics\LocalStreams;
 use UIBMS\WPInternals\Diagnostics\NativeProbe;
 
@@ -18,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-require_once dirname( __DIR__ ) . '/Diagnostics/class-localstreams.php';
+require_once dirname( __DIR__ ) . '/Diagnostics/class-ownedentry.php';
 require_once __DIR__ . '/class-policy.php';
 require_once dirname( __DIR__ ) . '/Support/class-requestinput.php';
 use UIBMS\WPInternals\Support\RequestInput;
@@ -39,9 +40,9 @@ final class ServerRules {
 	 */
 	private static $pending = null;
 	/**
-	 * Temps.
+	 * Temporary entries created by this request.
 	 *
-	 * @var mixed
+	 * @var array<string,OwnedEntry>
 	 */
 	private static $temps = array();
 
@@ -552,41 +553,25 @@ final class ServerRules {
 		}
 		// Atomic same-directory replacement, exact original ownership and mode.
 		// Never create a persistent or web-readable backup of host configuration.
-		$mode  = fileperms( $path );
-		$owner = fileowner( $path );
-		$group = filegroup( $path );
-		if ( ! is_int( $mode ) || ! is_int( $owner ) || ! is_int( $group ) ) {
+		$original = NativeProbe::attempt( static fn() => lstat( $path ) );
+		if ( ! $original || 1 !== $original['nlink'] ) {
 			return false;
 		}
-		$temp = dirname( $path ) . '/.htaccess.wpi-' . bin2hex( random_bytes( 16 ) );
-		$fp   = LocalStreams::open( $temp, 'xb' );
-		if ( false === $fp ) {
+		$temp  = dirname( $path ) . '/.htaccess.wpi-' . bin2hex( random_bytes( 16 ) );
+		$entry = OwnedEntry::create( $temp, $after, true );
+		if ( ! $entry ) {
 			return false;
 		}
-		self::$temps[] = $temp;
-		$ok            = false;
+		self::$temps[ $temp ] = $entry;
 		try {
-			if ( ! LocalStreams::permissions( $temp, 0600 ) || fileowner( $temp ) !== $owner || filegroup( $temp ) !== $group ) {
+			if ( self::read( $path ) !== $before || ! $entry->publish( $path, $original ) ) {
 				return false;
 			}
-			if ( LocalStreams::write( $fp, $after ) !== strlen( $after ) || ! NativeProbe::attempt( static fn() => fflush( $fp ) ) ) {
-				return false;
-			}
-			if ( ! LocalStreams::close( $fp ) ) {
-				return false;
-			}
-			$fp = null;
-			if ( self::read( $path ) !== $before || ! LocalStreams::permissions( $temp, $mode & 0777 ) ) {
-				return false;
-			}
-			$ok = LocalStreams::replace( $temp, $path );
-			return $ok && self::read( $path ) === $after;
+			unset( self::$temps[ $temp ] );
+			return self::read( $path ) === $after;
 		} finally {
-			if ( is_resource( $fp ) ) {
-				LocalStreams::close( $fp );
-			}
-			if ( ! $ok && is_file( $temp ) && ! is_link( $temp ) ) {
-				LocalStreams::remove( $temp );
+			if ( isset( self::$temps[ $temp ] ) && $entry->remove() ) {
+				unset( self::$temps[ $temp ] );
 			}
 		}
 	}
@@ -638,28 +623,32 @@ final class ServerRules {
 		if ( realpath( dirname( $file ) ) !== dirname( $file ) || file_exists( $file ) || is_link( $file ) ) {
 			return false;
 		}
-		$fp = LocalStreams::open( $file, 'xb' );
-		if ( false === $fp ) {
+		$entry = OwnedEntry::create( $file, $body );
+		if ( ! $entry ) {
 			return false;
 		}
-		self::$temps[] = $file;
-		$ok            = LocalStreams::write( $fp, $body ) === strlen( $body );
-		LocalStreams::close( $fp );
-		return $ok;
+		self::$temps[ $file ] = $entry;
+		return true;
 	}
+
 	/**
-	 * Cleanup.
+	 * Remember the directory separately so child files are removed first.
+	 *
+	 * @param string $path Probe directory.
 	 */
+	private static function probe_directory( string $path ): bool {
+		$entry = OwnedEntry::directory( $path );
+		if ( ! $entry ) {
+			return false;
+		}
+		self::$temps[ $path ] = $entry;
+		return true;
+	}
+
+	/** Only remove the original entries, in reverse creation order. */
 	private static function cleanup(): void {
-		foreach ( array_reverse( self::$temps ) as $p ) {
-			if ( is_link( $p ) ) {
-				continue;
-			}
-			if ( is_file( $p ) ) {
-				LocalStreams::remove( $p );
-			} elseif ( is_dir( $p ) ) {
-				LocalStreams::remove_directory( $p );
-			}
+		foreach ( array_reverse( self::$temps ) as $entry ) {
+			$entry->remove();
 		}
 		self::$temps = array();
 	}
@@ -729,8 +718,7 @@ final class ServerRules {
 			if ( in_array( ServerDetection::current(), array( 'nginx', 'litespeed', 'openlitespeed' ), true ) && UploadIni::stage() ) {
 				$dir  = Policy::source( 'uploads' ) . '/wpi-probe-' . bin2hex( random_bytes( 12 ) );
 				$path = realpath( ABSPATH ) . '/' . $dir;
-				if ( LocalStreams::create_directory( $path, 0755 ) ) {
-					self::$temps[] = $path;
+				if ( self::probe_directory( $path ) ) {
 					$child         = $dir . '/' . bin2hex( random_bytes( 12 ) ) . '.php';
 					if ( self::write_probe( $child, $plan['body'] ) ) {
 						$response = self::request( $child );
@@ -1011,10 +999,9 @@ final class ServerRules {
 		} elseif ( 'directory_listing' === $id ) {
 			$dir  = 'wpi-probe-' . $token;
 			$path = realpath( ABSPATH ) . '/' . $dir;
-			if ( ! LocalStreams::create_directory( $path, 0755 ) ) {
+			if ( ! self::probe_directory( $path ) ) {
 				return null;
 			}
-			self::$temps[] = $path;
 			if ( ! self::write_probe( $dir . '/marker.css', $body ) || ! self::good( self::request( $dir . '/marker.css' ), $body ) ) {
 				return null;
 			}
@@ -1089,12 +1076,16 @@ final class ServerRules {
 				// Prove access changes with no signed WordPress preview. The exact
 				// disposable backup must be public, denied, then public again.
 				self::$preview = '';
-				$file          = realpath( ABSPATH ) . '/' . explode( '?', $plan['test'] )[0];
+				$file          = realpath( ABSPATH ) . DIRECTORY_SEPARATOR . explode( '?', $plan['test'] )[0];
+				$entry         = self::$temps[ $file ] ?? null;
+				if ( ! $entry || ! $entry->matches() ) {
+					return 'nginx_backup_served';
+				}
 				$stat          = NativeProbe::attempt( static fn() => lstat( $file ) );
 				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
 					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
 					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )
-					|| ! LocalStreams::permissions( $file, 0600 ) ) {
+					|| ! $entry->permissions( 0600 ) ) {
 					return 'nginx_backup_served';
 				}
 				$denied = self::request( $plan['test'] . '&phase=private' );
@@ -1103,7 +1094,7 @@ final class ServerRules {
 				if ( ! $now || $now['ino'] !== $stat['ino'] || $now['dev'] !== $stat['dev']
 					|| 1 !== $now['nlink'] || 0100600 !== $now['mode'] || ! self::verified_denial( $denied, $plan )
 					|| ! self::good( self::request( $plan['control'] . '&phase=private' ), $plan['body'] )
-					|| self::read( $file ) !== $plan['body'] || ! LocalStreams::permissions( $file, $stat['mode'] & 0777 )
+					|| self::read( $file ) !== $plan['body'] || ! $entry->permissions( $stat['mode'] & 0777 )
 					|| ! self::good( self::request( $plan['test'] . '&phase=restored' ), $plan['body'] ) ) {
 					return 'nginx_backup_served';
 				}

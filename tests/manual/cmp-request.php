@@ -87,4 +87,36 @@ foreach ( array( array(), "path\0name", 'php://memory' ) as $bad ) {
 		cmp_expect( 'Invalid document root' === $error->getMessage() );
 	}
 }
+// Distinguish missing fields from malformed values and preserve valid WordPress slashing.
+cmp_expect( 'fallback' === RequestInput::scalar( array(), 'k', 'fallback' ) );
+foreach ( array( null, array(), 0, "a\0b", 'a\\0b', str_repeat( 'q', 4097 ) ) as $bad ) {
+	cmp_expect( false === RequestInput::scalar( array( 'k' => $bad ), 'k', 'fallback' ) );
+}
+$_POST = array( 'ids' => null );
+cmp_expect( false === RequestInput::post_list( 'ids', 10 ) );
+$_POST = array( 'ids' => array( 'p' => addslashes( "O'Reilly" ) ) );
+cmp_expect( array( 'p' => "O'Reilly" ) === RequestInput::post_list( 'ids', 1 ) );
+foreach ( array( array( 'o\\k', 'ok' ), array( 'ok', 'o\\k' ), array( 'o\\k', 'o\\k' ) ) as $tokens ) {
+	$_POST['nonce']    = $tokens[0];
+	$_REQUEST['nonce'] = $tokens[1];
+	try {
+		RequestInput::check_post_nonce( 'save', 'nonce' );
+		throw new LogicException( 'Ambiguous token reached the verifier' );
+	} catch ( RuntimeException $error ) {
+		cmp_expect( 'denied' === $error->getMessage() );
+	}
+}
+foreach ( array( 'database', 'runtime' ) as $view ) {
+	$_GET  = array( 'page' => 'wp-internals', 'wpi_view' => $view );
+	$_POST = array();
+	cmp_expect( RequestInput::sample_route( $view ) );
+	$_GET['extra'] = '';
+	cmp_expect( ! RequestInput::sample_route( $view ) );
+	unset( $_GET['extra'] );
+	$_POST['extra'] = '0';
+	cmp_expect( ! RequestInput::sample_route( $view ) );
+	$_POST = array();
+	$_GET['wpi_view'] = array( $view );
+	cmp_expect( ! RequestInput::sample_route( $view ) );
+}
 echo "CMP request fixtures passed\n";
