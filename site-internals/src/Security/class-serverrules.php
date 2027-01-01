@@ -1143,7 +1143,8 @@ final class ServerRules {
 		// An absent complete marker can be rebuilt on an explicit save;
 		// never modify or reorder any unmarked or third-party directives.
 		require_once dirname( __DIR__ ) . '/Support/class-serverdetection.php';
-		$block = self::block( $next, 'litespeed' === ServerDetection::current() );
+		$is_litespeed = 'litespeed' === ServerDetection::current();
+		$block        = self::block( $next, $is_litespeed );
 		if ( '' === $region['block'] && ! Policy::has_server_block( $old ) && '' === $block ) {
 			return 'saved';
 		}

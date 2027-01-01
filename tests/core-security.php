@@ -1,5 +1,10 @@
 <?php
 define('ABSPATH',__DIR__.'/');
+// WordPress serializes array options using PHP's native byte format.
+function maybe_serialize( array $value ) {
+	return serialize( $value );
+}
+
 require dirname(__DIR__).'/site-internals/src/Diagnostics/class-coresecurityaudit.php';
 use UIBMS\WPInternals\Diagnostics\CoreSecurityAudit as Audit;
 function sexpect($ok,$msg){if(!$ok){fwrite(STDERR,"FAIL: ".$msg.PHP_EOL);exit(1);}}

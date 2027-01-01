@@ -12,6 +12,11 @@ if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
 define( 'ABSPATH', __DIR__ . '/' );
+// WordPress serializes array options using PHP's native byte format.
+function maybe_serialize( array $value ) {
+	return serialize( $value );
+}
+
 $plugin = dirname( __DIR__, 2 ) . '/site-internals';
 require_once $plugin . '/src/Support/class-platformevidence.php';
 

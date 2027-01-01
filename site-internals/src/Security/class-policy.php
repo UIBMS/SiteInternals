@@ -294,8 +294,8 @@ final class Policy {
 	 * @return string
 	 */
 	public static function revision( array $state ): string {
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing exact revision digest used by the autosave concurrency contract.
-		return hash( 'sha256', serialize( $state ) );}
+		return hash( 'sha256', maybe_serialize( $state ) );
+	}
 	/**
 	 * Valid.
 	 *
@@ -999,21 +999,12 @@ final class Policy {
 			return null;
 		}
 		try {
-			$value = NativeProbe::attempt(
-				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- WordPress option format, but object hydration must remain disabled for this exact raw read. Read exact WordPress serialized array bytes with allowed_classes disabled and finite max_depth; malformed bytes are rejected without emitting parse offsets.
-				static fn() => unserialize(
-					$raw,
-					array(
-						'allowed_classes' => false,
-						'max_depth'       => 16,
-					)
-				)
-			);
+			$value = NativeProbe::decode_array( $raw, 16 );
 			if ( ! is_array( $value ) || ! self::primitive_option( $value, 0 ) ) {
 				return null;
 			}
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the exact canonical WordPress array representation; reject trailing or duplicate entries.
-			return serialize( $value ) === $raw ? $value : null;
+
+			return maybe_serialize( $value ) === $raw ? $value : null;
 		} catch ( \Throwable $error ) {
 			return null;
 		}

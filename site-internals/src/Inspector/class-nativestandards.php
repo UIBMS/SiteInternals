@@ -252,15 +252,20 @@ final class NativeStandards {
 			$config->cache       = false;
 			$config->parallel    = 1;
 			$config->quiet       = true;
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
-			$config->reportWidth = 80;
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
-			$config->errorSeverity = 1;
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
-			$config->warningSeverity = 1;
-			$rules                   = new \PHP_CodeSniffer\Ruleset( $config );
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
-			if ( ! $rules->sniffCodes || array_intersect( $config->exclude, array_keys( $rules->sniffCodes ) ) ) {
+			$config->setSettings(
+				array_replace(
+					$config->getSettings(),
+					array(
+						'reportWidth'     => 80,
+						'errorSeverity'   => 1,
+						'warningSeverity' => 1,
+					)
+				)
+			);
+			$rules = new \PHP_CodeSniffer\Ruleset( $config );
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream Ruleset property.
+			$codes = $rules->sniffCodes;
+			if ( ! $codes || array_intersect( $config->exclude, array_keys( $codes ) ) ) {
 				throw new \RuntimeException( 'Ruleset safety policy not applied' );
 			}
 			$profiles[ $name ] = array( $config, $rules );
@@ -273,21 +278,36 @@ final class NativeStandards {
 	 * Load rules before reading an inspected file; no target data participates in setup.
 	 */
 	public static function prepare(): void {
+		self::isolated(
+			static function () {
+				self::boot();
+			}
+		);
+	}
+
+	/**
+	 * Restore the host environment on success and on a tokenizer failure.
+	 *
+	 * @param callable $operation Internal setup or inspection.
+	 * @return mixed
+	 */
+	private static function isolated( callable $operation ) {
 		$level = ob_get_level();
 		ob_start();
-        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
+		// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Snapshot host reporting before the bundled tokenizer temporarily changes it.
 		$errors = error_reporting();
 		$libxml = libxml_use_internal_errors( true );
 		try {
-			self::boot();} finally {
-            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the host reporting level even when the upstream library throws. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
+			return $operation();
+		} finally {
+			// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
 			error_reporting( $errors );
 			libxml_clear_errors();
 			libxml_use_internal_errors( $libxml );
 			while ( ob_get_level() > $level ) {
 				ob_end_clean();
 			}
-			}
+		}
 	}
 
 	/**
@@ -328,79 +348,73 @@ final class NativeStandards {
 		if ( '' === $relative || strpos( $relative, '\\' ) !== false || preg_match( '/[\x00-\x1f\x7f]/', $relative ) || array_intersect( explode( '/', $relative ), array( '', '.', '..' ) ) ) {
 			throw new \RuntimeException( 'Invalid relative path' );
 		}
+		return self::isolated( static fn() => self::inspect_source( $code, $relative ) );
+	}
+
+	/**
+	 * Inspect validated source inside the shared PHP and libxml boundary.
+	 *
+	 * @param string $code     Source bytes.
+	 * @param string $relative Validated relative path.
+	 * @throws \RuntimeException When tokenization or finding validation fails.
+	 */
+	private static function inspect_source( string $code, string $relative ): array {
 		$is_vendor = self::is_vendor_path( $relative );
-		$level     = ob_get_level();
-		ob_start();
-        // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Capture the host reporting level so upstream configuration cannot change it permanently. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
-		$errors = error_reporting();
-		$libxml = libxml_use_internal_errors( true );
-		try {
-			self::boot();
-			$results = array();
-			foreach ( self::$profiles as $name => $profile ) {
-				if ( $is_vendor && 'wpcs' === $name ) {
-					continue;
-				}
-				list($config, $rules) = $profile;
-				$file                 = new \PHP_CodeSniffer\Files\File( self::$root . '/source/' . $relative, $rules, $config );
-				$file->setContent( $code );
-				$file->process();
-				if ( $file->ignored ) {
-					throw new \RuntimeException( 'Source tokenizer did not finish' );
-				}
-				foreach ( array(
-					'error'   => $file->getErrors(),
-					'warning' => $file->getWarnings(),
-				) as $type => $lines ) {
-					foreach ( $lines as $line => $columns ) {
-						foreach ( $columns as $column => $findings ) {
-							foreach ( $findings as $finding ) {
-								$id      = $finding['source'] ?? '';
-								$message = $finding['message'] ?? '';
-								if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9_.-]{1,160}\z/D', $id ) || ! is_string( $message ) ) {
-									throw new \RuntimeException( 'Invalid upstream finding' );
-								}
-								if ( $is_vendor && ! self::is_universal_php_security_rule( $id ) ) {
-									continue;
-								}
-								// Match the existing storage and export contract. Never include a path from PHPCS.
-								$message = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', ' ', $message );
-								// The report writer preserves non-UTF-8 diagnostic bytes and streams long findings.
-								// A lengthy message must not invalidate every observation in the source file.
-								if ( ! is_string( $message ) || '' === $message ) {
-									throw new \RuntimeException( 'Invalid upstream finding' );
-								}
-								// The profiles can use different tab widths. Keep the
-								// scanner's original column and its coordinate system.
-								// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
-								$tab_width = (int) $config->tabWidth;
-								// Keep every upstream occurrence; only the assessment may reconcile distinct profiles.
-								$results[] = array(
-									'file'      => $relative,
-									'line'      => (int) $line,
-									'column'    => (int) $column,
-									'code'      => $id,
-									'type'      => $type,
-									'severity'  => (int) $finding['severity'],
-									'message'   => $message,
-									'profiles'  => array( $name ),
-									'tab_width' => $tab_width,
-								);
+		self::boot();
+		$results = array();
+		foreach ( self::$profiles as $name => $profile ) {
+			if ( $is_vendor && 'wpcs' === $name ) {
+				continue;
+			}
+			list($config, $rules) = $profile;
+			$file                 = new \PHP_CodeSniffer\Files\File( self::$root . '/source/' . $relative, $rules, $config );
+			$file->setContent( $code );
+			$file->process();
+			if ( $file->ignored ) {
+				throw new \RuntimeException( 'Source tokenizer did not finish' );
+			}
+			// Preserve the coordinate system of each profile for every occurrence.
+			$tab_width = (int) $config->getSettings()['tabWidth'];
+			foreach ( array(
+				'error'   => $file->getErrors(),
+				'warning' => $file->getWarnings(),
+			) as $type => $lines ) {
+				foreach ( $lines as $line => $columns ) {
+					foreach ( $columns as $column => $findings ) {
+						foreach ( $findings as $finding ) {
+							$id      = $finding['source'] ?? '';
+							$message = $finding['message'] ?? '';
+							if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9_.-]{1,160}\z/D', $id ) || ! is_string( $message ) ) {
+								throw new \RuntimeException( 'Invalid upstream finding' );
 							}
+							if ( $is_vendor && ! self::is_universal_php_security_rule( $id ) ) {
+								continue;
+							}
+							// Match the existing storage and export contract. Never include a path from PHPCS.
+							$message = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', ' ', $message );
+							// The report writer preserves non-UTF-8 diagnostic bytes and streams long findings.
+							// A lengthy message must not invalidate every observation in the source file.
+							if ( ! is_string( $message ) || '' === $message ) {
+								throw new \RuntimeException( 'Invalid upstream finding' );
+							}
+							// Keep every upstream occurrence; only the assessment may reconcile distinct profiles.
+							$results[] = array(
+								'file'      => $relative,
+								'line'      => (int) $line,
+								'column'    => (int) $column,
+								'code'      => $id,
+								'type'      => $type,
+								'severity'  => (int) $finding['severity'],
+								'message'   => $message,
+								'profiles'  => array( $name ),
+								'tab_width' => $tab_width,
+							);
 						}
 					}
 				}
-				$file->cleanUp();
 			}
-			return array_values( $results );
-		} finally {
-            // phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the host reporting level even when the upstream library throws. Capture the host PHP reporting level before upstream analysis and restore it in finally; do not permanently change host reporting.
-			error_reporting( $errors );
-			libxml_clear_errors();
-			libxml_use_internal_errors( $libxml );
-			while ( ob_get_level() > $level ) {
-				ob_end_clean();
-			}
+			$file->cleanUp();
 		}
+		return array_values( $results );
 	}
 }

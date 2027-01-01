@@ -182,7 +182,14 @@ final class DatabaseDiscovery {
 	 */
 	private static function record( string $state, string $source, string $scope, string $reason ): array {
 		$confidence = 'measured' === $state ? 'direct' : ( 'partial' === $state ? 'limited' : 'unverified' );
-		return array( 'time' => time() ) + compact( 'state', 'source', 'scope', 'reason', 'confidence' );
+		return array(
+			'time'       => time(),
+			'state'      => $state,
+			'source'     => $source,
+			'scope'      => $scope,
+			'reason'     => $reason,
+			'confidence' => $confidence,
+		);
 	}
 
 	/**
@@ -278,6 +285,7 @@ final class DatabaseDiscovery {
 			self::privileges( $db, $out );
 		} catch ( \Throwable $error ) {
 			// Preserve independently completed observations.
+			return $out;
 		} finally {
 			$db->suppress_errors( $previous );
 		}

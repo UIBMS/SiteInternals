@@ -619,13 +619,13 @@ final class DatabaseExplorer {
 						$seen_auto[ $key ] = ( $seen_auto[ $key ] ?? 0 ) + 1;
 						$ts                = strtotime( (string) $rv['post_modified_gmt'] . ' UTC' );
 						if ( $seen_auto[ $key ] > 1 && $ts > 0 && $ts < $cutoff_as ) {
-							$out['cleanup']['autosaves']['count']++;
+							++$out['cleanup']['autosaves']['count'];
 							$out['cleanup']['autosaves']['bytes'] += $bytes;
 						}
 					} else {
 						$seen_rev[ $pid ] = ( $seen_rev[ $pid ] ?? 0 ) + 1;
 						if ( $seen_rev[ $pid ] > $keep ) {
-							$out['cleanup']['revisions']['count']++;
+							++$out['cleanup']['revisions']['count'];
 							$out['cleanup']['revisions']['bytes'] += $bytes;
 						}
 					}

@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.273 CMP-07 and CMP-08 review build** · [Runtime and PHP quality checks](handovers/CMP-0.0.273.md). 45 reports remain after overlap, including one WPCS warning. Live acceptance pending.
+
 **v0.0.272 CMP-05 and CMP-06 review build** · [Local streams, warning handling and verification](handovers/CMP-0.0.272.md). 94 reports remain after overlap, including 18 native file reports. Live acceptance pending.
 
 **v0.0.271 CMP-04 review build** · [Database changes and verification](handovers/CMP-0.0.271.md). Two writer reports remain. Live acceptance pending.

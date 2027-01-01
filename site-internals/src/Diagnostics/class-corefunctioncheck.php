@@ -117,10 +117,10 @@ final class CoreFunctionCheck implements Check {
 				$encoded = wp_json_encode( $fixture );
 				return $this->round_trip( is_string( $encoded ) && strlen( $encoded ) <= 512 && json_decode( $encoded, true, 8 ) === $fixture && json_last_error() === JSON_ERROR_NONE, $start );
 			case 'function.serialization':
-				$encoded = maybe_serialize( $fixture );
-				// Deserialize only the exact serialization of our fixed array.
-                // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Verify the native WordPress serialization result against the known primitive fixture.
-				return $this->round_trip( is_string( $encoded ) && strlen( $encoded ) <= 512 && serialize( $fixture ) === $encoded && maybe_unserialize( $encoded ) === $fixture, $start );
+				// Decode only the expected bytes of this fixed primitive array.
+				$expected = 'a:4:{s:1:"n";i:7;s:4:"text";s:8:"UIBMS é";s:4:"flag";b:1;s:5:"items";a:3:{i:0;i:0;i:1;N;i:2;b:0;}}';
+				$encoded  = maybe_serialize( $fixture );
+				return $this->round_trip( $expected === $encoded && maybe_unserialize( $encoded ) === $fixture, $start );
 			case 'function.text_html':
 				$plain   = "UIBMS \xc3\xa9";
 				$escaped = esc_html( 'A < B & C' );

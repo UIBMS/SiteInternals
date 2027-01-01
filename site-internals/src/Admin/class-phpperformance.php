@@ -354,8 +354,8 @@ final class PhpPerformance {
 				|| gmdate( 'Y-m-d H:i:s', $at ) !== $lc['measured_at']
 				|| PHP_VERSION_ID !== ( $e['php_version_id'] ?? null )
 				|| Lifecycle::REVIEWED_NUMBER !== ( $e['reference_date'] ?? null )
-				|| $code !== ( $lc['code'] ?? '' ) || $status !== ( $lc['status'] ?? '' )
-				|| ! isset( $labels[ $code ] ) || $current['security_end'] !== ( $e['security_end'] ?? null ) ) {
+				|| ( $lc['code'] ?? '' ) !== $code || ( $lc['status'] ?? '' ) !== $status
+				|| ! isset( $labels[ $code ] ) || ( $e['security_end'] ?? null ) !== $current['security_end'] ) {
 				$out['badge']         = __( 'Refresh required', 'site-internals' );
 				$out['advisor_badge'] = $out['badge'];
 				return $out;
