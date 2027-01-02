@@ -412,7 +412,7 @@ final class PhpStats {
 	public static function writer_supported( $db ): bool {
 		return is_object( $db ) && get_class( $db ) === 'wpdb' && self::table( $db ) !== null
 			&& defined( 'DB_NAME' ) && defined( 'DB_USER' ) && defined( 'DB_PASSWORD' ) && defined( 'DB_HOST' )
-			&& is_string( DB_HOST ) && strpos( DB_HOST, 'p:' ) !== 0 && defined( 'WP_CONTENT_DIR' )
+			&& is_string( DB_HOST ) && 0 !== stripos( DB_HOST, 'p:' ) && defined( 'WP_CONTENT_DIR' )
 			&& ! is_file( WP_CONTENT_DIR . '/db.php' ) && defined( 'MYSQLI_OPT_CONNECT_TIMEOUT' ) && defined( 'MYSQLI_OPT_READ_TIMEOUT' );
 	}
 	/**

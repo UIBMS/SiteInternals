@@ -253,10 +253,7 @@ final class NativeStandards {
 		foreach ( $standards as $name => $standard ) {
 			// Config's CLI constructor reads argv/stdin and searches the working directory.
 			// Initialize the official Config object with its public defaults instead.
-			$reflection = new \ReflectionClass( \PHP_CodeSniffer\Config::class );
-			$config     = $reflection->newInstanceWithoutConstructor();
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Public upstream PHPCS Config/Ruleset property is defined by its actual API; renaming would break inspection.
-			$config->dieOnUnknownArg = false;
+			$config = self::new_config();
 			$config->restoreDefaults();
 			$config->standards   = array( $standard );
 			$config->exclude     = array_merge( self::EXCLUDED, self::COSMETIC );
@@ -284,6 +281,24 @@ final class NativeStandards {
 		}
 		self::$profiles = $profiles;
 		self::$failure  = false;
+	}
+
+	/**
+	 * Check the bundled public configuration contract before assigning it.
+	 * Never fall back to a dynamic property or invoke the CLI constructor.
+	 *
+	 * @throws \RuntimeException If the bundled configuration is incompatible.
+	 */
+	private static function new_config(): \PHP_CodeSniffer\Config {
+		$reflection = new \ReflectionClass( \PHP_CodeSniffer\Config::class );
+		$property   = $reflection->getProperty( 'dieOnUnknownArg' );
+		if ( ! $property->isPublic() || $property->isStatic() ) {
+			throw new \RuntimeException( 'Incompatible standards configuration' );
+		}
+		$config = $reflection->newInstanceWithoutConstructor();
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- The public upstream configuration field requires its declared spelling.
+		$config->dieOnUnknownArg = false;
+		return $config;
 	}
 
 	/**

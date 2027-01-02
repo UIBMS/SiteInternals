@@ -10,6 +10,7 @@ namespace UIBMS\WPInternals\Diagnostics;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-nativeprobe.php';
+require_once __DIR__ . '/class-localfilesystem.php';
 
 /**
  * Callers own path authorization, inode checks, locking and byte budgets.
@@ -26,6 +27,40 @@ final class LocalStreams {
 	}
 
 	/**
+	 * All mutation callers supply canonical absolute directories. Recheck the
+	 * parent just before use, including when the final entry does not exist.
+	 * The caller still owns root selection and identity checks.
+	 *
+	 * @param string $path Local entry.
+	 */
+	private static function mutation_path( string $path ): bool {
+		if ( ! self::local( $path ) || '/' === substr( $path, -1 ) || DIRECTORY_SEPARATOR === substr( $path, -1 ) ||
+			in_array( basename( $path ), array( '', '.', '..' ), true ) ) {
+			return false;
+		}
+		$parent = dirname( $path );
+		clearstatcache( true, $parent );
+		$real = NativeProbe::attempt( static fn() => realpath( $parent ) );
+		return is_string( $real ) && str_replace( DIRECTORY_SEPARATOR, '/', $real ) === str_replace( DIRECTORY_SEPARATOR, '/', $parent );
+	}
+
+	/**
+	 * Reject links and special files. Directories are eligible for permission
+	 * changes and empty directory cleanup only.
+	 *
+	 * @param string $path Local entry under a checked parent.
+	 * @param bool   $directory Allow a directory.
+	 */
+	private static function ordinary( string $path, bool $directory = false ): bool {
+		$stat = LocalFilesystem::stat( $path );
+		if ( ! $stat ) {
+			return false;
+		}
+		$kind = LocalFilesystem::kind( $stat );
+		return ( $directory && 'directory' === $kind ) || ( 'file' === $kind && 1 === $stat['nlink'] );
+	}
+
+	/**
 	 * Open without implicit truncation or creation over an existing entry.
 	 *
 	 * @param string $path Local path.
@@ -34,6 +69,9 @@ final class LocalStreams {
 	 */
 	public static function open( string $path, string $mode ) {
 		if ( ! self::local( $path ) || ! in_array( $mode, array( 'rb', 'r+b', 'xb', 'x+b' ), true ) ) {
+			return false;
+		}
+		if ( 'rb' !== $mode && ( ! self::mutation_path( $path ) || ( 'r+b' === $mode && ! self::ordinary( $path ) ) ) ) {
 			return false;
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Exclusive creation and inode checks require the actual local descriptor.
@@ -106,7 +144,7 @@ final class LocalStreams {
 	 * @param int    $mode Permission bits.
 	 */
 	public static function permissions( string $path, int $mode ): bool {
-		if ( ! self::local( $path ) || ( $mode & ~0777 ) ) {
+		if ( ( $mode & ~0777 ) || ! self::mutation_path( $path ) || ! self::ordinary( $path, true ) ) {
 			return false;
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Preserve exact modes for local security changes and rollback.
@@ -120,7 +158,8 @@ final class LocalStreams {
 	 * @param string $path Destination path.
 	 */
 	public static function replace( string $temp, string $path ): bool {
-		if ( ! self::local( $temp ) || ! self::local( $path ) || dirname( $temp ) !== dirname( $path ) ) {
+		if ( $temp === $path || dirname( $temp ) !== dirname( $path ) ||
+			! self::mutation_path( $temp ) || ! self::mutation_path( $path ) || ! self::ordinary( $temp ) || ! self::ordinary( $path ) ) {
 			return false;
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Security rules require a single same-directory rename.
@@ -133,8 +172,17 @@ final class LocalStreams {
 	 * @param string $path Verified file path.
 	 */
 	public static function remove( string $path ): bool {
+		if ( ! self::mutation_path( $path ) ) {
+			return false;
+		}
+		// Unlinking a final symlink removes the link itself. Reject hard-linked files.
+		$stat = LocalFilesystem::stat( $path );
+		if ( ! $stat || ( 'symlink' !== LocalFilesystem::kind( $stat ) &&
+			( 'file' !== LocalFilesystem::kind( $stat ) || 1 !== $stat['nlink'] ) ) ) {
+			return false;
+		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Filters must not redirect deletion of a verified private file.
-		return self::local( $path ) && NativeProbe::attempt( static fn() => unlink( $path ) );
+		return NativeProbe::attempt( static fn() => unlink( $path ) );
 	}
 
 	/**
@@ -144,7 +192,7 @@ final class LocalStreams {
 	 * @param int    $mode Requested permissions before umask.
 	 */
 	public static function create_directory( string $path, int $mode ): bool {
-		if ( ! self::local( $path ) || ! in_array( $mode, array( 0700, 0755 ), true ) ) {
+		if ( ! self::mutation_path( $path ) || ! in_array( $mode, array( 0700, 0755 ), true ) ) {
 			return false;
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Detect existing directories without changing permissions or creating ancestors.
@@ -158,6 +206,6 @@ final class LocalStreams {
 	 */
 	public static function remove_directory( string $path ): bool {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Require the native empty-directory guarantee, with no recursive fallback.
-		return self::local( $path ) && NativeProbe::attempt( static fn() => rmdir( $path ) );
+		return self::mutation_path( $path ) && NativeProbe::attempt( static fn() => ! is_link( $path ) && rmdir( $path ) );
 	}
 }

@@ -22,6 +22,29 @@ require_once dirname( __DIR__ ) . '/Diagnostics/class-nativeprobe.php';
 final class PhpStatsWriter extends \wpdb {
 
 	/**
+	 * Create an unconnected handle with both timeouts in place. The caller
+	 * scopes warnings around the entire operation, including option failures.
+	 *
+	 * @return \mysqli|false
+	 */
+	private static function allocate_handle() {
+		// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_init -- This wpdb connection needs timeouts before the handshake and independent autocommit.
+		$handle = \mysqli_init();
+		if ( ! $handle ) {
+			return false;
+		}
+		$ready = false;
+		try {
+			$ready = $handle->options( \MYSQLI_OPT_CONNECT_TIMEOUT, 1 ) && $handle->options( \MYSQLI_OPT_READ_TIMEOUT, 1 );
+			return $ready ? $handle : false;
+		} finally {
+			if ( ! $ready ) {
+				$handle->close();
+			}
+		}
+	}
+
+	/**
 	 * Db connect.
 	 *
 	 * @param mixed $allow_bail Allow bail.
@@ -35,7 +58,7 @@ final class PhpStatsWriter extends \wpdb {
 		$handle         = null;
 		try {
 			$parsed = $this->parse_db_host( $this->dbhost );
-			if ( ! is_array( $parsed ) || ! is_string( $parsed[0] ?? null ) ||
+			if ( ! is_array( $parsed ) || array_keys( $parsed ) !== array( 0, 1, 2, 3 ) || ! is_string( $parsed[0] ) ||
 				0 === stripos( $this->dbhost, 'p:' ) || 0 === stripos( $parsed[0], 'p:' ) ) {
 				return false;
 			}
@@ -43,15 +66,8 @@ final class PhpStatsWriter extends \wpdb {
 			if ( $ipv6 && extension_loaded( 'mysqlnd' ) ) {
 				$host = '[' . $host . ']';
 			}
-			// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_init -- Set timeouts before connecting and isolate autocommit from the active WordPress transaction.
-			$handle = NativeProbe::attempt( static fn() => \mysqli_init() );
+			$handle = NativeProbe::attempt( static fn() => self::allocate_handle() );
 			if ( ! $handle ) {
-				return false;
-			}
-			// Configure this nonpersistent connection before any handshake.
-			$connect_timeout_ok = $handle->options( MYSQLI_OPT_CONNECT_TIMEOUT, 1 );
-			$read_timeout_ok    = $handle->options( MYSQLI_OPT_READ_TIMEOUT, 1 );
-			if ( ! $connect_timeout_ok || ! $read_timeout_ok ) {
 				return false;
 			}
 			$flags = defined( 'MYSQL_CLIENT_FLAGS' ) ? MYSQL_CLIENT_FLAGS : 0;
