@@ -6,6 +6,7 @@
 
 | Date (UTC) | Batch | Record |
 |---|---|---|
+| 2027-01-02 | ACR-08–12 | [v0.0.289 Inspector review and request safeguards](ACR-0.0.289.md) |
 | 2027-01-02 | RDR-01–03 | [v0.0.288 redesign repairs](RDR-0.0.288.md) |
 | 2027-01-01 | UI-REDESIGN | [v0.0.282–v0.0.287 Findings, Site Information & Settings](UI-REDESIGN-0.0.287.md) |
 | 2027-01-01 | ACR-07 | [v0.0.281 stable baseline](ACR-0.0.281.md) |
