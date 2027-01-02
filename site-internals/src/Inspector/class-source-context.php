@@ -1446,6 +1446,148 @@ final class Source_Context {
 	}
 
 	/**
+	 * Accept plain, distinct locals only. No aliases for request data, globals
+	 * or the current object can stand in for local evidence.
+	 *
+	 * @param array $variables Local variable tokens.
+	 */
+	private static function distinct_locals( array $variables ): bool {
+		foreach ( $variables as $name ) {
+			if ( ! preg_match( '/\A\$[a-z][a-zA-Z0-9_]*\z/D', $name ) || '$this' === $name ) {
+				return false;
+			}
+		}
+		return count( array_unique( $variables ) ) === count( $variables );
+	}
+
+	/**
+	 * Only recognize an unconnected initializer in a final wpdb subclass.
+	 * Require a parameterless private factory, explicit timeouts, failure
+	 * cleanup and no credential access, connection or query in that factory.
+	 *
+	 * @param int $index Native initialization token.
+	 */
+	private function handle_factory_proof( int $index ): ?string {
+		$body  = $this->parent( $index );
+		$class = $this->parent( $body );
+		$base  = self::native_tokens( 'wpdb' );
+		$start = $class - count( $base ) - 4;
+		if ( $start < 0 || ! $this->type_member( $body ) || T_CLASS !== $this->id( $start + 1 ) ||
+			T_STRING !== $this->id( $start + 2 ) || T_STRING !== $this->id( $body - 3 ) ||
+			$index !== $body + 2 + count( self::native_tokens( 'mysqli_init' ) ) ) {
+			return null;
+		}
+		$declaration = array_merge( array( 'final', 'class', $this->parts[ $start + 2 ], 'extends' ), $base );
+		$signature   = array( 'private', 'static', 'function', $this->parts[ $body - 3 ], '(', ')' );
+		if ( array_slice( $this->parts, $start, count( $declaration ) ) !== $declaration ||
+			array_slice( $this->parts, $body - 6, 6 ) !== $signature ) {
+			return null;
+		}
+		$handle = $this->parts[ $body + 1 ] ?? '';
+		$ready  = $this->parts[ $index + 14 ] ?? '';
+		if ( ! self::distinct_locals( array( $handle, $ready ) ) ) {
+			return null;
+		}
+		$expected = array_merge(
+			array( '{', $handle, '=' ),
+			self::native_tokens( 'mysqli_init' ),
+			array( '(', ')', ';', 'if', '(', '!', $handle, ')', '{', 'return', 'false', ';', '}' ),
+			array( $ready, '=', 'false', ';', 'try', '{', $ready, '=', $handle, '->', 'options', '(' ),
+			self::native_tokens( 'MYSQLI_OPT_CONNECT_TIMEOUT' ),
+			array( ',', '1', ')', '&&', $handle, '->', 'options', '(' ),
+			self::native_tokens( 'MYSQLI_OPT_READ_TIMEOUT' ),
+			array( ',', '1', ')', ';', 'return', $ready, '?', $handle, ':', 'false', ';', '}', 'finally', '{' ),
+			array( 'if', '(', '!', $ready, ')', '{', $handle, '->', 'close', '(', ')', ';', '}', '}', '}' )
+		);
+		return $this->matching( $body ) === $body + count( $expected ) - 1 &&
+			array_slice( $this->parts, $body, count( $expected ) ) === $expected ? 'wpdb_handle_factory' : null;
+	}
+
+	/**
+	 * A terminal change to the WordPress script context. Match the two
+	 * equivalent paths, TLS condition, recursion guard, fixed literal core
+	 * file and exit. This does not establish who configured the route.
+	 *
+	 * @param int $index Reported global.
+	 */
+	private function login_context_proof( int $index ): ?string {
+		$tls   = $this->parent( $index );
+		$route = $this->parent( $tls );
+		$start = $this->matching( $route - 1 ) - 1;
+		if ( $start < 0 || ! $this->type_member( $this->parent( $start ) ) || T_IF !== $this->id( $start ) ||
+			T_VARIABLE !== $this->id( $start + 2 ) ||
+			T_VARIABLE !== $this->id( $start + 4 ) || $index !== $tls + 18 ) {
+			return null;
+		}
+		$path  = $this->parts[ $start + 2 ];
+		$alias = $this->parts[ $start + 4 ];
+		if ( ! self::distinct_locals( array( $path, $alias ) ) ) {
+			return null;
+		}
+		$expected = array_merge(
+			array( 'if', '(', $path, '===', $alias, '||' ),
+			self::native_tokens( 'rtrim' ),
+			array( '(', $alias, ',', "'/'", ')', '===', $path, ')', '{' ),
+			self::native_tokens( 'nocache_headers' ),
+			array( '(', ')', ';', 'if', '(' ),
+			self::native_tokens( 'is_ssl' ),
+			array( '(', ')', ')', '{', 'if', '(', '(', '$GLOBALS', '[', "'pagenow'", ']', '??', "''", ')' ),
+			array( '===', "'wp-login.php'", ')', '{', 'return', ';', '}' ),
+			array( '$GLOBALS', '[', "'pagenow'", ']', '=', "'wp-login.php'", ';' ),
+			array( 'global', '$error', ',', '$interim_login', ',', '$action', ',', '$user_login', ';', 'require' ),
+			self::native_tokens( 'ABSPATH' ),
+			array( '.', "'wp-login.php'", ';', 'exit', ';', '}' )
+		);
+		return $this->matching( $tls ) === $start + count( $expected ) - 1 &&
+			array_slice( $this->parts, $start, count( $expected ) ) === $expected ? 'terminal_core_login' : null;
+	}
+
+	/**
+	 * Match a declared public instance field on a reflected namespaced type.
+	 * Require the same fully qualified return type, literal field spelling,
+	 * object, reflection and public/non-static check throughout the factory.
+	 *
+	 * @param int $index Property token.
+	 */
+	private function declared_field_proof( int $index ): ?string {
+		$body = $this->parent( $index );
+		if ( $body < 9 || ! $this->type_member( $body ) || $this->matching( $body ) !== $index + 7 ||
+			$index - $body < 32 || $index - $body > 96 || T_STRING !== $this->id( $index ) || T_CONSTANT_ENCAPSED_STRING !== $this->id( $index - 14 ) ) {
+			return null;
+		}
+		$first = $body - 1;
+		// In PHP 7 the return type contains separate identifiers and separators.
+		while ( $first > $body - 32 && $first > 0 && in_array( $this->id( $first - 1 ), array( T_STRING, T_NS_SEPARATOR ), true ) ) {
+			--$first;
+		}
+		$type = array_slice( $this->parts, $first, $body - $first );
+		if ( $first < 7 || ! preg_match( '/\A(?:\\\\[a-zA-Z_][a-zA-Z0-9_]*){2,}\z/D', implode( '', $type ) ) ||
+			T_STRING !== $this->id( $first - 4 ) || array_slice( $this->parts, $first - 7, 7 ) !== array( 'private', 'static', 'function', $this->parts[ $first - 4 ], '(', ')', ':' ) ) {
+			return null;
+		}
+		$reflection = $this->parts[ $body + 1 ];
+		$property   = $this->parts[ $index - 30 - count( self::native_tokens( 'RuntimeException' ) ) ];
+		$object     = $this->parts[ $index - 2 ];
+		$name       = $this->parts[ $index ];
+		if ( ! self::distinct_locals( array( $reflection, $property, $object ) ) ) {
+			return null;
+		}
+		$expected = array_merge(
+			array( '{', $reflection, '=', 'new' ),
+			self::native_tokens( 'ReflectionClass' ),
+			array( '(' ),
+			$type,
+			array( '::', 'class', ')', ';', $property, '=', $reflection, '->', 'getProperty', '(', "'" . $name . "'", ')', ';' ),
+			array( 'if', '(', '!', $property, '->', 'isPublic', '(', ')', '||', $property, '->', 'isStatic', '(', ')', ')', '{', 'throw', 'new' ),
+			self::native_tokens( 'RuntimeException' ),
+			array( '(', $this->parts[ $index - 14 ], ')', ';', '}' ),
+			array( $object, '=', $reflection, '->', 'newInstanceWithoutConstructor', '(', ')', ';' ),
+			array( $object, '->', $name, '=', 'false', ';', 'return', $object, ';', '}' )
+		);
+		return array_slice( $this->parts, $body, count( $expected ) ) === $expected ? 'declared_public_field' : null;
+	}
+
+	/**
 	 * Original finding.
 	 *
 	 * @param array $row Original finding.
@@ -1460,6 +1602,12 @@ final class Source_Context {
 			return $this->runtime_proof( $index, self::RUNTIME_CALLS[ $row['code'] ] );
 		}
 		switch ( $row['code'] ) {
+			case 'WordPress.DB.RestrictedFunctions.mysql_mysqli_init':
+				return $this->handle_factory_proof( $index );
+			case 'WordPress.WP.GlobalVariablesOverride.Prohibited':
+				return $this->login_context_proof( $index );
+			case 'WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase':
+				return $this->declared_field_proof( $index );
 			case 'WordPress.Security.EscapeOutput.OutputNotEscaped':
 				return $this->output_proof( $index );
 			case 'WordPress.Security.ValidatedSanitizedInput.InputNotSanitized':

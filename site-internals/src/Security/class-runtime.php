@@ -135,8 +135,11 @@ final class Runtime {
 		if ( ! Policy::root_layout() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
 			return;
 		}
-		$path  = RequestInput::request_path();
-		$slug  = self::$state['slug'];
+		$path = RequestInput::request_path();
+		$slug = self::$state['slug'] ?? null;
+		if ( ! Policy::slug( $slug ) ) {
+			return;
+		}
 		$alias = '/' . $slug . '/';
 		$probe = RequestInput::get( 'wpi_login_probe', '' );
 		if ( ( $path === $alias || rtrim( $alias, '/' ) === $path ) && is_string( $probe ) && '' !== $probe && RequestInput::server( 'REQUEST_METHOD', '' ) === 'GET' && Policy::allowed() && wp_verify_nonce( $probe, 'wpi_login_probe_' . $slug ) && Policy::login_eligible( $slug ) ) {
@@ -150,19 +153,20 @@ final class Runtime {
 		if ( ! Policy::effective( self::$state, 'login_url' ) ) {
 			return;
 		}
-		if ( $path === $alias || rtrim( $alias, '/' ) === $path ) {
-			nocache_headers();
-			if ( ! is_ssl() ) {
-				wp_safe_redirect( rtrim( (string) get_option( 'home' ), '/' ) . $alias, 302 );
-				exit;}
-			if ( ( $GLOBALS['pagenow'] ?? '' ) === 'wp-login.php' ) {
-				return;
+		if ( $path === $alias || \rtrim( $alias, '/' ) === $path ) {
+			\nocache_headers();
+			if ( \is_ssl() ) {
+				if ( ( $GLOBALS['pagenow'] ?? '' ) === 'wp-login.php' ) {
+					return;
+				}
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Preserve native login context only for the terminal HTTPS handoff to the fixed WordPress script.
+				$GLOBALS['pagenow'] = 'wp-login.php';
+				// Core login-header/footer functions expect these native script variables globally.
+				global $error, $interim_login, $action, $user_login;
+				require \ABSPATH . 'wp-login.php';
+				exit;
 			}
-			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Virtual login alias must supply the native wp-login.php script context before requiring core; this is restricted to the verified alias route.
-			$GLOBALS['pagenow'] = 'wp-login.php';
-			// Core login-header/footer functions expect these native script variables globally.
-			global $error, $interim_login, $action, $user_login;
-			require ABSPATH . 'wp-login.php';
+			wp_safe_redirect( rtrim( (string) get_option( 'home' ), '/' ) . $alias, 302 );
 			exit;
 		}
 		if ( is_user_logged_in() ) {

@@ -20,14 +20,15 @@ final class RequestInput {
 	/** Read-only input for selection and routing. No request field confers authority. */
 	private static function query(): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request normalization. Action handlers verify their own nonces.
-		return $_GET;
+		$query = $_GET ?? null;
+		return is_array( $query ) ? $query : array();
 	}
 
 	/** Form data includes dispatch keys needed before an operation can be identified. */
-	private static function body(): array {
+	private static function body(): ?array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Parsing only. Mutations require the handler's action-specific check.
 		$body = $_POST ?? null;
-		return is_array( $body ) ? $body : array();
+		return is_array( $body ) ? $body : null;
 	}
 
 	/**
@@ -105,18 +106,25 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function post( string $key, $fallback = null ) {
-		return self::scalar( self::body(), $key, $fallback );
+		$body = self::body();
+		return null === $body ? false : self::scalar( $body, $key, $fallback );
 	}
 
 	/**
-	 * Compare the raw merged token before WordPress consumes it.
+	 * Only send an exact token match to the native verifier. Null means the
+	 * request is malformed. Preserve a false result from WordPress separately.
 	 *
-	 * @param mixed  $request Merged WordPress request.
-	 * @param string $field   Nonce field name.
-	 * @param string $nonce   Exact POST token.
+	 * @param string $action Action.
+	 * @param string $field  Nonce field name.
+	 * @param string $nonce  Validated POST bytes.
 	 */
-	private static function matches_nonce( $request, string $field, string $nonce ): bool {
-		return is_array( $request ) && ( $request[ $field ] ?? null ) === $nonce;
+	private static function verify_merged( string $action, string $field, string $nonce ): ?bool {
+		$request = $_REQUEST ?? null;
+		if ( '' === \trim( $action ) || -1.0 === (float) $action || '' === \trim( $field ) || '' === $nonce ||
+			! \is_array( $request ) || ( $request[ $field ] ?? null ) !== $nonce ) {
+			return null;
+		}
+		return false !== \check_admin_referer( $action, $field );
 	}
 
 	/**
@@ -133,16 +141,16 @@ final class RequestInput {
 		// bytes it will see, not two potentially equivalent unslashed strings.
 		$body  = self::body();
 		$nonce = $body[ $field ] ?? null;
-		if ( '' === trim( $action ) || -1.0 === (float) $action || '' === trim( $field ) ||
-			'POST' !== self::server( 'REQUEST_METHOD', '' ) || ! is_string( $nonce ) || '' === $nonce ||
-			strlen( $nonce ) > self::MAX_TEXT || self::text( $nonce ) !== $nonce ||
-			! self::matches_nonce( self::body(), $field, $nonce ) ||
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reject a merged token that differs from the original POST bytes before check_admin_referer verifies the action.
-			! self::matches_nonce( $_REQUEST, $field, $nonce ) ) {
-			wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.', 'site-internals' ), '', array( 'response' => 403 ) );
-			return false;
+		if ( 'POST' === self::server( 'REQUEST_METHOD', '' ) && is_string( $nonce ) && '' !== $nonce &&
+			strlen( $nonce ) <= self::MAX_TEXT && self::text( $nonce ) === $nonce &&
+			( self::body()[ $field ] ?? null ) === $nonce ) {
+			$verified = self::verify_merged( $action, $field, $nonce );
+			if ( null !== $verified ) {
+				return $verified;
+			}
 		}
-		return check_admin_referer( $action, $field ) !== false;
+		wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.', 'site-internals' ), '', array( 'response' => 403 ) );
+		return false;
 	}
 
 	/**
@@ -152,7 +160,7 @@ final class RequestInput {
 	 */
 	public static function sample_route( string $view ): bool {
 		$query = self::query();
-		return 2 === count( $query ) && ! self::body()
+		return in_array( $view, array( 'database', 'runtime' ), true ) && 2 === count( $query ) && array() === self::body()
 			&& 'wp-internals' === self::scalar( $query, 'page' )
 			&& self::scalar( $query, 'wpi_view' ) === $view;
 	}
@@ -265,7 +273,8 @@ final class RequestInput {
 	 * @return mixed
 	 */
 	public static function post_list( string $key, int $max ) {
-		return self::list_field( self::body(), $key, $max );
+		$body = self::body();
+		return null === $body ? false : self::list_field( $body, $key, $max );
 	}
 
 	/**
@@ -296,6 +305,6 @@ final class RequestInput {
 	 * @return array
 	 */
 	public static function post_fields(): array {
-		return self::fields( self::body() );
+		return self::fields( self::body() ?? array() );
 	}
 }

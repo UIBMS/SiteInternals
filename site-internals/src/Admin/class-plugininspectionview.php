@@ -243,6 +243,9 @@ final class PluginInspectionView {
 			'levels'                       => self::severity_labels(),
 			'explanations'                 => FindingExplanation::bundle(),
 			'basis'                        => array(
+				'wpdb_handle_factory'         => __( 'A private wpdb factory sets both timeouts on an unconnected handle and closes it on failure. Connection and query safety require separate checks.', 'site-internals' ),
+				'terminal_core_login'         => __( 'A matching HTTPS route sets the script context for the fixed WordPress login file and exits. Route configuration requires separate checks.', 'site-internals' ),
+				'declared_public_field'       => __( 'The factory checks the exact public instance property before assigning it. The field name follows the declared API.', 'site-internals' ),
 				'guarded_stream_descriptor'   => __( 'A verified open stream is used directly to preserve its position or lifetime. Ownership and the original path require separate checks.', 'site-internals' ),
 				'error_mask_restore'          => __( 'The finally block restores exactly the error mask saved before the operation.', 'site-internals' ),
 				'scoped_warning_handler'      => __( 'A silent warning and notice handler surrounds one callback. The finally block calls the native handler restore function.', 'site-internals' ),
