@@ -35,7 +35,8 @@ final class PhpStatsWriter extends \wpdb {
 		$handle         = null;
 		try {
 			$parsed = $this->parse_db_host( $this->dbhost );
-			if ( ! is_array( $parsed ) || strpos( $this->dbhost, 'p:' ) === 0 ) {
+			if ( ! is_array( $parsed ) || ! is_string( $parsed[0] ?? null ) ||
+				0 === stripos( $this->dbhost, 'p:' ) || 0 === stripos( $parsed[0], 'p:' ) ) {
 				return false;
 			}
 			list($host, $port, $socket, $ipv6) = $parsed;
@@ -43,7 +44,7 @@ final class PhpStatsWriter extends \wpdb {
 				$host = '[' . $host . ']';
 			}
 			// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_init -- Set timeouts before connecting and isolate autocommit from the active WordPress transaction.
-			$handle = NativeProbe::attempt( static fn() => mysqli_init() );
+			$handle = NativeProbe::attempt( static fn() => \mysqli_init() );
 			if ( ! $handle ) {
 				return false;
 			}

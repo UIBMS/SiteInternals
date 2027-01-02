@@ -305,9 +305,25 @@ final class NativeStandards {
 	 * @return mixed
 	 */
 	private static function isolated( callable $operation ) {
-		$level = ob_get_level();
 		// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Snapshot host reporting before the bundled tokenizer temporarily changes it.
-		$errors  = \error_reporting();
+		$errors = \error_reporting();
+		try {
+			return self::with_output_buffer( $operation );
+		} finally {
+			// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
+			\error_reporting( $errors );
+		}
+	}
+
+	/**
+	 * Keep output and XML cleanup inside the error-mask restoration boundary.
+	 *
+	 * @param callable $operation Internal setup or inspection.
+	 * @throws \RuntimeException If output cannot be isolated.
+	 * @return mixed
+	 */
+	private static function with_output_buffer( callable $operation ) {
+		$level   = ob_get_level();
 		$libxml  = libxml_use_internal_errors();
 		$pending = ! function_exists( 'libxml_get_last_error' ) || false !== libxml_get_last_error();
 		$closed  = false;
@@ -329,16 +345,10 @@ final class NativeStandards {
 			try {
 				self::restore_output( $level, $closed );
 			} finally {
-				// Buffer handlers can change the reporting mask or throw during cleanup.
-				try {
-					if ( ! $pending ) {
-						libxml_clear_errors();
-					}
-					libxml_use_internal_errors( $libxml );
-				} finally {
-					// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Restore the exact prior host level even if tokenization failed.
-					\error_reporting( $errors );
+				if ( ! $pending ) {
+					libxml_clear_errors();
 				}
+				libxml_use_internal_errors( $libxml );
 			}
 		}
 	}
