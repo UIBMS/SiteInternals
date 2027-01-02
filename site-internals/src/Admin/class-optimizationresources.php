@@ -108,7 +108,7 @@ final class OptimizationResources {
 		// The picker advances by 50 raw results. Look past at most two listing
 		// pages to decide whether another eligible page exists without a NOT IN.
 		$listings = 'type:page' === $mode ? array_values( array_unique( array_filter( self::listings() ) ) ) : array();
-		$posts = get_posts(
+		$posts    = get_posts(
 			self::constraints( $mode ) + array(
 				'post_type'              => Scope::types(),
 				'post_status'            => 'publish',
@@ -126,7 +126,7 @@ final class OptimizationResources {
 				'update_post_term_cache' => true,
 			)
 		);
-		$more = false;
+		$more     = false;
 		foreach ( array_slice( $posts, 50 ) as $candidate ) {
 			if ( ! in_array( (int) $candidate->ID, $listings, true ) ) {
 				$more = true;

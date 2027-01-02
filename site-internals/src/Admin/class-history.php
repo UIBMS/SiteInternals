@@ -161,7 +161,7 @@ final class History {
 	 * @param array  $row Row.
 	 * @return string
 	 */
-	private static function label( string $key, array $row ): string {
+	public static function label( string $key, array $row ): string {
 		if ( 'update_state' === $key ) {
 			return __( 'Cached update observation', 'site-internals' );
 		}
@@ -183,7 +183,7 @@ final class History {
 	 * @param array  $row Row.
 	 * @return string
 	 */
-	private static function value( string $key, $value, array $row ): string {
+	public static function value( string $key, $value, array $row ): string {
 		if ( 'update_state' === $key ) {
 			return TextCatalog::get( 'core_update_reported' === $value ? 'Update reported' : 'No update reported by the fresh cache' );
 		}
@@ -224,7 +224,7 @@ final class History {
 	 * @param array $change Change.
 	 * @return string
 	 */
-	private static function delta( array $change ): string {
+	public static function delta( array $change ): string {
 		if ( ! $change['changed'] ) {
 			return __( 'Unchanged', 'site-internals' );
 		}
@@ -329,6 +329,19 @@ final class History {
 			<p><?php self::e( self::date( $row['measured_at'] ) ); ?></p>
 			<p><?php self::e( self::status( $row['status'] ) ); ?> · <?php self::e( TextCatalog::get( self::LANES[ $p['lane'] ] ) ); ?></p>
 			<p class="wpi-muted"><?php self::e( TextCatalog::get( 0 === $p['revision'] ? 'Method provenance not recorded' : ( $p['complete'] ? 'Eligible recorded observation' : 'Incomplete or unsupported comparison evidence' ) ) ); ?></p>
+			<?php self::recorded_evidence( $p ); ?>
+		</article>
+		<?php
+	}
+
+	/**
+	 * Show recorded evidence within either history layout.
+	 *
+	 * @param array $p Selected observation.
+	 */
+	public static function recorded_evidence( array $p ): void {
+		$row = $p['finding'];
+		?>
 			<details><summary><?php self::e( __( 'Source and recorded evidence', 'site-internals' ) ); ?></summary>
 			<dl class="wpi-history-facts">
 				<?php
@@ -358,7 +371,6 @@ final class History {
 				<dt><?php self::e( $fact[0] ); ?></dt><dd><?php self::e( $fact[1] ); ?></dd>
 				<?php endforeach; ?>
 			</dl></details>
-		</article>
 		<?php
 	}
 
@@ -368,7 +380,7 @@ final class History {
 	 * @param array  $points Points.
 	 * @param string $metric Metric.
 	 */
-	private static function trend( array $points, string $metric ): void {
+	public static function trend( array $points, string $metric ): void {
 		if ( '' === $metric || ! $points ) {
 			return;
 		}

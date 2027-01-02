@@ -719,7 +719,7 @@ final class ServerRules {
 				$dir  = Policy::source( 'uploads' ) . '/wpi-probe-' . bin2hex( random_bytes( 12 ) );
 				$path = realpath( ABSPATH ) . '/' . $dir;
 				if ( self::probe_directory( $path ) ) {
-					$child         = $dir . '/' . bin2hex( random_bytes( 12 ) ) . '.php';
+					$child = $dir . '/' . bin2hex( random_bytes( 12 ) ) . '.php';
 					if ( self::write_probe( $child, $plan['body'] ) ) {
 						$response = self::request( $child );
 						$ini      = $response && 403 === $response['code'] && hash( 'sha256', basename( $child ) ) === $response['guard']
@@ -1081,7 +1081,7 @@ final class ServerRules {
 				if ( ! $entry || ! $entry->matches() ) {
 					return 'nginx_backup_served';
 				}
-				$stat          = NativeProbe::attempt( static fn() => lstat( $file ) );
+				$stat = NativeProbe::attempt( static fn() => lstat( $file ) );
 				if ( ! $stat || 0100000 !== ( $stat['mode'] & 0170000 ) || 1 !== $stat['nlink']
 					|| ! function_exists( 'chmod' ) || self::read( $file ) !== $plan['body']
 					|| ! self::good( self::request( $plan['test'] . '&phase=public' ), $plan['body'] )

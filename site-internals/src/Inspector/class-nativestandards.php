@@ -22,7 +22,7 @@ final class NativeStandards {
 	public const ARCHIVE_SHA256 = 'd518e1c8dede6260764570a74f16251143ddbf92feb3360e24c0abb33eef05a2';
 	// The prior engine used identical assessment rules. New analysis cache entries still use the current digest only.
 	public const ASSESSMENT_BUNDLES = array( self::ARCHIVE_SHA256, 'f054ed2129a61f110b25b6bc2a6e5e4293043df516b0806df63f93b747a29e29' );
-	private const LOADER = array( \PHP_CodeSniffer\Autoload::class, 'load' );
+	private const LOADER            = array( \PHP_CodeSniffer\Autoload::class, 'load' );
 
 	/**
 	 * Whether this request loaded the pinned autoloader.
@@ -307,8 +307,8 @@ final class NativeStandards {
 	private static function isolated( callable $operation ) {
 		$level = ob_get_level();
 		// phpcs:ignore PluginCheck.CodeAnalysis.PHPErrorReporting.DirectErrorReportingCall, WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- Snapshot host reporting before the bundled tokenizer temporarily changes it.
-		$errors = \error_reporting();
-		$libxml = libxml_use_internal_errors();
+		$errors  = \error_reporting();
+		$libxml  = libxml_use_internal_errors();
 		$pending = ! function_exists( 'libxml_get_last_error' ) || false !== libxml_get_last_error();
 		$closed  = false;
 		$started = ob_start(

@@ -30,29 +30,25 @@ final class SiteInfoRedesignView {
 	 * Extract a quick stack KPI value from collected groups safely.
 	 *
 	 * @param array  $groups  Grouped SiteInformation output.
-	 * @param string $cat_id  Category ID.
 	 * @param string $sec_key Section key.
-	 * @param string $label   Field label prefix to match.
-	 * @param string $default Fallback display text.
+	 * @param string $field   Stable field identifier.
+	 * @param string $fallback Fallback display text.
 	 * @return string
 	 */
-	private static function find_fact( array $groups, string $cat_id, string $sec_key, string $label, string $default = '—' ): string {
+	private static function find_fact( array $groups, string $sec_key, string $field, string $fallback = '—' ): string {
 		foreach ( $groups as $g ) {
-			if ( ( $g['id'] ?? '' ) !== $cat_id ) {
-				continue;
-			}
 			foreach ( $g['sections'] ?? array() as $s ) {
-				if ( '' !== $sec_key && ( $s['key'] ?? '' ) !== $sec_key ) {
+				if ( ( $s['key'] ?? '' ) !== $sec_key ) {
 					continue;
 				}
 				foreach ( $s['rows'] ?? array() as $row ) {
-					if ( isset( $row[0], $row[1] ) && 0 === strcasecmp( (string) $row[0], $label ) ) {
+					if ( isset( $row[1] ) && ( $row[2] ?? null ) === $field ) {
 						return (string) $row[1];
 					}
 				}
 			}
 		}
-		return $default;
+		return $fallback;
 	}
 
 	/**
@@ -97,15 +93,15 @@ final class SiteInfoRedesignView {
 		}
 
 		$env_type    = function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'production';
-		$wp_ver      = self::find_fact( $groups, 'wordpress', 'wp-core', 'WordPress version', get_bloginfo( 'version' ) );
-		$php_ver     = self::find_fact( $groups, 'php', 'wp-php-runtime', 'PHP version', PHP_VERSION );
-		$php_sapi    = self::find_fact( $groups, 'php', 'wp-php-runtime', 'PHP handler', PHP_SAPI );
-		$php_mem     = self::find_fact( $groups, 'php', 'wp-php-limits', 'Memory limit', '' );
-		$db_ver      = self::find_fact( $groups, 'database', 'wp-db-connection', 'Server version', '—' );
+		$wp_ver      = self::find_fact( $groups, 'wp-core', 'version', get_bloginfo( 'version' ) );
+		$php_ver     = self::find_fact( $groups, 'wp-php-runtime', 'php_version', PHP_VERSION );
+		$php_sapi    = self::find_fact( $groups, 'wp-php-runtime', 'php_sapi', PHP_SAPI );
+		$php_mem     = self::find_fact( $groups, 'wp-php-limits', 'memory_limit', '' );
+		$db_ver      = self::find_fact( $groups, 'wp-database', 'server_version', '—' );
 		$db_short    = preg_replace( '/-MariaDB.*/i', '', $db_ver );
 		$db_is_maria = stripos( $db_ver, 'MariaDB' ) !== false;
-		$db_pool     = self::find_fact( $groups, 'database', 'wp-db-global', 'InnoDB buffer pool', '' );
-		$web_srv     = self::find_fact( $groups, 'server', 'wp-server', 'Web server', '—' );
+		$db_pool     = self::find_fact( $groups, 'wp-db-global', 'innodb_buffer_pool_size', '' );
+		$web_srv     = self::find_fact( $groups, 'wp-server', 'httpd_software', '—' );
 		$ext_cnt     = self::count_rows( $groups, 'php', 'wp-php-extensions' );
 		$pl_active   = self::count_rows( $groups, 'plugins', 'wp-plugins-active' );
 		$pl_inactive = self::count_rows( $groups, 'plugins', 'wp-plugins-inactive' );
@@ -120,7 +116,7 @@ final class SiteInfoRedesignView {
 					<div class="wpi-si-eyebrow"><?php esc_html_e( 'Overview · Site Information', 'site-internals' ); ?></div>
 					<h1 class="wpi-si-title"><?php esc_html_e( 'Site Information', 'site-internals' ); ?></h1>
 					<p class="wpi-si-sub">
-						<span><?php echo esc_html( sprintf( __( 'On-demand environment snapshot for %s', 'site-internals' ), $host ) ); ?></span>
+						<span><?php echo esc_html( sprintf( /* translators: Site hostname. */ __( 'On-demand environment snapshot for %s', 'site-internals' ), $host ) ); ?></span>
 						<span class="wpi-si-badge" data-tone="muted"><?php esc_html_e( 'In-memory · Not stored', 'site-internals' ); ?></span>
 						<span class="wpi-si-badge" data-tone="success"><?php echo esc_html( ucfirst( $env_type ) ); ?></span>
 					</p>
@@ -167,7 +163,7 @@ final class SiteInfoRedesignView {
 					<button type="button" class="wpi-si-kpi" data-si-kpi="database">
 						<div class="wpi-si-kpi-label"><?php esc_html_e( 'Database', 'site-internals' ); ?></div>
 						<div class="wpi-si-kpi-value"><?php echo esc_html( $db_short ); ?></div>
-						<div class="wpi-si-kpi-sub"><?php echo esc_html( ( $db_is_maria ? 'MariaDB' : 'MySQL' ) . ( '' !== $db_pool ? ' · ' . $db_pool : '' ) ); ?></div>
+						<div class="wpi-si-kpi-sub"><?php echo esc_html( ( '—' === $db_ver ? __( 'Unavailable', 'site-internals' ) : ( $db_is_maria ? 'MariaDB' : 'MySQL' ) ) . ( '' !== $db_pool ? ' · ' . $db_pool : '' ) ); ?></div>
 					</button>
 					<button type="button" class="wpi-si-kpi" data-si-kpi="server">
 						<div class="wpi-si-kpi-label"><?php esc_html_e( 'Web Server', 'site-internals' ); ?></div>
@@ -176,8 +172,8 @@ final class SiteInfoRedesignView {
 					</button>
 					<button type="button" class="wpi-si-kpi" data-si-kpi="plugins">
 						<div class="wpi-si-kpi-label"><?php esc_html_e( 'Plugins', 'site-internals' ); ?></div>
-						<div class="wpi-si-kpi-value"><?php echo esc_html( sprintf( __( '%d active', 'site-internals' ), $pl_active ) ); ?></div>
-						<div class="wpi-si-kpi-sub"><?php echo esc_html( sprintf( __( '%1$d inactive · %2$d MU · %3$d drop-in', 'site-internals' ), $pl_inactive, $pl_mu, $pl_drop ) ); ?></div>
+						<div class="wpi-si-kpi-value"><?php echo esc_html( sprintf( /* translators: Active plugin count. */ __( '%d active', 'site-internals' ), $pl_active ) ); ?></div>
+						<div class="wpi-si-kpi-sub"><?php echo esc_html( sprintf( /* translators: 1: Inactive plugins, 2: Must-use plugins, 3: Drop-ins. */ __( '%1$d inactive · %2$d MU · %3$d drop-in', 'site-internals' ), $pl_inactive, $pl_mu, $pl_drop ) ); ?></div>
 					</button>
 					<button type="button" class="wpi-si-kpi" data-si-kpi="php">
 						<div class="wpi-si-kpi-label"><?php esc_html_e( 'Extensions', 'site-internals' ); ?></div>
@@ -189,7 +185,7 @@ final class SiteInfoRedesignView {
 				<!-- Global Live Search Bar -->
 				<div class="wpi-si-search-bar">
 					<input type="search" data-si-search placeholder="<?php esc_attr_e( 'Search all fields, directives, plugins, paths, or PHP extensions…', 'site-internals' ); ?>">
-					<span class="wpi-si-search-count" data-si-search-count><?php echo esc_html( sprintf( __( '%d categories', 'site-internals' ), count( $groups ) ) ); ?></span>
+					<span class="wpi-si-search-count" data-si-search-count><?php echo esc_html( sprintf( /* translators: Category count. */ __( '%d categories', 'site-internals' ), count( $groups ) ) ); ?></span>
 					<button type="button" class="wpi-si-btn" data-si-expand-all><?php esc_html_e( 'Expand all', 'site-internals' ); ?></button>
 					<button type="button" class="wpi-si-btn" data-si-clear hidden><?php esc_html_e( 'Clear', 'site-internals' ); ?></button>
 				</div>
@@ -232,7 +228,7 @@ final class SiteInfoRedesignView {
 									$is_open  = ( 0 === $si );
 									$is_ext   = ( 'wp-php-extensions' === $sec_key );
 									$row_cnt  = count( $section['rows'] ?? array() );
-									$sec_sum  = sprintf( __( '%d entries', 'site-internals' ), $row_cnt );
+									$sec_sum  = sprintf( /* translators: Section entry count. */ __( '%d entries', 'site-internals' ), $row_cnt );
 									$seen_lbl = array();
 									?>
 									<div class="wpi-si-acc" data-si-section="<?php echo esc_attr( $sec_key ); ?>" data-open="<?php echo $is_open ? 'true' : 'false'; ?>">
@@ -244,7 +240,8 @@ final class SiteInfoRedesignView {
 										<div class="wpi-si-acc-body"<?php echo $is_open ? '' : ' hidden'; ?>>
 											<?php if ( $is_ext ) : ?>
 												<div class="wpi-si-ext-grid">
-													<?php foreach ( $section['rows'] as $row ) :
+													<?php
+													foreach ( $section['rows'] as $row ) :
 														$srch = strtolower( ( $row[0] ?? '' ) . ' ' . ( $row[1] ?? '' ) );
 														?>
 														<div class="wpi-si-ext-chip" data-si-row data-si-key="<?php echo esc_attr( (string) ( $row[0] ?? '' ) ); ?>" data-si-val="<?php echo esc_attr( (string) ( $row[1] ?? '' ) ); ?>" data-si-search="<?php echo esc_attr( $srch ); ?>">
@@ -267,19 +264,28 @@ final class SiteInfoRedesignView {
 																continue;
 															}
 															$seen_lbl[ strtolower( $label ) ] = $val;
-															$ref      = InformationReference::describe( $sec_key, $row );
-															$show_dir = '' !== $dir && in_array( $sec_key, array( 'wp-php-limits', 'wp-php-opcache', 'wp-php-errors', 'wp-php-security', 'wp-php-session', 'wp-db-global' ), true );
-															$srch     = strtolower( $label . ' ' . $val . ' ' . $dir . ' ' . ( $ref[0] ?? '' ) );
-															$can_copy = in_array( $type, array( 'url', 'path' ), true );
+															$ref                              = InformationReference::describe( $sec_key, $row );
+															$show_dir                         = '' !== $dir && in_array( $sec_key, array( 'wp-php-limits', 'wp-php-opcache', 'wp-php-errors', 'wp-php-security', 'wp-php-session', 'wp-db-global' ), true );
+															$srch                             = strtolower( $label . ' ' . $val . ' ' . $dir . ' ' . ( $ref[0] ?? '' ) );
+															$can_copy                         = in_array( $type, array( 'url', 'path' ), true );
 															?>
 															<tr data-si-row data-si-key="<?php echo esc_attr( $label ); ?>" data-si-val="<?php echo esc_attr( $val ); ?>" data-si-search="<?php echo esc_attr( $srch ); ?>">
 																<th>
 																	<div class="wpi-si-label">
 																		<?php echo esc_html( $label ); ?>
-																		<?php if ( $show_dir ) : ?><span class="wpi-si-dir"><?php echo esc_html( $dir ); ?></span><?php endif; ?>
+																		<?php
+																		if ( $show_dir ) :
+																			?>
+																			<span class="wpi-si-dir"><?php echo esc_html( $dir ); ?></span><?php endif; ?>
 																	</div>
-																	<?php if ( ! empty( $ref[0] ) ) : ?><span class="wpi-si-help"><?php echo esc_html( $ref[0] ); ?></span><?php endif; ?>
-																	<?php if ( ! empty( $ref[1] ) ) : ?><a class="wpi-si-doc" href="<?php echo esc_url( $ref[1] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $ref[2] ); ?> ↗</a><?php endif; ?>
+																	<?php
+																	if ( ! empty( $ref[0] ) ) :
+																		?>
+																		<span class="wpi-si-help"><?php echo esc_html( $ref[0] ); ?></span><?php endif; ?>
+																	<?php
+																	if ( ! empty( $ref[1] ) ) :
+																		?>
+																		<a class="wpi-si-doc" href="<?php echo esc_url( $ref[1] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $ref[2] ); ?> ↗</a><?php endif; ?>
 																</th>
 																<td>
 																	<?php if ( 'url' === $type ) : ?>
