@@ -18,7 +18,7 @@ require_once __DIR__ . '/class-php-compatibility.php';
 final class QualityScore {
 
 	const MODEL               = '4.1';
-	const ANALYSIS_REVISION   = '4';
+	const ANALYSIS_REVISION   = '5';
 	const SIZE_BASELINE_LINES = 1000;
 	const MIN_RATED_WEIGHT    = 90;
 	// Half-point units retained for methodology display; internal math uses centi-points (100 = 1 point).

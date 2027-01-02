@@ -19,6 +19,10 @@ require_once __DIR__ . '/class-database-proof.php';
  */
 final class Source_Context {
 	private const RUNTIME_CALLS = array(
+		'WordPress.WP.AlternativeFunctions.file_system_operations_fread' => 'fread',
+		'WordPress.WP.AlternativeFunctions.file_system_operations_fwrite' => 'fwrite',
+		'WordPress.WP.AlternativeFunctions.file_system_operations_fclose' => 'fclose',
+		'WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler' => 'set_error_handler',
 		'WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting' => 'error_reporting',
 		'WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting' => 'error_reporting',
 		'WordPress.PHP.IniSet.display_errors_Disallowed' => 'ini_set',
@@ -317,6 +321,8 @@ final class Source_Context {
 		// PHP 7 reports the global namespace separator as a separate token.
 		// Normalize only the exact known operation, never an adjacent arbitrary call.
 		$known_calls = self::RUNTIME_CALLS + array(
+			'WordPress.DB.RestrictedFunctions.mysql_mysqli_init' => 'mysqli_init',
+			'WordPress.WP.AlternativeFunctions.file_system_operations_fopen' => 'fopen',
 			'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode' => 'base64_decode',
 			'WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize' => 'unserialize',
 		);
@@ -1269,6 +1275,116 @@ final class Source_Context {
 	}
 
 	/**
+	 * A path API cannot preserve an open stream's offset, socket or lifetime.
+	 * Require a side-effect-free guard immediately around the reported call.
+	 * This never establishes safety of opening a path or ownership of the stream.
+	 *
+	 * @param array  $call Direct global call.
+	 * @param int    $end  Closing parenthesis.
+	 * @param string $name Operation.
+	 */
+	private function descriptor_proof( array $call, int $end, string $name ): ?string {
+		$args = $call['args'];
+		if ( count( $args ) !== ( 'fclose' === $name ? 1 : 2 ) ) {
+			return null;
+		}
+		foreach ( $args as $range ) {
+			if ( $range[1] !== $range[0] + 1 || T_VARIABLE !== $this->id( $range[0] ) ) {
+				return null;
+			}
+		}
+		$handle = $this->parts[ $args[0][0] ];
+		$guard  = array_merge(
+			array( 'static', 'fn', '(', ')', '=>' ),
+			self::native_tokens( 'is_resource' ),
+			array( '(', $handle, ')', '&&', "'stream'", '===' ),
+			self::native_tokens( 'get_resource_type' ),
+			array( '(', $handle, ')', '?' )
+		);
+		$from   = $call['start'] - count( $guard );
+		if ( $from < 0 || T_FN !== $this->id( $from + 1 ) || array_slice( $this->parts, $from, count( $guard ) ) !== $guard ||
+			array_slice( $this->parts, $end + 1, 2 ) !== array( ':', 'false' ) ||
+			! in_array( $this->parts[ $end + 3 ] ?? '', array( ')', ',', ';' ), true ) ) {
+			return null;
+		}
+		return 'guarded_stream_descriptor';
+	}
+
+	/**
+	 * PHP 7 tokenizes the global separator separately.
+	 *
+	 * @param string $name Global identifier.
+	 */
+	private static function native_tokens( string $name ): array {
+		return PHP_VERSION_ID < 80000 ? array( '\\', $name ) : array( '\\' . $name );
+	}
+
+	/**
+	 * Match a complete isolated method body. A fresh local snapshot must be
+	 * restored unconditionally, with no possible rebinding or intervening use.
+	 *
+	 * @param int $start Global call start.
+	 * @param int $end   Closing parenthesis.
+	 */
+	private function mask_restore_proof( int $start, int $end ): ?string {
+		$cleanup = $this->parent( $start );
+		$body    = $this->parent( $cleanup );
+		if ( $body < 6 || ! $this->type_member( $body ) || T_FUNCTION !== $this->id( $body - 6 ) ||
+			T_VARIABLE !== $this->id( $body - 2 ) || T_VARIABLE !== $this->id( $body + 1 ) ||
+			$this->matching( $body ) !== $end + 3 || $cleanup !== $start - 1 ) {
+			return null;
+		}
+		$argument = $this->parts[ $body - 2 ];
+		$saved    = $this->parts[ $body + 1 ];
+		$method   = $this->parts[ $cleanup - 7 ] ?? '';
+		if ( $argument === $saved || T_STRING !== $this->id( $cleanup - 7 ) ||
+			array_slice( $this->parts, $body - 4, 4 ) !== array( '(', 'callable', $argument, ')' ) ||
+			in_array( $saved, array( '$this', '$GLOBALS', '$_GET', '$_POST', '$_REQUEST', '$_SERVER', '$_COOKIE', '$_FILES', '$_ENV', '$_SESSION' ), true ) ) {
+			return null;
+		}
+		$expected = array_merge(
+			array( '{', $saved, '=' ),
+			self::native_tokens( 'error_reporting' ),
+			array( '(', ')', ';', 'try', '{', 'return', 'self', '::', $method, '(', $argument, ')', ';', '}', 'finally', '{' ),
+			self::native_tokens( 'error_reporting' ),
+			array( '(', $saved, ')', ';', '}', '}' )
+		);
+		return count( $expected ) === $end + 4 - $body && array_slice( $this->parts, $body, count( $expected ) ) === $expected ? 'error_mask_restore' : null;
+	}
+
+	/**
+	 * Verify a non-logging warning/notice handler around one synchronous call.
+	 * Reject wider masks, extra statements and conditional or missing cleanup.
+	 *
+	 * @param int $start Global handler registration.
+	 * @param int $end   Closing parenthesis.
+	 */
+	private function handler_proof( int $start, int $end ): ?string {
+		$body     = $this->parent( $start );
+		$callback = $this->parts[ $end + 5 ] ?? '';
+		$caught   = $this->parts[ $this->matching( $end + 11 ) - 1 ] ?? '';
+		if ( $body < 6 || ! $this->type_member( $body ) || T_FUNCTION !== $this->id( $body - 6 ) ||
+			array_slice( $this->parts, $body - 4, 4 ) !== array( '(', 'callable', $callback, ')' ) ||
+			T_VARIABLE !== $this->id( $end + 5 ) || T_VARIABLE !== $this->id( $this->matching( $end + 11 ) - 1 ) ||
+			! in_array( $this->parts[ $start - 1 ] ?? '', array( '{', ';', '}' ), true ) ) {
+			return null;
+		}
+		$expected = array_merge(
+			self::native_tokens( 'set_error_handler' ),
+			array( '(', 'static', 'fn', '(', ')', '=>', 'true', ',' ),
+			self::native_tokens( 'E_WARNING' ),
+			array( '|' ),
+			self::native_tokens( 'E_NOTICE' ),
+			array( ')', ';', 'try', '{', 'return', $callback, '(', ')', ';', '}', 'catch', '(' ),
+			self::native_tokens( 'Throwable' ),
+			array( $caught, ')', '{', 'return', 'false', ';', '}', 'finally', '{' ),
+			self::native_tokens( 'restore_error_handler' ),
+			array( '(', ')', ';', '}' )
+		);
+		return $this->matching( $body ) === $start + count( $expected ) && array_slice( $this->parts, $start, count( $expected ) ) === $expected ? 'scoped_warning_handler' : null;
+	}
+
+	/**
 	 * Require a direct global call at the reported position and an exact statement.
 	 * Comments, file names and developer notes never participate in these proofs.
 	 *
@@ -1282,10 +1398,19 @@ final class Source_Context {
 		}
 		$start = $call['start'];
 		$end   = $this->matching( $index + 1 );
+		if ( in_array( $name, array( 'fread', 'fwrite', 'fclose' ), true ) ) {
+			return $this->descriptor_proof( $call, $end, $name );
+		}
 		if ( ';' !== ( $this->parts[ $end + 1 ] ?? '' ) ) {
 			return null;
 		}
+		if ( 'set_error_handler' === $name ) {
+			return $this->handler_proof( $start, $end );
+		}
 		if ( 'error_reporting' === $name ) {
+			if ( $call['args'] ) {
+				return $this->mask_restore_proof( $start, $end );
+			}
 			return $end === $index + 2 && '=' === ( $this->parts[ $start - 1 ] ?? '' ) && T_VARIABLE === $this->id( $start - 2 )
 				&& in_array( $this->parts[ $start - 3 ] ?? '', array( ';', '{', '}' ), true ) ? 'error_mask_snapshot' : null;
 		}

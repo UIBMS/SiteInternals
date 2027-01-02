@@ -26,7 +26,8 @@ final class RequestInput {
 	/** Form data includes dispatch keys needed before an operation can be identified. */
 	private static function body(): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Parsing only. Mutations require the handler's action-specific check.
-		return $_POST;
+		$body = $_POST ?? null;
+		return is_array( $body ) ? $body : array();
 	}
 
 	/**
@@ -132,8 +133,10 @@ final class RequestInput {
 		// bytes it will see, not two potentially equivalent unslashed strings.
 		$body  = self::body();
 		$nonce = $body[ $field ] ?? null;
-		if ( 'POST' !== self::server( 'REQUEST_METHOD', '' ) || ! is_string( $nonce ) || '' === $nonce ||
+		if ( '' === trim( $action ) || -1.0 === (float) $action || '' === trim( $field ) ||
+			'POST' !== self::server( 'REQUEST_METHOD', '' ) || ! is_string( $nonce ) || '' === $nonce ||
 			strlen( $nonce ) > self::MAX_TEXT || self::text( $nonce ) !== $nonce ||
+			! self::matches_nonce( self::body(), $field, $nonce ) ||
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reject a merged token that differs from the original POST bytes before check_admin_referer verifies the action.
 			! self::matches_nonce( $_REQUEST, $field, $nonce ) ) {
 			wp_die( esc_html__( 'Request verification failed. Refresh the page and try again.', 'site-internals' ), '', array( 'response' => 403 ) );

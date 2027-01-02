@@ -243,6 +243,9 @@ final class PluginInspectionView {
 			'levels'                       => self::severity_labels(),
 			'explanations'                 => FindingExplanation::bundle(),
 			'basis'                        => array(
+				'guarded_stream_descriptor'   => __( 'A verified open stream is used directly to preserve its position or lifetime. Ownership and the original path require separate checks.', 'site-internals' ),
+				'error_mask_restore'          => __( 'The finally block restores exactly the error mask saved before the operation.', 'site-internals' ),
+				'scoped_warning_handler'      => __( 'A silent warning and notice handler surrounds one callback. The finally block calls the native handler restore function.', 'site-internals' ),
 				'error_mask_snapshot'         => __( 'The native call reads the current error mask into a variable without changing it.', 'site-internals' ),
 				'disable_error_display'       => __( 'This call only requests that PHP stop displaying errors. Host enforcement is separate.', 'site-internals' ),
 				'invalid_utf8_evidence'       => __( 'The original message bytes are encoded in a separate field only when UTF-8 validation fails.', 'site-internals' ),
