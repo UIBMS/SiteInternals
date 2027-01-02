@@ -71,6 +71,12 @@
 		var groupBy = false;
 		var rank = { critical: 0, warning: 1, optimization: 2, not_verified: 3, restricted: 4, healthy: 5, information: 6 };
 
+		function submitComparison(form) {
+			if (!form) return;
+			if (form.requestSubmit) form.requestSubmit();
+			else form.querySelector('button[type="submit"]').click();
+		}
+
 		function cardMatches(card) {
 			if (areaFilter !== 'all' && card.dataset.area !== areaFilter) return false;
 			if (statusFilter !== 'all' && card.dataset.status !== statusFilter) return false;
@@ -90,24 +96,25 @@
 			var list = $('[data-fn-list]');
 			if (!list) return;
 			var cards = Array.prototype.slice.call(list.querySelectorAll('[data-fn-card]'));
-			var visible = [];
+
 			cards.forEach(function (card) {
 				var ok = cardMatches(card);
 				card.hidden = !ok;
-				if (ok) visible.push(card);
+
 			});
 
 			cards.sort(function (a, b) {
 				if (sortBy === 'date') return String(b.dataset.ts || '').localeCompare(String(a.dataset.ts || ''));
 				if (sortBy === 'area') {
 					var ac = String(a.dataset.area || '').localeCompare(String(b.dataset.area || ''));
-					return ac !== 0 ? ac : (rank[a.dataset.status] || 9) - (rank[b.dataset.status] || 9);
+					return ac !== 0 ? ac : (rank[a.dataset.severity] ?? 9) - (rank[b.dataset.severity] ?? 9);
 				}
 				if (sortBy === 'title') return String(a.dataset.title || '').localeCompare(String(b.dataset.title || ''));
-				var rc = (rank[a.dataset.status] ?? 9) - (rank[b.dataset.status] ?? 9);
+				var rc = (rank[a.dataset.severity] ?? 9) - (rank[b.dataset.severity] ?? 9);
 				return rc !== 0 ? rc : String(b.dataset.ts || '').localeCompare(String(a.dataset.ts || ''));
 			});
 
+			var visible = cards.filter(function (c) { return !c.hidden; });
 			list.querySelectorAll('[data-fn-group-head]').forEach(function (h) { h.remove(); });
 			if (groupBy) {
 				var order = ['core', 'database', 'runtime', 'health'];
@@ -246,7 +253,7 @@
 				var sel = setB ? $('[data-fn-h-before]') : $('[data-fn-h-after]');
 				if (sel) {
 					sel.value = setB ? setB.dataset.fnSetBefore : setA.dataset.fnSetAfter;
-					if (sel.form) sel.form.submit();
+					submitComparison(sel.form);
 				}
 				return;
 			}
@@ -257,7 +264,7 @@
 					var tmp = bSel.value;
 					bSel.value = aSel.value;
 					aSel.value = tmp;
-					if (bSel.form) bSel.form.submit();
+					submitComparison(bSel.form);
 				}
 			}
 		});

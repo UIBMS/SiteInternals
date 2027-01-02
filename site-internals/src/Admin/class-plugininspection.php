@@ -141,7 +141,7 @@ final class PluginInspection {
 		}
 		try {
 			$target = InspectionTarget::resolve( $file, $version );
-			$data = $target ? ProgressivePortableWorker::excerpt( $target, $path, (int) $line ) : array();
+			$data   = $target ? ProgressivePortableWorker::excerpt( $target, $path, (int) $line ) : array();
 		} catch ( \Throwable $error ) {
 			$data = array();
 		}

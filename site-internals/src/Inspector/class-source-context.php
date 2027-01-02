@@ -22,7 +22,7 @@ final class Source_Context {
 		'WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting' => 'error_reporting',
 		'WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting' => 'error_reporting',
 		'WordPress.PHP.IniSet.display_errors_Disallowed' => 'ini_set',
-		'Squiz.PHP.DiscouragedFunctions.Discouraged' => 'ini_set',
+		'Squiz.PHP.DiscouragedFunctions.Discouraged'     => 'ini_set',
 		'WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode' => 'base64_encode',
 	);
 
@@ -1309,8 +1309,8 @@ final class Source_Context {
 		}
 		$guard = array_slice( $this->parts, $open + 1, $start - $open - 8 );
 		// PHP 7 splits the global namespace separator from the function name.
-		$string = PHP_VERSION_ID < 80000 ? array( '\\', 'is_string' ) : array( '\\is_string' );
-		$match  = PHP_VERSION_ID < 80000 ? array( '\\', 'preg_match' ) : array( '\\preg_match' );
+		$string   = PHP_VERSION_ID < 80000 ? array( '\\', 'is_string' ) : array( '\\is_string' );
+		$match    = PHP_VERSION_ID < 80000 ? array( '\\', 'preg_match' ) : array( '\\preg_match' );
 		$expected = array_merge(
 			$string,
 			array( '(', $variable, '[', "'message'", ']', '??', 'null', ')', '&&', '1', '!==' ),

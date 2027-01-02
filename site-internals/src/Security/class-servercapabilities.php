@@ -238,7 +238,7 @@ final class ServerCapabilities {
 		if ( 'served' === $out['root'] ) {
 			$out['sensitive_files'] = self::sample( 'wp-config.wpi-' . $token . '.bak', $body, false, $seen['sensitive_files'] );
 			$dir                    = realpath( ABSPATH ) . DIRECTORY_SEPARATOR . $name;
-			$directory = OwnedEntry::directory( $dir );
+			$directory              = OwnedEntry::directory( $dir );
 			if ( $directory ) {
 				try {
 					$out['directory_listing'] = self::sample( $name . '/marker-' . $token . '.css', $body, true, $seen['directory_listing'] );

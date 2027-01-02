@@ -130,30 +130,20 @@ final class Settings {
 		if ( null !== $cache ) {
 			return $cache;
 		}
-		$out = array(
-			'discovery_val'  => '—',
-			'discovery_sub'  => __( 'scan pending', 'site-internals' ),
-			'discovery_pill' => '—',
-			'php_val'        => 'Off',
-			'php_sub'        => __( 'sampling disabled', 'site-internals' ),
-			'cache_val'      => 'Off',
-			'cache_sub'      => __( 'not configured', 'site-internals' ),
-			'cache_pill'     => '0 on',
-			'auto_val'       => '0 / 3',
-			'auto_sub'       => __( 'all paused', 'site-internals' ),
-			'auto_pill'      => '0/3',
-			'mods_val'       => '—',
-			'mods_sub'       => __( 'enabled on site', 'site-internals' ),
-			'mods_pill'      => '—',
-			'privacy_val'    => __( 'Retain', 'site-internals' ),
-			'privacy_sub'    => __( 'local initials only', 'site-internals' ),
-			'privacy_pill'   => __( 'Safe', 'site-internals' ),
-		);
+		$unavailable = __( 'Unavailable', 'site-internals' );
+		$out         = array();
+		foreach ( array( 'discovery', 'php', 'cache', 'auto', 'mods', 'privacy' ) as $key ) {
+			$out[ $key . '_val' ]  = '—';
+			$out[ $key . '_sub' ]  = $unavailable;
+			$out[ $key . '_pill' ] = '—';
+		}
 		try {
 			if ( self::infrastructure_allowed() && ModuleAccess::allows( 'view', 'infrastructure' ) ) {
 				require_once __DIR__ . '/class-infrastructurediscovery.php';
-				$states = InfrastructureDiscovery::profile();
-				if ( is_array( $states ) && ! empty( $states ) ) {
+				require_once __DIR__ . '/class-platformview.php';
+				$states               = InfrastructureDiscovery::profile();
+				$out['discovery_sub'] = __( 'scan pending', 'site-internals' );
+				if ( $states ) {
 					$tested                = array_diff( $states, array( 'provider', 'inapplicable', 'untested' ) );
 					$api_keys              = array_merge( array_keys( PlatformView::labels() ), array( 'fpm', 'database', 'db-monitor', 'db-maintenance', 'php-handler', 'object-cache', 'cgroup' ) );
 					$api                   = array_intersect_key( $tested, array_flip( $api_keys ) );
@@ -172,14 +162,18 @@ final class Settings {
 				}
 			}
 		} catch ( \Throwable $e ) {
-			// Pure display summary; keep safe defaults on restricted state.
+			$out['discovery_val']  = '—';
+			$out['discovery_sub']  = $unavailable;
+			$out['discovery_pill'] = '—';
 		}
 		try {
 			if ( ModuleAccess::allows( 'section', 'runtime.monitoring' ) ) {
 				$php_file = dirname( __DIR__ ) . '/Monitoring/class-phpstats.php';
 				if ( is_readable( $php_file ) ) {
 					require_once $php_file;
-					$rate = \UIBMS\WPInternals\Monitoring\PhpStats::configured();
+					$rate           = \UIBMS\WPInternals\Monitoring\PhpStats::configured();
+					$out['php_val'] = __( 'Off', 'site-internals' );
+					$out['php_sub'] = __( 'sampling disabled', 'site-internals' );
 					if ( $rate > 0 ) {
 						$out['php_val'] = $rate . '%';
 						$out['php_sub'] = __( 'site-wide active', 'site-internals' );
@@ -187,7 +181,9 @@ final class Settings {
 				}
 			}
 		} catch ( \Throwable $e ) {
-			// Pure display summary.
+			$out['php_val']  = '—';
+			$out['php_sub']  = $unavailable;
+			$out['php_pill'] = '—';
 		}
 		try {
 			if ( self::infrastructure_allowed() ) {
@@ -209,7 +205,9 @@ final class Settings {
 				$out['cache_pill'] = $on . ' on';
 			}
 		} catch ( \Throwable $e ) {
-			// Pure display summary.
+			$out['cache_val']  = '—';
+			$out['cache_sub']  = $unavailable;
+			$out['cache_pill'] = '—';
 		}
 		try {
 			if ( ModuleAccess::allows( 'view', 'automation' ) ) {
@@ -232,7 +230,9 @@ final class Settings {
 				}
 			}
 		} catch ( \Throwable $e ) {
-			// Pure display summary.
+			$out['auto_val']  = '—';
+			$out['auto_sub']  = $unavailable;
+			$out['auto_pill'] = '—';
 		}
 		try {
 			require_once dirname( __DIR__ ) . '/Modules/class-state.php';
@@ -247,7 +247,9 @@ final class Settings {
 				$out['mods_sub']  = __( '1 always available', 'site-internals' );
 			}
 		} catch ( \Throwable $e ) {
-			// Pure display summary.
+			$out['mods_val']  = '—';
+			$out['mods_sub']  = $unavailable;
+			$out['mods_pill'] = '—';
 		}
 		try {
 			$priv_file = dirname( __DIR__ ) . '/Privacy/class-preferences.php';
@@ -260,7 +262,9 @@ final class Settings {
 				$out['privacy_pill'] = $remove ? __( 'Remove', 'site-internals' ) : __( 'Retain', 'site-internals' );
 			}
 		} catch ( \Throwable $e ) {
-			// Pure display summary.
+			$out['privacy_val']  = '—';
+			$out['privacy_sub']  = $unavailable;
+			$out['privacy_pill'] = '—';
 		}
 		$cache = $out;
 		return $out;

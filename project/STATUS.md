@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.288 RDR-01–03** · [Redesign repairs and checks](handovers/RDR-0.0.288.md). Local WPCS and QualityRules clear. Inspector has 18 reviews and seven verified exceptions. Live acceptance pending. Next is ACR-08.
+
 **v0.0.287 UI redesign baseline** · [Findings, Site Information & Settings redesign](handovers/UI-REDESIGN-0.0.287.md) (`v0.0.282`–`v0.0.287` merged into `main`). Live-verified through `v0.0.286` on `btcy.eu`; `ACR-08` request/nonce audit remains next.
 
 **v0.0.281 stable baseline** · [ACR-07 verified exceptions](handovers/ACR-0.0.281.md) includes [ACR-05 and ACR-06](handovers/ACR-0.0.280.md). Next is ACR-08 v0.0.282, request handling and nonce verification.

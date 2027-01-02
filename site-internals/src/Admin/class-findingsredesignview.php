@@ -121,13 +121,41 @@ final class FindingsRedesignView {
 	 */
 	private static function status_meta( string $status ): array {
 		$map = array(
-			'critical'     => array( 'label' => __( 'Critical', 'site-internals' ), 'tone' => 'danger', 'rank' => 0 ),
-			'warning'      => array( 'label' => __( 'Needs attention', 'site-internals' ), 'tone' => 'warning', 'rank' => 1 ),
-			'optimization' => array( 'label' => __( 'Opportunity', 'site-internals' ), 'tone' => 'warning', 'rank' => 2 ),
-			'not_verified' => array( 'label' => __( 'Not verified', 'site-internals' ), 'tone' => 'danger', 'rank' => 3 ),
-			'restricted'   => array( 'label' => __( 'Restricted', 'site-internals' ), 'tone' => 'danger', 'rank' => 4 ),
-			'healthy'      => array( 'label' => __( 'Healthy', 'site-internals' ), 'tone' => 'success', 'rank' => 5 ),
-			'information'  => array( 'label' => __( 'Information', 'site-internals' ), 'tone' => 'info', 'rank' => 6 ),
+			'critical'     => array(
+				'label' => __( 'Critical', 'site-internals' ),
+				'tone'  => 'danger',
+				'rank'  => 0,
+			),
+			'warning'      => array(
+				'label' => __( 'Needs attention', 'site-internals' ),
+				'tone'  => 'warning',
+				'rank'  => 1,
+			),
+			'optimization' => array(
+				'label' => __( 'Opportunity', 'site-internals' ),
+				'tone'  => 'warning',
+				'rank'  => 2,
+			),
+			'not_verified' => array(
+				'label' => __( 'Not verified', 'site-internals' ),
+				'tone'  => 'danger',
+				'rank'  => 3,
+			),
+			'restricted'   => array(
+				'label' => __( 'Restricted', 'site-internals' ),
+				'tone'  => 'danger',
+				'rank'  => 4,
+			),
+			'healthy'      => array(
+				'label' => __( 'Healthy', 'site-internals' ),
+				'tone'  => 'success',
+				'rank'  => 5,
+			),
+			'information'  => array(
+				'label' => __( 'Information', 'site-internals' ),
+				'tone'  => 'info',
+				'rank'  => 6,
+			),
 		);
 		return $map[ $status ] ?? $map['not_verified'];
 	}
@@ -169,9 +197,9 @@ final class FindingsRedesignView {
 			}
 			foreach ( $ids as $id ) {
 				if ( Store::allowed( $id ) ) {
-					$title                    = History::title( $id );
-					$checks[ $area ][ $id ]   = $title . ' (' . $id . ')';
-					$js_map[ $area ][]        = array(
+					$title                  = History::title( $id );
+					$checks[ $area ][ $id ] = $title . ' (' . $id . ')';
+					$js_map[ $area ][]      = array(
 						'id'    => $id,
 						'label' => $title . ' (' . $id . ')',
 					);
@@ -217,16 +245,40 @@ final class FindingsRedesignView {
 			'healthy'      => 0,
 			'information'  => 0,
 		);
-		$counts_area = array(
-			'core'     => array( 'warning' => 0, 'not_verified' => 0, 'healthy' => 0, 'information' => 0, 'total' => 0 ),
-			'database' => array( 'warning' => 0, 'not_verified' => 0, 'healthy' => 0, 'information' => 0, 'total' => 0 ),
-			'runtime'  => array( 'warning' => 0, 'not_verified' => 0, 'healthy' => 0, 'information' => 0, 'total' => 0 ),
-			'health'   => array( 'warning' => 0, 'not_verified' => 0, 'healthy' => 0, 'information' => 0, 'total' => 0 ),
+		$counts_area   = array(
+			'core'     => array(
+				'warning'      => 0,
+				'not_verified' => 0,
+				'healthy'      => 0,
+				'information'  => 0,
+				'total'        => 0,
+			),
+			'database' => array(
+				'warning'      => 0,
+				'not_verified' => 0,
+				'healthy'      => 0,
+				'information'  => 0,
+				'total'        => 0,
+			),
+			'runtime'  => array(
+				'warning'      => 0,
+				'not_verified' => 0,
+				'healthy'      => 0,
+				'information'  => 0,
+				'total'        => 0,
+			),
+			'health'   => array(
+				'warning'      => 0,
+				'not_verified' => 0,
+				'healthy'      => 0,
+				'information'  => 0,
+				'total'        => 0,
+			),
 		);
-		$priority   = array();
-		$js_items   = array();
-		$min_date   = '';
-		$max_date   = '';
+		$priority      = array();
+		$js_items      = array();
+		$min_date      = '';
+		$max_date      = '';
 
 		foreach ( $records as $r ) {
 			$id     = (string) ( $r['check_id'] ?? '' );
@@ -284,7 +336,18 @@ final class FindingsRedesignView {
 		$id_sel   = '';
 		$lane_sel = 'manual_web';
 		$rng_sel  = 'retained';
-		$hist_v   = array( 'points' => array(), 'state' => 'ok', 'uncaptured' => false, 'selection' => 'ok', 'comparison' => array( 'state' => 'none', 'changes' => array() ), 'before' => null, 'after' => null );
+		$hist_v   = array(
+			'points'     => array(),
+			'state'      => 'ok',
+			'uncaptured' => false,
+			'selection'  => 'ok',
+			'comparison' => array(
+				'state'   => 'none',
+				'changes' => array(),
+			),
+			'before'     => null,
+			'after'      => null,
+		);
 		$hist_cnt = 0;
 
 		if ( $areas ) {
@@ -297,25 +360,25 @@ final class FindingsRedesignView {
 			if ( ! Contract::eligible( $id_sel ) ) {
 				unset( $lanes['scheduled_cron'], $lanes['scheduled_cli'] );
 			}
-			$req_lane = RequestInput::get( 'wpi_lane', '' );
-			$req_rng  = RequestInput::get( 'wpi_range', '' );
+			$req_lane       = RequestInput::get( 'wpi_lane', '' );
+			$req_rng        = RequestInput::get( 'wpi_range', '' );
 			$allowed_ranges = MonitoringPreferences::DISPLAY_OPTIONS['history_range']['choices'];
-			$lane_sel = is_string( $req_lane ) && isset( $lanes[ $req_lane ] ) ? $req_lane : 'manual_web';
-			$rng_sel  = is_string( $req_rng ) && in_array( $req_rng, $allowed_ranges, true ) ? $req_rng : 'retained';
-			$before   = RequestInput::get( 'wpi_before', '' );
-			$after    = RequestInput::get( 'wpi_after', '' );
-			$b_str    = is_string( $before ) ? $before : 'invalid';
-			$a_str    = is_string( $after ) ? $after : 'invalid';
-			$hist_v   = Service::read( $id_sel, $lane_sel, $rng_sel, $b_str, $a_str );
-			if ( empty( $hist_v['points'] ) && '' === $req_lane && 'legacy' !== $lane_sel ) {
-				$fallback = Service::read( $id_sel, 'legacy', 'retained', '', '' );
+			$lane_sel       = is_string( $req_lane ) && isset( $lanes[ $req_lane ] ) ? $req_lane : 'manual_web';
+			$rng_sel        = is_string( $req_rng ) && in_array( $req_rng, $allowed_ranges, true ) ? $req_rng : MonitoringPreferences::read()['history_range'];
+			$before         = RequestInput::get( 'wpi_before', '' );
+			$after          = RequestInput::get( 'wpi_after', '' );
+			$b_str          = is_string( $before ) ? $before : 'invalid';
+			$a_str          = is_string( $after ) ? $after : 'invalid';
+			$hist_v         = Service::read( $id_sel, $lane_sel, $rng_sel, $b_str, $a_str );
+			if ( 'restricted' !== $hist_v['state'] && empty( $hist_v['points'] ) && '' === $req_lane && 'legacy' !== $lane_sel ) {
+				$fallback = Service::read( $id_sel, 'legacy', $rng_sel, $b_str, $a_str );
 				if ( ! empty( $fallback['points'] ) ) {
 					$hist_v   = $fallback;
 					$lane_sel = 'legacy';
 				}
 			}
 			// Smart-default: prefer the latest two compatible (eligible + matching method) points.
-			if ( '' === $b_str && '' === $a_str && ! empty( $hist_v['points'] ) && count( $hist_v['points'] ) >= 2 ) {
+			if ( 'history' === $tab && in_array( $hist_v['comparison']['state'], array( 'none', 'chronology', 'coverage', 'unverified', 'incompatible' ), true ) && '' === $b_str && '' === $a_str && ! empty( $hist_v['points'] ) && count( $hist_v['points'] ) >= 2 ) {
 				$pts   = $hist_v['points'];
 				$found = false;
 				$plen  = count( $pts );
@@ -325,9 +388,11 @@ final class FindingsRedesignView {
 					}
 					for ( $j = $i + 1; $j < $plen; $j++ ) {
 						if ( ! empty( $pts[ $j ]['complete'] ) && ( $pts[ $i ]['method'] ?? '' ) === ( $pts[ $j ]['method'] ?? '' ) && ( $pts[ $i ]['revision'] ?? 0 ) === ( $pts[ $j ]['revision'] ?? 0 ) ) {
-							$compat_v = Service::read( $id_sel, $lane_sel, $rng_sel, (string) $pts[ $j ]['run'], (string) $pts[ $i ]['run'] );
-							if ( ! empty( $compat_v['before'] ) && ! empty( $compat_v['after'] ) ) {
-								$hist_v = $compat_v;
+							$comparison = Contract::compare( $pts[ $j ], $pts[ $i ] );
+							if ( ! in_array( $comparison['state'], array( 'chronology', 'coverage', 'unverified', 'incompatible' ), true ) ) {
+								$hist_v['before']     = $pts[ $j ];
+								$hist_v['after']      = $pts[ $i ];
+								$hist_v['comparison'] = $comparison;
 							}
 							$found = true;
 							break;
@@ -343,8 +408,8 @@ final class FindingsRedesignView {
 			'checksMap'  => $catalog['jsMap'],
 			'areaLabels' => self::AREA_LABELS,
 		);
-		$latest_url  = admin_url( 'admin.php?page=wp-internals&wpi_view=findings' );
-		$history_url = admin_url( 'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history' );
+		$latest_url    = admin_url( 'admin.php?page=wp-internals&wpi_view=findings' );
+		$history_url   = admin_url( 'admin.php?page=wp-internals&wpi_view=findings&wpi_tab=history' );
 		?>
 		<div id="wpi-findings-redesign" data-wpi-fn-state="<?php echo esc_attr( wp_json_encode( $state_payload ) ); ?>">
 
@@ -354,7 +419,7 @@ final class FindingsRedesignView {
 					<div class="wpi-fn-eyebrow"><?php esc_html_e( 'Diagnostics · Findings & History', 'site-internals' ); ?></div>
 					<h1 class="wpi-fn-title"><?php esc_html_e( 'Recorded Findings', 'site-internals' ); ?></h1>
 					<p class="wpi-fn-sub">
-						<span><?php echo esc_html( sprintf( __( '%d latest observations across 4 diagnostic areas', 'site-internals' ), $total ) ); ?></span>
+						<span><?php echo esc_html( sprintf( /* translators: Latest observation count. */ __( '%d latest observations across 4 diagnostic areas', 'site-internals' ), $total ) ); ?></span>
 						<?php if ( '' !== $max_date ) : ?>
 							<span class="wpi-fn-badge" data-tone="muted"><?php echo esc_html( DateDisplay::format( $max_date ) ); ?></span>
 						<?php endif; ?>
@@ -374,10 +439,22 @@ final class FindingsRedesignView {
 					<div class="wpi-fn-kpi-value"><?php echo esc_html( (string) $total ); ?></div>
 					<div class="wpi-fn-kpi-sub"><?php esc_html_e( 'Show all recorded', 'site-internals' ); ?></div>
 					<div class="wpi-fn-kpi-bar" aria-hidden="true">
-						<?php if ( $counts_status['warning'] ) : ?><i style="flex:<?php echo esc_attr( (string) $counts_status['warning'] ); ?>;background:var(--wpi-fn-warning);"></i><?php endif; ?>
-						<?php if ( $counts_status['not_verified'] ) : ?><i style="flex:<?php echo esc_attr( (string) $counts_status['not_verified'] ); ?>;background:var(--wpi-fn-danger);"></i><?php endif; ?>
-						<?php if ( $counts_status['healthy'] ) : ?><i style="flex:<?php echo esc_attr( (string) $counts_status['healthy'] ); ?>;background:var(--wpi-fn-success);"></i><?php endif; ?>
-						<?php if ( $counts_status['information'] ) : ?><i style="flex:<?php echo esc_attr( (string) $counts_status['information'] ); ?>;background:var(--wpi-fn-info);"></i><?php endif; ?>
+						<?php
+						if ( $counts_status['warning'] ) :
+							?>
+							<i style="flex:<?php echo esc_attr( (string) $counts_status['warning'] ); ?>;background:var(--wpi-fn-warning);"></i><?php endif; ?>
+						<?php
+						if ( $counts_status['not_verified'] ) :
+							?>
+							<i style="flex:<?php echo esc_attr( (string) $counts_status['not_verified'] ); ?>;background:var(--wpi-fn-danger);"></i><?php endif; ?>
+						<?php
+						if ( $counts_status['healthy'] ) :
+							?>
+							<i style="flex:<?php echo esc_attr( (string) $counts_status['healthy'] ); ?>;background:var(--wpi-fn-success);"></i><?php endif; ?>
+						<?php
+						if ( $counts_status['information'] ) :
+							?>
+							<i style="flex:<?php echo esc_attr( (string) $counts_status['information'] ); ?>;background:var(--wpi-fn-info);"></i><?php endif; ?>
 					</div>
 				</button>
 				<button type="button" class="wpi-fn-kpi" data-fn-kpi="warning">
@@ -405,7 +482,7 @@ final class FindingsRedesignView {
 					<div class="wpi-fn-kpi-bar" aria-hidden="true"><i style="width:100%;background:var(--wpi-fn-info);"></i></div>
 				</button>
 				<a class="wpi-fn-kpi" href="<?php echo esc_url( $history_url ); ?>">
-					<div class="wpi-fn-kpi-label"><span><?php esc_html_e( 'History', 'site-internals' ); ?></span><span class="wpi-fn-badge" data-tone="muted"><?php echo esc_html( sprintf( __( '%d pts', 'site-internals' ), $hist_cnt ) ); ?></span></div>
+					<div class="wpi-fn-kpi-label"><span><?php esc_html_e( 'History', 'site-internals' ); ?></span><span class="wpi-fn-badge" data-tone="muted"><?php echo esc_html( sprintf( /* translators: Observation count. */ __( '%d pts', 'site-internals' ), $hist_cnt ) ); ?></span></div>
 					<div class="wpi-fn-kpi-value"><?php echo esc_html( (string) $hist_cnt ); ?></div>
 					<div class="wpi-fn-kpi-sub"><?php esc_html_e( 'Compare runs →', 'site-internals' ); ?></div>
 					<div class="wpi-fn-kpi-bar" aria-hidden="true"><i style="width:100%;background:var(--wpi-fn-ink);opacity:0.28;"></i></div>
@@ -424,24 +501,39 @@ final class FindingsRedesignView {
 						<button type="button" class="wpi-fn-btn wpi-fn-btn-sm" data-fn-clear-area><?php esc_html_e( 'Show all', 'site-internals' ); ?></button>
 					</div>
 					<div class="wpi-fn-area-rows">
-						<?php foreach ( self::AREA_LABELS as $ak => $alabel ) : $ca = $counts_area[ $ak ]; ?>
+						<?php
+						foreach ( self::AREA_LABELS as $ak => $alabel ) :
+							$ca = $counts_area[ $ak ];
+							?>
 							<button type="button" class="wpi-fn-area-row" data-fn-area-jump="<?php echo esc_attr( $ak ); ?>">
 								<span style="font-size:12px;font-weight:600;"><?php echo esc_html( $alabel ); ?></span>
 								<span class="wpi-fn-area-track">
-									<?php if ( $ca['warning'] ) : ?><span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['warning'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-warning);"></span><?php endif; ?>
-									<?php if ( $ca['not_verified'] ) : ?><span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['not_verified'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-danger);"></span><?php endif; ?>
-									<?php if ( $ca['healthy'] ) : ?><span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['healthy'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-success);"></span><?php endif; ?>
-									<?php if ( $ca['information'] ) : ?><span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['information'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-info);"></span><?php endif; ?>
+									<?php
+									if ( $ca['warning'] ) :
+										?>
+										<span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['warning'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-warning);"></span><?php endif; ?>
+									<?php
+									if ( $ca['not_verified'] ) :
+										?>
+										<span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['not_verified'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-danger);"></span><?php endif; ?>
+									<?php
+									if ( $ca['healthy'] ) :
+										?>
+										<span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['healthy'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-success);"></span><?php endif; ?>
+									<?php
+									if ( $ca['information'] ) :
+										?>
+										<span style="width:<?php echo esc_attr( sprintf( '%.1F', ( $ca['information'] / $max_area ) * 100 ) ); ?>%;background:var(--wpi-fn-info);"></span><?php endif; ?>
 								</span>
 								<span class="wpi-fn-mono" style="text-align:right;font-weight:700;color:var(--wpi-fn-muted);"><?php echo esc_html( $ca['total'] . ' / ' . $total ); ?></span>
 							</button>
 						<?php endforeach; ?>
 					</div>
 					<div class="wpi-fn-legend">
-						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-warning);"></i><?php echo esc_html( sprintf( __( 'Attention (%d)', 'site-internals' ), $counts_status['warning'] ) ); ?></span>
-						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-danger);"></i><?php echo esc_html( sprintf( __( 'Not verified (%d)', 'site-internals' ), $counts_status['not_verified'] ) ); ?></span>
-						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-success);"></i><?php echo esc_html( sprintf( __( 'Healthy (%d)', 'site-internals' ), $counts_status['healthy'] ) ); ?></span>
-						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-info);"></i><?php echo esc_html( sprintf( __( 'Information (%d)', 'site-internals' ), $counts_status['information'] ) ); ?></span>
+						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-warning);"></i><?php echo esc_html( sprintf( /* translators: Findings needing attention. */ __( 'Attention (%d)', 'site-internals' ), $counts_status['warning'] ) ); ?></span>
+						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-danger);"></i><?php echo esc_html( sprintf( /* translators: Unverified finding count. */ __( 'Not verified (%d)', 'site-internals' ), $counts_status['not_verified'] ) ); ?></span>
+						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-success);"></i><?php echo esc_html( sprintf( /* translators: Healthy finding count. */ __( 'Healthy (%d)', 'site-internals' ), $counts_status['healthy'] ) ); ?></span>
+						<span><i class="wpi-fn-swatch" style="background:var(--wpi-fn-info);"></i><?php echo esc_html( sprintf( /* translators: Informational finding count. */ __( 'Information (%d)', 'site-internals' ), $counts_status['information'] ) ); ?></span>
 					</div>
 				</div>
 
@@ -451,13 +543,16 @@ final class FindingsRedesignView {
 							<h2 class="wpi-fn-card-title"><?php esc_html_e( 'Priority Review Queue', 'site-internals' ); ?></h2>
 							<p class="wpi-fn-card-sub"><?php esc_html_e( 'Jump directly to items requiring action or verification.', 'site-internals' ); ?></p>
 						</div>
-						<span class="wpi-fn-badge" data-tone="<?php echo $priority ? 'warning' : 'success'; ?>"><?php echo esc_html( sprintf( __( '%d items', 'site-internals' ), count( $priority ) ) ); ?></span>
+						<span class="wpi-fn-badge" data-tone="<?php echo $priority ? 'warning' : 'success'; ?>"><?php echo esc_html( sprintf( /* translators: Priority item count. */ __( '%d items', 'site-internals' ), count( $priority ) ) ); ?></span>
 					</div>
 					<div class="wpi-fn-prio-list">
 						<?php if ( ! $priority ) : ?>
 							<p style="margin:0;color:var(--wpi-fn-muted);font-size:12px;"><?php esc_html_e( 'No attention or unverified items recorded.', 'site-internals' ); ?></p>
 						<?php else : ?>
-							<?php foreach ( array_slice( $priority, 0, 5 ) as $pr ) : $pm = self::status_meta( $pr['status'] ); ?>
+							<?php
+							foreach ( array_slice( $priority, 0, 5 ) as $pr ) :
+								$pm = self::status_meta( $pr['status'] );
+								?>
 								<button type="button" class="wpi-fn-prio-item" data-fn-open-id="<?php echo esc_attr( $pr['id'] ); ?>">
 									<div>
 										<div style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -487,7 +582,7 @@ final class FindingsRedesignView {
 					<div class="wpi-fn-panel">
 						<div class="wpi-fn-toolbar">
 							<div class="wpi-fn-pills">
-								<button type="button" class="wpi-fn-pill is-active" data-fn-area-pill="all"><?php echo esc_html( sprintf( __( 'All (%d)', 'site-internals' ), $total ) ); ?></button>
+								<button type="button" class="wpi-fn-pill is-active" data-fn-area-pill="all"><?php echo esc_html( sprintf( /* translators: Total finding count. */ __( 'All (%d)', 'site-internals' ), $total ) ); ?></button>
 								<?php foreach ( self::AREA_LABELS as $ak => $alabel ) : ?>
 									<button type="button" class="wpi-fn-pill" data-fn-area-pill="<?php echo esc_attr( $ak ); ?>"><?php echo esc_html( sprintf( '%s (%d)', $alabel, $counts_area[ $ak ]['total'] ) ); ?></button>
 								<?php endforeach; ?>
@@ -515,7 +610,7 @@ final class FindingsRedesignView {
 						</div>
 
 						<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--wpi-fn-muted);flex-wrap:wrap;gap:8px;">
-							<span data-fn-summary><?php echo esc_html( sprintf( __( 'Showing %1$d of %2$d recorded findings.', 'site-internals' ), $total, $total ) ); ?></span>
+							<span data-fn-summary><?php echo esc_html( sprintf( /* translators: 1: Visible findings, 2: Total findings. */ __( 'Showing %1$d of %2$d recorded findings.', 'site-internals' ), $total, $total ) ); ?></span>
 							<button type="button" class="wpi-fn-btn wpi-fn-btn-ghost wpi-fn-btn-sm" data-fn-reset hidden><?php esc_html_e( 'Reset filters', 'site-internals' ); ?></button>
 						</div>
 
@@ -534,7 +629,7 @@ final class FindingsRedesignView {
 								$search   = strtolower( $title . ' ' . $fid . ' ' . ( $finding['code'] ?? '' ) . ' ' . $summary . ' ' . ( self::AREA_LABELS[ $area ] ?? '' ) );
 								$hist_lnk = History::url( $area, $fid, 'manual_web' );
 								?>
-								<div class="wpi-fn-acc" data-fn-card="<?php echo esc_attr( $fid ); ?>" data-open="<?php echo $open ? 'true' : 'false'; ?>" data-area="<?php echo esc_attr( $area ); ?>" data-status="<?php echo esc_attr( in_array( $status, array( 'critical', 'warning', 'optimization' ), true ) ? 'warning' : ( in_array( $status, array( 'not_verified', 'restricted' ), true ) ? 'not_verified' : $status ) ); ?>" data-ts="<?php echo esc_attr( (string) ( $finding['measured_at'] ?? '' ) ); ?>" data-title="<?php echo esc_attr( strtolower( $title ) ); ?>" data-search="<?php echo esc_attr( $search ); ?>">
+								<div class="wpi-fn-acc" data-fn-card="<?php echo esc_attr( $fid ); ?>" data-open="<?php echo $open ? 'true' : 'false'; ?>" data-area="<?php echo esc_attr( $area ); ?>" data-severity="<?php echo esc_attr( $status ); ?>" data-status="<?php echo esc_attr( in_array( $status, array( 'critical', 'warning', 'optimization' ), true ) ? 'warning' : ( in_array( $status, array( 'not_verified', 'restricted' ), true ) ? 'not_verified' : $status ) ); ?>" data-ts="<?php echo esc_attr( (string) ( $finding['measured_at'] ?? '' ) ); ?>" data-title="<?php echo esc_attr( strtolower( $title ) ); ?>" data-search="<?php echo esc_attr( $search ); ?>">
 									<button type="button" class="wpi-fn-acc-head" data-fn-toggle>
 										<span class="wpi-fn-chev">▸</span>
 										<div>
@@ -543,7 +638,10 @@ final class FindingsRedesignView {
 												<span class="wpi-fn-badge" data-tone="muted"><?php echo esc_html( self::AREA_LABELS[ $area ] ?? $area ); ?></span>
 												<span class="wpi-fn-acc-id"><?php echo esc_html( $fid ); ?></span>
 											</div>
-											<?php if ( '' !== $summary ) : ?><div class="wpi-fn-acc-sub"><?php echo esc_html( $summary ); ?></div><?php endif; ?>
+											<?php
+											if ( '' !== $summary ) :
+												?>
+												<div class="wpi-fn-acc-sub"><?php echo esc_html( $summary ); ?></div><?php endif; ?>
 										</div>
 										<div class="wpi-fn-acc-right">
 											<span class="wpi-fn-badge" data-tone="<?php echo esc_attr( $sm['tone'] ); ?>"><?php echo esc_html( $sm['label'] ); ?></span>
@@ -559,7 +657,11 @@ final class FindingsRedesignView {
 												<tbody>
 													<?php foreach ( $rows as $mrow ) : ?>
 														<tr>
-															<th><?php echo esc_html( $mrow[0] ); ?><?php if ( '' !== $mrow[2] ) : ?><span class="wpi-fn-m-help"><?php echo esc_html( $mrow[2] ); ?></span><?php endif; ?></th>
+															<th><?php echo esc_html( $mrow[0] ); ?>
+															<?php
+															if ( '' !== $mrow[2] ) :
+																?>
+																<span class="wpi-fn-m-help"><?php echo esc_html( $mrow[2] ); ?></span><?php endif; ?></th>
 															<td><?php echo esc_html( $mrow[1] ); ?></td>
 														</tr>
 													<?php endforeach; ?>
@@ -620,8 +722,11 @@ final class FindingsRedesignView {
 			echo '<div class="wpi-fn-card wpi-fn-pad"><p style="margin:0;color:var(--wpi-fn-muted);">' . esc_html__( 'No permitted diagnostic areas for history.', 'site-internals' ) . '</p></div>';
 			return;
 		}
-		$checks = $catalog['checks'][ $area ] ?? array();
-		$lanes  = self::LANES;
+		$checks  = $catalog['checks'][ $area ] ?? array();
+		$metrics = Contract::trend_metrics( $id );
+		$metric  = RequestInput::get( 'wpi_metric', '' );
+		$metric  = in_array( $metric, $metrics, true ) ? $metric : '';
+		$lanes   = self::LANES;
 		if ( ! Contract::eligible( $id ) ) {
 			unset( $lanes['scheduled_cron'], $lanes['scheduled_cli'] );
 		}
@@ -666,14 +771,36 @@ final class FindingsRedesignView {
 				<button type="submit" class="wpi-fn-btn wpi-fn-btn-accent"><?php esc_html_e( 'Apply', 'site-internals' ); ?></button>
 			</form>
 
+			<?php
+			$warnings = array();
+			if ( 'restricted' === $v['state'] ) {
+				$warnings[] = __( 'Some historical storage or evidence is unavailable. The history may be incomplete.', 'site-internals' );
+			}
+			if ( $v['uncaptured'] ) {
+				$warnings[] = __( 'Some observations lack comparison provenance or a matching record.', 'site-internals' );
+			}
+			if ( 'unavailable' === $v['selection'] ) {
+				$warnings[] = __( 'The selected observations are unavailable for this period and context.', 'site-internals' );
+			}
+			if ( 'database' === $area && $points ) {
+				$warnings[] = __( 'Database sizes are metadata estimates and bounded samples, not disk usage or full inventories.', 'site-internals' );
+			}
+			if ( 'runtime' === $area && $points ) {
+				$warnings[] = __( 'PHP settings apply to the recorded execution context. Lifecycle assessments can change over time.', 'site-internals' );
+			}
+			if ( $warnings ) {
+				echo '<div class="wpi-fn-compat" data-tone="warning" role="status">' . esc_html( implode( ' ', $warnings ) ) . '</div>';
+			}
+			?>
 			<?php if ( ! $points ) : ?>
 				<div class="wpi-fn-card wpi-fn-pad">
 					<h3 class="wpi-fn-card-title"><?php esc_html_e( 'No retained observations in this selection', 'site-internals' ); ?></h3>
 					<p style="margin:6px 0 0;color:var(--wpi-fn-muted);font-size:12.5px;"><?php esc_html_e( 'Try another execution context (for example Manual web or Legacy / unclassified) or period. Missing history is not a healthy result.', 'site-internals' ); ?></p>
 				</div>
-			<?php else :
+				<?php
+			else :
 				$comp_state = (string) ( $v['comparison']['state'] ?? 'none' );
-				$compat_ok  = in_array( $comp_state, array( 'unchanged', 'changed', 'recovery' ), true );
+				$compat_ok  = in_array( $comp_state, array( 'unchanged', 'changed', 'recovery', 'issue', 'escalated' ), true );
 				$before     = $v['before'] ?? null;
 				$after      = $v['after'] ?? null;
 				$changes    = $v['comparison']['changes'] ?? array();
@@ -695,6 +822,7 @@ final class FindingsRedesignView {
 								<input type="hidden" name="wpi_check" value="<?php echo esc_attr( $id ); ?>">
 								<input type="hidden" name="wpi_lane" value="<?php echo esc_attr( $lane ); ?>">
 								<input type="hidden" name="wpi_range" value="<?php echo esc_attr( $range ); ?>">
+								<input type="hidden" name="wpi_metric" value="<?php echo esc_attr( $metric ); ?>">
 								<select name="wpi_before" class="wpi-fn-select is-sm" data-fn-h-before aria-label="<?php esc_attr_e( 'Earlier observation', 'site-internals' ); ?>">
 									<?php foreach ( $points as $p ) : ?>
 										<option value="<?php echo esc_attr( (string) $p['run'] ); ?>"<?php selected( $before['run'] ?? '', $p['run'] ); ?>><?php echo esc_html( DateDisplay::format( (string) $p['finding']['measured_at'] ) . ' · ' . substr( (string) $p['run'], 0, 8 ) ); ?></option>
@@ -711,9 +839,17 @@ final class FindingsRedesignView {
 						<?php endif; ?>
 					</div>
 
-					<?php if ( $before && $after ) : ?>
+					<?php if ( $after ) : ?>
 						<div class="wpi-fn-pair-grid">
-							<?php foreach ( array( __( 'Earlier observation', 'site-internals' ) => $before, __( 'Later observation', 'site-internals' ) => $after ) as $lbl => $obs ) : $osm = self::status_meta( (string) ( $obs['finding']['status'] ?? '' ) ); ?>
+							<?php
+							foreach ( array_filter(
+								array(
+									__( 'Earlier observation', 'site-internals' ) => $before,
+									__( 'Later observation', 'site-internals' )   => $after,
+								)
+							) as $lbl => $obs ) :
+								$osm = self::status_meta( (string) ( $obs['finding']['status'] ?? '' ) );
+								?>
 								<div class="wpi-fn-obs-card">
 									<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
 										<span style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--wpi-fn-muted);"><?php echo esc_html( $lbl ); ?></span>
@@ -725,9 +861,37 @@ final class FindingsRedesignView {
 										<span class="wpi-fn-badge" data-tone="muted"><?php echo esc_html( (string) ( $obs['method'] ?? 'unknown' ) ); ?></span>
 										<span class="wpi-fn-badge" data-tone="<?php echo ! empty( $obs['complete'] ) ? 'success' : 'warning'; ?>"><?php echo esc_html( ! empty( $obs['complete'] ) ? __( 'Eligible', 'site-internals' ) : __( 'Incomplete', 'site-internals' ) ); ?></span>
 									</div>
+									<?php History::recorded_evidence( $obs ); ?>
 								</div>
 							<?php endforeach; ?>
 						</div>
+					<?php endif; ?>
+
+					<?php if ( $metrics && count( $points ) > 1 ) : ?>
+						<form method="get" class="wpi-fn-field" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+							<input type="hidden" name="page" value="wp-internals">
+							<input type="hidden" name="wpi_view" value="findings">
+							<input type="hidden" name="wpi_tab" value="history">
+							<input type="hidden" name="wpi_area" value="<?php echo esc_attr( $area ); ?>">
+							<input type="hidden" name="wpi_check" value="<?php echo esc_attr( $id ); ?>">
+							<input type="hidden" name="wpi_lane" value="<?php echo esc_attr( $lane ); ?>">
+							<input type="hidden" name="wpi_range" value="<?php echo esc_attr( $range ); ?>">
+							<?php if ( $before && $after ) : ?>
+								<input type="hidden" name="wpi_before" value="<?php echo esc_attr( $before['run'] ); ?>">
+								<input type="hidden" name="wpi_after" value="<?php echo esc_attr( $after['run'] ); ?>">
+							<?php endif; ?>
+							<div>
+								<label for="wpi-fn-metric"><?php esc_html_e( 'Trend metric', 'site-internals' ); ?></label>
+								<select class="wpi-fn-select is-sm" name="wpi_metric" id="wpi-fn-metric">
+									<option value=""><?php esc_html_e( 'No chart', 'site-internals' ); ?></option>
+									<?php foreach ( $metrics as $key ) : ?>
+										<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $metric, $key ); ?>><?php echo esc_html( History::label( $key, $points[0]['finding'] ) ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<button type="submit" class="wpi-fn-btn wpi-fn-btn-sm"><?php esc_html_e( 'Apply', 'site-internals' ); ?></button>
+							</div>
+						</form>
+						<?php History::trend( $points, $metric ); ?>
 					<?php endif; ?>
 
 					<?php if ( $changes ) : ?>
@@ -735,12 +899,15 @@ final class FindingsRedesignView {
 							<table class="wpi-fn-tbl">
 								<thead><tr><th><?php esc_html_e( 'Field', 'site-internals' ); ?></th><th><?php esc_html_e( 'Earlier', 'site-internals' ); ?></th><th><?php esc_html_e( 'Later', 'site-internals' ); ?></th><th><?php esc_html_e( 'Change', 'site-internals' ); ?></th></tr></thead>
 								<tbody>
-									<?php foreach ( $changes as $c ) : $chg = ! empty( $c['changed'] ); ?>
+									<?php
+									foreach ( $changes as $c ) :
+										$chg = ! empty( $c['changed'] );
+										?>
 										<tr class="<?php echo $chg ? 'is-diff' : ''; ?>">
-											<td><strong><?php echo esc_html( str_replace( '_', ' ', (string) $c['key'] ) ); ?></strong></td>
-											<td class="wpi-fn-mono"><?php echo esc_html( is_scalar( $c['before'] ) ? (string) $c['before'] : wp_json_encode( $c['before'] ) ); ?></td>
-											<td class="wpi-fn-mono"><?php echo esc_html( is_scalar( $c['after'] ) ? (string) $c['after'] : wp_json_encode( $c['after'] ) ); ?></td>
-											<td><span class="wpi-fn-badge" data-tone="<?php echo $chg ? 'warning' : 'muted'; ?>"><?php echo esc_html( $chg ? __( 'Changed', 'site-internals' ) : __( 'Unchanged', 'site-internals' ) ); ?></span></td>
+											<td><strong><?php echo esc_html( History::label( $c['key'], $after['finding'] ) ); ?></strong></td>
+											<td class="wpi-fn-mono"><?php echo esc_html( History::value( $c['key'], $c['before'], $before['finding'] ) ); ?></td>
+											<td class="wpi-fn-mono"><?php echo esc_html( History::value( $c['key'], $c['after'], $after['finding'] ) ); ?></td>
+											<td><span class="wpi-fn-badge" data-tone="<?php echo $chg ? 'warning' : 'muted'; ?>"><?php echo esc_html( History::delta( $c ) ); ?></span></td>
 										</tr>
 									<?php endforeach; ?>
 								</tbody>
@@ -752,7 +919,7 @@ final class FindingsRedesignView {
 				<div>
 					<div class="wpi-fn-group-head">
 						<span><?php esc_html_e( 'Retained Timeline', 'site-internals' ); ?></span>
-						<span><?php echo esc_html( sprintf( __( '%d observations', 'site-internals' ), count( $points ) ) ); ?></span>
+						<span><?php echo esc_html( sprintf( /* translators: Recorded observation count. */ __( '%d observations', 'site-internals' ), count( $points ) ) ); ?></span>
 					</div>
 					<div class="wpi-fn-tbl-wrap">
 						<table class="wpi-fn-tbl">
@@ -768,7 +935,10 @@ final class FindingsRedesignView {
 								</tr>
 							</thead>
 							<tbody>
-								<?php foreach ( $points as $p ) : $psm = self::status_meta( (string) ( $p['finding']['status'] ?? '' ) ); ?>
+								<?php
+								foreach ( $points as $p ) :
+									$psm = self::status_meta( (string) ( $p['finding']['status'] ?? '' ) );
+									?>
 									<tr>
 										<td class="wpi-fn-mono"><?php echo esc_html( DateDisplay::format( (string) $p['finding']['measured_at'] ) ); ?></td>
 										<td class="wpi-fn-hide-sm"><code class="wpi-fn-mono"><?php echo esc_html( substr( (string) $p['run'], 0, 8 ) ); ?></code></td>
@@ -780,7 +950,10 @@ final class FindingsRedesignView {
 											<?php if ( count( $points ) > 1 ) : ?>
 												<button type="button" class="wpi-fn-btn wpi-fn-btn-sm" data-fn-set-before="<?php echo esc_attr( (string) $p['run'] ); ?>"><?php esc_html_e( 'Earlier', 'site-internals' ); ?></button>
 												<button type="button" class="wpi-fn-btn wpi-fn-btn-sm" data-fn-set-after="<?php echo esc_attr( (string) $p['run'] ); ?>"><?php esc_html_e( 'Later', 'site-internals' ); ?></button>
-											<?php else : ?>—<?php endif; ?>
+												<?php
+											else :
+												?>
+												—<?php endif; ?>
 										</td>
 									</tr>
 								<?php endforeach; ?>

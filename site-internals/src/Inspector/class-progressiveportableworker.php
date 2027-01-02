@@ -424,12 +424,12 @@ final class ProgressivePortableWorker {
 		if ( ! $stat || 'file' !== FS::kind( $stat ) || 1 !== $stat['nlink'] || $stat['size'] > 2097152 || $line > $stat['size'] ) {
 			return array();
 		}
-		$text = self::read( $target, self::entry( $relative, 'file', $stat ), true );
-		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+		$text   = self::read( $target, self::entry( $relative, 'file', $stat ), true );
+		$text   = str_replace( array( "\r\n", "\r" ), "\n", $text );
 		$length = strlen( $text );
-		$start = max( 1, $line - 6 );
+		$start  = max( 1, $line - 6 );
 		$offset = 0;
-		$lines = array();
+		$lines  = array();
 		for ( $i = 1; $i <= $line + 9 && $offset < $length; ++$i ) {
 			$end = strpos( $text, "\n", $offset );
 			$end = false === $end ? $length : $end;
