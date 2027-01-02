@@ -1,5 +1,7 @@
 # Current project status
 
+**v0.0.290 ACR-13–18** · [Inspector results, open reviews and validation](handovers/ACR-0.0.290.md). Eight reviews remain, including one high-priority POST review. No confirmed findings. Finish active scans before updating and run a fresh inspection afterward. Live acceptance pending.
+
 **v0.0.289 ACR-08–12** · [Inspector checks, remaining reviews and update instructions](handovers/ACR-0.0.289.md). Local self-inspection found 12 review items, 13 verified exceptions and zero confirmed findings. Live acceptance pending. Finish active scans before updating and run a fresh inspection afterward.
 
 **v0.0.288 RDR-01–03** · [Redesign repairs and checks](handovers/RDR-0.0.288.md). Local WPCS and QualityRules clear. Inspector has 18 reviews and seven verified exceptions. Live acceptance pending. Next is ACR-08.
